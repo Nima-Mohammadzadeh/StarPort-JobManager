@@ -116,9 +116,7 @@ table.jobs{width:100%;border-collapse:collapse}
 .st-complete{background:var(--green-soft);color:var(--green)}
 .st-cancelled{background:var(--red-soft);color:var(--red)}
 
-/* ── Job dialog (centered; replaces the old side drawer) ── */
-#ov-job{padding:28px 16px}
-.job-modal{width:min(1120px,100%);border-radius:12px}
+/* ── Job details (shown in the docked job pane; see "Job pane" below) ── */
 .d-head{padding:18px 24px 14px;border-bottom:1px solid var(--line)}
 .d-title{display:flex;align-items:flex-start;gap:12px}
 .d-title h2{margin:0;font-size:21px;font-weight:650;line-height:1.25}
@@ -932,6 +930,42 @@ label.f span.hint{color:var(--muted)}
 .toast{border-radius:8px;box-shadow:var(--sh-3);font-weight:500}
 @media (max-width:900px){main{padding:12px 12px 40px}header{padding:0 12px}}
 
+/* ── Job pane: docked on the right (three-pane layout: nav | list | job). The list stays usable beside it. ── */
+:root{--pw:clamp(440px,36vw,640px)}
+.app{transition:margin-left .18s ease,margin-right .18s ease}
+body.pane-open .app{margin-right:var(--pw)}
+.job-pane{position:fixed;top:0;right:0;bottom:0;width:var(--pw);z-index:25;background:var(--surface);border-left:1px solid var(--line);
+  box-shadow:-10px 0 28px rgba(16,37,42,.08);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
+  transform:translateX(100%);visibility:hidden;transition:transform .18s ease,visibility 0s linear .18s}
+.job-pane.on{transform:none;visibility:visible;transition:transform .18s ease}
+.job-pane:focus{outline:none}
+.jp-top{position:sticky;top:0;z-index:3;background:var(--surface);border-bottom:1px solid var(--line);padding:12px 18px 10px}
+.jp-top .d-title{align-items:center}
+.job-pane .d-head{border-radius:0;padding:12px 18px 12px}
+.job-pane .jm-tiles{margin-top:0}
+.jobs .c-tk{white-space:nowrap}
+.job-pane .d-title h2,.job-pane .d-title h2 .tk{font-size:18px}
+.job-pane .jm-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+.job-pane .jm-tiles .tile:nth-child(odd){border-left:0}
+.job-pane .jm-tiles .tile:nth-child(n+3){border-top:1px solid var(--line)}
+.job-pane .jm-body{grid-template-columns:minmax(0,1fr);padding:2px 18px 24px}
+.job-pane .jm-body .jm-col:last-child .d-sec:first-child{padding-top:12px;border-top:1px solid var(--row-line)}
+.job-pane .jm-more{margin-left:0}
+.job-pane .jm-more .menu{left:0;right:auto;max-width:calc(var(--pw) - 36px)}
+.job-pane #d-notes{max-height:none}
+.jp-nav{display:flex;gap:2px;flex:none}
+.jp-nav .btn{padding:4px 8px}
+.jp-resize{position:fixed;top:0;bottom:0;width:8px;margin-left:-4px;cursor:col-resize;z-index:4;touch-action:none}
+.jp-resize:hover,.jp-resize.drag{background:linear-gradient(90deg,transparent 3px,var(--accent) 3px,var(--accent) 5px,transparent 5px)}
+body.pane-resizing{cursor:col-resize;user-select:none}
+body.pane-resizing .app,body.pane-resizing .job-pane{transition:none}
+.jobs tbody tr[data-id]:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+@media (max-width:900px){
+  .job-pane{width:100%;border-left:0;z-index:35}
+  body.pane-open .app{margin-right:0}
+  .jp-resize{display:none}
+}
+
 /* ── Dark theme (toggle in the header; choice saved in localStorage as jm-theme) ── */
 .theme-btn{width:32px;padding:0;flex:none}
 .theme-btn svg{width:17px;height:17px}
@@ -1352,11 +1386,13 @@ html[data-theme=dark]{--on-fill:#06161A; --amber-ink:#EBC98A; --red-ink:#F5B1AB;
 </main>
 </div>
 
-<!-- Drawer -->
-<div class="ov" id="ov-job"><div class="modal job-modal" role="dialog" aria-modal="true" aria-labelledby="jm-title" tabindex="-1">
+<!-- Job pane: docked on the right so the job list stays visible and clickable beside it -->
+<aside class="job-pane" id="job-pane" aria-labelledby="jm-title" tabindex="-1">
+  <div class="jp-resize" id="jp-resize" role="separator" aria-orientation="vertical" aria-label="Resize job details" title="Drag to resize, double-click to reset"></div>
+  <div class="jp-top" id="d-top"></div>
   <div class="d-head" id="d-head"></div>
   <div class="jm-body" id="d-body"></div>
-</div></div>
+</aside>
 
 <!-- New job -->
 <div class="ov" id="ov-new"><div class="modal">
@@ -1619,7 +1655,7 @@ function renderJobs() {
   document.querySelectorAll('#density-seg button').forEach(b => { const on = b.dataset.d === DENSITY; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   $('#grp-toggle-all').hidden = GROUP_BY === 'none';
   const rowHtml = j => `
-    <tr data-id="${j.id}" style="--sc:${STATUS_COLOR[j.status] || 'var(--line-strong)'}" class="${CURRENT && CURRENT.job.id === j.id ? 'sel' : ''}" onclick="openJob(${j.id})">
+    <tr data-id="${j.id}" style="--sc:${STATUS_COLOR[j.status] || 'var(--line-strong)'}" class="${CURRENT && CURRENT.job.id === j.id ? 'sel' : ''}" tabindex="0" onclick="openJob(${j.id})" onkeydown="if(event.key==='Enter'&&event.target===this)openJob(${j.id})">
       <td class="c-tk"><div class="tk">${esc(j.job_ticket || '—')}${j.priority_rank ? `<span class="rank" title="Priority">#${j.priority_rank}</span>` : ''}</div><div class="sub data">${esc(j.job_number)}</div></td>
       <td class="cust c-cust">${esc(j.customer)}</td>
       <td><div class="item" title="${esc(j.title)}">${esc(j.title)}</div>${j.upc ? `<div class="sub data">${esc(j.upc)}</div>` : `<span class="chip-special">Special</span>`}</td>
@@ -1786,25 +1822,91 @@ function archivePager(d) {
 $('#q-archive').oninput = debounce(archiveFilter, 300);
 
 /* ───────────────────────── drawer ───────────────────────── */
+let OPEN_SEQ = 0, NAV_ID = null;
 async function openJob(id, keepRoll) {
+  const seq = ++OPEN_SEQ;                              // quick J/K presses: only the last request renders
+  NAV_ID = id;
   let d;
   try { d = await api('/api/jobs/' + id); } catch (e) { return toast(e.message, true); }
+  if (seq !== OPEN_SEQ) return;
+  const pane = $('#job-pane');
+  const wasOpen = jobOpen(), sameJob = wasOpen && CURRENT && CURRENT.job.id === id;
+  const top = sameJob ? pane.scrollTop : 0;
   CURRENT = d;
   document.querySelectorAll('.jobs tbody tr').forEach(tr => tr.classList.toggle('sel', +tr.dataset.id === id));
-  const wasOpen = $('#ov-job').classList.contains('on');
   if (!wasOpen) JOB_OPENER = document.activeElement;
   renderDrawer(keepRoll);
-  $('#ov-job').classList.add('on');
-  if (!wasOpen) { $('#ov-job .job-modal').scrollIntoView({block: 'start'}); $('#ov-job').scrollTop = 0; $('#ov-job .job-modal').focus(); }
+  pane.classList.add('on'); document.body.classList.add('pane-open');
+  placeResizer();
+  pane.scrollTop = top;
+  const row = document.querySelector(`#jobs-body tr[data-id="${id}"]`);
+  if (row) row.scrollIntoView({block: 'nearest'});
+  // Opened from a job row: leave focus on the row so arrow keys keep walking the list. Otherwise focus the pane.
+  if (!wasOpen && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('#jobs-body'))) pane.focus({preventScroll: true});
 }
 let JOB_OPENER = null;
-function jobOpen() { return $('#ov-job').classList.contains('on'); }
+function jobOpen() { return $('#job-pane').classList.contains('on'); }
 function closeDrawer() {
-  $('#ov-job').classList.remove('on'); CURRENT = null;
+  if (!jobOpen()) { CURRENT = null; NAV_ID = null; return; }
+  saveNoteDraft();
+  OPEN_SEQ++; NAV_ID = null;
+  $('#job-pane').classList.remove('on'); document.body.classList.remove('pane-open'); CURRENT = null;
   document.querySelectorAll('.jobs tr.sel').forEach(t => t.classList.remove('sel'));
   if (JOB_OPENER && document.contains(JOB_OPENER)) JOB_OPENER.focus(); JOB_OPENER = null;
 }
-$('#ov-job').addEventListener('mousedown', e => { if (e.target.id === 'ov-job') closeDrawer(); });
+/* Step through the visible job rows while the pane is open: J/K anywhere outside a field, or ↑/↓ on a focused row. */
+function stepJob(dir) {
+  const rows = [...document.querySelectorAll('#jobs-body tr[data-id]')].filter(r => r.offsetParent);
+  const from = NAV_ID != null ? NAV_ID : CURRENT && CURRENT.job.id;   // the job last asked for, even if still loading
+  if (!rows.length || from == null) return null;
+  const i = rows.findIndex(r => +r.dataset.id === from);
+  const n = i < 0 ? rows[0] : rows[i + dir];
+  if (!n) return null;
+  rows.forEach(r => r.classList.toggle('sel', r === n));
+  n.scrollIntoView({block: 'nearest'});
+  openJob(+n.dataset.id);
+  return n;
+}
+document.addEventListener('keydown', e => {
+  if (!jobOpen() || document.querySelector('.ov.on') || e.ctrlKey || e.metaKey || e.altKey) return;
+  const t = e.target;
+  if (t.closest && t.closest('input,textarea,select,[contenteditable="true"],details[open]')) return;
+  const onRow = t.closest && t.closest('#jobs-body tr[data-id]');
+  const dir = (e.key === 'j' || e.key === 'J' || (onRow && e.key === 'ArrowDown')) ? 1
+            : (e.key === 'k' || e.key === 'K' || (onRow && e.key === 'ArrowUp')) ? -1 : 0;
+  if (!dir) return;
+  e.preventDefault();
+  const n = stepJob(dir);
+  if (n && onRow) n.focus({preventScroll: true});
+});
+/* Pane width: drag its left edge; double-click resets. Saved per browser. */
+function placeResizer() { const r = $('#jp-resize'); if (r) r.style.left = $('#job-pane').getBoundingClientRect().left + 'px'; }
+(function initPaneResize() {
+  const saved = +localStorage.getItem('jm-pane-w');
+  if (saved) document.documentElement.style.setProperty('--pw', saved + 'px');
+  const h = $('#jp-resize');
+  h.addEventListener('pointerdown', e => {
+    e.preventDefault(); h.setPointerCapture(e.pointerId); h.classList.add('drag'); document.body.classList.add('pane-resizing');
+    const move = ev => {
+      const w = Math.round(Math.max(380, Math.min(window.innerWidth - 560, window.innerWidth - ev.clientX)));
+      document.documentElement.style.setProperty('--pw', w + 'px'); placeResizer();
+    };
+    const up = () => {
+      h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up);
+      h.classList.remove('drag'); document.body.classList.remove('pane-resizing');
+      localStorage.setItem('jm-pane-w', Math.round($('#job-pane').getBoundingClientRect().width));
+    };
+    h.addEventListener('pointermove', move); h.addEventListener('pointerup', up);
+  });
+  h.addEventListener('dblclick', () => { document.documentElement.style.removeProperty('--pw'); localStorage.removeItem('jm-pane-w'); placeResizer(); });
+  window.addEventListener('resize', placeResizer);
+})();
+/* Note drafts are kept per job, so stepping to another job never carries a half-typed note onto it. */
+const NOTE_DRAFTS = {};
+function saveNoteDraft() {
+  const b = $('#d-body'), ta = $('#d-note-body');
+  if (b && b.dataset.job && ta) NOTE_DRAFTS[b.dataset.job] = ta.value;
+}
 document.addEventListener('click', e => { const m = $('#jm-more'); if (m && m.open && !m.contains(e.target)) m.open = false; });
 function renderDrawer(keepRoll) {
   const {job: j, rolls, files, total_qty, end_serial, folder_exists} = CURRENT;
@@ -1817,13 +1919,15 @@ function renderDrawer(keepRoll) {
   const next = {'Pending': ['Start job', 'In Progress'], 'In Progress': ['Mark complete', 'Complete'],
                 'On Hold': ['Resume job', 'In Progress'], 'Complete': ['Reopen job', 'In Progress'], 'Cancelled': ['Reopen job', 'Pending']}[j.status];
   const tile = (k, v, extra = '') => `<div class="tile"><dt>${k}</dt><dd>${v}${extra}</dd></div>`;
-  $('#d-head').innerHTML = `
+  $('#d-top').innerHTML = `
     <div class="d-title">
       <div><h2 id="jm-title"><span class="tk data">${esc(j.job_ticket || '—')}</span> ${esc(j.customer)}</h2>
       <div class="sub">${esc(j.title)} · ${esc(j.job_number)}${archived ? ', archived ' + day(j.archived_at) : ''}</div></div>
       <span class="pill ${stc(j.status)}">${esc(j.status)}</span>
-      <button class="btn quiet x" onclick="closeDrawer()" aria-label="Close job details">✕</button>
-    </div>
+      <span class="jp-nav">${(document.querySelector(`#jobs-body tr[data-id="${j.id}"]`) || {}).offsetParent ? `<button class="btn quiet" onclick="stepJob(-1)" title="Previous job (K)" aria-label="Previous job">‹</button><button class="btn quiet" onclick="stepJob(1)" title="Next job (J)" aria-label="Next job">›</button>` : ''}
+      <button class="btn quiet x" onclick="closeDrawer()" aria-label="Close job details" title="Close (Esc)">✕</button></span>
+    </div>`;
+  $('#d-head').innerHTML = `
     <dl class="jm-tiles">
       ${tile('Due', j.due_date ? dueHtml(j, new Date().toISOString().slice(0, 10)) : '<span class="sub">Not set</span>')}
       ${tile(j.job_type === 'special' ? 'Quantity' : 'To encode', fmt(total_qty || j.quantity), (j.overage_pct ? `<small>incl. +${j.overage_pct}% overage</small>` : '') + (addedQty ? `<small>${fmt(baseQty)} + ${fmt(addedQty)} added</small>` : ''))}
@@ -1886,15 +1990,16 @@ function renderDrawer(keepRoll) {
       <label class="btn sm">Add files<input type="file" multiple hidden onchange="uploadFiles(${j.id}, this)"></label>
       <span class="sub" style="color:var(--muted);font-size:12.5px">Existing files are never overwritten.</span></div>` : ''}</div>`;
 
-  h += `<div class="d-sec"><h3>Details</h3><dl class="kv">
+  right += `<div class="d-sec"><h3>Details</h3><dl class="kv">
     ${kv('PO #', esc(j.po_number || ''))}${kv('Part #', esc(j.part_number || ''))}${kv('Due date', esc(j.due_date || ''))}
     ${kv('Created', esc(j.created_at))}${kv('Updated', esc(j.updated_at))}${kv('Template', j.template_path ? esc(j.template_path.split(/[\\/]/).pop()) : '', 'wide')}
   </dl></div>`;
   h += `</div><div class="jm-col">${right}</div>`;
 
-  const draft = $('#d-note-body') ? $('#d-note-body').value : '';
+  saveNoteDraft();
   $('#d-body').innerHTML = h;
-  if (draft && $('#d-note-body')) $('#d-note-body').value = draft;
+  $('#d-body').dataset.job = j.id;
+  if (NOTE_DRAFTS[j.id] && $('#d-note-body')) $('#d-note-body').value = NOTE_DRAFTS[j.id];
 }
 function fullPath(folder, rel) {                       // as the host PC sees it (same note as Open folder)
   const sep = folder.includes('\\') ? '\\' : '/';
@@ -2019,8 +2124,8 @@ function closeOv(id) { $('#' + id).classList.remove('on'); }
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   const open = [...document.querySelectorAll('.ov.on')].pop();
-  if (open && open.id === 'ov-job') closeDrawer();
-  else if (open) open.classList.remove('on');
+  if (open) open.classList.remove('on');
+  else if (jobOpen()) closeDrawer();
 });
 
 /* ───────────────────────── new job ───────────────────────── */
@@ -3469,7 +3574,9 @@ async function poll() {
     const {stamp, serials, backup} = await api('/api/stamp');
     showSerialStatus(serials); showBackupStatus(backup);
     if (STAMP && stamp !== STAMP && !document.querySelector('.ov.on')) {
-      refreshList(); if (CURRENT && jobOpen()) openJob(CURRENT.job.id);
+      refreshList();
+      const a = document.activeElement, busy = (a && a.closest && a.closest('#job-pane') && a.matches('input,textarea,select')) || ($('#jm-more') && $('#jm-more').open);
+      if (CURRENT && jobOpen() && !busy) openJob(CURRENT.job.id, true);
     }
     STAMP = stamp;
     if ($('#conn').textContent === 'Server not responding') loadMeta();
