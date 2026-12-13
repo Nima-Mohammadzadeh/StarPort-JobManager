@@ -1267,6 +1267,8 @@ def api_roll_printer(job_id, roll_number):
         job = _load_job(conn, job_id)
         if not job:
             return err("Job not found", 404)
+        if (blocked := _roll_edit_blocked(job)):
+            return blocked
         ensure_rolls(conn, job)
         job = _lock_job(conn, job_id)
         if not job:

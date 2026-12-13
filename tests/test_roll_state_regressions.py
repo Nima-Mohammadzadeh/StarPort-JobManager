@@ -60,7 +60,6 @@ def activity_kinds(jm, jid):
 
 
 # ── 1a. Reopening a roll on a Complete job brings the job back ────────────────
-@pytest.mark.xfail(strict=True, reason="_set_rolls only moves Pending -> In Progress; a Complete job stays Complete")
 def test_reopen_roll_on_complete_job_makes_it_in_progress(jm):
     jid, _ = complete_job_with_rolls(jm)
     assert job_status(jm, jid) == "Complete"
@@ -68,7 +67,6 @@ def test_reopen_roll_on_complete_job_makes_it_in_progress(jm):
     assert job_status(jm, jid) == "In Progress"
 
 
-@pytest.mark.xfail(strict=True, reason="Complete job stays Complete, so it never reappears on /api/floor or rewind open list")
 def test_reopened_job_shows_on_floor_and_rewind_open_list(jm):
     jid, _ = complete_job_with_rolls(jm)
     assert jid not in floor_ids(jm)
@@ -78,7 +76,6 @@ def test_reopened_job_shows_on_floor_and_rewind_open_list(jm):
     assert jid in rewind_open_ids(jm)
 
 
-@pytest.mark.xfail(strict=True, reason="starting a pending roll on a Complete job leaves the job Complete")
 def test_starting_pending_roll_on_complete_job_makes_it_in_progress(jm):
     jid, _ = complete_job_with_rolls(jm)
     set_roll(jm, jid, 2, "pending")          # reset one roll
@@ -87,14 +84,12 @@ def test_starting_pending_roll_on_complete_job_makes_it_in_progress(jm):
     assert jid in floor_ids(jm)
 
 
-@pytest.mark.xfail(strict=True, reason="pausing a roll on a Complete job leaves the job Complete")
 def test_pausing_roll_on_complete_job_reactivates_job(jm):
     jid, _ = complete_job_with_rolls(jm)
     set_roll(jm, jid, 1, "paused")
     assert job_status(jm, jid) == "In Progress"
 
 
-@pytest.mark.xfail(strict=True, reason="bulk roll update on a Complete job leaves the job Complete")
 def test_bulk_reopen_on_complete_job_makes_it_in_progress(jm):
     jid, _ = complete_job_with_rolls(jm)
     r = client(jm).post(f"/api/jobs/{jid}/rolls/bulk", json={"roll_numbers": [1, 2], "status": "running"})
@@ -150,7 +145,6 @@ def test_auto_archive_leaves_recent_complete_job_alone(jm):
     assert _archived_at(jm, jid) is None
 
 
-@pytest.mark.xfail(strict=True, reason="auto_archive_completed only looks at jobs.status/completed_at, not roll states")
 def test_auto_archive_skips_complete_job_with_non_complete_roll(jm):
     """Job still says Complete (status forced), but a roll is running: must not be archived."""
     _enable_auto_archive(jm)
@@ -162,7 +156,6 @@ def test_auto_archive_skips_complete_job_with_non_complete_roll(jm):
     assert _archived_at(jm, jid) is None
 
 
-@pytest.mark.xfail(strict=True, reason="same as above, with a pending roll")
 def test_auto_archive_skips_complete_job_with_pending_roll(jm):
     _enable_auto_archive(jm)
     jid, _ = complete_job_with_rolls(jm)
@@ -190,7 +183,6 @@ def _assert_rejected(jm, jid, name, fn):
     assert all(x["status"] == "pending" for x in roll_rows(jm, jid)), name
 
 
-@pytest.mark.xfail(strict=True, reason="roll endpoints do not check the job's status")
 @pytest.mark.parametrize("name,fn", ACTIONS, ids=[a[0] for a in ACTIONS])
 def test_roll_actions_rejected_on_cancelled_job(jm, name, fn):
     jid = jm.job(1, qty=3000)["job"]["id"]
@@ -198,7 +190,6 @@ def test_roll_actions_rejected_on_cancelled_job(jm, name, fn):
     _assert_rejected(jm, jid, name, fn)
 
 
-@pytest.mark.xfail(strict=True, reason="roll endpoints do not check archived_at")
 @pytest.mark.parametrize("name,fn", ACTIONS, ids=[a[0] for a in ACTIONS])
 def test_roll_actions_rejected_on_archived_job(jm, name, fn):
     jid = jm.job(1, qty=3000)["job"]["id"]
@@ -281,7 +272,6 @@ def _race_start(jm, jid, n_roll=1):
     return results
 
 
-@pytest.mark.xfail(strict=False, reason="Start is not atomic: concurrent starts can all win (race, fails most runs; XPASS by luck is OK). Remove marker after fix")
 def test_concurrent_start_has_exactly_one_winner(jm):
     jid = jm.job(1, qty=3000)["job"]["id"]
     results = _race_start(jm, jid)
@@ -296,7 +286,6 @@ def test_concurrent_start_has_exactly_one_winner(jm):
     assert row["started_at"]
 
 
-@pytest.mark.xfail(strict=False, reason="Start is not atomic: duplicate start activity rows (race; XPASS by luck is OK). Remove marker after fix")
 def test_concurrent_start_logs_exactly_one_start_entry(jm):
     jid = jm.job(1, qty=3000)["job"]["id"]
     _race_start(jm, jid)
@@ -315,7 +304,6 @@ def test_single_start_logs_one_entry_and_sets_started_fields(jm):
 
 
 # ── rolls_done_through sets started_at ────────────────────────────────────────
-@pytest.mark.xfail(strict=True, reason="done-through sets completed_* but leaves started_at/started_by NULL")
 def test_done_through_sets_started_at_and_by(jm):
     jid = jm.job(1, qty=3000)["job"]["id"]
     r = client(jm).post(f"/api/jobs/{jid}/rolls/done-through", json={"roll_number": 2, "operator": "Sam"})
