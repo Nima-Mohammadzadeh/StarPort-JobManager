@@ -1602,6 +1602,10 @@ function showView(v) {
 }
 
 /* ───────────────────────── jobs list ───────────────────────── */
+// Local calendar date (YYYY-MM-DD). toISOString() is UTC, which is already "tomorrow" on a US evening.
+function localIso(d = new Date()) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
 const FILTERS = [['all', 'All'], ['open', 'Open', j => j.status !== 'Complete' && j.status !== 'Cancelled'], ['Pending', 'Pending'], ['In Progress', 'In progress'], ['On Hold', 'On hold'], ['Complete', 'Complete']];
 async function loadJobs() {
   const d = await api('/api/jobs?view=active&q=' + encodeURIComponent($('#q-jobs').value));
@@ -1612,7 +1616,7 @@ function renderJobs() {
   $('#status-sel').innerHTML = FILTERS.map(([k, label]) =>
     `<option value="${k}" ${k === STATUS_FILTER ? 'selected' : ''}>${label} (${JOBS.filter(filterFn(k)).length})</option>`).join('');
   const rows = JOBS.filter(filterFn(STATUS_FILTER));
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localIso();
   const tbl = $('#jobs-table');
   tbl.className = `jobs g-${GROUP_BY} d-${DENSITY}`;
   $('#group-by').value = GROUP_BY;
@@ -1662,7 +1666,7 @@ function setGroupBy(v) { GROUP_BY = v; setPref('group', v); renderJobs(); }
 function setDensity(v) { DENSITY = v; setPref('density', v); renderJobs(); }
 function toggleGroup(key) { const k = GROUP_BY + ':' + key; COLLAPSED.has(k) ? COLLAPSED.delete(k) : COLLAPSED.add(k); saveCollapsed(); renderJobs(); }
 function toggleAllGroups() {
-  const rows = JOBS.filter(filterFn(STATUS_FILTER)), keys = groupJobs(rows, new Date().toISOString().slice(0, 10)).map(g => GROUP_BY + ':' + g.key);
+  const rows = JOBS.filter(filterFn(STATUS_FILTER)), keys = groupJobs(rows, localIso()).map(g => GROUP_BY + ':' + g.key);
   const allClosed = keys.every(k => COLLAPSED.has(k));
   keys.forEach(k => allClosed ? COLLAPSED.delete(k) : COLLAPSED.add(k)); saveCollapsed(); renderJobs();
 }
@@ -1718,7 +1722,7 @@ function archiveParams() {
   const c = $('#ar-customer').value, st = $('#ar-status').value, w = $('#ar-when').value;
   if (c) p.set('customer', c); if (st) p.set('status', st);
   if (w === 'custom') { if ($('#ar-from').value) p.set('from', $('#ar-from').value); if ($('#ar-to').value) p.set('to', $('#ar-to').value); }
-  else if (w) { const d = new Date(Date.now() - w * 864e5); p.set('from', d.toISOString().slice(0, 10)); }
+  else if (w) { const d = new Date(Date.now() - w * 864e5); p.set('from', localIso(d)); }
   return p;
 }
 function archiveFilter() { AR.page = 1; $('#ar-custom').hidden = $('#ar-when').value !== 'custom'; loadArchive(); }
@@ -1825,7 +1829,7 @@ function renderDrawer(keepRoll) {
       <button class="btn quiet x" onclick="closeDrawer()" aria-label="Close job details">✕</button>
     </div>
     <dl class="jm-tiles">
-      ${tile('Due', j.due_date ? dueHtml(j, new Date().toISOString().slice(0, 10)) : '<span class="sub">Not set</span>')}
+      ${tile('Due', j.due_date ? dueHtml(j, localIso()) : '<span class="sub">Not set</span>')}
       ${tile(j.job_type === 'special' ? 'Quantity' : 'To encode', fmt(total_qty || j.quantity), (j.overage_pct ? `<small>incl. +${j.overage_pct}% overage</small>` : '') + (addedQty ? `<small>${fmt(baseQty)} + ${fmt(addedQty)} added</small>` : ''))}
       ${tile('Rolls', rolls.length ? `${done} of ${rolls.length} done` : '—', rolls.length ? `<div class="progress"><i style="width:${done / rolls.length * 100}%"></i></div>
         <small>${rolls.filter(isRunning).length ? rolls.filter(isRunning).length + ' in progress · ' : ''}${fmt(rolls.filter(isDone).reduce((a, r) => a + r.quantity, 0))} labels encoded</small>` : '')}
@@ -3173,7 +3177,7 @@ document.querySelectorAll('#feed-seg button').forEach(b => b.onclick = () => {
 });
 function feedHtml(items, withDays = true) {
   let h = '', lastDay = null;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localIso();
   items.forEach(it => {
     const d = it.ts.slice(0, 10);
     if (withDays && d !== lastDay) { h += `<div class="fi day">${d === today ? 'Today' : d}</div>`; lastDay = d; }

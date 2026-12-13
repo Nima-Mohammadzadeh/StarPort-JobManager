@@ -36,7 +36,7 @@ from serial_registry import (allocate_serials, peek_next_start, get_upc_history,
                              SERIAL_START_DEFAULT)
 from generators import (validate_upc, production_qty, roll_plan, roll_plan_plain, db_file_split,
                         generate_db_files, generate_go2_files, generate_cdo_files, generate_seq_files, DATA_SHEETS, GO2_SHEET, CDO_SHEET, SEQ_SHEET_KEYS,
-                        sheet_customer, qc_file_name, roll_plan_seq, read_go2_epcs, go2_file_names, sheet_size_error, generate_qc_sheet, qc_html, _safe_name, safe_folder_name)
+                        sheet_customer, qc_file_name, roll_plan_seq, read_go2_epcs, GO2_PREFIX, VENTURE_SHEET, VENTURE_PREFIX, CDO_EPC_LEN, go2_file_names, sheet_size_error, generate_qc_sheet, qc_html, _safe_name, safe_folder_name)
 import db as DB
 from job_build import Build, Stop, refuse
 import migrations as MIG
@@ -1704,6 +1704,63 @@ def _roll_detail(conn, o, serial=None):
     return d
 
 
+def _seq_serial(sheet, epc):
+    """The serial number inside a sequential-sheet EPC (CDO / Venture / Excelta), or None if it doesn't parse."""
+    try:
+        if sheet == CDO_SHEET:
+            return int(epc, 16)
+        if sheet == VENTURE_SHEET:
+            return int(epc[len(VENTURE_PREFIX):])
+        return int(epc[-8:])                                    # Excelta: the last 8 digits
+    except ValueError:
+        return None
+
+
+def _lookup_sequential(conn, t, job_id, res):
+    """A tag from a CDO / Venture / Excelta job. Those EPCs aren't SGTIN, so they're matched against each
+    roll's stored epc_start..epc_end (fixed-width, upper-case, so a plain string compare is a range test).
+    Returns a result dict when the tag belongs to one of those jobs, else None."""
+    owners = [dict(o) for o in conn.execute(
+        """SELECT r.*, j.job_number, j.job_ticket, j.customer, j.title, j.upc, j.archived_at, j.data_sheet
+           FROM job_rolls r JOIN jobs j ON j.id=r.job_id
+           WHERE j.data_sheet IN (%s) AND r.epc_start IS NOT NULL AND LENGTH(r.epc_start)=?
+                 AND r.epc_start<=? AND r.epc_end>=? AND j.status!='Cancelled'
+           ORDER BY (j.archived_at IS NULL) DESC, j.id DESC""" % ",".join("?" * len(SEQ_SHEET_KEYS)),
+        (*SEQ_SHEET_KEYS, len(t), t, t))]
+    if not owners:
+        return None
+
+    def detail(o):
+        return _roll_detail(conn, o, _seq_serial(o["data_sheet"], t))
+    if job_id:
+        mine = [o for o in owners if o["job_id"] == job_id]
+        if mine:
+            return res("found", "", roll=detail(mine[0]))
+        o = owners[0]
+        return res("other_job", f"This tag is from a different job: {o['customer']}, ticket "
+                                f"{o['job_ticket'] or o['job_number']}, roll {o['roll_number']}.", roll=detail(o))
+    if len(owners) == 1:
+        return res("found", "", roll=detail(owners[0]))
+    return res("ambiguous", "That serial is in more than one job. Open the job first, then scan.")
+
+
+def _lookup_go2(conn, t, job_id, res):
+    """A GO2 tag (E2004 + 19 random hex). GO2 EPCs are random, so no roll holds a range of them; the only
+    record is the Data sheet in the job folder. Finds the job (not the roll) by reading those sheets."""
+    jobs = [dict(r) for r in conn.execute(
+        """SELECT id, job_number, job_ticket, customer, title, folder_path FROM jobs
+           WHERE data_sheet=? AND status!='Cancelled' AND archived_at IS NULL AND folder_path IS NOT NULL
+           ORDER BY (id=?) DESC, id DESC LIMIT 25""", (GO2_SHEET, job_id or 0))]
+    for j in jobs:
+        try:
+            if t in read_go2_epcs(j["folder_path"]):
+                return res("job", "", job_id=j["id"], job_ticket=j["job_ticket"], job_number=j["job_number"],
+                           customer=j["customer"], title=j["title"], status=None)
+        except OSError:
+            continue                                            # folder not reachable: try the next job
+    return None
+
+
 def _lookup(conn, raw, job_id=None):
     """What is this tag? Read-only: nothing is recorded."""
     t = _clean_epc(raw)
@@ -1739,8 +1796,16 @@ def _lookup(conn, raw, job_id=None):
                                   "Set it to send the EPC as hex.")
         t = out["epc"] = runs[0]
         out["note"] = "Extra text around the tag was ignored. Clear the prefix and suffix in Serial Magic Keys settings."
+    if len(t) == CDO_EPC_LEN:                       # CDO tags are 8 hex digits, not 24
+        hit = _lookup_sequential(conn, t, job_id, res)
+        if hit:
+            return hit
     if len(t) != 24:
         return res("invalid", f"That is {len(t)} characters; an EPC is 24. Check that Serial Magic sends the full EPC.")
+    if not t.startswith("30"):                      # not SGTIN: Venture / Excelta rolls, or a GO2 sheet
+        hit = _lookup_sequential(conn, t, job_id, res) or (_lookup_go2(conn, t, job_id, res) if t.startswith(GO2_PREFIX) else None)
+        if hit:
+            return hit
     if t.startswith("E2"):
         return res("tid", "That looks like a TID (it starts with E2), not an EPC. Set the reader to report the EPC.")
     if not t.startswith("30") or format(int(t, 16), "096b")[11:14] != "101":
