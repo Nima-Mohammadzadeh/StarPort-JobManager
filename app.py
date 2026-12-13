@@ -1268,6 +1268,9 @@ def api_roll_printer(job_id, roll_number):
         if not job:
             return err("Job not found", 404)
         ensure_rolls(conn, job)
+        job = _lock_job(conn, job_id)
+        if not job:
+            return err("Job not found", 404)
         row = conn.execute("SELECT status, printer FROM job_rolls WHERE job_id=? AND roll_number=?",
                            (job_id, roll_number)).fetchone()
         if not row:
@@ -1374,6 +1377,15 @@ def _reopen_if_rolls_unfinished(conn, job, who):
     return True
 
 
+def _lock_job(conn, job_id):
+    """Take SQLite's write lock now (BEGIN IMMEDIATE) and re-read the job under it, so a
+    read-check-write on rolls can't interleave with another request. Commits anything
+    pending first (ensure_rolls commits). Released by the caller's conn.commit()."""
+    conn.commit()
+    conn.execute("BEGIN IMMEDIATE")
+    return _load_job(conn, job_id)
+
+
 def _set_rolls(job_id, nums, status, who, note=""):
     """Roll states: pending (not started) → running (in progress) ⇄ paused → complete.
     Any state can be reset to pending. An optional note (e.g. why it was paused) is
@@ -1387,6 +1399,9 @@ def _set_rolls(job_id, nums, status, who, note=""):
         if (blocked := _roll_edit_blocked(job)):
             return blocked
         ensure_rolls(conn, job)
+        job = _lock_job(conn, job_id)
+        if not job:
+            return err("Job not found", 404)
         ts, changed, words = now_str(), [], []
         for n in nums:
             row = conn.execute("SELECT status FROM job_rolls WHERE job_id=? AND roll_number=?", (job_id, n)).fetchone()
@@ -1456,10 +1471,16 @@ def api_rolls_done_through(job_id):
         if (blocked := _roll_edit_blocked(job)):
             return blocked
         ensure_rolls(conn, job)
+        job = _lock_job(conn, job_id)
+        if not job:
+            return err("Job not found", 404)
         who = (data.get("operator") or "").strip()[:40] or actor()
-        cur = conn.execute("""UPDATE job_rolls SET status='complete', completed_at=?, completed_by=?
+        ts = now_str()
+        # started_at/by filled in too so duration reporting works for caught-up rolls.
+        cur = conn.execute("""UPDATE job_rolls SET status='complete', completed_at=?, completed_by=?,
+                          started_at=COALESCE(started_at, ?), started_by=COALESCE(started_by, ?)
                           WHERE job_id=? AND roll_number<=? AND status='pending'""",
-                           (now_str(), who, job_id, upto))
+                           (ts, who, ts, who, job_id, upto))
         if cur.rowcount:
             if job["status"] == "Pending":
                 conn.execute("UPDATE jobs SET status='In Progress' WHERE id=?", (job_id,))
