@@ -1351,6 +1351,29 @@ def _ranges(nums):
     return ", ".join(out)
 
 
+def _roll_edit_blocked(job):
+    """Roll changes make no sense on a cancelled or archived job. Returns an error response, or None."""
+    if job.get("archived_at"):
+        return err("This job is archived. Move it back to jobs before changing its rolls.", 409)
+    if job["status"] == "Cancelled":
+        return err("This job is cancelled. Reopen it before changing its rolls.", 409)
+    return None
+
+
+def _reopen_if_rolls_unfinished(conn, job, who):
+    """A Complete job with a roll that is no longer done goes back to In Progress, so it shows up on the
+    floor and rewind lists again and auto-archive leaves it alone. (Setting Complete stays the user's job.)"""
+    if job["status"] != "Complete":
+        return False
+    open_rolls = conn.execute("SELECT COUNT(*) FROM job_rolls WHERE job_id=? AND status NOT IN ('complete','verified')",
+                              (job["id"],)).fetchone()[0]
+    if not open_rolls:
+        return False
+    conn.execute("UPDATE jobs SET status='In Progress', completed_at=NULL WHERE id=?", (job["id"],))
+    log_activity(conn, "status", job["id"], f"{job_label(job)} set to In Progress (a roll was reopened)", who)
+    return True
+
+
 def _set_rolls(job_id, nums, status, who, note=""):
     """Roll states: pending (not started) → running (in progress) ⇄ paused → complete.
     Any state can be reset to pending. An optional note (e.g. why it was paused) is
@@ -1361,6 +1384,8 @@ def _set_rolls(job_id, nums, status, who, note=""):
         job = _load_job(conn, job_id)
         if not job:
             return err("Job not found", 404)
+        if (blocked := _roll_edit_blocked(job)):
+            return blocked
         ensure_rolls(conn, job)
         ts, changed, words = now_str(), [], []
         for n in nums:
@@ -1396,6 +1421,7 @@ def _set_rolls(job_id, nums, status, who, note=""):
             if status in ("running", "paused", "complete") and job["status"] == "Pending":
                 conn.execute("UPDATE jobs SET status='In Progress' WHERE id=?", (job_id,))
             conn.execute("UPDATE jobs SET updated_at=? WHERE id=?", (ts, job_id))
+            _reopen_if_rolls_unfinished(conn, job, who)
             if note and len(changed) == 1:
                 conn.execute("INSERT INTO job_notes (job_id, roll_number, author, body, important, created_at)"
                              " VALUES (?,?,?,?,0,?)", (job_id, changed[0], who, note, ts))
@@ -1427,6 +1453,8 @@ def api_rolls_done_through(job_id):
         job = _load_job(conn, job_id)
         if not job:
             return err("Job not found", 404)
+        if (blocked := _roll_edit_blocked(job)):
+            return blocked
         ensure_rolls(conn, job)
         who = (data.get("operator") or "").strip()[:40] or actor()
         cur = conn.execute("""UPDATE job_rolls SET status='complete', completed_at=?, completed_by=?
@@ -1436,6 +1464,7 @@ def api_rolls_done_through(job_id):
             if job["status"] == "Pending":
                 conn.execute("UPDATE jobs SET status='In Progress' WHERE id=?", (job_id,))
             conn.execute("UPDATE jobs SET updated_at=? WHERE id=?", (now_str(), job_id))
+            _reopen_if_rolls_unfinished(conn, job, who)
             log_activity(conn, "roll", job_id, f"{job_label(job)}: {cur.rowcount} rolls done through roll {upto}"
                          + _roll_progress(conn, job_id), who)
         conn.commit()
@@ -3341,7 +3370,9 @@ def auto_archive_completed():
     with DB.connect() as conn:
         jobs = [dict(r) for r in conn.execute(
             """SELECT * FROM jobs WHERE status='Complete' AND archived_at IS NULL
-           AND completed_at IS NOT NULL AND completed_at <= ?""", (cutoff,))]
+           AND completed_at IS NOT NULL AND completed_at <= ?
+           AND NOT EXISTS (SELECT 1 FROM job_rolls r WHERE r.job_id = jobs.id
+                           AND r.status NOT IN ('complete','verified'))""", (cutoff,))]
         ts, ranked = now_str(), False
         for job in jobs:
             conn.execute("UPDATE jobs SET archived_at=?, updated_at=?, priority_rank=NULL WHERE id=?", (ts, ts, job["id"]))
