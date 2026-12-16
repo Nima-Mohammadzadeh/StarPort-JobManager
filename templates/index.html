@@ -1002,6 +1002,43 @@ html[data-theme=dark]{--on-fill:#06161A; --amber-ink:#EBC98A; --red-ink:#F5B1AB;
 :where(html[data-theme=dark]) .st-in-progress{border-color:#2A4A68}:where(html[data-theme=dark]) .st-on-hold{border-color:#44396E}
 :where(html[data-theme=dark]) .st-pending{border-color:#5A4720}:where(html[data-theme=dark]) .st-complete{border-color:#2A5A36}:where(html[data-theme=dark]) .st-cancelled{border-color:#6B3532}
 :where(html[data-theme=dark]) .note .m .acts button{color:#7E959B}
+/* roll tracker table (mock: 42px rows, 26px pickers, 84px action) */
+.w-body2{grid-template-columns:660px minmax(0,1fr)}
+.rt-card{background:#fff;border:1px solid #E1E7E9;border-radius:8px;overflow:hidden;display:flex;flex-direction:column}
+.rt-card .rfilter{margin:0;border:0;border-radius:0;border-bottom:1px solid #E1E7E9;background:#F2F5F5;padding:4px;gap:2px}
+.rt-card .rfilter button{border:0;border-radius:5px;height:26px;padding:0 9px;color:#566B70;background:none}
+.rt-card .rfilter button.on{background:#fff;box-shadow:0 0 0 1px #C9D3D6;font-weight:700;color:#0E1F24}
+.rt-alert{padding:5px 10px;background:#FDECEA;color:#A32A1F;font-size:13px;font-weight:600;border-bottom:1px solid #F4C7C1}
+.rt-head{display:flex;gap:6px;padding:5px 8px;font-size:12px;font-weight:700;color:#566B70;letter-spacing:.04em;border-bottom:1px solid #EDF1F2;white-space:nowrap}
+.rt-head .c1{width:162px}.rt-head .c2{flex:1;min-width:120px;margin:0 8px;text-align:center}.rt-head .c3{width:66px}.rt-head .c4{width:82px}.rt-head .c5{width:98px;text-align:right}
+.rt-card .rlist{gap:0;padding:0;border:0;min-height:0;max-height:calc(100vh - 300px)}
+.rt-card .rb-body{border:0;border-radius:0;box-shadow:none}
+.rt-card .rb-head{width:100%;height:28px;padding:0 10px;border:0;border-bottom:1px solid #E1E7E9;border-radius:0;background:#F6F8F9;font-size:13.5px}
+.rrow{display:flex;align-items:center;gap:6px;height:42px;padding:0 8px;border-bottom:1px solid #F2F5F5;background:#fff;position:relative}
+.rrow.s-done{background:#FAFCFC}
+.rrow.on{background:#DDF1EE;box-shadow:inset 3px 0 0 #0F766E}
+.rr-pick{width:162px;flex:none;height:34px;display:flex;align-items:center;gap:6px;border:0;background:none;padding:0;text-align:left;color:#0E1F24;font-size:14px;cursor:pointer;position:relative}
+.rr-n{width:22px;font-size:14px}
+.rr-pick .g{width:12px;font-size:12px;color:#2B3E43}
+.rrow.s-done .g{color:#1F5A37}.rrow.s-running .g{color:#2563A8}
+.rr-rec{font-family:Consolas,Menlo,monospace;font-weight:700;white-space:nowrap;font-size:14px}
+.rr-pick .dot{position:absolute;left:30px;top:3px;width:7px;height:7px;border-radius:50%;background:var(--amber);box-shadow:0 0 0 2px #fff}
+.rr-epc{flex:1;min-width:120px;margin:0 8px;display:flex;flex-direction:column;align-items:center;line-height:1.25;font-family:Consolas,Menlo,monospace;white-space:nowrap;font-size:14px;color:#2B3E43}
+.rr-epc small{font-size:11.5px;color:#566B70}
+.rr-sel{height:26px;border:1px solid #C9D3D6;border-radius:5px;font-size:13px;background:#fff;color:#566B70;padding:0 2px}
+.rr-printer{width:66px}.rr-name{width:82px}
+.rr-sel.set{color:#0E1F24}
+.rr-sel.run{border-color:#4A8FD8;color:#2563A8}
+.rr-sel:disabled{background:#F6F8F9;opacity:1}
+.rr-sel.need{border:1.5px solid #C2372B;box-shadow:0 0 0 2px #F8D7D3}
+.rr-act{width:84px;height:26px;flex:none;border-radius:5px;font-size:13px;font-weight:700;white-space:nowrap;border:0;cursor:pointer;padding:0}
+.rr-act.start{background:#2563A8;color:#fff}.rr-act.complete{background:#2A7430;color:#fff}
+.rr-act.start.dash{border:1.5px dashed #2563A8;background:#E3EEF9;color:#1E4F86}
+.rr-act.complete.dash{border:1.5px dashed #2A7430;background:#E3F2E4;color:#1F5A37}
+.rr-when{width:98px;flex:none;text-align:right;font-size:12.5px;color:#566B70;white-space:nowrap}
+:where(html[data-theme=dark]) .rt-card,:where(html[data-theme=dark]) .rrow{background:var(--surface);border-color:var(--line)}
+:where(html[data-theme=dark]) .rrow.on{background:#12302F}
+:where(html[data-theme=dark]) .rr-pick,:where(html[data-theme=dark]) .rr-epc,:where(html[data-theme=dark]) .rr-sel.set{color:var(--ink)}
 </style>
 </head>
 <body>
@@ -2887,12 +2924,18 @@ function rtNextOpen(rolls, n, isDoneFn) {
 /* roll-tracker-logic:end */
 let FLOOR = [], FLOOR_FILTER = 'running', WORK = null, WORK_ROLL = null, ROLL_FILTER = 'all', RECS = {}; const VERIFY = {};
 let PRINTERS = {printers: [], busy: []};
-function setRollFilter(k) { ROLL_FILTER = k; renderWork(); }
+function setRollFilter(k) { ROLL_FILTER = k; renderWorkKeep(); }
 const FFILTERS = [['all', 'All', () => true], ['running', 'Active', j => j.status === 'In Progress'], ['queued', 'Queued', j => j.status === 'Pending'],
   ['hold', 'On hold', j => j.status === 'On Hold']];
+/* Encoder names come from Settings (GET /api/floor/config), loaded once. Empty list: no Name pickers, actions ask by popup. */
+let ENCODERS = [], ENCODERS_LOADED = false;
+async function loadEncoders() {
+  if (ENCODERS_LOADED) return;
+  try { ENCODERS = (await api('/api/floor/config')).encoders || []; ENCODERS_LOADED = true; } catch (_) { /* try again next load */ }
+}
 async function loadFloor(keepWork) {
   const d = await api('/api/floor'); FLOOR = d.jobs;
-  await loadPrinters();
+  await Promise.all([loadPrinters(), loadEncoders()]);
   renderFloor();
   if (WORK && !keepWork) openWork(WORK.job.id, true);
 }
@@ -2964,7 +3007,7 @@ async function openWork(id, quiet) {
   try { d = await api('/api/jobs/' + id); } catch (e) { if (!quiet) toast(e.message, true); return; }
   const draft = $('#w-note-body') ? [$('#w-note-body').value, $('#w-note-roll').value, $('#w-note-imp').checked] : null;
   const sameJob = WORK && WORK.job.id === id;
-  if (!sameJob) { WORK_ROLL = null; ROLL_FILTER = 'all'; }
+  if (!sameJob) { WORK_ROLL = null; ROLL_FILTER = 'all'; ROW_NEED = null; }
   const vfocus = document.activeElement && document.activeElement.id === 'verify-in' ? $('#verify-in').value : null;
   WORK = d; renderWork();
   if (vfocus !== null && $('#verify-in')) { $('#verify-in').value = vfocus; $('#verify-in').focus(); }
@@ -2988,7 +3031,7 @@ function pickDefaultRoll(rolls) {
 const BATCH = 10, BATCH_OPEN = {};
 function toggleBatch(b) {
   const k = WORK.job.id + ':' + b, el = document.querySelector(`.rb[data-b="${b}"]`);
-  BATCH_OPEN[k] = el.classList.contains('closed'); renderWork();
+  BATCH_OPEN[k] = el.classList.contains('closed'); renderWorkKeep();
 }
 /* Record numbers: what an encoder types into BarTender ("print records 1 to 500"). A roll's records follow on from
    the rolls before it. When the job's database is split into files of qty_db rows, numbering restarts in each file. */
@@ -3018,16 +3061,109 @@ function recMap(job, rolls, additions = []) {
 }
 const recText = sg => `${fmt(sg.from)}–${fmt(sg.to)}`;
 const recCopy = sg => `${sg.from}-${sg.to}`;
+/* One roll per row: [# glyph records] [EPC tail / serials] [printer] [name] [action]. Picks live in ROW_PICK until the action runs. */
+const ROW_PICK = {};
+let ROW_NEED = null;   // {n, missing:{printer, name}} after pressing a not-ready Start/Complete
+const rowKey = n => WORK.job.id + ':' + n;
+const rollByNo = n => WORK.rolls.find(x => x.roll_number === n);
+const noteRollSet = () => new Set(WORK.notes.filter(n => n.roll_number).map(n => n.roll_number));
+function rowSelectHtml(kind, r, st, value, missing) {
+  const j = WORK.job, none = kind === 'printer' ? (st === 'running' && r.printer ? 'No printer' : 'Printer') : 'Name\u2026';
+  let names = kind === 'printer' ? [...PRINTERS.printers] : [...ENCODERS];
+  if (value && !names.some(x => x.toLowerCase() === value.toLowerCase())) names.push(value);
+  const cur = names.find(x => x.toLowerCase() === (value || '').toLowerCase()) || '';
+  const opts = names.map(x => {
+    const busy = kind === 'printer' && st !== 'done' && busyOn(x, j.id, r.roll_number);
+    return `<option value="${esc(x)}" ${x === cur ? 'selected' : ''}>${esc(x)}${busy ? ' \u00b7 busy' : ''}</option>`;
+  }).join('');
+  const aria = kind === 'printer' ? `Printer for roll ${r.roll_number}` : `Who is working roll ${r.roll_number}`;
+  return `<select class="rr-sel rr-${kind} ${st === 'running' && kind === 'printer' ? 'run' : ''} ${cur ? 'set' : ''} ${missing ? 'need' : ''}" aria-label="${aria}"
+    ${st === 'done' ? 'disabled' : ''} onchange="rowPick(${r.roll_number},'${kind}',this.value)"><option value="" ${cur ? '' : 'selected'}>${none}</option>${opts}</select>`;
+}
 function rollRowHtml(r, noteRolls) {
-  const st = RSTATE(r), who = st === 'done' ? r.completed_by : st === 'pending' ? '' : (r.paused_by || r.started_by);
-  const on = r.roll_number === WORK_ROLL, rec = RECS[r.roll_number], sg = rec.segs[0];
+  const st = RSTATE(r), who = st === 'done' ? r.completed_by : (r.paused_by || r.started_by);
+  const on = r.roll_number === WORK_ROLL, rec = RECS[r.roll_number], sg = rec.segs[0], n = r.roll_number;
+  const pk = ROW_PICK[rowKey(n)] || {}, namesOn = ENCODERS.length > 0;
   const rng = recText(sg) + (rec.segs.length > 1 ? ' +' : '');
-  const right = st === 'running' ? (r.printer ? `<span class="pchip">${esc(r.printer)}</span>` : '<span class="pchip none">No printer</span>') : esc(who || '');
-  const lbl = `Roll ${r.roll_number}, records ${recText(sg)}${rec.multi ? ` in database file ${sg.file}` : ''}, ${RLABEL[st]}${r.printer ? ' on ' + r.printer : ''}${who ? ' by ' + who : ''}${noteRolls.has(r.roll_number) ? ', has notes' : ''}`;
-  return `<button class="ri s-${st} ${on ? 'on' : ''}" role="option" aria-selected="${on}" data-n="${r.roll_number}" title="${esc(lbl)}" aria-label="${esc(lbl)}" onclick="openRoll(${r.roll_number})">
-    <span class="rno">${r.roll_number}</span><span class="g" aria-hidden="true">${RGLYPH[st]}</span>
-    <span class="rec data">${esc(rng)}${rec.multi ? `<small>${typeof sg.file === 'number' ? 'DB ' + sg.file : esc(sg.file)}</small>` : ''}</span><span class="who">${right}</span>
-    ${noteRolls.has(r.roll_number) ? '<span class="dot" title="Has notes"></span>' : ''}</button>`;
+  const fileTag = typeof sg.file === 'number' ? 'DB ' + sg.file : sg.file;
+  const lbl = `Roll ${n}, records ${recText(sg)}${rec.multi ? ` in database file ${fileTag}` : ''}, ${RLABEL[st]}${r.printer ? ' on ' + r.printer : ''}${who ? ' by ' + who : ''}${noteRolls.has(n) ? ', has notes' : ''}`;
+  const tip = (rec.multi ? fileTag + ' \u00b7 ' : '') + RLABEL[st] + (who ? ' \u00b7 ' + who : '');
+  const act = rtRowAction(st, pk, namesOn), need = ROW_NEED && ROW_NEED.n === n ? ROW_NEED.missing : {};
+  const printerVal = st === 'pending' ? pk.printer : r.printer, nameVal = st === 'done' ? r.completed_by : pk.name;
+  const tail = st === 'done'
+    ? `<span class="rr-when">${r.completed_at ? esc(r.completed_at.slice(5, 16).replace('-', '/')) + ' done' : 'done'}</span>`
+    : `<button class="rr-act ${st === 'running' ? 'complete' : 'start'} ${act.ready ? '' : 'dash'}" onclick="rowAct(${n})"
+        aria-label="${st === 'running' ? 'Complete' : 'Start'} roll ${n}" ${act.ready ? '' : `title="${esc(rtNeedText(n, act.missing))}"`}>${st === 'running' ? '\u2713 Complete' : '\u25b6 Start'}</button>`;
+  return `<div class="rrow s-${st} ${on ? 'on' : ''}" data-n="${n}">
+    <button class="rr-pick" role="option" aria-selected="${on}" title="${esc(tip)}" aria-label="${esc(lbl)}" onclick="openRoll(${n})">
+      <b class="rr-n">${n}</b><span class="g" aria-hidden="true">${RGLYPH[st]}</span><span class="rr-rec data">${esc(rng)}</span>${noteRolls.has(n) ? '<span class="dot" title="Has notes"></span>' : ''}</button>
+    <span class="rr-epc data" title="${r.epc_start ? esc('First ' + r.epc_start + '  Last ' + r.epc_end) : ''}"><span>${esc(rtEpcTail(r.epc_start, r.epc_end))}</span>${r.serial_start ? `<small>${fmt(r.serial_start)}\u2013${fmt(r.serial_end)}</small>` : ''}</span>
+    ${rowSelectHtml('printer', r, st, printerVal, need.printer)}${namesOn ? rowSelectHtml('name', r, st, nameVal, need.name) : ''}${tail}</div>`;
+}
+const rtAlertHtml = () => ROW_NEED ? `<div class="rt-alert" role="alert">${esc(rtNeedText(ROW_NEED.n, ROW_NEED.missing))}</div>` : '';
+function rowRefresh(n) {
+  const el = document.querySelector(`.rrow[data-n="${n}"]`);
+  if (el) el.outerHTML = rollRowHtml(rollByNo(n), noteRollSet());
+  const a = $('#rt-need'); if (a) a.innerHTML = rtAlertHtml();
+}
+/* Who signs this action: the name picked on the row, else the popup when there are no encoder names to pick from. */
+async function rollWho(n, prompt, sub = '') {
+  const pk = ROW_PICK[rowKey(n)] || {};
+  if (pk.name) return pk.name;
+  return ENCODERS.length ? null : askName(prompt, sub);
+}
+function rowNeed(n, missing) {
+  ROW_NEED = {n, missing}; WORK_ROLL = n; renderWorkKeep();
+  const b = document.querySelector(`.rrow[data-n="${n}"]`); if (b) b.scrollIntoView({block: 'nearest'});
+}
+function busyOk(name, r) {
+  const o = name && busyOn(name, WORK.job.id, r.roll_number);
+  return !o || confirm(`${name} is running ${o.customer} ${o.job_ticket || o.job_number}, roll ${o.roll_number}. Put roll ${r.roll_number} on it too?`);
+}
+async function rowPick(n, key, value) {
+  const r = rollByNo(n), j = WORK.job, k = rowKey(n), st = RSTATE(r);
+  if (!r || st === 'done') return;
+  if (st === 'running' && key === 'printer') {
+    if (value === (r.printer || '')) return rowRefresh(n);
+    if (ENCODERS.length && !(ROW_PICK[k] || {}).name) { rowNeed(n, {printer: false, name: true}); return; }
+    if (!busyOk(value, r)) return rowRefresh(n);
+    const who = await rollWho(n, value ? `Who is loading roll ${n} on ${value}?` : `Who is taking roll ${n} off its printer?`); if (!who) return rowRefresh(n);
+    try {
+      await api(`/api/jobs/${j.id}/rolls/${n}/printer`, {method: 'POST', body: {printer: value, operator: who}});
+      toast(value ? `Roll ${n} is on ${value}` : `Roll ${n} taken off its printer`);
+      delete ROW_PICK[k]; ROW_NEED = null; await openWork(j.id); loadFloor(true);
+    } catch (e) { toast(e.message, true); rowRefresh(n); }
+    return;
+  }
+  ROW_PICK[k] = {...(ROW_PICK[k] || {}), [key]: value};
+  if (ROW_NEED && ROW_NEED.n === n) {
+    ROW_NEED.missing = {...ROW_NEED.missing, [key]: false};
+    if (!ROW_NEED.missing.printer && !ROW_NEED.missing.name) ROW_NEED = null;
+  }
+  rowRefresh(n);
+}
+async function rowAct(n) {
+  const r = rollByNo(n), j = WORK.job, k = rowKey(n), st = RSTATE(r);
+  const act = rtRowAction(st, ROW_PICK[k], ENCODERS.length > 0);
+  if (!act.kind) return;
+  if (!act.ready) return rowNeed(n, act.missing);
+  const pk = ROW_PICK[k] || {};
+  try {
+    if (act.kind === 'start') {
+      if (!busyOk(pk.printer, r)) return;
+      const who = await rollWho(n, `Who is loading roll ${n} on ${pk.printer}?`); if (!who) return;
+      await api(`/api/jobs/${j.id}/rolls/${n}/printer`, {method: 'POST', body: {printer: pk.printer, operator: who}});
+      toast(`Roll ${n} is on ${pk.printer}`);
+    } else {
+      const who = await rollWho(n, `Who completed roll ${n}?`, `${j.customer}, ticket ${j.job_ticket || j.job_number}`); if (!who) return;
+      await api(`/api/jobs/${j.id}/rolls/${n}`, {method: 'POST', body: {status: 'complete', operator: who}});
+      toast(`Roll ${n} done`);
+      const next = rtNextOpen(WORK.rolls, n, isDone); if (next) WORK_ROLL = next;
+    }
+    delete ROW_PICK[k]; ROW_NEED = null;
+    await openWork(j.id); loadFloor(true);
+    const sel = document.querySelector('.rrow.on'); if (sel) sel.scrollIntoView({block: 'nearest'});
+  } catch (e) { toast(e.message, true); }
 }
 function rollBatchesHtml(rolls, noteRolls) {
   const shown = rolls.filter(r => ROLL_FILTER === 'all' || RSTATE(r) === ROLL_FILTER || r.roll_number === WORK_ROLL);
@@ -3047,8 +3183,14 @@ function rollBatchesHtml(rolls, noteRolls) {
       ${open ? `<div class="rb-body">${blocks[b].map(r => rollRowHtml(r, noteRolls)).join('')}</div>` : ''}</div>`;
   }).join('');
 }
+function renderWorkKeep() {
+  const draft = $('#w-note-body') ? [$('#w-note-body').value, $('#w-note-roll').value, $('#w-note-imp').checked] : null;
+  renderWork();
+  if (draft && $('#w-note-body')) { $('#w-note-body').value = draft[0]; $('#w-note-roll').value = draft[1]; $('#w-note-imp').checked = draft[2]; }
+}
 function renderWork() {
   const {job: j, rolls, notes, total_qty} = WORK;
+  const oldList = document.querySelector('.rlist'), keepTop = oldList && +oldList.dataset.job === j.id ? oldList.scrollTop : 0;
   RECS = recMap(j, rolls, WORK.additions || []);
   if (!rolls.some(r => r.roll_number === WORK_ROLL)) WORK_ROLL = pickDefaultRoll(rolls);
   const cnt = s => rolls.filter(r => RSTATE(r) === s).length;
@@ -3067,9 +3209,11 @@ function renderWork() {
   const listHtml = !rolls.length ? `<div class="ticketnote">This job has no rolls to track (no UPC or labels per roll).</div>` : `
     ${done === rolls.length ? `<div class="alldone"><b>All ${rolls.length} rolls done.</b>
       ${j.status !== 'Complete' ? `<button class="btn primary sm" onclick="workStatus('Complete')">Mark job complete</button>` : ''}</div>` : ''}
-    <div class="seg sm rfilter" role="group" aria-label="Filter rolls">${[['all', 'All', rolls.length], ['pending', 'Not started', cnt('pending')], ['running', 'In progress', cnt('running')], ['done', 'Done', done]].map(([k, l, n]) =>
+    <div class="rt-card"><div class="seg sm rfilter" role="group" aria-label="Filter rolls">${[['all', 'All', rolls.length], ['pending', 'Not started', cnt('pending')], ['running', 'In progress', cnt('running')], ['done', 'Done', done]].map(([k, l, n]) =>
       `<button class="${k === ROLL_FILTER ? 'on' : ''}" aria-pressed="${k === ROLL_FILTER}" onclick="setRollFilter('${k}')">${l}<b>${n}</b></button>`).join('')}</div>
-    <div class="rlist" role="listbox" aria-label="Rolls">${rollBatchesHtml(rolls, noteRolls)}</div>`;
+    <div id="rt-need">${rtAlertHtml()}</div>
+    <div class="rt-head"><span class="c1"># RECORDS</span><span class="c2">EPC LAST 5 HEX / SERIALS</span><span class="c3">PRINTER</span>${ENCODERS.length ? '<span class="c4">NAME</span>' : ''}<span class="c5">ACTION</span></div>
+    <div class="rlist" role="listbox" aria-label="Rolls" data-job="${j.id}">${rollBatchesHtml(rolls, noteRolls)}</div></div>`;
 
   const prog = rolls.length ? `<div class="wh-prog" role="group" aria-label="Job progress">
       <span class="stack-bar" aria-hidden="true"><i class="d" style="width:${pct(done)}%"></i><i class="r" style="width:${pct(cnt('running'))}%"></i></span>
@@ -3091,6 +3235,7 @@ function renderWork() {
       <div class="w-rolls">${listHtml}</div>
       <div class="w-roll" id="rollpanel">${rollPanelHtml()}</div>
     </div>`;
+  if (keepTop && $('.rlist')) $('.rlist').scrollTop = keepTop;
   if (NOTE_TAB === 'hist') loadJobHistory(j.id);
 }
 
@@ -3184,9 +3329,9 @@ function rollPanelHtml() {
 function openRoll(n) {
   WORK_ROLL = n;
   refreshCard();
-  document.querySelectorAll('.rlist .ri').forEach(b => { const on = +b.dataset.n === n; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
-  let b = document.querySelector('.rlist .ri.on');
-  if (!b) { delete BATCH_OPEN[WORK.job.id + ':' + Math.floor((n - 1) / BATCH)]; renderWork(); b = document.querySelector('.rlist .ri.on'); }
+  document.querySelectorAll('.rlist .rrow').forEach(b => { const on = +b.dataset.n === n; b.classList.toggle('on', on); b.querySelector('.rr-pick').setAttribute('aria-selected', on); });
+  let b = document.querySelector('.rlist .rrow.on');
+  if (!b) { delete BATCH_OPEN[WORK.job.id + ':' + Math.floor((n - 1) / BATCH)]; renderWorkKeep(); b = document.querySelector('.rlist .rrow.on'); }
   if (b) b.scrollIntoView({block: 'nearest'});
 }
 function showLeft() { $('#pausebox').classList.add('on'); $('#pause-why').focus(); }
