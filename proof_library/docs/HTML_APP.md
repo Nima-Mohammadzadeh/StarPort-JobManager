@@ -32,20 +32,18 @@ scripts, so keep all JavaScript in `js/`.
 
 ## Working on it on your own PC
 
-You do not need the shared host, the Z: drive, or live data:
+You do not need the shared host, the Z: drive, or live data. From the Job Manager folder:
 
 ```sh
-python tools/dev_server.py --demo
+python mock_demo/run_mock.py --reset
 ```
 
-Then open <http://127.0.0.1:8765/>. It uses a temporary copy of the bundled sample registry (808 proofs) and an
-empty proof folder, and turns Proof Management on with the temporary admin sign-in (user `Admin`, password `ADMIN1234`). `--demo` adds one
-new PDF, one proof on hold and three linked jobs (10001-10003) so every tab has something to show. Other options: `--port 9000`, `--password "..."`,
-`--read-only` (to see what QA PCs see).
+Then open <http://127.0.0.1:5051/> and pick **Proofs** in the side menu (or go straight to
+<http://127.0.0.1:5051/proofs/>). The sandbox uses a copy of the bundled sample registry (808 proofs), one job
+linked to an approved proof (JOB-0001) and one proof on hold (UPC 036000291452). Admin sign-in: `Admin` / `ADMIN1234`.
 
 Edit any file in `app/web` and refresh the browser: HTML, CSS and JavaScript changes need no restart.
-Restart the dev server after changing a `.py` file. On Windows use the same Python as the launcher
-(3.10 or newer); on a Mac or Linux any Python 3.10+ works.
+Restart the sandbox after changing a `.py` file.
 
 ## The host's API
 
@@ -101,9 +99,8 @@ publish something it shouldn't:
 
 - The **host** itself (`web_host.py`, `web_api.py`, the registry, scanner and publish code): browsers can't read
   `Z:\Proofs` or write the workbook.
-- The **launcher** (`Launch_Proof_Library.bat` > Start everything): it starts the host and opens the app.
-  Its right-click menu still has the older desktop windows and the setup dialogs (registry source, room network,
-  hosted access). The browser app covers all daily work, so those desktop windows can be retired later.
+- Inside Job Manager there is no launcher and no desktop windows: Job Manager's `run.bat` starts the host
+  (`proof_engine.py`), and the old Tk windows were removed. Settings live in Job Manager's `config.ini` `[proofs]`.
 - The older server-rendered pages (`/search`, `/manage/...`) still work for old bookmarks but the app no longer uses them.
 
 ## Job numbers

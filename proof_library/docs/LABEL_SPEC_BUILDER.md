@@ -9,12 +9,10 @@ the customer to approve. It is bundled with Proof Library as
 
 | From | How | Where specs are saved |
 | --- | --- | --- |
-| Shared browser host | Top menu **Label Spec Builder**, or `http://<host>:8765/label-spec` | On the host, in `<proof root>\_Label_Specs` (everyone sees them) |
+| Job Manager | **Proofs > Build a proof**, or **Build a proof for this job** in a job | On the host, in `<proof root>\_Label_Specs` (everyone sees them) |
 | Proof details page | **Start label spec** | Same as above; customer, item and size are filled in |
-| Launcher (desktop) | **Label Spec Builder** button | This PC only, unless you pick a shared folder in Saved specs (Edge or Chrome). Pick `Z:\Proofs\_Label_Specs` to share with the host. |
 
-Both places use the same spec file format, so a spec saved from a desktop into
-`Z:\Proofs\_Label_Specs` shows up on the host and the other way round.
+Every PC sees the same saved specs, because they are kept on the host.
 
 ## Using it with the Proof Template
 
@@ -56,8 +54,7 @@ anything else becomes a custom size. Sizes in mm or cm are converted.
   as JSON from the Label Spec Builder, under 1 MB, with a plain file name.
 - Only PCs already allowed to reach the host (`allowed_clients`) can save.
 - Specs never publish proofs or change the registry workbook.
-- To turn shared saving off, add `"label_specs_shared": false` to
-  `Host_Configuration.json`. The builder still opens; specs then save on each PC.
+- Inside Job Manager, shared saving is always on.
 
 ## Editing items on the label (V2.26)
 

@@ -28,6 +28,19 @@ Job Manager never creates a database by itself. If it is started from a folder t
 (for example a new copy unzipped somewhere else), it stops and says so instead of quietly starting
 a second, empty one. A database newer than the app is refused the same way.
 
+## Moving from the stand-alone Proof Library (once)
+
+Job Manager 3.4 runs the Proof Library itself (the **Proofs** tab), so the old Proof Library install on the host
+is no longer needed. After this version is running and the Proofs tab shows the registry:
+
+1. Stop the old Proof Library host (close its window) and remove its shortcut or startup entry
+   (`Launch_Proof_Library.bat`, "Start everything").
+2. Point people's bookmarks from `http://<host>:8765` to `http://<host>:5050/proofs/`.
+3. Leave `library_url` blank in `config.ini`.
+4. **Keep `Z:\Proofs`.** The registry, PDFs, proofs on hold, saved label specs and job links all stay there and the
+   Proofs tab uses them. Only the old program folder (for example `C:\Proof_Library`) can go; rename it first
+   (e.g. `Proof_Library_old`) and delete it after a week of normal use.
+
 ## What it does
 
 - **Jobs**: open jobs, search, status, roll progress, a **Priority** card you can

@@ -246,32 +246,3 @@ def confirmation_page(session,plan,values=None,error=""):
     confirmation=f'<label for="approval_date">Actual customer approval date</label><input id="approval_date" name="approval_date" type="date" value="{E(values.get("approval_date","")[:10])}" required><p class="help">Record the actual customer approval date. Do not change timestamps to bypass renewal.</p><p class="banner"><label><input type="checkbox" name="artwork_confirmed" value="yes" required> I verified this exact proof and its specifications, and obtained customer approval for current use.</label></p>'
     notice=f'<p class="banner" role="alert">{E(error)} Confirm the artwork again before retrying.</p>' if error else ''
     return shell(f'{notice}<p class="steps"><a href="/manage/review?t={quote(token)}">← Back to review</a> / Step 2 of 2</p><h2>Confirm publication</h2><p class="muted">Confirm the active record before releasing it to QA.</p><div class="review-grid"><section class="card"><h3>New proof</h3><dl class="meta">{summary}</dl></section>'+form('/manage/publish',session['csrf'],f'<h3>Publication action</h3><p>{len(old)} existing matching item(s). For renewals, replace the old Proof ID. Keep both only when both versions are independently required and customer-approved. Replacing archives the previous PDF and preserves history.</p><input type="hidden" name="plan" value="{E(session["plan_nonce"])}"><label for="choice">Select action</label><select id="choice" name="choice" required><option value="">Choose action</option>{options}</select>{confirmation}<p><button>Confirm and publish</button></p>')+'</div>')
-
-def access_dialog(parent,config):
-    import tkinter as tk
-    from tkinter import ttk,messagebox,filedialog
-    from branding import set_window_icon
-    cfg=json.loads(Path(config).read_text(encoding='utf-8-sig'))
-    w=tk.Toplevel(parent);set_window_icon(w);w.title('Hosted access settings');w.geometry('720x520');w.minsize(620,470);w.transient(parent);w.grab_set()
-    body=ttk.Frame(w,padding=20);body.pack(fill='both',expand=True)
-    ttk.Label(body,text='Choose browser access',font=('Segoe UI',15,'bold')).pack(anchor='w')
-    mode=tk.StringVar(value=cfg.get('host_access','read-only'))
-    ttk.Radiobutton(body,text='Read-only QA — search and open approved PDFs',variable=mode,value='read-only').pack(anchor='w',pady=(12,4))
-    ttk.Radiobutton(body,text='QA + protected Proof Management — register and replace proofs',variable=mode,value='management').pack(anchor='w',pady=4)
-    ttk.Label(body,text='Management uses a shared administrator password. Remote access requires an IT-trusted HTTPS certificate matching the configured host IP. Local testing on 127.0.0.1 only may use HTTP.',wraplength=660).pack(anchor='w',pady=8)
-    fields=ttk.Frame(body);fields.pack(fill='x');fields.columnconfigure(1,weight=1)
-    pw=tk.StringVar();again=tk.StringVar();cert=tk.StringVar(value=cfg.get('tls_certificate',''));key=tk.StringVar(value=cfg.get('tls_private_key',''))
-    for i,(label,var) in enumerate([('New password',pw),('Confirm password',again),('TLS certificate (PEM)',cert),('TLS private key (PEM)',key)]):
-        ttk.Label(fields,text=label).grid(row=i,column=0,sticky='w',pady=5,padx=(0,8));ttk.Entry(fields,textvariable=var,show='*' if i<2 else '').grid(row=i,column=1,sticky='ew',pady=5)
-        if i>=2:
-            def pick(v=var):
-                x=filedialog.askopenfilename(parent=w)
-                if x:v.set(x)
-            ttk.Button(fields,text='Browse',command=pick).grid(row=i,column=2,padx=4)
-    ttk.Label(body,text='Leave password fields blank to retain the existing password. No default password is supplied. Protect this host and its configuration with IT-managed filesystem permissions.',wraplength=660).pack(anchor='w',pady=10)
-    def save():
-        try:
-            if pw.get()!=again.get():raise ValueError('Passwords do not match.')
-            save_access(config,mode.get(),pw.get() or None,cert.get(),key.get());messagebox.showinfo('Hosted access','Saved. Restart the host to apply.',parent=w);w.destroy()
-        except Exception as exc:messagebox.showerror('Hosted access',str(exc),parent=w)
-    ttk.Button(body,text='Save hosted access',command=save).pack(side='left');ttk.Button(body,text='Cancel',command=w.destroy).pack(side='right')

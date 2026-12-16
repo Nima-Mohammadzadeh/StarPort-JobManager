@@ -13,9 +13,8 @@ Label Spec Builder ──Send to Proof Library──▶ Proofs on hold ──App
 
 ## 1. Make the proof
 
-Open the builder from the Proof Library host (top menu **Label Spec
-Builder**, or **Start label spec** on a proof's details page). Sending only
-works from the host, not from the copy the launcher opens on one PC.
+Open the builder from Job Manager: **Proofs > Build a proof**, **Build a proof
+for this job** in a job, or **Build a new proof from this one** on a proof's details.
 
 On **Review and proof** there is a **Proof Library** section with the
 details the label layout doesn't hold. Everything in it prints on the proof:
@@ -59,9 +58,8 @@ The proof keeps its Proof ID; the earlier version is kept in the job's
 
 ## 3. Customer approves: publish it
 
-An administrator publishes held proofs. On the host desktop: **Proof
-Monitor > Proofs on hold**. In the browser (management mode): **Proof
-Management > Proofs on hold**.
+An administrator publishes held proofs in Job Manager: **Proofs > Admin**
+(sign in) **> Proofs on hold**.
 
 For each proof you can open the PDF, open the spec in the builder, and:
 
@@ -69,8 +67,8 @@ For each proof you can open the PDF, open the spec in the builder, and:
   approved, optional), tick the confirmation, and publish. The approval is written onto the proof. If it names a proof in
   Replaces Proof ID, that proof is replaced and its PDF moves to
   `_Superseded_Proofs`; nothing is deleted.
-- **Publish customer's signed copy** (desktop): publish the PDF the customer
-  signed and sent back instead. It must show the same Proof ID.
+- Publishing the customer's signed copy instead was a desktop-only button and
+  is not in the browser yet (`proof_handoff.release(signed_pdf=...)` supports it).
 - **Take off hold**: the customer doesn't want it. The files stay in the
   hold folder.
 
@@ -88,8 +86,7 @@ again from the same spec makes a new proof that replaces this one.
   the future.
 - If a replaced proof was already replaced by someone else, publishing stops
   and asks you to send the proof again with the current Proof ID.
-- To turn sending off, add `"proof_handoff": false` to
-  `Host_Configuration.json` and restart the host.
+- Inside Job Manager, sending from the builder is always on.
 
 ## Files
 

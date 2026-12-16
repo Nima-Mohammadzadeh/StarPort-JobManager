@@ -30,7 +30,14 @@ since Proof Library V3.5.0 / Job Manager 3.4 it runs inside Job Manager as the *
 ## Where it came from
 
 Copied from `Nima-Mohammadzadeh/Label-Spec-Builder` (`proof-library/`, V3.4.2, commit 551f535).
-Changes made here: the stand-alone desktop launcher, installers and Proof Library tests were left
-out (the Proofs tab tests are in `../tests/test_proofs_tab.py`); the app page may be shown in Job
-Manager's Proofs tab (frame-ancestors 'self'); `?build=` opens the builder pre-filled from a job;
-"Back to Job Manager" link; home links point at `/proofs/`.
+Changes made here: the app page may be shown in Job Manager's Proofs tab (frame-ancestors 'self');
+`?build=` opens the builder pre-filled from a job; "Back to Job Manager" link; home links point at
+`/proofs/`; the docs describe running it inside Job Manager.
+
+Left out because they only belong to the stand-alone install: the launcher and `.bat` files, the
+in-place updater, installers and setup dialogs, the bundled `_vendor` packages (Job Manager's
+`requirements.txt` installs openpyxl and pypdf), the Proof Library's own tests (the Proofs tab tests are
+in `../tests/test_proofs_tab.py`), and all Tk desktop windows (Proof Monitor, Customer control,
+Proofs on hold, Hosted access, the desktop QA lookup). Everything they did is in the browser app, except
+publishing a customer's signed PDF in place of a held proof, which `proof_handoff.release(signed_pdf=...)`
+still supports but no browser screen offers yet.
