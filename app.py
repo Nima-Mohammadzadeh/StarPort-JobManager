@@ -49,13 +49,14 @@ import rollprint as ROLLPRINT
 from generators import decode_epc
 from checklist_generator import generate_checklist_html
 from lists import CUSTOMERS, LABEL_SIZES
+import ribbon as RIBBON
 
 APP_VERSION = "3.3"
 DEFAULT_TEMPLATE_DIR = r"Z:\3 Encoding and Printing Files\Master Templates"
 STATUSES    = ["Pending", "In Progress", "On Hold", "Complete", "Cancelled"]
 JUNK_PO     = {"0", "00", "000", "na", "n/a", "none", "-", "--", "tbd", "x"}
 EDITABLE    = ["title", "job_ticket", "customer", "status", "due_date", "notes",
-               "inlay_type", "part_number", "po_number", "label_size"]
+               "inlay_type", "part_number", "po_number", "label_size", "material", "ribbon_color"]
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 250 * 1024 * 1024   # uploads into job folders
@@ -322,13 +323,22 @@ def create_job(data: dict) -> tuple[dict, int]:
         raise
 
 
+def _material(value):
+    """The material as listed, None for blank; anything else is refused so the ribbon is never guessed."""
+    m = RIBBON.material_name(value)
+    if m == "":
+        raise refuse(f"Material must be one of {', '.join(RIBBON.MATERIALS)} (or blank)", 400)
+    return m
+
+
 def _read_new_job(data) -> SimpleNamespace:
     """Read and check what was entered. Raises a refusal; nothing has been taken yet."""
     g = lambda k: (str(data.get(k) or "")).strip() or None
     s = SimpleNamespace(
         customer=g("customer"), title=g("title"), ticket=g("job_ticket"),
         upc=g("upc"), label_size=g("label_size"), inlay=g("inlay_type"),
-        part=g("part_number"), po=g("po_number"), notes=g("notes"), due=g("due_date"))
+        part=g("part_number"), po=g("po_number"), notes=g("notes"), due=g("due_date"),
+        material=_material(g("material")), ribbon_color=(g("ribbon_color") or "")[:40] or None)
     s.created_by = (g("created_by") or actor() or "")[:40] or None
     s.job_type = (g("job_type") or ("standard" if s.upc else "special")).lower()
     if s.job_type not in ("standard", "special"):
@@ -531,7 +541,8 @@ def _write_new_job_files(build, s):
            "job_ticket": s.ticket, "po_number": s.po, "po_clean": clean_po(s.po),
            "part_number": s.part, "inlay_type": s.inlay, "label_size": s.label_size,
            "due_date": s.due, "upc": s.upc, "quantity": s.quantity, "lpr": s.lpr,
-           "qty_db": s.qty_db, "start_serial": s.start_serial, "overage_pct": s.overage}
+           "qty_db": s.qty_db, "start_serial": s.start_serial, "overage_pct": s.overage,
+           "material": s.material, "ribbon_color": s.ribbon_color}
     if s.kind == "standard":
         try:
             _generate_data_files("standard", s.job_dir, s.upc, None, s.start_serial, s.total_qty, s.qty_db)
@@ -627,10 +638,10 @@ def _save_new_job(build, s):
             conn.execute("""UPDATE jobs SET job_ticket=?, po_number=?, part_number=?, due_date=?,
                 notes=?, upc=?, quantity=?, lpr=?, qty_db=?, start_serial=?, overage_pct=?,
                 label_size=?, inlay_type=?, folder_path=?, template_path=?, job_type=?, created_by=?,
-                updated_at=? WHERE id=?""",
+                material=?, ribbon_color=?, updated_at=? WHERE id=?""",
                 (s.ticket, s.po, s.part, s.due, s.notes, s.upc, s.quantity, s.lpr, s.qty_db, s.start_serial, s.overage,
                  s.label_size, s.inlay, s.job_dir, s.template_path, s.job_type, s.created_by,
-                 now_str(), s.job_id))
+                 s.material, s.ribbon_color, now_str(), s.job_id))
             _insert_rolls(conn, s.job_id, s.rolls)
             log_activity(conn, "created", s.job_id,
                          f"Created {s.job_number} for {s.customer}"
@@ -641,7 +652,7 @@ def _save_new_job(build, s):
                          + (f"; serials {s.alloc['start']:,}–{s.alloc['end']:,} ({'specified by user' if s.manual_start else 'automatic'})"
                             if s.alloc else ""), s.created_by)
             conn.commit()
-            saved = dict(conn.execute("SELECT * FROM jobs WHERE id=?", (s.job_id,)).fetchone())
+            saved = RIBBON.with_ribbon(dict(conn.execute("SELECT * FROM jobs WHERE id=?", (s.job_id,)).fetchone()))
         except Exception as e:
             conn.rollback()
             raise refuse(f"Files were created but the job record could not be saved: {e}. "
@@ -954,6 +965,8 @@ def api_meta():
         "customers": _dedupe(CUSTOMERS + hist_c + _customer_folders()),
         "label_sizes": _dedupe(LABEL_SIZES + hist_s),
         "inlays": _dedupe(inlays), "statuses": STATUSES,
+        "materials": [{"name": m, "ribbon": RIBBON.RIBBONS[m]} for m in RIBBON.MATERIALS],
+        "ribbon_wide_from": RIBBON.WIDE_FROM,
         "names": _recent_names(), "serials": {**SS.health(), "registry_gaps": _registry_gap_count["n"]},
         "settings": get_settings(), "backup": backup_health(),
         "data_sheets": [{"key": k, "customer": c["customer"], "label": c["label"], "detail": c["detail"],
@@ -1147,6 +1160,7 @@ def api_job_detail(job_id):
         additions = job_additions(conn, job_id)
         ranges = job_serial_ranges(conn, job)
         total = job_total_qty(conn, job) if job["quantity"] else None
+    RIBBON.with_ribbon(job)
     return jsonify({"job": job, "rolls": rolls, "notes": notes, "files": _list_files(job["folder_path"]),
                     "total_qty": total, "additions": additions, "serial_ranges": ranges,
                     "end_serial": ranges[-1]["end"] if ranges else None,
@@ -1174,6 +1188,13 @@ def api_job_edit(job_id):
             v = data[f].strip() if isinstance(data[f], str) else data[f]
             if f in ("title", "customer") and not v:
                 return err(f"{f.title()} can't be empty")
+            if f == "material":
+                try:
+                    v = _material(v)
+                except Stop as stop:
+                    return stop.answer
+            if f == "ribbon_color" and v:
+                v = str(v)[:40]
             sets.append(f"{f}=?"); vals.append(v or None)
     if not sets:
         return err("Nothing to update")
@@ -1202,7 +1223,7 @@ def api_job_edit(job_id):
             if changed:
                 log_activity(conn, "edited", job_id, f"{job_label(before)}: changed {', '.join(changed)}")
         conn.commit()
-        job = _load_job(conn, job_id)
+        job = RIBBON.with_ribbon(_load_job(conn, job_id))
     if not cur.rowcount:
         return err("Job not found", 404)
     return jsonify({"success": True, "job": job})
@@ -1672,11 +1693,12 @@ def api_rewind_jobs():
 def api_rewind_job(job_id):
     """One job with its roll data and notes. Light on purpose: no file listing."""
     with DB.connect() as conn:
-        row = conn.execute(f"SELECT {_REWIND_FIELDS}, j.notes AS ticket_notes, j.archived_at, j.inlay_type "
+        row = conn.execute(f"SELECT {_REWIND_FIELDS}, j.notes AS ticket_notes, j.archived_at, j.inlay_type, "
+                           "j.material, j.ribbon_color "
                            "FROM jobs j WHERE j.id=?", (job_id,)).fetchone()
         if not row:
             return err("Job not found", 404)
-        job = dict(row)
+        job = RIBBON.with_ribbon(dict(row))
         full = _load_job(conn, job_id)
         rolls = ensure_rolls(conn, full)
         notes = _notes(conn, job_id)

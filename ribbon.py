@@ -1,0 +1,72 @@
+"""ribbon.py — which ribbon a job needs, so the operator setting it up doesn't have to know.
+
+The ribbon follows from two things on the job:
+  * the label material:  Paper -> AWXFH,  BOPP -> AXR1,  HDPE -> AXR1,  Clear Wet -> AWR1
+  * the label width:     under 2.56" -> a 2" ribbon,  2.56" and wider -> a 4" ribbon
+
+The width is the first number of the label size ("2 x 1", '3" x 2"'), the same way the sizes
+are written across the shop. A job can also call for a colored ribbon; ribbon_color holds the
+color, and blank means the standard black ribbon.
+"""
+import re
+
+# Material -> ribbon. Order is the order the New Job form lists them.
+RIBBONS = {
+    "Paper": "AWXFH",
+    "BOPP": "AXR1",
+    "HDPE": "AXR1",
+    "Clear Wet": "AWR1",
+}
+MATERIALS = list(RIBBONS)
+WIDE_FROM = 2.56          # labels this wide or wider need the 4" ribbon
+NARROW, WIDE = '2"', '4"'
+
+_NUM = re.compile(r"\d+(?:\.\d+)?|\.\d+")
+
+
+def material_name(value):
+    """The material as it is listed ("bopp" -> "BOPP"), None for blank, or "" if it is not one we know."""
+    v = re.sub(r"\s+", " ", str(value or "")).strip()
+    if not v:
+        return None
+    for m in MATERIALS:
+        if m.lower() == v.lower() or m.replace(" ", "").lower() == v.replace(" ", "").lower():
+            return m
+    return ""
+
+
+def label_width(label_size):
+    """Width in inches: the first number of the label size, or None if there isn't one."""
+    m = _NUM.search(str(label_size or ""))
+    if not m:
+        return None
+    w = float(m.group())
+    return w if w > 0 else None
+
+
+def ribbon_width(width):
+    if width is None:
+        return None
+    return NARROW if width < WIDE_FROM else WIDE
+
+
+def callout(material, label_size, color=None):
+    """What to tell the operator, or None when the job has no material yet.
+    {code, width, color, text}; width is None when the label size has no width in it."""
+    mat = material_name(material)
+    if not mat:
+        return None
+    code = RIBBONS[mat]
+    width = ribbon_width(label_width(label_size))
+    color = (str(color or "")).strip() or None
+    text = f"{code} {width}" if width else f"{code} (label size needed for the width)"
+    if color:
+        text += f", {color}"
+    return {"code": code, "width": width, "color": color, "material": mat, "text": text}
+
+
+def with_ribbon(job):
+    """The job dict with its ribbon callout added under "ribbon"."""
+    if job is not None:
+        job["ribbon"] = callout(job.get("material"), job.get("label_size"), job.get("ribbon_color"))
+    return job

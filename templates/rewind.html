@@ -324,6 +324,7 @@ function drawJob() {
   $('#title').textContent = j.job_ticket || j.job_number; $('#sub').textContent = j.customer;
   const cnt = k => rolls.filter(r => rstate(r) === k).length;
   const chips = [j.upc && `<span class="data">${esc(j.upc)}</span>`, j.label_size && `<span>${esc(j.label_size)}</span>`, j.inlay_type && `<span>${esc(j.inlay_type)}</span>`,
+    j.ribbon && `<span>Ribbon ${esc(j.ribbon.text)}</span>`,
     total_qty && `<span>${fmt(total_qty)} labels</span>`, j.lpr && `<span>${fmt(j.lpr)} per roll</span>`, rolls.length && `<span>${rolls.length} rolls</span>`,
     j.part_number && `<span>Part ${esc(j.part_number)}</span>`, j.po_number && `<span>PO ${esc(j.po_number)}</span>`, j.due_date && `<span>Due ${esc(j.due_date)}</span>`,
     j.job_type === 'special' && '<span>Special job: no serials</span>'].filter(Boolean).join('');

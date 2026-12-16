@@ -101,9 +101,16 @@ def _v1_baseline(conn):
     conn.execute("CREATE INDEX IF NOT EXISTS ix_jobs_archived ON jobs(archived_at)")
 
 
+def _v2_ribbon(conn):
+    """Label material and ribbon color, so a job can say which ribbon it needs (ribbon.py)."""
+    _add_col(conn, "jobs", "material", "material TEXT")
+    _add_col(conn, "jobs", "ribbon_color", "ribbon_color TEXT")
+
+
 # (version, what it does, function). Add new steps at the end; never change one that has shipped.
 MIGRATIONS = [
     (1, "tables and columns as of Job Manager 3.3", _v1_baseline),
+    (2, "label material and ribbon color on jobs", _v2_ribbon),
 ]
 LATEST = MIGRATIONS[-1][0]
 
@@ -139,10 +146,11 @@ def run(conn, db_path=None, after=None, log=print) -> list:
             f"This database is version {have}, but this copy of Job Manager only knows up to version {LATEST}. "
             "It was last used by a newer copy of the app. Start the newer copy; nothing was changed.")
     applied = []
+    existing = _has_data(conn)      # a brand-new file gets every step in one go and needs no copies
     for v, what, fn in steps:
         if v <= have:
             continue
-        if db_path and v > 1 and _has_data(conn):
+        if db_path and v > 1 and existing:
             log(f"  [DB]   safety copy before version {v}: {_safety_copy(conn, db_path, v)}")
         try:
             conn.execute("BEGIN IMMEDIATE")
