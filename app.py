@@ -28,10 +28,10 @@ from html import escape
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 
-from flask import Flask, jsonify, render_template, request, send_file, abort, Response
+from flask import Flask, jsonify, render_template, request, send_file, abort, Response, redirect
 
 from config import (DB_PATH, Z_DRIVE_BASE, Z_IS_DEFAULT, SERIAL_REGISTRY_DIR, THUMBNAIL_DIR, CONFIG_INI,
-                    HOST, PORT, SYSTEM, PROOF_AUTO_PRINT, validate_and_prepare)
+                    HOST, PORT, SYSTEM, PROOF_AUTO_PRINT, PROOF_LIBRARY_URL, validate_and_prepare)
 from serial_registry import (allocate_serials, peek_next_start, get_upc_history,
                              SERIAL_START_DEFAULT)
 from generators import (validate_upc, production_qty, roll_plan, roll_plan_plain, db_file_split,
@@ -313,6 +313,7 @@ def create_job(data: dict) -> tuple[dict, int]:
         _copy_proof(build, s)
         result = _save_new_job(build, s)
         _print_proof(s, result)
+        _link_proof(s, result)
         _print_roll_sheet(s, result)
         return result
     except Stop as stop:
@@ -594,6 +595,19 @@ def _print_proof(s, result):
             conn.commit()
     except Exception:
         pass
+
+
+def _link_proof(s, result):
+    """After the job is saved (201): add it to the Proof Library's job list, so the job number or ticket finds its proof
+    there. A warning at most; the job is already made."""
+    body, code = result
+    if code != 201:
+        return
+    p = getattr(s, "proof", None)
+    warn = PROOFS.link_job(s.job_number, s.ticket, p["proof_id"] if p and p["found"] else None,
+                           s.upc, s.customer, s.label_size)
+    if warn:
+        body["warnings"].append(warn)
 
 
 def _print_roll_sheet(s, result):
@@ -1150,7 +1164,30 @@ def api_job_detail(job_id):
     return jsonify({"job": job, "rolls": rolls, "notes": notes, "files": _list_files(job["folder_path"]),
                     "total_qty": total, "additions": additions, "serial_ranges": ranges,
                     "end_serial": ranges[-1]["end"] if ranges else None,
-                    "folder_exists": bool(job["folder_path"] and os.path.isdir(job["folder_path"]))})
+                    "folder_exists": bool(job["folder_path"] and os.path.isdir(job["folder_path"])),
+                    "proof_library": bool(PROOF_LIBRARY_URL)})
+
+
+@app.route("/jobs/<int:job_id>/proof-library")
+def open_in_proof_library(job_id):
+    """The job's "Open proof in Proof Library" button: make sure the job is in the Proof Library's job list (jobs made
+    before the link existed, or while Z:\\Proofs was offline), then open the Proof Library at that job."""
+    if not PROOF_LIBRARY_URL:
+        return err("The Proof Library address is not set. Add library_url under [proofs] in config.ini.", 404)
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+    if not job:
+        return err("Job not found", 404)
+    proof_id = None
+    if job.get("upc"):
+        try:
+            hit = PROOFS.find(job["upc"], job["customer"])["proof"]
+            proof_id = hit["id"] if hit else None
+        except Exception:
+            pass                                  # registry unreadable: link by UPC, the Proof Library still finds it
+    PROOFS.link_job(job["job_number"], job.get("job_ticket"), proof_id, job.get("upc"), job["customer"], job.get("label_size"))
+    from urllib.parse import quote
+    return redirect(f"{PROOF_LIBRARY_URL}/?job={quote(job['job_number'])}")
 
 
 @app.route("/api/jobs/<int:job_id>/additions", methods=["POST"])

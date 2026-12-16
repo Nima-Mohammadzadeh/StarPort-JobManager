@@ -27,7 +27,7 @@ for f in os.listdir(ROOT):
 shutil.rmtree(os.path.join(SITE, "templates"), ignore_errors=True)
 shutil.copytree(os.path.join(ROOT, "templates"), os.path.join(SITE, "templates"))
 
-for d in ("customers", "serial_registry", "backups"):
+for d in ("customers", "serial_registry", "backups", "Proofs"):
     os.makedirs(os.path.join(SITE, d), exist_ok=True)
 with open(os.path.join(SITE, "config.ini"), "w", encoding="utf-8") as fh:
     fh.write(f"""[paths]
@@ -38,6 +38,12 @@ z_drive_base    = {os.path.join(SITE, 'customers')}
 [server]
 host = 127.0.0.1
 port = {PORT}
+
+[proofs]
+registry    = {os.path.join(SITE, 'Proofs', '_Proof_Registry', 'Proof_Registry.xlsx')}
+auto_print  = 0
+# The Proof Library's own demo (Label-Spec-Builder: python proof-library/tools/dev_server.py --demo)
+library_url = http://127.0.0.1:8765
 """)
 
 env = dict(os.environ, JM_NO_BROWSER="1")

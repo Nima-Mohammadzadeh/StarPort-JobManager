@@ -53,6 +53,7 @@ header{display:flex;align-items:center;gap:16px;padding:0 18px;height:56px;backg
 /* ── Buttons & fields ── */
 .btn{border:1px solid var(--line-strong);background:var(--surface);border-radius:var(--r);padding:7px 14px;cursor:pointer;font-weight:550;white-space:nowrap}
 .btn:hover{background:var(--sunk)}
+a.btn{color:inherit;text-decoration:none;display:inline-block}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 .btn.primary:hover{background:var(--accent-dark)}
 .btn.danger{color:var(--red);border-color:#DDB4B4}
@@ -1909,7 +1910,7 @@ function saveNoteDraft() {
 }
 document.addEventListener('click', e => { const m = $('#jm-more'); if (m && m.open && !m.contains(e.target)) m.open = false; });
 function renderDrawer(keepRoll) {
-  const {job: j, rolls, files, total_qty, end_serial, folder_exists} = CURRENT;
+  const {job: j, rolls, files, total_qty, end_serial, folder_exists, proof_library} = CURRENT;
   const adds = CURRENT.additions || [], ranges = CURRENT.serial_ranges || [];
   const addedQty = adds.reduce((a, x) => a + x.quantity, 0), baseQty = (total_qty || 0) - addedQty;
   const canAdd = !j.archived_at && (j.upc || j.data_sheet);
@@ -1960,12 +1961,13 @@ function renderDrawer(keepRoll) {
   if (j.notes) h += `<div class="ticketnote full"><b>Notes from the ticket</b>${esc(j.notes)}</div>`;
   h += '<div class="jm-col">';
 
-  h += j.job_type === 'special' ? `<div class="d-sec"><h3>Special job <span class="chip-special">${j.data_sheet ? 'No UPC, ' + esc((sheetDef(j.data_sheet) || {customer: ''}).customer) + ' data sheet' : 'No UPC, no serials'}</span></h3><dl class="kv">
+  const proofBtn = proof_library ? `<span class="r"><a class="btn sm" href="/jobs/${j.id}/proof-library" target="_blank" rel="noopener" title="Opens the Proof Library at this job">Open proof in Proof Library</a></span>` : '';
+  h += j.job_type === 'special' ? `<div class="d-sec"><h3>Special job <span class="chip-special">${j.data_sheet ? 'No UPC, ' + esc((sheetDef(j.data_sheet) || {customer: ''}).customer) + ' data sheet' : 'No UPC, no serials'}</span>${proofBtn}</h3><dl class="kv">
     ${kv('Quantity', fmt(j.quantity), 'num')}${kv('Overage', j.overage_pct ? '+' + j.overage_pct + '%' : 'None')}
     ${kv('Labels per roll', fmt(j.lpr), 'num')}${kv('Inlay', esc(j.inlay_type || ''))}${kv('Label size', esc(j.label_size || ''))}
     ${j.data_sheet ? kv('Data sheet', esc((sheetDef(j.data_sheet) || {detail: j.data_sheet}).detail)) : ''}
     ${j.data_sheet && ranges.length ? kv('Serial range', rangeHtml, 'data') : ''}
-    ${kv('Created by', esc(j.created_by || ''))}</dl></div>` : `<div class="d-sec"><h3>Encoding</h3><dl class="kv">
+    ${kv('Created by', esc(j.created_by || ''))}</dl></div>` : `<div class="d-sec"><h3>Encoding${proofBtn}</h3><dl class="kv">
     ${kv('UPC', esc(j.upc || ''), 'data')}
     ${kv('Base quantity', fmt(j.quantity), 'num')}
     ${kv('Overage', j.overage_pct ? '+' + j.overage_pct + '%' : 'None')}

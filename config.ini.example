@@ -25,6 +25,12 @@ auto_print    = 1
 # Blank = the PDF app's own Print command. For no flash of a viewer window, install SumatraPDF and use:
 # print_command = "C:\Program Files\SumatraPDF\SumatraPDF.exe" -print-to-default -silent "{file}"
 print_command =
+# Proof Library: its address on the network. When set, every job has an "Open proof in Proof Library" button.
+# library_url = http://10.44.4.15:8765
+library_url   =
+# Each new job is written to the Proof Library's job links file, so searching a job number (or ticket) there finds
+# its proof. Blank = Z:\Proofs\_Job_Links\Job_Links.csv (next to the registry's folder). off = don't write it.
+job_links     =
 
 [printing]
 # Who prints the roll tracking sheet when a job is created:

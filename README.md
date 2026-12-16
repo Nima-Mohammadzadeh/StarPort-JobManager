@@ -105,6 +105,13 @@ a second, empty one. A database newer than the app is refused the same way.
   default printer. If the UPC has several proofs, this customer's newest is used and the job shows a warning. No match,
   an unreachable `Z:` or a missing PDF never stops a job; it just adds a warning. The registry is only read, never changed.
   `auto_print = 0` copies without printing; `print_command` can name SumatraPDF for a silent print.
+- **Open the proof in the Proof Library**: set `library_url` under `[proofs]` in `config.ini` (for example
+  `http://10.44.4.15:8765`) and every job gets an **Open proof in Proof Library** button that opens the Proof Library
+  at that job. Each new job is also added to the Proof Library's job list, `Z:\Proofs\_Job_Links\Job_Links.csv`
+  (`job_links` in `config.ini`; `off` turns it off), once under its job number and once under its ticket, with the
+  proof it got (or its UPC, or for special jobs its customer and label size), so typing or scanning either number in
+  the Proof Library finds it. Job Manager only adds rows; if `Z:\Proofs` can't be reached nothing is written, and the
+  button adds the job when it is clicked. Jobs made before this work the same way the first time the button is used.
 - **Roll sheet and proof print silently on the host PC**: when a job with rolls is created, the host PC turns its roll
   tracking sheet into a PDF with Edge or Chrome running without a window (saved as `Print\Roll sheet.pdf` in the job
   folder) and prints it on its default printer, then prints the proof the same way. Nobody needs a shortcut or any setup
