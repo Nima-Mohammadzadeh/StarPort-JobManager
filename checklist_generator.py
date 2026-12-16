@@ -284,7 +284,7 @@ header{{
     {row("Part #", part_number)}
     {row("Inlay Type", inlay_type)}
     {row("Label Size", label_size)}
-    {row("Material", _esc(rib["material"])) + row("Ribbon", _esc(rib["text"])) if rib else ""}
+    {(row("Material", _esc(rib["material"])) if rib["material"] else "") + row("Ribbon", _esc(rib["text"])) if rib else ""}
     {row("Overage", ov_str)}
   </div>
 </div>

@@ -1418,7 +1418,7 @@ html[data-theme=dark]{--on-fill:#06161A; --amber-ink:#EBC98A; --red-ink:#F5B1AB;
         <label class="f">Material<select class="i" id="n-material" data-material></select></label>
         <div class="f">Ribbon
           <label class="ck" style="display:flex;gap:8px;font-weight:400"><input type="checkbox" id="n-colored" onchange="colorToggle('n')"> Colored ribbon</label>
-          <input class="i" id="n-rcolor" list="dl-rcolors" maxlength="40" placeholder="Which color, e.g. Red" autocomplete="off" hidden>
+          <input class="i" id="n-rcolor" list="dl-rcolors" maxlength="40" placeholder="Colored ribbon name" autocomplete="off" hidden>
         </div>
       </div>
       <div class="ribbon-call" id="n-ribbon" aria-live="polite"></div>
@@ -1493,7 +1493,7 @@ html[data-theme=dark]{--on-fill:#06161A; --amber-ink:#EBC98A; --red-ink:#F5B1AB;
       <label class="f">Material<select class="i" id="e-material" data-material></select></label>
       <div class="f">Ribbon
         <label class="ck" style="display:flex;gap:8px;font-weight:400"><input type="checkbox" id="e-colored" onchange="colorToggle('e')"> Colored ribbon</label>
-        <input class="i" id="e-rcolor" list="dl-rcolors" maxlength="40" placeholder="Which color, e.g. Red" autocomplete="off" hidden>
+        <input class="i" id="e-rcolor" list="dl-rcolors" maxlength="40" placeholder="Colored ribbon name" autocomplete="off" hidden>
       </div>
       <div class="ribbon-call" id="e-ribbon" aria-live="polite"></div>
       <label class="f">Part #<input class="i" id="e-part_number"></label>
@@ -1574,7 +1574,7 @@ html[data-theme=dark]{--on-fill:#06161A; --amber-ink:#EBC98A; --red-ink:#F5B1AB;
   <div class="m-foot"><span class="msg" id="off-msg"></span><button class="btn" onclick="closeOv('ov-offline')">Cancel</button><button class="btn primary" onclick="confirmOffline()">Create with this start</button></div>
 </div></div>
 <datalist id="dl-customers"></datalist><datalist id="dl-sizes"></datalist><datalist id="dl-inlays"></datalist>
-<datalist id="dl-rcolors"><option value="Red"><option value="Blue"><option value="Green"><option value="White"><option value="Yellow"><option value="Gold"><option value="Silver"></datalist>
+<datalist id="dl-rcolors"></datalist>
 <div id="toasts"></div>
 
 <script>
@@ -1629,6 +1629,7 @@ async function loadMeta() {
   $('#dl-customers').innerHTML = META.customers.map(c => `<option value="${esc(c)}">`).join('');
   $('#dl-sizes').innerHTML = META.label_sizes.map(c => `<option value="${esc(c)}">`).join('');
   $('#dl-inlays').innerHTML = META.inlays.map(c => `<option value="${esc(c)}">`).join('');
+  $('#dl-rcolors').innerHTML = (META.ribbon_colors || []).map(c => `<option value="${esc(c)}">`).join('');
   document.querySelectorAll('select[data-material]').forEach(sel => sel.innerHTML = '<option value="">Not set</option>'
     + (META.materials || []).map(m => `<option value="${esc(m.name)}">${esc(m.name)} (${esc(m.ribbon)} ribbon)</option>`).join(''));
   const names = [...new Set([operator(), ...(META.names || [])].filter(Boolean))];
@@ -2094,7 +2095,7 @@ function openEdit() {
 async function saveEdit(btn) {
   const body = {title: $('#e-title_').value}; EDIT_FIELDS.forEach(f => body[f] = $('#e-' + f).value);
   body.material = $('#e-material').value; body.ribbon_color = $('#e-colored').checked ? $('#e-rcolor').value.trim() : '';
-  if ($('#e-colored').checked && !body.ribbon_color) return $('#e-msg').textContent = 'Type the ribbon color, or untick Colored ribbon';
+  if ($('#e-colored').checked && !body.ribbon_color) return $('#e-msg').textContent = 'Type the colored ribbon name, or untick Colored ribbon';
   btn.disabled = true;
   try { await api('/api/jobs/' + CURRENT.job.id, {method: 'PATCH', body}); closeOv('ov-edit'); toast('Changes saved'); openJob(CURRENT.job.id); refreshList(); }
   catch (e) { $('#e-msg').textContent = e.message; } finally { btn.disabled = false; }
@@ -2267,15 +2268,16 @@ document.querySelectorAll('#n-type button').forEach(b => b.onclick = () => { N_A
 // Same rule as ribbon.py, only for the live preview while a form is being filled in.
 function ribbonFor(material, size, color) {
   const m = (META.materials || []).find(x => x.name === material);
-  if (!m) return null;
+  color = (color || '').trim();
+  if (!m && !color) return null;
   const n = (String(size || '').match(/\d+(?:\.\d+)?|\.\d+/) || [])[0];
   const width = n && +n > 0 ? META.ribbon_widths[+n <= META.ribbon_narrow_max ? 0 : 1] : null;
-  return {code: m.ribbon, width, color: (color || '').trim() || null, material: m.name};
+  return {code: color || m.ribbon, width, color: color || null, material: m ? m.name : null};
 }
 function ribbonHtml(r) {
   if (!r) return '';
   return `<b class="data">${esc(r.code)}</b> ${r.width ? `<b>${esc(r.width)}</b> ribbon` : 'ribbon <span class="rb-miss">(add the label size for the width)</span>'}`
-    + (r.color ? ` <span class="rb-color">Colored: ${esc(r.color)}</span>` : '');
+    + (r.color ? ' <span class="rb-color">Colored</span>' : '');
 }
 function colorToggle(p) {
   const on = $('#' + p + '-colored').checked, inp = $('#' + p + '-rcolor');
@@ -2462,7 +2464,7 @@ async function submitNewJob(allowDup = false, offline = null) {
   if (N_TICKET_DUP) return msg.textContent = `Ticket ${body.job_ticket.trim()} already has ${N_TICKET_DUP[0].job_number}. A ticket can only have one job.`, N('ticket').focus();
   if (!body.customer.trim()) return msg.textContent = 'Customer is required', N('customer').focus();
   if (!body.title.trim()) return msg.textContent = 'Item / description is required', N('title').focus();
-  if (N('colored').checked && !body.ribbon_color) return msg.textContent = 'Type the ribbon color, or untick Colored ribbon', N('rcolor').focus();
+  if (N('colored').checked && !body.ribbon_color) return msg.textContent = 'Type the colored ribbon name, or untick Colored ribbon', N('rcolor').focus();
   if (body.upc && upcProblem(body.upc)) return msg.textContent = 'Fix the UPC first', N('upc').focus();
   if (!body.created_by) return msg.textContent = 'Enter your name', N('by').focus();
   if (N_TYPE === 'standard' && !body.upc) return msg.textContent = 'A standard job needs a UPC. Choose Special for jobs without one.', N('upc').focus();

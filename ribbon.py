@@ -5,8 +5,9 @@ The ribbon follows from two things on the job:
   * the label width:     up to 2.56" -> the 2.56" ribbon,  wider -> the 4.33" ribbon
 
 The width is the first number of the label size ("2 x 1", '3" x 2"'), the same way the sizes
-are written across the shop. A job can also call for a colored ribbon; ribbon_color holds the
-color, and blank means the standard black ribbon.
+are written across the shop. A job can also call for a colored ribbon instead; colored ribbons
+don't follow the material names, so ribbon_color holds that ribbon's own name and it replaces
+the material's ribbon. Blank means the standard ribbon for the material.
 """
 import re
 
@@ -51,17 +52,18 @@ def ribbon_width(width):
 
 
 def callout(material, label_size, color=None):
-    """What to tell the operator, or None when the job has no material yet.
-    {code, width, color, text}; width is None when the label size has no width in it."""
-    mat = material_name(material)
-    if not mat:
-        return None
-    code = RIBBONS[mat]
-    width = ribbon_width(label_width(label_size))
+    """What to tell the operator, or None when the job has neither a material nor a colored ribbon.
+    Colored ribbons have their own names, so a colored ribbon's name replaces the material's ribbon.
+    {code, width, color, material, text}; width is None when the label size has no width in it."""
+    mat = material_name(material) or None
     color = (str(color or "")).strip() or None
+    if not mat and not color:
+        return None
+    code = color or RIBBONS[mat]
+    width = ribbon_width(label_width(label_size))
     text = f"{code} {width}" if width else f"{code} (label size needed for the width)"
     if color:
-        text += f", {color}"
+        text += " (colored)"
     return {"code": code, "width": width, "color": color, "material": mat, "text": text}
 
 

@@ -956,6 +956,8 @@ def api_meta():
     with DB.connect() as conn:
         hist_c = [r[0] for r in conn.execute("SELECT DISTINCT customer FROM jobs")]
         hist_s = [r[0] for r in conn.execute("SELECT DISTINCT label_size FROM jobs")]
+        ribbon_colors = [r[0] for r in conn.execute(     # colored ribbon names used before, most used first
+            "SELECT ribbon_color FROM jobs WHERE ribbon_color IS NOT NULL GROUP BY ribbon_color ORDER BY COUNT(*) DESC")]
         inlays = [r[0] for r in conn.execute(
             "SELECT inlay_type FROM jobs WHERE inlay_type IS NOT NULL GROUP BY inlay_type ORDER BY COUNT(*) DESC")]
     return jsonify({
@@ -966,7 +968,7 @@ def api_meta():
         "label_sizes": _dedupe(LABEL_SIZES + hist_s),
         "inlays": _dedupe(inlays), "statuses": STATUSES,
         "materials": [{"name": m, "ribbon": RIBBON.RIBBONS[m]} for m in RIBBON.MATERIALS],
-        "ribbon_narrow_max": RIBBON.NARROW_MAX, "ribbon_widths": [RIBBON.NARROW, RIBBON.WIDE],
+        "ribbon_colors": ribbon_colors, "ribbon_narrow_max": RIBBON.NARROW_MAX, "ribbon_widths": [RIBBON.NARROW, RIBBON.WIDE],
         "names": _recent_names(), "serials": {**SS.health(), "registry_gaps": _registry_gap_count["n"]},
         "settings": get_settings(), "backup": backup_health(),
         "data_sheets": [{"key": k, "customer": c["customer"], "label": c["label"], "detail": c["detail"],
