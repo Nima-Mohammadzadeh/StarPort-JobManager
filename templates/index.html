@@ -2269,7 +2269,7 @@ function ribbonFor(material, size, color) {
   const m = (META.materials || []).find(x => x.name === material);
   if (!m) return null;
   const n = (String(size || '').match(/\d+(?:\.\d+)?|\.\d+/) || [])[0];
-  const width = n && +n > 0 ? (+n < META.ribbon_wide_from ? '2"' : '4"') : null;
+  const width = n && +n > 0 ? META.ribbon_widths[+n <= META.ribbon_narrow_max ? 0 : 1] : null;
   return {code: m.ribbon, width, color: (color || '').trim() || null, material: m.name};
 }
 function ribbonHtml(r) {

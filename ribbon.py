@@ -2,7 +2,7 @@
 
 The ribbon follows from two things on the job:
   * the label material:  Paper -> AWXFH,  BOPP -> AXR1,  HDPE -> AXR1,  Clear Wet -> AWR1
-  * the label width:     under 2.56" -> a 2" ribbon,  2.56" and wider -> a 4" ribbon
+  * the label width:     up to 2.56" -> the 2.56" ribbon,  wider -> the 4.33" ribbon
 
 The width is the first number of the label size ("2 x 1", '3" x 2"'), the same way the sizes
 are written across the shop. A job can also call for a colored ribbon; ribbon_color holds the
@@ -18,8 +18,8 @@ RIBBONS = {
     "Clear Wet": "AWR1",
 }
 MATERIALS = list(RIBBONS)
-WIDE_FROM = 2.56          # labels this wide or wider need the 4" ribbon
-NARROW, WIDE = '2"', '4"'
+NARROW_MAX = 2.56         # labels up to this wide take the narrow ribbon
+NARROW, WIDE = '2.56"', '4.33"'
 
 _NUM = re.compile(r"\d+(?:\.\d+)?|\.\d+")
 
@@ -47,7 +47,7 @@ def label_width(label_size):
 def ribbon_width(width):
     if width is None:
         return None
-    return NARROW if width < WIDE_FROM else WIDE
+    return NARROW if width <= NARROW_MAX else WIDE
 
 
 def callout(material, label_size, color=None):

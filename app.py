@@ -966,7 +966,7 @@ def api_meta():
         "label_sizes": _dedupe(LABEL_SIZES + hist_s),
         "inlays": _dedupe(inlays), "statuses": STATUSES,
         "materials": [{"name": m, "ribbon": RIBBON.RIBBONS[m]} for m in RIBBON.MATERIALS],
-        "ribbon_wide_from": RIBBON.WIDE_FROM,
+        "ribbon_narrow_max": RIBBON.NARROW_MAX, "ribbon_widths": [RIBBON.NARROW, RIBBON.WIDE],
         "names": _recent_names(), "serials": {**SS.health(), "registry_gaps": _registry_gap_count["n"]},
         "settings": get_settings(), "backup": backup_health(),
         "data_sheets": [{"key": k, "customer": c["customer"], "label": c["label"], "detail": c["detail"],

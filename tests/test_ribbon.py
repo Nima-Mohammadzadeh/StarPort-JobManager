@@ -12,9 +12,9 @@ def test_material_picks_the_ribbon(material, code):
     assert R.callout(material, "2 x 1")["code"] == code
 
 
-@pytest.mark.parametrize("size, width", [("2 x 1", '2"'), ('2.5" x 1"', '2"'), ("2.55 x 1", '2"'), (".75 x 1.755", '2"'),
-                                         ("2.56 x 1", '4"'), ("2.7 x 0.39", '4"'), ("4 x 6", '4"'), ('6" x 2"', '4"')])
-def test_under_2_56_wide_is_a_2_inch_ribbon_otherwise_4(size, width):
+@pytest.mark.parametrize("size, width", [("2 x 1", '2.56"'), ('2.5" x 1"', '2.56"'), ("2.56 x 1", '2.56"'), (".75 x 1.755", '2.56"'),
+                                         ("2.57 x 1", '4.33"'), ("2.7 x 0.39", '4.33"'), ("4 x 6", '4.33"'), ('6" x 2"', '4.33"')])
+def test_up_to_2_56_wide_is_the_2_56_ribbon_otherwise_4_33(size, width):
     assert R.callout("Paper", size)["width"] == width
 
 
@@ -25,7 +25,7 @@ def test_no_material_means_no_callout_and_no_size_means_no_width():
 
 
 def test_colored_ribbon_is_part_of_the_callout():
-    assert R.callout("BOPP", "4 x 2", "Red")["text"] == 'AXR1 4", Red'
+    assert R.callout("BOPP", "4 x 2", "Red")["text"] == 'AXR1 4.33", Red'
     assert R.callout("BOPP", "4 x 2", "  ")["color"] is None
 
 
@@ -41,13 +41,13 @@ def test_new_job_saves_material_and_color_and_every_screen_gets_the_ribbon(jm):
     body, code = jm.app.create_job({**STD, "upc": jm.upc(1), "material": "bopp", "ribbon_color": "Red"})
     assert code == 201, body
     j = body["job"]
-    assert j["material"] == "BOPP" and j["ribbon_color"] == "Red" and j["ribbon"]["text"] == 'AXR1 2", Red'
+    assert j["material"] == "BOPP" and j["ribbon_color"] == "Red" and j["ribbon"]["text"] == 'AXR1 2.56", Red'
     cl = jm.app.app.test_client()
     assert cl.get(f"/api/jobs/{j['id']}").get_json()["job"]["ribbon"]["code"] == "AXR1"
-    assert cl.get(f"/api/rewind/jobs/{j['id']}").get_json()["job"]["ribbon"]["width"] == '2"'
+    assert cl.get(f"/api/rewind/jobs/{j['id']}").get_json()["job"]["ribbon"]["width"] == '2.56"'
     with open(_checklist(body["folder_path"]), encoding="utf-8") as fh:
         page = fh.read()
-    assert "AXR1 2&quot;, Red" in page
+    assert "AXR1 2.56&quot;, Red" in page
 
 
 def _checklist(folder):
@@ -70,7 +70,7 @@ def test_edit_changes_material_and_color_and_the_width_follows_the_size(jm):
     assert body["job"]["ribbon"] is None
     cl = jm.app.app.test_client()
     r = cl.patch(f"/api/jobs/{jid}", json={"material": "Clear Wet", "label_size": "4 x 3", "ribbon_color": ""}).get_json()
-    assert r["job"]["ribbon"]["text"] == 'AWR1 4"' and r["job"]["ribbon_color"] is None
+    assert r["job"]["ribbon"]["text"] == 'AWR1 4.33"' and r["job"]["ribbon_color"] is None
     assert cl.patch(f"/api/jobs/{jid}", json={"material": "Foil"}).status_code == 400
     meta = cl.get("/api/meta").get_json()
-    assert [m["name"] for m in meta["materials"]] == ["Paper", "BOPP", "HDPE", "Clear Wet"] and meta["ribbon_wide_from"] == 2.56
+    assert [m["name"] for m in meta["materials"]] == ["Paper", "BOPP", "HDPE", "Clear Wet"] and meta["ribbon_narrow_max"] == 2.56
