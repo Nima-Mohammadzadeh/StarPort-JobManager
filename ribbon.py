@@ -6,8 +6,9 @@ The ribbon follows from two things on the job:
 
 The width is the first number of the label size ("2 x 1", '3" x 2"'), the same way the sizes
 are written across the shop. A job can also call for a colored ribbon instead; colored ribbons
-don't follow the material names, so ribbon_color holds that ribbon's own name and it replaces
-the material's ribbon. Blank means the standard ribbon for the material.
+don't follow the material names, so ribbon_color holds that ribbon's own name (one of COLORED)
+and it replaces the material's ribbon, with that ribbon's own width. Blank means the standard
+ribbon for the material.
 """
 import re
 
@@ -21,6 +22,18 @@ RIBBONS = {
 MATERIALS = list(RIBBONS)
 NARROW_MAX = 2.56         # labels up to this wide take the narrow ribbon
 NARROW, WIDE = '2.56"', '4.33"'
+
+# Colored ribbons stocked (Brett, 2026-12-16): name, color, width in mm. Order = the pick list.
+COLORED = [
+    {"name": "RL GENIUS CSO RC3 110mmx300m", "color": "Blue", "mm": 110},
+    {"name": "RL GENIUS CSO RC3 80mmx300m", "color": "Silver", "mm": 80},
+    {"name": "H-GLD-80-Z", "color": "Gold", "mm": 80},
+    {"name": "RL GENIUS CSO DC200RD 80mmx300m", "color": "Red", "mm": 80},
+    {"name": "RL GENIUS CSO DC200Swe 80mmx300m", "color": "White", "mm": 80},
+]
+for _c in COLORED:
+    _c["inches"] = round(_c["mm"] / 25.4, 2)          # 110mm -> 4.33, 80mm -> 3.15
+    _c["width"] = f'{_c["inches"]:g}"'
 
 _NUM = re.compile(r"\d+(?:\.\d+)?|\.\d+")
 
@@ -51,20 +64,37 @@ def ribbon_width(width):
     return NARROW if width <= NARROW_MAX else WIDE
 
 
+def colored_ribbon(name):
+    """The stocked colored ribbon with this name (case and spacing ignored), or None."""
+    key = re.sub(r"\s+", " ", str(name or "")).strip().lower()
+    return next((c for c in COLORED if c["name"].lower() == key), None) if key else None
+
+
 def callout(material, label_size, color=None):
     """What to tell the operator, or None when the job has neither a material nor a colored ribbon.
-    Colored ribbons have their own names, so a colored ribbon's name replaces the material's ribbon.
-    {code, width, color, material, text}; width is None when the label size has no width in it."""
+    A colored ribbon replaces the material's ribbon and brings its own width.
+    {code, width, color, material, text, too_narrow}; width is None when it can't be worked out."""
     mat = material_name(material) or None
     color = (str(color or "")).strip() or None
     if not mat and not color:
         return None
-    code = color or RIBBONS[mat]
-    width = ribbon_width(label_width(label_size))
-    text = f"{code} {width}" if width else f"{code} (label size needed for the width)"
+    label_w = label_width(label_size)
+    too_narrow = False
     if color:
-        text += " (colored)"
-    return {"code": code, "width": width, "color": color, "material": mat, "text": text}
+        c = colored_ribbon(color)
+        code = c["name"] if c else color
+        shade = c["color"] if c else None
+        width = c["width"] if c else None
+        too_narrow = bool(c and label_w and label_w > c["inches"])
+        text = f"{code} ({shade}, colored)" if shade else f"{code} (colored)"
+        if too_narrow:
+            text += f": label is wider than this {width} ribbon"
+    else:
+        code, shade = RIBBONS[mat], None
+        width = ribbon_width(label_w)
+        text = f"{code} {width}" if width else f"{code} (label size needed for the width)"
+    return {"code": code, "width": width, "color": shade or color, "colored": bool(color),
+            "material": mat, "text": text, "too_narrow": too_narrow}
 
 
 def with_ribbon(job):

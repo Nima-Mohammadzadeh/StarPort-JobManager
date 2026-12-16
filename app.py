@@ -331,6 +331,12 @@ def _material(value):
     return m
 
 
+def _ribbon_name(value):
+    """A stocked colored ribbon in its listed spelling; any other name is kept as typed (60 characters)."""
+    c = RIBBON.colored_ribbon(value)
+    return c["name"] if c else (str(value or "").strip()[:60] or None)
+
+
 def _read_new_job(data) -> SimpleNamespace:
     """Read and check what was entered. Raises a refusal; nothing has been taken yet."""
     g = lambda k: (str(data.get(k) or "")).strip() or None
@@ -338,7 +344,7 @@ def _read_new_job(data) -> SimpleNamespace:
         customer=g("customer"), title=g("title"), ticket=g("job_ticket"),
         upc=g("upc"), label_size=g("label_size"), inlay=g("inlay_type"),
         part=g("part_number"), po=g("po_number"), notes=g("notes"), due=g("due_date"),
-        material=_material(g("material")), ribbon_color=(g("ribbon_color") or "")[:40] or None)
+        material=_material(g("material")), ribbon_color=_ribbon_name(g("ribbon_color")))
     s.created_by = (g("created_by") or actor() or "")[:40] or None
     s.job_type = (g("job_type") or ("standard" if s.upc else "special")).lower()
     if s.job_type not in ("standard", "special"):
@@ -956,8 +962,6 @@ def api_meta():
     with DB.connect() as conn:
         hist_c = [r[0] for r in conn.execute("SELECT DISTINCT customer FROM jobs")]
         hist_s = [r[0] for r in conn.execute("SELECT DISTINCT label_size FROM jobs")]
-        ribbon_colors = [r[0] for r in conn.execute(     # colored ribbon names used before, most used first
-            "SELECT ribbon_color FROM jobs WHERE ribbon_color IS NOT NULL GROUP BY ribbon_color ORDER BY COUNT(*) DESC")]
         inlays = [r[0] for r in conn.execute(
             "SELECT inlay_type FROM jobs WHERE inlay_type IS NOT NULL GROUP BY inlay_type ORDER BY COUNT(*) DESC")]
     return jsonify({
@@ -968,7 +972,7 @@ def api_meta():
         "label_sizes": _dedupe(LABEL_SIZES + hist_s),
         "inlays": _dedupe(inlays), "statuses": STATUSES,
         "materials": [{"name": m, "ribbon": RIBBON.RIBBONS[m]} for m in RIBBON.MATERIALS],
-        "ribbon_colors": ribbon_colors, "ribbon_narrow_max": RIBBON.NARROW_MAX, "ribbon_widths": [RIBBON.NARROW, RIBBON.WIDE],
+        "colored_ribbons": RIBBON.COLORED, "ribbon_narrow_max": RIBBON.NARROW_MAX, "ribbon_widths": [RIBBON.NARROW, RIBBON.WIDE],
         "names": _recent_names(), "serials": {**SS.health(), "registry_gaps": _registry_gap_count["n"]},
         "settings": get_settings(), "backup": backup_health(),
         "data_sheets": [{"key": k, "customer": c["customer"], "label": c["label"], "detail": c["detail"],
@@ -1196,7 +1200,7 @@ def api_job_edit(job_id):
                 except Stop as stop:
                     return stop.answer
             if f == "ribbon_color" and v:
-                v = str(v)[:40]
+                v = _ribbon_name(v)
             sets.append(f"{f}=?"); vals.append(v or None)
     if not sets:
         return err("Nothing to update")

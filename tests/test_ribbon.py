@@ -24,11 +24,27 @@ def test_no_material_means_no_callout_and_no_size_means_no_width():
     assert r["width"] is None and "label size" in r["text"]
 
 
-def test_a_colored_ribbon_has_its_own_name_and_replaces_the_material_ribbon():
-    r = R.callout("BOPP", "4 x 2", "RED-110")
-    assert r["code"] == "RED-110" and r["text"] == 'RED-110 4.33" (colored)' and r["material"] == "BOPP"
-    assert R.callout(None, "2 x 1", "BLU-65")["text"] == 'BLU-65 2.56" (colored)'     # no material needed
+def test_a_colored_ribbon_replaces_the_material_ribbon_and_brings_its_own_width():
+    r = R.callout("BOPP", "4 x 2", "RL GENIUS CSO RC3 110mmx300m")
+    assert r["code"] == "RL GENIUS CSO RC3 110mmx300m" and r["color"] == "Blue" and r["width"] == '4.33"'
+    assert r["text"] == "RL GENIUS CSO RC3 110mmx300m (Blue, colored)" and not r["too_narrow"]
+    assert R.callout(None, "2 x 1", "h-gld-80-z")["color"] == "Gold"          # no material needed, any case
     assert R.callout("BOPP", "4 x 2", "  ")["code"] == "AXR1"
+
+
+def test_the_five_stocked_colored_ribbons():
+    assert [(c["color"], c["width"]) for c in R.COLORED] == [
+        ("Blue", '4.33"'), ("Silver", '3.15"'), ("Gold", '3.15"'), ("Red", '3.15"'), ("White", '3.15"')]
+
+
+def test_a_label_wider_than_the_colored_ribbon_is_flagged():
+    r = R.callout("Paper", "4 x 2", "RL GENIUS CSO DC200RD 80mmx300m")
+    assert r["too_narrow"] and "wider than this 3.15\" ribbon" in r["text"]
+    assert not R.callout("Paper", "3 x 2", "RL GENIUS CSO DC200RD 80mmx300m")["too_narrow"]
+
+
+def test_a_colored_ribbon_saved_before_the_list_still_shows():
+    assert R.callout("Paper", "2 x 1", "Purple")["text"] == "Purple (colored)"
 
 
 def test_unknown_material_is_not_a_material():
@@ -40,16 +56,16 @@ STD = {"customer": "Acme", "title": "Blue shirt", "job_ticket": "T100", "quantit
 
 
 def test_new_job_saves_material_and_color_and_every_screen_gets_the_ribbon(jm):
-    body, code = jm.app.create_job({**STD, "upc": jm.upc(1), "material": "bopp", "ribbon_color": "RED-65"})
+    body, code = jm.app.create_job({**STD, "upc": jm.upc(1), "material": "bopp", "ribbon_color": "rl genius cso dc200rd 80mmx300m"})
     assert code == 201, body
     j = body["job"]
-    assert j["material"] == "BOPP" and j["ribbon_color"] == "RED-65" and j["ribbon"]["text"] == 'RED-65 2.56" (colored)'
+    assert j["material"] == "BOPP" and j["ribbon_color"] == "RL GENIUS CSO DC200RD 80mmx300m" and j["ribbon"]["color"] == "Red"
     cl = jm.app.app.test_client()
-    assert cl.get(f"/api/jobs/{j['id']}").get_json()["job"]["ribbon"]["code"] == "RED-65"
-    assert cl.get(f"/api/rewind/jobs/{j['id']}").get_json()["job"]["ribbon"]["width"] == '2.56"'
+    assert cl.get(f"/api/jobs/{j['id']}").get_json()["job"]["ribbon"]["code"] == "RL GENIUS CSO DC200RD 80mmx300m"
+    assert cl.get(f"/api/rewind/jobs/{j['id']}").get_json()["job"]["ribbon"]["width"] == '3.15"'
     with open(_checklist(body["folder_path"]), encoding="utf-8") as fh:
         page = fh.read()
-    assert "RED-65 2.56&quot; (colored)" in page
+    assert "RL GENIUS CSO DC200RD 80mmx300m (Red, colored)" in page
 
 
 def _checklist(folder):
@@ -75,4 +91,4 @@ def test_edit_changes_material_and_color_and_the_width_follows_the_size(jm):
     assert r["job"]["ribbon"]["text"] == 'AWR1 4.33"' and r["job"]["ribbon_color"] is None
     assert cl.patch(f"/api/jobs/{jid}", json={"material": "Foil"}).status_code == 400
     meta = cl.get("/api/meta").get_json()
-    assert [m["name"] for m in meta["materials"]] == ["Paper", "BOPP", "HDPE", "Clear Wet"] and meta["ribbon_narrow_max"] == 2.56 and meta["ribbon_colors"] == []
+    assert [m["name"] for m in meta["materials"]] == ["Paper", "BOPP", "HDPE", "Clear Wet"] and meta["ribbon_narrow_max"] == 2.56 and len(meta["colored_ribbons"]) == 5

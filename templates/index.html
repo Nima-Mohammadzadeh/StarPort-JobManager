@@ -196,7 +196,7 @@ table.jobs{width:100%;border-collapse:collapse}
 .fieldmsg{font-size:12.5px;min-height:18px}
 .fieldmsg.ok{color:var(--green)} .fieldmsg.bad{color:var(--red)}
 .ribbon-call{font-size:13px;min-height:18px;margin-top:-4px;grid-column:1/-1}
-.rb-miss{color:var(--muted)}
+.rb-miss{color:var(--muted)} .rb-warn{color:var(--red);font-weight:600;margin-left:4px}
 .rb-color{display:inline-block;padding:1px 8px;border-radius:999px;border:1px solid var(--line-strong);font-size:12px;font-weight:600;margin-left:4px}
 .fieldmsg a{color:var(--accent);cursor:pointer;text-decoration:underline}
 .summary{background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:12px 14px;font-size:13.5px}
@@ -1418,7 +1418,7 @@ html[data-theme=dark]{--on-fill:#06161A; --amber-ink:#EBC98A; --red-ink:#F5B1AB;
         <label class="f">Material<select class="i" id="n-material" data-material></select></label>
         <div class="f">Ribbon
           <label class="ck" style="display:flex;gap:8px;font-weight:400"><input type="checkbox" id="n-colored" onchange="colorToggle('n')"> Colored ribbon</label>
-          <input class="i" id="n-rcolor" list="dl-rcolors" maxlength="40" placeholder="Colored ribbon name" autocomplete="off" hidden>
+          <select class="i" id="n-rcolor" data-colored hidden></select>
         </div>
       </div>
       <div class="ribbon-call" id="n-ribbon" aria-live="polite"></div>
@@ -1493,7 +1493,7 @@ html[data-theme=dark]{--on-fill:#06161A; --amber-ink:#EBC98A; --red-ink:#F5B1AB;
       <label class="f">Material<select class="i" id="e-material" data-material></select></label>
       <div class="f">Ribbon
         <label class="ck" style="display:flex;gap:8px;font-weight:400"><input type="checkbox" id="e-colored" onchange="colorToggle('e')"> Colored ribbon</label>
-        <input class="i" id="e-rcolor" list="dl-rcolors" maxlength="40" placeholder="Colored ribbon name" autocomplete="off" hidden>
+        <select class="i" id="e-rcolor" data-colored hidden></select>
       </div>
       <div class="ribbon-call" id="e-ribbon" aria-live="polite"></div>
       <label class="f">Part #<input class="i" id="e-part_number"></label>
@@ -1574,7 +1574,6 @@ html[data-theme=dark]{--on-fill:#06161A; --amber-ink:#EBC98A; --red-ink:#F5B1AB;
   <div class="m-foot"><span class="msg" id="off-msg"></span><button class="btn" onclick="closeOv('ov-offline')">Cancel</button><button class="btn primary" onclick="confirmOffline()">Create with this start</button></div>
 </div></div>
 <datalist id="dl-customers"></datalist><datalist id="dl-sizes"></datalist><datalist id="dl-inlays"></datalist>
-<datalist id="dl-rcolors"></datalist>
 <div id="toasts"></div>
 
 <script>
@@ -1629,7 +1628,8 @@ async function loadMeta() {
   $('#dl-customers').innerHTML = META.customers.map(c => `<option value="${esc(c)}">`).join('');
   $('#dl-sizes').innerHTML = META.label_sizes.map(c => `<option value="${esc(c)}">`).join('');
   $('#dl-inlays').innerHTML = META.inlays.map(c => `<option value="${esc(c)}">`).join('');
-  $('#dl-rcolors').innerHTML = (META.ribbon_colors || []).map(c => `<option value="${esc(c)}">`).join('');
+  document.querySelectorAll('select[data-colored]').forEach(sel => sel.innerHTML = '<option value="">Pick the colored ribbon</option>'
+    + (META.colored_ribbons || []).map(c => `<option value="${esc(c.name)}">${esc(c.color)}: ${esc(c.name)}</option>`).join(''));
   document.querySelectorAll('select[data-material]').forEach(sel => sel.innerHTML = '<option value="">Not set</option>'
     + (META.materials || []).map(m => `<option value="${esc(m.name)}">${esc(m.name)} (${esc(m.ribbon)} ribbon)</option>`).join(''));
   const names = [...new Set([operator(), ...(META.names || [])].filter(Boolean))];
@@ -2095,7 +2095,7 @@ function openEdit() {
 async function saveEdit(btn) {
   const body = {title: $('#e-title_').value}; EDIT_FIELDS.forEach(f => body[f] = $('#e-' + f).value);
   body.material = $('#e-material').value; body.ribbon_color = $('#e-colored').checked ? $('#e-rcolor').value.trim() : '';
-  if ($('#e-colored').checked && !body.ribbon_color) return $('#e-msg').textContent = 'Type the colored ribbon name, or untick Colored ribbon';
+  if ($('#e-colored').checked && !body.ribbon_color) return $('#e-msg').textContent = 'Pick the colored ribbon, or untick Colored ribbon';
   btn.disabled = true;
   try { await api('/api/jobs/' + CURRENT.job.id, {method: 'PATCH', body}); closeOv('ov-edit'); toast('Changes saved'); openJob(CURRENT.job.id); refreshList(); }
   catch (e) { $('#e-msg').textContent = e.message; } finally { btn.disabled = false; }
@@ -2270,14 +2270,20 @@ function ribbonFor(material, size, color) {
   const m = (META.materials || []).find(x => x.name === material);
   color = (color || '').trim();
   if (!m && !color) return null;
-  const n = (String(size || '').match(/\d+(?:\.\d+)?|\.\d+/) || [])[0];
-  const width = n && +n > 0 ? META.ribbon_widths[+n <= META.ribbon_narrow_max ? 0 : 1] : null;
-  return {code: color || m.ribbon, width, color: color || null, material: m ? m.name : null};
+  const n = (String(size || '').match(/\d+(?:\.\d+)?|\.\d+/) || [])[0], lw = n && +n > 0 ? +n : null;
+  if (color) {
+    const c = (META.colored_ribbons || []).find(x => x.name.toLowerCase() === color.toLowerCase());
+    return {code: c ? c.name : color, width: c ? c.width : null, color: c ? c.color : color, colored: true, material: m ? m.name : null,
+            too_narrow: !!(c && lw && lw > c.inches)};
+  }
+  const width = lw ? META.ribbon_widths[lw <= META.ribbon_narrow_max ? 0 : 1] : null;
+  return {code: m.ribbon, width, color: null, colored: false, material: m.name};
 }
 function ribbonHtml(r) {
   if (!r) return '';
-  return `<b class="data">${esc(r.code)}</b> ${r.width ? `<b>${esc(r.width)}</b> ribbon` : 'ribbon <span class="rb-miss">(add the label size for the width)</span>'}`
-    + (r.color ? ' <span class="rb-color">Colored</span>' : '');
+  if (r.colored) return `<b class="data">${esc(r.code)}</b> <span class="rb-color">${esc(r.color && r.color !== r.code ? r.color : 'Colored')}</span>`
+    + (r.too_narrow ? ` <span class="rb-warn">Label is wider than this ${esc(r.width)} ribbon</span>` : '');
+  return `<b class="data">${esc(r.code)}</b> ${r.width ? `<b>${esc(r.width)}</b> ribbon` : 'ribbon <span class="rb-miss">(add the label size for the width)</span>'}`;
 }
 function colorToggle(p) {
   const on = $('#' + p + '-colored').checked, inp = $('#' + p + '-rcolor');
@@ -2291,10 +2297,14 @@ function ribbonPreview(p) {
 }
 function setRibbonFields(p, material, color) {
   $('#' + p + '-material').value = material || ''; $('#' + p + '-colored').checked = !!color;
-  $('#' + p + '-rcolor').value = color || ''; $('#' + p + '-rcolor').hidden = !color; ribbonPreview(p);
+  const sel = $('#' + p + '-rcolor');
+  sel.querySelectorAll('option[data-old]').forEach(o => o.remove());
+  if (color && ![...sel.options].some(o => o.value === color))           // a name saved before the pick list existed
+    sel.insertAdjacentHTML('beforeend', `<option data-old value="${esc(color)}">${esc(color)}</option>`);
+  sel.value = color || ''; sel.hidden = !color; ribbonPreview(p);
 }
-['n-size', 'n-material', 'n-rcolor'].forEach(id => $('#' + id).addEventListener('input', () => ribbonPreview('n')));
-['e-label_size', 'e-material', 'e-rcolor'].forEach(id => $('#' + id).addEventListener('input', () => ribbonPreview('e')));
+['n-size', 'n-material', 'n-rcolor'].forEach(id => ['input', 'change'].forEach(ev => $('#' + id).addEventListener(ev, () => ribbonPreview('n'))));
+['e-label_size', 'e-material', 'e-rcolor'].forEach(id => ['input', 'change'].forEach(ev => $('#' + id).addEventListener(ev, () => ribbonPreview('e'))));
 
 function openNewJob() {
   ['ticket', 'due', 'customer', 'title', 'size', 'inlay', 'part', 'po', 'notes', 'upc', 'qty', 'lpr', 'qtydb', 'tq', 'start'].forEach(k => N(k).value = '');
@@ -2464,7 +2474,7 @@ async function submitNewJob(allowDup = false, offline = null) {
   if (N_TICKET_DUP) return msg.textContent = `Ticket ${body.job_ticket.trim()} already has ${N_TICKET_DUP[0].job_number}. A ticket can only have one job.`, N('ticket').focus();
   if (!body.customer.trim()) return msg.textContent = 'Customer is required', N('customer').focus();
   if (!body.title.trim()) return msg.textContent = 'Item / description is required', N('title').focus();
-  if (N('colored').checked && !body.ribbon_color) return msg.textContent = 'Type the colored ribbon name, or untick Colored ribbon', N('rcolor').focus();
+  if (N('colored').checked && !body.ribbon_color) return msg.textContent = 'Pick the colored ribbon, or untick Colored ribbon', N('rcolor').focus();
   if (body.upc && upcProblem(body.upc)) return msg.textContent = 'Fix the UPC first', N('upc').focus();
   if (!body.created_by) return msg.textContent = 'Enter your name', N('by').focus();
   if (N_TYPE === 'standard' && !body.upc) return msg.textContent = 'A standard job needs a UPC. Choose Special for jobs without one.', N('upc').focus();
