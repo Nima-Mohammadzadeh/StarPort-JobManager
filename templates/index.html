@@ -2895,6 +2895,27 @@ $('#nm-cancel').onclick = () => nmDone(false);
 $('#nm-input').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); nmDone(true); } if (e.key === 'Escape') { e.stopPropagation(); nmDone(false); } });
 
 /* ───────────────────────── roll tracking page ───────────────────────── */
+/* roll-tracker-logic:start */
+function rtRowAction(st, pick, namesOn) {
+  pick = pick || {};
+  const kind = st === 'pending' ? 'start' : st === 'running' ? 'complete' : null;
+  const missing = {printer: kind === 'start' && !pick.printer, name: !!namesOn && kind !== null && !pick.name};
+  return {kind, ready: kind !== null && !missing.printer && !missing.name, missing};
+}
+function rtNeedText(n, missing) {
+  const what = missing.printer && missing.name ? 'a printer and your name' : missing.name ? 'your name' : 'a printer';
+  return 'Roll ' + n + ': pick ' + what + ' first.';
+}
+function rtEpcTail(epcStart, epcEnd) {
+  return epcStart && epcEnd ? String(epcStart).slice(-5) + '\u2013' + String(epcEnd).slice(-5) : '\u2014';
+}
+function rtNextOpen(rolls, n, isDoneFn) {
+  const open = rolls.filter(r => r.roll_number !== n && !isDoneFn(r));
+  const after = open.find(r => r.roll_number > n);
+  const hit = after || open[0];
+  return hit ? hit.roll_number : null;
+}
+/* roll-tracker-logic:end */
 let FLOOR = [], FLOOR_FILTER = 'running', WORK = null, WORK_ROLL = null, ROLL_FILTER = 'all', RECS = {}; const VERIFY = {};
 let PRINTERS = {printers: [], busy: []};
 function setRollFilter(k) { ROLL_FILTER = k; renderWork(); }
