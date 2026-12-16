@@ -1,4 +1,4 @@
-# Job Manager 3.3 — encoding team edition
+# Job Manager 3.4 — encoding team edition
 
 One host PC runs the app. Everyone else uses it in a browser at `http://<host-ip>:5050`.
 The full guide (how it works, where everything is stored, how it compares with the old
@@ -105,9 +105,20 @@ a second, empty one. A database newer than the app is refused the same way.
   default printer. If the UPC has several proofs, this customer's newest is used and the job shows a warning. No match,
   an unreachable `Z:` or a missing PDF never stops a job; it just adds a warning. The registry is only read, never changed.
   `auto_print = 0` copies without printing; `print_command` can name SumatraPDF for a silent print.
-- **Open the proof in the Proof Library**: set `library_url` under `[proofs]` in `config.ini` (for example
-  `http://10.44.4.15:8765`) and every job gets an **Open proof in Proof Library** button that opens the Proof Library
-  at that job. Each new job is also added to the Proof Library's job list, `Z:\Proofs\_Job_Links\Job_Links.csv`
+- **Proofs tab (the Proof Library, built in)**: the Proof Library now runs inside Job Manager. The **Proofs** button in the
+  side menu shows it at `http://<host>:5050/proofs/`: find a proof (scan a UPC, customer, job or ticket number, label
+  size), build a proof in the Label Spec Builder, and, after the Admin sign-in, proofs on hold, new PDFs, follow-ups and
+  reports. Nothing else has to be started: `run.bat` starts it, on a private port only this PC can reach, and Job Manager
+  passes `/proofs/` through to it. It reads `Proof_Registry.xlsx` and the proof folder (`proof_root`, default
+  `Z:\Proofs`) and never stops Job Manager: if the folder can't be reached the tab says so. The admin sign-in is the
+  temporary **Admin / ADMIN1234** until `admin_password` (12+ characters) is set under `[proofs]`. `library = off` turns the
+  tab off. The Proof Library's code is in `proof_library/` (see `proof_library/README.md`).
+- **Each job shows its proof**: the job drawer has a **Proof** line, live from the Proofs tab: *Approved proof on file*
+  (with its Proof ID and renewal status), *Proof on hold* (sent from the builder, waiting for an admin to publish it) or
+  *No approved proof yet*. **Open in Proofs** opens the Proofs tab at that job; with no proof, **Build a proof for this
+  job** opens the Label Spec Builder already filled in with the job's customer, UPC, label size and item. When an admin
+  publishes the proof, the job shows it as approved the next time it is opened.
+- **Proof Library job list**: each new job is also added to the Proof Library's job list, `Z:\Proofs\_Job_Links\Job_Links.csv`
   (`job_links` in `config.ini`; `off` turns it off), once under its job number and once under its ticket, with the
   proof it got (or its UPC, or for special jobs its customer and label size), so typing or scanning either number in
   the Proof Library finds it. Job Manager only adds rows; if `Z:\Proofs` can't be reached nothing is written, and the
@@ -153,6 +164,9 @@ is flagged as a conflict.
 | `templates/index.html` | The desktop interface |
 | `templates/rewind.html` | The rewind operators' page (tablets, phones) |
 | `templates/floor.html` | The encoders' page for Zebra RFID handhelds |
+| `proofs.py` | Copies and prints a new job's approved proof; adds jobs to the Proof Library's job list |
+| `proof_engine.py` | Runs the Proof Library inside Job Manager (the Proofs tab at `/proofs/`) and reports each job's proof |
+| `proof_library/` | The Proof Library itself (HTML app in `app/web`, its Python host and the proof template) |
 | `run.bat`, `run.sh` | Start the app |
 | `new_install.bat` | Make the empty database for a brand-new install (once) |
 | `import_old.py`, `.bat` | Bring data over from the old app |

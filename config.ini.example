@@ -25,7 +25,14 @@ auto_print    = 1
 # Blank = the PDF app's own Print command. For no flash of a viewer window, install SumatraPDF and use:
 # print_command = "C:\Program Files\SumatraPDF\SumatraPDF.exe" -print-to-default -silent "{file}"
 print_command =
-# Proof Library: its address on the network. When set, every job has an "Open proof in Proof Library" button.
+# Proofs tab: the Proof Library runs inside Job Manager at http://<this PC>:5050/proofs/ (find a proof, build a proof,
+# proofs on hold, new PDFs, follow-ups). It reads the registry above and the proof folder below; off turns the tab off.
+library       = builtin
+# Blank = the folder two levels above the registry (Z:\Proofs).
+proof_root    =
+# Proofs admin sign-in. Blank = the temporary sign-in, user Admin / password ADMIN1234. 12+ characters = your own.
+admin_password =
+# Only for an old stand-alone Proof Library on another PC, used when the Proofs tab is off.
 # library_url = http://10.44.4.15:8765
 library_url   =
 # Each new job is written to the Proof Library's job links file, so searching a job number (or ticket) there finds

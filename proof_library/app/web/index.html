@@ -1,0 +1,97 @@
+<!doctype html>
+<!--
+  Proof Library: the whole browser app lives in this folder (app/web).
+  index.html      page layout: header, tabs, one <section> per tab
+  css/app.css     all styling
+  js/main.js      starts the app, switches tabs, sign-in
+  js/core.js      shared helpers (el, api, messages)
+  js/find.js      Find a proof (everyone)
+  js/holds.js     Proofs on hold (admin)
+  js/newpdfs.js   New PDFs: review and publish (admin)
+  js/followups.js Customer follow-ups (admin)
+  js/reports.js   CSV downloads (admin)
+  label-spec/     Label Spec Builder (Build a proof tab)
+  The host (web_host.py) only serves these files and the JSON API; see docs/HTML_APP.md.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Proof Library</title>
+<link rel="icon" href="/favicon.ico">
+<link rel="stylesheet" href="/web/css/app.css">
+<script type="module" src="/web/js/main.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="wrap">
+  <header class="ws-top">
+    <div class="ws-title">
+      <h1>Proof Library</h1>
+      <span class="chip" id="ws-version">Loading…</span>
+      <span class="chip ok" id="ws-live">Live registry</span>
+    </div>
+    <div class="ws-actions">
+      <a class="btn" id="ws-jobs" href="/">Back to Job Manager</a>
+      <button type="button" id="ws-signout" hidden>Sign out</button>
+    </div>
+  </header>
+
+  <nav class="ws-tabs" aria-label="Workspace">
+    <a class="ws-tab" href="#find" data-tab="find"><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg></span><span class="ws-txt"><b>Find a proof</b><small>Scan or search</small></span><span class="ws-n" data-count="reviewed"></span></a>
+    <a class="ws-tab" href="#build" data-tab="build"><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10v4M10 10v4M13 10v4M16 10v4"/></svg></span><span class="ws-txt"><b>Build a proof</b><small>Label, encoding, proof</small></span></a>
+    <a class="ws-tab ws-admin" href="#admin" data-tab="admin" hidden><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span class="ws-txt"><b>Admin</b><small>Sign in for admin tools</small></span></a>
+    <a class="ws-tab" href="#hold" data-tab="hold" data-admin hidden><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M10 9v6M14 9v6"/></svg></span><span class="ws-txt"><b>Proofs on hold</b><small data-sub="Waiting for approval">Waiting for approval</small></span><span class="ws-n" data-count="holds"></span></a>
+    <a class="ws-tab" href="#new" data-tab="new" data-admin hidden><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 12v6M9 15h6"/></svg></span><span class="ws-txt"><b>New PDFs</b><small data-sub="Review and publish">Review and publish</small></span><span class="ws-n" data-count="pending"></span></a>
+    <a class="ws-tab" href="#customers" data-tab="customers" data-admin hidden><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5M17 11h4M19 9v4"/></svg></span><span class="ws-txt"><b>Follow-ups</b><small data-sub="Customer renewals, approvals">Customer renewals, approvals</small></span><span class="ws-n" data-count="followups"></span></a>
+    <a class="ws-tab" href="#reports" data-tab="reports" data-admin hidden><span class="ws-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></span><span class="ws-txt"><b>Reports</b><small data-sub="CSV downloads">CSV downloads</small></span></a>
+  </nav>
+
+  <main id="main">
+    <!-- Find a proof: read-only, for everyone -->
+    <section class="ws-panel" id="panel-find">
+      <div class="ws-find">
+        <div class="ws-main">
+          <form class="panel" id="ws-search" autocomplete="off">
+            <h2 class="ws-h"><label for="q">Search proofs</label></h2>
+            <div class="ws-bar"><input id="q" name="q" placeholder="Scan or type a UPC, customer, job number or label size" maxlength="250" autofocus><button class="primary">Search</button><button type="button" id="ws-clear">Clear</button></div>
+            <p class="hint">For example <b>087818100634</b> &middot; <b>AB&amp;R</b> &middot; <b>Job 10001</b> &middot; <b>4x2</b>. One match opens by itself. Esc clears.</p>
+            <details class="ws-more admin-only"><summary>More filters</summary>
+              <div class="ws-fields">
+                <div><label for="customer">Customer</label><input id="customer" name="customer" list="customer-options" maxlength="250" placeholder="All customers"><datalist id="customer-options"></datalist></div>
+                <div><label for="size">Label size</label><input id="size" name="size" list="size-options" maxlength="250" placeholder="Any size"><datalist id="size-options"></datalist></div>
+                <div><label for="classification">Type</label><select id="classification" name="classification"><option value="">All types</option><option>UPC</option><option>Non-UPC</option><option>Review</option></select></div>
+                <div><label for="age">Artwork age</label><select id="age" name="age"></select></div>
+                <div><label for="review">Approval / renewal</label><select id="review" name="review"></select></div>
+              </div>
+            </details>
+          </form>
+          <div class="panel">
+            <div class="ws-head"><h2 class="ws-h" id="ws-total">Loading&hellip;</h2><span class="hint" id="ws-totals"></span></div>
+            <div class="ws-chips admin-only" id="ws-quick" role="group" aria-label="Proof review shortcuts"></div>
+            <div id="ws-job" class="ws-job" role="status" hidden></div>
+            <div id="notice" class="ws-note" role="status" hidden></div>
+            <table class="ws-table">
+              <thead><tr><th scope="col" data-sort="customer">Customer</th><th scope="col" data-sort="item">UPC / Item</th><th scope="col" data-sort="size">Size</th><th scope="col" class="proof-id" data-sort="id">Proof ID</th><th scope="col" class="action"><span class="sr">Open</span></th></tr></thead>
+              <tbody id="ws-rows"></tbody>
+            </table>
+            <div class="ws-head ws-pagerow"><span class="hint" id="ws-range"></span><nav class="ws-pager" aria-label="Result pages"></nav></div>
+          </div>
+        </div>
+        <aside class="panel ws-drawer" id="ws-drawer" aria-live="polite"><h2 class="ws-h">Proof details</h2><p class="hint">Select a proof to see its approval date, renewal date and actions.</p></aside>
+      </div>
+    </section>
+
+    <!-- Build a proof: the Label Spec Builder (web/label-spec) -->
+    <section class="ws-panel ws-frame" id="panel-build" hidden><iframe title="Label Spec Builder" data-src="/label-spec"></iframe></section>
+
+    <!-- Administrator tabs: filled in by js/holds.js, js/newpdfs.js, js/followups.js, js/reports.js -->
+    <section class="ws-panel" id="panel-admin" hidden></section>
+    <section class="ws-panel" id="panel-hold" hidden></section>
+    <section class="ws-panel" id="panel-new" hidden></section>
+    <section class="ws-panel" id="panel-customers" hidden></section>
+    <section class="ws-panel" id="panel-reports" hidden></section>
+  </main>
+</div>
+</body>
+</html>

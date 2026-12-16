@@ -45,12 +45,13 @@ import serial_store as SS
 import sheet_serials as SHEETS_SEQ
 import backup
 import proofs as PROOFS
+import proof_engine as PROOF_ENGINE
 import rollprint as ROLLPRINT
 from generators import decode_epc
 from checklist_generator import generate_checklist_html
 from lists import CUSTOMERS, LABEL_SIZES
 
-APP_VERSION = "3.3"
+APP_VERSION = "3.4"
 DEFAULT_TEMPLATE_DIR = r"Z:\3 Encoding and Printing Files\Master Templates"
 STATUSES    = ["Pending", "In Progress", "On Hold", "Complete", "Cancelled"]
 JUNK_PO     = {"0", "00", "000", "na", "n/a", "none", "-", "--", "tbd", "x"}
@@ -1165,15 +1166,15 @@ def api_job_detail(job_id):
                     "total_qty": total, "additions": additions, "serial_ranges": ranges,
                     "end_serial": ranges[-1]["end"] if ranges else None,
                     "folder_exists": bool(job["folder_path"] and os.path.isdir(job["folder_path"])),
-                    "proof_library": bool(PROOF_LIBRARY_URL)})
+                    "proof_library": bool(PROOF_LIBRARY_URL) or PROOF_ENGINE.enabled()})
 
 
 @app.route("/jobs/<int:job_id>/proof-library")
 def open_in_proof_library(job_id):
     """The job's "Open proof in Proof Library" button: make sure the job is in the Proof Library's job list (jobs made
     before the link existed, or while Z:\\Proofs was offline), then open the Proof Library at that job."""
-    if not PROOF_LIBRARY_URL:
-        return err("The Proof Library address is not set. Add library_url under [proofs] in config.ini.", 404)
+    if not PROOF_LIBRARY_URL and not PROOF_ENGINE.enabled():
+        return err(PROOF_ENGINE.error() or "The Proofs tab is not running.", 404)
     with DB.connect() as conn:
         job = _load_job(conn, job_id)
     if not job:
@@ -1187,7 +1188,55 @@ def open_in_proof_library(job_id):
             pass                                  # registry unreadable: link by UPC, the Proof Library still finds it
     PROOFS.link_job(job["job_number"], job.get("job_ticket"), proof_id, job.get("upc"), job["customer"], job.get("label_size"))
     from urllib.parse import quote
-    return redirect(f"{PROOF_LIBRARY_URL}/?job={quote(job['job_number'])}")
+    base = PROOF_ENGINE.PREFIX if PROOF_ENGINE.enabled() else PROOF_LIBRARY_URL   # the built-in Proofs tab wins
+    return redirect(f"{base}/?job={quote(job['job_number'])}")
+
+
+@app.route("/api/jobs/<int:job_id>/proof")
+def api_job_proof(job_id):
+    """The job's proof, live from the Proofs tab: approved / on_hold / missing / off (see proof_engine.job_status)."""
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+    if not job:
+        return err("Job not found", 404)
+    d = PROOF_ENGINE.job_status(job["job_number"], job.get("job_ticket"), job.get("upc"), job.get("customer"),
+                                job.get("label_size"), job.get("title"))
+    if d.get("link"):
+        d["link"] = f"/jobs/{job_id}/proof-library"     # adds the job to the job list first, then opens the Proofs tab at it
+    return jsonify(d)
+
+
+# ── Proofs tab: the Proof Library, running inside Job Manager (proof_engine.py) ──────────────────
+_PROOF_METHODS = ["GET", "POST", "PUT", "DELETE", "HEAD"]
+
+
+@app.route("/proofs")
+def proofs_home():
+    return redirect("/proofs/" + (("?" + request.query_string.decode()) if request.query_string else ""))
+
+
+@app.route("/proofs/", defaults={"sub": ""}, methods=_PROOF_METHODS)
+@app.route("/proofs/<path:sub>", methods=_PROOF_METHODS)
+def proofs_forward(sub):
+    if not PROOF_ENGINE.enabled():
+        msg = escape(PROOF_ENGINE.error() or "The Proofs tab is not running.")
+        return Response(f"<!doctype html><title>Proofs</title><body style='font-family:sans-serif;padding:2em'>"
+                        f"<h2>Proofs are unavailable</h2><p>{msg}</p><p>Fix it on the Job Manager PC, then restart "
+                        f"Job Manager.</p><p><a href='/'>Back to Job Manager</a></p>", 503, mimetype="text/html")
+    from urllib.parse import quote
+    try:
+        status, headers, body = PROOF_ENGINE.forward(
+            request.method, "/" + quote(sub, safe="/-_.~%"), request.query_string.decode("latin-1"),
+            request.headers, request.get_data(cache=False), request.host_url.rstrip("/"))
+    except Exception as e:                                   # noqa: BLE001
+        return err(f"The Proofs tab did not answer: {e}", 502)
+    resp = Response(body, status=status)
+    for k, v in headers:
+        if k.lower() == "content-type":
+            resp.headers["Content-Type"] = v
+        else:
+            resp.headers.add(k, v)
+    return resp
 
 
 @app.route("/api/jobs/<int:job_id>/additions", methods=["POST"])
@@ -3649,6 +3698,7 @@ if __name__ == "__main__":
     start_template_sync()
     start_serial_keeper()
     start_auto_archive()
+    PROOF_ENGINE.start()
     print(f"[APP] Job Manager {APP_VERSION} is running.")
     print(f"      On this PC open:   http://localhost:{PORT}")
     for ip in _lan_ips():

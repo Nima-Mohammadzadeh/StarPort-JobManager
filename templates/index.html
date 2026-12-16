@@ -72,6 +72,15 @@ textarea.i{resize:vertical;min-height:56px}
 /* ── Layout ── */
 main{padding:20px 18px 60px;max-width:2200px;margin:0 auto}
 .view{display:none}.view.on{display:block}
+#v-proofs.on{margin:-20px -18px -60px}
+#proofs-frame{display:block;width:100%;height:calc(100vh - 64px);border:0;background:var(--bg,#fff)}
+.proof-state{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px}
+.proof-state .pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid transparent}
+.proof-state .ok{background:#e6f4ea;color:#1e6b34;border-color:#b7dfc2}
+.proof-state .hold{background:#fff4dc;color:#8a5a00;border-color:#f0d491}
+.proof-state .none{background:#fdecec;color:#9b1c1c;border-color:#f3c0c0}
+.proof-state .off{background:#eef0f3;color:#555;border-color:#d8dce2}
+.proof-state small{color:var(--muted,#666)}
 .bar{display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}
 .bar h1{font-size:20px;margin:0 12px 0 0;font-weight:650}
 .search{position:relative;flex:0 1 380px}
@@ -1048,6 +1057,7 @@ html[data-theme=dark]{--on-fill:#06161A; --amber-ink:#EBC98A; --red-ink:#F5B1AB;
     <div class="nav-sep" role="separator"></div>
     <button data-view="archive" title="Archive" aria-label="Archive"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1.2"/><path d="M5 9v10h14V9M10 13h4"/></svg><span class="lbl">Archive</span></button>
     <button data-view="templates" title="Templates" aria-label="Templates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 10v10"/></svg><span class="lbl">Templates</span></button>
+    <button data-view="proofs" title="Proofs" aria-label="Proofs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 14l2 2 4-4"/></svg><span class="lbl">Proofs</span></button>
     <button data-view="tools" title="Tools" aria-label="Tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6.2a4.2 4.2 0 0 0 5.3 5.3l-9 9a2.1 2.1 0 0 1-3-3z"/><path d="m15 4 5 5"/></svg><span class="lbl">Tools</span></button>
     <button data-view="settings" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span class="lbl">Settings</span></button>
   </nav>
@@ -1155,6 +1165,11 @@ html[data-theme=dark]{--on-fill:#06161A; --amber-ink:#EBC98A; --red-ink:#F5B1AB;
       <tbody id="archive-body"></tbody>
     </table></div>
     <div class="pager" id="archive-pager" role="navigation" aria-label="Archive pages"></div>
+  </section>
+
+  <!-- Proofs: the Proof Library, running inside Job Manager at /proofs/ (proof_engine.py) -->
+  <section class="view" id="v-proofs">
+    <iframe id="proofs-frame" title="Proofs" src="about:blank"></iframe>
   </section>
 
   <!-- Templates -->
@@ -1623,7 +1638,7 @@ async function loadMeta() {
 
 /* ───────────────────────── navigation ───────────────────────── */
 document.querySelectorAll('.sidenav nav button').forEach(b => b.onclick = () => showView(b.dataset.view));
-const VIEW_TITLES = {jobs: 'Jobs', rolls: 'Roll tracking', archive: 'Archive', templates: 'Templates', tools: 'Tools', settings: 'Settings'};
+const VIEW_TITLES = {jobs: 'Jobs', rolls: 'Roll tracking', archive: 'Archive', templates: 'Templates', proofs: 'Proofs', tools: 'Tools', settings: 'Settings'};
 function showView(v) {
   $('#crumb').textContent = VIEW_TITLES[v] || '';
   document.querySelectorAll('.sidenav nav button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
@@ -1635,7 +1650,36 @@ function showView(v) {
   if (v === 'jobs') { loadFeed(); loadPriority(); }
   if (v === 'tools') loadTools();
   if (v === 'templates') loadTemplates();
+  if (v === 'proofs') openProofs();
   if (v === 'settings') loadSettings();
+}
+
+/* ───────────────────────── proofs (the Proof Library inside Job Manager) ───────────────────────── */
+// url: where to open it (e.g. /proofs/?job=JOB-0001). Without one, the tab keeps whatever it was showing.
+function openProofs(url) {
+  const f = $('#proofs-frame');
+  if (url) f.src = url;
+  else if (f.getAttribute('src') === 'about:blank') f.src = '/proofs/';
+  if (!$('#v-proofs').classList.contains('on')) showView('proofs');
+}
+const PROOF_STATES = {
+  approved: ['ok', 'Approved proof on file'], on_hold: ['hold', 'Proof on hold, waiting for an admin'],
+  missing: ['none', 'No approved proof yet'], off: ['off', 'Proofs tab is off'], error: ['off', 'Proofs unavailable']};
+async function loadJobProof(jobId) {
+  const box = document.getElementById('job-proof');
+  if (!box) return;
+  let d;
+  try { d = await api(`/api/jobs/${jobId}/proof`); } catch (e) { d = {state: 'error', message: e.message}; }
+  if (!CURRENT || CURRENT.job.id !== jobId || !document.body.contains(box)) return;
+  const [cls, label] = PROOF_STATES[d.state] || PROOF_STATES.error;
+  let h = `<span class="pill ${cls}">${label}</span>`;
+  if (d.state === 'approved') h += d.proofs.map(p => `<small>${esc(p.id)}${p.status ? ' · ' + esc(p.status) : ''}</small>`).join('');
+  if (d.state === 'on_hold') h += d.holds.map(p => `<small>${esc(p.id)} sent ${esc((p.created_at || '').slice(0, 10))}</small>`).join('');
+  if (d.message) h += `<small>${esc(d.message)}</small>`;
+  if (d.state === 'off' && CURRENT.proof_library) h += `<a class="btn sm" href="/jobs/${jobId}/proof-library" target="_blank" rel="noopener">Open proof in Proof Library</a>`;
+  else if (d.link) h += `<button class="btn sm" type="button" onclick="openProofs(${esc(JSON.stringify(d.link))})">${d.state === 'missing' ? 'Search Proofs' : 'Open in Proofs'}</button>`;
+  if (d.build) h += `<button class="btn sm primary" type="button" onclick="openProofs(${esc(JSON.stringify(d.build))})">Build a proof for this job</button>`;
+  box.innerHTML = h;
 }
 
 /* ───────────────────────── jobs list ───────────────────────── */
@@ -1961,7 +2005,9 @@ function renderDrawer(keepRoll) {
   if (j.notes) h += `<div class="ticketnote full"><b>Notes from the ticket</b>${esc(j.notes)}</div>`;
   h += '<div class="jm-col">';
 
-  const proofBtn = proof_library ? `<span class="r"><a class="btn sm" href="/jobs/${j.id}/proof-library" target="_blank" rel="noopener" title="Opens the Proof Library at this job">Open proof in Proof Library</a></span>` : '';
+  const proofBtn = '';
+  h += `<div class="d-sec"><h3>Proof</h3><div class="proof-state" id="job-proof"><small>Checking the Proofs tab…</small></div></div>`;
+  setTimeout(() => loadJobProof(j.id), 0);
   h += j.job_type === 'special' ? `<div class="d-sec"><h3>Special job <span class="chip-special">${j.data_sheet ? 'No UPC, ' + esc((sheetDef(j.data_sheet) || {customer: ''}).customer) + ' data sheet' : 'No UPC, no serials'}</span>${proofBtn}</h3><dl class="kv">
     ${kv('Quantity', fmt(j.quantity), 'num')}${kv('Overage', j.overage_pct ? '+' + j.overage_pct + '%' : 'None')}
     ${kv('Labels per roll', fmt(j.lpr), 'num')}${kv('Inlay', esc(j.inlay_type || ''))}${kv('Label size', esc(j.label_size || ''))}

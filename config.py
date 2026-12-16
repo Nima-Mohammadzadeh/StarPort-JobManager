@@ -58,6 +58,13 @@ PROOF_LIBRARY_URL   = _get("proofs", "library_url").rstrip("/")
 _links              = _get("proofs", "job_links")
 PROOF_JOB_LINKS     = ("" if _links.lower() in ("off", "0", "no", "false") else _norm(_links)) if _links else (
     os.path.join(os.path.dirname(os.path.dirname(PROOF_REGISTRY)), "_Job_Links", "Job_Links.csv") if PROOF_REGISTRY else "")
+# The Proof Library runs inside Job Manager as the Proofs tab (/proofs/). library = off turns it off.
+PROOF_LIBRARY_MODE  = "off" if _get("proofs", "library", "builtin").lower() in ("off", "0", "no", "false") else "builtin"
+PROOF_ROOT          = _norm(_get("proofs", "proof_root")) or (
+    os.path.dirname(os.path.dirname(PROOF_REGISTRY)) if PROOF_REGISTRY else _norm(r"Z:\Proofs"))
+# Blank = the temporary Proofs admin sign-in (user Admin, password ADMIN1234). Set 12+ characters to use your own.
+PROOF_ADMIN_PASSWORD = _get("proofs", "admin_password")
+PROOF_LIBRARY_DIR   = _get("proofs", "library_dir") or os.path.join(HERE, "proof_library")
 Z_IS_DEFAULT        = not _zdr          # no job-folder location set: folders stay on this PC
 
 HOST = _get("server", "host", "0.0.0.0")
