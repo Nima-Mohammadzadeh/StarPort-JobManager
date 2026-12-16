@@ -2761,7 +2761,7 @@ async function saveShared(btn) {
   catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
 }
 async function saveEncoders() {
-  try { await api('/api/settings', {method: 'POST', body: {encoders: $('#s-encoders').value}}); await loadMeta(); $('#s-encoders').value = META.settings.encoders; toast('Encoder names saved'); }
+  try { await api('/api/settings', {method: 'POST', body: {encoders: $('#s-encoders').value}}); await loadMeta(); $('#s-encoders').value = META.settings.encoders; toast('Encoder names saved'); ENCODERS_LOADED = false; await loadEncoders(); if (WORK) renderWorkKeep(); }
   catch (e) { toast(e.message, true); }
 }
 async function savePrinters() {
@@ -3112,9 +3112,15 @@ async function rollWho(n, prompt, sub = '') {
   if (pk.name) return pk.name;
   return ENCODERS.length ? null : askName(prompt, sub);
 }
+/* Bring a row into view inside the roll list only; never scroll the page (that would hide the alert and header). */
+function listReveal(sel) {
+  const l = document.querySelector('.rlist'), r = l && l.querySelector(sel); if (!r) return;
+  const lt = l.getBoundingClientRect(), rt = r.getBoundingClientRect();
+  if (rt.top < lt.top) l.scrollTop -= lt.top - rt.top; else if (rt.bottom > lt.bottom) l.scrollTop += rt.bottom - lt.bottom;
+}
 function rowNeed(n, missing) {
   ROW_NEED = {n, missing}; WORK_ROLL = n; renderWorkKeep();
-  const b = document.querySelector(`.rrow[data-n="${n}"]`); if (b) b.scrollIntoView({block: 'nearest'});
+  listReveal(`.rrow[data-n="${n}"]`);
 }
 function busyOk(name, r) {
   const o = name && busyOn(name, WORK.job.id, r.roll_number);
@@ -3150,7 +3156,7 @@ async function rowAct(n) {
   const pk = ROW_PICK[k] || {};
   try {
     if (act.kind === 'start') {
-      if (!busyOk(pk.printer, r)) return;
+      if (!busyOk(pk.printer, r)) { ROW_PICK[k] = {...pk, printer: ''}; return rowRefresh(n); }
       const who = await rollWho(n, `Who is loading roll ${n} on ${pk.printer}?`); if (!who) return;
       await api(`/api/jobs/${j.id}/rolls/${n}/printer`, {method: 'POST', body: {printer: pk.printer, operator: who}});
       toast(`Roll ${n} is on ${pk.printer}`);
@@ -3162,7 +3168,7 @@ async function rowAct(n) {
     }
     delete ROW_PICK[k]; ROW_NEED = null;
     await openWork(j.id); loadFloor(true);
-    const sel = document.querySelector('.rrow.on'); if (sel) sel.scrollIntoView({block: 'nearest'});
+    listReveal('.rrow.on');
   } catch (e) { toast(e.message, true); }
 }
 function rollBatchesHtml(rolls, noteRolls) {
