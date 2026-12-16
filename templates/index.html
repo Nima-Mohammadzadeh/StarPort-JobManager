@@ -901,7 +901,7 @@ html[data-theme=dark]{--on-fill:#06161A; --amber-ink:#EBC98A; --red-ink:#F5B1AB;
 .rt-card .rfilter button.on{background:#fff;box-shadow:0 0 0 1px #C9D3D6;font-weight:700;color:#0E1F24}
 .rt-alert{padding:5px 10px;background:#FDECEA;color:#A32A1F;font-size:13px;font-weight:600;border-bottom:1px solid #F4C7C1}
 .rt-head{display:flex;gap:5px;padding:5px 6px;font-size:12px;font-weight:700;color:#566B70;letter-spacing:.04em;border-bottom:1px solid #EDF1F2;white-space:nowrap}
-.rt-head .c1{width:146px}.rt-head .c2{flex:1;min-width:100px;margin:0 4px;text-align:center}.rt-head .c3{width:68px}.rt-head .c4{width:78px}.rt-head .c5{width:98px;text-align:right}
+.rt-head .c1{width:146px}.rt-head .c2{flex:1;min-width:0;margin:0 4px;text-align:center;overflow:hidden;text-overflow:ellipsis}.rt-head .c3{width:68px}.rt-head .c4{width:78px}.rt-head .c5{width:98px;text-align:right}
 .rt-card .rlist{gap:0;padding:0;border:0;min-height:0;max-height:calc(100vh - 300px)}
 .rt-card .rb-body{border:0;border-radius:0;box-shadow:none}
 .rt-card .rb-head{width:100%;height:28px;padding:0 10px;border:0;border-bottom:1px solid #E1E7E9;border-radius:0;background:#F6F8F9;font-size:13.5px}
@@ -933,24 +933,26 @@ html[data-theme=dark]{--on-fill:#06161A; --amber-ink:#EBC98A; --red-ink:#F5B1AB;
 /* roll panel: ~330px card right of the table; closed = narrow vertical button and the table takes the width */
 .w-body2{display:flex;gap:8px;align-items:flex-start;padding:12px 6px 16px}
 .w-rolls{flex:1 1 0;min-width:0}
-.w-roll{flex:none;width:300px;min-width:0}
+.w-roll{flex:none;width:330px;min-width:0}
 .w-body2.closed .w-roll{width:40px}
 .rp{background:#fff;border:1px solid #E1E7E9;border-radius:8px;display:flex;flex-direction:column;overflow:hidden;max-height:calc(100vh - 220px)}
-.rp-head{padding:8px 10px;border-bottom:1px solid #EDF1F2;display:flex;flex-direction:column;gap:6px}
-.rp-nav{display:flex;align-items:center;flex-wrap:wrap;gap:4px 5px;min-width:0}
+.rp-head{padding:8px;border-bottom:1px solid #EDF1F2;display:flex;flex-direction:column;gap:6px}
+.rp-nav{display:flex;align-items:center;gap:2px;min-width:0}
 .rp-nav .grow{flex:1;min-width:0}
-.rp-nav h3{margin:0;font-size:18px;white-space:nowrap}
-.rp-nav h3 span{font-size:13px;color:#566B70;font-weight:400}
-.rp-ico{width:24px;height:28px;flex:none;border:1px solid #E1E7E9;border-radius:6px;background:#fff;color:#0E1F24;cursor:pointer;padding:0}
+.rp-nav h3{margin:0 2px;font-size:16px;white-space:nowrap}
+.rp-nav h3 span{font-size:12px;color:#566B70;font-weight:400}
+.rp-ico{width:22px;height:28px;flex:none;border:1px solid #E1E7E9;border-radius:6px;background:#fff;color:#0E1F24;cursor:pointer;padding:0}
 .rp-ico.hide{border:0;background:#F2F5F5;color:#0B5A54;font-weight:700}
 .rp-ico:disabled{opacity:.4;cursor:default}
-.rp-nav .rstate{padding:2px 9px;font-size:12px;white-space:nowrap}
-.rp-btn{height:28px;padding:0 8px;border:1px solid #C9D3D6;border-radius:6px;background:#fff;color:#0E1F24;font-size:12.5px;white-space:nowrap;cursor:pointer}
-.rp-link{height:28px;padding:0 4px;border:0;background:none;color:#566B70;font-size:12.5px;text-decoration:underline;cursor:pointer}
+.rp-sub .rstate{padding:2px 9px;font-size:12px;white-space:nowrap;flex:none}
+.rp-sign{display:flex;align-items:center;gap:8px}
+.rp-sign #rp-need{flex:1;min-width:0}
+.rp-btn{height:28px;padding:0 6px;border:1px solid #C9D3D6;border-radius:6px;background:#fff;color:#0E1F24;font-size:12px;white-space:nowrap;cursor:pointer}
+.rp-link{height:28px;padding:0 2px;border:0;background:none;color:#566B70;font-size:12px;text-decoration:underline;cursor:pointer}
 .rp-sub{display:flex;align-items:center;gap:8px;min-width:0}
 .rp-st{flex:1;min-width:0;font-size:12.5px;color:#566B70;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rp-name{width:96px;flex:none}
-.rp-alert{font-size:12.5px;color:#A32A1F;font-weight:600;text-align:right}
+.rp-alert{font-size:12.5px;color:#A32A1F;font-weight:600}
 .rp-pause{display:none;gap:6px;align-items:center;padding:6px 10px;background:#E3EEF9}
 .rp-pause.on{display:flex}
 .rp-pause input{flex:1;min-width:0;height:30px;font-size:13px;padding:0 8px}
@@ -968,7 +970,8 @@ html[data-theme=dark]{--on-fill:#06161A; --amber-ink:#EBC98A; --red-ink:#F5B1AB;
 .rp-kv .data b{background:#FCEFD2;font-weight:700}
 .rp-copy{flex:none;height:22px;padding:0 7px;border:0;background:#F2F7F7;border-radius:4px;font-size:12px;color:#0B5A54;cursor:pointer}
 .rp-notes{padding:6px 10px 10px;overflow:auto;min-height:0;flex:1}
-.rp-notes .rtabs{margin-bottom:6px}
+.rp-notes .rtabs{margin-bottom:6px;flex-wrap:nowrap}
+.rp-notes .rtabs button{font-size:13px;padding:5px 7px;white-space:nowrap}
 .rp-notes .feed-list{max-height:none;border:0}
 .rp-closed{width:40px;display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px 0;background:#fff;border:1px solid #E1E7E9;border-radius:8px;color:#0B5A54;font-size:13px;cursor:pointer}
 .rp-closed>span:first-child{font-size:16px}
@@ -3173,7 +3176,7 @@ function renderWork() {
         <button class="btn" onclick="openJob(${j.id})">Job details</button></div>
     </div>
     ${impHtml || tkHtml ? `<div class="w-top ${impHtml && tkHtml ? 'two' : ''}">${impHtml}${tkHtml}</div>` : ''}
-    <div class="w-body2 ${PANEL_OPEN ? '' : 'closed'}">
+    <div class="w-body2 ${PANEL_OPEN || !currentRoll() ? '' : 'closed'}">
       <div class="w-rolls">${listHtml}</div>
       <div class="w-roll" id="rollpanel">${rollPanelHtml()}</div>
     </div>`;
@@ -3191,7 +3194,7 @@ function notesBlockHtml(r) {
   const body = tab === 'hist' ? '<div id="w-hist" class="feed-list"></div>'
     : `${composerHtml('w', rolls, tab === 'roll' && r ? r.roll_number : '')}<div>${tab === 'roll' && !rn.length ? `<div style="color:var(--muted);font-size:13px">No notes on roll ${r.roll_number} yet.</div>` : notesHtml(tab === 'roll' ? rn : notes)}</div>`;
   return `<div class="rtabs" role="tablist" aria-label="Notes and history">${tabs.map(([k, l, n]) =>
-    `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" onclick="setNoteTab('${k}')">${l}${n !== undefined ? `<b>${n}</b>` : ''}</button>`).join('')}</div>${body}`;
+    `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" onclick="setNoteTab('${k}')">${l}${n !== undefined ? ` (${n})` : ''}</button>`).join('')}</div>${body}`;
 }
 function setNoteTab(t) {
   const d = $('#w-note-body') ? [$('#w-note-body').value, $('#w-note-imp').checked] : null;
@@ -3213,7 +3216,7 @@ try { PANEL_OPEN = localStorage.getItem('jm_rt_panel') !== '0'; } catch (_) { /*
 function togglePanel() {
   PANEL_OPEN = !PANEL_OPEN;
   try { localStorage.setItem('jm_rt_panel', PANEL_OPEN ? '1' : '0'); } catch (_) { /* not saved */ }
-  const b = $('.w-body2'); if (b) b.classList.toggle('closed', !PANEL_OPEN);
+  const b = $('.w-body2'); if (b) b.classList.toggle('closed', !PANEL_OPEN && !!currentRoll());
   refreshCard();
 }
 function panelNeed(on) {
@@ -3267,10 +3270,10 @@ function rollPanelHtml() {
         <button class="rp-ico" onclick="openRoll(${prev ? prev.roll_number : n})" ${prev ? '' : 'disabled'} aria-label="Previous roll">\u2039</button>
         <h3>Roll ${n} <span>of ${rolls.length}</span></h3>
         <button class="rp-ico" onclick="openRoll(${next ? next.roll_number : n})" ${next ? '' : 'disabled'} aria-label="Next roll">\u203a</button>
-        <span class="rstate s-${st}">${RGLYPH[st]} ${RLABEL[st]}</span><span class="grow"></span>${acts}
+        <span class="grow"></span>${acts}
       </div>
-      <div class="rp-sub"><span class="rp-st">${sub}</span>${acts && ENCODERS.length ? panelNameHtml() : ''}</div>
-      <div id="rp-need">${PANEL_NEED && acts && ENCODERS.length ? '<div class="rp-alert" role="alert">Pick your name to sign this action.</div>' : ''}</div>
+      <div class="rp-sub"><span class="rstate s-${st}">${RGLYPH[st]} ${RLABEL[st]}</span><span class="rp-st">${sub}</span></div>
+      ${acts && ENCODERS.length ? `<div class="rp-sign"><div id="rp-need">${PANEL_NEED ? '<div class="rp-alert" role="alert">Pick your name to sign this action.</div>' : ''}</div>${panelNameHtml()}</div>` : ''}
     </div>
     ${st === 'running' ? `<div class="rp-pause" id="pausebox"><input class="i" id="pause-why" aria-label="Where did it stop" placeholder="Where did it stop? (optional, saved as a note)" maxlength="300"
         onkeydown="if(event.key==='Enter')rollAction('paused')"><button class="rp-save" onclick="rollAction('paused')">Save as in progress</button>
@@ -3297,6 +3300,16 @@ async function rollAction(status, confirmText) {
   const who = await panelWho(q); if (!who) return;
   if (confirmText && !confirm(confirmText)) return;
   const note = status === 'paused' ? ($('#pause-why')?.value || '').trim() : '';
+  if (status === 'paused' && (currentRoll() || {}).status === 'paused') {
+    /* Already left in progress: the server ignores paused -> paused, so keep the note through the job notes endpoint. */
+    if (!note) { $('#pausebox').classList.remove('on'); return; }
+    try {
+      await api(`/api/jobs/${WORK.job.id}/notes`, {method: 'POST', body: {body: note, author: who, roll_number: n, important: false}});
+      toast(`Note added to roll ${n}`); PANEL_NAME = ''; PANEL_NEED = false;
+      await openWork(WORK.job.id); loadFloor(true);
+    } catch (e) { toast(e.message, true); }
+    return;
+  }
   try {
     await api(`/api/jobs/${WORK.job.id}/rolls/${n}`, {method: 'POST', body: {status, note, operator: who}});
     toast({paused: `Roll ${n} saved as in progress`, running: `Roll ${n} reopened`, pending: `Roll ${n} reset`}[status]);
