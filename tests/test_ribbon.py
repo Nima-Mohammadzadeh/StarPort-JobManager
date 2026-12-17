@@ -134,3 +134,26 @@ def test_upc_lookup_and_new_job_use_the_proof_print_color(jm, monkeypatch):
     assert code == 201 and any("calls for the Red colored ribbon" in w for w in body["warnings"]), body["warnings"]
     body, code = jm.app.create_job({**STD, "job_ticket": "T101", "upc": upc, "ribbon_color": "RL GENIUS CSO DC200RD 80mmx300m"})
     assert code == 201 and not any(w.startswith("Ribbon:") for w in body["warnings"])
+
+
+def test_print_color_is_read_from_the_proof_pdf_form_field(jm, monkeypatch):
+    from pypdf import PdfWriter
+    from pypdf.generic import NameObject, TextStringObject, DictionaryObject, ArrayObject, NumberObject
+    upc = jm.upc(6)
+    pdf = os.path.join(jm.root, "proof.pdf")
+    w = PdfWriter(); w.add_blank_page(200, 200)
+    field = DictionaryObject({NameObject("/FT"): NameObject("/Tx"), NameObject("/T"): TextStringObject("Print Color"),
+                              NameObject("/V"): TextStringObject("Gold"), NameObject("/Type"): NameObject("/Annot"),
+                              NameObject("/Subtype"): NameObject("/Widget"),
+                              NameObject("/Rect"): ArrayObject([NumberObject(0), NumberObject(0), NumberObject(10), NumberObject(10)])})
+    ref = w._add_object(field)
+    w.pages[0][NameObject("/Annots")] = ArrayObject([ref])
+    w._root_object[NameObject("/AcroForm")] = DictionaryObject({NameObject("/Fields"): ArrayObject([ref])})
+    with open(pdf, "wb") as fh:
+        w.write(fh)
+    reg = _registry(jm, upc, "")
+    from openpyxl import load_workbook
+    wb = load_workbook(reg); wb["Proof Registry"]["F2"] = pdf; wb.save(reg)
+    monkeypatch.setattr(jm.app.PROOFS, "PROOF_REGISTRY", reg)
+    d = jm.app.app.test_client().get(f"/api/upc/{upc}").get_json()
+    assert d["proof"]["print_color"] == "Gold" and d["proof"]["ribbon"] == "H-GLD-80-Z"

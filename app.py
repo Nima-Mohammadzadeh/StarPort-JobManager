@@ -2143,8 +2143,9 @@ def api_upc(upc):
     try:
         p = PROOFS.find(upc, request.args.get("customer"))["proof"]
         if p:
-            want = RIBBON.proof_ribbon(p.get("color"))
-            proof = {"id": p["id"], "print_color": p.get("color", ""),
+            color = PROOFS.print_color(p)
+            want = RIBBON.proof_ribbon(color)
+            proof = {"id": p["id"], "print_color": color,
                      "ribbon": want["name"] if want else "", "ribbon_color": want["color"] if want else ""}
     except Exception:
         proof = None
