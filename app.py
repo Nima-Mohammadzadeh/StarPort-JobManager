@@ -2418,8 +2418,12 @@ def _tpl_rel_dir(root, file_path):
 
 
 def _tpl_stat_update(conn, path):
+    root = os.path.realpath(_tpl_root())
+    path = os.path.realpath(path)
+    if not path.startswith(root + os.sep):
+        return
     try:
-        st = os.stat(contained(_tpl_root(), path))
+        st = os.stat(path)
     except OSError:
         return
     conn.execute("UPDATE btw_templates SET file_size=?, file_mtime=? WHERE file_path=?",
@@ -2664,9 +2668,12 @@ def api_template_rename(tid):
         os.rename(old, new)
         old_stem = os.path.splitext(os.path.basename(old))[0]
         prev = os.path.join(root, "_Previous versions")
+        prev = os.path.realpath(prev)
         for v in _tpl_versions(root, old_stem):           # keep the version history with the template
-            src = contained(prev, os.path.join(prev, v["file"]))
-            os.rename(src, contained(prev, os.path.join(prev, stem + v["file"][len(old_stem):])))
+            src = os.path.realpath(os.path.join(prev, v["file"]))
+            dst = os.path.realpath(os.path.join(prev, stem + v["file"][len(old_stem):]))
+            if src.startswith(prev + os.sep) and dst.startswith(prev + os.sep):
+                os.rename(src, dst)
     except OSError as e:
         return err(str(e))
     with DB.connect() as conn:
@@ -2724,6 +2731,9 @@ def api_template_duplicate(tid):
         return err("That template is outside Master Templates")
     if os.path.exists(new):
         return err(f'A template called "{stem}" is already in that folder')
+    if not (src.startswith(os.path.normpath(os.path.abspath(_tpl_root())) + os.sep)
+            and new.startswith(os.path.normpath(os.path.abspath(_tpl_root())) + os.sep)):
+        return err("That template is outside Master Templates")
     try:
         shutil.copy2(src, new)
     except OSError as e:
@@ -3515,7 +3525,8 @@ def tool_checklist():
         r = generate_checklist_html(tmp, j)
         if not r.get("success"):
             return Response(f"Checklist error: {escape(str(r.get('error')))}", status=500)
-        with open(contained(tmp, r["path"]), encoding="utf-8") as fh:
+        made = [f for f in os.listdir(tmp) if f.endswith(".html")]      # the one checklist just written there
+        with open(os.path.join(tmp, made[0]), encoding="utf-8") as fh:
             html = fh.read()
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -3570,7 +3581,8 @@ def tool_database():
         info = generate_db_files(tmp, upc, start, total, qty_db)
         files = info["files"]
         if len(files) == 1:
-            with open(contained(tmp, files[0]), "rb") as fh:
+            only = os.listdir(tmp)[0]                    # the one database file just written there
+            with open(os.path.join(tmp, only), "rb") as fh:
                 buf = io.BytesIO(fh.read())
             name = f"{label} - {os.path.basename(files[0])}"
         else:
