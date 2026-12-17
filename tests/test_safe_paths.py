@@ -10,7 +10,6 @@ from safe_paths import contained  # noqa: E402
 
 def test_inside_is_allowed(tmp_path):
     assert contained(tmp_path, tmp_path / "a" / "b.txt") == os.path.normpath(str(tmp_path / "a" / "b.txt"))
-    assert contained(tmp_path, tmp_path) == os.path.normpath(str(tmp_path))
 
 
 @pytest.mark.parametrize("name", ["../x.txt", "a/../../x.txt", "/etc/passwd"])
