@@ -299,7 +299,7 @@ function drawNames() {
   const names = (S.cfg && S.cfg.encoders) || [];
   $('#names').innerHTML = !S.cfg ? '<div class="empty">Loading names...</div>'
     : names.length ? '<div class="names">' + names.map(n => `<button class="${n === S.operator ? 'on' : ''}" data-name="${esc(n)}">${esc(n)}</button>`).join('') + '</div>'
-    : '<div class="empty">No encoder names are set up. Ask for names to be added in Settings.</div>';
+    : '<div class="empty">No operator names are set up. Ask for names to be added in Settings, Operators.</div>';
   document.querySelectorAll('#names button').forEach(b => b.onclick = () => setOperator(b.dataset.name));
 }
 $('#who').onclick = async () => { S.picking = true; render(); try { await loadCfg(); drawNames(); } catch (e) {} };

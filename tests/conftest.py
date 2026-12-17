@@ -47,6 +47,11 @@ class JM:
         self.config.validate_and_prepare()
         self.app.init_db(create=True)          # a new install, made on purpose
         self.SS.set_journal_dir(self.backups)
+        # Most tests sign with made-up names; start them with no operator list (free typing).
+        # tests/test_operator_names.py covers the list.
+        conn = self.app.get_db()
+        conn.execute("INSERT OR IGNORE INTO app_settings (key, value) VALUES ('encoders', '')")
+        conn.commit(); conn.close()
         return self
 
     def restore(self):

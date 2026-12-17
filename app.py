@@ -70,11 +70,65 @@ def err(msg, code=400, **extra):
 
 
 def actor():
-    """Name the browser sends with every request (set once per PC in Settings)."""
+    """Name the browser sends with every request (set once per PC in Settings).
+    With an operator list, it is spelled as on the list; a name not on it is not recorded."""
     try:
-        return (request.headers.get("X-Operator") or "").strip()[:40] or None
+        raw = request.headers.get("X-Operator")
     except RuntimeError:
         return None
+    name, ok = canon_operator(raw)
+    return name if ok else None
+
+
+def operator_names() -> list:
+    """The operator list (Settings > Operators). Everyone who signs an action picks from it."""
+    return [n for n in get_settings()["encoders"].split("\n") if n.strip()]
+
+
+def canon_operator(raw):
+    """(name, ok). The name as spelled on the operator list, matched ignoring case and extra spaces.
+    ok is False when there is a list and the name is not on it. No list: any name is taken as typed."""
+    name = " ".join(str(raw or "").split())[:40]
+    if not name:
+        return None, True
+    names = operator_names()
+    if not names:
+        return name, True
+    key = name.casefold()
+    for n in names:
+        if n.casefold() == key:
+            return n, True
+    return name, False
+
+
+def op_name(raw, fallback=True):
+    """Name from a request field, spelled as on the operator list (or the browser's name if blank)."""
+    name, ok = canon_operator(raw)
+    if name and ok:
+        return name
+    return actor() if fallback else None
+
+
+# Fields that carry the name of whoever did something. With an operator list, only names on it are accepted.
+NAME_FIELDS = ("operator", "created_by", "added_by", "author")
+
+
+@app.before_request
+def _check_operator_names():
+    if request.method not in ("POST", "PATCH", "PUT", "DELETE") or not request.path.startswith("/api/"):
+        return None
+    if not request.is_json:
+        return None
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return None
+    for k in NAME_FIELDS:
+        if k in data and isinstance(data[k], (str, type(None))):
+            name, ok = canon_operator(data[k])
+            if not ok:
+                return err(f"\u201c{name}\u201d is not on the operator list. Pick your name from the list "
+                           "(names are set in Settings > Operators).", 400, field=k)
+    return None
 
 
 def log_activity(conn, kind, job_id, message, who=None):
@@ -148,6 +202,8 @@ def repair_data(conn):
 
 
 DEFAULT_PRINTERS = "Printer 1\nPrinter 2\nPrinter 3\nPrinter 4"
+# Starting operator list (Brett, 2026-12-17). Edited in Settings > Operators once saved.
+DEFAULT_OPERATORS = "Brett\nNima\nLan\nCash\nRam\nSowmya"
 
 
 def clean_printers(raw) -> str:
@@ -188,7 +244,7 @@ def get_settings() -> dict:
         "backup_keep":           int(s.get("backup_keep", "60") or 60),
         "rewind_base_url":       s.get("rewind_base_url", ""),
         "printers":              s.get("printers", DEFAULT_PRINTERS),
-        "encoders":              s.get("encoders", ""),
+        "encoders":              s.get("encoders", DEFAULT_OPERATORS),
         "auto_archive_hours":    max(0, min(8760, int(s.get("auto_archive_hours", "32") or 0))),
     }
 
@@ -329,7 +385,7 @@ def _read_new_job(data) -> SimpleNamespace:
         customer=g("customer"), title=g("title"), ticket=g("job_ticket"),
         upc=g("upc"), label_size=g("label_size"), inlay=g("inlay_type"),
         part=g("part_number"), po=g("po_number"), notes=g("notes"), due=g("due_date"))
-    s.created_by = (g("created_by") or actor() or "")[:40] or None
+    s.created_by = op_name(g("created_by"))
     s.job_type = (g("job_type") or ("standard" if s.upc else "special")).lower()
     if s.job_type not in ("standard", "special"):
         raise refuse("Job type must be standard or special", 400)
@@ -725,7 +781,7 @@ def _read_addition(data) -> SimpleNamespace:
     if a.qty > MAX_ADDITION:
         raise refuse(f"Add at most {MAX_ADDITION:,} labels at a time.", 400)
     a.reason = (str(data.get("reason") or "")).strip()[:200] or None
-    a.who = ((str(data.get("added_by") or "")).strip() or actor() or "")[:40] or None
+    a.who = op_name(data.get("added_by"))
     a.preview = bool(data.get("preview"))
     try:
         a.offline_start = _int(data.get("offline_start"), "Start serial") if data.get("offline_confirm") else None
@@ -1180,7 +1236,7 @@ def api_job_edit(job_id):
     sets.append("updated_at=?"); vals += [now_str(), job_id]
     with DB.connect() as conn:
         before = _load_job(conn, job_id)
-        who = (data.get("operator") or "").strip()[:40] or actor()
+        who = op_name(data.get("operator"))
         if before:
             new_ticket = (data["job_ticket"] if "job_ticket" in data else before.get("job_ticket")) or ""
             new_status = data.get("status", before["status"])
@@ -1252,7 +1308,7 @@ def api_job_delete(job_id):
 def api_roll_update(job_id, roll_number):
     data = request.get_json(silent=True) or {}
     return _set_rolls(job_id, [roll_number], data.get("status", "complete"),
-                      (data.get("operator") or "").strip()[:40] or actor(),
+                      op_name(data.get("operator")),
                       (data.get("note") or "").strip()[:2000])
 
 
@@ -1262,7 +1318,7 @@ def api_roll_printer(job_id, roll_number):
     so an encoder only has to say which printer they are loading it on."""
     data = request.get_json(silent=True) or {}
     printer = " ".join(str(data.get("printer") or "").split())[:30]
-    who = (data.get("operator") or "").strip()[:40] or actor()
+    who = op_name(data.get("operator"))
     with DB.connect() as conn:
         job = _load_job(conn, job_id)
         if not job:
@@ -1334,7 +1390,7 @@ def api_rolls_bulk(job_id):
     if not nums:
         return err("Select at least one roll")
     return _set_rolls(job_id, nums, data.get("status", "complete"),
-                      (data.get("operator") or "").strip()[:40] or actor())
+                      op_name(data.get("operator")))
 
 
 def _ranges(nums):
@@ -1428,7 +1484,7 @@ def api_rolls_done_through(job_id):
         if not job:
             return err("Job not found", 404)
         ensure_rolls(conn, job)
-        who = (data.get("operator") or "").strip()[:40] or actor()
+        who = op_name(data.get("operator"))
         cur = conn.execute("""UPDATE job_rolls SET status='complete', completed_at=?, completed_by=?
                           WHERE job_id=? AND roll_number<=? AND status='pending'""",
                            (now_str(), who, job_id, upto))
@@ -1460,7 +1516,7 @@ def api_note_add(job_id):
         job = _load_job(conn, job_id)
         if not job:
             return err("Job not found", 404)
-        who = (data.get("author") or "").strip()[:40] or actor()
+        who = op_name(data.get("author"))
         conn.execute("INSERT INTO job_notes (job_id, roll_number, author, body, important, created_at)"
                      " VALUES (?,?,?,?,?,?)", (job_id, roll, who, body[:2000], important, now_str()))
         short = body if len(body) <= 90 else body[:87] + "…"
@@ -3400,7 +3456,7 @@ def api_serials_change(upc):
     if not v["valid"]:
         return err(v["error"])
     data = request.get_json(silent=True) or {}
-    who = (data.get("operator") or "").strip()[:40] or actor()
+    who = op_name(data.get("operator"))
     note = (data.get("note") or "").strip()[:200]
     if not who:
         return err("Enter your name")
@@ -3430,7 +3486,7 @@ def api_serials_change(upc):
 @app.route("/api/serials/conflicts/<int:row_id>/resolve", methods=["POST"])
 def api_serials_resolve(row_id):
     data = request.get_json(silent=True) or {}
-    who = (data.get("operator") or "").strip()[:40]
+    who = op_name(data.get("operator"), fallback=False)
     note = (data.get("note") or "").strip()[:200]
     if not who or not note:
         return err("Enter your name and what you checked")
@@ -3528,7 +3584,7 @@ def tool_database():
                 qty_db = _int(data.get("qty_db"), "Qty per DB file")
             except ValueError as e:
                 return err(str(e))
-            who = (data.get("operator") or "").strip()[:40] or actor()
+            who = op_name(data.get("operator"))
             reason = (data.get("note") or "").strip()[:120]
             if not who or not reason:
                 return err("Enter your name and what the file is for")

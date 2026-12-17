@@ -55,45 +55,45 @@ def note(j, body, who, rn=None, imp=False):
 
 
 def status(j, s):
-    c.patch(f"/api/jobs/{j}", json={"status": s, "operator": "Dana"})
+    c.patch(f"/api/jobs/{j}", json={"status": s, "operator": "Nima"})
 
 
 # Job 1: in progress, mixed roll states.
 a = ids[0]
 status(a, "In Progress")
 for n in (1, 2, 3):
-    roll(a, n, "complete", "Sam")
-roll(a, 4, "running", "Priya", "Stopped at label 180, printer jam")
-note(a, "Inlay supplier changed lot mid-job. Keep lots separate.", "Dana", imp=True)
-note(a, "Jam cleared, resumed after lunch.", "Priya", rn=4)
+    roll(a, n, "complete", "Lan")
+roll(a, 4, "running", "Ram", "Stopped at label 180, printer jam")
+note(a, "Inlay supplier changed lot mid-job. Keep lots separate.", "Nima", imp=True)
+note(a, "Jam cleared, resumed after lunch.", "Ram", rn=4)
 
 # Job 2: in progress, 12 rolls so the list scrolls.
 b = ids[1]
 status(b, "In Progress")
 for n in range(1, 9):
-    roll(b, n, "complete", "Sam" if n < 6 else "Priya")
-roll(b, 9, "running", "Sam")
-roll(b, 10, "running", "Priya")
-note(b, "Customer wants first and last tag of each roll photographed.", "Dana", imp=True)
+    roll(b, n, "complete", "Lan" if n < 6 else "Ram")
+roll(b, 9, "running", "Lan")
+roll(b, 10, "running", "Ram")
+note(b, "Customer wants first and last tag of each roll photographed.", "Nima", imp=True)
 
 def printer(j, n, name, who):
     post(f"/api/jobs/{j}/rolls/{n}/printer", {"printer": name, "operator": who})
 
 
 # The names the floor page (Zebra handhelds) offers.
-post("/api/settings", {"encoders": "Sam\nPriya\nDana"})
+post("/api/settings", {"encoders": "Brett\nNima\nLan\nCash\nRam\nSowmya"})
 
 # Running rolls are on printers (an encoder picks one when loading a roll).
-printer(a, 4, "Printer 1", "Priya")
-printer(b, 9, "Printer 2", "Sam")
-printer(b, 10, "Printer 3", "Priya")
+printer(a, 4, "Printer 1", "Ram")
+printer(b, 9, "Printer 2", "Lan")
+printer(b, 10, "Printer 3", "Ram")
 
 # Job 3: on hold. Job 4: all rolls done (shows the Mark complete prompt). Job 5, 6: queued.
-status(ids[2], "In Progress"); roll(ids[2], 1, "complete", "Sam"); status(ids[2], "On Hold")
-note(ids[2], "Waiting on new artwork approval.", "Dana", imp=True)
+status(ids[2], "In Progress"); roll(ids[2], 1, "complete", "Lan"); status(ids[2], "On Hold")
+note(ids[2], "Waiting on new artwork approval.", "Nima", imp=True)
 status(ids[3], "In Progress")
 for n in (1, 2, 3):
-    roll(ids[3], n, "complete", "Priya")
+    roll(ids[3], n, "complete", "Ram")
 # Bulk jobs so grouping, folding and scrolling can be judged with a realistic pile.
 import datetime
 import random
@@ -116,12 +116,12 @@ for i in range(50):
     if k in (0, 1) and jid:
         status(jid, "In Progress")
         for n in range(1, random.randint(2, 4)):
-            roll(jid, n, "complete", random.choice(["Sam", "Priya"]))
+            roll(jid, n, "complete", random.choice(["Lan", "Ram"]))
     elif k == 2 and jid:
         status(jid, "On Hold")
     elif k == 3 and jid:
         status(jid, "In Progress")
         for n in range(1, qty // lpr + 1):
-            roll(jid, n, "complete", "Sam")
+            roll(jid, n, "complete", "Lan")
         status(jid, "Complete")
 print("seeded", ids)

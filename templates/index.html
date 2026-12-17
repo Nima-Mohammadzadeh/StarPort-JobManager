@@ -1230,6 +1230,7 @@ html[data-theme=dark] .rp-pause{background:var(--blue-soft)}
       <button data-sec="data" onclick="setSettingsSection('data')">Data and backups</button>
       <button data-sec="backup" onclick="setSettingsSection('backup')">Backup schedule</button>
       <button data-sec="printers" onclick="setSettingsSection('printers')">Printers</button>
+      <button data-sec="operators" onclick="setSettingsSection('operators')">Operators</button>
       <button data-sec="shared" onclick="setSettingsSection('shared')">Shared settings</button>
       <button data-sec="pc" onclick="setSettingsSection('pc')">This PC</button>
       <button data-sec="tablets" onclick="setSettingsSection('tablets')">Tablets and handhelds</button>
@@ -1248,9 +1249,10 @@ html[data-theme=dark] .rp-pause{background:var(--blue-soft)}
     <div class="panel" data-sec="pc">
       <h2>This computer</h2>
       <details class="more"><summary>About this</summary><p class="d">Nobody signs in. When the app needs to know who did something (completing a roll, leaving one in progress,
-        adding a note, creating or completing a job) it asks, with this name filled in so you can just press Enter.
-        It's stored in this browser only.</p></details>
+        adding a note, creating or completing a job) it asks, with this name picked already so you can just press Enter.
+        It's stored in this browser only. Names come from Settings, Operators.</p></details>
       <div class="grid2"><label class="f">Default name on this PC<input class="i" id="s-operator" maxlength="40" placeholder="e.g. Nima" list="dl-names"></label></div>
+      <div style="display:flex;gap:8px;margin-top:10px"><button class="btn primary" onclick="saveDefaultName()">Save default name</button></div>
     </div>
     <div class="panel" data-sec="pc" id="autoprint-panel">
       <h2>Print roll sheets when a job is created</h2>
@@ -1265,6 +1267,14 @@ html[data-theme=dark] .rp-pause{background:var(--blue-soft)}
       </div>
       <p class="d" style="margin:10px 0 0">Run the downloaded file once. Windows may warn about a downloaded file; choose More info, then Run anyway.
         It opens Job Manager in the new window; use the desktop shortcut from then on and enter your name there once.</p>
+    </div>
+    <div class="panel" data-sec="operators" id="encoders-panel">
+      <h2>Operators</h2>
+      <p class="d">One name per line, spelled the way it should show everywhere. Whenever Job Manager needs a name (creating a job, starting or completing a roll, changing a status, adding a note, taking serials) the person picks it from this list, here, on the floor page and on every PC. Typed names are not accepted while the list has names.</p>
+      <details class="more"><summary>About this</summary><p class="d">Names already in the history keep the spelling they were saved with. Renaming someone here changes new entries only.
+        Clearing the whole list goes back to typing a name.</p></details>
+      <label class="f">Operator names<textarea class="i" id="s-encoders" rows="7" placeholder="Brett&#10;Nima"></textarea></label>
+      <div style="display:flex;gap:8px;margin-top:10px"><button class="btn primary" onclick="saveEncoders()">Save names</button></div>
     </div>
     <div class="panel" data-sec="printers" id="printers-panel">
       <h2>Printers</h2>
@@ -1289,12 +1299,6 @@ html[data-theme=dark] .rp-pause{background:var(--blue-soft)}
             <a class="btn" href="/rewind" target="_blank">Open the page</a></div>
         </div>
       </div>
-    </div>
-    <div class="panel" data-sec="tablets" id="encoders-panel">
-      <h2>Encoders (floor page)</h2>
-      <p class="d">One name per line. On the floor page, an encoder picks their name from this list, and it is recorded against every roll action they take.</p>
-      <label class="f">Encoder names<textarea class="i" id="s-encoders" rows="5" placeholder="Sam&#10;Ann"></textarea></label>
-      <div style="display:flex;gap:8px;margin-top:10px"><button class="btn primary" onclick="saveEncoders()">Save names</button></div>
     </div>
     <div class="panel" data-sec="tablets" id="floor-panel">
       <h2>Floor page for Zebra handhelds</h2>
@@ -1545,7 +1549,7 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const fmt = n => (n === null || n === undefined || n === '') ? '—' : Number(n).toLocaleString();
 const day = s => s ? s.slice(0, 10) : '';
 async function api(url, opts = {}) {
-  const who = (localStorage.getItem('jm_operator') || '').replace(/[^\x20-\x7E]/g, '');
+  const who = operator().replace(/[^\x20-\x7E]/g, '');
   const o = {...opts, headers: {'Content-Type': 'application/json', 'X-Operator': who, ...(opts.headers || {})}};
   if (o.body && typeof o.body !== 'string' && !(o.body instanceof FormData)) o.body = JSON.stringify(o.body);
   if (o.body instanceof FormData) delete o.headers['Content-Type'];
@@ -1575,7 +1579,40 @@ function upcProblem(u) {
 function prodQty(q, ov) { q = +q || 0; ov = +ov || 0; return ov > 0 ? Math.round(q * (1 + ov / 100)) : q; }
 function dbSplit(total, per) { per = +per || 0; if (!per || per >= total) return [total]; const a = []; for (let i = 0; i * per < total; i++) a.push(Math.min(per, total - i * per)); return a; }
 function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
-const operator = () => localStorage.getItem('jm_operator') || '';
+/* Operator names: with a list (Settings > Operators) every name is picked from it, never typed. */
+const opNames = () => ((META && META.settings && META.settings.encoders) || '').split('\n').map(n => n.trim()).filter(Boolean);
+const nameKey = v => String(v || '').trim().replace(/\s+/g, ' ').toLowerCase();
+function canonName(v) {           // the list's spelling, '' if not on the list; any name when there is no list
+  const names = opNames(); if (!names.length) return String(v || '').trim();
+  return names.find(n => nameKey(n) === nameKey(v)) || '';
+}
+const operator = () => canonName(localStorage.getItem('jm_operator') || '');
+const NAME_FIELDS = ['nm-input', 'n-by', 'b-by', 's-operator'];
+function nameSel(id) {             // the drop-down that stands in for a name box while there is a list
+  let sel = document.getElementById(id + '-sel');
+  if (!sel) {
+    const inp = document.getElementById(id);
+    sel = document.createElement('select'); sel.className = inp.className; sel.id = id + '-sel'; sel.required = true;
+    sel.setAttribute('aria-label', 'Pick your name'); inp.after(sel);
+  }
+  return sel;
+}
+function syncNameFields() {
+  const names = opNames(), on = names.length > 0;
+  NAME_FIELDS.forEach(id => {
+    const inp = document.getElementById(id); if (!inp) return;
+    const sel = nameSel(id), keep = sel.value || canonName(inp.value);
+    sel.innerHTML = `<option value="">Pick your name...</option>` + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+    sel.value = names.includes(keep) ? keep : '';
+    sel.hidden = !on; inp.hidden = on;
+  });
+}
+function nameVal(id) { return opNames().length ? nameSel(id).value : document.getElementById(id).value.trim(); }
+function setNameVal(id, v) {
+  document.getElementById(id).value = v || '';
+  if (opNames().length) { const sel = nameSel(id), c = canonName(v); sel.value = c; }
+}
+function nameFocus(id) { (opNames().length ? nameSel(id) : document.getElementById(id)).focus(); }
 
 /* ───────────────────────── state ───────────────────────── */
 let META = null, JOBS = [], STATUS_FILTER = 'all', CURRENT = null, STAMP = null;
@@ -1587,6 +1624,7 @@ async function loadMeta() {
   $('#dl-inlays').innerHTML = META.inlays.map(c => `<option value="${esc(c)}">`).join('');
   const names = [...new Set([operator(), ...(META.names || [])].filter(Boolean))];
   $('#dl-names').innerHTML = names.map(n => `<option value="${esc(n)}">`).join('');
+  syncNameFields();
   showSerialStatus(META.serials); showBackupStatus(META.backup);
   const c = $('#conn');
   c.textContent = !META.z_reachable ? 'Job folders not reachable'
@@ -2216,7 +2254,7 @@ function openNewJob() {
   fillSheetOptions(); N('sheet').value = ''; N_SHEET_AUTO = ''; N_AUTO_SPECIAL = false;
   N('ov').value = META.settings.default_overage_pct && +META.settings.default_overage_pct ? META.settings.default_overage_pct : '';
   N_TEMPLATE = null; N_UPC_INFO = null; N_TMANUAL = false; N_MATCH = null; N_LAST_UPC = ''; N_START_UPC = ''; setSerialMode(''); $('#n-msg').textContent = ''; $('#n-upc-msg').textContent = ''; N('upc').classList.remove('bad');
-  N('files').value = ''; N('by').value = operator(); N_TICKET_DUP = null; $('#n-ticket-msg').textContent = ''; setJobType('standard');
+  N('files').value = ''; setNameVal('n-by', operator()); N_TICKET_DUP = null; $('#n-ticket-msg').textContent = ''; setJobType('standard');
   renderTemplateMatch();
   updateSummary(); openOv('ov-new'); setTimeout(() => N('ticket').focus(), 30);
   api('/api/meta').then(m => { META.cdo_next = m.cdo_next; META.seq_next = m.seq_next; sheetChanged(); }).catch(() => {});   // the CDO series moves as jobs are made
@@ -2364,7 +2402,7 @@ let N_OFFLINE = null;
 const body_mode = () => (N_TYPE === 'standard' && N('upc').value.trim()) ? N_SMODE : '';
 async function submitNewJob(allowDup = false, offline = null) {
   const body = {
-    job_type: N_TYPE, created_by: N('by').value.trim(),
+    job_type: N_TYPE, created_by: nameVal('n-by'),
     offline_confirm: !!offline, offline_start: offline || '',
     job_ticket: N('ticket').value, due_date: N('due').value, customer: N('customer').value, title: N('title').value,
     label_size: N('size').value, inlay_type: N('inlay').value, part_number: N('part').value, po_number: N('po').value,
@@ -2378,7 +2416,7 @@ async function submitNewJob(allowDup = false, offline = null) {
   if (!body.customer.trim()) return msg.textContent = 'Customer is required', N('customer').focus();
   if (!body.title.trim()) return msg.textContent = 'Item / description is required', N('title').focus();
   if (body.upc && upcProblem(body.upc)) return msg.textContent = 'Fix the UPC first', N('upc').focus();
-  if (!body.created_by) return msg.textContent = 'Enter your name', N('by').focus();
+  if (!body.created_by) return msg.textContent = opNames().length ? 'Pick your name' : 'Enter your name', nameFocus('n-by');
   if (N_TYPE === 'standard' && !body.upc) return msg.textContent = 'A standard job needs a UPC. Choose Special for jobs without one.', N('upc').focus();
   if (body.upc && !body.quantity) return msg.textContent = 'Quantity is required when there is a UPC', N('qty').focus();
   if (body.upc && !N_SMODE) { $('#n-smode-hint').style.color = 'var(--red)'; return msg.textContent = 'Choose Automatic or specify the start serial.', $('#n-smode button').focus(); }
@@ -2420,7 +2458,7 @@ const BCOLS = [['job_ticket', 'Ticket', 90], ['customer', 'Customer', 150], ['ti
 function openBatch() {
   $('#b-head').innerHTML = BCOLS.map(c => `<th style="min-width:${c[2]}px">${c[1]}</th>`).join('') + '<th>Result</th>';
   if (!$('#b-body').children.length) addBatchRows(8);
-  $('#b-msg').textContent = ''; $('#b-by').value = operator(); validateBatch(); openOv('ov-batch');
+  $('#b-msg').textContent = ''; setNameVal('b-by', operator()); validateBatch(); openOv('ov-batch');
 }
 function addBatchRows(n) {
   for (let i = 0; i < n; i++) {
@@ -2467,8 +2505,8 @@ function validateBatch(quiet) {
 async function submitBatch() {
   if (!validateBatch()) return;
   const rows = batchRows(); const btn = $('#b-go'); btn.disabled = true; btn.textContent = 'Creating…';
-  const by = $('#b-by').value.trim();
-  if (!by) { $('#b-msg').textContent = 'Enter your name'; $('#b-by').focus(); btn.disabled = false; btn.textContent = 'Create jobs'; return; }
+  const by = nameVal('b-by');
+  if (!by) { $('#b-msg').textContent = opNames().length ? 'Pick your name' : 'Enter your name'; nameFocus('b-by'); btn.disabled = false; btn.textContent = 'Create jobs'; return; }
   localStorage.setItem('jm_operator', by);
   const jobs = rows.map(({tr, o}) => ({...o, created_by: by, job_type: o.upc ? 'standard' : 'special'}));
   try {
@@ -2711,7 +2749,7 @@ async function syncTemplates(btn) {
 /* ───────────────────────── settings ───────────────────────── */
 async function loadSettings() {
   await loadMeta(); const s = META.settings;
-  $('#s-operator').value = operator(); $('#s-btw').value = s.btw_template_dir; $('#s-ovg').value = s.default_overage_pct; $('#s-autoarch').value = s.auto_archive_hours;
+  setNameVal('s-operator', operator()); $('#s-btw').value = s.btw_template_dir; $('#s-ovg').value = s.default_overage_pct; $('#s-autoarch').value = s.auto_archive_hours;
   $('#s-bdir').value = s.backup_dir; $('#s-bint').value = s.backup_interval_hours; $('#s-bkeep').value = s.backup_keep; $('#s-bauto').value = s.backup_auto ? '1' : '0';
   $('#s-printers').value = s.printers || ''; $('#s-encoders').value = s.encoders || '';
   loadDataPanel(); loadBackups(); showHelperState(); showPrintState(); loadRewind(); loadFloorLink();
@@ -2729,8 +2767,13 @@ async function saveShared(btn) {
   catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
 }
 async function saveEncoders() {
-  try { await api('/api/settings', {method: 'POST', body: {encoders: $('#s-encoders').value}}); await loadMeta(); $('#s-encoders').value = META.settings.encoders; toast('Encoder names saved'); ENCODERS_LOADED = false; await loadEncoders(); if (WORK) renderWorkKeep(); }
+  try { await api('/api/settings', {method: 'POST', body: {encoders: $('#s-encoders').value}}); await loadMeta(); $('#s-encoders').value = META.settings.encoders; syncNameFields(); toast('Operator names saved'); ENCODERS_LOADED = false; await loadEncoders(); if (WORK) renderWorkKeep(); }
   catch (e) { toast(e.message, true); }
+}
+function saveDefaultName() {
+  const v = nameVal('s-operator');
+  if (v) localStorage.setItem('jm_operator', v); else localStorage.removeItem('jm_operator');
+  toast(v ? `This PC now defaults to ${v}` : 'No default name on this PC');
 }
 async function savePrinters() {
   try { await api('/api/settings', {method: 'POST', body: {printers: $('#s-printers').value}}); await loadMeta(); $('#s-printers').value = META.settings.printers; toast('Printers saved'); loadPrinters(); }
@@ -2854,19 +2897,21 @@ let NM_RESOLVE = null;
 function askName(title, sub = '') {
   return new Promise(resolve => {
     $('#nm-title').textContent = title; $('#nm-sub').textContent = sub; $('#nm-msg').textContent = '';
-    $('#nm-input').value = operator(); NM_RESOLVE = resolve; openOv('ov-name');
-    setTimeout(() => { $('#nm-input').focus(); $('#nm-input').select(); }, 30);
+    setNameVal('nm-input', operator()); NM_RESOLVE = resolve; openOv('ov-name');
+    setTimeout(() => { nameFocus('nm-input'); if (!opNames().length) $('#nm-input').select(); }, 30);
   });
 }
 function nmDone(ok) {
-  const v = $('#nm-input').value.trim();
-  if (ok && !v) { $('#nm-msg').textContent = 'Enter a name'; return; }
+  const v = nameVal('nm-input');
+  if (ok && !v) { $('#nm-msg').textContent = opNames().length ? 'Pick your name from the list' : 'Enter a name'; return; }
   if (ok) localStorage.setItem('jm_operator', v);
   closeOv('ov-name'); const r = NM_RESOLVE; NM_RESOLVE = null; if (r) r(ok ? v : null);
 }
 $('#nm-ok').onclick = () => nmDone(true);
 $('#nm-cancel').onclick = () => nmDone(false);
-$('#nm-input').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); nmDone(true); } if (e.key === 'Escape') { e.stopPropagation(); nmDone(false); } });
+const nmKeys = e => { if (e.key === 'Enter') { e.preventDefault(); nmDone(true); } if (e.key === 'Escape') { e.stopPropagation(); nmDone(false); } };
+$('#nm-input').addEventListener('keydown', nmKeys);
+nameSel('nm-input').addEventListener('keydown', nmKeys);
 
 /* ───────────────────────── roll tracking page ───────────────────────── */
 /* roll-tracker-logic:start */
