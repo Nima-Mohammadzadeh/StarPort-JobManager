@@ -119,6 +119,11 @@ a second, empty one. A database newer than the app is refused the same way.
 - **BarTender**: the template is copied into `Print\`. Each job shows **Copy path** buttons
   for the template and the encoding database so they can be pasted into BarTender's file box.
 - **Templates**: Master Templates index, picked automatically by UPC.
+  The Templates page lists customers on the left (taken from the "Customer - UPC" file names),
+  shows each template's preview and last-modified date (read from the file on disk), and flags an
+  older file when a newer one exists for the same customer and UPC or description. The preview is
+  the picture saved inside the .btw when one can be found (`template_preview.py`); otherwise add a
+  picture or paste a screenshot with Ctrl+V.
 
 ## Serial numbers, in short
 

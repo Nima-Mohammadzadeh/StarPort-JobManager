@@ -228,21 +228,25 @@ table.jobs{width:100%;border-collapse:collapse}
 .bgrid tr.done input{background:var(--green-soft);border-color:transparent}
 
 /* Templates page */
-.tl{display:grid;grid-template-columns:220px minmax(0,1fr) 370px;gap:14px;align-items:start}
+.tl{display:grid;grid-template-columns:250px minmax(0,1fr) 420px;gap:14px;align-items:start}
 .tl-sort{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
 .tl-sort select{width:auto;padding:5px 8px}
 .tl-acts{margin-left:auto;display:flex;gap:8px;align-items:center}
-.tl-folders,.tl-detail{background:var(--surface);border:1px solid var(--line);border-radius:8px;position:sticky;top:72px}
-.tl-folders{padding:8px;max-height:calc(100vh - 96px);overflow:auto}
+.tl-cust,.tl-detail{background:var(--surface);border:1px solid var(--line);border-radius:8px;position:sticky;top:72px}
+.tl-cust{padding:8px;max-height:calc(100vh - 96px);display:flex;flex-direction:column;min-height:0}
+.tl-cwrap{display:flex;flex-direction:column;min-height:0;flex:1}
+#tl-cq{margin:0 0 6px;padding:6px 9px;font-size:13px}
+#tl-clist{overflow:auto;min-height:0;flex:1}
+.tl-c{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px;width:100%;text-align:left;border:0;background:none;border-radius:var(--r);padding:7px 9px;cursor:pointer;color:var(--ink);font-size:13.5px}
+.tl-c:hover{background:var(--sunk)}
+.tl-c.on{background:var(--accent-soft);color:var(--accent-dark)}
+.tl-c .n{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tl-c .c{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;align-self:center}
+.tl-c .s{grid-column:1/-1;font-size:11.5px;color:var(--muted)}
+.tl-c .s .old{color:var(--amber)}
+.tl-c.all{border-bottom:1px solid var(--line);border-radius:var(--r) var(--r) 0 0;margin-bottom:4px}
+.tl-cnone{color:var(--muted);font-size:13px;padding:10px}
 .tl-fsel{display:none;font-size:13px;color:var(--muted);margin-bottom:6px}
-.tl-f{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:0;background:none;border-radius:var(--r);padding:6px 8px 6px calc(8px + var(--d,0) * 14px);cursor:pointer;font-size:13.5px;color:var(--ink)}
-.tl-f:hover{background:var(--sunk)}
-.tl-f.on{background:var(--accent-soft);color:var(--accent-dark);font-weight:650}
-.tl-f .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tl-f .c{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
-.tl-f svg{width:15px;height:15px;flex:none;color:var(--muted)}
-.tl-f.on svg{color:var(--accent-dark)}
-.tl-folders>.btn{margin-top:6px}
 .tl-main{background:var(--surface);border:1px solid var(--line);border-radius:8px;min-width:0}
 .tl-path{padding:9px 12px;border-bottom:1px solid var(--line);font-size:13px;color:var(--muted);display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .tl-path b{color:var(--ink);font-weight:650}
@@ -255,9 +259,17 @@ table.tl-table{width:100%;border-collapse:collapse}
 .tl-table tbody tr.sel{background:var(--accent-soft)}
 .tl-table tbody tr:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .tl-table td.num,.tl-table th.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-.tl-table .th{width:64px;padding-right:0}
-.thumb{width:56px;height:28px;border-radius:4px;background:var(--sunk);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;overflow:hidden;color:var(--muted);font-size:10px}
-.thumb img{width:100%;height:100%;object-fit:cover}
+.tl-table .th{width:84px;padding-right:0}
+.thumb{width:76px;height:38px;border-radius:4px;background:var(--sunk);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;overflow:hidden;color:var(--muted);font-size:10px}
+.thumb img{width:100%;height:100%;object-fit:contain;background:#fff}
+.tl-mod{white-space:nowrap}
+.tl-mod b{display:block;font-weight:600;font-variant-numeric:tabular-nums}
+.tl-mod small{color:var(--muted);font-size:12px}
+.tl-mod.recent small{color:var(--green);font-weight:600}
+.tl-badge{display:inline-block;margin-left:6px;font-size:11.5px;font-weight:600;border-radius:4px;padding:0 6px;vertical-align:1px}
+.tl-badge.old{color:var(--amber-ink);background:var(--amber-soft)}
+.tl-badge.cur{color:var(--green-ink);background:var(--green-soft)}
+.tl-table tr.older .tl-nm{color:var(--muted)}
 .tl-nm{font-weight:600;overflow-wrap:anywhere}
 .tl-nm small{display:block;font-weight:400;color:var(--muted);font-size:12px}
 .tl-flag{display:inline-block;margin-left:6px;font-size:11.5px;font-weight:600;color:var(--red);background:var(--red-soft);border-radius:4px;padding:0 6px}
@@ -266,12 +278,22 @@ table.tl-table{width:100%;border-collapse:collapse}
 .tcard:hover{border-color:var(--accent)}
 .tcard.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
 .tcard .img{aspect-ratio:2/1;background:var(--sunk);display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px;width:100%}
-.tcard .img img{width:100%;height:100%;object-fit:cover}
+.tcard .img img{width:100%;height:100%;object-fit:contain;background:#fff}
 .tcard .b{padding:8px 10px;font-size:13px;font-weight:600;overflow-wrap:anywhere}
 .tcard .b small{display:block;color:var(--muted);font-weight:400;font-size:12px;margin-top:2px}
 .tl-detail{padding:14px;max-height:calc(100vh - 96px);overflow:auto}
+.td-big{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;background:var(--sunk);border-radius:8px;padding:9px 12px;margin:10px 0 4px}
+.td-big span{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;font-weight:650}
+.td-big b{font-size:15.5px;font-variant-numeric:tabular-nums}
+.td-big small{color:var(--muted);font-size:12.5px}
+.td-ok{background:var(--green-soft);color:var(--green-ink);border-radius:6px;padding:7px 10px;font-size:13px;margin:8px 0 0}
+.td-old{background:var(--amber-soft);color:var(--amber-ink);border-radius:6px;padding:8px 10px;font-size:13px;margin:8px 0 0}
+.td-old a,.td-pv a{color:inherit;font-weight:650;text-decoration:underline;cursor:pointer}
+.td-pv{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:6px;font-size:12.5px;color:var(--muted)}
+.td-pv .warn{color:var(--amber-ink);background:var(--amber-soft);border-radius:4px;padding:1px 6px}
+.td-sec li.cur-fam{font-weight:650}
 .tl-detail .none{color:var(--muted);text-align:center;padding:36px 10px;font-size:13.5px}
-.td-img{aspect-ratio:2/1;border:1px solid var(--line);border-radius:8px;background:var(--sunk);display:flex;align-items:center;justify-content:center;overflow:hidden;color:var(--muted);font-size:13px;width:100%}
+.td-img{aspect-ratio:3/2;border:1px solid var(--line);border-radius:8px;background:var(--sunk);display:flex;align-items:center;justify-content:center;overflow:hidden;color:var(--muted);font-size:13px;width:100%}
 .td-img img{width:100%;height:100%;object-fit:contain;background:#fff}
 .tl-detail h2{font-size:17px;margin:12px 0 2px;font-weight:650;overflow-wrap:anywhere}
 .td-path{display:flex;gap:6px;align-items:flex-start;margin:6px 0 10px;font-family:var(--data);font-size:11.5px;color:var(--muted);word-break:break-all}
@@ -292,10 +314,10 @@ table.tl-table{width:100%;border-collapse:collapse}
 .td-sec li a{color:var(--accent);cursor:pointer;text-decoration:underline}
 .td-note{font-size:12.5px;color:var(--muted);margin:6px 0 0}
 .td-warn{background:var(--red-soft);color:var(--red);border-radius:6px;padding:8px 10px;font-size:13px;margin-bottom:10px}
-@container app (max-width:1400px){.tl{grid-template-columns:190px minmax(0,1fr) 330px}.tl-md{display:none}}
-@container app (max-width:1050px){.tl{grid-template-columns:190px minmax(0,1fr)}.tl-detail{grid-column:2;position:static;max-height:none}.tl-md{display:table-cell}}
-@container app (max-width:900px){.tl{grid-template-columns:minmax(0,1fr)}.tl-folders,.tl-detail{position:static;grid-column:1;max-height:none}
-  .tl-fsel{display:flex;flex-direction:column}#tl-tree{display:none}.tl-hide-sm{display:none}}
+@container app (max-width:1400px){.tl{grid-template-columns:210px minmax(0,1fr) 350px}.tl-md{display:none}}
+@container app (max-width:1050px){.tl{grid-template-columns:210px minmax(0,1fr)}.tl-detail{grid-column:2;position:static;max-height:none}.tl-md{display:table-cell}}
+@container app (max-width:900px){.tl{grid-template-columns:minmax(0,1fr)}.tl-cust,.tl-detail{position:static;grid-column:1;max-height:none}
+  .tl-fsel{display:flex;flex-direction:column}.tl-cwrap{display:none}.tl-hide-sm{display:none}}
 
 /* Settings */
 .panel{background:#fff;border:1px solid var(--line);border-radius:8px;padding:18px 20px;margin-bottom:16px;max-width:860px}
@@ -835,7 +857,7 @@ label.f span.hint{color:var(--muted)}
 .summary{background:var(--sunk);border-color:var(--line)}
 
 /* panels, settings, templates, archive */
-.panel,.tl-folders,.tl-main,.tl-detail,.set-nav{border-color:var(--line);border-radius:var(--r-lg);box-shadow:var(--sh-2)}
+.panel,.tl-cust,.tl-main,.tl-detail,.set-nav{border-color:var(--line);border-radius:var(--r-lg);box-shadow:var(--sh-2)}
 .panel{padding:16px 18px}
 .tl-table th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;font-weight:650;background:#F8FAFA}
 .tl-table td{border-bottom-color:var(--row-line)}
@@ -1162,12 +1184,12 @@ html[data-theme=dark]{--on-fill:#06161A; --amber-ink:#EBC98A; --red-ink:#F5B1AB;
       <h1>BarTender templates</h1>
       <div class="search">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input class="i" id="q-templates" type="search" placeholder="Customer, UPC or size" aria-label="Search templates" autocomplete="off">
+        <input class="i" id="q-templates" type="search" placeholder="Search all templates: customer, UPC or size" aria-label="Search templates" autocomplete="off">
       </div>
       <label class="tl-sort">Sort
         <select class="i" id="tl-sort" aria-label="Sort templates">
-          <option value="name:asc">Name A to Z</option><option value="name:desc">Name Z to A</option>
           <option value="modified:desc">Newest first</option><option value="modified:asc">Oldest first</option>
+          <option value="name:asc">Name A to Z</option><option value="name:desc">Name Z to A</option>
           <option value="used:desc">Most used</option><option value="size:desc">Largest</option>
         </select></label>
       <div class="seg" role="group" aria-label="Layout">
@@ -1177,22 +1199,24 @@ html[data-theme=dark]{--on-fill:#06161A; --amber-ink:#EBC98A; --red-ink:#F5B1AB;
       <div class="tl-acts">
         <label class="btn primary" id="tl-upload-lbl">Add template
           <input type="file" id="tl-upload" accept=".btw" hidden></label>
-        <button class="btn" onclick="syncTemplates(this)" title="Look for templates added or removed on disk">Rescan folder</button>
+        <button class="btn" onclick="syncTemplates(this)" title="Look for templates added, changed or removed on disk">Rescan folder</button>
       </div>
     </div>
     <div class="tl">
-      <nav class="tl-folders" aria-label="Template folders">
-        <label class="tl-fsel">Folder
-          <select class="i" id="tl-folder-sel" aria-label="Folder" onchange="tlPickFolder(this.value)"></select></label>
-        <div id="tl-tree"></div>
-        <button class="btn sm quiet" type="button" onclick="tlNewFolder()">+ New folder</button>
+      <nav class="tl-cust" aria-label="Customers">
+        <label class="tl-fsel">Customer
+          <select class="i" id="tl-cust-sel" aria-label="Customer" onchange="tlPickCustomer(this.value)"></select></label>
+        <div class="tl-cwrap">
+          <input class="i" id="tl-cq" type="search" placeholder="Find a customer" aria-label="Find a customer" autocomplete="off">
+          <div id="tl-clist" role="list"></div>
+        </div>
       </nav>
       <div class="tl-main">
         <div class="tl-path" id="tl-path"></div>
         <div id="tl-list" aria-live="polite"></div>
         <div class="pager" id="tl-pager" role="navigation" aria-label="Template pages"></div>
       </div>
-      <aside class="tl-detail" id="tl-detail" aria-label="Template details"></aside>
+      <aside class="tl-detail" id="tl-detail" aria-label="Template preview and details"></aside>
     </div>
   </section>
 
@@ -2529,16 +2553,38 @@ async function applyTemplate(btn) {
 }
 
 /* ───────────────────────── templates page ───────────────────────── */
-const TL = {folder: null, sort: 'name', dir: 'asc', page: 1, per: 25, layout: 'list', sel: null, cur: null, data: null, tree: null, v: Date.now()};
+const TL = {customer: null, sort: 'modified', dir: 'desc', page: 1, per: 25, layout: 'list', sel: null, cur: null, data: null, custs: null, v: Date.now()};
 try { TL.layout = localStorage.getItem('jm_tpl_layout') === 'grid' ? 'grid' : 'list'; } catch (_) {}
 const kb = n => n == null ? '—' : n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
-const ICON_FOLDER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
 const thumbUrl = id => `/api/templates/${id}/thumbnail?v=${TL.v}`;
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/* '2026-12-03 14:05' -> '3 Dec 2026' (+ ', 2:05 PM' with time) */
+function tlDate(ts, time = false) {
+  if (!ts) return '—';
+  const [y, m, d] = ts.slice(0, 10).split('-').map(Number);
+  let out = `${d} ${MONTHS[m - 1]} ${y}`;
+  if (time && ts.length >= 16) { let h = +ts.slice(11, 13); const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; out += `, ${h}:${ts.slice(14, 16)} ${ap}`; }
+  return out;
+}
+/* how long ago, in days, months or years */
+function tlAge(ts) {
+  if (!ts) return '';
+  const days = Math.floor((Date.now() - new Date(ts.slice(0, 10) + 'T00:00')) / 86400000);
+  if (days <= 0) return 'today'; if (days === 1) return 'yesterday';
+  if (days < 45) return `${days} days ago`;
+  if (days < 548) { const m = Math.round(days / 30.4); return `${m} month${m === 1 ? '' : 's'} ago`; }
+  const y = Math.round(days / 365); return `${y} years ago`;
+}
+const tlRecent = ts => ts && (Date.now() - new Date(ts.slice(0, 10) + 'T00:00')) / 86400000 < 14;
+/* the part of the name after "Customer - ", when a customer is picked */
+const tlShort = t => TL.customer && t.name.toLowerCase().startsWith(t.customer.toLowerCase() + ' - ') ? t.name.slice(t.customer.length + 3) : t.name;
+const tlThumb = t => t.has_thumb || t.preview === 'unknown'
+  ? `<img src="${thumbUrl(t.id)}" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode('No preview'))">` : 'No preview';
 
 async function loadTemplates() {
-  try { await tlLoadFolders(); await tlLoadList(); } catch (e) { toast(e.message, true); }
+  try { await tlLoadCustomers(); await tlLoadList(); } catch (e) { toast(e.message, true); }
   tlSyncControls();
-  if (!TL.sel) $('#tl-detail').innerHTML = '<div class="none">Pick a template to see its preview, details and actions.</div>';
+  if (!TL.sel) $('#tl-detail').innerHTML = '<div class="none">Pick a template to see its preview, when it was last changed, and whether a newer file exists.</div>';
 }
 function tlSyncControls() {
   $('#tl-v-list').setAttribute('aria-pressed', TL.layout === 'list'); $('#tl-v-grid').setAttribute('aria-pressed', TL.layout === 'grid');
@@ -2547,58 +2593,68 @@ function tlSyncControls() {
 }
 function tlSetLayout(l) { TL.layout = l; try { localStorage.setItem('jm_tpl_layout', l); } catch (_) {} tlSyncControls(); if (TL.data) tlRenderList(); }
 
-/* folders */
-async function tlLoadFolders() {
-  const d = await api('/api/templates/folders'); TL.tree = d;
-  const items = [['', 'All templates', 0, d.total]];
-  if (d.top) items.push(['.', 'Top level', 0, d.top]);
-  d.folders.forEach(f => items.push([f.path, f.name, f.depth, f.count]));
-  const cur = TL.folder === null ? '' : TL.folder;
-  $('#tl-tree').innerHTML = items.map(([p, n, dep, c]) => `<button type="button" class="tl-f${p === cur ? ' on' : ''}" style="--d:${dep}" data-f="${esc(p)}" ${p === cur ? 'aria-current="true"' : ''}>${ICON_FOLDER}<span class="n">${esc(n)}</span><span class="c">${fmt(c)}</span></button>`).join('');
-  $('#tl-folder-sel').innerHTML = items.map(([p, n, dep, c]) => `<option value="${esc(p)}"${p === cur ? ' selected' : ''}>${'  '.repeat(dep)}${esc(n)} (${fmt(c)})</option>`).join('');
+/* customers (left pane) */
+async function tlLoadCustomers() {
+  TL.custs = await api('/api/templates/customers');
+  if (TL.customer !== null && !TL.custs.customers.some(c => c.name.toLowerCase() === TL.customer.toLowerCase())) TL.customer = null;
+  tlRenderCustomers();
 }
-$('#tl-tree').addEventListener('click', e => { const b = e.target.closest('.tl-f'); if (b) tlPickFolder(b.dataset.f); });
-function tlPickFolder(f) { TL.folder = f === '' ? null : f; TL.page = 1; tlLoadFolders().then(tlLoadList).catch(e => toast(e.message, true)); }
+function tlRenderCustomers() {
+  const d = TL.custs, cur = TL.customer === null ? '' : TL.customer.toLowerCase(), q = $('#tl-cq').value.trim().toLowerCase();
+  const sub = c => `<span class="s">${c.latest ? 'Last change ' + esc(tlDate(c.latest)) : 'No dates yet'}${c.older ? ` · <span class="old">${c.older} older</span>` : ''}</span>`;
+  const shown = d.customers.filter(c => !q || c.name.toLowerCase().includes(q));
+  $('#tl-clist').innerHTML = (q ? '' : `<button type="button" class="tl-c all${cur === '' ? ' on' : ''}" data-c="" ${cur === '' ? 'aria-current="true"' : ''}><span class="n">All customers</span><span class="c">${fmt(d.total)}</span></button>`)
+    + shown.map(c => `<button type="button" role="listitem" class="tl-c${c.name.toLowerCase() === cur ? ' on' : ''}" data-c="${esc(c.name)}" ${c.name.toLowerCase() === cur ? 'aria-current="true"' : ''}>
+      <span class="n">${esc(c.name)}</span><span class="c">${fmt(c.count)}</span>${sub(c)}</button>`).join('')
+    + (shown.length ? '' : '<div class="tl-cnone">No customer matches that.</div>');
+  $('#tl-cust-sel').innerHTML = `<option value="">All customers (${fmt(d.total)})</option>` + d.customers.map(c => `<option value="${esc(c.name)}"${c.name.toLowerCase() === cur ? ' selected' : ''}>${esc(c.name)} (${fmt(c.count)})</option>`).join('');
+}
+$('#tl-clist').addEventListener('click', e => { const b = e.target.closest('.tl-c'); if (b) tlPickCustomer(b.dataset.c); });
+$('#tl-cq').oninput = () => TL.custs && tlRenderCustomers();
+$('#tl-cq').addEventListener('keydown', e => { if (e.key === 'Enter') { const b = $('#tl-clist .tl-c'); if (b) { e.preventDefault(); tlPickCustomer(b.dataset.c); } } });
+function tlPickCustomer(c) {
+  TL.customer = c === '' ? null : c; TL.page = 1;
+  if (TL.custs) tlRenderCustomers();
+  tlLoadList().catch(e => toast(e.message, true));
+}
 
 /* list */
 async function tlLoadList() {
   const p = new URLSearchParams({per: TL.per, page: TL.page, sort: TL.sort, dir: TL.dir, q: $('#q-templates').value.trim()});
-  if (TL.folder !== null) p.set('folder', TL.folder);
+  if (TL.customer !== null) p.set('customer', TL.customer);
   const d = await api('/api/templates?' + p); TL.data = d; TL.page = d.page;
   tlRenderPath(); tlRenderList(); tlRenderPager(d);
 }
 function tlRenderPath() {
-  const q = $('#q-templates').value.trim(), f = TL.folder;
-  const parts = f && f !== '.' ? f.split('/') : [];
-  let h = parts.length || f === '.' ? '<button type="button" class="btn sm quiet" onclick="tlPickFolder(\'\')">All templates</button>' : '<b>All templates</b>';
-  if (f === '.') h += ' / <b>Top level</b>';
-  parts.forEach((p, i) => { const path = parts.slice(0, i + 1).join('/');
-    h += i === parts.length - 1 ? ` / <b>${esc(p)}</b>` : ` / <button type="button" class="btn sm quiet" data-f="${esc(path)}" onclick="tlPickFolder(this.dataset.f)">${esc(p)}</button>`; });
+  const q = $('#q-templates').value.trim(), c = TL.customer;
+  const info = c && TL.custs ? TL.custs.customers.find(x => x.name.toLowerCase() === c.toLowerCase()) : null;
+  let h = c ? `<button type="button" class="btn sm quiet" onclick="tlPickCustomer('')">All customers</button> / <b>${esc(c)}</b>` : '<b>All customers</b>';
+  if (info) h += ` <span>· ${fmt(info.count)} template${info.count === 1 ? '' : 's'} · last change ${esc(tlDate(info.latest))}</span>`;
   if (q) h += ` <span>matching “${esc(q)}”</span> <button type="button" class="btn sm quiet" onclick="$('#q-templates').value='';TL.page=1;tlLoadList()">Clear search</button>`;
   $('#tl-path').innerHTML = h;
 }
 function tlRenderList() {
   const d = TL.data, box = $('#tl-list');
-  if (TL.tree && !TL.tree.root_ok) { box.innerHTML = `<div class="empty">The Master Templates folder isn't reachable:<br><span class="data">${esc(TL.tree.root)}</span><br>Check the path in Settings, then rescan.</div>`; return; }
+  if (TL.custs && !TL.custs.root_ok) { box.innerHTML = `<div class="empty">The Master Templates folder isn't reachable:<br><span class="data">${esc(TL.custs.root)}</span><br>Check the path in Settings, then rescan.</div>`; return; }
   if (!d.templates.length) {
     const q = $('#q-templates').value.trim();
-    box.innerHTML = `<div class="empty">${q ? 'No templates match that search.' : TL.folder !== null ? 'No templates in this folder yet.' : 'No templates yet.'}
+    box.innerHTML = `<div class="empty">${q ? 'No templates match that search.' : TL.customer !== null ? 'No templates for this customer yet.' : 'No templates yet.'}
       <br>${q ? '' : 'Use <b>Add template</b> to put a .btw file here, or <b>Rescan folder</b> to pick up files added on disk.'}</div>`; return;
   }
+  const oldBadge = t => t.newer ? `<span class="tl-badge old" title="A newer file for this label was saved ${esc(tlDate(t.newer.modified, true))}: ${esc(t.newer.name)}">Older version</span>` : '';
   if (TL.layout === 'grid') {
     box.innerHTML = `<div class="tgrid">${d.templates.map(t => `<button type="button" class="tcard${t.id === TL.sel ? ' sel' : ''}" data-id="${t.id}" aria-label="${esc(t.name)}" aria-pressed="${t.id === TL.sel}">
-      <span class="img">${t.has_thumb ? `<img src="${thumbUrl(t.id)}" alt="" loading="lazy">` : 'No preview'}</span>
-      <span class="b">${esc(t.name)}<small>${esc(t.folder || 'Top level')} · ${kb(t.size)}${t.missing ? ' · file missing' : ''}</small></span></button>`).join('')}</div>`;
+      <span class="img">${tlThumb(t)}</span>
+      <span class="b">${esc(tlShort(t))}${oldBadge(t)}<small>${TL.customer ? '' : esc(t.customer) + ' · '}Modified ${esc(tlDate(t.modified))}${t.missing ? ' · file missing' : ''}</small></span></button>`).join('')}</div>`;
     return;
   }
   const sortBtn = (k, label, cls = '') => `<th class="${cls}" scope="col" aria-sort="${TL.sort === k ? (TL.dir === 'asc' ? 'ascending' : 'descending') : 'none'}"><button type="button" class="th-sort${TL.sort === k ? ' on' : ''}" onclick="tlSortBy('${k}')">${label}<span class="arrow" aria-hidden="true">${TL.sort === k ? (TL.dir === 'asc' ? '▲' : '▼') : '↕'}</span></button></th>`;
-  box.innerHTML = `<table class="tl-table"><thead><tr><th class="th" scope="col"><span class="sr">Preview</span></th>${sortBtn('name', 'Name')}<th class="tl-hide-sm" scope="col">Folder</th>${sortBtn('modified', 'Modified', 'num tl-hide-sm tl-md')}${sortBtn('size', 'Size', 'num tl-hide-sm tl-md')}${sortBtn('used', 'Used', 'num')}</tr></thead>
-    <tbody id="tl-rows">${d.templates.map(t => `<tr tabindex="0" data-id="${t.id}" class="${t.id === TL.sel ? 'sel' : ''}" ${t.id === TL.sel ? 'aria-current="true"' : ''}>
-      <td class="th"><span class="thumb">${t.has_thumb ? `<img src="${thumbUrl(t.id)}" alt="" loading="lazy">` : 'none'}</span></td>
-      <td><span class="tl-nm">${esc(t.name)}${t.missing ? '<span class="tl-flag">file missing</span>' : ''}</span></td>
-      <td class="tl-hide-sm sub">${esc(t.folder || 'Top level')}</td>
-      <td class="num tl-hide-sm tl-md">${esc(day(t.modified))}</td><td class="num tl-hide-sm tl-md">${kb(t.size)}</td>
-      <td class="num">${t.used ? fmt(t.used) + (t.used === 1 ? ' job' : ' jobs') : '<span class="sub">–</span>'}</td></tr>`).join('')}</tbody></table>`;
+  box.innerHTML = `<table class="tl-table"><thead><tr><th class="th" scope="col"><span class="sr">Preview</span></th>${sortBtn('name', 'Template')}${sortBtn('modified', 'Last modified')}${sortBtn('used', 'Used', 'num tl-hide-sm')}</tr></thead>
+    <tbody id="tl-rows">${d.templates.map(t => `<tr tabindex="0" data-id="${t.id}" class="${t.id === TL.sel ? 'sel' : ''}${t.newer ? ' older' : ''}" ${t.id === TL.sel ? 'aria-current="true"' : ''}>
+      <td class="th"><span class="thumb">${tlThumb(t)}</span></td>
+      <td><span class="tl-nm">${esc(tlShort(t))}${oldBadge(t)}${t.missing ? '<span class="tl-flag">file missing</span>' : ''}<small>${TL.customer ? '' : esc(t.customer) + ' · '}${esc(t.folder || 'Top level')}</small></span></td>
+      <td class="tl-mod${tlRecent(t.modified) ? ' recent' : ''}"><b>${esc(tlDate(t.modified))}</b><small>${esc(tlAge(t.modified))}</small></td>
+      <td class="num tl-hide-sm">${t.used ? fmt(t.used) + (t.used === 1 ? ' job' : ' jobs') : '<span class="sub">–</span>'}</td></tr>`).join('')}</tbody></table>`;
 }
 function tlSortBy(k) { if (TL.sort === k) TL.dir = TL.dir === 'asc' ? 'desc' : 'asc'; else { TL.sort = k; TL.dir = k === 'name' ? 'asc' : 'desc'; } TL.page = 1; tlSyncControls(); tlLoadList(); }
 $('#tl-sort').onchange = e => { [TL.sort, TL.dir] = e.target.value.split(':'); TL.page = 1; tlLoadList(); };
@@ -2633,17 +2689,32 @@ async function tlSelect(id) {
   try { TL.cur = await api(`/api/templates/${id}`); } catch (e) { TL.sel = null; TL.cur = null; toast(e.message, true); return loadTemplates(); }
   if (TL.sel === id) tlRenderDetail(TL.cur);
 }
+/* open a template from the detail pane (e.g. the newer version), switching customer if needed */
+async function tlGo(id) {
+  const t = await api(`/api/templates/${id}`).catch(e => { toast(e.message, true); return null; }); if (!t) return;
+  if (TL.customer !== null && TL.customer.toLowerCase() !== t.customer.toLowerCase()) { TL.customer = t.customer; tlRenderCustomers(); }
+  TL.page = 1; await tlLoadList(); await tlSelect(id);
+  const r = document.querySelector(`#tl-list [data-id="${id}"]`); if (r) r.scrollIntoView({block: 'nearest'});
+}
 function tlRenderDetail(t) {
   const jobsMore = t.used - t.jobs.length;
+  const pvNote = t.preview === 'uploaded'
+    ? `Preview picture added ${esc(tlDate(t.preview_date))}${t.preview_date && t.modified && t.preview_date < t.modified ? ' <span class="warn">older than the file: it may not match</span>' : ''}`
+    : t.preview === 'auto' ? 'Preview from inside the BarTender file' : '';
+  const fam = t.family || [];
   $('#tl-detail').innerHTML = `
     ${t.missing ? '<div class="td-warn" role="alert">The file is no longer on disk. Rescan the folder, or replace it with a new file.</div>' : ''}
-    <div class="td-img">${t.has_thumb ? `<img src="${thumbUrl(t.id)}" alt="Preview of ${esc(t.name)}">` : 'No preview yet'}</div>
-    <div style="margin-top:6px"><label class="btn sm quiet" style="display:inline-block">${t.has_thumb ? 'Change preview image' : 'Add preview image'}
-      <input type="file" accept="image/*" hidden onchange="tlPreview(${t.id}, this)"></label></div>
+    <div class="td-img">${t.has_thumb ? `<img src="${thumbUrl(t.id)}" alt="Preview of ${esc(t.name)}">` : 'No preview yet. Paste a screenshot (Ctrl+V) or add a picture.'}</div>
+    <div class="td-pv">${pvNote ? `<span>${pvNote}</span>` : ''}
+      <label class="btn sm quiet">${t.preview === 'uploaded' ? 'Change picture' : 'Add picture'}<input type="file" accept="image/*" hidden onchange="tlPreview(${t.id}, this)"></label>
+      ${t.preview === 'uploaded' ? `<button type="button" class="btn sm quiet" onclick="tlPreviewReset(${t.id})">Use the file's own preview</button>` : ''}</div>
     <h2>${esc(t.name)}</h2>
+    <div class="td-big"><span>Last modified</span><b>${esc(tlDate(t.modified, true))}</b><small>${esc(tlAge(t.modified))}</small></div>
+    ${t.newer ? `<div class="td-old" role="status"><b>A newer file exists.</b> <a onclick="tlGo(${t.newer.id})">${esc(t.newer.name)}</a> was saved ${esc(tlDate(t.newer.modified, true))}. Check which one the job should use.</div>`
+      : fam.length ? '<div class="td-ok" role="status">This is the newest file for this label.</div>' : ''}
     <div class="td-path"><span>${esc(t.file_path)}</span><button type="button" class="btn sm quiet" onclick="tlCopyPath()">Copy path</button></div>
-    <dl class="td-meta"><dt>Folder</dt><dd>${esc(t.folder || 'Top level')}</dd><dt>Size</dt><dd>${kb(t.size)}</dd>
-      <dt>Modified</dt><dd>${esc(t.modified || '—')}</dd><dt>Used on</dt><dd>${t.used ? fmt(t.used) + (t.used === 1 ? ' job' : ' jobs') : 'no jobs yet'}</dd></dl>
+    <dl class="td-meta"><dt>Customer</dt><dd>${esc(t.customer)}</dd><dt>Folder</dt><dd>${esc(t.folder || 'Top level')}</dd><dt>Size</dt><dd>${kb(t.size)}</dd>
+      <dt>Used on</dt><dd>${t.used ? fmt(t.used) + (t.used === 1 ? ' job' : ' jobs') : 'no jobs yet'}</dd></dl>
     <div class="td-acts">
       <a class="btn primary full" href="/api/templates/${t.id}/download" ${t.missing ? 'aria-disabled="true"' : ''}>Download .btw to edit in BarTender</a>
       <label class="btn">Replace file<input type="file" accept=".btw" hidden onchange="tlReplace(${t.id}, this)"></label>
@@ -2652,8 +2723,9 @@ function tlRenderDetail(t) {
       <button type="button" class="btn" onclick="tlDuplicate()">Duplicate</button>
       <button type="button" class="btn danger full" onclick="tlRemove()">Remove from library</button></div>
     <p class="td-note">BarTender files can't be edited in the browser. Download, change it in BarTender, then use Replace file. The old file is kept under Previous versions.</p>
+    ${fam.length ? `<div class="td-sec"><h3>Other files for this label</h3><ul>${fam.map(f => `<li><a onclick="tlGo(${f.id})">${esc(f.name)}</a><span class="sub">${esc(tlDate(f.modified))}</span></li>`).join('')}</ul></div>` : ''}
     <div class="td-sec"><h3>Used on jobs</h3>${t.jobs.length ? `<ul>${t.jobs.map(j => `<li><a onclick="openJob(${j.id})">${esc(j.customer || '')} ${esc(j.job_ticket || j.job_number)}</a><span class="sub">${esc(j.status)}</span></li>`).join('')}</ul>${jobsMore > 0 ? `<p class="td-note">and ${fmt(jobsMore)} more</p>` : ''}` : '<p class="td-note">No job has copied this template yet.</p>'}</div>
-    <div class="td-sec"><h3>Previous versions</h3>${t.versions.length ? `<ul>${t.versions.map(v => `<li><a href="/api/templates/${t.id}/versions/${encodeURIComponent(v.file)}">${esc(v.modified)}</a><span class="sub">${kb(v.size)}</span></li>`).join('')}</ul>` : '<p class="td-note">None. Replacing the file saves the old one here.</p>'}</div>`;
+    <div class="td-sec"><h3>Previous versions</h3>${t.versions.length ? `<ul>${t.versions.map(v => `<li><a href="/api/templates/${t.id}/versions/${encodeURIComponent(v.file)}">${esc(tlDate(v.modified, true))}</a><span class="sub">${kb(v.size)}</span></li>`).join('')}</ul>` : '<p class="td-note">None. Replacing the file saves the old one here.</p>'}</div>`;
 }
 function tlCopyPath() { copyText(TL.cur.file_path).then(() => toast('Path copied')); }
 
@@ -2675,7 +2747,7 @@ async function tlDlgDone(ok) {
 $('#tp2-ok').onclick = () => tlDlgDone(true); $('#tp2-cancel').onclick = () => tlDlgDone(false);
 $('#tp2-input').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); tlDlgDone(true); } });
 async function tlRefresh(selectId) {
-  await tlLoadFolders(); await tlLoadList(); tlSyncControls();
+  await tlLoadCustomers(); await tlLoadList(); tlSyncControls();
   if (selectId) await tlSelect(selectId);
 }
 async function tlRename() {
@@ -2685,20 +2757,15 @@ async function tlRename() {
 }
 async function tlMove() {
   const t = TL.cur; if (!await tlWho()) return;
+  const folders = await api('/api/templates/folders').then(d => d.folders.map(f => f.path)).catch(() => []);
   tlDialog({title: 'Move to folder', sub: 'Pick a folder, or type a new name to create one. Leave it blank for the top level.', label: 'Folder',
-    value: t.folder, ok: 'Move', list: TL.tree.folders.map(f => f.path),
+    value: t.folder, ok: 'Move', list: folders,
     submit: async v => { await api(`/api/templates/${t.id}/move`, {method: 'POST', body: {folder: v}}); toast('Moved'); await tlRefresh(t.id); }});
 }
 async function tlDuplicate() {
   const t = TL.cur; if (!await tlWho()) return;
   tlDialog({title: 'Duplicate template', sub: 'The copy goes in the same folder. Handy as a starting point for a new customer.', label: 'Name of the copy',
     value: `${t.name} copy`, ok: 'Duplicate', submit: async v => { const d = await api(`/api/templates/${t.id}/duplicate`, {method: 'POST', body: {name: v}}); toast('Copy created'); await tlRefresh(d.id); }});
-}
-async function tlNewFolder() {
-  if (!await tlWho()) return;
-  const parent = TL.folder && TL.folder !== '.' ? TL.folder : '';
-  tlDialog({title: 'New folder', sub: parent ? `It will be created inside ${parent}.` : 'It will be created in Master Templates.', label: 'Folder name', ok: 'Create folder',
-    submit: async v => { const d = await api('/api/templates/folders', {method: 'POST', body: {parent, name: v}}); toast('Folder created'); TL.folder = d.path; TL.page = 1; await tlRefresh(); }});
 }
 async function tlReplace(id, input) {
   const f = input.files[0]; input.value = ''; if (!f) return;
@@ -2715,6 +2782,25 @@ async function tlRemove() {
   try { await api(`/api/templates/${t.id}/remove`, {method: 'POST'}); toast('Removed'); TL.sel = null; TL.cur = null; await loadTemplates(); }
   catch (e) { toast(e.message, true); }
 }
+/* new uploads go in the folder where most of the picked customer's templates already are */
+function tlCustFolder() {
+  const c = TL.customer && TL.custs ? TL.custs.customers.find(x => x.name.toLowerCase() === TL.customer.toLowerCase()) : null;
+  return c ? c.folder || '' : '';
+}
+async function tlPreviewReset(id) {
+  try { await api(`/api/templates/${id}/thumbnail`, {method: 'DELETE'}); toast('Showing the preview saved in the file'); TL.v = Date.now(); await tlRefresh(id); }
+  catch (e) { toast(e.message, true); }
+}
+/* paste a screenshot (e.g. Win+Shift+S in BarTender, then Ctrl+V here) as the selected template's preview */
+document.addEventListener('paste', async e => {
+  if (!$('#v-templates').classList.contains('on')) return;
+  if (!TL.cur || e.target.closest('input, textarea, [contenteditable]')) return;
+  const item = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith('image/')); if (!item) return;
+  e.preventDefault();
+  const f = item.getAsFile(), fd = new FormData(); fd.append('file', f, 'pasted.png');
+  try { await api(`/api/templates/${TL.cur.id}/thumbnail`, {method: 'POST', body: fd}); toast('Preview saved from the clipboard'); TL.v = Date.now(); await tlRefresh(TL.cur.id); }
+  catch (err) { toast(err.message, true); }
+});
 async function tlPreview(id, input) {
   const f = input.files[0]; input.value = ''; if (!f) return;
   const fd = new FormData(); fd.append('file', f);
@@ -2724,7 +2810,7 @@ async function tlPreview(id, input) {
 $('#tl-upload').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   if (!await tlWho()) return;
-  const fd = new FormData(); fd.append('file', f); fd.append('folder', TL.folder && TL.folder !== '.' ? TL.folder : '');
+  const fd = new FormData(); fd.append('file', f); fd.append('folder', tlCustFolder());
   try { const d = await api('/api/templates/upload', {method: 'POST', body: fd}); toast(`Added ${f.name}`); await tlRefresh(d.id); }
   catch (err) { toast(err.message, true); }
 };
