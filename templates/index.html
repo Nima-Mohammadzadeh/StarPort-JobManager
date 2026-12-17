@@ -569,6 +569,11 @@ details.more p.d{margin:6px 0 0}
 /* tools */
 .tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(520px,1fr));gap:16px}
 .tools .panel{max-width:none;margin:0}
+.sgh-list{display:flex;flex-direction:column;gap:10px;max-height:60vh;overflow:auto}
+.sgh-item{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--surface)}
+.sgh-item p{margin:0 0 6px;white-space:pre-wrap;word-break:break-word}
+.sgh-meta{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--muted)}
+.sgh-meta .btn{margin-left:auto}
 .serhealth{font-size:13px;display:flex;flex-direction:column;gap:3px}
 .serhealth .bad{color:var(--red);font-weight:600}.serhealth .ok{color:var(--green);font-weight:600}
 .sertable{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
@@ -1419,6 +1424,15 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
           <button class="btn" onclick="serialLookup()">Look up</button></div>
         <div id="ser-out"></div>
       </div>
+      <div class="panel tool" id="suggest-tool">
+        <h2>Suggestions box</h2>
+        <p class="d">An idea, a problem, anything that would make the work easier. Your name is optional. Every suggestion is kept in the suggestions hub until someone clears it.</p>
+        <label class="f">Suggestion<textarea class="i" id="sg-text" rows="4" maxlength="2000" placeholder="What would you change?"></textarea></label>
+        <label class="f" style="max-width:260px">Your name<span class="hint">Optional</span><span id="sg-name-box"><input class="i" id="sg-name" maxlength="40" autocomplete="off" placeholder="Leave blank to stay anonymous"></span></label>
+        <div class="fieldmsg" id="sg-msg" role="status"></div>
+        <div style="display:flex;gap:8px;margin-top:4px;flex-wrap:wrap"><button class="btn primary" id="sg-go" onclick="suggestSubmit()">Submit suggestion</button>
+          <button class="btn" onclick="openSuggestHub()">Open suggestions hub <span class="chip" id="sg-count">0</span></button></div>
+      </div>
     </div>
   </section>
 
@@ -1707,6 +1721,17 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
   <div class="m-body stack"><p id="nm-sub" style="margin:0;color:var(--muted);font-size:13.5px"></p>
     <label class="f">Name<input class="i" id="nm-input" list="dl-names" maxlength="40" autocomplete="off"></label></div>
   <div class="m-foot"><span class="msg" id="nm-msg"></span><button class="btn" id="nm-cancel">Cancel</button><button class="btn primary" id="nm-ok">OK</button></div>
+</div></div>
+
+<!-- Suggestions hub: everything sent from Tools > Suggestions box, kept until cleared -->
+<div class="ov" id="ov-suggest"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="sgh-title">
+  <div class="m-head"><h2 id="sgh-title">Suggestions hub</h2><button class="btn quiet x" onclick="closeOv('ov-suggest')" aria-label="Close">✕</button></div>
+  <div class="m-body">
+    <div class="seg sm" id="sgh-tabs" style="width:max-content;margin-bottom:12px"><button class="on" data-t="open">Open <span id="sgh-n-open">0</span></button><button data-t="cleared">Cleared <span id="sgh-n-cleared">0</span></button></div>
+    <p class="d" id="sgh-note" style="margin:0 0 10px;color:var(--muted);font-size:13px"></p>
+    <div id="sgh-list" class="sgh-list"></div>
+  </div>
+  <div class="m-foot"><span class="msg" id="sgh-msg"></span><button class="btn" id="sgh-all" onclick="suggestClearAll()">Clear all</button><button class="btn primary" onclick="closeOv('ov-suggest')">Done</button></div>
 </div></div>
 
 <!-- Template library: one small dialog for rename, move, duplicate and new folder -->
@@ -3811,6 +3836,7 @@ function priorityAddFromInput() {
 const TF = ['customer', 'job_ticket', 'title', 'upc', 'start_serial', 'label_size', 'quantity', 'overage_pct', 'lpr', 'inlay_type', 'po_number', 'part_number'];
 let DB_MODE = 'new';
 async function loadTools() {
+  loadSuggestBox();
   try { const h = await api('/api/serials/health'); renderSerialHealth(h); } catch (_) {}
   const jobs = (await api('/api/jobs?view=active')).jobs.filter(j => j.upc && j.start_serial);
   $('#dl-upcjobs').innerHTML = jobs.map(j => `<option value="${esc((j.job_ticket || j.job_number) + ' — ' + j.customer + ' — ' + j.job_number)}">`).join('');
@@ -3882,6 +3908,66 @@ async function resolveConflict(id, job) {
   try { const r = await api(`/api/serials/conflicts/${id}/resolve`, {method: 'POST', body: {operator: who, note: note.trim()}});
     renderSerialHealth(r.health); showSerialStatus(r.health); toast('Conflict marked as reviewed. The range stays recorded.'); }
   catch (e) { toast(e.message, true); }
+}
+/* Suggestions box + hub. Name is optional: a pick list when Settings has operator names, else free typing. */
+let SUGGEST = {open: [], cleared: [], keep_days: 30}, SUGGEST_TAB = 'open';
+async function loadSuggestBox() {
+  await loadEncoders();
+  const box = $('#sg-name-box'), cur = ($('#sg-name') || {}).value || '';
+  box.innerHTML = ENCODERS.length
+    ? `<select class="i" id="sg-name"><option value="">Anonymous</option>${ENCODERS.map(n => `<option${n === cur ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`
+    : `<input class="i" id="sg-name" maxlength="40" autocomplete="off" placeholder="Leave blank to stay anonymous" value="${esc(cur)}">`;
+  try { SUGGEST = await api('/api/suggestions'); } catch (_) {}
+  $('#sg-count').textContent = SUGGEST.open.length;
+}
+async function suggestSubmit() {
+  const msg = $('#sg-msg'), text = $('#sg-text').value.trim();
+  msg.className = 'fieldmsg';
+  if (!text) { msg.className = 'fieldmsg bad'; msg.textContent = 'Type a suggestion first.'; $('#sg-text').focus(); return; }
+  $('#sg-go').disabled = true;
+  try {
+    const d = await api('/api/suggestions', {method: 'POST', body: {text, name: $('#sg-name').value}});
+    $('#sg-text').value = ''; $('#sg-name').value = '';
+    $('#sg-count').textContent = d.open_count;
+    msg.className = 'fieldmsg ok'; msg.textContent = 'Thanks! Your suggestion was recorded.';
+    setTimeout(() => { if (msg.textContent.startsWith('Thanks')) msg.textContent = ''; }, 6000);
+  } catch (e) { msg.className = 'fieldmsg bad'; msg.textContent = e.message; }
+  finally { $('#sg-go').disabled = false; }
+}
+async function openSuggestHub() {
+  SUGGEST_TAB = 'open'; $('#sgh-msg').textContent = '';
+  try { SUGGEST = await api('/api/suggestions'); } catch (e) { return toast(e.message, true); }
+  renderSuggestHub(); openOv('ov-suggest');
+}
+function renderSuggestHub() {
+  document.querySelectorAll('#sgh-tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === SUGGEST_TAB));
+  $('#sgh-n-open').textContent = SUGGEST.open.length; $('#sgh-n-cleared').textContent = SUGGEST.cleared.length;
+  $('#sg-count').textContent = SUGGEST.open.length;
+  const cleared = SUGGEST_TAB === 'cleared', rows = cleared ? SUGGEST.cleared : SUGGEST.open;
+  $('#sgh-note').textContent = cleared
+    ? `Cleared suggestions stay here for ${SUGGEST.keep_days} days in case one was cleared by mistake, then they are removed.`
+    : 'Newest first. Clear a suggestion once it has been dealt with.';
+  $('#sgh-all').textContent = cleared ? 'Put all back' : 'Clear all';
+  $('#sgh-all').disabled = !rows.length;
+  $('#sgh-list').innerHTML = rows.length ? rows.map(r => `<div class="sgh-item"><p>${esc(r.text)}</p>
+    <div class="sgh-meta"><span>${esc(r.name || 'Anonymous')}</span><span>${esc(r.created_at.slice(0, 16))}</span>
+      ${cleared ? `<span>Cleared ${esc(r.cleared_at.slice(0, 16))}${r.cleared_by ? ' by ' + esc(r.cleared_by) : ''}</span>` : ''}
+      <button class="btn sm${cleared ? '' : ' quiet'}" onclick="suggestClear([${r.id}], ${cleared})">${cleared ? 'Put back' : 'Clear'}</button></div></div>`).join('')
+    : `<div class="empty">${cleared ? 'Nothing cleared.' : 'No suggestions yet.'}</div>`;
+}
+document.querySelectorAll('#sgh-tabs button').forEach(b => b.onclick = () => { SUGGEST_TAB = b.dataset.t; $('#sgh-msg').textContent = ''; renderSuggestHub(); });
+async function suggestClear(ids, restore = false, all = false) {
+  try {
+    const d = await api('/api/suggestions/clear', {method: 'POST', body: {ids, all, restore}});
+    SUGGEST = d; renderSuggestHub();
+    $('#sgh-msg').textContent = restore ? `${d.changed} put back.` : `${d.changed} cleared. You can put ${d.changed === 1 ? 'it' : 'them'} back from Cleared.`;
+  } catch (e) { toast(e.message, true); }
+}
+function suggestClearAll() {
+  const cleared = SUGGEST_TAB === 'cleared', n = (cleared ? SUGGEST.cleared : SUGGEST.open).length;
+  if (!n) return;
+  if (!cleared && !confirm(`Clear all ${n} open suggestion${n === 1 ? '' : 's'}? They stay under Cleared for ${SUGGEST.keep_days} days.`)) return;
+  suggestClear(cleared ? SUGGEST.cleared.map(r => r.id) : [], cleared, !cleared);
 }
 function openSerialTool() { showView('tools'); setTimeout(() => { $('#serial-tool').scrollIntoView({behavior: 'smooth'}); $('#ser-upc').focus(); }, 50); }
 async function serialLookup() {

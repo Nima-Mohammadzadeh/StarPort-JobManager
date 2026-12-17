@@ -2998,6 +2998,81 @@ def api_arcade_add():
     return jsonify({"success": True, "scores": board, "rank": board.index(entry) + 1})
 
 
+# ── Suggestions box (Tools) and its hub ──
+# Anyone can drop in a suggestion, with or without a name. The hub lists them until someone clears
+# them. There is no sign-in, so a clear is not final: cleared suggestions sit in the hub's Cleared
+# list, where they can be put back, and are removed for good SUGGEST_KEEP_DAYS after the clear.
+# The table is made on first use, so it needs no migration step.
+SUGGEST_TEXT_MAX, SUGGEST_NAME_MAX, SUGGEST_KEEP_DAYS = 2000, 40, 30
+
+
+def suggestions_table(conn):
+    conn.execute("""CREATE TABLE IF NOT EXISTS suggestions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        text TEXT NOT NULL, name TEXT, created_at TEXT NOT NULL,
+        cleared_at TEXT, cleared_by TEXT)""")
+
+
+def suggestions_list(conn):
+    suggestions_table(conn)
+    cutoff = (datetime.now() - timedelta(days=SUGGEST_KEEP_DAYS)).strftime("%Y-%m-%d %H:%M:%S")
+    conn.execute("DELETE FROM suggestions WHERE cleared_at IS NOT NULL AND cleared_at < ?", (cutoff,))
+    conn.commit()
+    rows = [dict(r) for r in conn.execute("SELECT * FROM suggestions ORDER BY created_at DESC, id DESC")]
+    return {"open": [r for r in rows if not r["cleared_at"]],
+            "cleared": sorted([r for r in rows if r["cleared_at"]], key=lambda r: r["cleared_at"], reverse=True),
+            "keep_days": SUGGEST_KEEP_DAYS}
+
+
+@app.route("/api/suggestions")
+def api_suggestions():
+    with DB.connect() as conn:
+        return jsonify(suggestions_list(conn))
+
+
+@app.route("/api/suggestions", methods=["POST"])
+def api_suggestion_add():
+    data = request.get_json(silent=True) or {}
+    text = str(data.get("text") or "").replace("\r\n", "\n").strip()
+    name = re.sub(r"\s+", " ", str(data.get("name") or "")).strip()[:SUGGEST_NAME_MAX] or None
+    if not text:
+        return err("Type a suggestion first.")
+    if len(text) > SUGGEST_TEXT_MAX:
+        return err(f"Keep it under {SUGGEST_TEXT_MAX:,} characters.")
+    with DB.connect() as conn:
+        suggestions_table(conn)
+        cur = conn.execute("INSERT INTO suggestions (text, name, created_at) VALUES (?,?,?)", (text, name, now_str()))
+        conn.commit()
+        n = conn.execute("SELECT COUNT(*) FROM suggestions WHERE cleared_at IS NULL").fetchone()[0]
+    return jsonify({"success": True, "id": cur.lastrowid, "open_count": n})
+
+
+@app.route("/api/suggestions/clear", methods=["POST"])
+def api_suggestions_clear():
+    """Clear the suggestions named in ids, or every open one with all=true. restore=true puts them back."""
+    data = request.get_json(silent=True) or {}
+    restore = bool(data.get("restore"))
+    try:
+        ids = [int(i) for i in (data.get("ids") or [])]
+    except (TypeError, ValueError):
+        return err("Bad suggestion id.")
+    if not ids and not data.get("all"):
+        return err("Nothing picked to clear.")
+    with DB.connect() as conn:
+        suggestions_table(conn)
+        if restore:
+            sql, args = "UPDATE suggestions SET cleared_at=NULL, cleared_by=NULL WHERE cleared_at IS NOT NULL", []
+        else:
+            sql, args = "UPDATE suggestions SET cleared_at=?, cleared_by=? WHERE cleared_at IS NULL", [now_str(), actor()]
+        if ids:
+            sql += f" AND id IN ({','.join('?' * len(ids))})"
+            args += ids
+        changed = conn.execute(sql, args).rowcount
+        conn.commit()
+        out = suggestions_list(conn)
+    return jsonify({"success": True, "changed": changed, **out})
+
+
 @app.route("/api/settings", methods=["POST"])
 def api_settings_save():
     data = request.get_json(silent=True) or {}
