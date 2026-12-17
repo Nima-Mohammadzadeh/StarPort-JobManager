@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Job Manager</title>
 {% include '_theme_init.html' %}
+{% include '_confetti.html' %}
 <style>
 :root{
   /* Palette: cool teal-grey neutrals carry ~90% of the screen; teal means "click me / selected";
@@ -2113,7 +2114,7 @@ function renderDrawer(keepRoll) {
     </dl>
     ${ranges.length ? `<div class="jm-serial"><span class="k">Serials</span><span class="data v">${rangeHtml}</span></div>` : ''}
     <div class="d-actions">
-      ${archived || !next ? '' : `<button class="btn primary" onclick="setStatus('${next[1]}')">${next[0]}</button>`}
+      ${archived || !next ? '' : `<button class="btn primary" onclick="setStatus('${next[1]}', this)">${next[0]}</button>`}
       ${j.status === 'In Progress' && !archived ? `<button class="btn" onclick="setStatus('On Hold')">Put on hold</button>` : ''}
       ${rolls.length ? `<button class="btn" onclick="trackJob(${j.id})">Roll tracking</button>` : ''}
       <button class="btn" onclick="openFolder()" ${j.folder_path ? '' : 'disabled'}>Open folder</button>
@@ -2184,10 +2185,10 @@ function groupFiles(files, id, folder) {
   });
   return h;
 }
-async function setStatus(s) {
-  let who = '';
+async function setStatus(s, btn) {
+  let who = ''; const at = btn && btn.getBoundingClientRect();
   if (s === 'Complete') { who = await askName('Who is completing this job?', `${CURRENT.job.customer}, ticket ${CURRENT.job.job_ticket || CURRENT.job.job_number}`); if (!who) { openJob(CURRENT.job.id); return; } }
-  try { await api('/api/jobs/' + CURRENT.job.id, {method: 'PATCH', body: {status: s, operator: who}}); toast(`Status set to ${s}`); openJob(CURRENT.job.id); refreshList(); }
+  try { await api('/api/jobs/' + CURRENT.job.id, {method: 'PATCH', body: {status: s, operator: who}}); toast(`Status set to ${s}`); if (s === 'Complete') jmConfetti(at); openJob(CURRENT.job.id); refreshList(); }
   catch (e) { toast(e.message, true); }
 }
 async function archiveJob(undo) {
@@ -3377,7 +3378,7 @@ function renderWork() {
 
   const listHtml = !rolls.length ? `<div class="ticketnote">This job has no rolls to track (no UPC or labels per roll).</div>` : `
     ${done === rolls.length ? `<div class="alldone"><b>All ${rolls.length} rolls done.</b>
-      ${j.status !== 'Complete' ? `<button class="btn primary sm" onclick="workStatus('Complete')">Mark job complete</button>` : ''}</div>` : ''}
+      ${j.status !== 'Complete' ? `<button class="btn primary sm" onclick="workStatus('Complete', this)">Mark job complete</button>` : ''}</div>` : ''}
     <div class="rt-card"><div class="seg sm rfilter" role="group" aria-label="Filter rolls">${[['all', 'All', rolls.length], ['pending', 'Not started', cnt('pending')], ['running', 'In progress', cnt('running')], ['done', 'Done', done]].map(([k, l, n]) =>
       `<button class="${k === ROLL_FILTER ? 'on' : ''}" aria-pressed="${k === ROLL_FILTER}" onclick="setRollFilter('${k}')">${l}<b>${n}</b></button>`).join('')}</div>
     <div id="rt-need">${rtAlertHtml()}</div>
@@ -3553,10 +3554,10 @@ function rangesText(nums) {
   for (let i = 0; i < a.length; i++) { let k = i; while (k + 1 < a.length && a[k + 1] === a[k] + 1) k++; out.push(k > i ? `${a[i]}–${a[k]}` : `${a[i]}`); i = k; }
   return out.join(', ');
 }
-async function workStatus(s) {
-  let who = '';
+async function workStatus(s, btn) {
+  let who = ''; const at = btn && btn.getBoundingClientRect();
   if (s === 'Complete') { who = await askName('Who is completing this job?', `${WORK.job.customer}, ticket ${WORK.job.job_ticket || WORK.job.job_number}`); if (!who) return; }
-  try { await api('/api/jobs/' + WORK.job.id, {method: 'PATCH', body: {status: s, operator: who}}); toast(`Status set to ${s}`);
+  try { await api('/api/jobs/' + WORK.job.id, {method: 'PATCH', body: {status: s, operator: who}}); toast(`Status set to ${s}`); if (s === 'Complete') jmConfetti(at);
     await openWork(WORK.job.id); loadFloor(true); }
   catch (e) { toast(e.message, true); }
 }
