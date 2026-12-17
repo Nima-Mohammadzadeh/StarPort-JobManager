@@ -3197,11 +3197,11 @@ function extraArt(list,off,W,H,c){
     else if(x.k==="epc"){const mk=$("epcmark").value==="none"?"tm":$("epcmark").value,sz=26-PT;
       body=`<svg x="${(W/2-sz/2).toFixed(1)}" y="${(H/2-sz/2).toFixed(1)}" width="${sz}" height="${sz}" viewBox="${EPC_VEC[mk].vb.join(" ")}">${EPC_VEC[mk].inner}</svg>`}
     else{const fs=Math.min(7.2,H*0.22);body=`<text x="${(W/2).toFixed(1)}" y="${(H/2+fs*0.35).toFixed(2)}" font-size="${fs.toFixed(2)}" text-anchor="middle" fill="${INK}">${esc(x.t||"Text")}</text>`}
-    return body?`<g data-obj="${x.id}"${tf}>${body}</g>`:""}).join("")}
+    return body?`<g data-obj="${esc(x.id)}"${tf}>${body}</g>`:""}).join("")}
 const XNAME={desc:"Text",item:"Text",upc:"Text",bc:"Barcode",epc:"EPC mark",img:"Image"};
 function syncX(){const a=getXtra(),sig=JSON.stringify(a.map(x=>[x.id,x.k,x.ty||""]));$("xbox").hidden=!a.length;
   if($("xlist").dataset.sig===sig)return;$("xlist").dataset.sig=sig;
-  $("xlist").innerHTML=a.map(x=>`<div class="xrow" data-id="${x.id}"><span class="xk">${XNAME[x.k]||"Item"}</span>${x.k==="bc"?`<select class="xty" aria-label="Barcode type">${Object.entries(BC_NAMES).map(([v,l])=>`<option value="${v}"${v===x.ty?" selected":""}>${l}</option>`).join("")}</select>`:""}${x.k==="epc"||x.k==="img"?"":`<input type="text" class="xt" aria-label="Text" value="${esc(x.t||"")}" placeholder="${x.k==="bc"?"Barcode text":"Text on the label"}"${x.k==="bc"&&(x.ty==="upca"||x.ty==="ean13")?" hidden":""}>`}<button type="button" class="btn danger xdel">Remove</button></div>`).join("")}
+  $("xlist").innerHTML=a.map(x=>`<div class="xrow" data-id="${esc(x.id)}"><span class="xk">${XNAME[x.k]||"Item"}</span>${x.k==="bc"?`<select class="xty" aria-label="Barcode type">${Object.entries(BC_NAMES).map(([v,l])=>`<option value="${v}"${v===x.ty?" selected":""}>${l}</option>`).join("")}</select>`:""}${x.k==="epc"||x.k==="img"?"":`<input type="text" class="xt" aria-label="Text" value="${esc(x.t||"")}" placeholder="${x.k==="bc"?"Barcode text":"Text on the label"}"${x.k==="bc"&&(x.ty==="upca"||x.ty==="ean13")?" hidden":""}>`}<button type="button" class="btn danger xdel">Remove</button></div>`).join("")}
 $("xlist").addEventListener("input",e=>{const row=e.target.closest(".xrow");if(!row)return;const a=getXtra(),x=a.find(y=>y.id===row.dataset.id);if(!x)return;
   if(e.target.classList.contains("xt"))x.t=e.target.value;else if(e.target.classList.contains("xty")){x.ty=e.target.value;const t=row.querySelector(".xt");if(t)t.hidden=x.ty==="upca"||x.ty==="ean13";$("xlist").dataset.sig=""}
   setXtra(a);render()});
