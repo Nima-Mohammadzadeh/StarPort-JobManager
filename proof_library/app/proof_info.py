@@ -38,8 +38,39 @@ LABELS = [
 # Without the PROOF INFO heading only labels too specific to appear in artwork are trusted.
 SPECIFIC = {'approval_date', 'approval_reference', 'replaces', 'item'}
 LABEL_RE = re.compile(r'(?im)(?<![A-Za-z])(' + '|'.join(f'(?P<{k}>{p})' for k, p in LABELS) + r')\s*:')
-# Linear: a number can't restart inside another number, and the unit before "x" carries its own spaces.
-SIZE_RE = re.compile(r'(?i)(?<![\d.])(\d+(?:\.\d+)?)\s*(?:(?:["″]|in(?:ch(?:es)?)?|mm|cm)\s*)?[x×]\s*(\d+(?:\.\d+)?)(?:\s*(mm|cm|in(?:ch(?:es)?)?|["″]))?(?![\w.])')
+NUM_RE = re.compile(r'\d+(?:\.\d+)?')   # always matches once it starts, so a search can't backtrack badly
+_SIZE_UNITS = ('inches', 'inch', 'in', 'mm', 'cm', '"', '″')
+
+
+def _unit_at(text, i):
+    """The unit starting at text[i] (case-insensitive), or ''."""
+    low = text[i:i + 6].casefold()
+    return next((u for u in _SIZE_UNITS if low.startswith(u)), '')
+
+
+def _size_match(v):
+    """First '<a> [unit] x <b> [unit]' in v as (a, b, unit or None), like the old SIZE_RE, without a backtracking regex."""
+    nums = list(NUM_RE.finditer(v))
+    for m1, m2 in zip(nums, nums[1:]):
+        mid = v[m1.end():m2.start()].lstrip()
+        u = _unit_at(mid, 0)
+        if u:
+            mid = mid[len(u):].lstrip()
+        if not mid[:1] in ('x', 'X', '×') or mid[1:].strip():
+            continue
+        rest = v[m2.end():]
+        tail = rest.lstrip()
+        u2 = _unit_at(tail, 0)
+        after = tail[len(u2):] if u2 else rest
+        if after[:1] and (after[0].isalnum() or after[0] in '_.'):
+            if not u2:
+                continue
+            # "6 inchesX": the unit isn't a whole word; try without it, as the regex would
+            if rest[:1] and (rest[0].isalnum() or rest[0] in '_.'):
+                continue
+            u2 = ''
+        return m1.group(), m2.group(), (tail[:len(u2)] if u2 else None)
+    return None
 UNITS = {'"': 'in', '″': 'in', 'in': 'in', 'inch': 'in', 'inches': 'in', 'mm': 'mm', 'cm': 'cm'}
 
 
@@ -74,10 +105,10 @@ def extract(text):
 
 
 def _size(v):
-    m = SIZE_RE.search(v)
+    m = _size_match(v)
     if not m:
         return v
-    a, b, u = m.groups()
+    a, b, u = m
     u = UNITS.get((u or '').casefold(), '')
     if not u:
         tail = re.search(r'(?i)\b(mm|cm|in(?:ch(?:es)?)?)\b|["″]', v)

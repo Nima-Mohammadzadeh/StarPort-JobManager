@@ -37,15 +37,34 @@ def normal(v):
     return ' '.join(text(v).casefold().split())
 
 
+def _is_num(s):
+    """12, 1.5 or .5 (no regex, so long inputs can't make it slow)."""
+    a,dot,b=s.partition('.')
+    return (a.isdigit() and (not dot or b.isdigit())) or (not a and dot and b.isdigit())
+
+
+def _split_size(val):
+    """'4 x 6 in' -> ('4','6','in'); None if it is not exactly <number> x <number> [unit]."""
+    left,sep,right=val.strip().partition('x')
+    if not sep:return None
+    right=right.strip();unit=''
+    for u in ('inches','inch','in','mm','cm'):
+        if right.endswith(u):
+            right,unit=right[:-len(u)].rstrip(),u;break
+    left=left.rstrip()
+    if left!=left.strip() or not _is_num(left) or not _is_num(right) or any(c.isspace() for c in left+right):return None
+    return left,right,unit
+
+
 @lru_cache(maxsize=4096)
 def size_key(v):
     """Normalize decimal sizes and x/×, but do not guess unit conversions."""
     val=normal(v).replace('×','x').replace('"','').replace('″','')
-    m=re.fullmatch(r'(\d+(?:\.\d+)?|\.\d+)\s*x\s*(\d+(?:\.\d+)?|\.\d+)(?:\s*(in(?:ch(?:es)?)?|mm|cm))?',val.strip())
+    m=_split_size(val)
     if m:
         try:
-            a,b=(format(Decimal(x).normalize(),'f') for x in m.group(1,2))
-            unit=m.group(3) or ''
+            a,b=(format(Decimal(x).normalize(),'f') for x in m[:2])
+            unit=m[2]
             return a+'x'+b, 'in' if unit.startswith('in') else unit
         except InvalidOperation:
             pass
