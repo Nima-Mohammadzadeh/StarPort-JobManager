@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Job Manager</title>
-<script>try{var t=localStorage.getItem('jm-theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>try{var t=localStorage.getItem('jm-theme'),m={light:'light',dark:'dark',ocean:'light',forest:'light',sunset:'light',midnight:'dark',ember:'dark',vice:'dark'},h=document.documentElement;if(!m[t])t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';h.dataset.theme=m[t];if(t!==m[t])h.dataset.palette=t}catch(e){}</script>
 <style>
 :root{
   /* Palette: cool teal-grey neutrals carry ~90% of the screen; teal means "click me / selected";
@@ -834,12 +834,7 @@ body.pane-resizing .app,body.pane-resizing .job-pane{transition:none}
   .jp-resize{display:none}
 }
 
-/* ── Dark theme (toggle in the header; choice saved in localStorage as jm-theme) ── */
-.theme-btn{width:32px;padding:0;flex:none}
-.theme-btn svg{width:17px;height:17px}
-.theme-btn .i-sun{display:none}
-:where(html[data-theme=dark]) .theme-btn .i-sun{display:block}
-:where(html[data-theme=dark]) .theme-btn .i-moon{display:none}
+/* ── Dark theme (picked from the theme menu in the header; see Color themes below) ── */
 html[data-theme=dark]{
   color-scheme:dark;
   --canvas:#0B1619; --surface:#122126; --sunk:#0F1D21; --sunk-2:#1A2C32;
@@ -1007,6 +1002,89 @@ html[data-theme=dark] .rp-file .data{background:var(--sunk-2);color:var(--ink-2)
 html[data-theme=dark] .rp-kv .data b{background:#5A4A12;color:#FFF3C4}
 html[data-theme=dark] .rp-copy{background:var(--sunk-2);color:var(--accent-dark)}
 html[data-theme=dark] .rp-pause{background:var(--blue-soft)}
+/* ── Color themes (picker in the header; choice saved in localStorage as jm-theme).
+   Each theme is light or dark (data-theme, so every dark rule above still applies)
+   plus an optional palette (data-palette) that recolors the neutrals, side bar and accent.
+   Status colors (blue/amber/violet/green/red) stay the same in every theme. ── */
+.theme-pick{position:relative}
+.theme-btn{width:auto;min-width:32px;padding:0 6px;gap:2px;flex:none}
+.theme-btn svg{width:17px;height:17px}
+.theme-btn .caret{width:10px;height:10px;opacity:.7}
+.theme-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:45;min-width:210px;background:var(--surface);border:1px solid var(--line);border-radius:9px;box-shadow:var(--sh-3);padding:6px;display:flex;flex-direction:column;gap:2px}
+.theme-menu .tm-h{font-size:11.5px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding:4px 8px 2px}
+.theme-menu button{display:flex;align-items:center;gap:10px;width:100%;height:34px;padding:0 8px;border:0;border-radius:6px;background:none;cursor:pointer;text-align:left;font-size:13.5px;color:var(--ink)}
+.theme-menu button:hover{background:var(--hover)}
+.theme-menu button svg{width:18px;height:18px;flex:none;color:var(--muted)}
+.theme-menu button .sw{display:flex;gap:3px;margin-left:auto}
+.theme-menu button .sw i{width:12px;height:12px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
+.theme-menu button.on{background:var(--accent-soft);font-weight:650}
+.theme-menu button.on svg{color:var(--accent)}
+
+/* light palettes */
+html[data-palette=ocean]{
+  --canvas:#E9EFF6; --sunk:#F3F6FB; --sunk-2:#EBF0F7; --line:#D9E1EC; --line-strong:#BFCBDB; --row-line:#E9EEF5; --hover:#F1F5FA;
+  --ink:#0E1C2E; --ink-2:#2A3B52; --muted:#526379;
+  --accent:#0369A1; --accent-dark:#075985; --accent-soft:#E0F0FA; --ring:0 0 0 3px rgba(3,105,161,.2);
+  --nav-bg:#0C1A2C; --nav-ink:#9FB3CB; --nav-hi:#7DC8F2; --nav-on:rgba(125,200,242,.13); --sel:#CBE6F6;
+}
+html[data-palette=forest]{
+  --canvas:#ECF1E8; --sunk:#F5F8F2; --sunk-2:#EDF2E9; --line:#DCE4D5; --line-strong:#C0CDB5; --row-line:#EAF0E5; --hover:#F2F6EE;
+  --ink:#16241A; --ink-2:#2E4032; --muted:#55665A;
+  --accent:#3F6B12; --accent-dark:#2F530C; --accent-soft:#E6F0D6; --ring:0 0 0 3px rgba(63,107,18,.2);
+  --nav-bg:#142318; --nav-ink:#A7BCA6; --nav-hi:#A9D876; --nav-on:rgba(169,216,118,.13); --sel:#D9EBC2;
+}
+html[data-palette=sunset]{
+  --canvas:#F6EEE8; --sunk:#FBF6F2; --sunk-2:#F5ECE5; --line:#EADCD1; --line-strong:#D5C0B0; --row-line:#F3E9E1; --hover:#FAF3EE;
+  --ink:#2A1912; --ink-2:#4A3429; --muted:#6F574A;
+  --accent:#C2410C; --accent-dark:#9A3412; --accent-soft:#FDE8DA; --ring:0 0 0 3px rgba(194,65,12,.2);
+  --nav-bg:#2A1711; --nav-ink:#C9AFA2; --nav-hi:#FDBA74; --nav-on:rgba(253,186,116,.13); --sel:#FBD5BC;
+}
+/* dark palettes (used with data-theme=dark) */
+html[data-palette=midnight]{
+  --canvas:#0A0F1F; --surface:#121931; --sunk:#0E142A; --sunk-2:#1A2241;
+  --line:#252F52; --line-strong:#36416B; --row-line:#1C2546; --hover:#182040;
+  --ink:#E6E9F6; --ink-2:#C4CAE4; --muted:#949DBF;
+  --accent:#8B95F9; --accent-dark:#AAB4FD; --accent-soft:#222A58; --ring:0 0 0 3px rgba(139,149,249,.3);
+  --btn-a:#5B5FEF; --btn-b:#4338CA;
+  --nav-bg:#060A16; --nav-ink:#98A1C4; --nav-hi:#AAB4FD; --nav-on:rgba(170,180,253,.13); --sel:#2E3780;
+}
+html[data-palette=ember]{
+  --canvas:#16100D; --surface:#211814; --sunk:#1A130F; --sunk-2:#2B201A;
+  --line:#3A2B23; --line-strong:#55412F; --row-line:#2E221C; --hover:#2A1F19;
+  --ink:#F4EBE5; --ink-2:#DDCCC1; --muted:#B09A8A;
+  --accent:#FB923C; --accent-dark:#FDBA74; --accent-soft:#3F2615; --ring:0 0 0 3px rgba(251,146,60,.3);
+  --btn-a:#D9550F; --btn-b:#B5420A;
+  --nav-bg:#0E0907; --nav-ink:#B9A396; --nav-hi:#FDBA74; --nav-on:rgba(253,186,116,.12); --sel:#5A3216;
+}
+/* Vice: 80s neon pink + teal on a deep purple night */
+html[data-palette=vice]{
+  --canvas:#130B22; --surface:#1D1233; --sunk:#180E2B; --sunk-2:#281A44;
+  --line:#35255A; --line-strong:#4D3878; --row-line:#2A1C48; --hover:#24173F;
+  --ink:#F5EEFF; --ink-2:#DCCCF2; --muted:#AE9CCB;
+  --accent:#FF5FAE; --accent-dark:#FF8CC6; --accent-soft:#3F1740; --ring:0 0 0 3px rgba(255,95,174,.32);
+  --btn-a:#E8338E; --btn-b:#BC1F70;
+  --nav-bg:#0C0618; --nav-ink:#A99BC6; --nav-hi:#2EE6D6; --nav-on:rgba(46,230,214,.12); --sel:#6A1F5C;
+}
+html[data-palette=vice] header{border-bottom:2px solid transparent;border-image:linear-gradient(90deg,#2EE6D6,#FF5FAE) 1}
+html[data-palette=vice] .sidenav{background:linear-gradient(180deg,#0C0618 55%,#1E0B2E)}
+html[data-palette] ::selection{background:var(--sel)}
+html[data-palette] .sidenav{background:var(--nav-bg);border-right-color:rgba(0,0,0,.3)}
+html[data-palette] .sidenav nav button{color:var(--nav-ink)}
+html[data-palette] .sidenav nav button:hover{color:#fff}
+html[data-palette] .sidenav nav button.on{background:var(--nav-on);color:#fff;box-shadow:inset 0 0 0 1px var(--nav-on)}
+html[data-palette] .sidenav nav button.on svg,html[data-palette] .brand svg{color:var(--nav-hi)}
+html[data-palette] .sidenav nav button.on::before{background:var(--nav-hi)}
+html[data-palette] .btn.primary{background:linear-gradient(180deg,var(--btn-a,var(--accent)),var(--btn-b,var(--accent-dark)));border-color:var(--btn-b,var(--accent-dark));color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 1px 2px rgba(0,0,0,.25)}
+html[data-palette] .btn.primary:hover{background:var(--btn-b,var(--accent-dark))}
+html[data-palette] .rrow.on{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent)}
+html[data-palette] .rp-ico.hide,html[data-palette] .rp-big,html[data-palette] .rp-copy,html[data-palette] .rp-closed{color:var(--accent-dark)}
+html[data-palette][data-theme=dark] header{background:color-mix(in srgb,var(--surface) 88%,transparent)}
+html[data-palette][data-theme=dark] .toast{background:var(--sunk-2)}
+html[data-palette][data-theme=dark] .d-head,html[data-palette][data-theme=dark] .w-head{background:linear-gradient(180deg,var(--sunk-2),var(--surface))}
+html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(180deg,var(--sunk-2),var(--sunk))}
+/* track colors only: :where keeps the done/running fills on top */
+:where(html[data-palette][data-theme=dark]) .minibar,:where(html[data-palette][data-theme=dark]) .strip i,:where(html[data-palette][data-theme=dark]) .progress,:where(html[data-palette][data-theme=dark]) .fc-bar,
+:where(html[data-palette][data-theme=dark]) .stack-bar,:where(html[data-palette][data-theme=dark]) .rb-head .rb-bar,:where(html[data-palette][data-theme=dark]) .grp-btn .gbar{background:var(--line)}
 </style>
 </head>
 <body>
@@ -1033,10 +1111,13 @@ html[data-theme=dark] .rp-pause{background:var(--blue-soft)}
     <span class="conn" id="conn">Connecting…</span>
     <span class="conn" id="serial-status" role="button" tabindex="0" title="Serial records" onclick="openSerialTool()"></span>
     <span class="conn" id="backup-status" role="button" tabindex="0" title="Backups: open Settings" onclick="showView('settings')" hidden></span>
-    <button class="btn quiet theme-btn" id="theme-btn" type="button" onclick="toggleTheme()" title="Toggle dark mode" aria-label="Toggle dark mode">
-      <svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
-      <svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
-    </button>
+    <div class="theme-pick" id="theme-pick">
+      <button class="btn quiet theme-btn" id="theme-btn" type="button" onclick="toggleThemeMenu()" title="Theme" aria-label="Change theme" aria-haspopup="menu" aria-expanded="false">
+        <span id="theme-ico"></span>
+        <svg class="caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <div class="theme-menu" id="theme-menu" role="menu" aria-label="Themes" hidden></div>
+    </div>
     <button class="btn hide-sm" onclick="openBatch()">Batch add</button>
     <button class="btn primary" onclick="openNewJob()">New job</button>
   </div>
@@ -1534,11 +1615,80 @@ html[data-theme=dark] .rp-pause{background:var(--blue-soft)}
 <div id="toasts"></div>
 
 <script>
-function toggleTheme() {
-  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-  document.documentElement.dataset.theme = next;
-  try { localStorage.setItem('jm-theme', next); } catch (e) {}
+/* ── Color themes: the header icon opens a menu; each theme has its own icon ── */
+const THEME_ICON = {
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/>',
+  moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+  wave: '<path d="M2.5 9c2.4 0 2.4-2 4.8-2s2.4 2 4.7 2 2.4-2 4.7-2 2.4 2 4.8 2M2.5 13.5c2.4 0 2.4-2 4.8-2s2.4 2 4.7 2 2.4-2 4.7-2 2.4 2 4.8 2M2.5 18c2.4 0 2.4-2 4.8-2s2.4 2 4.7 2 2.4-2 4.7-2 2.4 2 4.8 2"/>',
+  leaf: '<path d="M5 19c0-8 5-14 15-15-.5 10-6.5 15-14 15"/><path d="M5 19c3-4 6-6.5 9.5-8.5"/>',
+  sunset: '<path d="M7 16a5 5 0 0 1 10 0M2.5 16h19M5 20h14M12 3.5v3.5M9.5 5.5 12 3l2.5 2.5M4.6 9.6l1.5 1.5M19.4 9.6l-1.5 1.5"/>',
+  star: '<path d="m12 3 2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 17l-5.4 2.8 1.1-6.1-4.5-4.3 6.1-.8z"/>',
+  flame: '<path d="M12 21.5c-3.9 0-7-2.8-7-6.6 0-3.2 2.2-5.3 3.6-7.2.4 1.8 1.4 3 2.6 3.6C11 7.6 12.5 4.6 15 2.5c.3 3.5 4 6.3 4 11.2 0 4.4-3.1 7.8-7 7.8z"/><path d="M12 21.5c-1.7 0-3-1.3-3-3 0-1.9 1.6-3 3-4.8 1.4 1.8 3 2.9 3 4.8 0 1.7-1.3 3-3 3z"/>',
+};
+const THEMES = [
+  {id: 'light',    name: 'Light',    mode: 'light', icon: 'sun',    sw: ['#F0F3F4', '#0F766E']},
+  {id: 'ocean',    name: 'Ocean',    mode: 'light', icon: 'wave',   sw: ['#E9EFF6', '#0369A1']},
+  {id: 'forest',   name: 'Forest',   mode: 'light', icon: 'leaf',   sw: ['#ECF1E8', '#3F6B12']},
+  {id: 'sunset',   name: 'Sunset',   mode: 'light', icon: 'sunset', sw: ['#F6EEE8', '#C2410C']},
+  {id: 'dark',     name: 'Dark',     mode: 'dark',  icon: 'moon',   sw: ['#0B1619', '#2DB3A6']},
+  {id: 'midnight', name: 'Midnight', mode: 'dark',  icon: 'star',   sw: ['#0A0F1F', '#8B95F9']},
+  {id: 'ember',    name: 'Ember',    mode: 'dark',  icon: 'flame',  sw: ['#16100D', '#FB923C']},
+  {id: 'vice',     name: 'Vice',     mode: 'dark',  icon: 'vi',     sw: ['#2EE6D6', '#FF5FAE']},
+];
+let themeSvgN = 0;
+function themeSvg(k) {
+  if (k === 'vi') {   // Vice: a bold "VI" monogram in a sunset gradient (teal, pink, orange)
+    const id = 'jm-vi-' + (++themeSvgN);
+    return '<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2EE6D6"/><stop offset=".55" stop-color="#FF4FA3"/><stop offset="1" stop-color="#FF9A3C"/></linearGradient></defs>' +
+      '<path d="M3.2 4.5 8.6 19.5 14 4.5M19.5 4.5v15" stroke="url(#' + id + ')" stroke-width="3.2"/></svg>';
+  }
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + THEME_ICON[k] + '</svg>';
 }
+function currentTheme() {
+  const h = document.documentElement;
+  return THEMES.find(t => t.id === (h.dataset.palette || h.dataset.theme)) || THEMES[0];
+}
+function setTheme(id) {
+  const t = THEMES.find(x => x.id === id) || THEMES[0], h = document.documentElement;
+  h.dataset.theme = t.mode;
+  if (t.id === t.mode) delete h.dataset.palette; else h.dataset.palette = t.id;
+  try { localStorage.setItem('jm-theme', t.id); } catch (e) {}
+  renderThemePicker();
+}
+function renderThemePicker() {
+  const cur = currentTheme(), btn = document.getElementById('theme-btn');
+  document.getElementById('theme-ico').innerHTML = themeSvg(cur.icon);
+  btn.title = 'Theme: ' + cur.name;
+  const group = (label, mode) => '<div class="tm-h">' + label + '</div>' + THEMES.filter(t => t.mode === mode).map(t =>
+    '<button type="button" role="menuitemradio" aria-checked="' + (t.id === cur.id) + '" class="' + (t.id === cur.id ? 'on' : '') +
+    '" onclick="setTheme(\'' + t.id + '\');closeThemeMenu()">' + themeSvg(t.icon) + '<span>' + t.name + '</span>' +
+    '<span class="sw"><i style="background:' + t.sw[0] + '"></i><i style="background:' + t.sw[1] + '"></i></span></button>').join('');
+  document.getElementById('theme-menu').innerHTML = group('Light', 'light') + group('Dark', 'dark');
+}
+function toggleThemeMenu() {
+  const m = document.getElementById('theme-menu');
+  if (!m.hidden) return closeThemeMenu();
+  m.hidden = false;
+  document.getElementById('theme-btn').setAttribute('aria-expanded', 'true');
+  (m.querySelector('button.on') || m.querySelector('button')).focus();
+}
+function closeThemeMenu() {
+  const m = document.getElementById('theme-menu');
+  if (m.hidden) return;
+  m.hidden = true;
+  document.getElementById('theme-btn').setAttribute('aria-expanded', 'false');
+}
+// old name kept so any existing caller still flips light/dark
+function toggleTheme() { setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); }
+document.addEventListener('click', e => { if (!e.target.closest('#theme-pick')) closeThemeMenu(); });
+document.addEventListener('keydown', e => {
+  if (!e.target.closest || !e.target.closest('#theme-menu')) return;
+  const items = [...document.querySelectorAll('#theme-menu button')], i = items.indexOf(document.activeElement);
+  if (e.key === 'Escape') { e.stopPropagation(); closeThemeMenu(); document.getElementById('theme-btn').focus(); }
+  else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus(); }
+}, true);
+renderThemePicker();
 /* ───────────────────────── helpers ───────────────────────── */
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
