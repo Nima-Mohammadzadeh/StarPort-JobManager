@@ -1474,6 +1474,7 @@ html[data-theme=dark]{--on-fill:#06161A; --amber-ink:#EBC98A; --red-ink:#F5B1AB;
         <span class="hint">Optional: customer data, art or instructions. Saved in the job's Data folder.</span></label></div>
       <div class="tpl-box">
         <div class="tpl-head"><b>BarTender template</b><span id="n-tstat" class="tstat"></span></div>
+        <div class="proof-state" id="n-proof" hidden></div>
         <div class="tlist" id="n-tlist"></div>
         <input class="i" id="n-tq" placeholder="Search all templates instead" autocomplete="off" style="margin-top:8px">
       </div>
@@ -1671,6 +1672,7 @@ async function loadJobProof(jobId) {
   let d;
   try { d = await api(`/api/jobs/${jobId}/proof`); } catch (e) { d = {state: 'error', message: e.message}; }
   if (!CURRENT || CURRENT.job.id !== jobId || !document.body.contains(box)) return;
+  if (d.released) { toast('Proof approved: job moved to Pending'); loadJobs(); return openJob(jobId); }
   const [cls, label] = PROOF_STATES[d.state] || PROOF_STATES.error;
   let h = `<span class="pill ${cls}">${label}</span>`;
   if (d.state === 'approved') h += d.proofs.map(p => `<small>${esc(p.id)}${p.status ? ' · ' + esc(p.status) : ''}</small>`).join('');
@@ -2231,7 +2233,7 @@ N('start').addEventListener('input', () => {
 });
 let N_TYPE = 'standard';
 function setJobType(t) {
-  N_TYPE = t;
+  N_TYPE = t; if (typeof runProofCheck === 'function') runProofCheck();
   document.querySelectorAll('#n-type button').forEach(b => { const on = b.dataset.t === t; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
   const std = t === 'standard';
   $('#n-std').hidden = !std; $('#n-attach-row').hidden = std; $('#n-go2').hidden = std;
@@ -2289,7 +2291,7 @@ function openNewJob() {
   ['ticket', 'due', 'customer', 'title', 'size', 'inlay', 'part', 'po', 'notes', 'upc', 'qty', 'lpr', 'qtydb', 'tq', 'start'].forEach(k => N(k).value = '');
   fillSheetOptions(); N('sheet').value = ''; N_SHEET_AUTO = ''; N_AUTO_SPECIAL = false;
   N('ov').value = META.settings.default_overage_pct && +META.settings.default_overage_pct ? META.settings.default_overage_pct : '';
-  N_TEMPLATE = null; N_UPC_INFO = null; N_TMANUAL = false; N_MATCH = null; N_LAST_UPC = ''; N_START_UPC = ''; setSerialMode(''); $('#n-msg').textContent = ''; $('#n-upc-msg').textContent = ''; N('upc').classList.remove('bad');
+  N_TEMPLATE = null; N_UPC_INFO = null; N_TMANUAL = false; N_MATCH = null; N_LAST_UPC = ''; N_START_UPC = ''; N_PROOF_Q = ''; $('#n-proof').hidden = true; $('#n-proof').innerHTML = ''; setSerialMode(''); $('#n-msg').textContent = ''; $('#n-upc-msg').textContent = ''; N('upc').classList.remove('bad');
   N('files').value = ''; N('by').value = operator(); N_TICKET_DUP = null; $('#n-ticket-msg').textContent = ''; setJobType('standard');
   renderTemplateMatch();
   updateSummary(); openOv('ov-new'); setTimeout(() => N('ticket').focus(), 30);
@@ -2403,6 +2405,27 @@ function renderTemplateMatch() {
       <span>${esc(t.file_name)}<span class="why">${t.reasons.map(r => `<i class="${strong(r) ? 'k' : ''}">${esc(r)}</i>`).join('')}</span><small>${esc(t.file_path)}</small></span></label>`).join('')
     + `<label class="${!N_TEMPLATE ? 'sel' : ''}"><input type="radio" name="ntpl" value="" ${!N_TEMPLATE ? 'checked' : ''}><span>No template</span></label>`;
 }
+/* The proof for this UPC, beside the template it pulls with: approved, waiting for customer approval, or none.
+   Says which status the job will start in (On Hold until the proof is approved). */
+let N_PROOF_Q = '';
+const runProofCheck = debounce(async () => {
+  const box = $('#n-proof'), upc = N('upc').value.trim();
+  if (N_TYPE !== 'standard' || !upc || upcProblem(upc)) { N_PROOF_Q = ''; box.hidden = true; box.innerHTML = ''; return; }
+  const qs = new URLSearchParams({upc, customer: N('customer').value.trim(), label_size: N('size').value.trim(), ticket: N('ticket').value.trim()});
+  const q = qs.toString(); N_PROOF_Q = q;
+  let d; try { d = await api('/api/proof-check?' + qs); } catch (_) { return; }
+  if (N_PROOF_Q !== q) return;                                         // typed on since
+  if (d.state === 'unknown' && !d.message) { box.hidden = true; return; }
+  const look = {approved: ['ok', 'Proof approved'], on_hold: ['hold', 'Proof waiting for customer approval'],
+                missing: ['none', 'No approved proof for this UPC'], unknown: ['off', 'Proof status unknown']}[d.state] || ['off', 'Proof status unknown'];
+  let h = `<span class="pill ${look[0]}">${look[1]}</span>`;
+  if (d.proof_id) h += `<small>${esc(d.proof_id)}</small>`;
+  else if (d.hold_id) h += `<small>${esc(d.hold_id)}</small>`;
+  if (d.message) h += `<small>${esc(d.message)}</small>`;
+  if (d.starts) h += `<small>Job starts <b>${esc(d.starts)}</b>${d.starts === 'On Hold' ? ' and moves to Pending once the proof is approved' : ''}</small>`;
+  box.innerHTML = h; box.hidden = false;
+}, 300);
+['upc', 'customer', 'size', 'ticket'].forEach(k => N(k).addEventListener('input', runProofCheck));
 ['upc', 'customer', 'size', 'part'].forEach(k => N(k).addEventListener('input', runMatch));
 N('customer').addEventListener('change', runMatch);
 N('tq').addEventListener('input', debounce(() => {
@@ -2471,6 +2494,7 @@ async function submitNewJob(allowDup = false, offline = null) {
     }
     toast(`${r.job_number} created` + (r.serial_alloc ? ` — serials ${fmt(r.serial_alloc.start)}–${fmt(r.serial_alloc.end)}` : ''));
     r.warnings.forEach(w => toast(w, true));
+    if (r.job.status === 'On Hold' && r.proof_check) toast(`${r.job_number} starts On Hold: proof ${r.proof_check.state === 'on_hold' ? 'waiting for customer approval' : 'not found'}`, true);
     if (r.rolls) printRollSheets([{id: r.job.id, number: r.job_number}]);
     STATUS_FILTER = 'all'; if (!$('#v-rolls').classList.contains('on')) { showView('jobs'); await loadJobs(); openJob(r.job.id); } else loadFloor();
     loadMeta();

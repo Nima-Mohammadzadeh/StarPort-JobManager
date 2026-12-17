@@ -31,7 +31,7 @@ from types import SimpleNamespace
 from flask import Flask, jsonify, render_template, request, send_file, abort, Response, redirect
 
 from config import (DB_PATH, Z_DRIVE_BASE, Z_IS_DEFAULT, SERIAL_REGISTRY_DIR, THUMBNAIL_DIR, CONFIG_INI,
-                    HOST, PORT, SYSTEM, PROOF_AUTO_PRINT, PROOF_LIBRARY_URL, validate_and_prepare)
+                    HOST, PORT, SYSTEM, PROOF_AUTO_PRINT, PROOF_LIBRARY_URL, PROOF_HOLD_JOBS, validate_and_prepare)
 from serial_registry import (allocate_serials, peek_next_start, get_upc_history,
                              SERIAL_START_DEFAULT)
 from generators import (validate_upc, production_qty, roll_plan, roll_plan_plain, db_file_split,
@@ -315,6 +315,7 @@ def create_job(data: dict) -> tuple[dict, int]:
         result = _save_new_job(build, s)
         _print_proof(s, result)
         _link_proof(s, result)
+        _proof_sets_status(s, result)
         _print_roll_sheet(s, result)
         return result
     except Stop as stop:
@@ -609,6 +610,143 @@ def _link_proof(s, result):
                            s.upc, s.customer, s.label_size)
     if warn:
         body["warnings"].append(warn)
+
+
+# ── Job status follows the proof ──────────────────────────────────────────────────────────────────
+# A new UPC job whose proof is approved starts Pending. One whose proof waits for customer approval, or that has no
+# approved proof, starts On Hold with a system note. A job held that way (activity kind "proof_hold", with no status
+# change by a person since) moves to Pending by itself once an approved proof is found. Holds set by a person are
+# never touched. [proofs] hold_jobs = 0 turns all of this off.
+SYSTEM_AUTHOR = "System"
+PROOF_STATE_TEXT = {"approved": "approved", "on_hold": "waiting for customer approval", "missing": "not found"}
+
+
+def proof_check(job_number=None, ticket=None, upc=None, customer=None, size=None, title=None, registry_hit=None):
+    """{"state": approved | on_hold | missing | unknown, "proof_id", "hold_id", "message"} for a job (or a job being
+    entered). Uses the Proofs tab when it runs; otherwise the registry workbook. Never raises."""
+    out = {"state": "unknown", "proof_id": None, "hold_id": None, "message": ""}
+    if PROOF_ENGINE.enabled():
+        d = PROOF_ENGINE.job_status(job_number, ticket, upc, customer, size, title)
+        if d.get("state") in ("approved", "on_hold", "missing"):
+            out["state"] = d["state"]
+            out["proof_id"] = (d.get("proofs") or [{}])[0].get("id")
+            out["hold_id"] = (d.get("holds") or [{}])[0].get("id")
+            return out
+        out["message"] = d.get("message") or ""
+    if registry_hit is None and upc:
+        try:
+            if PROOFS.PROOF_REGISTRY and os.path.isfile(PROOFS.PROOF_REGISTRY):
+                registry_hit = PROOFS.find(upc, customer)["proof"]
+                registry_hit = registry_hit["id"] if registry_hit else False
+        except Exception as e:                                   # noqa: BLE001
+            out["message"] = f"The proof registry could not be read: {e}"
+    if registry_hit:
+        out.update(state="approved", proof_id=registry_hit)
+    elif registry_hit is False:
+        out["state"] = "missing"
+    return out
+
+
+def _system_note(conn, job_id, body, important=False):
+    conn.execute("INSERT INTO job_notes (job_id, roll_number, author, body, important, created_at) VALUES (?,?,?,?,?,?)",
+                 (job_id, None, SYSTEM_AUTHOR, body, 1 if important else 0, now_str()))
+
+
+def _hold_note(c):
+    if c["state"] == "on_hold":
+        why = (f"its proof{(' ' + c['hold_id']) if c['hold_id'] else ''} is waiting for customer approval")
+    else:
+        why = "no approved proof was found for this UPC"
+    return (f"Placed On Hold: {why}. The job moves to Pending by itself once the proof is approved "
+            "in the Proofs tab. To run it anyway, change the status by hand.")
+
+
+def _proof_sets_status(s, result):
+    """After the job is saved (201): set its starting status from its proof, with a system note saying why."""
+    body, code = result
+    if code != 201 or not PROOF_HOLD_JOBS or s.kind != "standard" or not s.upc:
+        return
+    p = getattr(s, "proof", None)
+    c = proof_check(s.job_number, s.ticket, s.upc, s.customer, s.label_size, s.title,
+                    registry_hit=(p["proof_id"] if p and p["found"] else None))
+    if c["state"] == "unknown" and not c["message"]:
+        return                                                   # no proof library on this PC: as before, quietly nothing
+    body["proof_check"] = c
+    try:
+        with DB.connect() as conn:
+            if c["state"] == "approved":
+                _system_note(conn, s.job_id, f"Starts Pending: proof {c['proof_id'] or ''} is approved.".replace("  ", " "))
+            elif c["state"] in ("on_hold", "missing"):
+                conn.execute("UPDATE jobs SET status='On Hold', updated_at=? WHERE id=?", (now_str(), s.job_id))
+                _system_note(conn, s.job_id, _hold_note(c), important=True)
+                log_activity(conn, "proof_hold", s.job_id, f"{s.customer} {s.ticket or s.job_number} put On Hold: proof "
+                             + PROOF_STATE_TEXT[c["state"]], SYSTEM_AUTHOR)
+                body["job"]["status"] = "On Hold"
+            else:
+                _system_note(conn, s.job_id, "Starts Pending: the proof status could not be checked"
+                             + (f" ({c['message']})" if c["message"] else "") + ". Check the proof before encoding.")
+            conn.commit()
+    except Exception as e:                                       # noqa: BLE001
+        body["warnings"].append(f"The job's status could not be set from its proof: {e}")
+
+
+def _proof_held(conn, job_id):
+    """Was this job put On Hold by the proof check, with no status change by a person since?"""
+    r = conn.execute("SELECT kind FROM activity WHERE job_id=? AND kind IN ('status','proof_hold','proof_release') "
+                     "ORDER BY id DESC LIMIT 1", (job_id,)).fetchone()
+    return bool(r and r["kind"] == "proof_hold")
+
+
+def release_proof_holds(job_id=None):
+    """Move jobs held for their proof to Pending once the proof is approved. Returns the job numbers moved."""
+    if not PROOF_HOLD_JOBS:
+        return []
+    with DB.connect() as conn:
+        q = "SELECT * FROM jobs WHERE status='On Hold' AND archived_at IS NULL" + (" AND id=?" if job_id else "")
+        jobs = [dict(r) for r in conn.execute(q, (job_id,) if job_id else ())]
+        jobs = [j for j in jobs if _proof_held(conn, j["id"])]
+    moved = []
+    for j in jobs:
+        c = proof_check(j["job_number"], j.get("job_ticket"), j.get("upc"), j.get("customer"), j.get("label_size"), j.get("title"))
+        if c["state"] != "approved":
+            continue
+        with DB.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute("SELECT status FROM jobs WHERE id=?", (j["id"],)).fetchone()
+            if not row or row["status"] != "On Hold" or not _proof_held(conn, j["id"]):
+                conn.rollback()
+                continue
+            conn.execute("UPDATE jobs SET status='Pending', updated_at=? WHERE id=?", (now_str(), j["id"]))
+            _system_note(conn, j["id"], f"Moved to Pending: proof {c['proof_id'] or ''} is now approved.".replace("  ", " "))
+            log_activity(conn, "proof_release", j["id"], f"{job_label(j)} moved to Pending: proof approved", SYSTEM_AUTHOR)
+            conn.commit()
+        moved.append(j["job_number"])
+    return moved
+
+
+def start_proof_watch():
+    def run():
+        while True:
+            time.sleep(60)
+            try:
+                moved = release_proof_holds()
+                if moved:
+                    print(f"  [PROOF] proof approved, moved to Pending: {', '.join(moved)}")
+            except Exception as e:                               # noqa: BLE001
+                print(f"  [PROOF] proof check failed: {e}")
+    threading.Thread(target=run, daemon=True, name="proof-watch").start()
+
+
+@app.route("/api/proof-check")
+def api_proof_check():
+    """For the New job form: the proof status for this UPC / customer, and the status the job would start in."""
+    a = request.args
+    upc = (a.get("upc") or "").strip()
+    if not upc:
+        return jsonify({"state": "none"})
+    c = proof_check(None, (a.get("ticket") or "").strip() or None, upc, a.get("customer"), a.get("label_size"), a.get("title"))
+    c["starts"] = ("On Hold" if c["state"] in ("on_hold", "missing") else "Pending") if PROOF_HOLD_JOBS else "Pending"
+    return jsonify(c)
 
 
 def _print_roll_sheet(s, result):
@@ -1194,13 +1332,21 @@ def open_in_proof_library(job_id):
 
 @app.route("/api/jobs/<int:job_id>/proof")
 def api_job_proof(job_id):
-    """The job's proof, live from the Proofs tab: approved / on_hold / missing / off (see proof_engine.job_status)."""
+    """The job's proof, live from the Proofs tab: approved / on_hold / missing / off (see proof_engine.job_status).
+    A job held for its proof moves to Pending here as soon as the proof is approved ("released": true)."""
     with DB.connect() as conn:
         job = _load_job(conn, job_id)
     if not job:
         return err("Job not found", 404)
+    released = False
+    if job["status"] == "On Hold":
+        try:
+            released = bool(release_proof_holds(job_id))
+        except Exception:                                    # noqa: BLE001
+            pass
     d = PROOF_ENGINE.job_status(job["job_number"], job.get("job_ticket"), job.get("upc"), job.get("customer"),
                                 job.get("label_size"), job.get("title"))
+    d["released"] = released
     if d.get("link"):
         d["link"] = f"/jobs/{job_id}/proof-library"     # adds the job to the job list first, then opens the Proofs tab at it
     return jsonify(d)
@@ -3698,6 +3844,7 @@ if __name__ == "__main__":
     start_template_sync()
     start_serial_keeper()
     start_auto_archive()
+    start_proof_watch()
     PROOF_ENGINE.start()
     print(f"[APP] Job Manager {APP_VERSION} is running.")
     print(f"      On this PC open:   http://localhost:{PORT}")

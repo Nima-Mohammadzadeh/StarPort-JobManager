@@ -38,6 +38,10 @@ library_url   =
 # Each new job is written to the Proof Library's job links file, so searching a job number (or ticket) there finds
 # its proof. Blank = Z:\Proofs\_Job_Links\Job_Links.csv (next to the registry's folder). off = don't write it.
 job_links     =
+# Job status follows the proof: a new UPC job whose proof is approved starts Pending. One whose proof is waiting for
+# customer approval, or that has no approved proof yet, starts On Hold with a system note, and moves to Pending by
+# itself once an approved proof is found. 0 = jobs always start Pending, as before.
+hold_jobs     = 1
 
 [printing]
 # Who prints the roll tracking sheet when a job is created:

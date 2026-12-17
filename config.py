@@ -51,6 +51,8 @@ PROOF_AUTO_PRINT    = _get("proofs", "auto_print", "1").lower() not in ("0", "no
 ROLL_SHEET_PRINT    = "browser" if _get("printing", "roll_sheet", "host").lower() == "browser" else "host"
 PRINT_BROWSER       = _norm(_get("printing", "browser"))       # blank = find Edge or Chrome by itself
 PROOF_PRINT_COMMAND = _get("proofs", "print_command")      # blank = the PDF app's own Print; else e.g. SumatraPDF with {file}
+# New UPC jobs start On Hold until their proof is approved (and move to Pending by themselves once it is).
+PROOF_HOLD_JOBS     = _get("proofs", "hold_jobs", "1").lower() not in ("0", "no", "false", "off")
 # Proof Library (the encoding team's proof app). library_url blank = no "Open proof" button on jobs.
 PROOF_LIBRARY_URL   = _get("proofs", "library_url").rstrip("/")
 # Job links file the Proof Library reads to find a job's proof. Blank = <proof root>\_Job_Links\Job_Links.csv next to

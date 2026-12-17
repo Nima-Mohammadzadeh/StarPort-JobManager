@@ -136,6 +136,12 @@ is no longer needed. After this version is running and the Proofs tab shows the 
   proof it got (or its UPC, or for special jobs its customer and label size), so typing or scanning either number in
   the Proof Library finds it. Job Manager only adds rows; if `Z:\Proofs` can't be reached nothing is written, and the
   button adds the job when it is clicked. Jobs made before this work the same way the first time the button is used.
+- **Job status follows the proof**: the New job form shows the proof for the UPC beside the matched template
+  (approved, waiting for customer approval, or none) and the status the job will start in. A new UPC job whose proof
+  is approved starts **Pending**; one whose proof is waiting for customer approval, or that has no approved proof,
+  starts **On Hold** with an important System note saying why. Once the proof is approved in the Proofs tab the job
+  moves to Pending by itself (checked every minute and whenever the job is opened) and gets a second System note.
+  A hold set by a person is never lifted automatically. `hold_jobs = 0` under `[proofs]` turns this off.
 - **Roll sheet and proof print silently on the host PC**: when a job with rolls is created, the host PC turns its roll
   tracking sheet into a PDF with Edge or Chrome running without a window (saved as `Print\Roll sheet.pdf` in the job
   folder) and prints it on its default printer, then prints the proof the same way. Nobody needs a shortcut or any setup
