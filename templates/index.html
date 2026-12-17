@@ -196,6 +196,9 @@ table.jobs{width:100%;border-collapse:collapse}
 .fieldmsg{font-size:12.5px;min-height:18px}
 .fieldmsg.ok{color:var(--green)} .fieldmsg.bad{color:var(--red)}
 .fieldmsg a{color:var(--accent);cursor:pointer;text-decoration:underline}
+.stockmsg .addstk{display:inline-block;margin-left:6px;padding:1px 10px;border-radius:999px;border:1px solid var(--accent);text-decoration:none;font-weight:600}
+.stk-pending td{background:var(--amber-soft)}
+.stk-tools{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin:10px 0}
 .summary{background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:12px 14px;font-size:13.5px}
 .summary .row{display:flex;justify-content:space-between;gap:12px;padding:3px 0}
 .summary .row span:first-child{color:var(--muted)}
@@ -1292,6 +1295,7 @@ html[data-theme=dark] .rp-pause{background:var(--blue-soft)}
       <button data-sec="shared" onclick="setSettingsSection('shared')">Shared settings</button>
       <button data-sec="pc" onclick="setSettingsSection('pc')">This PC</button>
       <button data-sec="tablets" onclick="setSettingsSection('tablets')">Tablets and handhelds</button>
+      <button data-sec="stock" onclick="setSettingsSection('stock')">Stock list</button>
       <button data-sec="import" onclick="setSettingsSection('import')">Import old app</button>
     </nav>
     <div class="set-body">
@@ -1408,6 +1412,21 @@ html[data-theme=dark] .rp-pause{background:var(--blue-soft)}
       </div>
       <div class="blist" id="blist"></div>
     </div>
+    <div class="panel" data-sec="stock" id="stock-tool">
+      <h2>Stock list</h2>
+      <p class="d">Each stock part number's label size and inlay. Typing a part number on a new job fills these in.
+        Save a part number without its size and inlay if they aren't known yet; it waits here until someone fills them in.</p>
+      <div id="stk-count" style="font-size:13px;color:var(--muted)"></div>
+      <div class="stk-tools">
+        <label class="f" style="flex:1 1 200px">Search<input class="i" id="stk-q" placeholder="Part #, size or inlay" oninput="stockSearch()"></label>
+        <div class="seg sm" id="stk-filter"><button class="on" data-s="">All</button><button data-s="pending">Waiting for details</button></div>
+        <button class="btn primary" onclick="openStock()">+ Add part number</button>
+        <label class="btn" title="An .xlsx or .csv with Part #, Size and Inlay columns, like the Encoding Stock Radius sheet">Import spreadsheet
+          <input type="file" id="stk-file" accept=".xlsx,.xlsm,.csv" hidden onchange="stockImport(this)"></label>
+      </div>
+      <div class="fieldmsg" id="stk-msg"></div>
+      <div id="stk-out" style="overflow:auto;max-height:420px"></div>
+    </div>
     <div class="panel" data-sec="import">
       <h2>Bring data over from the old app</h2>
       <details class="more"><summary>About this</summary><p class="d">On the host PC, stop Job Manager and drag the old app's folder onto <b>import_old.bat</b> in this app's folder.
@@ -1442,12 +1461,13 @@ html[data-theme=dark] .rp-pause{background:var(--blue-soft)}
       <label class="f">Customer<input class="i" id="n-customer" list="dl-customers" autocomplete="off"></label>
       <label class="f">Item / description<input class="i" id="n-title" autocomplete="off"></label>
       <div class="grid2">
+        <label class="f">Part # (stock number)<input class="i data" id="n-part" list="dl-stock" autocomplete="off" placeholder="e.g. 106-STK006E"></label>
+        <label class="f">PO #<input class="i" id="n-po" autocomplete="off"></label>
+      </div>
+      <div class="fieldmsg stockmsg" id="n-part-msg" aria-live="polite" style="margin-top:-6px"></div>
+      <div class="grid2">
         <label class="f">Label size<input class="i" id="n-size" list="dl-sizes" autocomplete="off"></label>
         <label class="f">Inlay type<input class="i" id="n-inlay" list="dl-inlays" autocomplete="off"></label>
-      </div>
-      <div class="grid2">
-        <label class="f">Part #<input class="i" id="n-part" autocomplete="off"></label>
-        <label class="f">PO #<input class="i" id="n-po" autocomplete="off"></label>
       </div>
       <label class="f">Notes<textarea class="i" id="n-notes" rows="2"></textarea></label>
     </div>
@@ -1513,7 +1533,7 @@ html[data-theme=dark] .rp-pause{background:var(--blue-soft)}
       <label class="f" style="grid-column:span 2">Item / description<input class="i" id="e-title_"></label>
       <label class="f">Label size<input class="i" id="e-label_size" list="dl-sizes"></label>
       <label class="f">Inlay type<input class="i" id="e-inlay_type" list="dl-inlays"></label>
-      <label class="f">Part #<input class="i" id="e-part_number"></label>
+      <label class="f">Part #<input class="i data" id="e-part_number" list="dl-stock"></label>
       <label class="f">PO #<input class="i" id="e-po_number"></label>
       <label class="f" style="grid-column:1/-1">Notes<textarea class="i" id="e-notes" rows="3"></textarea></label>
     </div>
@@ -1590,7 +1610,20 @@ html[data-theme=dark] .rp-pause{background:var(--blue-soft)}
   </div>
   <div class="m-foot"><span class="msg" id="off-msg"></span><button class="btn" onclick="closeOv('ov-offline')">Cancel</button><button class="btn primary" onclick="confirmOffline()">Create with this start</button></div>
 </div></div>
-<datalist id="dl-customers"></datalist><datalist id="dl-sizes"></datalist><datalist id="dl-inlays"></datalist>
+<div class="ov" id="ov-stock"><div class="modal narrow">
+  <div class="m-head"><h2 id="stk-title">Add a stock part number</h2><button class="btn quiet x" onclick="closeOv('ov-stock')" aria-label="Close">✕</button></div>
+  <div class="m-body stack">
+    <label class="f">Part # (stock number)<input class="i data" id="stk-part" autocomplete="off" placeholder="e.g. 106-STK060E"></label>
+    <div class="grid2">
+      <label class="f">Label size<input class="i" id="stk-size" list="dl-sizes" autocomplete="off" placeholder="e.g. 2.126 x 1.339"></label>
+      <label class="f">Inlay<input class="i" id="stk-inlay" list="dl-inlays" autocomplete="off" placeholder="e.g. EOS-300-M730"></label>
+    </div>
+    <label class="f">Notes<input class="i" id="stk-notes" maxlength="300" autocomplete="off"></label>
+    <p class="hint" id="stk-hint" style="margin:0">Don't know the size or inlay yet? Leave them blank. The part number is saved and shows as waiting for details under Settings, Stock list.</p>
+  </div>
+  <div class="m-foot"><span class="msg" id="stk-emsg"></span><button class="btn" onclick="closeOv('ov-stock')">Cancel</button><button class="btn primary" id="stk-save" onclick="saveStock(this)">Save to stock list</button></div>
+</div></div>
+<datalist id="dl-stock"></datalist><datalist id="dl-customers"></datalist><datalist id="dl-sizes"></datalist><datalist id="dl-inlays"></datalist>
 <div id="toasts"></div>
 
 <script>
@@ -1645,6 +1678,7 @@ async function loadMeta() {
   $('#dl-customers').innerHTML = META.customers.map(c => `<option value="${esc(c)}">`).join('');
   $('#dl-sizes').innerHTML = META.label_sizes.map(c => `<option value="${esc(c)}">`).join('');
   $('#dl-inlays').innerHTML = META.inlays.map(c => `<option value="${esc(c)}">`).join('');
+  $('#dl-stock').innerHTML = (META.stock_parts || []).map(c => `<option value="${esc(c)}">`).join('');
   const names = [...new Set([operator(), ...(META.names || [])].filter(Boolean))];
   $('#dl-names').innerHTML = names.map(n => `<option value="${esc(n)}">`).join('');
   showSerialStatus(META.serials); showBackupStatus(META.backup);
@@ -2270,6 +2304,7 @@ N('customer').addEventListener('change', syncSheet);
 document.querySelectorAll('#n-type button').forEach(b => b.onclick = () => { N_AUTO_SPECIAL = false; setJobType(b.dataset.t); });
 function openNewJob() {
   ['ticket', 'due', 'customer', 'title', 'size', 'inlay', 'part', 'po', 'notes', 'upc', 'qty', 'lpr', 'qtydb', 'tq', 'start'].forEach(k => N(k).value = '');
+  N_STOCK = null; N_STOCK_FILLED = {size: '', inlay: ''}; $('#n-part-msg').textContent = ''; $('#n-part-msg').className = 'fieldmsg stockmsg';
   fillSheetOptions(); N('sheet').value = ''; N_SHEET_AUTO = ''; N_AUTO_SPECIAL = false;
   N('ov').value = META.settings.default_overage_pct && +META.settings.default_overage_pct ? META.settings.default_overage_pct : '';
   N_TEMPLATE = null; N_UPC_INFO = null; N_TMANUAL = false; N_MATCH = null; N_LAST_UPC = ''; N_START_UPC = ''; setSerialMode(''); $('#n-msg').textContent = ''; $('#n-upc-msg').textContent = ''; N('upc').classList.remove('bad');
@@ -2346,7 +2381,7 @@ function fillFromLast() {
   const l = N_UPC_INFO.last_job;
   const map = {customer: 'customer', size: 'label_size', inlay: 'inlay_type', lpr: 'lpr', title: 'title', part: 'part_number'};
   Object.entries(map).forEach(([k, f]) => { if (!N(k).value && l[f]) N(k).value = l[f]; });
-  updateSummary(); runMatch();
+  updateSummary(); runMatch(); if (N('part').value) checkStock();
 }
 async function searchTemplates(q, listEl, selectedId, name) {
   if (!q.trim()) { listEl.innerHTML = '<div class="none">Type to search templates.</div>'; return; }
@@ -2779,6 +2814,7 @@ function setSettingsSection(k) {
   setPref('setsec', k);
   document.querySelectorAll('#set-nav button').forEach(b => { const on = b.dataset.sec === k; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
   document.querySelectorAll('#v-settings .panel[data-sec]').forEach(el => el.classList.toggle('show', el.dataset.sec === k));
+  if (k === 'stock') stockSearch();
 }
 async function saveShared(btn) {
   btn.disabled = true;
@@ -3599,6 +3635,112 @@ async function loadTools() {
   TOOL_JOBS = jobs;
 }
 let TOOL_JOBS = [];
+
+/* ───────────────────────── stock list: part # -> label size + inlay (stock_parts.py) ───────────────────────── */
+let N_STOCK = null, N_STOCK_FILLED = {size: '', inlay: ''}, STK_EDIT = null, STK_FROM_FORM = false, STK_FILTER = '', STK_ROWS = [];
+const stockRibbon = () => { if (typeof ribbonPreview === 'function') ribbonPreview('n'); };   // ribbon call-out, where that feature is in
+const stockSay = s => `${esc(s.label_size)}, ${esc(s.inlay)}`;
+async function checkStock() {
+  const p = N('part').value.trim(), msg = $('#n-part-msg'); N_STOCK = null;
+  msg.className = 'fieldmsg stockmsg';
+  if (!p) { msg.textContent = ''; return; }
+  let d;
+  try { d = await api('/api/stock/lookup?part=' + encodeURIComponent(p)); } catch (_) { msg.textContent = ''; return; }
+  if (N('part').value.trim() !== p) return;            // typed on since; a newer lookup is coming
+  const s = d.part; N_STOCK = s;
+  if (!s || s.status !== 'registered') {              // don't leave an earlier part's size and inlay behind
+    ['size', 'inlay'].forEach(k => { if (N_STOCK_FILLED[k] && N(k).value.trim() === N_STOCK_FILLED[k]) N(k).value = ''; N_STOCK_FILLED[k] = ''; });
+    updateSummary(); stockRibbon();
+  }
+  if (s && s.status === 'registered') {
+    // Fill a field when it is blank or still holds what the stock list put there; never overwrite what someone typed.
+    const fill = (k, v) => { const cur = N(k).value.trim();
+      if (!cur || cur === N_STOCK_FILLED[k]) { N(k).value = v; N_STOCK_FILLED[k] = v; return true; }
+      return cur.toLowerCase() === String(v).toLowerCase(); };
+    const same = fill('size', s.label_size) & fill('inlay', s.inlay);
+    msg.className = 'fieldmsg stockmsg ok';
+    msg.innerHTML = `Stock list: <b class="data">${esc(s.part_number)}</b> is ${stockSay(s)}.`
+      + (same ? ' Label size and inlay filled in.' : ` <span style="color:var(--red)">That differs from what's typed.</span> <a onclick="useStock()">Use the stock list's</a>`);
+    updateSummary(); stockRibbon(); runMatch();
+  } else if (s) {
+    msg.className = 'fieldmsg stockmsg';
+    msg.innerHTML = `<b class="data">${esc(s.part_number)}</b> is saved on the stock list but its size and inlay aren't known yet. <a onclick="openStock(N_STOCK)">Fill them in</a>`;
+  } else {
+    msg.className = 'fieldmsg stockmsg bad';
+    const sug = d.suggestions.length ? ` Did you mean ${d.suggestions.map(x => `<a data-p="${esc(x.part_number)}" onclick="pickStock(this.dataset.p)">${esc(x.part_number)}</a>`).join(', ')}?` : '';
+    msg.innerHTML = `Not on the stock list.${sug} <a class="addstk" onclick="openStock(null, true)">+ Add to stock list</a>`;
+  }
+}
+N('part').addEventListener('input', debounce(checkStock, 300));
+function pickStock(p) { N('part').value = p; checkStock(); runMatch(); }
+function useStock() {
+  if (!N_STOCK) return;
+  N('size').value = N_STOCK_FILLED.size = N_STOCK.label_size; N('inlay').value = N_STOCK_FILLED.inlay = N_STOCK.inlay;
+  checkStock();
+}
+function openStock(row, fromForm) {
+  STK_EDIT = row && row.id ? row : null; STK_FROM_FORM = !!fromForm || $('#ov-new').classList.contains('on');
+  const src = STK_EDIT || (fromForm ? {part_number: N('part').value.trim(), label_size: N('size').value.trim(), inlay: N('inlay').value.trim()} : {});
+  $('#stk-title').textContent = STK_EDIT ? 'Edit ' + STK_EDIT.part_number : 'Add a stock part number';
+  $('#stk-part').value = src.part_number || ''; $('#stk-size').value = src.label_size || '';
+  $('#stk-inlay').value = src.inlay || ''; $('#stk-notes').value = src.notes || ''; $('#stk-emsg').textContent = '';
+  openOv('ov-stock');
+  setTimeout(() => (src.part_number ? (src.label_size ? $('#stk-inlay') : $('#stk-size')) : $('#stk-part')).focus(), 30);
+}
+async function saveStock(btn) {
+  const body = {part_number: $('#stk-part').value, label_size: $('#stk-size').value, inlay: $('#stk-inlay').value, notes: $('#stk-notes').value};
+  if (!body.part_number.trim()) return $('#stk-emsg').textContent = 'Enter the part number';
+  btn.disabled = true;
+  try {
+    const d = STK_EDIT ? await api('/api/stock/' + STK_EDIT.id, {method: 'PATCH', body}) : await api('/api/stock', {method: 'POST', body});
+    closeOv('ov-stock');
+    toast(d.part.status === 'registered' ? `${d.part.part_number} saved: ${d.part.label_size}, ${d.part.inlay}` : `${d.part.part_number} saved; it's waiting for its size and inlay`);
+    await refreshStockMeta();
+    if (STK_FROM_FORM && $('#ov-new').classList.contains('on')) { N('part').value = d.part.part_number; checkStock(); }
+    if ($('#v-settings').classList.contains('on')) stockSearch();
+  } catch (e) { $('#stk-emsg').textContent = e.message; } finally { btn.disabled = false; }
+}
+async function refreshStockMeta() {
+  try { const m = await api('/api/meta'); META.stock_parts = m.stock_parts; META.inlays = m.inlays; META.label_sizes = m.label_sizes;
+    $('#dl-stock').innerHTML = m.stock_parts.map(c => `<option value="${esc(c)}">`).join('');
+    $('#dl-inlays').innerHTML = m.inlays.map(c => `<option value="${esc(c)}">`).join('');
+    $('#dl-sizes').innerHTML = m.label_sizes.map(c => `<option value="${esc(c)}">`).join(''); } catch (_) {}
+}
+const stockSearch = debounce(async () => {
+  let d;
+  try { d = await api('/api/stock?' + new URLSearchParams({q: $('#stk-q').value.trim(), status: STK_FILTER})); } catch (e) { $('#stk-out').textContent = e.message; return; }
+  STK_ROWS = d.parts;
+  $('#stk-count').textContent = `${d.counts.registered} part numbers with size and inlay` + (d.counts.pending ? `, ${d.counts.pending} waiting for details` : '');
+  $('#stk-out').innerHTML = d.parts.length ? `<table class="sertable"><thead><tr><th>Part #</th><th>Label size</th><th>Inlay</th><th>Notes</th><th></th></tr></thead><tbody>
+    ${d.parts.map((r, i) => `<tr class="${r.status === 'pending' ? 'stk-pending' : ''}"><td class="data nw">${esc(r.part_number)}</td>
+      <td>${r.label_size ? esc(r.label_size) : '<i style="color:var(--muted)">not known yet</i>'}</td><td>${r.inlay ? esc(r.inlay) : '<i style="color:var(--muted)">not known yet</i>'}</td>
+      <td>${esc(r.notes || '')}</td><td class="nw"><a class="lnk" style="cursor:pointer;color:var(--accent)" onclick="openStock(STK_ROWS[${i}])">${r.status === 'pending' ? 'Fill in' : 'Edit'}</a>
+      · <a style="cursor:pointer;color:var(--muted)" onclick="removeStock(${i})">Remove</a></td></tr>`).join('')}</tbody></table>`
+    : '<div class="none" style="color:var(--muted);font-size:13px;padding:8px 0">No part numbers match.</div>';
+}, 200);
+document.querySelectorAll('#stk-filter button').forEach(b => b.onclick = () => {
+  STK_FILTER = b.dataset.s; document.querySelectorAll('#stk-filter button').forEach(x => x.classList.toggle('on', x === b)); stockSearch();
+});
+async function removeStock(i) {
+  const r = STK_ROWS[i];
+  if (!confirm(`Remove ${r.part_number} from the stock list?\n\nJobs that already used it keep their label size and inlay.`)) return;
+  try { await api('/api/stock/' + r.id, {method: 'DELETE'}); toast(r.part_number + ' removed'); stockSearch(); refreshStockMeta(); }
+  catch (e) { toast(e.message, true); }
+}
+async function stockImport(inp) {
+  const f = inp.files[0]; if (!f) return;
+  const fd = new FormData(); fd.append('file', f); const msg = $('#stk-msg');
+  msg.className = 'fieldmsg'; msg.textContent = 'Reading ' + f.name + '…';
+  try {
+    const d = await api('/api/stock/import', {method: 'POST', body: fd});
+    msg.className = 'fieldmsg ok';
+    msg.innerHTML = `${d.added.length} added, ${d.filled.length} filled in, ${d.unchanged} already on the list.`
+      + (d.different.length ? ` <span style="color:var(--red)">${d.different.length} differ from the list and were left as they are: `
+        + d.different.map(x => `${esc(x.part_number)} (list ${esc(x.list.join(', '))}; sheet ${esc(x.sheet.join(', '))})`).join('; ') + '.</span>' : '');
+    stockSearch(); refreshStockMeta();
+  } catch (e) { msg.className = 'fieldmsg bad'; msg.textContent = e.message; }
+  inp.value = '';
+}
 document.querySelectorAll('#db-mode button').forEach(b => b.onclick = () => {
   DB_MODE = b.dataset.m; document.querySelectorAll('#db-mode button').forEach(x => x.classList.toggle('on', x === b));
   $('#db-new').hidden = DB_MODE !== 'new'; $('#db-job').hidden = DB_MODE !== 'job'; $('#db-msg').textContent = '';

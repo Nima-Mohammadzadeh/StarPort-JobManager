@@ -49,6 +49,7 @@ import rollprint as ROLLPRINT
 from generators import decode_epc
 from checklist_generator import generate_checklist_html
 from lists import CUSTOMERS, LABEL_SIZES
+import stock_parts as STOCK
 
 APP_VERSION = "3.3"
 DEFAULT_TEMPLATE_DIR = r"Z:\3 Encoding and Printing Files\Master Templates"
@@ -947,13 +948,17 @@ def api_meta():
         hist_s = [r[0] for r in conn.execute("SELECT DISTINCT label_size FROM jobs")]
         inlays = [r[0] for r in conn.execute(
             "SELECT inlay_type FROM jobs WHERE inlay_type IS NOT NULL GROUP BY inlay_type ORDER BY COUNT(*) DESC")]
+        stock = [r[0] for r in conn.execute("SELECT part_number FROM stock_parts ORDER BY match_key")]
+        stock_inlays = [r[0] for r in conn.execute("SELECT DISTINCT inlay FROM stock_parts WHERE inlay IS NOT NULL")]
+        stock_sizes = [r[0] for r in conn.execute("SELECT DISTINCT label_size FROM stock_parts WHERE label_size IS NOT NULL")]
     return jsonify({
         "version": APP_VERSION, "system": SYSTEM,
         "db_path": DB_PATH, "registry_dir": SERIAL_REGISTRY_DIR, "z_drive_base": Z_DRIVE_BASE,
         "z_reachable": os.path.isdir(Z_DRIVE_BASE), "z_shared": not Z_IS_DEFAULT,
         "customers": _dedupe(CUSTOMERS + hist_c + _customer_folders()),
-        "label_sizes": _dedupe(LABEL_SIZES + hist_s),
-        "inlays": _dedupe(inlays), "statuses": STATUSES,
+        "label_sizes": _dedupe(LABEL_SIZES + hist_s + stock_sizes),
+        "inlays": _dedupe(inlays + stock_inlays), "statuses": STATUSES,
+        "stock_parts": stock,
         "names": _recent_names(), "serials": {**SS.health(), "registry_gaps": _registry_gap_count["n"]},
         "settings": get_settings(), "backup": backup_health(),
         "data_sheets": [{"key": k, "customer": c["customer"], "label": c["label"], "detail": c["detail"],
@@ -2113,6 +2118,83 @@ def api_upc(upc):
                     "last_alloc": ({"job_number": last["job_number"], "end": last["end"],
                                     "date": (last["when"] or "")[:10], "note": last["note"]} if last else None),
                     "last_job": dict(prev) if prev else None})
+
+
+# ── Stock list: STK part number -> label size and inlay (stock_parts.py) ───────
+@app.route("/api/stock")
+def api_stock_list():
+    with DB.connect() as conn:
+        return jsonify({"parts": STOCK.search(conn, request.args.get("q", ""), request.args.get("status")),
+                        "counts": STOCK.counts(conn)})
+
+
+@app.route("/api/stock/lookup")
+def api_stock_lookup():
+    with DB.connect() as conn:
+        return jsonify(STOCK.lookup(conn, request.args.get("part", "")))
+
+
+@app.route("/api/stock", methods=["POST"])
+def api_stock_add():
+    data = request.get_json(silent=True) or {}
+    try:
+        with DB.connect() as conn:
+            row = STOCK.add(conn, data, actor())
+            log_activity(conn, "stock", None, f"Stock list: added {row['part_number']}"
+                         + (f" ({row['label_size']}, {row['inlay']})" if row["status"] == STOCK.REGISTERED
+                            else " (waiting for size and inlay)"))
+            conn.commit()
+    except STOCK.StockError as e:
+        return err(str(e), 409 if "already" in str(e) else 400)
+    return jsonify({"part": row}), 201
+
+
+@app.route("/api/stock/<int:pid>", methods=["PATCH"])
+def api_stock_edit(pid):
+    data = request.get_json(silent=True) or {}
+    try:
+        with DB.connect() as conn:
+            row = STOCK.update(conn, pid, data, actor())
+            if not row:
+                return err("That stock part is no longer on the list.", 404)
+            log_activity(conn, "stock", None, f"Stock list: changed {row['part_number']}"
+                         f" ({row['label_size'] or 'no size'}, {row['inlay'] or 'no inlay'})")
+            conn.commit()
+    except STOCK.StockError as e:
+        return err(str(e), 409 if "already" in str(e) else 400)
+    return jsonify({"part": row})
+
+
+@app.route("/api/stock/<int:pid>", methods=["DELETE"])
+def api_stock_remove(pid):
+    with DB.connect() as conn:
+        row = STOCK.remove(conn, pid)
+        if not row:
+            return err("That stock part is no longer on the list.", 404)
+        log_activity(conn, "stock", None, f"Stock list: removed {row['part_number']}"
+                     f" ({row['label_size'] or 'no size'}, {row['inlay'] or 'no inlay'})")
+        conn.commit()
+    return jsonify({"removed": row})
+
+
+@app.route("/api/stock/import", methods=["POST"])
+def api_stock_import():
+    f = request.files.get("file")
+    if not f or not f.filename:
+        return err("Choose the stock spreadsheet (.xlsx or .csv).")
+    try:
+        rows = STOCK.read_rows(f.filename, f.read())
+        with DB.connect() as conn:
+            res = STOCK.import_rows(conn, rows, actor(), os.path.basename(f.filename))
+            if res["added"] or res["filled"]:
+                log_activity(conn, "stock", None, f"Stock list: imported {os.path.basename(f.filename)}, "
+                             f"{len(res['added'])} added, {len(res['filled'])} filled in")
+            conn.commit()
+    except STOCK.StockError as e:
+        return err(str(e))
+    except Exception as e:                       # a damaged or password-protected workbook
+        return err(f"Couldn't read that file: {e}")
+    return jsonify(res)
 
 
 # ── Priority list ─────────────────────────────────────────────────────────────
