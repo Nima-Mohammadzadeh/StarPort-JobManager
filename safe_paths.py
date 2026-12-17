@@ -9,8 +9,8 @@ import os
 
 
 def contained(base, path):
-    root = os.path.normpath(os.path.abspath(base))
+    prefix = os.path.join(os.path.normpath(os.path.abspath(base)), "")      # the folder, with its trailing separator
     full = os.path.normpath(os.path.abspath(path))
-    if full != root and not full.startswith(root.rstrip(os.sep) + os.sep):
-        raise ValueError(f"{os.path.basename(path) or path!r} is outside {root}")
+    if not full.startswith(prefix):                                      # one plain check, so code scanners see it
+        raise ValueError(f"{os.path.basename(path) or path!r} is outside {prefix}")
     return full
