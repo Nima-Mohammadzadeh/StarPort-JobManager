@@ -28,3 +28,13 @@ def test_serial_registry_refuses_a_upc_that_leaves_its_folder(jm):
     with pytest.raises(ValueError):
         jm.R._registry_path("../../evil")
     assert jm.R._registry_path("012345678905").endswith("012345678905.txt")
+
+
+def test_tools_page_still_downloads_a_jobs_database_and_checklist(jm):
+    res = jm.job(1, qty=100)
+    c = jm.app.app.test_client()
+    r = c.post("/api/tools/database", json={"mode": "job", "job_id": res["job"]["id"]})
+    assert r.status_code == 200, r.get_data(as_text=True)
+    assert r.data[:2] in (b"PK", b"Se")                   # an .xlsx (zip) or the .csv fallback
+    r = c.get(f"/tools/checklist?job_id={res['job']['id']}")
+    assert r.status_code == 200 and b"<html" in r.data.lower()

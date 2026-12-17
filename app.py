@@ -3581,8 +3581,8 @@ def tool_database():
         info = generate_db_files(tmp, upc, start, total, qty_db)
         files = info["files"]
         if len(files) == 1:
-            only = os.listdir(tmp)[0]                    # the one database file just written there
-            with open(os.path.join(tmp, only), "rb") as fh:
+            made = [os.path.join(d, f) for d, _, fs in os.walk(tmp) for f in fs]   # the one database file just written
+            with open(made[0], "rb") as fh:
                 buf = io.BytesIO(fh.read())
             name = f"{label} - {os.path.basename(files[0])}"
         else:
