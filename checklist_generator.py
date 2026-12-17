@@ -1,6 +1,7 @@
 """
 Encoding Checklist Generator — single-page printable checklist saved in the job folder.
 """
+from safe_paths import contained
 import os, math, json
 from html import escape as _esc
 from datetime import datetime
