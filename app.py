@@ -1229,7 +1229,8 @@ def proofs_forward(sub):
             request.method, "/" + quote(sub, safe="/-_.~%"), request.query_string.decode("latin-1"),
             request.headers, request.get_data(cache=False), request.host_url.rstrip("/"))
     except Exception as e:                                   # noqa: BLE001
-        return err(f"The Proofs tab did not answer: {e}", 502)
+        print(f"[PROOFS] {request.method} /proofs/{sub} failed: {e!r}")
+        return err("The Proofs tab did not answer. See the Job Manager window on the host.", 502)
     resp = Response(body, status=status)
     for k, v in headers:
         if k.lower() == "content-type":
