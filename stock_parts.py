@@ -59,6 +59,9 @@ def _short_key(key):
     return key[len(PREFIX):] if key.startswith(PREFIX) and len(key) > len(PREFIX) + 2 else key
 
 
+_NUMBER = re.compile(r"\d+(?:\.\d+)?|\.\d+")
+
+
 def _num(s):
     try:
         v = float(s)
@@ -71,8 +74,11 @@ def clean_size(value):
     """Label size written the way the rest of the app writes it: '2.126 X 1.339' -> '2.126 x 1.339',
     '4.00 X 6.00' -> '4 x 6', '3.81 X 0.50' -> '3.81 x 0.5'. Anything else is only trimmed."""
     v = re.sub(r"\s+", " ", str(value or "")).strip()
-    m = re.fullmatch(r'(\d*\.?\d+)\s*"?\s*[xX×]\s*(\d*\.?\d+)\s*"?', v)
-    return f"{_num(m.group(1))} x {_num(m.group(2))}" if m else v
+    parts = v.replace('"', "").replace("×", "x").replace("X", "x").split("x")
+    nums = [p.strip() for p in parts]
+    if len(nums) == 2 and all(_NUMBER.fullmatch(n) for n in nums):
+        return f"{_num(nums[0])} x {_num(nums[1])}"
+    return v
 
 
 def clean_text(value, field):

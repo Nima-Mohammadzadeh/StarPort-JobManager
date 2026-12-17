@@ -2192,8 +2192,9 @@ def api_stock_import():
             conn.commit()
     except STOCK.StockError as e:
         return err(str(e))
-    except Exception as e:                       # a damaged or password-protected workbook
-        return err(f"Couldn't read that file: {e}")
+    except Exception:                            # a damaged or password-protected workbook
+        app.logger.exception("Stock list import failed")
+        return err("Couldn't read that file. Check it opens in Excel and isn't password-protected.")
     return jsonify(res)
 
 

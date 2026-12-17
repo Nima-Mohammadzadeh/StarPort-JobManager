@@ -116,3 +116,9 @@ def test_an_older_database_gets_the_stock_list_once(jm):
         c.execute("PRAGMA user_version=1")
     jm.load()
     assert _client(jm).get("/api/stock").get_json()["counts"]["registered"] == 23
+
+
+def test_a_damaged_workbook_gets_a_plain_message_not_the_error_text(jm):
+    r = _client(jm).post("/api/stock/import", data={"file": (io.BytesIO(b"not a workbook"), "x.xlsx")},
+                         content_type="multipart/form-data")
+    assert r.status_code == 400 and r.get_json()["error"].startswith("Couldn't read that file. Check it opens in Excel")
