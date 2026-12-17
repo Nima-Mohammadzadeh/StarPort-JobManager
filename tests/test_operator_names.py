@@ -64,3 +64,35 @@ def test_page_has_operator_settings_and_pick_lists(jm):
     html = client(jm).get("/").get_data(as_text=True)
     assert 'data-sec="operators"' in html and "Operator names" in html
     assert "function syncNameFields" in html and "Pick your name..." in html
+
+
+def test_old_saved_list_is_set_aside_once_and_replaced_by_the_six(jm):
+    conn = jm.app.get_db()
+    conn.execute("DELETE FROM app_settings WHERE key='operators_seeded'")
+    conn.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('encoders', 'Sam\nold name')")
+    conn.commit()
+    jm.app.seed_operator_list(conn)
+    rows = dict(conn.execute("SELECT key, value FROM app_settings").fetchall())
+    assert rows["encoders"] == "Brett\nNima\nLan\nCash\nRam\nSowmya"
+    assert rows["encoders_before_list"] == "Sam\nold name"
+    # runs once: a list edited afterwards is kept
+    conn.execute("UPDATE app_settings SET value='Brett\nNima' WHERE key='encoders'"); conn.commit()
+    jm.app.seed_operator_list(conn)
+    assert conn.execute("SELECT value FROM app_settings WHERE key='encoders'").fetchone()[0] == "Brett\nNima"
+    conn.close()
+
+
+def test_refusal_carries_the_current_list_so_open_pages_recover(jm):
+    use_list(jm)
+    res = jm.job(2)
+    jid = res["job"]["id"] if "job" in res else res["id"]
+    d = client(jm).patch(f"/api/jobs/{jid}", json={"status": "On Hold", "operator": "Sam"}).get_json()
+    assert d["problem"] == "name_not_on_list"
+    assert d["names"] == ["Brett", "Nima", "Lan", "Cash", "Ram", "Sowmya"]
+
+
+def test_pages_have_the_recovery_code(jm):
+    c = client(jm)
+    assert "function namesOutOfDate" in c.get("/").get_data(as_text=True)
+    floor = c.get("/floor").get_data(as_text=True)
+    assert "function namesOutOfDate" in floor and "function checkOperator" in floor

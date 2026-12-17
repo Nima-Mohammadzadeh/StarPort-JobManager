@@ -126,8 +126,10 @@ def _check_operator_names():
         if k in data and isinstance(data[k], (str, type(None))):
             name, ok = canon_operator(data[k])
             if not ok:
+                # names: the current list, so an open page with an old list can fix itself and ask again
                 return err(f"\u201c{name}\u201d is not on the operator list. Pick your name from the list "
-                           "(names are set in Settings > Operators).", 400, field=k)
+                           "(names are set in Settings > Operators).", 400, field=k,
+                           problem="name_not_on_list", names=operator_names())
     return None
 
 
@@ -168,7 +170,23 @@ def init_db(create=False):
     with DB.connect() as conn:
         MIG.run(conn, DB_PATH, after={1: repair_data})
         v = MIG.version(conn)
+        seed_operator_list(conn)
     print(f"  [DB]   ready (version {v}) → {DB_PATH}")
+
+
+def seed_operator_list(conn):
+    """Once per database: start the operator list as Brett's six names.
+    A list saved before (old encoder names) is set aside in encoders_before_list, not lost,
+    so leftover old names can't keep anyone from starting a roll."""
+    if conn.execute("SELECT 1 FROM app_settings WHERE key='operators_seeded'").fetchone():
+        return
+    old = conn.execute("SELECT value FROM app_settings WHERE key='encoders'").fetchone()
+    if old and old[0].strip() and old[0].strip() != DEFAULT_OPERATORS:
+        conn.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('encoders_before_list', ?)", (old[0],))
+        print("  [NAMES] old encoder names set aside; operator list is now: " + ", ".join(DEFAULT_OPERATORS.split("\n")))
+    conn.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('encoders', ?)", (DEFAULT_OPERATORS,))
+    conn.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('operators_seeded', '1')")
+    conn.commit()
 
 
 def repair_data(conn):

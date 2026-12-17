@@ -50,7 +50,7 @@ class JM:
         # Most tests sign with made-up names; start them with no operator list (free typing).
         # tests/test_operator_names.py covers the list.
         conn = self.app.get_db()
-        conn.execute("INSERT OR IGNORE INTO app_settings (key, value) VALUES ('encoders', '')")
+        conn.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('encoders', '')")
         conn.commit(); conn.close()
         return self
 

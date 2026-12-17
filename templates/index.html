@@ -1556,8 +1556,23 @@ async function api(url, opts = {}) {
   const r = await fetch(url, o);
   let d = {};
   try { d = await r.json(); } catch (_) {}
-  if (!r.ok) { const e = new Error(d.error || `Request failed (${r.status})`); e.data = d; e.status = r.status; throw e; }
+  if (!r.ok) {
+    if (d.problem === 'name_not_on_list') namesOutOfDate(d.names || []);
+    const e = new Error(d.error || `Request failed (${r.status})`); e.data = d; e.status = r.status; throw e;
+  }
   return d;
+}
+/* Fail-safe: this page had an old name list (or this PC's saved name was taken off it).
+   Take the server's current list, forget names that are not on it, and let the person pick again. */
+function namesOutOfDate(names) {
+  if (META && META.settings) META.settings.encoders = names.join('\n');
+  ENCODERS = names; ENCODERS_LOADED = true;
+  const ok = v => !names.length || names.some(n => nameKey(n) === nameKey(v));
+  if (!ok(localStorage.getItem('jm_operator'))) localStorage.removeItem('jm_operator');
+  if (!ok(PANEL_NAME)) PANEL_NAME = '';
+  Object.values(ROW_PICK || {}).forEach(p => { if (p && p.name && !ok(p.name)) p.name = ''; });
+  syncNameFields();
+  try { if (WORK) renderWorkKeep(); } catch (_) {}
 }
 function toast(msg, bad = false) {
   const t = document.createElement('div'); t.className = 'toast' + (bad ? ' bad' : ''); t.textContent = msg;
@@ -2940,11 +2955,11 @@ let PRINTERS = {printers: [], busy: []};
 function setRollFilter(k) { ROLL_FILTER = k; renderWorkKeep(); }
 const FFILTERS = [['all', 'All', () => true], ['running', 'Active', j => j.status === 'In Progress'], ['queued', 'Queued', j => j.status === 'Pending'],
   ['hold', 'On hold', j => j.status === 'On Hold']];
-/* Encoder names come from Settings (GET /api/floor/config), loaded once. Empty list: no Name pickers, actions ask by popup. */
+/* Operator names come from Settings (GET /api/floor/config), re-read every time the floor loads so a changed list
+   never leaves this page with old names. Empty list: no Name pickers, actions ask by popup. */
 let ENCODERS = [], ENCODERS_LOADED = false;
 async function loadEncoders() {
-  if (ENCODERS_LOADED) return;
-  try { ENCODERS = (await api('/api/floor/config')).encoders || []; ENCODERS_LOADED = true; } catch (_) { /* try again next load */ }
+  try { ENCODERS = (await api('/api/floor/config')).encoders || []; ENCODERS_LOADED = true; } catch (_) { /* keep the last list; try again next load */ }
 }
 async function loadFloor(keepWork) {
   const d = await api('/api/floor'); FLOOR = d.jobs;
