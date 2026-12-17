@@ -45,6 +45,7 @@ import serial_store as SS
 import sheet_serials as SHEETS_SEQ
 import backup
 import proofs as PROOFS
+from safe_paths import contained
 import rollprint as ROLLPRINT
 from generators import decode_epc
 from checklist_generator import generate_checklist_html
@@ -2258,12 +2259,17 @@ def _tokens(t):
 
 def _sizes(text):
     """All 'W x H' sizes in a string, as sorted float pairs."""
-    out = []
-    for a, b in re.findall(r"(\d*\.?\d+)\s*[xX×]\s*(\d*\.?\d+)", text or ""):
-        try:
-            out.append(tuple(sorted((float(a), float(b)))))
-        except ValueError:
-            pass
+    out, nums, i = [], list(re.finditer(r"[\d.]+", text or "")), 0    # numbers first: no backtracking regex
+    while i + 1 < len(nums):
+        a, b = nums[i], nums[i + 1]
+        if text[a.end():b.start()].strip() in ("x", "X", "×"):
+            try:
+                out.append(tuple(sorted((float(a.group()), float(b.group())))))
+                i += 2
+                continue
+            except ValueError:
+                pass
+        i += 1
     return out
 
 
@@ -2413,7 +2419,7 @@ def _tpl_rel_dir(root, file_path):
 
 def _tpl_stat_update(conn, path):
     try:
-        st = os.stat(path)
+        st = os.stat(contained(_tpl_root(), path))
     except OSError:
         return
     conn.execute("UPDATE btw_templates SET file_size=?, file_mtime=? WHERE file_path=?",
@@ -2618,6 +2624,10 @@ def _tpl_save_upload(f, dest):
         return "That file is empty"
     if len(data) > TPL_MAX_BYTES:
         return "That file is larger than 200 MB"
+    try:
+        dest = contained(_tpl_root(), dest)
+    except ValueError:
+        return "That folder is outside Master Templates"
     tmp = dest + ".uploading"
     try:
         with open(tmp, "wb") as fh:
@@ -2638,8 +2648,12 @@ def api_template_rename(tid):
     stem, bad = _clean_name((request.get_json(silent=True) or {}).get("name"))
     if bad:
         return err(bad)
-    old = row["file_path"]
-    new = os.path.join(os.path.dirname(old), stem + ".btw")
+    root = _tpl_root()
+    try:
+        old = contained(root, row["file_path"])
+        new = contained(root, os.path.join(os.path.dirname(old), stem + ".btw"))
+    except ValueError:
+        return err("That template is outside Master Templates")
     if _same(new) == _same(old):
         return jsonify({"success": True})
     if os.path.exists(new):
@@ -2648,11 +2662,11 @@ def api_template_rename(tid):
         return err("The file isn't on disk any more. Rescan Master Templates.")
     try:
         os.rename(old, new)
-        root = _tpl_root()
         old_stem = os.path.splitext(os.path.basename(old))[0]
+        prev = os.path.join(root, "_Previous versions")
         for v in _tpl_versions(root, old_stem):           # keep the version history with the template
-            src = os.path.join(root, "_Previous versions", v["file"])
-            os.rename(src, os.path.join(root, "_Previous versions", stem + v["file"][len(old_stem):]))
+            src = contained(prev, os.path.join(prev, v["file"]))
+            os.rename(src, contained(prev, os.path.join(prev, stem + v["file"][len(old_stem):])))
     except OSError as e:
         return err(str(e))
     with DB.connect() as conn:
@@ -2703,11 +2717,15 @@ def api_template_duplicate(tid):
                             os.path.splitext(os.path.basename(row["file_path"]))[0] + " copy")
     if bad:
         return err(bad)
-    new = os.path.join(os.path.dirname(row["file_path"]), stem + ".btw")
+    try:
+        src = contained(_tpl_root(), row["file_path"])
+        new = contained(_tpl_root(), os.path.join(os.path.dirname(src), stem + ".btw"))
+    except ValueError:
+        return err("That template is outside Master Templates")
     if os.path.exists(new):
         return err(f'A template called "{stem}" is already in that folder')
     try:
-        shutil.copy2(row["file_path"], new)
+        shutil.copy2(src, new)
     except OSError as e:
         return err(str(e))
     with DB.connect() as conn:
@@ -2817,8 +2835,11 @@ def api_template_upload():
     stem, bad = _clean_name(os.path.basename(f.filename))
     if bad:
         return err(bad)
-    dest_dir = os.path.join(root, *parts)
-    dest = os.path.join(dest_dir, stem + ".btw")
+    try:
+        dest_dir = contained(root, os.path.join(root, *parts))
+        dest = contained(root, os.path.join(dest_dir, stem + ".btw"))
+    except ValueError:
+        return err("That folder is outside Master Templates")
     if os.path.exists(dest):
         return err(f'"{stem}.btw" is already in that folder. Use Replace file on it instead.')
     try:
@@ -3494,7 +3515,8 @@ def tool_checklist():
         r = generate_checklist_html(tmp, j)
         if not r.get("success"):
             return Response(f"Checklist error: {escape(str(r.get('error')))}", status=500)
-        html = open(r["path"], encoding="utf-8").read()
+        with open(contained(tmp, r["path"]), encoding="utf-8") as fh:
+            html = fh.read()
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     if request.args.get("print") == "1":
@@ -3548,7 +3570,8 @@ def tool_database():
         info = generate_db_files(tmp, upc, start, total, qty_db)
         files = info["files"]
         if len(files) == 1:
-            buf = io.BytesIO(open(files[0], "rb").read())
+            with open(contained(tmp, files[0]), "rb") as fh:
+                buf = io.BytesIO(fh.read())
             name = f"{label} - {os.path.basename(files[0])}"
         else:
             buf = io.BytesIO()
