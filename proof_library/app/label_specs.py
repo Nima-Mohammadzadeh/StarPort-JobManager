@@ -131,7 +131,7 @@ TEMPLATE = Path(__file__).resolve().parent.parent / 'templates' / 'Proof_Templat
 TEMPLATE_FIELDS = ('Customer', 'Part Description', 'UPC or Item Number', 'Label Size', 'PO', 'Inlay', 'Barcode Type',
                    'Encoding Scheme', 'Human Readable', 'Starting Serial', 'Item Type', 'Approved By', 'Approval Date',
                    # V2.24: everything else the proof needs, so nothing is left to type in Acrobat
-                   'Font Type and Size', 'Print', 'Printer Speed', 'Printer Darkness', 'Rewind Orientation',
+                   'Font Type and Size', 'Print', 'Print Color', 'Printer Speed', 'Printer Darkness', 'Rewind Orientation',
                    'Replaces Proof ID', 'Production Notes')
 MULTILINE = ('Production Notes',)
 ITEM_TYPES = ('UPC', 'Non-UPC')
