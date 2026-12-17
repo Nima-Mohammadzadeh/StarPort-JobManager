@@ -354,9 +354,11 @@ details.more p.d{margin:6px 0 0}
 .fi.day{border:0;padding:8px 12px 2px;font-size:11.5px;color:var(--muted);font-weight:600;cursor:default;background:none}
 .af{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:8px 14px;cursor:pointer;font-size:13px;line-height:1.4;color:var(--ink)}
 .af:hover{background:var(--sunk)}
-.af .l1{display:flex;gap:8px;align-items:baseline}
-.af .l1 b{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:auto}
-.af .l1 time{flex:none;font-size:11.5px;color:var(--muted)}
+.af{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:start}
+.af .l1{display:block;min-width:0}
+.af .l1 b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.af .when{text-align:right;font-size:11.5px;color:var(--muted);line-height:1.5;white-space:nowrap}
+.af .when .op{display:block;max-width:90px;overflow:hidden;text-overflow:ellipsis;color:var(--ink);opacity:.75}
 .af .l2{display:block;color:var(--muted);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .af.k-note .l2,.af.k-note_important .l2{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .af .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px;vertical-align:1px;flex:none}
@@ -3470,10 +3472,10 @@ function feedRow(b) {
   const g = b.groups[0], top = g.items[0], job = feedJob(top);
   const all = b.groups.flatMap(x => x.items);
   const full = all.map(i => (i.actor ? i.actor + ': ' : '') + i.message).join('\n');
-  let what = job ? feedLine(g) : esc(top.actor || '');
-  if (top.kind.startsWith('note') && top.actor) what = esc(top.actor) + ': ' + what;
+  const what = job ? feedLine(g) : '';
   return `<button class="af k-${esc(top.kind)}" title="${esc(full)}" ${top.job_id ? `onclick="openJob(${top.job_id})"` : 'style="cursor:default"'}>
-    <span class="l1"><b>${/^(note_important|deleted|print_failed|serial_conflict)$/.test(top.kind) ? '<span class="dot"></span>' : ''}${esc(job || feedWhat(top))}</b><time>${esc(feedAgo(top.ts))}</time></span>${what ? `<span class="l2">${what}</span>` : ''}</button>`;
+    <span class="l1"><b>${/^(note_important|deleted|print_failed|serial_conflict)$/.test(top.kind) ? '<span class="dot"></span>' : ''}${esc(job || feedWhat(top))}</b>${what ? `<span class="l2">${what}</span>` : ''}</span>
+    <span class="when"><time>${esc(feedAgo(top.ts))}</time>${top.actor ? `<span class="op">${esc(top.actor)}</span>` : ''}</span></button>`;
 }
 function feedDay(d) {
   const t = new Date(), y = new Date(Date.now() - 864e5), iso = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
