@@ -2949,6 +2949,55 @@ def api_thumb_put(tid):
 # ══════════════════════════════════════════════════════════════════════════════
 # Settings + backups
 # ══════════════════════════════════════════════════════════════════════════════
+# ── Roll Runner (the hidden break-room game in Settings): shared top-5 leaderboard ──
+# Kept as one JSON value in app_settings (key arcade_top5), so every PC sees the same board.
+ARCADE_KEY, ARCADE_TOP, ARCADE_NAME_MAX = "arcade_top5", 5, 16
+_arcade_lock = threading.Lock()
+
+
+def arcade_board():
+    try:
+        rows = json.loads(get_setting(ARCADE_KEY, "[]"))
+        return [r for r in rows if isinstance(r, dict) and "name" in r and "score" in r][:ARCADE_TOP]
+    except (TypeError, ValueError):
+        return []
+
+
+def arcade_qualifies(score, board):
+    return score > 0 and (len(board) < ARCADE_TOP or score > board[-1]["score"])
+
+
+@app.route("/api/arcade/scores")
+def api_arcade_scores():
+    return jsonify({"scores": arcade_board()})
+
+
+@app.route("/api/arcade/scores", methods=["POST"])
+def api_arcade_add():
+    data = request.get_json(silent=True) or {}
+    name = re.sub(r"\s+", " ", str(data.get("name") or "")).strip()[:ARCADE_NAME_MAX]
+    try:
+        score = int(data.get("score"))
+    except (TypeError, ValueError):
+        return jsonify({"success": False, "error": "No score."}), 400
+    if not name:
+        return jsonify({"success": False, "error": "Type a name."}), 400
+    if score < 1 or score > 400:          # 20 x 20 board: 397 is the most rolls that fit
+        return jsonify({"success": False, "error": "That score isn't possible."}), 400
+    with _arcade_lock:
+        board = arcade_board()
+        if not arcade_qualifies(score, board):
+            return jsonify({"success": False, "error": "Not a top 5 score.", "scores": board}), 409
+        entry = {"name": name, "score": score, "at": now_str()}
+        board.append(entry)
+        board.sort(key=lambda r: (-r["score"], r.get("at", "")))   # ties: the earlier score stays ahead
+        board = board[:ARCADE_TOP]
+        with DB.connect() as conn:
+            conn.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)", (ARCADE_KEY, json.dumps(board)))
+            conn.commit()
+    return jsonify({"success": True, "scores": board, "rank": board.index(entry) + 1})
+
+
 @app.route("/api/settings", methods=["POST"])
 def api_settings_save():
     data = request.get_json(silent=True) or {}
