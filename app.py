@@ -2639,10 +2639,10 @@ def _auto_preview(tid, path):
         os.makedirs(PREVIEW_CACHE_DIR, exist_ok=True)
         for f in have:
             os.remove(os.path.join(PREVIEW_CACHE_DIR, f))
-        dest = os.path.join(PREVIEW_CACHE_DIR, key + (TPV.EXT[found[1]] if found else ".none"))
+        dest = _in_dir(PREVIEW_CACHE_DIR, f"{int(tid)}-{int(st.st_mtime)}-{int(st.st_size)}" + (TPV.EXT[found[1]] if found else ".none"))
         with open(dest, "wb") as fh:
             fh.write(found[0] if found else b"")
-    except OSError:
+    except (OSError, ValueError):
         return None
     return dest if found else None
 
@@ -3149,16 +3149,29 @@ def api_thumb_get(tid):
 
 
 PIC_EXTS = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp")
+_PIC_EXT_NAME = {e: e for e in PIC_EXTS}       # maps a checked extension to our own constant string
 PIC_MAX = 5 * 1024 * 1024
+
+
+def _in_dir(folder, name):
+    """folder/name, refusing anything that would land outside folder."""
+    base = os.path.realpath(folder)
+    path = os.path.realpath(os.path.join(base, name))
+    if not path.startswith(base + os.sep):
+        raise ValueError("bad file name")
+    return path
 
 
 def _thumb_save(conn, tid, data, ext):
     """Store an uploaded preview picture for a template, replacing any earlier one."""
+    ext = _PIC_EXT_NAME.get((ext or "").lower())
+    if not ext:
+        raise ValueError("not a picture")
     old = _thumb_for(tid)
     if old:
         os.remove(old)
     os.makedirs(THUMBNAIL_DIR, exist_ok=True)
-    path = os.path.join(THUMBNAIL_DIR, f"{tid}{ext}")
+    path = _in_dir(THUMBNAIL_DIR, f"{int(tid)}{ext}")
     with open(path, "wb") as fh:
         fh.write(data)
     conn.execute("UPDATE btw_templates SET thumbnail_path=?, updated_at=? WHERE id=?", (path, now_str(), tid))
@@ -3258,8 +3271,8 @@ def api_thumb_delete(tid):
     if old:
         try:
             os.remove(old)
-        except OSError as e:
-            return err(str(e))
+        except OSError:
+            return err("The preview picture couldn't be removed. Try again.")
     with DB.connect() as conn:
         conn.execute("UPDATE btw_templates SET thumbnail_path=NULL, updated_at=? WHERE id=?", (now_str(), tid))
         conn.commit()
