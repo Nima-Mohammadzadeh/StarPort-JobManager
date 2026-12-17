@@ -448,7 +448,8 @@ DATA_SHEETS = {
                     "detail": "Excelta Corporation sequential 8-digit serial", "sequential": True,
                     "epc_note": "8-digit serial, barcode text and RFID EPC from it"},
 }
-SEQ_SHEET_KEYS = tuple(SEQ_FORMATS)       # data sheets that count up in one running series
+SEQ_SHEET_KEYS = SEQ_FORMATS.keys()       # data sheets that count up in one running series (a live view: custom
+                                          # sheets from custom_sheets.py join it when they are saved)
 
 
 def sheet_customer(name):

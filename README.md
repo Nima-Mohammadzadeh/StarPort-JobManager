@@ -55,6 +55,16 @@ a second, empty one. A database newer than the app is refused the same way.
   (24 characters). Written as values, not the old formulas. One running series (`excelta_seq`), recorded like CDO and
   Venture, never repeated, and a job that fails leaves a marked gap. The proof used serial 00015034, so the first job
   starts at 15,035. It stops at 99,999,999.
+- **Other customers' data sheets (Tools > Customer data sheets)**: set up a sheet without code. Columns are
+  *fixed text*, *serial* (counts up; digits to pad to, decimal or hex) or *combine* (columns to its left joined, e.g.
+  `{Prefix}{Serial}`, with `{Serial:first 4}` / `{Serial:last 4}` like Excel's LEFT/RIGHT). Pick which column is the EPC
+  and the first serial; a live preview shows the first rows. Saved sheets behave like the built-in ones (own running
+  series recorded in the same three places, never repeated, Add data, roll ranges). One active sheet per customer; a
+  sheet jobs have used can't be deleted, only retired (hidden from New job). Stored in the `custom_sheets` table.
+- **Roll tracker from a data file** (job > More > Build roll tracker from data file): reads the file(s) in the job's
+  Data folder (xlsx or csv, upload from the dialog), cuts the rows into rolls of *labels per roll*, and takes each
+  roll's first/last EPC (and serial, if the file has a numeric serial column) from the rows. Preview first; it warns
+  when the row count differs from the job, or EPCs repeat or are blank. Refused once any roll has been started.
 - **Picking a sheet**: the Customer data sheet box always shows on Special jobs. Typing a customer that has a sheet
   (GO2, CDO, any capitalization) switches to Special and selects it; a sheet only works for its own customer.
 - **One job per ticket**: a ticket that already has a job can't be used again (cancel
