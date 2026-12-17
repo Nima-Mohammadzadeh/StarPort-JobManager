@@ -196,6 +196,8 @@ table.jobs{width:100%;border-collapse:collapse}
 .fieldmsg{font-size:12.5px;min-height:18px}
 .fieldmsg.ok{color:var(--green)} .fieldmsg.bad{color:var(--red)}
 .ribbon-call{font-size:13px;min-height:18px;margin-top:-4px;grid-column:1/-1}
+.ribbon-box{border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.rb-ok{color:var(--green);font-weight:600} .ribbon-call a{color:var(--accent);cursor:pointer;text-decoration:underline}
 .rb-miss{color:var(--muted)} .rb-warn{color:var(--red);font-weight:600;margin-left:4px}
 .rb-color{display:inline-block;padding:1px 8px;border-radius:999px;border:1px solid var(--line-strong);font-size:12px;font-weight:600;margin-left:4px}
 .fieldmsg a{color:var(--accent);cursor:pointer;text-decoration:underline}
@@ -1409,19 +1411,26 @@ html[data-theme=dark]{--on-fill:#06161A; --amber-ink:#EBC98A; --red-ink:#F5B1AB;
       </div>
       <div class="fieldmsg" id="n-ticket-msg" style="margin-top:-6px"></div>
       <label class="f">Customer<input class="i" id="n-customer" list="dl-customers" autocomplete="off"></label>
+      <div class="ribbon-box">
+        <div class="f">Ribbon
+          <div class="seg jt" id="n-rkind" role="radiogroup" aria-label="Ribbon">
+            <button type="button" role="radio" data-r="std" class="on" aria-checked="true" onclick="setRibbonKind('n', false)">Standard ribbon</button>
+            <button type="button" role="radio" data-r="col" aria-checked="false" onclick="setRibbonKind('n', true)">Colored ribbon</button>
+          </div>
+          <input type="checkbox" id="n-colored" hidden>
+        </div>
+        <div class="grid2">
+          <label class="f">Material<select class="i" id="n-material" data-material></select></label>
+          <label class="f" id="n-rcolor-wrap" hidden>Colored ribbon<select class="i" id="n-rcolor" data-colored></select></label>
+        </div>
+        <div class="ribbon-call" id="n-ribbon" aria-live="polite"></div>
+        <div class="ribbon-call" id="n-ribbon-proof" aria-live="polite"></div>
+      </div>
       <label class="f">Item / description<input class="i" id="n-title" autocomplete="off"></label>
       <div class="grid2">
         <label class="f">Label size<input class="i" id="n-size" list="dl-sizes" autocomplete="off"></label>
         <label class="f">Inlay type<input class="i" id="n-inlay" list="dl-inlays" autocomplete="off"></label>
       </div>
-      <div class="grid2">
-        <label class="f">Material<select class="i" id="n-material" data-material></select></label>
-        <div class="f">Ribbon
-          <label class="ck" style="display:flex;gap:8px;font-weight:400"><input type="checkbox" id="n-colored" onchange="colorToggle('n')"> Colored ribbon</label>
-          <select class="i" id="n-rcolor" data-colored hidden></select>
-        </div>
-      </div>
-      <div class="ribbon-call" id="n-ribbon" aria-live="polite"></div>
       <div class="grid2">
         <label class="f">Part #<input class="i" id="n-part" autocomplete="off"></label>
         <label class="f">PO #<input class="i" id="n-po" autocomplete="off"></label>
@@ -2287,11 +2296,39 @@ function ribbonHtml(r) {
 }
 function colorToggle(p) {
   const on = $('#' + p + '-colored').checked, inp = $('#' + p + '-rcolor');
-  inp.hidden = !on; if (on) inp.focus(); else inp.value = '';
+  if (p !== 'n') inp.hidden = !on;
+  if (on) inp.focus(); else inp.value = '';
   ribbonPreview(p);
+}
+// New Job: Standard / Colored ribbon choice (the hidden n-colored box keeps the shared code working)
+function setRibbonKind(p, colored, quiet) {
+  $('#' + p + '-colored').checked = colored;
+  document.querySelectorAll('#' + p + '-rkind button').forEach(b => { const on = (b.dataset.r === 'col') === colored; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+  $('#' + p + '-rcolor-wrap').hidden = !colored;
+  if (!colored) $('#' + p + '-rcolor').value = ''; else if (!quiet) $('#' + p + '-rcolor').focus();
+  ribbonPreview(p);
+}
+// What the job's approved proof says (from /api/upc), and whether the ribbon picked matches it.
+let N_PROOF = null;
+function proofRibbonCheck() {
+  const out = $('#n-ribbon-proof'), pr = N_PROOF;
+  if (!out) return;
+  if (!pr) { out.innerHTML = ''; return; }
+  const picked = N('colored').checked ? N('rcolor').value : '';
+  const wantCol = !!pr.ribbon_color, src = `Proof ${esc(pr.id)}`;
+  if (!wantCol) out.innerHTML = picked ? `<span class="rb-warn">${src} prints with the standard ribbon, not a colored one.</span>` : `<span class="rb-ok">✓ ${src}: standard ribbon.</span>`;
+  else if (!pr.ribbon) out.innerHTML = `<span class="rb-warn">${src} calls for ${esc(pr.ribbon_color)}, which isn't a stocked colored ribbon.</span>`;
+  else if (picked === pr.ribbon) out.innerHTML = `<span class="rb-ok">✓ Matches ${src}: ${esc(pr.ribbon_color)}.</span>`;
+  else out.innerHTML = `<span class="rb-warn">${src} calls for the ${esc(pr.ribbon_color)} colored ribbon.</span> <a onclick="useProofRibbon()">Use ${esc(pr.ribbon_color)}</a>`;
+}
+function useProofRibbon() {
+  if (!N_PROOF) return;
+  if (N_PROOF.ribbon) { setRibbonKind('n', true, true); N('rcolor').value = N_PROOF.ribbon; } else setRibbonKind('n', false);
+  ribbonPreview('n');
 }
 function ribbonPreview(p) {
   const size = p === 'n' ? N('size').value : $('#e-label_size').value;
+  if (p === 'n') proofRibbonCheck();
   const r = ribbonFor($('#' + p + '-material').value, size, $('#' + p + '-colored').checked ? $('#' + p + '-rcolor').value : '');
   $('#' + p + '-ribbon').innerHTML = r ? 'Ribbon for this job: ' + ribbonHtml(r) : '<span class="rb-miss">Pick the material to see which ribbon this job needs.</span>';
 }
@@ -2301,14 +2338,14 @@ function setRibbonFields(p, material, color) {
   sel.querySelectorAll('option[data-old]').forEach(o => o.remove());
   if (color && ![...sel.options].some(o => o.value === color))           // a name saved before the pick list existed
     sel.insertAdjacentHTML('beforeend', `<option data-old value="${esc(color)}">${esc(color)}</option>`);
-  sel.value = color || ''; sel.hidden = !color; ribbonPreview(p);
+  sel.value = color || ''; if (p !== 'n') sel.hidden = !color; ribbonPreview(p);
 }
 ['n-size', 'n-material', 'n-rcolor'].forEach(id => ['input', 'change'].forEach(ev => $('#' + id).addEventListener(ev, () => ribbonPreview('n'))));
 ['e-label_size', 'e-material', 'e-rcolor'].forEach(id => ['input', 'change'].forEach(ev => $('#' + id).addEventListener(ev, () => ribbonPreview('e'))));
 
 function openNewJob() {
   ['ticket', 'due', 'customer', 'title', 'size', 'inlay', 'part', 'po', 'notes', 'upc', 'qty', 'lpr', 'qtydb', 'tq', 'start'].forEach(k => N(k).value = '');
-  setRibbonFields('n', '', '');
+  N_PROOF = null; setRibbonFields('n', '', ''); setRibbonKind('n', false, true);
   fillSheetOptions(); N('sheet').value = ''; N_SHEET_AUTO = ''; N_AUTO_SPECIAL = false;
   N('ov').value = META.settings.default_overage_pct && +META.settings.default_overage_pct ? META.settings.default_overage_pct : '';
   N_TEMPLATE = null; N_UPC_INFO = null; N_TMANUAL = false; N_MATCH = null; N_LAST_UPC = ''; N_START_UPC = ''; setSerialMode(''); $('#n-msg').textContent = ''; $('#n-upc-msg').textContent = ''; N('upc').classList.remove('bad');
@@ -2353,7 +2390,7 @@ function updateSummary() {
 N('upc').addEventListener('input', debounce(checkNewUpc, 250));
 async function checkNewUpc() {
   const u = N('upc').value.trim(), msg = $('#n-upc-msg'); N_UPC_INFO = null; N('upc').classList.remove('bad');
-  if (u !== N_START_UPC) { N_START_UPC = u; setSerialMode(''); }   // a serial choice belongs to one UPC: ask again
+  if (u !== N_START_UPC) { N_START_UPC = u; setSerialMode(''); N_PROOF = null; proofRibbonCheck(); }   // a serial choice belongs to one UPC: ask again
   if (!u) { msg.textContent = ''; msg.className = 'fieldmsg'; updateSummary(); return; }
   const p = upcProblem(u);
   if (p) {
@@ -2364,7 +2401,10 @@ async function checkNewUpc() {
     updateSummary(); return;
   }
   try {
-    const d = await api('/api/upc/' + u); N_UPC_INFO = d;
+    const d = await api('/api/upc/' + u + '?customer=' + encodeURIComponent(N('customer').value.trim())); N_UPC_INFO = d;
+    const hadProof = N_PROOF; N_PROOF = d.proof || null;
+    if (N_PROOF && (!hadProof || hadProof.id !== N_PROOF.id)) useProofRibbon();   // the proof sets the ribbon; the operator can still change it
+    proofRibbonCheck();
     msg.className = 'fieldmsg ok';
     const la = d.last_alloc;
     msg.innerHTML = d.is_new ? `New UPC. Serials start at ${fmt(d.next_start)}. <a onclick="toggleStart()">Ran before this app? Set the start</a>`

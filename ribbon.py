@@ -70,6 +70,36 @@ def colored_ribbon(name):
     return next((c for c in COLORED if c["name"].lower() == key), None) if key else None
 
 
+STANDARD_WORDS = {"", "none", "no", "n/a", "na", "black", "standard", "std", "-"}
+
+
+def proof_ribbon(print_color):
+    """What a proof's Print Color asks for: None for the standard (black) ribbon, the stocked colored ribbon
+    when the color or ribbon name matches one, else {"name": None, "color": <as written>} (not one we stock)."""
+    v = re.sub(r"\s+", " ", str(print_color or "")).strip()
+    if v.lower() in STANDARD_WORDS:
+        return None
+    hit = colored_ribbon(v) or next((c for c in COLORED if c["color"].lower() == v.lower()), None)
+    if not hit:
+        hit = next((c for c in COLORED if re.search(rf"\b{c['color']}\b", v, re.I)), None)
+    return hit or {"name": None, "color": v}
+
+
+def proof_mismatch(print_color, ribbon_color):
+    """A plain sentence when the job's ribbon doesn't match what the proof calls for, else None."""
+    want = proof_ribbon(print_color)
+    have = colored_ribbon(ribbon_color) if ribbon_color else None
+    if want is None:
+        return f"The proof prints with the standard ribbon, but this job is set to the colored ribbon {ribbon_color}." if ribbon_color else None
+    if want["name"] is None:
+        return f"The proof calls for {want['color']}, which isn't one of the stocked colored ribbons. Check the ribbon before printing."
+    if not ribbon_color:
+        return f"The proof calls for the {want['color']} colored ribbon ({want['name']}), but this job is set to the standard ribbon."
+    if not have or have["name"] != want["name"]:
+        return f"The proof calls for the {want['color']} colored ribbon ({want['name']}), but this job is set to {ribbon_color}."
+    return None
+
+
 def callout(material, label_size, color=None):
     """What to tell the operator, or None when the job has neither a material nor a colored ribbon.
     A colored ribbon replaces the material's ribbon and brings its own width.

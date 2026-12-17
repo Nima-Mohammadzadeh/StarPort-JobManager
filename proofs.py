@@ -24,7 +24,7 @@ from config import PROOF_REGISTRY, PROOF_AUTO_PRINT, PROOF_PRINT_COMMAND, SYSTEM
 SHEET = "Proof Registry"
 HEADER = {"id": "Proof ID", "customer": "Customer", "kind": "UPC / Non-UPC", "item": "UPC / Item Number",
           "size": "Label Size", "date": "Date Last Modified", "pdf": "PDF Path", "src": "Source Path",
-          "sha": "PDF SHA-256", "desc": "Item Description"}
+          "sha": "PDF SHA-256", "desc": "Item Description", "color": "Print Color"}   # Print Color: the colored ribbon the proof calls for
 
 _lock = threading.Lock()
 _cache = {"key": None, "by_upc": {}}
@@ -177,7 +177,7 @@ def print_pdf(path):
 
 def attach(upc, customer, job_dir, print_it=None, printer=None):
     """Everything above for one new job. Returns {"found", "proof_id", "file", "printed", "warnings"} and never raises."""
-    out = {"found": False, "proof_id": None, "file": None, "printed": False, "warnings": []}
+    out = {"found": False, "proof_id": None, "color": "", "file": None, "printed": False, "warnings": []}
     try:
         r = find(upc, customer)
         if r["note"]:
@@ -185,7 +185,7 @@ def attach(upc, customer, job_dir, print_it=None, printer=None):
         p = r["proof"]
         if not p:
             return out
-        out.update(found=True, proof_id=p["id"])
+        out.update(found=True, proof_id=p["id"], color=p.get("color", ""))
         dest, warn = copy_into(p, job_dir)
         if warn:
             out["warnings"].append(warn)

@@ -92,3 +92,45 @@ def test_edit_changes_material_and_color_and_the_width_follows_the_size(jm):
     assert cl.patch(f"/api/jobs/{jid}", json={"material": "Foil"}).status_code == 400
     meta = cl.get("/api/meta").get_json()
     assert [m["name"] for m in meta["materials"]] == ["Paper", "BOPP", "HDPE", "Clear Wet"] and meta["ribbon_narrow_max"] == 2.56 and len(meta["colored_ribbons"]) == 5
+
+
+# ── the proof says which ribbon ───────────────────────────────────────────────
+@pytest.mark.parametrize("print_color, name", [("Red", "RL GENIUS CSO DC200RD 80mmx300m"), ("gold", "H-GLD-80-Z"),
+                                               ("Blue ribbon", "RL GENIUS CSO RC3 110mmx300m"), ("H-GLD-80-Z", "H-GLD-80-Z")])
+def test_proof_print_color_names_a_stocked_ribbon(print_color, name):
+    assert R.proof_ribbon(print_color)["name"] == name
+
+
+@pytest.mark.parametrize("v", ["", "Black", "none", "Standard", None])
+def test_proof_without_a_color_means_the_standard_ribbon(v):
+    assert R.proof_ribbon(v) is None
+
+
+def test_proof_mismatch_sentences():
+    red = "RL GENIUS CSO DC200RD 80mmx300m"
+    assert R.proof_mismatch("Red", red) is None and R.proof_mismatch("", "") is None
+    assert "standard ribbon" in R.proof_mismatch("Red", "")
+    assert "set to H-GLD-80-Z" in R.proof_mismatch("Red", "H-GLD-80-Z")
+    assert "standard ribbon" in R.proof_mismatch("Black", red)
+    assert "isn't one of the stocked" in R.proof_mismatch("Purple", "")
+
+
+def _registry(jm, upc, color):
+    from openpyxl import Workbook
+    path = os.path.join(jm.root, "Proof_Registry.xlsx")
+    wb = Workbook(); ws = wb.active; ws.title = "Proof Registry"
+    ws.append(["Proof ID", "Customer", "UPC / Item Number", "Label Size", "Date Last Modified", "PDF Path", "Print Color"])
+    ws.append(["PF-000001", "Acme", upc, "2 x 1", "2026-12-01", os.path.join(jm.root, "nope.pdf"), color])
+    wb.save(path)
+    return path
+
+
+def test_upc_lookup_and_new_job_use_the_proof_print_color(jm, monkeypatch):
+    upc = jm.upc(5)
+    monkeypatch.setattr(jm.app.PROOFS, "PROOF_REGISTRY", _registry(jm, upc, "Red"))
+    d = jm.app.app.test_client().get(f"/api/upc/{upc}?customer=Acme").get_json()
+    assert d["proof"] == {"id": "PF-000001", "print_color": "Red", "ribbon": "RL GENIUS CSO DC200RD 80mmx300m", "ribbon_color": "Red"}
+    body, code = jm.app.create_job({**STD, "upc": upc})                          # standard ribbon picked: warned
+    assert code == 201 and any("calls for the Red colored ribbon" in w for w in body["warnings"]), body["warnings"]
+    body, code = jm.app.create_job({**STD, "job_ticket": "T101", "upc": upc, "ribbon_color": "RL GENIUS CSO DC200RD 80mmx300m"})
+    assert code == 201 and not any(w.startswith("Ribbon:") for w in body["warnings"])

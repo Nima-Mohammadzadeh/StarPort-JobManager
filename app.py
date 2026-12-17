@@ -588,6 +588,10 @@ def _copy_proof(build, s):
         s.proof = PROOFS.attach(s.upc, s.customer, s.job_dir, print_it=False)
         for w in s.proof["warnings"]:
             build.warn(w)
+        if s.proof["found"]:
+            clash = RIBBON.proof_mismatch(s.proof.get("color"), s.ribbon_color)
+            if clash:
+                build.warn(f"Ribbon: {clash}")
 
 
 def _print_proof(s, result):
@@ -2135,12 +2139,21 @@ def api_upc(upc):
     with DB.connect() as conn:
         prev = conn.execute("""SELECT customer, label_size, inlay_type, lpr, title, part_number
         FROM jobs WHERE upc=? ORDER BY id DESC LIMIT 1""", (upc,)).fetchone()
+    proof = None                     # what the approved proof says about the ribbon, for the New Job form
+    try:
+        p = PROOFS.find(upc, request.args.get("customer"))["proof"]
+        if p:
+            want = RIBBON.proof_ribbon(p.get("color"))
+            proof = {"id": p["id"], "print_color": p.get("color", ""),
+                     "ribbon": want["name"] if want else "", "ribbon_color": want["color"] if want else ""}
+    except Exception:
+        proof = None
     return jsonify({"valid": True, "next_start": h["next_start"], "is_new": not rows,
                     "default_start": SS.DEFAULT_START, "allocations": h["jobs"],
                     "registry_ok": h["registry_ok"],
                     "last_alloc": ({"job_number": last["job_number"], "end": last["end"],
                                     "date": (last["when"] or "")[:10], "note": last["note"]} if last else None),
-                    "last_job": dict(prev) if prev else None})
+                    "last_job": dict(prev) if prev else None, "proof": proof})
 
 
 # ── Priority list ─────────────────────────────────────────────────────────────
