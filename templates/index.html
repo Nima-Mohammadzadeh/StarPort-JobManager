@@ -2796,7 +2796,7 @@ function composerHtml(ctx, rolls, sel = '') {
   return `<div class="composer">
     <textarea id="${ctx}-note-body" placeholder="Add a note: lane issue, swapped inlay roll, customer request…" maxlength="2000"></textarea>
     <div class="row">
-      <select class="i" id="${ctx}-note-roll" aria-label="Note is about">
+      <select class="i" id="${ctx}-note-roll" aria-label="Note is about" data-for="${sel}">
         <option value="">Whole job</option>${(rolls || []).map(r => `<option value="${r.roll_number}" ${String(sel) === String(r.roll_number) ? 'selected' : ''}>Roll ${r.roll_number}</option>`).join('')}
       </select>
       <label class="ck"><input type="checkbox" id="${ctx}-note-imp"> Important</label>
@@ -2948,7 +2948,7 @@ const workBusy = () => { const a = document.activeElement, p = $('#pausebox');
 async function openWork(id, quiet) {
   let d;
   try { d = await api('/api/jobs/' + id); } catch (e) { if (!quiet) toast(e.message, true); return; }
-  const draft = $('#w-note-body') ? [$('#w-note-body').value, $('#w-note-roll').value, $('#w-note-imp').checked] : null;
+  const draft = noteDraft();
   const sameJob = WORK && WORK.job.id === id;
   if (quiet && sameJob && workBusy()) return;   // background refresh: don't wipe an open dropdown or a typed note
   if (!sameJob) {
@@ -2956,7 +2956,7 @@ async function openWork(id, quiet) {
     Object.keys(ROW_PICK).forEach(k => { if (!k.startsWith(id + ':')) delete ROW_PICK[k]; });
   }
   WORK = d; renderWork();
-  if (draft && sameJob && $('#w-note-body')) { $('#w-note-body').value = draft[0]; $('#w-note-roll').value = draft[1]; $('#w-note-imp').checked = draft[2]; }
+  if (sameJob) noteDraftRestore(draft);
   renderFloor();
 }
 // "In progress" = started or left unfinished (older "paused" rolls count as in progress).
@@ -3142,10 +3142,21 @@ function rollBatchesHtml(rolls, noteRolls) {
       ${open ? `<div class="rb-body">${blocks[b].map(r => rollRowHtml(r, noteRolls)).join('')}</div>` : ''}</div>`;
   }).join('');
 }
+/* Keep a typed note across re-renders. The "Note is about" choice is kept only while the panel shows the same roll
+   it was drawn for; when the selected roll changes, the new roll's default wins so a note isn't filed on the old roll. */
+function noteDraft() {
+  const b = $('#w-note-body'), r = $('#w-note-roll');
+  return b ? {body: b.value, imp: $('#w-note-imp').checked, roll: r.value, drawnFor: r.dataset.for} : null;
+}
+function noteDraftRestore(d) {
+  const b = $('#w-note-body'); if (!d || !b) return;
+  b.value = d.body; $('#w-note-imp').checked = d.imp;
+  const r = $('#w-note-roll'); if (r.dataset.for === d.drawnFor) r.value = d.roll;
+}
 function renderWorkKeep() {
-  const draft = $('#w-note-body') ? [$('#w-note-body').value, $('#w-note-roll').value, $('#w-note-imp').checked] : null;
+  const draft = noteDraft();
   renderWork();
-  if (draft && $('#w-note-body')) { $('#w-note-body').value = draft[0]; $('#w-note-roll').value = draft[1]; $('#w-note-imp').checked = draft[2]; }
+  noteDraftRestore(draft);
 }
 function renderWork() {
   const {job: j, rolls, notes, total_qty} = WORK;
