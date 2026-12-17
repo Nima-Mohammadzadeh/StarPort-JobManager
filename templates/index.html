@@ -1433,6 +1433,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
       <button data-sec="pc" onclick="setSettingsSection('pc')">This PC</button>
       <button data-sec="tablets" onclick="setSettingsSection('tablets')">Tablets and handhelds</button>
       <button data-sec="import" onclick="setSettingsSection('import')">Import old app</button>
+      <button class="egg-btn" type="button" tabindex="-1" aria-hidden="true" onclick="arcadeKnock()"></button>
     </nav>
     <div class="set-body">
     <div class="panel show" data-sec="data" id="data-panel">
@@ -3968,5 +3969,6 @@ async function poll() {
   setInterval(poll, 15000); poll();
 })();
 </script>
+{% include "_arcade.html" %}
 </body>
 </html>
