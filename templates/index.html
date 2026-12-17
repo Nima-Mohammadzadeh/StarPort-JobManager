@@ -949,7 +949,7 @@ html[data-theme=dark]{--on-fill:#06161A; --amber-ink:#EBC98A; --red-ink:#F5B1AB;
 .rt-card .rfilter button.on{background:var(--surface);box-shadow:0 0 0 1px var(--line-strong);font-weight:700;color:#0E1F24}
 .rt-alert{padding:5px 10px;background:#FDECEA;color:#A32A1F;font-size:13px;font-weight:600;border-bottom:1px solid #F4C7C1}
 .rt-head{display:flex;gap:5px;padding:5px 6px;font-size:12px;font-weight:700;color:#566B70;letter-spacing:.04em;border-bottom:1px solid var(--row-line);white-space:nowrap}
-.rt-head .c1{width:217px}.rt-head .c2{flex:1;min-width:0;margin:0 4px;text-align:center;overflow:hidden;text-overflow:ellipsis}.rt-head .c3{width:104px}.rt-head .c4{width:78px}.rt-head .c5{width:98px;text-align:right}
+.rt-head .c1{width:217px}.rt-head .c2{flex:1;min-width:0;margin:0 4px;text-align:center;overflow:hidden;text-overflow:ellipsis}.rt-head .c3{width:68px}.rt-head .c4{width:78px}.rt-head .c5{width:98px;text-align:right}
 .rt-card .rlist{gap:0;padding:0;border:0;min-height:0;max-height:none;overflow:visible}
 .rt-card .rb-body{border:0;border-radius:0;box-shadow:none}
 .rt-card .rb-head{width:100%;height:28px;padding:0 10px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:var(--sunk-2);font-size:13.5px}
@@ -968,7 +968,7 @@ html[data-theme=dark]{--on-fill:#06161A; --amber-ink:#EBC98A; --red-ink:#F5B1AB;
 .rr-epc{flex:1;min-width:0;margin:0 2px;overflow:hidden;display:flex;flex-direction:column;align-items:center;line-height:1.25;font-family:Consolas,Menlo,monospace;white-space:nowrap;font-size:14px;color:#2B3E43}
 .rr-epc small{font-size:10.5px;color:#566B70;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .rr-sel{height:26px;border:1px solid #AEBBC1;border-radius:5px;font-size:13px;background:var(--field,var(--surface));color:#566B70;padding:0 2px}
-.rr-printer{width:104px}.rr-name{width:78px}
+.rr-printer{width:68px}.rr-name{width:78px}
 .rr-sel.set{color:#0E1F24}
 .rr-sel.run{border-color:#4A8FD8;color:#2563A8}
 .rr-sel:disabled{background:var(--sunk);opacity:1}
@@ -981,11 +981,11 @@ html[data-theme=dark]{--on-fill:#06161A; --amber-ink:#EBC98A; --red-ink:#F5B1AB;
 /* narrower screens: the 16.5px record range needs room, so tighten the panel, pickers and action column */
 @media (max-width:1400px){
   .w-roll{width:290px}
-  .rr-printer,.rt-head .c3{width:92px}.rr-name,.rt-head .c4{width:68px}
+  .rr-name,.rt-head .c4{width:68px}
   .rr-act{width:74px;font-size:12.5px}
   .rrow,.rt-head{gap:4px}
 }
-@media (max-width:1300px){.w-roll{width:270px}.rr-pick{width:180px}.rt-head .c1{width:207px}.rr-n{width:22px}}
+@media (max-width:1300px){.rr-epc,.rt-head .c2{visibility:hidden}.w-roll{width:270px}.rr-pick{width:180px}.rt-head .c1{width:207px}.rr-n{width:22px}}
 :where(html[data-theme=dark]) .rt-card,:where(html[data-theme=dark]) .rrow{background:var(--surface);border-color:var(--line)}
 :where(html[data-theme=dark]) .rrow.on{background:#12302F}
 :where(html[data-theme=dark]) .rr-pick,:where(html[data-theme=dark]) .rr-epc,:where(html[data-theme=dark]) .rr-sel.set{color:var(--ink)}
