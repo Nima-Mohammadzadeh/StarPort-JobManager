@@ -53,6 +53,7 @@ from lists import CUSTOMERS, LABEL_SIZES
 
 APP_VERSION = "3.3"
 DEFAULT_TEMPLATE_DIR = r"Z:\3 Encoding and Printing Files\Master Templates"
+DEFAULT_PICTURES_DIR = r"Z:\3 Encoding and Printing Files\Template Pictures"
 STATUSES    = ["Pending", "In Progress", "On Hold", "Complete", "Cancelled"]
 JUNK_PO     = {"0", "00", "000", "na", "n/a", "none", "-", "--", "tbd", "x"}
 EDITABLE    = ["title", "job_ticket", "customer", "status", "due_date", "notes",
@@ -182,6 +183,7 @@ def get_settings() -> dict:
         s = {r["key"]: r["value"] for r in conn.execute("SELECT key, value FROM app_settings")}
     return {
         "btw_template_dir":      s.get("btw_template_dir") or DEFAULT_TEMPLATE_DIR,
+        "template_pictures_dir": s.get("template_pictures_dir", DEFAULT_PICTURES_DIR),   # "" turns it off
         "default_overage_pct":   s.get("default_overage_pct", "0"),
         "backup_dir":            s.get("backup_dir", ""),
         "backup_interval_hours": int(s.get("backup_interval_hours", "6") or 6),
@@ -2470,14 +2472,16 @@ def _tpl_used_counts(conn):
     return used
 
 
-def _tpl_public(r, root, thumbs, used):
+def _tpl_public(r, root, thumbs, used, pics=None):
     base = os.path.basename(r["file_path"])
     folder = _tpl_rel_dir(root, r["file_path"])
     tid = str(r["id"])
+    if thumbs.get(tid) != "uploaded" and _folder_pic(r, pics if pics is not None else {}):
+        thumbs = {**thumbs, tid: "folder"}
     return {"id": r["id"], "name": r["name"], "file_name": base, "file_path": r["file_path"],
             "folder": folder, "customer": _tpl_customer(r["name"], folder), "size": r.get("file_size"),
-            "modified": r.get("file_mtime"), "has_thumb": thumbs.get(tid) is True or thumbs.get(tid) == "uploaded",
-            "preview": "uploaded" if thumbs.get(tid) == "uploaded" else "auto" if thumbs.get(tid) is True
+            "modified": r.get("file_mtime"), "has_thumb": thumbs.get(tid) is True or thumbs.get(tid) in ("uploaded", "folder"),
+            "preview": thumbs.get(tid) if thumbs.get(tid) in ("uploaded", "folder") else "auto" if thumbs.get(tid) is True
                        else "none" if thumbs.get(tid) is False else "unknown",
             "used": used.get(base.lower(), 0)}
 
@@ -2571,6 +2575,46 @@ def _thumb_ids():
     return out
 
 
+# The team's own pictures: a folder of images named like the templates
+# ("Acme - 012345678905.png" for "Acme - 012345678905.btw"), subfolders included. Read in place,
+# never copied or changed. The name index is rebuilt at most once a minute.
+_PICS = {"at": 0.0, "dir": None, "index": {}}
+_PICS_LOCK = threading.Lock()
+
+
+def _pic_key(stem):
+    return re.sub(r"\.btw$", "", (stem or "").strip(), flags=re.I).casefold()
+
+
+def _pic_index(force=False):
+    d = (get_settings().get("template_pictures_dir") or "").strip()
+    with _PICS_LOCK:
+        if not force and _PICS["dir"] == d and time.time() - _PICS["at"] < 60:
+            return _PICS["index"]
+    idx = {}
+    if d and os.path.isdir(d):
+        for base, dirs, files in os.walk(d):
+            dirs[:] = [x for x in dirs if not x.startswith((".", "_"))]
+            if base[len(d):].count(os.sep) > 4:
+                dirs[:] = []
+            for f in files:
+                stem, ext = os.path.splitext(f)
+                if ext.lower() in PIC_EXTS:
+                    k = _pic_key(stem)
+                    p = os.path.join(base, f)
+                    if k not in idx or os.path.getmtime(p) > os.path.getmtime(idx[k]):   # newest wins
+                        idx[k] = p
+    with _PICS_LOCK:
+        _PICS.update(at=time.time(), dir=d, index=idx)
+    return idx
+
+
+def _folder_pic(row, idx=None):
+    idx = _pic_index() if idx is None else idx
+    stem = os.path.splitext(os.path.basename(row["file_path"]))[0]
+    return idx.get(_pic_key(stem)) or idx.get(_pic_key(row["name"]))
+
+
 # Pictures found inside .btw files are cached here as "<id>-<mtime>-<size>.<ext>" (or ".none"
 # when the file holds none), so a changed file is looked at again. It's a cache: not backed up.
 PREVIEW_CACHE_DIR = THUMBNAIL_DIR + "_auto"
@@ -2625,7 +2669,8 @@ def api_templates():
         used = _tpl_used_counts(conn)
     thumbs = _thumb_ids()
     newer = _tpl_newer_map(every, root)
-    items = [_tpl_public(r, root, thumbs, used) for r in rows]
+    pics = _pic_index()
+    items = [_tpl_public(r, root, thumbs, used, pics) for r in rows]
     if customer is not None and customer != "":
         ck = _ckey(customer)
         items = [t for t in items if _ckey(t["customer"]) == ck]
@@ -2734,9 +2779,10 @@ def api_template_detail(tid):
             """SELECT id, job_number, job_ticket, customer, status FROM jobs
            WHERE template_path IS NOT NULL AND lower(template_path) LIKE ? ORDER BY id DESC LIMIT 8""",
             (f"%- {base.lower()}",))]
-    if not _thumb_for(tid):
+    pics = _pic_index()
+    if not _thumb_for(tid) and not _folder_pic(row, pics):
         _auto_preview(tid, row["file_path"])                 # look inside the .btw once, then cached
-    t = _tpl_public(row, root, _thumb_ids(), used)
+    t = _tpl_public(row, root, _thumb_ids(), used, pics)
     with DB.connect() as conn:
         _tpl_restat(conn, t)
         every = [dict(r) for r in conn.execute("SELECT id, name, file_path, file_mtime FROM btw_templates WHERE active=1")]
@@ -2750,7 +2796,8 @@ def api_template_detail(tid):
                            "folder": _tpl_rel_dir(root, r["file_path"])}
                           for r in every if r["id"] != tid and fam and _tpl_family(r["name"], _tpl_rel_dir(root, r["file_path"])) == fam),
                          key=lambda r: r["modified"] or "", reverse=True)
-    up = _thumb_for(tid)
+    up = _thumb_for(tid) or _folder_pic(row, pics)
+    t["picture_file"] = os.path.basename(up) if up and t["preview"] == "folder" else None
     t["preview_date"] = (datetime.fromtimestamp(os.path.getmtime(up)).strftime("%Y-%m-%d %H:%M")
                          if up and os.path.exists(up) else None)
     t["jobs"] = jobs
@@ -3073,6 +3120,7 @@ def sync_templates() -> dict:
 
 @app.route("/api/templates/sync", methods=["POST"])
 def api_templates_sync():
+    _pic_index(force=True)
     r = sync_templates()
     return jsonify(r) if r["success"] else err(r["error"])
 
@@ -3092,9 +3140,11 @@ def start_template_sync():
 @app.route("/api/templates/<int:tid>/thumbnail")
 def api_thumb_get(tid):
     p = _thumb_for(tid)
-    if not p and request.args.get("auto") != "0":
-        row = _tpl_get(tid)
-        p = _auto_preview(tid, row["file_path"]) if row else None
+    row = None if p else _tpl_get(tid)
+    if not p and row:
+        p = _folder_pic(row)
+    if not p and row and request.args.get("auto") != "0":
+        p = _auto_preview(tid, row["file_path"])
     return send_file(p, max_age=0) if p else abort(404)
 
 
@@ -3222,7 +3272,7 @@ def api_thumb_delete(tid):
 @app.route("/api/settings", methods=["POST"])
 def api_settings_save():
     data = request.get_json(silent=True) or {}
-    allowed = {"btw_template_dir", "default_overage_pct", "backup_dir",
+    allowed = {"btw_template_dir", "template_pictures_dir", "default_overage_pct", "backup_dir",
                "backup_interval_hours", "backup_auto", "backup_keep", "rewind_base_url", "printers",
                "encoders", "auto_archive_hours"}
     with DB.connect() as conn:

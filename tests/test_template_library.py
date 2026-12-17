@@ -278,3 +278,44 @@ def test_import_refuses_a_non_zip(lib):
     c, _, _ = lib
     r = _import(c, b"not a zip", apply_=False)
     assert r.status_code == 400 and "zip" in r.get_json()["error"]
+
+
+# ── the team's Template Pictures folder ──────────────────────────────────────────
+def test_pictures_folder_is_read_by_name(lib, tmp_path):
+    c, _, by = lib
+    pics = tmp_path / "Template Pictures"
+    _put(str(pics), "Acme/ACME APPAREL - 2X3 HANG TAG.png", png(70, 35, seed=21), age_days=40)   # older than the file
+    _put(str(pics), "Blank 4x2 RFID master.btw.jpg", jpeg(120, 60), age_days=1)
+    _put(str(pics), "Thumbs.db", b"")
+    assert c.post("/api/settings", json={"template_pictures_dir": str(pics)}).status_code == 200
+
+    hang = by["Acme Apparel - 2x3 hang tag"]["id"]
+    d = c.get(f"/api/templates/{hang}").get_json()
+    assert d["preview"] == "folder" and d["has_thumb"] and d["picture_file"] == "ACME APPAREL - 2X3 HANG TAG.png"
+    assert d["preview_date"] < d["modified"]                    # the page warns: picture older than the template
+    assert c.get(f"/api/templates/{hang}/thumbnail").data == png(70, 35, seed=21)
+    blank = by["Blank 4x2 RFID master"]["id"]
+    assert c.get(f"/api/templates/{blank}/thumbnail").mimetype == "image/jpeg"
+    rows = {t["id"]: t for t in c.get("/api/templates?per=50").get_json()["templates"]}
+    assert rows[hang]["preview"] == "folder" and rows[blank]["preview"] == "folder"
+
+    # an added picture wins over the folder; removing it shows the folder one again
+    c.post(f"/api/templates/{hang}/thumbnail", data={"file": (io.BytesIO(png(50, 25, seed=22)), "p.png")},
+           content_type="multipart/form-data")
+    assert c.get(f"/api/templates/{hang}/thumbnail").data == png(50, 25, seed=22)
+    c.delete(f"/api/templates/{hang}/thumbnail")
+    assert c.get(f"/api/templates/{hang}/thumbnail").data == png(70, 35, seed=21)
+
+    # a picture added to the folder later shows after a rescan
+    _put(str(pics), "Loose file.png", png(64, 32, seed=23))
+    c.post("/api/templates/sync")
+    assert c.get(f"/api/templates/{by['Loose file']['id']}/thumbnail").data == png(64, 32, seed=23)
+
+
+def test_pictures_folder_can_be_turned_off(lib, tmp_path):
+    c, _, by = lib
+    pics = tmp_path / "pics"
+    _put(str(pics), "Loose file.png", png(64, 32))
+    c.post("/api/settings", json={"template_pictures_dir": ""})
+    assert c.get("/api/meta").get_json()["settings"]["template_pictures_dir"] == ""
+    assert c.get(f"/api/templates/{by['Loose file']['id']}/thumbnail").status_code == 404

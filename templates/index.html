@@ -1388,6 +1388,8 @@ html[data-theme=dark]{--on-fill:#06161A; --amber-ink:#EBC98A; --red-ink:#F5B1AB;
       <p class="d">Apply to everyone using the app.</p>
       <div class="stack">
         <label class="f">Master Templates folder<input class="i" id="s-btw" placeholder="Z:\3 Encoding and Printing Files\Master Templates"></label>
+        <label class="f">Template pictures folder<input class="i" id="s-pics" placeholder="Z:\3 Encoding and Printing Files\Template Pictures">
+          <span class="hint">Pictures named like the templates (Acme - 012345678905.png for Acme - 012345678905.btw) are shown as their previews. Leave empty to turn off.</span></label>
         <div class="grid3"><label class="f">Default overage %<input class="i" id="s-ovg" type="number" min="0" max="100" step="0.5"></label>
           <label class="f">Archive completed jobs after (hours)<input class="i" id="s-autoarch" type="number" min="0" max="8760" step="1"><span class="hint">0 turns it off. Jobs marked Complete move to the Archive by themselves.</span></label></div>
         <div><button class="btn primary" onclick="saveShared(this)">Save shared settings</button></div>
@@ -2715,6 +2717,7 @@ function tlRenderDetail(t) {
   const jobsMore = t.used - t.jobs.length;
   const pvNote = t.preview === 'uploaded'
     ? `Preview picture added ${esc(tlDate(t.preview_date))}${t.preview_date && t.modified && t.preview_date < t.modified ? ' <span class="warn">older than the file: it may not match</span>' : ''}`
+    : t.preview === 'folder' ? `From Template Pictures: ${esc(t.picture_file || '')}, saved ${esc(tlDate(t.preview_date))}${t.preview_date && t.modified && t.preview_date < t.modified ? ' <span class="warn">older than the template: it may not match</span>' : ''}`
     : t.preview === 'auto' ? 'Preview from inside the BarTender file' : '';
   const fam = t.family || [];
   $('#tl-detail').innerHTML = `
@@ -2722,7 +2725,7 @@ function tlRenderDetail(t) {
     <div class="td-img">${t.has_thumb ? `<img src="${thumbUrl(t.id)}" alt="Preview of ${esc(t.name)}">` : 'No preview yet. Paste a screenshot (Ctrl+V) or add a picture.'}</div>
     <div class="td-pv">${pvNote ? `<span>${pvNote}</span>` : ''}
       <label class="btn sm quiet">${t.preview === 'uploaded' ? 'Change picture' : 'Add picture'}<input type="file" accept="image/*" hidden onchange="tlPreview(${t.id}, this)"></label>
-      ${t.preview === 'uploaded' ? `<button type="button" class="btn sm quiet" onclick="tlPreviewReset(${t.id})">Use the file's own preview</button>` : ''}</div>
+      ${t.preview === 'uploaded' ? `<button type="button" class="btn sm quiet" onclick="tlPreviewReset(${t.id})">Remove added picture</button>` : ''}</div>
     <h2>${esc(t.name)}</h2>
     <div class="td-big"><span>Last modified</span><b>${esc(tlDate(t.modified, true))}</b><small>${esc(tlAge(t.modified))}</small></div>
     ${t.newer ? `<div class="td-old" role="status"><b>A newer file exists.</b> <a onclick="tlGo(${t.newer.id})">${esc(t.newer.name)}</a> was saved ${esc(tlDate(t.newer.modified, true))}. Check which one the job should use.</div>`
@@ -2803,7 +2806,7 @@ function tlCustFolder() {
   return c ? c.folder || '' : '';
 }
 async function tlPreviewReset(id) {
-  try { await api(`/api/templates/${id}/thumbnail`, {method: 'DELETE'}); toast('Showing the preview saved in the file'); TL.v = Date.now(); await tlRefresh(id); }
+  try { await api(`/api/templates/${id}/thumbnail`, {method: 'DELETE'}); toast('Added picture removed'); TL.v = Date.now(); await tlRefresh(id); }
   catch (e) { toast(e.message, true); }
 }
 /* paste a screenshot (e.g. Win+Shift+S in BarTender, then Ctrl+V here) as the selected template's preview */
@@ -2873,7 +2876,7 @@ async function syncTemplates(btn) {
 /* ───────────────────────── settings ───────────────────────── */
 async function loadSettings() {
   await loadMeta(); const s = META.settings;
-  $('#s-operator').value = operator(); $('#s-btw').value = s.btw_template_dir; $('#s-ovg').value = s.default_overage_pct; $('#s-autoarch').value = s.auto_archive_hours;
+  $('#s-operator').value = operator(); $('#s-btw').value = s.btw_template_dir; $('#s-pics').value = s.template_pictures_dir || ''; $('#s-ovg').value = s.default_overage_pct; $('#s-autoarch').value = s.auto_archive_hours;
   $('#s-bdir').value = s.backup_dir; $('#s-bint').value = s.backup_interval_hours; $('#s-bkeep').value = s.backup_keep; $('#s-bauto').value = s.backup_auto ? '1' : '0';
   $('#s-printers').value = s.printers || ''; $('#s-encoders').value = s.encoders || '';
   loadDataPanel(); loadBackups(); showHelperState(); showPrintState(); loadRewind(); loadFloorLink();
@@ -2887,7 +2890,7 @@ function setSettingsSection(k) {
 }
 async function saveShared(btn) {
   btn.disabled = true;
-  try { await api('/api/settings', {method: 'POST', body: {btw_template_dir: $('#s-btw').value.trim(), default_overage_pct: $('#s-ovg').value || 0, auto_archive_hours: $('#s-autoarch').value === '' ? 32 : $('#s-autoarch').value}}); await loadMeta(); toast('Shared settings saved'); }
+  try { await api('/api/settings', {method: 'POST', body: {btw_template_dir: $('#s-btw').value.trim(), template_pictures_dir: $('#s-pics').value.trim(), default_overage_pct: $('#s-ovg').value || 0, auto_archive_hours: $('#s-autoarch').value === '' ? 32 : $('#s-autoarch').value}}); await loadMeta(); toast('Shared settings saved'); }
   catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
 }
 async function saveEncoders() {
