@@ -166,3 +166,13 @@ def test_duplicate_epcs_are_flagged(jm):
     pv = _client(jm).post(f"/api/jobs/{res['job']['id']}/rolls/from-data",
                           json={"files": ["d.xlsx"], "epc_column": 0, "lpr": 2}).get_json()
     assert pv["rows"] == 3 and any("more than once" in w for w in pv["warnings"])
+
+
+def test_template_option_and_key_checks(jm):
+    cl = _client(jm)
+    bad = {**ACME, "columns": ACME["columns"][:2] + [{"header": "EPC", "type": "combine", "template": "{Serial:middle 4}"}]}
+    assert "first N or last N" in cl.post("/api/custom-sheets", json=bad).get_json()["error"]
+    slow = {**ACME, "columns": ACME["columns"][:2] + [{"header": "EPC", "type": "combine", "template": "{{9" + " " * 50000}]}
+    assert cl.post("/api/custom-sheets/preview", json=slow).status_code == 400
+    assert cl.delete("/api/custom-sheets/..%2F..%2Fx").status_code in (400, 404)
+    assert cl.post("/api/custom-sheets/cdo_seq/retire", json={}).status_code == 400

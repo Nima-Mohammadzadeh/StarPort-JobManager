@@ -1846,14 +1846,16 @@ def api_regenerate(job_id):
 
 # ── Roll tracker from the job's data file ────────────────────────────────────
 def _data_paths(job, names):
-    """The chosen files, each checked to be inside this job's Data folder."""
+    """The chosen files. Only names that are listed in this job's Data folder are accepted, and the
+    path is built from the listed name (never from what was sent), so nothing outside it can be read."""
     root = os.path.realpath(os.path.join(job["folder_path"], "Data"))
+    listed = {n: n for n in DATA_ROLLS.list_files(job["folder_path"])}
     out = []
     for n in names:
-        p = os.path.realpath(os.path.join(root, str(n)))
-        if os.path.dirname(p) != root or not os.path.isfile(p):
-            raise DATA_ROLLS.DataFileError(f"{n} isn't in this job's Data folder.")
-        out.append(p)
+        name = listed.get(str(n))
+        if name is None:
+            raise DATA_ROLLS.DataFileError("A chosen file isn't in this job's Data folder.")
+        out.append(os.path.join(root, name))
     return out
 
 
@@ -1882,8 +1884,10 @@ def api_job_data_files(job_id):
         try:
             pk = DATA_ROLLS.peek(_data_paths(job, [name])[0])
             files.append({"name": name, **pk, **DATA_ROLLS.guess_columns(pk["header"], pk["sample"], _sheet_epc_header(job))})
-        except Exception as e:
+        except DATA_ROLLS.DataFileError as e:
             files.append({"name": name, "error": str(e)})
+        except Exception:
+            files.append({"name": name, "error": "This file couldn't be read. Is it open in Excel, or damaged?"})
     return jsonify({"files": files, "lpr": job["lpr"], "rolls": n_rolls, "rolls_started": started,
                     "expected": job_total_qty_safe(job_id)})
 
@@ -1928,8 +1932,8 @@ def api_rolls_from_data(job_id):
             p = DATA_ROLLS.plan(_data_paths(job, names), epc_col, serial_col, lpr)
         except DATA_ROLLS.DataFileError as e:
             return err(str(e))
-        except Exception as e:
-            return err(f"The data file couldn't be read: {e}", 500)
+        except Exception:
+            return err("The data file couldn't be read. Is it open in Excel, or damaged?", 500)
         expected = job_total_qty_safe(job_id)
         warnings = []
         if expected and p["rows"] != expected:

@@ -16,6 +16,7 @@ never taken back: if a job fails after taking numbers they are marked VOID and s
 leaves a gap in the series but can never create a duplicate.
 """
 import os
+import re
 import csv
 import threading
 from datetime import datetime
@@ -39,6 +40,7 @@ SEQ_SHEETS = {
 }
 
 _lock = threading.Lock()
+_SHEET_NAME = re.compile(r"[a-z0-9_]{1,40}")
 
 
 class SheetSerialError(Exception):
@@ -60,6 +62,8 @@ def init_schema(conn):
 
 # ── the three records ────────────────────────────────────────────────────────
 def _log_path(sheet):
+    if not _SHEET_NAME.fullmatch(str(sheet)):          # sheet keys are like cdo_seq / custom_12
+        raise SheetSerialError(f"Not a data sheet name: {sheet!r}")
     return os.path.join(SERIAL_REGISTRY_DIR, "data_sheets", f"{sheet}.txt")
 
 

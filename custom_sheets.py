@@ -33,7 +33,25 @@ KEY_PREFIX = "custom_"
 MAX_COLUMNS = 20
 MAX_DIGITS = 30
 NO_DIGITS_MAX = 10 ** 15 - 1           # a serial with no fixed width still has to stop somewhere
-_PART = re.compile(r"\{([^{}:]+)(?::\s*(first|last)\s+(\d+))?\s*\}")
+_BRACES = re.compile(r"\{([^{}]*)\}")          # {...}: linear, no nested repeats
+_KEY = re.compile(r"custom_\d{1,9}")
+
+
+class _Part:
+    """One {Name} / {Name:first N} / {Name:last N} in a combine template, parsed without backtracking."""
+
+    def __init__(self, m):
+        name, _, opt = m.group(1).partition(":")
+        self.name, self.side, self.n = name.strip(), None, None
+        words = opt.split()
+        if opt and not (len(words) == 2 and words[0].lower() in ("first", "last") and words[1].isdigit()):
+            raise SheetError(f"{{{m.group(1)}}}: after the colon write first N or last N, e.g. {{Serial:last 4}}.")
+        if words:
+            self.side, self.n = words[0].lower(), int(words[1])
+
+
+def _parts(tpl):
+    return [(m, _Part(m)) for m in _BRACES.finditer(tpl)]
 
 
 class SheetError(ValueError):
@@ -101,12 +119,12 @@ def clean(defn) -> dict:
             tpl = str(c.get("template") or "")
             if not tpl.strip():
                 raise SheetError(f"Column \"{header}\": say what to join, e.g. {{Prefix}}{{Serial}}.")
-            for m in _PART.finditer(tpl):
-                ref = m.group(1).strip().lower()
-                if ref not in seen:
-                    raise SheetError(f"Column \"{header}\" uses {{{m.group(1).strip()}}}, but there is no column "
+            for _, pt in _parts(tpl):
+                if pt.name.lower() not in seen:
+                    raise SheetError(f"Column \"{header}\" uses {{{pt.name}}}, but there is no column "
                                      "with that name to its left.")
-            if "{" in _PART.sub("", tpl) or "}" in _PART.sub("", tpl):
+            rest = _BRACES.sub("", tpl)
+            if "{" in rest or "}" in rest:
                 raise SheetError(f"Column \"{header}\": a {{ or }} doesn't match. Use {{Name}}, {{Name:first 4}} or {{Name:last 4}}.")
             out["template"] = tpl
         else:
@@ -149,10 +167,11 @@ def row_fn(defn):
                 v = _serial_text(n, c)
             else:
                 def part(m):
-                    src = vals[m.group(1).strip().lower()]
-                    k = int(m.group(3)) if m.group(3) else None
-                    return src if k is None else (src[:k] if m.group(2) == "first" else src[-k:] if k else "")
-                v = _PART.sub(part, c["template"])
+                    pt = _Part(m)
+                    src = vals[pt.name.lower()]
+                    k = pt.n
+                    return src if k is None else (src[:k] if pt.side == "first" else src[-k:] if k else "")
+                v = _BRACES.sub(part, c["template"])
             vals[c["header"].lower()] = v
             out.append(v)
         return out
@@ -207,7 +226,7 @@ def preview(defn, start=None, rows=5) -> dict:
 
 def _epc_uses_part(defn) -> bool:
     c = next(c for c in defn["columns"] if c["header"] == defn["epc_column"])
-    return c["type"] == "combine" and any(m.group(2) for m in _PART.finditer(c["template"]))
+    return c["type"] == "combine" and any(pt.side for _, pt in _parts(c["template"]))
 
 
 # ── registering into the tables the app already uses ────────────────────────
@@ -276,6 +295,8 @@ def save(defn, who=None, key=None) -> dict:
     """Add a sheet (key None) or change one. Returns the saved row as list_sheets shows it."""
     defn = clean(defn)
     ts = _now()
+    if key:
+        key = _check_key(key)
     with DB.connect() as conn:
         init_schema(conn)
         if key:
@@ -302,7 +323,14 @@ def save(defn, who=None, key=None) -> dict:
         return next(s for s in list_sheets(conn) if s["sheet_key"] == key)
 
 
+def _check_key(key):
+    if not (isinstance(key, str) and _KEY.fullmatch(key)):
+        raise SheetError("That data sheet doesn't exist.")
+    return key
+
+
 def set_retired(key, retired: bool, who=None) -> dict:
+    key = _check_key(key)
     with DB.connect() as conn:
         init_schema(conn)
         row = conn.execute("SELECT * FROM custom_sheets WHERE sheet_key=?", (key,)).fetchone()
@@ -319,6 +347,7 @@ def set_retired(key, retired: bool, who=None) -> dict:
 
 def delete(key) -> None:
     """Only a sheet no job has used and no serial was taken from: otherwise retire it."""
+    key = _check_key(key)
     with DB.connect() as conn:
         init_schema(conn)
         if _jobs_using(conn, key) or SHEETS_SEQ.last_end(key, conn) is not None:
