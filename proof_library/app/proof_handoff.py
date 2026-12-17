@@ -20,6 +20,7 @@ from pathlib import Path
 
 from proof_lookup import ID_RE, SHA_RE, load_library, map_path, normal, sha256
 from registry_source import approved as active
+from safe_path import inside
 
 FOLDER = '_Proofs_On_Hold'
 JOB = 'job.json'
@@ -49,7 +50,7 @@ def job_dir(root, pid):
     pid = str(pid or '').upper()
     if not ID_RE.fullmatch(pid):
         raise ValueError('Invalid Proof ID.')
-    return folder(root) / pid
+    return inside(folder(root), pid)
 
 
 def _now():

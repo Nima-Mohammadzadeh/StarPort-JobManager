@@ -46,20 +46,6 @@ def access_settings(cfg,address):
             raise ValueError('Remote Proof Management requires HTTPS. Ask IT for a trusted certificate and private key. Read-only hosting can continue over HTTP.')
     return mode
 
-def save_access(config,mode,password=None,cert='',key=''):
-    import ipaddress
-    config=Path(config);cfg=json.loads(config.read_text(encoding='utf-8-sig'))
-    cfg.update(host_access=mode,tls_certificate=cert.strip(),tls_private_key=key.strip())
-    if password:cfg['management_password']=password_record(password)
-    if bool(cert.strip())!=bool(key.strip()):raise ValueError('Supply both certificate and key.')
-    if cert.strip():
-        import ssl
-        ctx=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER);ctx.load_cert_chain(cert.strip(),key.strip())
-    access_settings(cfg,ipaddress.IPv4Address(cfg.get('bind','127.0.0.1')))
-    fd,name=tempfile.mkstemp(dir=config.parent,suffix='.tmp');os.close(fd)
-    try:Path(name).write_text(json.dumps(cfg,indent=2)+'\n',encoding='utf-8');os.replace(name,config)
-    finally:Path(name).unlink(missing_ok=True)
-
 class Management:
     def __init__(self,cache,password,secure=False,interval=60,temporary=False):
         self.cache=cache;self.password=password;self.temporary=temporary;self.secure=secure;self.interval=interval

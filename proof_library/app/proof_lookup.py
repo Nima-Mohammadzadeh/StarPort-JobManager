@@ -41,7 +41,7 @@ def normal(v):
 def size_key(v):
     """Normalize decimal sizes and x/×, but do not guess unit conversions."""
     val=normal(v).replace('×','x').replace('"','').replace('″','')
-    m=re.fullmatch(r'\s*(\d+(?:\.\d+)?|\.\d+)\s*x\s*(\d+(?:\.\d+)?|\.\d+)\s*(in(?:ch(?:es)?)?|mm|cm)?\s*',val)
+    m=re.fullmatch(r'(\d+(?:\.\d+)?|\.\d+)\s*x\s*(\d+(?:\.\d+)?|\.\d+)(?:\s*(in(?:ch(?:es)?)?|mm|cm))?',val.strip())
     if m:
         try:
             a,b=(format(Decimal(x).normalize(),'f') for x in m.group(1,2))

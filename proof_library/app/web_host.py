@@ -174,8 +174,8 @@ class Handler(BaseHTTPRequestHandler):
         from urllib.parse import unquote
         name=unquote(name)
         if not name or '\\' in name or name.startswith('/') or any(part in ('','.','..') or part.startswith('.') for part in name.split('/')):return self.emit(404,'Not found')
-        path=(WEB/name).resolve()
-        try:path.relative_to(WEB.resolve())
+        from safe_path import inside
+        try:path=inside(WEB,name)
         except ValueError:return self.emit(404,'Not found')
         kind=WEB_TYPES.get(path.suffix.lower())
         if not kind or not path.is_file():return self.emit(404,'Not found')

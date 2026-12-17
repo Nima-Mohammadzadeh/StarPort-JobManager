@@ -38,7 +38,8 @@ LABELS = [
 # Without the PROOF INFO heading only labels too specific to appear in artwork are trusted.
 SPECIFIC = {'approval_date', 'approval_reference', 'replaces', 'item'}
 LABEL_RE = re.compile(r'(?im)(?<![A-Za-z])(' + '|'.join(f'(?P<{k}>{p})' for k, p in LABELS) + r')\s*:')
-SIZE_RE = re.compile(r'(?i)(\d+(?:\.\d+)?)\s*(?:["″]|in(?:ch(?:es)?)?|mm|cm)?\s*[x×]\s*(\d+(?:\.\d+)?)\s*(mm|cm|in(?:ch(?:es)?)?|["″])?(?![\w.])')
+# Linear: a number can't restart inside another number, and the unit before "x" carries its own spaces.
+SIZE_RE = re.compile(r'(?i)(?<![\d.])(\d+(?:\.\d+)?)\s*(?:(?:["″]|in(?:ch(?:es)?)?|mm|cm)\s*)?[x×]\s*(\d+(?:\.\d+)?)(?:\s*(mm|cm|in(?:ch(?:es)?)?|["″]))?(?![\w.])')
 UNITS = {'"': 'in', '″': 'in', 'in': 'in', 'inch': 'in', 'inches': 'in', 'mm': 'mm', 'cm': 'cm'}
 
 
