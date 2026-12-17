@@ -3098,17 +3098,12 @@ def api_thumb_get(tid):
     return send_file(p, max_age=0) if p else abort(404)
 
 
-@app.route("/api/templates/<int:tid>/thumbnail", methods=["POST"])
-def api_thumb_put(tid):
-    f = request.files.get("file")
-    if not f or not f.filename:
-        return err("Choose an image")
-    ext = os.path.splitext(f.filename)[1].lower()
-    if ext not in (".png", ".jpg", ".jpeg", ".gif", ".webp"):
-        return err("Use a PNG, JPG, GIF or WEBP image")
-    data = f.read()
-    if len(data) > 5 * 1024 * 1024:
-        return err("Image is larger than 5 MB")
+PIC_EXTS = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp")
+PIC_MAX = 5 * 1024 * 1024
+
+
+def _thumb_save(conn, tid, data, ext):
+    """Store an uploaded preview picture for a template, replacing any earlier one."""
     old = _thumb_for(tid)
     if old:
         os.remove(old)
@@ -3116,10 +3111,94 @@ def api_thumb_put(tid):
     path = os.path.join(THUMBNAIL_DIR, f"{tid}{ext}")
     with open(path, "wb") as fh:
         fh.write(data)
+    conn.execute("UPDATE btw_templates SET thumbnail_path=?, updated_at=? WHERE id=?", (path, now_str(), tid))
+
+
+@app.route("/api/templates/<int:tid>/thumbnail", methods=["POST"])
+def api_thumb_put(tid):
+    f = request.files.get("file")
+    if not f or not f.filename:
+        return err("Choose an image")
+    ext = os.path.splitext(f.filename)[1].lower()
+    if ext not in PIC_EXTS:
+        return err("Use a PNG, JPG, GIF, WEBP or BMP image")
+    data = f.read()
+    if len(data) > PIC_MAX:
+        return err("Image is larger than 5 MB")
     with DB.connect() as conn:
-        conn.execute("UPDATE btw_templates SET thumbnail_path=?, updated_at=? WHERE id=?", (path, now_str(), tid))
+        _thumb_save(conn, tid, data, ext)
         conn.commit()
     return jsonify({"success": True})
+
+
+@app.route("/api/templates/thumbnails/import", methods=["POST"])
+def api_thumb_import():
+    """Preview pictures for many templates at once, from a zip. A picture belongs to the template
+    whose file name is the same once the extension is dropped ("Acme - 0123.png" -> "Acme - 0123.btw"),
+    ignoring upper/lower case and any folders inside the zip. With apply=0 nothing is written: it
+    only reports what would match. Templates that already have a picture are skipped unless
+    replace=1."""
+    f = request.files.get("file")
+    if not f or not f.filename:
+        return err("Choose a .zip file")
+    apply_ = request.form.get("apply") == "1"
+    replace = request.form.get("replace") == "1"
+    try:
+        z = zipfile.ZipFile(f.stream if hasattr(f.stream, "seek") else io.BytesIO(f.read()))
+    except (zipfile.BadZipFile, OSError):
+        return err("That isn't a zip file")
+    with DB.connect() as conn:
+        rows = [dict(r) for r in conn.execute("SELECT id, name, file_path FROM btw_templates WHERE active=1")]
+    by_name = {}
+    for r in rows:
+        stem = os.path.splitext(os.path.basename(r["file_path"]))[0]
+        by_name.setdefault(stem.casefold(), []).append(r)
+        if r["name"].casefold() != stem.casefold():
+            by_name.setdefault(r["name"].casefold(), []).append(r)
+    thumbs = _thumb_ids()
+    matched, unmatched, skipped, bad, seen = [], [], [], [], set()
+    for info in z.infolist():
+        if info.is_dir():
+            continue
+        base = re.split(r"[\\/]", info.filename)[-1]
+        if not base or base.startswith(".") or info.filename.startswith("__MACOSX/"):
+            continue
+        stem, ext = os.path.splitext(base)
+        ext = ext.lower()
+        if ext not in PIC_EXTS:
+            if base.lower() not in ("thumbs.db", "desktop.ini"):
+                bad.append({"file": info.filename, "why": "not a picture"})
+            continue
+        stem = re.sub(r"\.btw$", "", stem.strip(), flags=re.I)        # "Acme - 0123.btw.png" works too
+        hits = by_name.get(stem.casefold(), [])
+        if not hits:
+            unmatched.append(info.filename)
+            continue
+        if info.file_size > PIC_MAX:
+            bad.append({"file": info.filename, "why": "larger than 5 MB"})
+            continue
+        for r in hits:
+            if r["id"] in seen:
+                continue
+            seen.add(r["id"])
+            has = thumbs.get(str(r["id"])) == "uploaded"
+            item = {"file": info.filename, "id": r["id"], "template": r["name"], "had_picture": has}
+            if has and not replace:
+                skipped.append(item)
+                continue
+            matched.append(item)
+            if apply_:
+                with DB.connect() as conn:
+                    _thumb_save(conn, r["id"], z.read(info), ext)
+                    conn.commit()
+    if apply_ and matched:
+        with DB.connect() as conn:
+            _tpl_log(conn, f"Preview pictures imported from {f.filename}: {len(matched)} templates")
+            conn.commit()
+    without = sum(1 for r in rows if thumbs.get(str(r["id"])) != "uploaded" and r["id"] not in {m["id"] for m in matched})
+    return jsonify({"success": True, "applied": apply_, "matched": matched, "skipped": skipped,
+                    "unmatched": sorted(unmatched, key=str.lower), "bad": bad,
+                    "templates": len(rows), "no_uploaded_picture": without})
 
 
 @app.route("/api/templates/<int:tid>/thumbnail", methods=["DELETE"])

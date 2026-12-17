@@ -123,7 +123,9 @@ a second, empty one. A database newer than the app is refused the same way.
   shows each template's preview and last-modified date (read from the file on disk), and flags an
   older file when a newer one exists for the same customer and UPC or description. The preview is
   the picture saved inside the .btw when one can be found (`template_preview.py`); otherwise add a
-  picture or paste a screenshot with Ctrl+V.
+  picture or paste a screenshot with Ctrl+V. **Import pictures (zip)** adds many at once: each
+  picture goes to the template with the same name (extension and case ignored); it shows what
+  matched first and only replaces existing pictures if asked.
 
 ## Serial numbers, in short
 

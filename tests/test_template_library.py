@@ -227,3 +227,54 @@ def test_list_says_which_previews_are_known(lib):
 def test_the_page_has_the_customer_pane(jm):
     html = jm.app.app.test_client().get("/").get_data(as_text=True)
     assert 'id="tl-clist"' in html and 'Last modified' in html and 'id="tl-tree"' not in html
+
+
+# ── bulk pictures from a zip ─────────────────────────────────────────────────────
+def _zip(files):
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        for name, data in files.items():
+            z.writestr(name, data)
+    return buf.getvalue()
+
+
+def _import(c, data, apply_, replace=False):
+    return c.post("/api/templates/thumbnails/import", content_type="multipart/form-data",
+                  data={"file": (io.BytesIO(data), "pics.zip"), "apply": "1" if apply_ else "0",
+                        "replace": "1" if replace else "0"})
+
+
+def test_zip_of_pictures_matches_by_name_and_checks_before_writing(lib):
+    c, _, by = lib
+    hang = by["Acme Apparel - 2x3 hang tag"]["id"]
+    c.post(f"/api/templates/{hang}/thumbnail", data={"file": (io.BytesIO(png(60, 30, seed=9)), "p.png")},
+           content_type="multipart/form-data")
+    z = _zip({"Pictures/acme apparel - 036000291452.PNG": b"x",          # no such template
+              "Pictures/ACME APPAREL - 2X3 HANG TAG.png": png(80, 40, seed=4),
+              "Beta Foods - 036000291452.btw.jpg": jpeg(100, 50),        # ".btw" in the name is fine
+              "Blank 4x2 RFID master.png": png(90, 45, seed=5),
+              "notes.txt": b"hello", "__MACOSX/._Blank 4x2 RFID master.png": b"junk", "Thumbs.db": b""})
+
+    d = _import(c, z, apply_=False).get_json()
+    assert not d["applied"]
+    assert {m["template"] for m in d["matched"]} == {"beta foods - 036000291452", "Blank 4x2 RFID master"}
+    assert [s["template"] for s in d["skipped"]] == ["Acme Apparel - 2x3 hang tag"]   # has a picture: not replaced
+    assert d["unmatched"] == ["Pictures/acme apparel - 036000291452.PNG"]
+    assert [b["file"] for b in d["bad"]] == ["notes.txt"]
+    assert c.get(f"/api/templates/{by['Blank 4x2 RFID master']['id']}").get_json()["preview"] != "uploaded"
+
+    d = _import(c, z, apply_=True).get_json()
+    assert d["applied"] and len(d["matched"]) == 2
+    assert c.get(f"/api/templates/{by['Blank 4x2 RFID master']['id']}/thumbnail").data == png(90, 45, seed=5)
+    assert c.get(f"/api/templates/{by['beta foods - 036000291452']['id']}/thumbnail").mimetype == "image/jpeg"
+    assert c.get(f"/api/templates/{hang}/thumbnail").data == png(60, 30, seed=9)      # kept
+
+    d = _import(c, z, apply_=True, replace=True).get_json()
+    assert {m["template"] for m in d["matched"]} >= {"Acme Apparel - 2x3 hang tag"}
+    assert c.get(f"/api/templates/{hang}/thumbnail").data == png(80, 40, seed=4)
+
+
+def test_import_refuses_a_non_zip(lib):
+    c, _, _ = lib
+    r = _import(c, b"not a zip", apply_=False)
+    assert r.status_code == 400 and "zip" in r.get_json()["error"]

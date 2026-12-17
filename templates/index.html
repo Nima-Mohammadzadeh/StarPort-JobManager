@@ -292,6 +292,12 @@ table.tl-table{width:100%;border-collapse:collapse}
 .td-pv{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:6px;font-size:12.5px;color:var(--muted)}
 .td-pv .warn{color:var(--amber-ink);background:var(--amber-soft);border-radius:4px;padding:1px 6px}
 .td-sec li.cur-fam{font-weight:650}
+.ti-sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.ti-sum div{background:var(--sunk);border-radius:8px;padding:8px 10px;font-size:12.5px;color:var(--muted)}
+.ti-sum b{display:block;font-size:20px;color:var(--ink);font-variant-numeric:tabular-nums}
+.ti-list{max-height:180px;overflow:auto;border:1px solid var(--line);border-radius:6px;margin:4px 0 0;padding:4px 10px;font-size:12.5px;list-style:none}
+.ti-list li{padding:2px 0;overflow-wrap:anywhere}
+.ti-body details summary{cursor:pointer;font-size:13px;font-weight:600}
 .tl-detail .none{color:var(--muted);text-align:center;padding:36px 10px;font-size:13.5px}
 .td-img{aspect-ratio:3/2;border:1px solid var(--line);border-radius:8px;background:var(--sunk);display:flex;align-items:center;justify-content:center;overflow:hidden;color:var(--muted);font-size:13px;width:100%}
 .td-img img{width:100%;height:100%;object-fit:contain;background:#fff}
@@ -1199,6 +1205,8 @@ html[data-theme=dark]{--on-fill:#06161A; --amber-ink:#EBC98A; --red-ink:#F5B1AB;
       <div class="tl-acts">
         <label class="btn primary" id="tl-upload-lbl">Add template
           <input type="file" id="tl-upload" accept=".btw" hidden></label>
+        <label class="btn" title="A zip of pictures named like the templates, e.g. Acme - 012345678905.png">Import pictures (zip)
+          <input type="file" id="tl-pics" accept=".zip" hidden></label>
         <button class="btn" onclick="syncTemplates(this)" title="Look for templates added, changed or removed on disk">Rescan folder</button>
       </div>
     </div>
@@ -1555,6 +1563,13 @@ html[data-theme=dark]{--on-fill:#06161A; --amber-ink:#EBC98A; --red-ink:#F5B1AB;
   <div class="m-body stack"><p id="nm-sub" style="margin:0;color:var(--muted);font-size:13.5px"></p>
     <label class="f">Name<input class="i" id="nm-input" list="dl-names" maxlength="40" autocomplete="off"></label></div>
   <div class="m-foot"><span class="msg" id="nm-msg"></span><button class="btn" id="nm-cancel">Cancel</button><button class="btn primary" id="nm-ok">OK</button></div>
+</div></div>
+
+<!-- Template library: import preview pictures from a zip -->
+<div class="ov" id="ov-timp"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="ti-title" style="width:min(640px,100%)">
+  <div class="m-head"><h2 id="ti-title">Import preview pictures</h2><button class="btn quiet x" onclick="closeOv('ov-timp')" aria-label="Close">✕</button></div>
+  <div class="m-body stack" id="ti-body"></div>
+  <div class="m-foot"><span class="msg" id="ti-msg" role="alert"></span><button class="btn" onclick="closeOv('ov-timp')">Cancel</button><button class="btn primary" id="ti-ok" onclick="tlPicsApply(this)">Import</button></div>
 </div></div>
 
 <!-- Template library: one small dialog for rename, move, duplicate and new folder -->
@@ -2814,6 +2829,41 @@ $('#tl-upload').onchange = async e => {
   try { const d = await api('/api/templates/upload', {method: 'POST', body: fd}); toast(`Added ${f.name}`); await tlRefresh(d.id); }
   catch (err) { toast(err.message, true); }
 };
+/* bulk preview pictures: check the zip first, show what matches, then import */
+let TL_PICS = null;
+$('#tl-pics').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  if (!await tlWho()) return;
+  const fd = new FormData(); fd.append('file', f); fd.append('apply', '0'); fd.append('replace', '1');
+  let d; try { d = await api('/api/templates/thumbnails/import', {method: 'POST', body: fd}); } catch (err) { return toast(err.message, true); }
+  TL_PICS = {file: f, check: d}; tlPicsRender(); openOv('ov-timp');
+};
+function tlPicsRender() {
+  const d = TL_PICS.check, rep = $('#ti-replace') ? $('#ti-replace').checked : false;
+  const had = d.matched.filter(m => m.had_picture), fresh = d.matched.filter(m => !m.had_picture);
+  const n = fresh.length + (rep ? had.length : 0);
+  const list = (title, items, open = false) => items.length ? `<details ${open ? 'open' : ''}><summary>${title} (${fmt(items.length)})</summary><ul class="ti-list">${items.map(x => `<li>${x}</li>`).join('')}</ul></details>` : '';
+  $('#ti-body').className = 'm-body stack ti-body';
+  $('#ti-body').innerHTML = `<p style="margin:0;font-size:13.5px;color:var(--muted)">${esc(TL_PICS.file.name)}: each picture goes to the template with the same name (the extension and upper/lower case don't matter).</p>
+    <div class="ti-sum"><div><b>${fmt(fresh.length)}</b>new pictures</div><div><b>${fmt(had.length)}</b>templates already have one</div><div><b>${fmt(d.unmatched.length)}</b>pictures with no matching template</div></div>
+    ${had.length ? `<label class="ck" style="display:flex;gap:8px;font-size:13.5px"><input type="checkbox" id="ti-replace" ${rep ? 'checked' : ''} onchange="tlPicsRender()"> Replace the ${fmt(had.length)} picture${had.length === 1 ? '' : 's'} already added</label>` : ''}
+    ${list('Will be added', fresh.map(m => esc(m.template)), !had.length && fresh.length <= 30)}
+    ${list(rep ? 'Will be replaced' : 'Kept as they are', had.map(m => esc(m.template)))}
+    ${list('No template with this name', d.unmatched.map(esc), true)}
+    ${list('Skipped', d.bad.map(b => `${esc(b.file)} <span class="sub">(${esc(b.why)})</span>`))}`;
+  $('#ti-ok').textContent = n ? `Import ${fmt(n)} picture${n === 1 ? '' : 's'}` : 'Nothing to import';
+  $('#ti-ok').disabled = !n; $('#ti-msg').textContent = '';
+}
+async function tlPicsApply(btn) {
+  const fd = new FormData(); fd.append('file', TL_PICS.file); fd.append('apply', '1');
+  fd.append('replace', $('#ti-replace') && $('#ti-replace').checked ? '1' : '0');
+  btn.disabled = true;
+  try {
+    const d = await api('/api/templates/thumbnails/import', {method: 'POST', body: fd});
+    closeOv('ov-timp'); toast(`Imported ${fmt(d.matched.length)} picture${d.matched.length === 1 ? '' : 's'}`);
+    TL.v = Date.now(); await tlRefresh(TL.sel);
+  } catch (e) { $('#ti-msg').textContent = e.message; } finally { btn.disabled = false; }
+}
 async function syncTemplates(btn) {
   btn.disabled = true; btn.textContent = 'Scanning…';
   try { const d = await api('/api/templates/sync', {method: 'POST'}); toast(`Found ${fmt(d.found)} templates. ${d.added} added, ${d.hidden} no longer on disk.`); if (d.warning) toast(d.warning, true); await loadTemplates(); }
