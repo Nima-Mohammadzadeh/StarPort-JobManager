@@ -309,6 +309,7 @@
     ["Replaces Proof ID", "pl-replaces", "Replaces Proof ID", "PF-... of the proof this one updates. Blank for a new item."],
     ["Font Type and Size", "pl-font", "Font type and size", "e.g. Arial 8 pt"],
     ["Print", "pl-print", "Print", "e.g. Thermal transfer, 1 color"],
+    ["Print Color", "pl-color", "Print color (colored ribbon)", "", ["", "Blue", "Silver", "Gold", "Red", "White"]],
     ["Printer Speed", "pl-speed", "Printer speed", "e.g. 4 ips"],
     ["Printer Darkness", "pl-dark", "Printer darkness", "e.g. 18"],
     ["Rewind Orientation", "pl-rewind", "Rewind orientation", "e.g. Out, top first"]
@@ -317,7 +318,7 @@
   const CORE = ["Customer", "UPC or Item Number", "Label Size", "Item Type"];
   const COMPLETE = ["Customer", "Part Description", "UPC or Item Number", "Label Size", "Item Type", "Inlay", "Encoding Scheme",
     "Barcode Type", "Human Readable", "Font Type and Size", "Print", "Printer Speed", "Printer Darkness", "Starting Serial", "Rewind Orientation"];
-  const CARRY = { "Font Type and Size": "pl-font", "Print": "pl-print", "Printer Speed": "pl-speed", "Printer Darkness": "pl-dark", "Rewind Orientation": "pl-rewind" };
+  const CARRY = { "Font Type and Size": "pl-font", "Print": "pl-print", "Print Color": "pl-color", "Printer Speed": "pl-speed", "Printer Darkness": "pl-dark", "Rewind Orientation": "pl-rewind" };
   let plJob = "", plSending = false, plLast = null;
 
   function readPL() {
@@ -351,8 +352,9 @@
     if (!panel || $("pl-lib")) return;
     const sec = document.createElement("div");
     sec.className = "psec"; sec.id = "pl-lib";
-    const inputs = PL_INPUTS.map(([, id, label, hint]) =>
-      `<div><label for="${id}">${esc(label)}</label><input id="${id}" type="text" autocomplete="off" maxlength="200" placeholder="${esc(hint)}"></div>`).join("");
+    const inputs = PL_INPUTS.map(([, id, label, hint, opts]) => opts
+      ? `<div><label for="${id}">${esc(label)}</label><select id="${id}">${opts.map(o => `<option value="${esc(o)}">${esc(o || "None (standard black ribbon)")}</option>`).join("")}</select></div>`
+      : `<div><label for="${id}">${esc(label)}</label><input id="${id}" type="text" autocomplete="off" maxlength="200" placeholder="${esc(hint)}"></div>`).join("");
     sec.innerHTML = `<h3>Proof Library</h3>
       <div class="hint">Everything here is printed on the proof. Printer settings are copied from the proof being replaced when you leave them blank. Notes from step 2 print as Production Notes.</div>
       <div id="pl-fields" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px 16px;margin-top:10px">
