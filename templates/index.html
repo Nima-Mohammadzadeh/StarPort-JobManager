@@ -11,7 +11,7 @@
      semantic hues are kept at similar lightness so no status shouts louder than another:
      blue = in progress, amber = waiting (blue's complement, so active vs waiting is obvious),
      violet = held, green = done, red = problem. Every text/background pair is at least 4.5:1. */
-  --canvas:#E9F0F0; --surface:#FFFFFF; --sunk:#F2F7F7; --ink:#10252A; --muted:#4F6569;
+  --canvas:#DCE2E5; --surface:#F4F6F7; --sunk:#E9EDEF; --ink:#10252A; --muted:#4F6569;
   --line:#D1DDDF; --line-strong:#AEC0C3;
   --accent:#0F766E; --accent-dark:#0B5A54; --accent-soft:#DDF1EE;   /* teal: buttons, links, focus, selection */
   --blue:#2563A8; --blue-bright:#4A8FD8; --blue-soft:#E3EEF9;       /* blue: work in progress */
@@ -30,7 +30,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 /* ── Side navigation (always open; icons only on narrow screens) + slim top bar ── */
-:root{--sw:227px}
+:root{--sw:208px}
 @media (max-width:900px){:root{--sw:61px}.sidenav .lbl,.brand .bt{display:none}}
 .sidenav{position:fixed;left:0;top:0;bottom:0;width:var(--sw);background:var(--ink);color:#fff;z-index:30;display:flex;flex-direction:column;padding:10px 10px 11px;transition:width .18s ease;overflow:hidden}
 .brand{font-weight:650;font-size:17px;letter-spacing:.01em;display:flex;align-items:center;gap:11px;height:45px;padding:0 10px;margin-bottom:10px;white-space:nowrap}
@@ -51,7 +51,7 @@ header{display:flex;align-items:center;gap:16px;padding:0 18px;height:56px;backg
 .conn.bad{color:var(--red);font-weight:600}
 
 /* ── Buttons & fields ── */
-.btn{border:1px solid var(--line-strong);background:var(--surface);border-radius:var(--r);padding:7px 14px;cursor:pointer;font-weight:550;white-space:nowrap}
+.btn{border:1px solid var(--line-strong);background:var(--field,var(--surface));border-radius:var(--r);padding:7px 14px;cursor:pointer;font-weight:550;white-space:nowrap}
 .btn:hover{background:var(--sunk)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 .btn.primary:hover{background:var(--accent-dark)}
@@ -62,7 +62,7 @@ header{display:flex;align-items:center;gap:16px;padding:0 18px;height:56px;backg
 .btn:disabled{opacity:.5;cursor:default}
 label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);font-weight:500}
 label.f span.hint{font-weight:400;font-size:12px;order:3}
-input.i,select.i,textarea.i{border:1px solid var(--line-strong);border-radius:var(--r);padding:7px 10px;background:#fff;color:var(--ink);width:100%}
+input.i,select.i,textarea.i{border:1px solid var(--line-strong);border-radius:var(--r);padding:7px 10px;background:var(--field,var(--surface));color:var(--ink);width:100%}
 input.i:focus,select.i:focus,textarea.i:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px var(--accent-soft)}
 input.i.bad{border-color:var(--red);box-shadow:0 0 0 3px var(--red-soft)}
 textarea.i{resize:vertical;min-height:56px}
@@ -76,7 +76,7 @@ main{padding:20px 18px 60px;max-width:2200px;margin:0 auto}
 .search{position:relative;flex:0 1 380px}
 .search input{padding-left:32px}
 .search svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:15px;height:15px;color:var(--muted)}
-.seg{display:flex;border:1px solid var(--line-strong);border-radius:var(--r);overflow:hidden;background:#fff}
+.seg{display:flex;border:1px solid var(--line-strong);border-radius:var(--r);overflow:hidden;background:var(--surface)}
 .seg button{border:0;background:none;padding:6px 12px;cursor:pointer;border-right:1px solid var(--line);font-size:13px;color:var(--muted)}
 .seg button:last-child{border-right:0}
 .seg button.on{background:var(--ink);color:#fff}
@@ -159,7 +159,7 @@ table.jobs{width:100%;border-collapse:collapse}
 
 /* Roll grid in drawer */
 .rolls{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}
-.roll{border:1px solid var(--line-strong);border-radius:5px;background:#fff;padding:6px 4px 5px;text-align:center;cursor:pointer;line-height:1.2}
+.roll{border:1px solid var(--line-strong);border-radius:5px;background:var(--surface);padding:6px 4px 5px;text-align:center;cursor:pointer;line-height:1.2}
 .roll:hover{border-color:var(--accent)}
 .roll b{display:block;font-size:15px}
 .roll small{font-size:11px;color:var(--muted);font-family:var(--data)}
@@ -201,7 +201,7 @@ table.jobs{width:100%;border-collapse:collapse}
 .summary .row span:first-child{color:var(--muted)}
 .summary .row span:last-child{text-align:right}
 .summary .spill{color:var(--amber);font-size:12.5px;margin-top:4px}
-.tlist{border:1px solid var(--line);border-radius:var(--r);max-height:190px;overflow:auto;background:#fff}
+.tlist{border:1px solid var(--line);border-radius:var(--r);max-height:190px;overflow:auto;background:var(--surface)}
 .tlist label{display:flex;gap:8px;align-items:flex-start;padding:6px 10px;border-bottom:1px solid #EEF1F1;cursor:pointer;font-size:13px}
 .tlist label:last-child{border-bottom:0}
 .tlist label:hover{background:var(--sunk)}
@@ -220,7 +220,7 @@ table.jobs{width:100%;border-collapse:collapse}
 .bgrid{width:100%;border-collapse:collapse;font-size:13px}
 .bgrid th{font-weight:600;color:var(--muted);text-align:left;padding:4px 3px;font-size:12px;white-space:nowrap}
 .bgrid td{padding:2px 3px}
-.bgrid input{width:100%;border:1px solid var(--line);border-radius:4px;padding:5px 6px;background:#fff}
+.bgrid input{width:100%;border:1px solid var(--line);border-radius:4px;padding:5px 6px;background:var(--surface)}
 .bgrid input:focus{border-color:var(--accent);outline:none}
 .bgrid input.bad{border-color:var(--red);background:#FFF7F7}
 .bgrid td.res{font-size:12px;min-width:150px}
@@ -274,7 +274,7 @@ table.tl-table{width:100%;border-collapse:collapse}
 .tl-nm small{display:block;font-weight:400;color:var(--muted);font-size:12px}
 .tl-flag{display:inline-block;margin-left:6px;font-size:11.5px;font-weight:600;color:var(--red);background:var(--red-soft);border-radius:4px;padding:0 6px}
 .tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;padding:12px}
-.tcard{background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden;display:flex;flex-direction:column;text-align:left;padding:0;cursor:pointer}
+.tcard{background:var(--surface);border:1px solid var(--line);border-radius:8px;overflow:hidden;display:flex;flex-direction:column;text-align:left;padding:0;cursor:pointer}
 .tcard:hover{border-color:var(--accent)}
 .tcard.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
 .tcard .img{aspect-ratio:2/1;background:var(--sunk);display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px;width:100%}
@@ -326,10 +326,10 @@ table.tl-table{width:100%;border-collapse:collapse}
   .tl-fsel{display:flex;flex-direction:column}.tl-cwrap{display:none}.tl-hide-sm{display:none}}
 
 /* Settings */
-.panel{background:#fff;border:1px solid var(--line);border-radius:8px;padding:18px 20px;margin-bottom:16px;max-width:860px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:18px 20px;margin-bottom:16px;max-width:860px}
 /* settings: section list on the left, one compact section at a time */
 .set-layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:18px;align-items:start}
-.set-nav{position:sticky;top:76px;display:flex;flex-direction:column;gap:2px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px}
+.set-nav{position:sticky;top:76px;display:flex;flex-direction:column;gap:2px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:6px}
 .set-nav button{text-align:left;border:0;background:none;padding:10px 12px;border-radius:7px;font-size:15px;font-weight:600;color:var(--muted);cursor:pointer}
 .set-nav button:hover{background:var(--sunk);color:var(--ink)}
 .set-nav button.on{background:var(--accent-soft);color:var(--accent-dark)}
@@ -376,7 +376,7 @@ details.more p.d{margin:6px 0 0}
 .fi.k-roll_pause{border-left-color:#C98A1B}
 .fi.k-roll_undo,.fi.k-edited,.fi.k-archived,.fi.k-import{border-left-color:var(--line-strong)}
 .fi.k-note{border-left-color:#8BA3A8}
-.fi.k-note_important{border-left-color:var(--amber);background:#FFFBF2}
+.fi.k-note_important{border-left-color:var(--amber);background:#FBF3E2}
 .fi.k-status{border-left-color:var(--violet)}
 .fi.k-deleted{border-left-color:var(--red)}
 .fi.day{border:0;padding:8px 12px 2px;font-size:11.5px;color:var(--muted);font-weight:600;cursor:default;background:none}
@@ -386,30 +386,8 @@ details.more p.d{margin:6px 0 0}
 .who b{color:var(--ink)}
 .who.need{background:var(--amber-soft);color:var(--amber-ink);padding:8px 12px;border-radius:var(--r)}
 .who input{max-width:220px}
-.floor{display:grid;grid-template-columns:340px minmax(0,1fr);gap:16px;align-items:start}
-.floor-list{display:flex;flex-direction:column;gap:8px;position:sticky;top:72px;max-height:calc(100vh - 140px)}
-.floor-list .search{flex:none}
-#floor-cards{overflow:auto;display:flex;flex-direction:column;gap:6px;padding:2px}
-.fc{background:#fff;border:1px solid var(--line);border-radius:7px;padding:9px 11px;cursor:pointer;text-align:left;width:100%}
-.fc:hover{border-color:var(--line-strong)}
-.fc.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
-.fc .t{display:flex;align-items:center;gap:8px}
-.fc .t b{font-size:14.5px}
-.fc .t .pill{margin-left:auto;font-size:11.5px}
-.fc .c{font-size:13px;margin-top:1px}
-.fc .s{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fc .p{display:flex;align-items:center;gap:8px;margin-top:7px;font-size:12px;color:var(--muted)}
-.fc .bar{flex:1;height:5px;background:#D9E0E6;border-radius:3px;overflow:hidden}
-.fc .bar i{display:block;height:100%;background:var(--green)}
-.flag{display:inline-block;color:var(--amber);font-weight:600;font-size:12px;margin-top:5px}
-.work{background:#fff;border:1px solid var(--line);border-radius:8px;min-height:420px}
-.w-head{padding:16px 20px;border-bottom:1px solid var(--line);display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
-.w-head h2{margin:0;font-size:20px;font-weight:650}
-.w-head .sub{color:var(--muted);font-size:13px;margin-top:2px}
-.w-head .acts{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
-.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-.btline{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:8px;font-size:12.5px;color:var(--muted)}
-.btline b{color:var(--ink)}
+.floor{display:grid;grid-template-columns:240px minmax(0,1fr);gap:14px;align-items:start}
+.work{background:var(--surface);border:1px solid var(--line);border-radius:8px;min-height:420px}
 .chip{background:var(--sunk);border:1px solid var(--line);border-radius:4px;padding:1px 7px;font-size:12.5px}
 .w-body{padding:16px 20px 24px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:22px}
 .w-body h3{font-size:14px;margin:0 0 10px;font-weight:650}
@@ -431,8 +409,8 @@ details.more p.d{margin:6px 0 0}
 .roll .dot{display:block;width:6px;height:6px;border-radius:50%;background:var(--amber);margin:2px auto 0}
 .roll.d .dot{background:#FFE29A}
 .roll.nx{border:2px solid var(--accent)}
-.composer{border:1px solid var(--line-strong);border-radius:7px;padding:8px;margin-bottom:12px;background:#fff}
-.composer textarea{border:0;width:100%;resize:vertical;min-height:54px;outline:none;font:inherit}
+.composer{border:1px solid var(--line-strong);border-radius:7px;padding:8px;margin-bottom:12px;background:var(--field,var(--surface))}
+.composer textarea{background:transparent;border:0;width:100%;resize:vertical;min-height:54px;outline:none;font:inherit}
 .composer .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:1px solid #EEF1F1;padding-top:8px}
 .composer select{width:auto;padding:4px 8px}
 .composer label.ck{display:flex;gap:5px;align-items:center;font-size:13px}
@@ -445,7 +423,7 @@ details.more p.d{margin:6px 0 0}
 .note .m .acts button{background:none;border:0;color:var(--muted);cursor:pointer;font-size:12px;padding:2px 5px;border-radius:4px}
 .note .m .acts button:hover{background:var(--sunk);color:var(--ink)}
 .note p{margin:3px 0 0;white-space:pre-wrap;word-break:break-word}
-.note.important{background:#FFFBF2;margin:0 -8px;padding:8px;border-left:3px solid var(--amber);border-bottom-color:#F3E3C0}
+.note.important{background:#FBF3E2;margin:0 -8px;padding:8px;border-left:3px solid var(--amber);border-bottom-color:#F3E3C0}
 .helper-state{font-size:13.5px}
 .uprow{display:flex;gap:6px;align-items:center;margin-top:10px;flex-wrap:wrap}
 .uprow select{width:auto;padding:4px 8px}
@@ -453,61 +431,26 @@ details.more p.d{margin:6px 0 0}
 @container app (max-width:1650px){.hide-lg{display:none}}
 @container app (max-width:1280px){.with-feed{grid-template-columns:1fr}.feed{position:static;max-height:420px}.hide-md{display:none}}
 @media (max-width:1100px){.w-body{grid-template-columns:1fr}}
-@container app (max-width:900px){.floor{grid-template-columns:1fr}.floor-list{position:static;max-height:none}#floor-cards{max-height:300px}}
+@container app (max-width:900px){.floor{grid-template-columns:1fr}}
 
 /* roll tracking: one roll at a time */
-.strip i.r,.minibar i.r,.fc .bar i.r,.stack-bar i.r{background:var(--blue-bright)}
-.strip i.p,.minibar i.p,.stack-bar i.p,.fc .bar i.p{background:#E0A93B}
-.minibar,.fc .bar,.stack-bar{display:flex}
-.rsum{display:flex;gap:14px;font-size:13px;color:var(--muted);margin-bottom:6px;flex-wrap:wrap}
-.rsum b{color:var(--ink)} .rsum .r-run b{color:var(--blue)} .rsum .r-pause b{color:var(--amber)}
-.stack-bar{height:7px;background:#D9E0E6;border-radius:4px;overflow:hidden;margin-bottom:10px}
+.strip i.r,.minibar i.r,.fc-bar i.r,.stack-bar i.r{background:var(--blue-bright)}
+.strip i.p,.minibar i.p,.stack-bar i.p{background:#E0A93B}
+.minibar,.stack-bar{display:flex}
+.stack-bar{height:8px;background:#D9E0E6;border-radius:4px;overflow:hidden}
 .stack-bar i.d{background:var(--green)}
 .alldone{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--green-soft);border:1px solid #B9DCC5;border-radius:7px;padding:9px 12px;margin-bottom:10px;font-size:13.5px}
-.runners{font-size:12px;color:var(--blue);margin-top:4px}
-.pausers{font-size:12px;color:var(--amber);margin-top:2px}
 .w-top{padding:14px 20px 0}
-.w-body2{display:grid;grid-template-columns:minmax(230px,320px) minmax(0,1fr);gap:20px;padding:14px 20px 18px;align-items:start}
 .rlist{display:flex;flex-direction:column;gap:4px;max-height:560px;overflow:auto;padding:2px}
-.ri{display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:2px 8px;text-align:left;background:#fff;border:1px solid var(--line);border-left:5px solid #CBD3D5;border-radius:6px;padding:7px 10px;cursor:pointer;position:relative}
-.ri:hover{border-color:var(--line-strong)}
-.ri b{font-size:17px;grid-row:span 2}
-.ri .st{font-size:12.5px;font-weight:600}
-.ri .ser{font-size:11.5px;color:var(--muted);grid-column:2}
-.ri .dot{position:absolute;right:8px;top:8px;width:7px;height:7px;border-radius:50%;background:var(--amber)}
-.ri.s-running{border-left-color:var(--blue-bright)}.ri.s-running .st{color:var(--blue)}
-.ri.s-paused{border-left-color:#E0A93B;background:#FFFBF2}.ri.s-paused .st{color:var(--amber)}
-.ri.s-done{border-left-color:var(--green)}.ri.s-done .st{color:var(--green)}
-.ri.s-pending .st{color:var(--muted)}
-.ri.on{border-color:var(--ink);box-shadow:0 0 0 2px var(--ink)}
-.w-roll{border:1px solid var(--line);border-radius:9px;padding:14px 16px;background:#fff;position:sticky;top:66px}
 .rstate{padding:3px 10px;border-radius:999px;font-size:12.5px;font-weight:650;background:var(--sunk);color:var(--muted)}
 .rstate.s-running{background:#E4EFF9;color:var(--blue)}.rstate.s-paused{background:var(--amber-soft);color:var(--amber)}.rstate.s-done{background:var(--green-soft);color:var(--green)}
-.verify .vlist{margin-top:6px;display:flex;flex-direction:column;gap:3px}
-.verify .v{font-size:13px;padding:5px 8px;border-radius:5px;display:flex;flex-direction:column}
-.verify .v .data{font-size:11.5px;opacity:.8}
-.verify .v.ok{background:var(--green-soft);color:var(--green-ink)}.verify .v.bad{background:var(--red-soft);color:var(--red-ink)}
 .btn.big{padding:11px 20px;font-size:15.5px}
-.pausebox{display:none;gap:6px;margin-top:8px;align-items:center}
-.pausebox.on{display:flex}
 /* roll tracking: compact header, roll tiles, three-column work area */
-.w-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 24px;align-items:start;padding:14px 20px 12px;border-top:3px solid var(--sc);border-radius:8px 8px 0 0}
-.wh-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.wh-title h2{margin:0;font-size:20px}
-.wh-tk{font-weight:500;color:var(--muted);font-size:15px;margin-left:4px}
-.w-head .sub{margin-top:1px}
-.wh-prog{margin-top:10px;max-width:520px}
-.wh-prog .stack-bar{height:8px;margin-bottom:5px}
-.wh-prog .rsum{margin:0}
-.w-head .acts{margin-left:0;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
-.acts-row{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-.btcopy{display:flex;gap:2px;align-items:center;font-size:12px;color:var(--muted)}
-.btcopy span{margin-right:4px}
 .w-top{display:grid;gap:10px;padding:12px 20px 0}
 .w-top.two{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}
 .w-top .imp,.w-top .ticketnote{margin:0}
 .rlist{display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 330px);min-height:240px;overflow:auto;padding:3px}
-.rb-body{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:#fff}
+.rb-body{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:var(--surface)}
 .rb .rb-body{border-top-left-radius:0;border-top-right-radius:0;border-top:0}
 .rb-head{display:flex;align-items:center;gap:8px;width:100%;border:1px solid var(--line);background:var(--sunk);padding:6px 10px;cursor:pointer;border-radius:7px 7px 0 0;text-align:left;font-size:13px}
 .rb.closed .rb-head{border-radius:7px}
@@ -517,49 +460,6 @@ details.more p.d{margin:6px 0 0}
 .rb-head .rb-bar{width:54px;height:5px;border-radius:3px;background:#D9E0E6;overflow:hidden}
 .rb-head .rb-bar i{display:block;height:100%;background:var(--green)}
 .rb.full .rb-head .rb-n{color:var(--green);font-weight:600}
-.rb-body .ri{border:0;border-bottom:1px solid #EAEFF2;border-left:6px solid #C6D0D7;border-radius:0;background:#fff;padding:8px 10px}
-.rb-body .ri:last-child{border-bottom:0}
-.rb-body .ri.s-done{border-left-color:var(--green);background:#F6FBF8}
-.rb-body .ri.s-running{border-left-color:var(--blue-bright);background:#F3F8FD}
-.rb-body .ri:hover{background:#E9F3F2}
-.rb-body .ri.on{box-shadow:inset 0 0 0 2px var(--ink);position:relative;z-index:1}
-.rb-body .ri{display:grid;grid-template-columns:30px 16px minmax(0,1fr) minmax(0,86px);gap:0 8px;align-items:center;height:34px;padding:0 10px 0 8px}
-.rb-body .ri b{grid-row:auto;font-size:15px;text-align:right}
-.rb-body .ri .g{font-size:11px;color:var(--muted);text-align:center}
-.rb-body .ri.s-done .g{color:var(--green)}.rb-body .ri.s-running .g{color:var(--blue)}
-.rb-body .ri .ser{font-size:12.5px;color:var(--muted);grid-column:auto}
-.rb-body .ri .who{font-size:12px;color:var(--ink);text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rb-body .ri .dot{right:auto;left:36px;top:5px;width:7px;height:7px;box-shadow:0 0 0 2px #fff}
-.ri .dot{background:var(--amber)}
-.w-roll{container-type:inline-size}
-@container app (max-width:1350px){.w-head{grid-template-columns:1fr}.w-head .acts{align-items:flex-start}.acts-row{justify-content:flex-start}}
-@container app (max-width:1500px){.w-body2{grid-template-columns:minmax(300px,340px) minmax(0,1fr)}}
-@media (max-width:1100px){.w-head{grid-template-columns:1fr}.w-head .acts{align-items:flex-start}.acts-row{justify-content:flex-start}.w-body2{grid-template-columns:1fr}.rlist{max-height:240px}}
-.w-body2{grid-template-columns:minmax(250px,290px) minmax(0,1fr)}
-.w-roll{position:static;border:0;padding:0;background:none;container-type:inline-size}
-.rc{border:1px solid var(--line);border-radius:9px;background:#fff}
-.rc-head{position:sticky;top:56px;z-index:3;display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:10px 14px;background:#fff;border-bottom:1px solid var(--line);border-radius:9px 9px 0 0}
-.rc-nav{display:flex;align-items:center;gap:6px;flex:1 1 auto}
-.rc-nav h3{margin:0 4px;font-size:20px;font-weight:700;white-space:nowrap}
-.rc-nav h3 span{font-size:13px;font-weight:500;color:var(--muted)}
-.rc-nav .btn.sm{padding:2px 10px;font-size:18px;line-height:1.2}
-.rc-acts{display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap;margin-left:auto}
-.rc-sub{flex:1 0 100%;font-size:12.5px;color:var(--muted);margin-top:-2px}
-.rc .pausebox{padding:8px 14px;background:var(--sunk);margin:0;border-bottom:1px solid var(--line)}
-.rc-body{display:grid;grid-template-columns:minmax(0,1fr);gap:16px 20px;padding:14px}
-.rc-main{display:flex;flex-direction:column;gap:14px;min-width:0}
-.rc-strip{display:flex;flex-wrap:wrap;gap:6px 26px;margin:0;padding:10px 14px;background:var(--sunk);border:1px solid var(--line);border-radius:8px}
-.rc-strip dt{font-size:12px;color:var(--muted)}
-.rc-strip dd{margin:1px 0 0;font-size:15px}
-.rc-strip dd.big{font-size:22px;font-weight:700}
-.trange{width:100%;border-collapse:collapse}
-.trange th{text-align:left;font-size:12px;color:var(--muted);font-weight:600;padding:6px 10px 6px 0;white-space:nowrap;width:1%}
-.trange td{padding:6px 0;border-top:1px solid #EAEFF2}
-.trange tr:first-child td,.trange tr:first-child th{border-top:0}
-.trange td:last-child{text-align:right;width:1%}
-.trange td.epc{font-size:15px;word-break:break-all}
-.trange td.epc b{background:#FFF3C4;padding:0 2px;border-radius:2px}
-.rc .verify{margin-top:0;padding-top:12px;border-top:1px solid var(--line)}
 .rc-notes{min-width:0}
 .rtabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin-bottom:10px;flex-wrap:wrap}
 .rtabs button{background:none;border:0;border-bottom:2px solid transparent;padding:6px 10px;margin-bottom:-1px;cursor:pointer;font-weight:600;font-size:13.5px;color:var(--muted)}
@@ -567,36 +467,12 @@ details.more p.d{margin:6px 0 0}
 .rtabs button.on{color:var(--ink);border-bottom-color:var(--accent)}
 .rc-notes .feed-list{max-height:340px;border:1px solid var(--line);border-radius:7px;overflow:auto}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-@container (min-width:860px){.rc-body{grid-template-columns:minmax(0,1.15fr) minmax(300px,1fr)}.rc-body.one{grid-template-columns:1fr}}
-/* printer strip + printer buttons */
-.rc-printer{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line);background:#F4FAF9}
-.rc-printer .pl{font-size:14px;font-weight:650;color:var(--muted)}
-.rc-printer select{width:auto;min-width:260px;font-size:15.5px;font-weight:600;padding:8px 10px}
 .pchip{background:var(--accent-soft);color:var(--accent-dark);border-radius:6px;padding:1px 8px;font-weight:650;font-size:13.5px;white-space:nowrap}
 .pchip.none{background:var(--amber-soft);color:var(--amber)}
-.rc-rec dd.big{display:flex;align-items:center;gap:10px;font-size:26px;font-weight:750;color:var(--accent-dark)}
-.rc-rec dd small{font-size:13px;font-weight:600;color:var(--muted)}
-.rc-strip .rc-rec{flex:1 0 100%}
-.rc-strip dd{font-size:16.5px}
-/* roll list: larger text, record number leads */
-.rb-body .ri{grid-template-columns:34px 18px minmax(0,1fr) auto;height:44px;gap:0 9px;padding-left:8px}
-.rb-body .ri .rno{display:grid;place-items:center;height:26px;min-width:26px;padding:0 4px;border-radius:7px;background:#E8EDF2;border:1px solid #CDD6DE;font-size:14px;font-weight:700;color:var(--ink)}
-.rb-body .ri .g{font-size:13px}
-.rb-body .ri .rec{font-size:16px;font-weight:700;color:var(--ink);letter-spacing:-.01em;white-space:nowrap;line-height:1.2}
-.rb-body .ri .rec small{margin-left:6px;font-size:11px;font-weight:600;color:var(--muted)}
-/* .who is also the "who is working" form widget (margin-bottom, min-height, flex): reset it for the row */
-.rb-body .ri .who{display:block;margin:0;min-height:0;align-self:center;font-size:13px;line-height:1.2;color:var(--ink);max-width:96px}
-.rb-body .ri .who .pchip{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;font-size:12.5px}
 .rb-head{font-size:14.5px;padding:8px 10px}
 .rb-head .rb-n{font-size:13.5px}
 .rfilter button{font-size:13.5px}
 .rtabs button{font-size:14.5px}
-.trange th{font-size:13px}.trange td{font-size:15.5px}.trange td.epc{font-size:16px}
-.rc-nav h3{font-size:22px}
-.rc-sub{font-size:13.5px}
-.fc .c{font-size:14px}.fc .p{font-size:13px}.runners,.pausers,.flag{font-size:13px}
-.w-body2{grid-template-columns:minmax(300px,340px) minmax(0,1fr)}
-.floor-list{background:#fff;border:1px solid var(--line);border-radius:10px;gap:0;overflow:hidden}
 /* archive: sortable headers, scrolling table, pager */
 .archive-wrap{max-height:calc(100vh - 210px)}
 .archive-wrap.loading tbody{opacity:.55;transition:opacity .12s}
@@ -612,7 +488,7 @@ details.more p.d{margin:6px 0 0}
 .pager{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 4px;font-size:13.5px;color:var(--muted)}
 .pager b{color:var(--ink)}
 .pg-ctl{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.pg{min-width:34px;height:34px;padding:0 8px;border:1px solid var(--line-strong);background:#fff;border-radius:7px;font-weight:600;font-size:14px;color:var(--ink);cursor:pointer}
+.pg{min-width:34px;height:34px;padding:0 8px;border:1px solid var(--line-strong);background:var(--surface);border-radius:7px;font-weight:600;font-size:14px;color:var(--ink);cursor:pointer}
 .pg:hover:not(:disabled):not(.on){background:var(--sunk)}
 .pg.on{background:var(--accent);border-color:var(--accent);color:var(--on-fill)}
 .pg:disabled{opacity:.4;cursor:default}
@@ -622,23 +498,14 @@ details.more p.d{margin:6px 0 0}
 .fl-head{display:flex;gap:8px;padding:8px;border-bottom:1px solid var(--line);background:var(--sunk);flex:none}
 .fl-head select{width:auto;flex:0 0 auto;font-weight:600}
 .fl-head .search{flex:1 1 auto;min-width:0}
-#floor-cards{padding:8px;flex:1 1 auto;min-height:0}
-.fc{border-left:4px solid var(--sc,var(--line-strong));padding:8px 10px}
-.fc .t b{font-size:16px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fc .c{font-size:13px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fc .c .data{font-weight:700;color:var(--ink)}
-.fc .c .s{display:inline;color:var(--muted)}
 .jobs td.cust{font-size:16.5px;font-weight:650;color:var(--ink);white-space:nowrap}
 .jobs.d-compact td.cust{font-size:15.5px}
 .grp-btn .gname{font-size:15px}
 .seg.icons button{padding:4px 8px;display:flex;align-items:center}
 .seg.icons button.on{background:var(--ink);color:#fff}
 .icon-btn{padding:4px 8px;display:inline-flex;align-items:center}
-.fc .p{flex-wrap:wrap;row-gap:4px;margin-top:5px}.fc .bar{flex:1 0 100%}
-.verify{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
 .rfilter{margin-bottom:8px;width:100%}.rfilter button{flex:1;padding:4px 6px;white-space:nowrap}
 .w-rolls{min-width:0}
-@media (max-width:1100px){.w-body2{grid-template-columns:1fr}.rlist{max-height:260px}.w-roll{position:static;order:-1}}
 
 /* ── Jobs table: grouping, density, status colour ── */
 .bar-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -651,7 +518,7 @@ details.more p.d{margin:6px 0 0}
 .jobs tr.grp td{padding:0;background:var(--sunk);border-bottom:1px solid var(--line);border-top:1px solid var(--line)}
 .jobs tr.grp:hover{background:none}
 .grp-btn{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;padding:7px 9px;cursor:pointer;text-align:left;box-shadow:inset 3px 0 0 var(--sc)}
-.grp-btn:hover{background:#E8F2F1}
+.grp-btn:hover{background:rgba(14,31,36,.06)}
 .grp-btn .caret{width:14px;color:var(--muted);font-size:12px}
 .grp-btn .gname{font-weight:700;font-size:13.5px}
 .grp-btn .gcount{background:var(--sc);color:var(--on-fill);border-radius:999px;padding:0 8px;font-size:12px;font-weight:650}
@@ -753,10 +620,10 @@ details.more p.d{margin:6px 0 0}
    to get the previous look back.
    ════════════════════════════════════════════════════════════════════════════ */
 :root{
-  --canvas:#F0F3F4; --surface:#FFFFFF; --sunk:#F6F8F9; --sunk-2:#EEF2F3;
-  --line:#E1E7E9; --line-strong:#C9D3D6; --row-line:#EDF1F2;
+  --canvas:#DAE0E3; --surface:#F4F6F7; --sunk:#E9EDEF; --sunk-2:#DFE5E8; --field:#FCFDFD;
+  --line:#CFD7DB; --line-strong:#AEBBC1; --row-line:#DEE4E7;
   --ink:#0E1F24; --ink-2:#2B3E43; --muted:#566B70;
-  --hover:#F3F7F7;
+  --hover:#E8EDEF;
   --r:7px; --r-lg:10px;
   --sh-1:0 1px 2px rgba(14,31,36,.05);
   --sh-2:0 1px 2px rgba(14,31,36,.05),0 2px 8px -2px rgba(14,31,36,.07);
@@ -779,7 +646,7 @@ h1,h2,h3,.crumb{letter-spacing:-.012em}
 .sidenav nav button.on svg{color:#5ED0C2;opacity:1}
 .sidenav nav button.on::before{left:-8px;top:9px;bottom:9px}
 .nav-sep{background:rgba(255,255,255,.08);margin:8px 6px}
-header{height:52px;padding:0 20px;background:rgba(255,255,255,.86);backdrop-filter:saturate(1.6) blur(10px);-webkit-backdrop-filter:saturate(1.6) blur(10px);border-bottom:1px solid var(--line)}
+header{height:52px;padding:0 20px;background:rgba(249,250,251,.88);backdrop-filter:saturate(1.6) blur(10px);-webkit-backdrop-filter:saturate(1.6) blur(10px);border-bottom:1px solid var(--line)}
 .crumb{font-size:15px;font-weight:650}
 .conn{font-size:11.5px}
 main{padding:16px 20px 48px}
@@ -816,23 +683,23 @@ label.f span.hint{color:var(--muted)}
 
 /* jobs table */
 .tablewrap{border-color:var(--line);border-radius:var(--r-lg);box-shadow:var(--sh-2)}
-.jobs th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;font-weight:650;color:var(--muted);padding:8px 10px;background:#F8FAFA}
+.jobs th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;font-weight:650;color:var(--muted);padding:8px 10px;background:var(--sunk)}
 .jobs td{padding:7px 10px;border-bottom-color:var(--row-line)}
 .jobs .tk{font-size:14.5px;font-weight:700;letter-spacing:-.01em}
 .jobs td.cust{font-size:14.5px}
 .jobs .sub{font-size:12px}
 .jobs tbody tr{transition:background .08s}
 .jobs tbody tr:not(.grp):not(.sel):hover,.tl-table tbody tr:hover{background:var(--hover)}
-.jobs tr.grp td{background:linear-gradient(180deg,#F6F9F9,#F0F4F5);border-color:var(--line)}
+.jobs tr.grp td{background:var(--sunk-2);border-color:var(--line-strong)}
 .grp-btn{padding:6px 10px}
 .grp-btn .gname{font-size:13.5px;letter-spacing:-.005em}
 .grp-btn .gcount{font-size:11px;padding:1px 7px;font-weight:700}
-.minibar,.strip i,.progress,.fc .bar,.stack-bar,.rb-head .rb-bar,.grp-btn .gbar{background:#E3E9EB}
+.minibar,.strip i,.progress,.fc-bar,.stack-bar,.rb-head .rb-bar,.grp-btn .gbar{background:var(--line)}
 .strip i{width:8px;height:11px;border-radius:2px}
 
 /* side cards (feed / priority) */
 .feed,.pcard{border-radius:var(--r-lg);box-shadow:var(--sh-2)}
-.feed-head,.pc-head{padding:8px 12px;background:#F8FAFA;border-radius:var(--r-lg) var(--r-lg) 0 0}
+.feed-head,.pc-head{padding:8px 12px;background:var(--sunk);border-radius:var(--r-lg) var(--r-lg) 0 0}
 .feed-head h2,.pc-head h2{font-size:13px}
 .fi{padding:6px 12px 6px 11px;font-size:12.5px}
 .fi .meta{font-size:11px}
@@ -844,13 +711,12 @@ label.f span.hint{color:var(--muted)}
 .m-head{padding:14px 20px}
 .m-head h2{font-size:16px}
 .m-body{padding:16px 20px}
-.m-foot{padding:12px 20px;background:#F8FAFA;border-radius:0 0 12px 12px}
-.d-head{padding:16px 22px 14px;background:linear-gradient(180deg,#FFFFFF,#FAFCFC);border-radius:12px 12px 0 0}
+.m-foot{padding:12px 20px;background:var(--sunk);border-radius:0 0 12px 12px}
+.d-head{padding:16px 22px 14px;background:linear-gradient(180deg,var(--surface),#F4F6F7);border-radius:12px 12px 0 0}
 .d-title h2,.d-title h2 .tk{font-size:19px}
 .jm-tiles{gap:8px;margin-top:12px}
 .tile{background:var(--surface);border-color:var(--line);border-radius:8px;padding:9px 12px;box-shadow:var(--sh-1)}
-.tile dt,.kv dt,.rc-strip dt{font-size:11px;text-transform:uppercase;letter-spacing:.05em;font-weight:600;color:var(--muted)}
-.rc-strip .rc-rec dt{text-transform:none;letter-spacing:0;font-size:12.5px;font-weight:550}
+.tile dt,.kv dt{font-size:11px;text-transform:uppercase;letter-spacing:.05em;font-weight:600;color:var(--muted)}
 .tile dd{font-size:16px;letter-spacing:-.01em}
 .d-actions{gap:6px;margin-top:12px}
 .jm-body{padding:2px 22px 20px;gap:0 32px}
@@ -865,7 +731,7 @@ label.f span.hint{color:var(--muted)}
 /* panels, settings, templates, archive */
 .panel,.tl-cust,.tl-main,.tl-detail,.set-nav{border-color:var(--line);border-radius:var(--r-lg);box-shadow:var(--sh-2)}
 .panel{padding:16px 18px}
-.tl-table th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;font-weight:650;background:#F8FAFA}
+.tl-table th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;font-weight:650;background:var(--sunk)}
 .tl-table td{border-bottom-color:var(--row-line)}
 .tl-table .th-sort,.jobs th .th-sort{text-transform:inherit;letter-spacing:inherit;font-size:inherit}
 .tcard{border-radius:9px;box-shadow:var(--sh-1);transition:border-color .12s,box-shadow .12s}
@@ -874,43 +740,52 @@ label.f span.hint{color:var(--muted)}
 .pg{height:30px;min-width:30px;font-size:13px;border-color:var(--line-strong);box-shadow:var(--sh-1)}
 
 /* roll tracking */
-.floor{gap:14px}
-.floor-list{border-color:var(--line);border-radius:var(--r-lg);box-shadow:var(--sh-2)}
-.fl-head{background:#F8FAFA;padding:8px}
-#floor-cards{gap:6px;padding:8px;background:var(--sunk)}
-.fc{border-color:var(--line);border-left-width:3px;border-radius:8px;box-shadow:var(--sh-1);padding:8px 10px;transition:border-color .12s,box-shadow .12s}
-.fc:hover{border-color:var(--line-strong);box-shadow:var(--sh-2)}
-.fc.on{border-color:var(--accent);box-shadow:0 0 0 3px rgba(15,118,110,.14),var(--sh-2)}
-.fc .t b{font-size:14.5px;letter-spacing:-.01em}
-.fc .c{font-size:12.5px}
-.fc .p{font-size:12px;margin-top:6px}
-.runners,.pausers,.flag{font-size:12px}
 .work{border-color:var(--line);border-radius:var(--r-lg);box-shadow:var(--sh-2)}
-.w-head{padding:12px 18px 12px;border-top-width:3px;border-radius:var(--r-lg) var(--r-lg) 0 0;background:linear-gradient(180deg,#FFFFFF,#FAFCFC)}
-.wh-title h2{font-size:18px}
-.wh-tk{font-size:14px}
+/* roll tracking: compact job list and two-line job header */
+.floor-list{display:flex;flex-direction:column;position:sticky;top:72px;max-height:calc(100vh - 140px);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--sh-2);overflow:hidden}
+.fl-head{gap:6px;padding:8px;background:var(--surface)}
+.fl-head select{width:84px;height:30px;padding:0 4px;font-size:13px}
+.fl-head .search input{height:30px;font-size:13px}
+#floor-cards{flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column}
+.fc{display:flex;flex-direction:column;gap:3px;width:100%;padding:6px 10px 7px 12px;border:0;border-bottom:1px solid var(--row-line);border-radius:0;background:var(--surface);color:var(--ink);text-align:left;cursor:pointer;font:inherit}
+.fc:hover{background:var(--sunk)}
+.fc.on{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent)}
+.fc-l1,.fc-l2{display:flex;align-items:center;gap:6px;width:100%}
+.fc-l1 b{flex:1;min-width:0;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fc .pill{font-size:11px;padding:1px 7px;line-height:16px}
+.fc-l2{font-size:12px}
+.fc-l2 .tk{font-family:Consolas,Menlo,monospace;font-weight:700}
+.fc-l2 .ti{flex:1;min-width:0;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fc-l2 .fr{white-space:nowrap}
+.fc-bar{display:flex;width:100%;height:4px;border-radius:2px;background:var(--line);overflow:hidden}
+.fc-bar i{display:block;height:100%;background:var(--green)}
+.fc-l3{width:100%;font-size:12px;color:var(--blue);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fc-l3 .flag{color:var(--amber);font-weight:600}
+.w-head{display:flex;flex-direction:column;gap:7px;padding:10px 16px;background:var(--surface);border-bottom:1px solid var(--line);border-radius:var(--r-lg) var(--r-lg) 0 0}
+.wh-l1,.wh-l2{display:flex;align-items:center;gap:10px;min-width:0}
+.wh-l1{flex-wrap:wrap}.wh-l2{gap:6px;flex-wrap:wrap}
+.w-head .grow{flex:1}
+.w-head h2{margin:0;font-size:19px;white-space:nowrap}
+.wh-tk{font-size:14px;color:var(--muted);white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.wh-tk b{font-family:Consolas,Menlo,monospace;color:var(--ink)}
+.w-head .pill{font-size:12px;padding:2px 9px;flex:none}
+.wh-prog{display:flex;align-items:center;gap:10px;font-size:13px;white-space:nowrap;flex:none}
+.wh-prog .stack-bar{width:130px;flex:none}
+.wh-l2 .chip{box-shadow:none;border-color:var(--line);border-radius:5px;padding:2px 7px;font-size:12.5px;font-weight:400;white-space:nowrap}
+.wh-l2 .chip.data{font-family:Consolas,Menlo,monospace}
+.wh-l1 .btn{height:30px;padding:0 9px;font-size:13px;flex:none}
+.wh-l2{gap:8px;color:var(--muted);font-size:13px}.wh-l2 .data{font-family:Consolas,Menlo,monospace}.wh-sep{font-style:normal;opacity:.6}
+.wh-qty{font-size:13px;color:var(--muted);white-space:nowrap}.wh-qty .data{font-family:Consolas,Menlo,monospace}
+.w-head{position:relative}.w-head .wh-dot{position:absolute;top:8px;left:8px;width:10px;height:10px;border-radius:50%;background:currentColor;border:0;padding:0}
+.wh-l2:empty{display:none}
+.wh-l2{align-items:flex-start;flex-wrap:wrap}.wh-chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex:1 1 auto;min-width:0;padding-top:4px}
+.wh-l2 .imp{flex:1 1 auto;min-width:280px;margin:0;padding:6px 10px;font-size:13.5px;line-height:1.35;color:var(--ink)}.wh-l2 .imp b{display:inline;margin:0 6px 0 0;font-size:12px}.wh-l2 .imp p{margin:2px 0 0}.wh-l2 .wh-prog b{color:var(--ink)}
 .chip{background:var(--surface);border-color:var(--line-strong);border-radius:5px;padding:1px 7px;font-size:12px;font-weight:550;box-shadow:var(--sh-1)}
-.chips{gap:5px;margin-top:7px}
-.btline{margin-top:6px;font-size:12px}
 .w-top{padding:12px 18px 0}
-.w-body2{padding:12px 18px 16px;gap:16px}
 .imp{border-radius:8px;border-color:#EDD49B;box-shadow:inset 3px 0 0 var(--amber)}
 .ticketnote{border-radius:8px;background:var(--sunk)}
 .rb-body{border-color:var(--line);border-radius:8px;box-shadow:var(--sh-1)}
-.rb-body .ri{border-bottom-color:var(--row-line);height:40px}
-.rb-body .ri:hover{background:var(--hover)}
-.rb-body .ri.on{box-shadow:inset 0 0 0 2px var(--accent);background:#F2FAF9}
-.rb-body .ri .rno{background:var(--sunk-2);border-color:var(--line-strong);border-radius:6px;font-size:13px;height:24px;min-width:24px}
-.rb-body .ri .rec{font-size:15px}
-.rb-head{background:#F8FAFA;border-color:var(--line);font-size:13.5px;padding:7px 10px}
-.rc{border-color:var(--line);border-radius:var(--r-lg);box-shadow:var(--sh-2)}
-.rc-head{top:52px;padding:9px 14px;border-radius:var(--r-lg) var(--r-lg) 0 0;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
-.rc-nav h3{font-size:20px;letter-spacing:-.02em}
-.rc-printer{background:linear-gradient(180deg,#F5FAF9,#F0F7F6);padding:9px 14px}
-.rc-printer select{min-width:240px;font-size:14.5px;height:36px}
-.rc-strip{background:var(--sunk);border-color:var(--line);border-radius:8px;padding:10px 14px}
-.rc-rec dd.big{font-size:24px;letter-spacing:-.02em}
-.rc-body{padding:12px 14px;gap:14px 18px}
+.rb-head{background:var(--sunk-2);border-color:var(--line);font-size:13.5px;padding:7px 10px}
 .rtabs button{font-size:13.5px;padding:6px 10px}
 .rtabs button.on{border-bottom-color:var(--accent);color:var(--ink)}
 .rc-notes .feed-list{border-color:var(--line);border-radius:8px}
@@ -918,7 +793,6 @@ label.f span.hint{color:var(--muted)}
 .alldone{border-radius:8px}
 .composer{border-color:var(--line-strong);border-radius:8px;box-shadow:var(--sh-1)}
 .composer:focus-within{border-color:var(--accent);box-shadow:var(--ring)}
-.verify .v{border-radius:6px}
 
 /* job dialog, second pass: one stat strip, compact key/value rows, quieter notes */
 .jm-tiles{grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.35fr);gap:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--sh-1);overflow:hidden}
@@ -961,7 +835,9 @@ label.f span.hint{color:var(--muted)}
 /* ── Job pane: docked on the right (three-pane layout: nav | list | job). The list stays usable beside it. ── */
 :root{--pw:clamp(440px,36vw,640px)}
 .app{transition:margin-left .18s ease,margin-right .18s ease}
-body.pane-open .app{margin-right:var(--pw)}
+.jp-scrim{display:none;position:fixed;inset:0;background:rgba(16,37,42,.32);z-index:24}
+body.pane-over .jp-scrim{display:block}
+body.pane-over .job-pane{box-shadow:-14px 0 36px rgba(16,37,42,.22)}
 .job-pane{position:fixed;top:0;right:0;bottom:0;width:var(--pw);z-index:25;background:var(--surface);border-left:1px solid var(--line);
   box-shadow:-10px 0 28px rgba(16,37,42,.08);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;
   transform:translateX(100%);visibility:hidden;transition:transform .18s ease,visibility 0s linear .18s}
@@ -988,9 +864,49 @@ body.pane-open .app{margin-right:var(--pw)}
 body.pane-resizing{cursor:col-resize;user-select:none}
 body.pane-resizing .app,body.pane-resizing .job-pane{transition:none}
 .jobs tbody tr[data-id]:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+
+/* ── Job pane, condensed: sticky title, one stat strip, notes first, details and files fold away ── */
+.job-pane .jp-top{padding:9px 14px 8px}
+.job-pane .d-title{gap:8px}
+.job-pane .dt-main{min-width:0;flex:1}
+.job-pane .d-title h2{font-size:17px;line-height:1.25;overflow-wrap:anywhere}
+.job-pane .d-title .pill{margin-left:0;font-size:12px;padding:1px 9px 1px 8px}
+.job-pane .d-title .sub{font-size:12.5px;margin-top:1px;overflow-wrap:anywhere}
+.job-pane .d-head{padding:8px 14px 9px;border-bottom:1px solid var(--line);background:none}
+.job-pane .jm-tiles{grid-template-columns:repeat(3,minmax(0,1fr));background:var(--sunk)}
+.job-pane .jm-tiles .tile{padding:6px 10px 7px;border-top:0;border-left:1px solid var(--line)}
+.job-pane .jm-tiles .tile:first-child{border-left:0}
+.job-pane .jm-tiles .tile:nth-child(odd){border-left:1px solid var(--line)}
+.job-pane .jm-tiles .tile:first-child{border-left:0}
+.job-pane .jm-tiles .tile:nth-child(n+3){border-top:0}
+.job-pane .tile dt{font-size:10.5px}
+.job-pane .tile dd{font-size:15px}
+.job-pane .tile dd small{font-size:11.5px;margin-top:2px}
+.jm-serial{display:flex;gap:10px;align-items:baseline;margin-top:7px;font-size:12.5px;min-width:0}
+.jm-serial .k{color:var(--muted);flex:none}
+.jm-serial .v{min-width:0;overflow-wrap:anywhere;font-size:12.5px}
+.job-pane .d-actions{margin-top:8px;gap:5px}
+.job-pane .d-actions .btn{height:28px;padding:0 9px;font-size:12.5px}
+.job-pane .d-actions>.jm-more summary{height:28px;display:inline-flex;align-items:center}
+.job-pane .jm-body{padding:0 14px 20px;display:block}
+.job-pane .jm-body .warnbox,.job-pane .jm-body .ticketnote{margin:10px 0 0;padding:6px 10px;font-size:13px}
+.job-pane .jm-body .ticketnote b{display:inline;margin-right:6px;font-size:12px}
+.job-pane .d-sec{padding:0;border-bottom:1px solid var(--row-line)}
+.job-pane .d-sec:last-child{border-bottom:0}
+.d-fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:10px 0 8px;font-size:13px;font-weight:650;user-select:none}
+.d-fold>summary::-webkit-details-marker{display:none}
+.d-fold>summary::before{content:"\25B8";font-size:10px;color:var(--muted);transition:transform .12s;flex:none}
+.d-fold[open]>summary::before{transform:rotate(90deg)}
+.d-fold>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.d-fold>summary .cnt{font-weight:500;color:var(--muted);font-size:12px;margin-left:2px}
+.d-fold>summary .r{margin-left:auto;display:flex;gap:4px;align-items:center;font-weight:400}
+.d-fold-body{padding:0 0 12px}
+.job-pane .d-fold .kv{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 22px}
+.job-pane .d-fold .kv div{padding:3px 0;min-height:26px}
+.job-pane .d-fold .kv dt{font-size:12px}
+.job-pane .d-fold .kv dd{font-size:13px}
 @media (max-width:900px){
   .job-pane{width:100%;border-left:0;z-index:35}
-  body.pane-open .app{margin-right:0}
   .jp-resize{display:none}
 }
 
@@ -1002,7 +918,7 @@ body.pane-resizing .app,body.pane-resizing .job-pane{transition:none}
 :where(html[data-theme=dark]) .theme-btn .i-moon{display:none}
 html[data-theme=dark]{
   color-scheme:dark;
-  --canvas:#0B1619; --surface:#122126; --sunk:#0F1D21; --sunk-2:#1A2C32;
+  --field:#122126; --canvas:#0B1619; --surface:#122126; --sunk:#0F1D21; --sunk-2:#1A2C32;
   --line:#243A41; --line-strong:#35505A; --row-line:#1C3037; --hover:#17292F;
   --ink:#E4EEEF; --ink-2:#C3D3D5; --muted:#8FA6AB;
   --accent:#2DB3A6; --accent-dark:#4CC9BC; --accent-soft:#12383A;
@@ -1027,8 +943,7 @@ html[data-theme=dark]{--on-fill:#06161A; --amber-ink:#EBC98A; --red-ink:#F5B1AB;
 :where(html[data-theme=dark]) input.i,:where(html[data-theme=dark]) select.i,:where(html[data-theme=dark]) textarea.i,
 :where(html[data-theme=dark]) .seg,:where(html[data-theme=dark]) .roll,:where(html[data-theme=dark]) .tlist,:where(html[data-theme=dark]) .bgrid input,
 :where(html[data-theme=dark]) .tcard,:where(html[data-theme=dark]) .panel,:where(html[data-theme=dark]) .set-nav,:where(html[data-theme=dark]) .fc,
-:where(html[data-theme=dark]) .work,:where(html[data-theme=dark]) .composer,:where(html[data-theme=dark]) .ri,:where(html[data-theme=dark]) .w-roll,
-:where(html[data-theme=dark]) .rb-body,:where(html[data-theme=dark]) .rb-body .ri,:where(html[data-theme=dark]) .rc,:where(html[data-theme=dark]) .rc-head,
+:where(html[data-theme=dark]) .work,:where(html[data-theme=dark]) .composer,:where(html[data-theme=dark]) .rb-body,
 :where(html[data-theme=dark]) .floor-list,:where(html[data-theme=dark]) .pg,:where(html[data-theme=dark]) .rw-qr,:where(html[data-theme=dark]) .chip{background:var(--surface)}
 :where(html[data-theme=dark]) .seg{background:var(--sunk-2)}
 :where(html[data-theme=dark]) .rw-qr{background:#fff}
@@ -1039,28 +954,146 @@ html[data-theme=dark]{--on-fill:#06161A; --amber-ink:#EBC98A; --red-ink:#F5B1AB;
 :where(html[data-theme=dark]) .fl-head,:where(html[data-theme=dark]) .rb-head,:where(html[data-theme=dark]) .m-foot{background:var(--sunk)}
 :where(html[data-theme=dark]) .jobs td,:where(html[data-theme=dark]) .tl-table td,:where(html[data-theme=dark]) .d-sec,:where(html[data-theme=dark]) .tlist label,
 :where(html[data-theme=dark]) .blist div,:where(html[data-theme=dark]) .composer .row,:where(html[data-theme=dark]) .note,:where(html[data-theme=dark]) .sertable td,
-:where(html[data-theme=dark]) .dtab td,:where(html[data-theme=dark]) .pc-list li,:where(html[data-theme=dark]) .trange td{border-bottom-color:var(--row-line);border-top-color:var(--row-line)}
+:where(html[data-theme=dark]) .dtab td,:where(html[data-theme=dark]) .pc-list li{border-bottom-color:var(--row-line);border-top-color:var(--row-line)}
 :where(html[data-theme=dark]) .jobs tbody tr:hover,:where(html[data-theme=dark]) .jobs tbody tr:not(.grp):not(.sel):hover,
-:where(html[data-theme=dark]) .tl-table tbody tr:hover,:where(html[data-theme=dark]) .rb-body .ri:hover,:where(html[data-theme=dark]) .rb-head:hover,
+:where(html[data-theme=dark]) .tl-table tbody tr:hover,:where(html[data-theme=dark]) .rb-head:hover,
 :where(html[data-theme=dark]) .grp-btn:hover{background:var(--hover)}
 :where(html[data-theme=dark]) .jobs tr.grp td{background:linear-gradient(180deg,#14262B,#112024);border-color:var(--line)}
-:where(html[data-theme=dark]) .minibar,:where(html[data-theme=dark]) .strip i,:where(html[data-theme=dark]) .progress,:where(html[data-theme=dark]) .fc .bar,
+:where(html[data-theme=dark]) .minibar,:where(html[data-theme=dark]) .strip i,:where(html[data-theme=dark]) .progress,:where(html[data-theme=dark]) .fc-bar,
 :where(html[data-theme=dark]) .stack-bar,:where(html[data-theme=dark]) .rb-head .rb-bar,:where(html[data-theme=dark]) .grp-btn .gbar{background:#25393F}
 :where(html[data-theme=dark]) .ov{background:rgba(0,0,0,.6)}
 :where(html[data-theme=dark]) .d-head,:where(html[data-theme=dark]) .w-head{background:linear-gradient(180deg,#152A30,#122126)}
-:where(html[data-theme=dark]) .rc-printer{background:#102428}
-:where(html[data-theme=dark]) .rb-body .ri.s-done{background:#122A1E}
-:where(html[data-theme=dark]) .rb-body .ri.s-running{background:#112638}
-:where(html[data-theme=dark]) .rb-body .ri.on{background:#12302F}
-:where(html[data-theme=dark]) .rb-body .ri .rno{background:var(--sunk-2);border-color:var(--line-strong)}
-:where(html[data-theme=dark]) .ri.s-paused,:where(html[data-theme=dark]) .fi.k-note_important,:where(html[data-theme=dark]) .note.important{background:var(--amber-soft)}
+:where(html[data-theme=dark]) .fi.k-note_important,:where(html[data-theme=dark]) .note.important{background:var(--amber-soft)}
 :where(html[data-theme=dark]) .note.important{border-bottom-color:#4A3A17}
 :where(html[data-theme=dark]) .imp{border-color:#5A4720}
 :where(html[data-theme=dark]) .rstate.s-running{background:var(--blue-soft)}
-:where(html[data-theme=dark]) .trange td.epc b{background:#5A4A12;color:#FFF3C4}
 :where(html[data-theme=dark]) .st-in-progress{border-color:#2A4A68}:where(html[data-theme=dark]) .st-on-hold{border-color:#44396E}
 :where(html[data-theme=dark]) .st-pending{border-color:#5A4720}:where(html[data-theme=dark]) .st-complete{border-color:#2A5A36}:where(html[data-theme=dark]) .st-cancelled{border-color:#6B3532}
 :where(html[data-theme=dark]) .note .m .acts button{color:#7E959B}
+/* roll tracker table (mock: 42px rows, 26px pickers, 84px action) */
+.rt-card{background:var(--surface);border:1px solid var(--line);border-radius:8px;overflow:hidden;display:flex;flex-direction:column}
+.rt-card .rfilter{margin:0;border:0;border-radius:0;border-bottom:1px solid var(--line);background:var(--sunk);padding:4px;gap:2px}
+.rt-card .rfilter button{border:0;border-radius:5px;height:26px;padding:0 9px;color:#566B70;background:none}
+.rt-card .rfilter button.on{background:var(--surface);box-shadow:0 0 0 1px var(--line-strong);font-weight:700;color:#0E1F24}
+.rt-alert{padding:5px 10px;background:#FDECEA;color:#A32A1F;font-size:13px;font-weight:600;border-bottom:1px solid #F4C7C1}
+.rt-head{display:flex;gap:5px;padding:5px 6px;font-size:12px;font-weight:700;color:#566B70;letter-spacing:.04em;border-bottom:1px solid var(--row-line);white-space:nowrap}
+.rt-head .c1{width:185px}.rt-head .c2{flex:1;min-width:0;margin:0 4px;text-align:center;overflow:hidden;text-overflow:ellipsis}.rt-head .c3{width:104px}.rt-head .c4{width:78px}.rt-head .c5{width:98px;text-align:right}
+.rt-card .rlist{gap:0;padding:0;border:0;min-height:0;max-height:none;overflow:visible}
+.rt-card .rb-body{border:0;border-radius:0;box-shadow:none}
+.rt-card .rb-head{width:100%;height:28px;padding:0 10px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:var(--sunk-2);font-size:13.5px}
+.rrow{display:flex;align-items:center;gap:5px;height:42px;padding:0 6px;border-bottom:1px solid var(--sunk);background:var(--surface);position:relative}
+.rrow{cursor:pointer}.rrow:hover:not(.on){background:var(--hover)}.rrow.s-done{background:var(--surface)}
+.rrow.on{background:#DDF1EE;box-shadow:inset 3px 0 0 #0F766E}
+.rr-pick{width:158px;flex:none;height:34px;display:flex;align-items:center;gap:4px;border:0;background:none;padding:0;text-align:left;color:#0E1F24;font-size:14px;cursor:pointer;position:relative}
+.rr-n{flex:none;width:24px;font-size:14px}
+.rr-cp{flex:none;width:22px;height:22px;margin-left:0;padding:0;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:4px;background:none;color:#7A8E93;cursor:pointer}
+.rr-cp:hover,.rr-cp:focus-visible{background:#E4EFEF;color:#0B5A54}
+.rr-pick .g{flex:none;width:18px;text-align:center;font-size:12px;color:#2B3E43}
+.rlist .rrow.s-done .rr-pick .g{flex:none;width:18px;height:18px;border-radius:4px;background:#1F7A45;color:#fff;font-size:13px;font-weight:700;line-height:18px;text-align:center}
+.rrow.s-done .g{color:#1F5A37}.rrow.s-running .g{color:#2563A8}
+.rr-rec{font-family:Consolas,Menlo,monospace;font-weight:700;white-space:nowrap;font-size:13.5px}
+.rr-pick .dot{position:absolute;left:41px;top:3px;width:7px;height:7px;border-radius:50%;background:var(--amber);box-shadow:0 0 0 2px var(--surface)}
+.rr-epc{flex:1;min-width:0;margin:0 2px;overflow:hidden;display:flex;flex-direction:column;align-items:center;line-height:1.25;font-family:Consolas,Menlo,monospace;white-space:nowrap;font-size:14px;color:#2B3E43}
+.rr-epc small{font-size:10.5px;color:#566B70;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.rr-sel{height:26px;border:1px solid #AEBBC1;border-radius:5px;font-size:13px;background:var(--field,var(--surface));color:#566B70;padding:0 2px}
+.rr-printer{width:104px}.rr-name{width:78px}
+.rr-sel.set{color:#0E1F24}
+.rr-sel.run{border-color:#4A8FD8;color:#2563A8}
+.rr-sel:disabled{background:var(--sunk);opacity:1}
+.rr-sel.need{border:1.5px solid #C2372B;box-shadow:0 0 0 2px #F8D7D3}
+.rr-act{width:82px;height:26px;flex:none;border-radius:5px;font-size:13px;font-weight:700;white-space:nowrap;border:0;cursor:pointer;padding:0}
+.rr-act.start{background:#2563A8;color:#fff}.rr-act.complete{background:#2A7430;color:#fff}
+.rr-act.start.dash{border:1.5px dashed #2563A8;background:#E3EEF9;color:#1E4F86}
+.rr-act.complete.dash{border:1.5px dashed #2A7430;background:#E3F2E4;color:#1F5A37}
+.rr-when{width:98px;flex:none;text-align:right;font-size:12.5px;color:#566B70;white-space:nowrap}
+:where(html[data-theme=dark]) .rt-card,:where(html[data-theme=dark]) .rrow{background:var(--surface);border-color:var(--line)}
+:where(html[data-theme=dark]) .rrow.on{background:#12302F}
+:where(html[data-theme=dark]) .rr-pick,:where(html[data-theme=dark]) .rr-epc,:where(html[data-theme=dark]) .rr-sel.set{color:var(--ink)}
+/* roll panel: ~330px card right of the table; closed = narrow vertical button and the table takes the width */
+.w-body2{display:flex;gap:8px;align-items:flex-start;padding:12px 6px 16px}
+.w-rolls{flex:1 1 0;min-width:0}
+.w-roll{flex:none;width:350px;min-width:0;position:sticky;top:8px;align-self:flex-start}
+.rp-jobnotes{padding:6px 10px;display:flex;flex-direction:column;gap:5px;border-bottom:1px solid var(--row-line);max-height:34vh;overflow:auto;flex:none}
+.rp-jobnotes .imp,.rp-jobnotes .ticketnote{margin:0;padding:5px 9px;font-size:13px;line-height:1.35}
+.rp-jobnotes .imp b,.rp-jobnotes .ticketnote b{display:inline;margin:0 6px 0 0;font-size:12px}
+.rp-jobnotes .imp p{margin:3px 0 0}
+.w-body2.closed .w-roll{width:40px}
+.rp{background:var(--surface);border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column;overflow:hidden;max-height:calc(100vh - 24px)}
+.rp-head{padding:8px;border-bottom:1px solid var(--row-line);display:flex;flex-direction:column;gap:6px}
+.rp-nav{display:flex;align-items:center;gap:2px;min-width:0}
+.rp-nav .grow{flex:1;min-width:0}
+.rp-nav h3{margin:0 2px;font-size:16px;white-space:nowrap}
+.rp-nav h3 span{font-size:12px;color:#566B70;font-weight:400}
+.rp-ico{width:22px;height:28px;flex:none;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:#0E1F24;cursor:pointer;padding:0}
+.rp-ico.hide{border:0;background:var(--sunk);color:#0B5A54;font-weight:700}
+.rp-ico:disabled{opacity:.4;cursor:default}
+.rp-sub .rstate{padding:2px 9px;font-size:12px;white-space:nowrap;flex:none}
+.rp-sign{display:flex;align-items:center;gap:8px}
+.rp-sign #rp-need{flex:1;min-width:0}
+.rp-btn{height:28px;padding:0 6px;border:1px solid var(--line-strong);border-radius:6px;background:var(--surface);color:#0E1F24;font-size:12px;white-space:nowrap;cursor:pointer}
+.rp-link{height:28px;padding:0 2px;border:0;background:none;color:#566B70;font-size:12px;text-decoration:underline;cursor:pointer}
+.rp-sub{display:flex;align-items:center;gap:8px;min-width:0}
+.rp-st{flex:1;min-width:0;font-size:12.5px;line-height:1.3;color:#566B70;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rp-needrow:empty{display:none}
+.rp-data .rp-kv .data{overflow:hidden;text-overflow:ellipsis}
+.rp-name{width:96px;flex:none}
+.rp-alert{font-size:12.5px;color:#A32A1F;font-weight:600}
+.rp-pause{display:none;gap:6px;align-items:center;padding:6px 10px;background:#E3EEF9}
+.rp-pause.on{display:flex}
+.rp-pause input{flex:1;min-width:0;height:30px;font-size:13px;padding:0 8px}
+.rp-save{height:30px;padding:0 10px;border:0;border-radius:6px;background:#2563A8;color:#fff;font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer}
+.rp-data{padding:6px 10px;display:flex;flex-direction:column;gap:2px;border-bottom:1px solid var(--row-line);flex:none}
+.rp-lab{color:#566B70;font-size:11px;font-weight:700;letter-spacing:.04em}
+.rp-rec{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.rp-big{font-size:20px;font-weight:700;color:#0B5A54}
+.rp-file{display:flex;gap:8px;align-items:center;white-space:nowrap;font-size:12.5px;color:#566B70}
+.rp-file .data{font-size:12px;color:#2B3E43;background:var(--sunk);padding:1px 6px;border-radius:4px}
+.rp-kv{display:flex;gap:6px;align-items:center;font-size:14px}
+.rp-kv>span:first-child{color:#566B70;width:62px;flex:none;white-space:nowrap}
+.rp-kv .data{font-size:13.5px;flex:1;min-width:0;white-space:nowrap}
+.rp-kv .rp-ser{white-space:normal;line-height:1.3}
+.rp-kv .data b{background:#FCEFD2;font-weight:700}
+.rp-copy{flex:none;height:24px;width:26px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:0;background:#F2F7F7;border-radius:4px;font-size:12px;color:#0B5A54;cursor:pointer}
+.rp-notes{padding:6px 10px 10px;overflow:auto;min-height:0;flex:1}
+.rp-notes .rtabs{margin-bottom:6px;flex-wrap:nowrap}
+.rp-notes .rtabs button{font-size:13px;padding:5px 7px;white-space:nowrap}
+.rp-notes .feed-list{max-height:none;border:0}
+.rp-closed{width:40px;display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px 0;background:var(--surface);border:1px solid var(--line);border-radius:8px;color:#0B5A54;font-size:13px;cursor:pointer}
+.rp-closed>span:first-child{font-size:16px}
+.rp-closed .v{writing-mode:vertical-rl;font-weight:600;white-space:nowrap}
+/* dark theme: the table card pieces and the panel were written with light literals */
+html[data-theme=dark] .rt-card .rfilter{background:var(--sunk);border-bottom-color:var(--line)}
+html[data-theme=dark] .rt-card .rfilter button{color:var(--muted)}
+html[data-theme=dark] .rt-card .rfilter button.on{background:var(--surface);box-shadow:0 0 0 1px var(--line-strong);color:var(--ink)}
+html[data-theme=dark] .rt-alert{background:var(--red-soft);color:var(--red-ink);border-bottom-color:var(--line)}
+html[data-theme=dark] .rp-alert{color:var(--red-ink)}
+html[data-theme=dark] .rt-card .rb-head{background:var(--sunk-2);border-bottom-color:var(--line)}
+html[data-theme=dark] .rt-head{color:var(--muted);border-bottom-color:var(--line)}
+html[data-theme=dark] .rrow{border-bottom-color:var(--row-line)}
+html[data-theme=dark] .rrow.s-done{background:var(--sunk)}
+html[data-theme=dark] .rrow:hover:not(.on){background:var(--sunk)}
+html[data-theme=dark] .rrow.on{background:#12302F}
+html[data-theme=dark] .rr-epc,html[data-theme=dark] .rr-pick .g{color:var(--ink-2)}
+html[data-theme=dark] .rr-epc small,html[data-theme=dark] .rr-when{color:var(--muted)}
+html[data-theme=dark] .rr-sel{background:var(--sunk-2);border-color:var(--line-strong);color:var(--muted)}
+html[data-theme=dark] .rr-sel.set{color:var(--ink)}
+html[data-theme=dark] .rr-sel.run{border-color:var(--blue-bright);color:var(--blue)}
+html[data-theme=dark] .rr-sel:disabled{background:var(--sunk)}
+html[data-theme=dark] .rr-sel.need{border:1.5px solid #E5584B;box-shadow:0 0 0 2px #5A2723}
+html[data-theme=dark] .rr-act.start.dash{background:var(--blue-soft);color:var(--blue)}
+html[data-theme=dark] .rr-act.complete.dash{background:var(--green-soft);color:var(--green-ink)}
+html[data-theme=dark] .rr-pick .dot{box-shadow:0 0 0 2px var(--surface)}
+html[data-theme=dark] .rp,html[data-theme=dark] .rp-closed{background:var(--surface);border-color:var(--line)}
+html[data-theme=dark] .rp-head,html[data-theme=dark] .rp-data{border-bottom-color:var(--line)}
+html[data-theme=dark] .rp-data{border-bottom-color:var(--line)}html[data-theme=dark] .rr-cp{color:var(--muted)}html[data-theme=dark] .rr-cp:hover,html[data-theme=dark] .rr-cp:focus-visible{background:var(--sunk-2);color:var(--accent-dark)}
+html[data-theme=dark] .rp-nav h3 span,html[data-theme=dark] .rp-st,html[data-theme=dark] .rp-lab,html[data-theme=dark] .rp-file,html[data-theme=dark] .rp-kv>span:first-child,html[data-theme=dark] .rp-link{color:var(--muted)}
+html[data-theme=dark] .rp-ico,html[data-theme=dark] .rp-btn{background:var(--sunk-2);border-color:var(--line-strong);color:var(--ink)}
+html[data-theme=dark] .rp-ico.hide{background:var(--sunk-2);border:0;color:var(--accent-dark)}
+html[data-theme=dark] .rp-big,html[data-theme=dark] .rp-closed{color:var(--accent-dark)}
+html[data-theme=dark] .rp-file .data{background:var(--sunk-2);color:var(--ink-2)}
+html[data-theme=dark] .rp-kv .data b{background:#5A4A12;color:#FFF3C4}
+html[data-theme=dark] .rp-copy{background:var(--sunk-2);color:var(--accent-dark)}
+html[data-theme=dark] .rp-pause{background:var(--blue-soft)}
 </style>
 </head>
 <body>
@@ -1421,6 +1454,7 @@ html[data-theme=dark]{--on-fill:#06161A; --amber-ink:#EBC98A; --red-ink:#F5B1AB;
 </div>
 
 <!-- Job pane: docked on the right so the job list stays visible and clickable beside it -->
+<div class="jp-scrim" id="jp-scrim" onclick="closeDrawer()" aria-hidden="true"></div>
 <aside class="job-pane" id="job-pane" aria-labelledby="jm-title" tabindex="-1">
   <div class="jp-resize" id="jp-resize" role="separator" aria-orientation="vertical" aria-label="Resize job details" title="Drag to resize, double-click to reset"></div>
   <div class="jp-top" id="d-top"></div>
@@ -1864,6 +1898,7 @@ $('#q-archive').oninput = debounce(archiveFilter, 300);
 
 /* ───────────────────────── drawer ───────────────────────── */
 let OPEN_SEQ = 0, NAV_ID = null;
+const FOLD = {notes: true, info: true, files: false};   // which drawer sections are open (kept between jobs)
 async function openJob(id, keepRoll) {
   const seq = ++OPEN_SEQ;                              // quick J/K presses: only the last request renders
   NAV_ID = id;
@@ -1877,7 +1912,7 @@ async function openJob(id, keepRoll) {
   document.querySelectorAll('.jobs tbody tr').forEach(tr => tr.classList.toggle('sel', +tr.dataset.id === id));
   if (!wasOpen) JOB_OPENER = document.activeElement;
   renderDrawer(keepRoll);
-  pane.classList.add('on'); document.body.classList.add('pane-open');
+  pane.classList.add('on'); document.body.classList.add('pane-open'); syncPaneMode();
   placeResizer();
   pane.scrollTop = top;
   const row = document.querySelector(`#jobs-body tr[data-id="${id}"]`);
@@ -1887,11 +1922,15 @@ async function openJob(id, keepRoll) {
 }
 let JOB_OPENER = null;
 function jobOpen() { return $('#job-pane').classList.contains('on'); }
+/* The pane always floats over the page with a dim backdrop (click it to close), so the page behind never moves or reflows. */
+function syncPaneMode() {
+  document.body.classList.toggle('pane-over', jobOpen());
+}
 function closeDrawer() {
   if (!jobOpen()) { CURRENT = null; NAV_ID = null; return; }
   saveNoteDraft();
   OPEN_SEQ++; NAV_ID = null;
-  $('#job-pane').classList.remove('on'); document.body.classList.remove('pane-open'); CURRENT = null;
+  $('#job-pane').classList.remove('on'); document.body.classList.remove('pane-open'); syncPaneMode(); CURRENT = null;
   document.querySelectorAll('.jobs tr.sel').forEach(t => t.classList.remove('sel'));
   if (JOB_OPENER && document.contains(JOB_OPENER)) JOB_OPENER.focus(); JOB_OPENER = null;
 }
@@ -1960,10 +1999,12 @@ function renderDrawer(keepRoll) {
   const next = {'Pending': ['Start job', 'In Progress'], 'In Progress': ['Mark complete', 'Complete'],
                 'On Hold': ['Resume job', 'In Progress'], 'Complete': ['Reopen job', 'In Progress'], 'Cancelled': ['Reopen job', 'Pending']}[j.status];
   const tile = (k, v, extra = '') => `<div class="tile"><dt>${k}</dt><dd>${v}${extra}</dd></div>`;
+  const sub = [j.title, j.job_number, j.inlay_type, j.label_size].filter(Boolean).map(esc).join(' \u00b7 ') + (archived ? ', archived ' + day(j.archived_at) : '');
+  const running = rolls.filter(isRunning).length;
   $('#d-top').innerHTML = `
     <div class="d-title">
-      <div><h2 id="jm-title"><span class="tk data">${esc(j.job_ticket || '—')}</span> ${esc(j.customer)}</h2>
-      <div class="sub">${esc(j.title)} · ${esc(j.job_number)}${archived ? ', archived ' + day(j.archived_at) : ''}</div></div>
+      <div class="dt-main"><h2 id="jm-title"><span class="tk data">${esc(j.job_ticket || '—')}</span> ${esc(j.customer)}</h2>
+      <div class="sub">${sub}</div></div>
       <span class="pill ${stc(j.status)}">${esc(j.status)}</span>
       <span class="jp-nav">${(document.querySelector(`#jobs-body tr[data-id="${j.id}"]`) || {}).offsetParent ? `<button class="btn quiet" onclick="stepJob(-1)" title="Previous job (K)" aria-label="Previous job">‹</button><button class="btn quiet" onclick="stepJob(1)" title="Next job (J)" aria-label="Next job">›</button>` : ''}
       <button class="btn quiet x" onclick="closeDrawer()" aria-label="Close job details" title="Close (Esc)">✕</button></span>
@@ -1973,17 +2014,18 @@ function renderDrawer(keepRoll) {
       ${tile('Due', j.due_date ? dueHtml(j, new Date().toISOString().slice(0, 10)) : '<span class="sub">Not set</span>')}
       ${tile(j.job_type === 'special' ? 'Quantity' : 'To encode', fmt(total_qty || j.quantity), (j.overage_pct ? `<small>incl. +${j.overage_pct}% overage</small>` : '') + (addedQty ? `<small>${fmt(baseQty)} + ${fmt(addedQty)} added</small>` : ''))}
       ${tile('Rolls', rolls.length ? `${done} of ${rolls.length} done` : '—', rolls.length ? `<div class="progress"><i style="width:${done / rolls.length * 100}%"></i></div>
-        <small>${rolls.filter(isRunning).length ? rolls.filter(isRunning).length + ' in progress · ' : ''}${fmt(rolls.filter(isDone).reduce((a, r) => a + r.quantity, 0))} labels encoded</small>` : '')}
-      ${tile('Serial range', ranges.length ? `<span class="data tile-range">${rangeHtml}</span>` : '<span class="sub">None</span>')}
+        <small>${running ? running + ' running \u00b7 ' : ''}${fmt(rolls.filter(isDone).reduce((a, r) => a + r.quantity, 0))} labels encoded</small>` : '')}
     </dl>
+    ${ranges.length ? `<div class="jm-serial"><span class="k">Serials</span><span class="data v">${rangeHtml}</span></div>` : ''}
     <div class="d-actions">
       ${archived || !next ? '' : `<button class="btn primary" onclick="setStatus('${next[1]}')">${next[0]}</button>`}
       ${j.status === 'In Progress' && !archived ? `<button class="btn" onclick="setStatus('On Hold')">Put on hold</button>` : ''}
+      ${rolls.length ? `<button class="btn" onclick="trackJob(${j.id})">Roll tracking</button>` : ''}
       <button class="btn" onclick="openFolder()" ${j.folder_path ? '' : 'disabled'}>Open folder</button>
-      <button class="btn" onclick="window.open('/jobs/${j.id}/roll-sheet?print=1','_blank')" ${rolls.length ? '' : 'disabled'}>Print roll sheet</button>
+      <button class="btn" onclick="window.open('/jobs/${j.id}/roll-sheet?print=1','_blank')" ${rolls.length ? '' : 'disabled'}>Roll sheet</button>
       <button class="btn" onclick="openEdit()">Edit</button>
-      ${canAdd ? `<button class="btn" onclick="openAddData()">Add data</button>` : ''}
       <details class="jm-more" id="jm-more"><summary class="btn" aria-label="More actions">More ▾</summary><div class="menu">
+        ${canAdd ? `<button class="btn sm" onclick="openAddData()">Add data</button>` : ''}
         ${archived ? '' : j.priority_rank ? `<button class="btn sm" onclick="priorityChange('remove', ${j.id})">Remove from priority (#${j.priority_rank})</button>`
                                            : `<button class="btn sm" onclick="priorityChange('add', ${j.id})">Add to priority</button>`}
         ${archived ? `<button class="btn sm" onclick="archiveJob(true)">Move back to jobs</button>`
@@ -1996,46 +2038,35 @@ function renderDrawer(keepRoll) {
     </div>`;
 
   const kv = (k, v, cls = '') => `<div><dt>${k}</dt><dd class="${cls}">${v === '' || v == null ? '—' : v}</dd></div>`;
-  let h = '', right = '';
-  if (j.folder_path && !folder_exists) h += `<div class="warnbox full">The job folder can't be reached from the server right now.</div>`;
-  if (j.notes) h += `<div class="ticketnote full"><b>Notes from the ticket</b>${esc(j.notes)}</div>`;
-  h += '<div class="jm-col">';
+  const fold = (key, title, right, body) => `<details class="d-sec d-fold" ${FOLD[key] ? 'open' : ''} ontoggle="FOLD.${key}=this.open"><summary><span>${title}</span>${right ? `<span class="r">${right}</span>` : ''}</summary><div class="d-fold-body">${body}</div></details>`;
+  let h = '<div class="jm-col">';
+  if (j.folder_path && !folder_exists) h += `<div class="warnbox">The job folder can't be reached from the server right now.</div>`;
+  if (j.notes) h += `<div class="ticketnote"><b>Notes from the ticket</b>${esc(j.notes)}</div>`;
 
-  h += j.job_type === 'special' ? `<div class="d-sec"><h3>Special job <span class="chip-special">${j.data_sheet ? 'No UPC, ' + esc((sheetDef(j.data_sheet) || {customer: ''}).customer) + ' data sheet' : 'No UPC, no serials'}</span></h3><dl class="kv">
-    ${kv('Quantity', fmt(j.quantity), 'num')}${kv('Overage', j.overage_pct ? '+' + j.overage_pct + '%' : 'None')}
-    ${kv('Labels per roll', fmt(j.lpr), 'num')}${kv('Inlay', esc(j.inlay_type || ''))}${kv('Label size', esc(j.label_size || ''))}
-    ${j.data_sheet ? kv('Data sheet', esc((sheetDef(j.data_sheet) || {detail: j.data_sheet}).detail)) : ''}
-    ${j.data_sheet && ranges.length ? kv('Serial range', rangeHtml, 'data') : ''}
-    ${kv('Created by', esc(j.created_by || ''))}</dl></div>` : `<div class="d-sec"><h3>Encoding</h3><dl class="kv">
-    ${kv('UPC', esc(j.upc || ''), 'data')}
-    ${kv('Base quantity', fmt(j.quantity), 'num')}
-    ${kv('Overage', j.overage_pct ? '+' + j.overage_pct + '%' : 'None')}
-    ${kv('Labels per roll', fmt(j.lpr), 'num')}
-    ${kv('DB files', baseQty ? dbSplit(baseQty, j.qty_db).map(fmt).join(' + ') + adds.map(a => `; added #${a.seq}: ` + dbSplit(a.quantity, j.qty_db).map(fmt).join(' + ')).join('') : '', 'num wide')}
-    ${kv('Inlay', esc(j.inlay_type || ''))}
-    ${kv('Label size', esc(j.label_size || ''))}
-  </dl></div>`;
+  h += fold('notes', `Notes <span class="cnt">${CURRENT.notes.length}</span>`, '', `${composerHtml('d', rolls)}<div id="d-notes">${notesHtml(CURRENT.notes)}</div>`);
 
-  if (rolls.length) {
-    h += `<div class="d-sec slim"><h3>Rolls <span class="h-sub">${done} of ${rolls.length} done</span><span class="r"><button class="btn sm" onclick="trackJob(${j.id})">Open in roll tracking</button></span></h3></div>`;
-  }
+  const info = j.job_type === 'special' ? [
+    kv('Quantity', fmt(j.quantity), 'num'), kv('Overage', j.overage_pct ? '+' + j.overage_pct + '%' : 'None'), kv('Labels per roll', fmt(j.lpr), 'num'),
+    j.data_sheet ? kv('Data sheet', esc((sheetDef(j.data_sheet) || {detail: j.data_sheet}).detail), 'wide') : '',
+    kv('Created by', esc(j.created_by || ''))
+  ] : [
+    kv('UPC', esc(j.upc || ''), 'data'), kv('Base quantity', fmt(j.quantity), 'num'), kv('Overage', j.overage_pct ? '+' + j.overage_pct + '%' : 'None'), kv('Labels per roll', fmt(j.lpr), 'num'),
+    kv('DB files', baseQty ? dbSplit(baseQty, j.qty_db).map(fmt).join(' + ') + adds.map(a => `; added #${a.seq}: ` + dbSplit(a.quantity, j.qty_db).map(fmt).join(' + ')).join('') : '', 'num wide')
+  ];
+  info.push(kv('PO #', esc(j.po_number || '')), kv('Part #', esc(j.part_number || '')),
+    kv('Created', esc(j.created_at)), kv('Updated', esc(j.updated_at)), kv('Template', j.template_path ? esc(j.template_path.split(/[\\/]/).pop()) : '', 'wide'));
+  const special = j.job_type === 'special' ? `<span class="chip-special">${j.data_sheet ? 'No UPC, ' + esc((sheetDef(j.data_sheet) || {customer: ''}).customer) + ' data sheet' : 'No UPC, no serials'}</span>` : '';
+  h += fold('info', 'Job info', special, `<dl class="kv">${info.join('')}</dl>`);
 
-  right += `<div class="d-sec"><h3>Notes</h3>${composerHtml('d', rolls)}<div id="d-notes">${notesHtml(CURRENT.notes)}</div></div>`;
-
-  right += `<div class="d-sec"><h3>Files<span class="r">
-      <button class="btn sm quiet" onclick="regenerate(this)" ${folder_exists ? '' : 'disabled'}>Rewrite checklist and QC sheet</button>
-      <button class="btn sm quiet" onclick="openTemplatePick()" ${folder_exists ? '' : 'disabled'}>Add template</button></span></h3>
+  const filesRight = `<button class="btn sm quiet" onclick="event.preventDefault();regenerate(this)" ${folder_exists ? '' : 'disabled'}>Rewrite checklist</button>
+      <button class="btn sm quiet" onclick="event.preventDefault();openTemplatePick()" ${folder_exists ? '' : 'disabled'}>Add template</button>`;
+  h += fold('files', `Files <span class="cnt">${files.length}</span>`, filesRight, `
     ${j.folder_path ? `<div class="path" title="Click to copy" style="cursor:pointer" onclick="copyPath()">${esc(j.folder_path)}</div>` : '<div class="sub">No folder was created for this job.</div>'}
     <div class="files">${groupFiles(files, j.id, j.folder_path)}</div>
     ${folder_exists ? `<div class="uprow"><select class="i" id="up-folder" aria-label="Upload into"><option>Proof</option><option>Print</option><option>Data</option></select>
       <label class="btn sm">Add files<input type="file" multiple hidden onchange="uploadFiles(${j.id}, this)"></label>
-      <span class="sub" style="color:var(--muted);font-size:12.5px">Existing files are never overwritten.</span></div>` : ''}</div>`;
-
-  right += `<div class="d-sec"><h3>Details</h3><dl class="kv">
-    ${kv('PO #', esc(j.po_number || ''))}${kv('Part #', esc(j.part_number || ''))}${kv('Due date', esc(j.due_date || ''))}
-    ${kv('Created', esc(j.created_at))}${kv('Updated', esc(j.updated_at))}${kv('Template', j.template_path ? esc(j.template_path.split(/[\\/]/).pop()) : '', 'wide')}
-  </dl></div>`;
-  h += `</div><div class="jm-col">${right}</div>`;
+      <span class="sub" style="color:var(--muted);font-size:12.5px">Existing files are never overwritten.</span></div>` : ''}`);
+  h += '</div>';
 
   saveNoteDraft();
   $('#d-body').innerHTML = h;
@@ -2894,7 +2925,7 @@ async function saveShared(btn) {
   catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
 }
 async function saveEncoders() {
-  try { await api('/api/settings', {method: 'POST', body: {encoders: $('#s-encoders').value}}); await loadMeta(); $('#s-encoders').value = META.settings.encoders; toast('Encoder names saved'); }
+  try { await api('/api/settings', {method: 'POST', body: {encoders: $('#s-encoders').value}}); await loadMeta(); $('#s-encoders').value = META.settings.encoders; toast('Encoder names saved'); ENCODERS_LOADED = false; await loadEncoders(); if (WORK) renderWorkKeep(); }
   catch (e) { toast(e.message, true); }
 }
 async function savePrinters() {
@@ -2961,7 +2992,7 @@ function composerHtml(ctx, rolls, sel = '') {
   return `<div class="composer">
     <textarea id="${ctx}-note-body" placeholder="Add a note: lane issue, swapped inlay roll, customer request…" maxlength="2000"></textarea>
     <div class="row">
-      <select class="i" id="${ctx}-note-roll" aria-label="Note is about">
+      <select class="i" id="${ctx}-note-roll" aria-label="Note is about" data-for="${sel}">
         <option value="">Whole job</option>${(rolls || []).map(r => `<option value="${r.roll_number}" ${String(sel) === String(r.roll_number) ? 'selected' : ''}>Roll ${r.roll_number}</option>`).join('')}
       </select>
       <label class="ck"><input type="checkbox" id="${ctx}-note-imp"> Important</label>
@@ -3034,14 +3065,41 @@ $('#nm-cancel').onclick = () => nmDone(false);
 $('#nm-input').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); nmDone(true); } if (e.key === 'Escape') { e.stopPropagation(); nmDone(false); } });
 
 /* ───────────────────────── roll tracking page ───────────────────────── */
-let FLOOR = [], FLOOR_FILTER = 'running', WORK = null, WORK_ROLL = null, ROLL_FILTER = 'all', RECS = {}; const VERIFY = {};
+/* roll-tracker-logic:start */
+function rtRowAction(st, pick, namesOn) {
+  pick = pick || {};
+  const kind = st === 'pending' ? 'start' : st === 'running' ? 'complete' : null;
+  const missing = {printer: kind === 'start' && !pick.printer, name: !!namesOn && kind !== null && !pick.name};
+  return {kind, ready: kind !== null && !missing.printer && !missing.name, missing};
+}
+function rtNeedText(n, missing) {
+  const what = missing.printer && missing.name ? 'a printer and your name' : missing.name ? 'your name' : 'a printer';
+  return 'Roll ' + n + ': pick ' + what + ' first.';
+}
+function rtEpcTail(epcStart, epcEnd) {
+  return epcStart && epcEnd ? String(epcStart).slice(-5) + '\u2013' + String(epcEnd).slice(-5) : '\u2014';
+}
+function rtNextOpen(rolls, n, isDoneFn) {
+  const open = rolls.filter(r => r.roll_number !== n && !isDoneFn(r));
+  const after = open.find(r => r.roll_number > n);
+  const hit = after || open[0];
+  return hit ? hit.roll_number : null;
+}
+/* roll-tracker-logic:end */
+let FLOOR = [], FLOOR_FILTER = 'running', WORK = null, WORK_ROLL = null, ROLL_FILTER = 'all', RECS = {};
 let PRINTERS = {printers: [], busy: []};
-function setRollFilter(k) { ROLL_FILTER = k; renderWork(); }
+function setRollFilter(k) { ROLL_FILTER = k; renderWorkKeep(); }
 const FFILTERS = [['all', 'All', () => true], ['running', 'Active', j => j.status === 'In Progress'], ['queued', 'Queued', j => j.status === 'Pending'],
   ['hold', 'On hold', j => j.status === 'On Hold']];
+/* Encoder names come from Settings (GET /api/floor/config), loaded once. Empty list: no Name pickers, actions ask by popup. */
+let ENCODERS = [], ENCODERS_LOADED = false;
+async function loadEncoders() {
+  if (ENCODERS_LOADED) return;
+  try { ENCODERS = (await api('/api/floor/config')).encoders || []; ENCODERS_LOADED = true; } catch (_) { /* try again next load */ }
+}
 async function loadFloor(keepWork) {
   const d = await api('/api/floor'); FLOOR = d.jobs;
-  await loadPrinters();
+  await Promise.all([loadPrinters(), loadEncoders()]);
   renderFloor();
   if (WORK && !keepWork) openWork(WORK.job.id, true);
 }
@@ -3052,64 +3110,49 @@ function renderFloor() {
   const f = FFILTERS.find(x => x[0] === FLOOR_FILTER)[2];
   const rows = FLOOR.filter(f).filter(j => !q || [j.job_ticket, j.customer, j.title, j.upc, j.job_number].join(' ').toLowerCase().includes(q));
   $('#floor-cards').innerHTML = rows.length ? rows.map(j => {
-    const pct = j.roll_total ? j.roll_done / j.roll_total * 100 : 0;
-    return `<button class="fc ${WORK && WORK.job.id === j.id ? 'on' : ''}" style="--sc:${STATUS_COLOR[j.status] || 'var(--line-strong)'}" onclick="openWork(${j.id})">
-      <div class="t"><b>${esc(j.customer)}</b><span class="pill ${stc(j.status)}">${esc(j.status)}</span></div>
-      <div class="c"><span class="data">${esc(j.job_ticket || j.job_number)}</span><span class="s"> · ${esc(j.title)}</span></div>
-      <div class="p"><span class="bar"><i style="width:${pct}%"></i><i class="r" style="width:${j.roll_total ? ((j.running_rolls ? j.running_rolls.split(',').length : 0) + (j.paused_count || 0)) / j.roll_total * 100 : 0}%"></i></span>${j.roll_done} of ${j.roll_total} done${j.due_date ? ` · due ${esc(j.due_date)}` : ''}</div>
-      ${j.running_rolls ? `<div class="runners">${esc(runnersText(j.running_rolls))}</div>` : ''}${j.paused_count ? `<div class="runners">${j.paused_count} left in progress</div>` : ''}
-      ${j.important_count ? `<span class="flag">${j.important_count} important note${j.important_count > 1 ? 's' : ''}</span>` : ''}
+    const total = j.roll_total || 0, pct = total ? j.roll_done / total * 100 : 0;
+    const runN = (j.running_rolls ? j.running_rolls.split(',').length : 0) + (j.paused_count || 0);
+    const due = j.due_date ? ` \u00b7 due ${esc(dueMD(j.due_date))}` : '';
+    const sub = j.status === 'On Hold' ? 'On hold'
+      : j.running_rolls ? esc(runnersText(j.running_rolls)) + due
+      : j.paused_count ? `${j.paused_count} left in progress${due}`
+      : (j.status === 'Pending' ? 'Queued' : 'Nothing running') + due;
+    return `<button class="fc ${WORK && WORK.job.id === j.id ? 'on' : ''}" onclick="openWork(${j.id})">
+      <span class="fc-l1"><b>${esc(j.customer)}</b><span class="pill ${stc(j.status)}">${esc(j.status)}</span></span>
+      <span class="fc-l2"><span class="tk">${esc(j.job_ticket || j.job_number)}</span><span class="ti">${esc(j.title)}</span><span class="fr">${j.roll_done}/${total}</span></span>
+      <span class="fc-bar"><i style="width:${pct}%"></i><i class="r" style="width:${total ? runN / total * 100 : 0}%"></i></span>
+      <span class="fc-l3">${sub}${j.important_count ? `<span class="flag"> \u00b7 ${j.important_count} important</span>` : ''}</span>
     </button>`;
   }).join('') : `<div class="empty" style="padding:24px 10px">${q ? 'No jobs match.' : FLOOR_FILTER === 'running' ? 'No jobs are running. Start one from Queued.' : 'Nothing here.'}</div>`;
 }
 $('#q-floor').addEventListener('input', debounce(renderFloor, 150));
+function dueMD(d) {
+  const iso = dueIso(d); return iso ? iso.slice(5, 7) + '/' + iso.slice(8, 10) : d;
+}
 function runnersText(s) {
   return s.split(',').map(x => { const [n, w, p] = x.split(':'); return `Roll ${n} ${p ? 'on ' + p : '(no printer)'}${w ? ', ' + w : ''}`; }).join('; ');
 }
 async function loadPrinters() {
   try { PRINTERS = await api('/api/printers'); } catch (_) { /* keep what we had */ }
-  updatePrinterBar();
 }
 const busyOn = (name, job, roll) => PRINTERS.busy.find(b => b.printer.toLowerCase() === name.toLowerCase() && !(b.job_id === job && b.roll_number === roll));
-function printerBarHtml(r) {
-  const j = WORK.job, st = RSTATE(r);
-  if (st === 'done') return r.printer ? `<div class="rc-printer"><span class="pl">Ran on</span><b>${esc(r.printer)}</b></div>` : '';
-  const names = [...PRINTERS.printers]; if (r.printer && !names.some(n => n.toLowerCase() === r.printer.toLowerCase())) names.push(r.printer);
-  const cur = names.find(n => n.toLowerCase() === (r.printer || '').toLowerCase()) || '';
-  return `<div class="rc-printer"><label class="pl" for="printer-sel">${st === 'pending' ? 'Start on printer' : 'Running on'}</label>
-    <select class="i" id="printer-sel" onchange="setPrinter(this.value)">
-      <option value="" ${cur ? '' : 'selected'}>${st === 'pending' ? 'Choose a printer to start…' : 'No printer'}</option>
-      ${names.map(n => { const o = busyOn(n, j.id, r.roll_number);
-        return `<option value="${esc(n)}" ${n === cur ? 'selected' : ''}>${esc(n)}${o ? ` (busy: ${esc(o.customer)} roll ${o.roll_number})` : ''}</option>`; }).join('')}
-    </select></div>`;
-}
-function updatePrinterBar() {
-  const el = $('#rc-printer'); if (!el || !WORK || !currentRoll()) return;
-  el.innerHTML = printerBarHtml(currentRoll());
-}
-async function setPrinter(name) {
-  const r = currentRoll(), j = WORK.job; if (!r) return;
-  const o = name && busyOn(name, j.id, r.roll_number);
-  if (o && !confirm(`${name} is running ${o.customer} ${o.job_ticket || o.job_number}, roll ${o.roll_number}. Put roll ${r.roll_number} on it too?`)) return updatePrinterBar();
-  const who = await askName(name ? `Who is loading roll ${r.roll_number} on ${name}?` : `Who is taking roll ${r.roll_number} off its printer?`); if (!who) return updatePrinterBar();
-  try {
-    await api(`/api/jobs/${j.id}/rolls/${r.roll_number}/printer`, {method: 'POST', body: {printer: name, operator: who}});
-    toast(name ? `Roll ${r.roll_number} is on ${name}` : `Roll ${r.roll_number} taken off its printer`);
-    await openWork(j.id); loadFloor(true);
-  } catch (e) { toast(e.message, true); }
-}
+
 function trackJob(id) { closeDrawer(); showView('rolls'); openWork(id); }
 
+const workBusy = () => { const a = document.activeElement, p = $('#pausebox');
+  return !!((a && a.closest && a.closest('#work') && a.matches('input,textarea,select')) || (p && p.classList.contains('on'))); };
 async function openWork(id, quiet) {
   let d;
   try { d = await api('/api/jobs/' + id); } catch (e) { if (!quiet) toast(e.message, true); return; }
-  const draft = $('#w-note-body') ? [$('#w-note-body').value, $('#w-note-roll').value, $('#w-note-imp').checked] : null;
+  const draft = noteDraft();
   const sameJob = WORK && WORK.job.id === id;
-  if (!sameJob) { WORK_ROLL = null; ROLL_FILTER = 'all'; }
-  const vfocus = document.activeElement && document.activeElement.id === 'verify-in' ? $('#verify-in').value : null;
+  if (quiet && sameJob && workBusy()) return;   // background refresh: don't wipe an open dropdown or a typed note
+  if (!sameJob) {
+    WORK_ROLL = null; ROLL_FILTER = 'all'; ROW_NEED = null; PANEL_NAME = ''; PANEL_NEED = false;
+    Object.keys(ROW_PICK).forEach(k => { if (!k.startsWith(id + ':')) delete ROW_PICK[k]; });
+  }
   WORK = d; renderWork();
-  if (vfocus !== null && $('#verify-in')) { $('#verify-in').value = vfocus; $('#verify-in').focus(); }
-  if (draft && sameJob && $('#w-note-body')) { $('#w-note-body').value = draft[0]; $('#w-note-roll').value = draft[1]; $('#w-note-imp').checked = draft[2]; }
+  if (sameJob) noteDraftRestore(draft);
   renderFloor();
 }
 // "In progress" = started or left unfinished (older "paused" rolls count as in progress).
@@ -3129,7 +3172,7 @@ function pickDefaultRoll(rolls) {
 const BATCH = 10, BATCH_OPEN = {};
 function toggleBatch(b) {
   const k = WORK.job.id + ':' + b, el = document.querySelector(`.rb[data-b="${b}"]`);
-  BATCH_OPEN[k] = el.classList.contains('closed'); renderWork();
+  BATCH_OPEN[k] = el.classList.contains('closed'); renderWorkKeep();
 }
 /* Record numbers: what an encoder types into BarTender ("print records 1 to 500"). A roll's records follow on from
    the rolls before it. When the job's database is split into files of qty_db rows, numbering restarts in each file. */
@@ -3159,16 +3202,130 @@ function recMap(job, rolls, additions = []) {
 }
 const recText = sg => `${fmt(sg.from)}–${fmt(sg.to)}`;
 const recCopy = sg => `${sg.from}-${sg.to}`;
+/* One roll per row: [# glyph records] [EPC tail / serials] [printer] [name] [action]. Picks live in ROW_PICK until the action runs. */
+const ROW_PICK = {};
+let ROW_NEED = null;   // {n, missing:{printer, name}} after pressing a not-ready Start/Complete
+const rowKey = n => WORK.job.id + ':' + n;
+const rollByNo = n => WORK.rolls.find(x => x.roll_number === n);
+const noteRollSet = () => new Set(WORK.notes.filter(n => n.roll_number).map(n => n.roll_number));
+function rowSelectHtml(kind, r, st, value, missing) {
+  const j = WORK.job, none = kind === 'printer' ? (st === 'running' && r.printer ? 'No printer' : 'Printer') : 'Name\u2026';
+  let names = kind === 'printer' ? [...PRINTERS.printers] : [...ENCODERS];
+  if (value && !names.some(x => x.toLowerCase() === value.toLowerCase())) names.push(value);
+  const cur = names.find(x => x.toLowerCase() === (value || '').toLowerCase()) || '';
+  const opts = names.map(x => {
+    const busy = kind === 'printer' && st !== 'done' && busyOn(x, j.id, r.roll_number);
+    return `<option value="${esc(x)}" ${x === cur ? 'selected' : ''}>${esc(x)}${busy ? ' \u00b7 busy' : ''}</option>`;
+  }).join('');
+  const aria = kind === 'printer' ? `Printer for roll ${r.roll_number}` : `Who is working roll ${r.roll_number}`;
+  return `<select class="rr-sel rr-${kind} ${st === 'running' && kind === 'printer' ? 'run' : ''} ${cur ? 'set' : ''} ${missing ? 'need' : ''}" aria-label="${aria}" title="${esc(cur || none)}"
+    ${st === 'done' ? 'disabled' : ''} onchange="rowPick(${r.roll_number},'${kind}',this.value)"><option value="" ${cur ? '' : 'selected'}>${none}</option>${opts}</select>`;
+}
 function rollRowHtml(r, noteRolls) {
-  const st = RSTATE(r), who = st === 'done' ? r.completed_by : st === 'pending' ? '' : (r.paused_by || r.started_by);
-  const on = r.roll_number === WORK_ROLL, rec = RECS[r.roll_number], sg = rec.segs[0];
+  const st = RSTATE(r), who = st === 'done' ? r.completed_by : (r.paused_by || r.started_by);
+  const on = r.roll_number === WORK_ROLL, rec = RECS[r.roll_number], sg = rec.segs[0], n = r.roll_number;
+  const pk = ROW_PICK[rowKey(n)] || {}, namesOn = ENCODERS.length > 0;
   const rng = recText(sg) + (rec.segs.length > 1 ? ' +' : '');
-  const right = st === 'running' ? (r.printer ? `<span class="pchip">${esc(r.printer)}</span>` : '<span class="pchip none">No printer</span>') : esc(who || '');
-  const lbl = `Roll ${r.roll_number}, records ${recText(sg)}${rec.multi ? ` in database file ${sg.file}` : ''}, ${RLABEL[st]}${r.printer ? ' on ' + r.printer : ''}${who ? ' by ' + who : ''}${noteRolls.has(r.roll_number) ? ', has notes' : ''}`;
-  return `<button class="ri s-${st} ${on ? 'on' : ''}" role="option" aria-selected="${on}" data-n="${r.roll_number}" title="${esc(lbl)}" aria-label="${esc(lbl)}" onclick="openRoll(${r.roll_number})">
-    <span class="rno">${r.roll_number}</span><span class="g" aria-hidden="true">${RGLYPH[st]}</span>
-    <span class="rec data">${esc(rng)}${rec.multi ? `<small>${typeof sg.file === 'number' ? 'DB ' + sg.file : esc(sg.file)}</small>` : ''}</span><span class="who">${right}</span>
-    ${noteRolls.has(r.roll_number) ? '<span class="dot" title="Has notes"></span>' : ''}</button>`;
+  const fileTag = typeof sg.file === 'number' ? 'DB ' + sg.file : sg.file;
+  const lbl = `Roll ${n}, records ${recText(sg)}${rec.multi ? ` in database file ${fileTag}` : ''}, ${RLABEL[st]}${r.printer ? ' on ' + r.printer : ''}${who ? ' by ' + who : ''}${noteRolls.has(n) ? ', has notes' : ''}`;
+  const tip = (rec.multi ? fileTag + ' \u00b7 ' : '') + RLABEL[st] + (who ? ' \u00b7 ' + who : '');
+  const act = rtRowAction(st, pk, namesOn), need = ROW_NEED && ROW_NEED.n === n ? ROW_NEED.missing : {};
+  const printerVal = st === 'pending' ? pk.printer : r.printer, nameVal = st === 'done' ? r.completed_by : pk.name;
+  const tail = st === 'done'
+    ? `<span class="rr-when">${r.completed_at ? esc(r.completed_at.slice(5, 16).replace('-', '/')) + ' done' : 'done'}</span>`
+    : `<button class="rr-act ${st === 'running' ? 'complete' : 'start'} ${act.ready ? '' : 'dash'}" onclick="rowAct(${n})"
+        aria-label="${st === 'running' ? 'Complete' : 'Start'} roll ${n}" ${act.ready ? '' : `title="${esc(rtNeedText(n, act.missing))}"`}>${st === 'running' ? '\u2713 Complete' : '\u25b6 Start'}</button>`;
+  return `<div class="rrow s-${st} ${on ? 'on' : ''}" data-n="${n}" role="listitem">
+    <button class="rr-pick" ${on ? 'aria-current="true"' : ''} title="${esc(tip)}" aria-label="${esc(lbl)}" onclick="openRoll(${n})">
+      <b class="rr-n">${n}</b><span class="g" aria-hidden="true">${RGLYPH[st]}</span><span class="rr-rec data">${esc(rng)}</span>${noteRolls.has(n) ? '<span class="dot" title="Has notes"></span>' : ''}</button>
+    <button class="rr-cp" data-copy="${esc(recCopy(sg))}" onclick="copyRaw(this)" title="Copy records ${esc(recCopy(sg))}" aria-label="Copy records ${esc(recCopy(sg))} for roll ${n}">${COPY_ICON}</button>
+    <span class="rr-epc data" title="${r.epc_start ? esc('First ' + r.epc_start + '  Last ' + r.epc_end) : ''}"><span>${esc(rtEpcTail(r.epc_start, r.epc_end))}</span>${r.serial_start ? `<small>${fmt(r.serial_start)}\u2013${fmt(r.serial_end)}</small>` : ''}</span>
+    ${rowSelectHtml('printer', r, st, printerVal, need.printer)}${namesOn ? rowSelectHtml('name', r, st, nameVal, need.name) : ''}${tail}</div>`;
+}
+const rtAlertHtml = () => ROW_NEED ? `<div class="rt-alert" role="alert">${esc(rtNeedText(ROW_NEED.n, ROW_NEED.missing))}</div>` : '';
+function rowRefresh(n, focusKey) {
+  const el = document.querySelector(`.rrow[data-n="${n}"]`);
+  if (el) el.outerHTML = rollRowHtml(rollByNo(n), noteRollSet());
+  if (focusKey) rowFocus(n, focusKey);
+  const a = $('#rt-need'); if (a) a.innerHTML = rtAlertHtml();
+}
+/* Whole row opens the roll; selects, buttons and links keep their own behaviour. */
+document.addEventListener('click', e => {
+  const row = e.target.closest && e.target.closest('.rlist .rrow');
+  if (!row || e.target.closest('select,button,a,input,textarea,label')) return;
+  openRoll(+row.dataset.n);
+});
+function rowFocus(n, key) { const s = document.querySelector(`.rrow[data-n="${n}"] select.rr-${key}`); if (s) s.focus(); }
+const INFLIGHT = new Set();   // roll keys with a request on the way, so a double click sends one
+/* Who signs this action: the name picked on the row, else the popup when there are no encoder names to pick from. */
+async function rollWho(n, prompt, sub = '') {
+  const pk = ROW_PICK[rowKey(n)] || {};
+  if (pk.name) return pk.name;
+  return ENCODERS.length ? null : askName(prompt, sub);
+}
+/* Bring a row into view inside the roll list only; never scroll the page (that would hide the alert and header). */
+function listReveal(sel) {
+  const l = document.querySelector('.rlist'), r = l && l.querySelector(sel); if (!r) return;
+  const lt = l.getBoundingClientRect(), rt = r.getBoundingClientRect();
+  if (rt.top < lt.top) l.scrollTop -= lt.top - rt.top; else if (rt.bottom > lt.bottom) l.scrollTop += rt.bottom - lt.bottom;
+}
+function rowNeed(n, missing) {
+  ROW_NEED = {n, missing}; WORK_ROLL = n; renderWorkKeep();
+  listReveal(`.rrow[data-n="${n}"]`);
+}
+function busyOk(name, r) {
+  const o = name && busyOn(name, WORK.job.id, r.roll_number);
+  return !o || confirm(`${name} is running ${o.customer} ${o.job_ticket || o.job_number}, roll ${o.roll_number}. Put roll ${r.roll_number} on it too?`);
+}
+async function rowPick(n, key, value) {
+  const r = rollByNo(n), j = WORK.job, k = rowKey(n), st = RSTATE(r);
+  if (!r || st === 'done' || INFLIGHT.has(k)) return;
+  if (st === 'running' && key === 'printer') {
+    if (value === (r.printer || '')) return rowRefresh(n, key);
+    if (ENCODERS.length && !(ROW_PICK[k] || {}).name) { rowNeed(n, {printer: false, name: true}); return; }
+    if (!busyOk(value, r)) return rowRefresh(n, key);
+    const who = await rollWho(n, value ? `Who is loading roll ${n} on ${value}?` : `Who is taking roll ${n} off its printer?`); if (!who) return rowRefresh(n, key);
+    INFLIGHT.add(k);
+    try {
+      await api(`/api/jobs/${j.id}/rolls/${n}/printer`, {method: 'POST', body: {printer: value, operator: who}});
+      toast(value ? `Roll ${n} is on ${value}` : `Roll ${n} taken off its printer`);
+      delete ROW_PICK[k]; ROW_NEED = null; await openWork(j.id); loadFloor(true); rowFocus(n, key);
+    } catch (e) { toast(e.message, true); rowRefresh(n, key); }
+    finally { INFLIGHT.delete(k); }
+    return;
+  }
+  ROW_PICK[k] = {...(ROW_PICK[k] || {}), [key]: value};
+  if (ROW_NEED && ROW_NEED.n === n) {
+    ROW_NEED.missing = {...ROW_NEED.missing, [key]: false};
+    if (!ROW_NEED.missing.printer && !ROW_NEED.missing.name) ROW_NEED = null;
+  }
+  rowRefresh(n, key);
+}
+async function rowAct(n) {
+  const r = rollByNo(n), j = WORK.job, k = rowKey(n), st = RSTATE(r);
+  if (INFLIGHT.has(k)) return;
+  const act = rtRowAction(st, ROW_PICK[k], ENCODERS.length > 0);
+  if (!act.kind) return;
+  if (!act.ready) return rowNeed(n, act.missing);
+  const pk = ROW_PICK[k] || {};
+  INFLIGHT.add(k);
+  try {
+    if (act.kind === 'start') {
+      if (!busyOk(pk.printer, r)) { ROW_PICK[k] = {...pk, printer: ''}; return rowRefresh(n); }
+      const who = await rollWho(n, `Who is loading roll ${n} on ${pk.printer}?`); if (!who) return;
+      await api(`/api/jobs/${j.id}/rolls/${n}/printer`, {method: 'POST', body: {printer: pk.printer, operator: who}});
+      toast(`Roll ${n} is on ${pk.printer}`);
+    } else {
+      const who = await rollWho(n, `Who completed roll ${n}?`, `${j.customer}, ticket ${j.job_ticket || j.job_number}`); if (!who) return;
+      await api(`/api/jobs/${j.id}/rolls/${n}`, {method: 'POST', body: {status: 'complete', operator: who}});
+      toast(`Roll ${n} done`);
+      const next = rtNextOpen(WORK.rolls, n, isDone); if (next) WORK_ROLL = next;
+    }
+    delete ROW_PICK[k]; ROW_NEED = null;
+    await openWork(j.id); loadFloor(true);
+    listReveal('.rrow.on');
+  } catch (e) { toast(e.message, true); }
+  finally { INFLIGHT.delete(k); }
 }
 function rollBatchesHtml(rolls, noteRolls) {
   const shown = rolls.filter(r => ROLL_FILTER === 'all' || RSTATE(r) === ROLL_FILTER || r.roll_number === WORK_ROLL);
@@ -3188,66 +3345,68 @@ function rollBatchesHtml(rolls, noteRolls) {
       ${open ? `<div class="rb-body">${blocks[b].map(r => rollRowHtml(r, noteRolls)).join('')}</div>` : ''}</div>`;
   }).join('');
 }
+/* Keep a typed note across re-renders. The "Note is about" choice is kept only while the panel shows the same roll
+   it was drawn for; when the selected roll changes, the new roll's default wins so a note isn't filed on the old roll. */
+function noteDraft() {
+  const b = $('#w-note-body'), r = $('#w-note-roll');
+  return b ? {body: b.value, imp: $('#w-note-imp').checked, roll: r.value, drawnFor: r.dataset.for} : null;
+}
+function noteDraftRestore(d) {
+  const b = $('#w-note-body'); if (!d || !b) return;
+  b.value = d.body; $('#w-note-imp').checked = d.imp;
+  const r = $('#w-note-roll'); if (r.dataset.for === d.drawnFor) r.value = d.roll;
+}
+function renderWorkKeep() {
+  const draft = noteDraft();
+  renderWork();
+  noteDraftRestore(draft);
+}
 function renderWork() {
   const {job: j, rolls, notes, total_qty} = WORK;
+  const oldList = document.querySelector('.rlist'), keepTop = oldList && +oldList.dataset.job === j.id ? oldList.scrollTop : 0;
   RECS = recMap(j, rolls, WORK.additions || []);
   if (!rolls.some(r => r.roll_number === WORK_ROLL)) WORK_ROLL = pickDefaultRoll(rolls);
   const cnt = s => rolls.filter(r => RSTATE(r) === s).length;
   const done = cnt('done');
-  const important = notes.filter(n => n.important);
   const noteRolls = new Set(notes.filter(n => n.roll_number).map(n => n.roll_number));
   const statusBtns = {
     'Pending': `<button class="btn primary" onclick="workStatus('In Progress')">Start job</button>`,
-    'In Progress': `<button class="btn" onclick="workStatus('On Hold')">Put job on hold</button>`,
+    'In Progress': `<button class="btn" onclick="workStatus('On Hold')">Hold job</button>`,
     'On Hold': `<button class="btn primary" onclick="workStatus('In Progress')">Resume job</button>`,
   }[j.status] || '';
-  const dbf = (WORK.files || []).filter(f => f.folder === 'Data' && /\.(xlsx|csv)$/i.test(f.name));
-  const tpl = (WORK.files || []).filter(f => f.folder === 'Print' && /\.btw$/i.test(f.name));
-  const btLine = j.folder_path && (dbf.length || tpl.length) ? `<div class="btline"><b>BarTender</b>` +
-    tpl.map(f => `<span>Template <span class="data">${esc(f.name)}</span> <button class="btn sm quiet" data-path="${esc(fullPath(j.folder_path, f.path))}" onclick="copyThis(this)">Copy path</button></span>`).join('') +
-    dbf.map(f => `<span>Database <span class="data">${esc(f.name)}</span> <button class="btn sm quiet" data-path="${esc(fullPath(j.folder_path, f.path))}" onclick="copyThis(this)">Copy path</button></span>`).join('') + `</div>` : '';
-  const chips = [j.upc && `<span class="chip data">${esc(j.upc)}</span>`, j.label_size && `<span class="chip">${esc(j.label_size)}</span>`,
-    j.inlay_type && `<span class="chip">${esc(j.inlay_type)}</span>`, total_qty && `<span class="chip">${fmt(total_qty)} labels, ${rolls.length} rolls of ${fmt(j.lpr)}</span>`,
-    j.due_date && `<span class="chip">Due ${esc(j.due_date)}</span>`].filter(Boolean).join('');
+  const qtyTxt = [j.upc && `<span class="data">${esc(j.upc)}</span>`, total_qty && `<span>${fmt(total_qty)} labels \u00b7 ${rolls.length} rolls of ${fmt(j.lpr)}</span>`].filter(Boolean).length
+    ? `<span class="wh-qty">${[j.upc && `<span class="data">${esc(j.upc)}</span>`, total_qty && `${fmt(total_qty)} labels \u00b7 ${rolls.length} rolls of ${fmt(j.lpr)}`].filter(Boolean).join(' \u00b7 ')}</span>` : '';
   const pct = n => rolls.length ? n / rolls.length * 100 : 0;
 
   const listHtml = !rolls.length ? `<div class="ticketnote">This job has no rolls to track (no UPC or labels per roll).</div>` : `
     ${done === rolls.length ? `<div class="alldone"><b>All ${rolls.length} rolls done.</b>
       ${j.status !== 'Complete' ? `<button class="btn primary sm" onclick="workStatus('Complete')">Mark job complete</button>` : ''}</div>` : ''}
-    <div class="seg sm rfilter" role="group" aria-label="Filter rolls">${[['all', 'All', rolls.length], ['pending', 'Not started', cnt('pending')], ['running', 'In progress', cnt('running')], ['done', 'Done', done]].map(([k, l, n]) =>
+    <div class="rt-card"><div class="seg sm rfilter" role="group" aria-label="Filter rolls">${[['all', 'All', rolls.length], ['pending', 'Not started', cnt('pending')], ['running', 'In progress', cnt('running')], ['done', 'Done', done]].map(([k, l, n]) =>
       `<button class="${k === ROLL_FILTER ? 'on' : ''}" aria-pressed="${k === ROLL_FILTER}" onclick="setRollFilter('${k}')">${l}<b>${n}</b></button>`).join('')}</div>
-    <div class="rlist" role="listbox" aria-label="Rolls">${rollBatchesHtml(rolls, noteRolls)}</div>`;
+    <div id="rt-need">${rtAlertHtml()}</div>
+    <div class="rt-head"><span class="c1"># RECORDS</span><span class="c2">EPC LAST 5 HEX / SERIALS</span><span class="c3">PRINTER</span>${ENCODERS.length ? '<span class="c4">NAME</span>' : ''}<span class="c5">ACTION</span></div>
+    <div class="rlist" role="list" aria-label="Rolls" data-job="${j.id}">${rollBatchesHtml(rolls, noteRolls)}</div></div>`;
 
-  const pctDone = rolls.length ? Math.round(done / rolls.length * 100) : 0;
-  const prog = rolls.length ? `<div class="wh-prog" role="group" aria-label="Job progress">
-      <div class="stack-bar" aria-hidden="true"><i class="d" style="width:${pct(done)}%"></i><i class="r" style="width:${pct(cnt('running'))}%"></i></div>
-      <div class="rsum"><span><b>${done}</b> of ${rolls.length} rolls done (${pctDone}%)</span><span class="r-run"><b>${cnt('running')}</b> in progress</span>
-        <span><b>${cnt('pending')}</b> not started</span></div></div>` : '';
-  const copyBtns = btLine ? `<div class="btcopy"><span>BarTender</span>` +
-    tpl.map(f => `<button class="btn sm quiet" title="${esc(f.name)}" data-path="${esc(fullPath(j.folder_path, f.path))}" onclick="copyThis(this)">Copy template path</button>`).join('') +
-    dbf.map(f => `<button class="btn sm quiet" title="${esc(f.name)}" data-path="${esc(fullPath(j.folder_path, f.path))}" onclick="copyThis(this)">Copy database path</button>`).join('') + `</div>` : '';
-  const impHtml = important.length ? `<div class="imp"><b>Important</b>${important.map(n => `<p>${n.roll_number ? `<b style="display:inline;color:inherit">Roll ${n.roll_number}:</b> ` : ''}${esc(n.body)} <span style="color:var(--muted);font-size:12px">— ${esc(n.author || '')}</span></p>`).join('')}</div>` : '';
-  const tkHtml = j.notes ? `<div class="ticketnote"><b>Notes from the ticket</b>${esc(j.notes)}</div>` : '';
   $('#work').innerHTML = `
-    <div class="w-head" style="--sc:${STATUS_COLOR[j.status] || 'var(--line-strong)'}">
-      <div class="wh-main">
-        <div class="wh-title"><h2>${esc(j.customer)} <span class="wh-tk">ticket ${esc(j.job_ticket || '—')}</span></h2><span class="pill ${stc(j.status)}">${esc(j.status)}</span></div>
-        <div class="sub">${esc(j.title)} · ${esc(j.job_number)}</div><div class="chips">${chips}</div>${prog}</div>
-      <div class="acts"><div class="acts-row">${statusBtns}
+    <div class="w-head">
+      <span class="wh-dot ${stc(j.status)}" role="img" aria-label="Job status: ${esc(j.status)}" title="${esc(j.status)}"></span>
+      <div class="wh-l1"><h2>${esc(j.customer)}</h2>
+        <span class="wh-tk">ticket <b>${esc(j.job_ticket || '\u2014')}</b> ${j.inlay_type ? ' \u00b7 ' + esc(j.inlay_type) : ''}</span>
+        ${qtyTxt}<span class="grow"></span>${statusBtns}
         <button class="btn" onclick="openFolder(${j.id}, ${esc(JSON.stringify(j.folder_path || ''))})" ${j.folder_path ? '' : 'disabled'}>Open folder</button>
         <button class="btn" onclick="window.open('/jobs/${j.id}/roll-sheet?print=1','_blank')" ${rolls.length ? '' : 'disabled'}>Print roll sheet</button>
-        <button class="btn quiet" onclick="openJob(${j.id})">Job details</button></div>${copyBtns}</div>
+        <button class="btn" onclick="openJob(${j.id})">Job details</button></div>
+      <div class="wh-l2">${importantNotesHtml()}</div>
     </div>
-    ${impHtml || tkHtml ? `<div class="w-top ${impHtml && tkHtml ? 'two' : ''}">${impHtml}${tkHtml}</div>` : ''}
-    <div class="w-body2">
+    <div class="w-body2 ${PANEL_OPEN || !currentRoll() ? '' : 'closed'}">
       <div class="w-rolls">${listHtml}</div>
       <div class="w-roll" id="rollpanel">${rollPanelHtml()}</div>
     </div>`;
+  if (keepTop && $('.rlist')) $('.rlist').scrollTop = keepTop;
   if (NOTE_TAB === 'hist') loadJobHistory(j.id);
 }
 
-/* One card per roll: header with the actions, what the roll is (strip + tag range), the tag check, and
-   notes/history in tabs. On a wide card the notes sit beside the data; on a narrow one they stack under it. */
+/* Selected roll: notes/history tabs (the panel itself is rollPanelHtml, below). */
 let NOTE_TAB = 'roll';
 const currentRoll = () => (WORK.rolls || []).find(x => x.roll_number === WORK_ROLL) || null;
 function notesBlockHtml(r) {
@@ -3257,7 +3416,7 @@ function notesBlockHtml(r) {
   const body = tab === 'hist' ? '<div id="w-hist" class="feed-list"></div>'
     : `${composerHtml('w', rolls, tab === 'roll' && r ? r.roll_number : '')}<div>${tab === 'roll' && !rn.length ? `<div style="color:var(--muted);font-size:13px">No notes on roll ${r.roll_number} yet.</div>` : notesHtml(tab === 'roll' ? rn : notes)}</div>`;
   return `<div class="rtabs" role="tablist" aria-label="Notes and history">${tabs.map(([k, l, n]) =>
-    `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" onclick="setNoteTab('${k}')">${l}${n !== undefined ? `<b>${n}</b>` : ''}</button>`).join('')}</div>${body}`;
+    `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" onclick="setNoteTab('${k}')">${l}${n !== undefined ? ` (${n})` : ''}</button>`).join('')}</div>${body}`;
 }
 function setNoteTab(t) {
   const d = $('#w-note-body') ? [$('#w-note-body').value, $('#w-note-imp').checked] : null;
@@ -3272,120 +3431,124 @@ function refreshCard() {
   if (NOTE_TAB === 'hist') loadJobHistory(WORK.job.id);
 }
 function copyRaw(btn) { copyText(btn.dataset.copy); toast('Copied'); }
+/* Roll panel (right of the table): header with roll nav + status + sign-off actions, BarTender records, notes/history tabs.
+   Reset / Reopen / "Left in progress" are signed with the panel Name pick (PANEL_NAME, memory only); pending rolls get no panel actions. */
+let PANEL_OPEN = true, PANEL_NAME = '', PANEL_NEED = false;
+try { PANEL_OPEN = localStorage.getItem('jm_rt_panel') !== '0'; } catch (_) { /* private mode: stay open */ }
+function togglePanel() {
+  PANEL_OPEN = !PANEL_OPEN;
+  try { localStorage.setItem('jm_rt_panel', PANEL_OPEN ? '1' : '0'); } catch (_) { /* not saved */ }
+  const b = $('.w-body2'); if (b) b.classList.toggle('closed', !PANEL_OPEN && !!currentRoll());
+  refreshCard();
+}
+function panelNeed(on) {
+  PANEL_NEED = on;
+  const s = $('#rp-name'); if (s) s.classList.toggle('need', on);
+  const a = $('#rp-need'); if (a) a.innerHTML = on ? '<div class="rp-alert" role="alert">Pick your name to sign this action.</div>' : '';
+}
+function setPanelName(v) {
+  PANEL_NAME = v;
+  const s = $('#rp-name'); if (s) s.classList.toggle('set', !!v);
+  panelNeed(false);
+}
+/* Who signs a panel action: the panel pick; with names configured and none picked, flag the select; with no names, ask by popup. */
+async function panelWho(prompt, sub = '') {
+  if (PANEL_NAME) return PANEL_NAME;
+  if (ENCODERS.length) { panelNeed(true); const s = $('#rp-name'); if (s) s.focus(); return null; }
+  return askName(prompt, sub);
+}
+function panelNameHtml() {
+  const names = [...ENCODERS]; if (PANEL_NAME && !names.includes(PANEL_NAME)) names.push(PANEL_NAME);
+  return `<select class="rr-sel rp-name ${PANEL_NAME ? 'set' : ''} ${PANEL_NEED ? 'need' : ''}" id="rp-name" aria-label="Your name for roll actions" onchange="setPanelName(this.value)">
+    <option value="">Name\u2026</option>${names.map(x => `<option value="${esc(x)}" ${x === PANEL_NAME ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
+}
+/* Important notes + ticket notes live at the top of the side panel so the roll table gets the full width. */
+function importantNotesHtml() {
+  const imp = (WORK.notes || []).filter(n => n.important);
+  return imp.length ? `<div class="imp"><b>Important</b>${imp.map(n => `<p>${n.roll_number ? `<b style="display:inline;color:inherit">Roll ${n.roll_number}:</b> ` : ''}${esc(n.body)} <span style="color:var(--muted);font-size:12px">\u2014 ${esc(n.author || '')}</span></p>`).join('')}</div>` : '';
+}
+function panelJobNotesHtml() {
+  const j = WORK.job;
+  return j.notes ? `<div class="rp-jobnotes" id="rp-jobnotes"><div class="ticketnote"><b>Notes from the ticket</b>${esc(j.notes)}</div></div>` : '';
+}
+const COPY_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8.5" rx="1.5"/><path d="M10.5 3.5v-.5A1.5 1.5 0 0 0 9 1.5H4A1.5 1.5 0 0 0 2.5 3v7A1.5 1.5 0 0 0 4 11.5h.5"/></svg>';
 function rollPanelHtml() {
   const {job: j, rolls} = WORK;
   const r = currentRoll();
-  if (!r) return `<div class="rc"><div class="rc-body one"><div class="rc-notes" id="rollnotes">${notesBlockHtml(null)}</div></div></div>`;
-  const st = RSTATE(r), idx = rolls.indexOf(r);
-  const prev = rolls[idx - 1], next = rolls[idx + 1];
+  if (!r) return `<section class="rp" aria-label="Job notes">${panelJobNotesHtml()}<div class="rc-notes rp-notes" id="rollnotes">${notesBlockHtml(null)}</div></section>`;
+  if (!PANEL_OPEN) return `<button class="rp-closed" onclick="togglePanel()" aria-label="Show roll ${r.roll_number} details" title="Show roll details"><span aria-hidden="true">\u00ab</span><span class="v">Roll ${r.roll_number} details${WORK.notes.some(x => x.important) || j.notes ? ' \u00b7 notes' : ''}</span></button>`;
+  const st = RSTATE(r), idx = rolls.indexOf(r), prev = rolls[idx - 1], next = rolls[idx + 1], n = r.roll_number;
   const t = s => s ? esc(s.slice(5, 16).replace('-', '/')) : '';
   const epc = e => `${esc(e.slice(0, -5))}<b>${esc(e.slice(-5))}</b>`;
   const lastAt = r.paused_at || r.started_at, lastBy = r.paused_by || r.started_by;
-  const timeline = st === 'running' && lastAt ? `In progress since ${t(lastAt)}${lastBy ? ' by ' + esc(lastBy) : ''}`
+  const sub = st === 'running' ? [r.printer && esc(r.printer), lastBy && esc(lastBy), lastAt && t(lastAt)].filter(Boolean).join(' \u00b7 ')
     : st === 'done' ? `Done ${t(r.completed_at)}${r.completed_by ? ' by ' + esc(r.completed_by) : ''}` : 'Not started';
-  const actions = {
-    pending: `<button class="btn primary big" onclick="rollAction('complete')">Complete roll ${r.roll_number}</button>
-              <button class="btn" onclick="showLeft()">Left in progress…</button>`,
-    running: `<button class="btn primary big" onclick="rollAction('complete')">Complete roll ${r.roll_number}</button>
-              <button class="btn" onclick="showLeft()">Update where it stopped…</button>`,
-    done:    `<button class="btn" onclick="rollAction('running', 'Reopen roll ${r.roll_number}? It goes back to in progress.')">Reopen</button>`,
-  }[st];
-  const checks = (VERIFY[`${j.id}:${r.roll_number}`] || []);
-  const cp = (v, what) => `<button class="btn sm quiet" data-copy="${esc(String(v))}" onclick="copyRaw(this)" aria-label="Copy ${what}">Copy</button>`;
-  return `<div class="rc">
-    <div class="rc-head">
-      <div class="rc-nav">
-        <button class="btn sm quiet" onclick="openRoll(${prev ? prev.roll_number : r.roll_number})" ${prev ? '' : 'disabled'} aria-label="Previous roll">‹</button>
-        <h3>Roll ${r.roll_number} <span>of ${rolls.length}</span></h3>
-        <button class="btn sm quiet" onclick="openRoll(${next ? next.roll_number : r.roll_number})" ${next ? '' : 'disabled'} aria-label="Next roll">›</button>
-        <span class="rstate s-${st}">${RLABEL[st]}</span>
+  const acts = st === 'running' ? `<button class="rp-link" onclick="rollAction('pending', 'Reset roll ${n} to not started?')">Reset</button>
+      <button class="rp-btn" onclick="showLeft()">Left in progress\u2026</button>`
+    : st === 'done' ? `<button class="rp-btn" onclick="rollAction('running', 'Reopen roll ${n}? It goes back to in progress.')">Reopen</button>` : '';
+  const cp = (v, what) => `<button class="rp-copy" data-copy="${esc(String(v))}" onclick="copyRaw(this)" title="Copy ${what}" aria-label="Copy ${what}">${COPY_ICON}</button>`;
+  const tags = r.serial_start ? `<div class="rp-kv"><span>Serials</span><span class="data rp-ser">${fmt(r.serial_start)}\u2013${fmt(r.serial_end)}</span>${cp(r.serial_start + '-' + r.serial_end, 'serial range')}</div>
+      <div class="rp-kv"><span>First EPC</span><span class="data">${epc(r.epc_start)}</span>${cp(r.epc_start, 'first EPC')}</div>
+      <div class="rp-kv"><span>Last EPC</span><span class="data">${epc(r.epc_end)}</span>${cp(r.epc_end, 'last EPC')}</div>
+      ${!j.upc ? `<div class="ticketnote" style="margin:4px 0 0"><span class="chip-special">Data sheet</span> Serials and EPCs for this roll come from the customer's data sheet.</div>` : ''}`
+    : `<div class="ticketnote" style="margin:4px 0 0"><span class="chip-special">Special job</span> No UPC, so no serials are given out.</div>`;
+  return `<section class="rp" aria-label="Selected roll">
+    <div class="rp-head">
+      <div class="rp-nav">
+        <button class="rp-ico hide" onclick="togglePanel()" aria-label="Hide roll details" title="Hide roll details">\u00bb</button>
+        <button class="rp-ico" onclick="openRoll(${prev ? prev.roll_number : n})" ${prev ? '' : 'disabled'} aria-label="Previous roll">\u2039</button>
+        <h3>Roll ${n} <span>of ${rolls.length}</span></h3>
+        <button class="rp-ico" onclick="openRoll(${next ? next.roll_number : n})" ${next ? '' : 'disabled'} aria-label="Next roll">\u203a</button>
+        <span class="grow"></span>${acts}
       </div>
-      <div class="rc-acts">${actions}${st !== 'pending' && st !== 'done' ? `<button class="btn quiet sm" onclick="rollAction('pending', 'Reset roll ${r.roll_number} to not started?')">Reset</button>` : ''}</div>
-      <div class="rc-sub">${timeline}${r.printer && st !== 'done' ? ' · on ' + esc(r.printer) : ''}</div>
+      <div class="rp-sub"><span class="rstate s-${st}">${RGLYPH[st]} ${RLABEL[st]}</span><span class="rp-st" title="${sub}">${sub}</span>${acts && ENCODERS.length ? panelNameHtml() : ''}</div>
+      <div id="rp-need" class="rp-needrow">${PANEL_NEED ? '<div class="rp-alert" role="alert">Pick your name to sign this action.</div>' : ''}</div>
     </div>
-    <div id="rc-printer">${printerBarHtml(r)}</div>
-    <div class="pausebox" id="pausebox"><input class="i" id="pause-why" aria-label="Where did it stop" placeholder="Where did it stop? (optional, saved as a note)" maxlength="300"
-        onkeydown="if(event.key==='Enter')rollAction('running')"><button class="btn" onclick="rollAction('running')">Save as in progress</button>
-        <button class="btn quiet" onclick="$('#pausebox').classList.remove('on')">Cancel</button></div>
-    <div class="rc-body">
-      <div class="rc-main">
-        <dl class="rc-strip">
-          <div class="rc-rec"><dt>BarTender records${RECS[r.roll_number].multi ? ' (numbering restarts in each database file)' : ''}</dt>
-            ${RECS[r.roll_number].segs.map(sg => `<dd class="data big">${RECS[r.roll_number].multi ? `<small>File ${sg.file}</small> ` : ''}${recText(sg)}
-              <button class="btn sm quiet" data-copy="${recCopy(sg)}" onclick="copyRaw(this)" aria-label="Copy records ${recCopy(sg)}">Copy</button></dd>`).join('')}</div>
-          <div><dt>Labels</dt><dd class="data">${fmt(r.quantity)}</dd></div>
-          <div><dt>Size</dt><dd>${esc(j.label_size || '—')}</dd></div>
-          <div><dt>Inlay</dt><dd>${esc(j.inlay_type || '—')}</dd></div>
-          ${j.upc ? `<div><dt>UPC</dt><dd class="data">${esc(j.upc)}</dd></div>` : ''}
-        </dl>
-        ${r.serial_start ? `<table class="trange"><caption class="sr">Tag range for roll ${r.roll_number}</caption><tbody>
-          <tr><th scope="row">Serials</th><td class="data">${fmt(r.serial_start)} – ${fmt(r.serial_end)}</td><td>${cp(r.serial_start + '-' + r.serial_end, 'serial range')}</td></tr>
-          <tr><th scope="row">First EPC</th><td class="data epc">${epc(r.epc_start)}</td><td>${cp(r.epc_start, 'first EPC')}</td></tr>
-          <tr><th scope="row">Last EPC</th><td class="data epc">${epc(r.epc_end)}</td><td>${cp(r.epc_end, 'last EPC')}</td></tr></tbody></table>
-        ${!j.upc ? `<div class="ticketnote" style="margin:0"><span class="chip-special">Data sheet</span> Serials and EPCs for this roll come from the customer's data sheet. The tag check is for UPC jobs.</div>` : `<div class="verify">
-          <label class="f">Check a tag<span class="hint">Scan or type an EPC. It's checked against this roll.</span>
-            <input class="i data" id="verify-in" placeholder="24-character EPC" autocomplete="off" spellcheck="false"
-              onkeydown="if(event.key==='Enter'){event.preventDefault();verifyEpc()}"></label>
-          <div class="vlist" role="status" aria-live="polite">${checks.slice(-3).reverse().map(c => `<div class="v ${c.ok ? 'ok' : 'bad'}"><span class="data">${esc(c.epc)}</span>${c.ok ? '✓ ' : '✗ '}${esc(c.msg)}${c.go ? ` <button class="btn sm" onclick="openRoll(${c.go})">Go to roll ${c.go}</button>` : ''}</div>`).join('')}</div>
-        </div>`}` : `<div class="ticketnote" style="margin:0"><span class="chip-special">Special job</span> No UPC, so no serials are given out and there is no tag to check.</div>`}
-      </div>
-      <div class="rc-notes" id="rollnotes">${notesBlockHtml(r)}</div>
-    </div>
-  </div>`;
+    ${st === 'running' ? `<div class="rp-pause" id="pausebox"><input class="i" id="pause-why" aria-label="Where did it stop" placeholder="Where did it stop? (optional, saved as a note)" maxlength="300"
+        onkeydown="if(event.key==='Enter')rollAction('paused')"><button class="rp-save" onclick="rollAction('paused')">Save as in progress</button>
+        <button class="rp-link" onclick="$('#pausebox').classList.remove('on')">Cancel</button></div>` : ''}
+    <div class="rp-data">${tags}</div>
+    ${panelJobNotesHtml()}
+    <div class="rc-notes rp-notes" id="rollnotes">${notesBlockHtml(r)}</div>
+  </section>`;
 }
 function openRoll(n) {
+  if (n !== WORK_ROLL) { PANEL_NAME = ''; PANEL_NEED = false; }
   WORK_ROLL = n;
   refreshCard();
-  document.querySelectorAll('.rlist .ri').forEach(b => { const on = +b.dataset.n === n; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
-  let b = document.querySelector('.rlist .ri.on');
-  if (!b) { delete BATCH_OPEN[WORK.job.id + ':' + Math.floor((n - 1) / BATCH)]; renderWork(); b = document.querySelector('.rlist .ri.on'); }
-  if (b) b.scrollIntoView({block: 'nearest'});
+  document.querySelectorAll('.rlist .rrow').forEach(b => { const on = +b.dataset.n === n; b.classList.toggle('on', on); const p = b.querySelector('.rr-pick'); if (on) p.setAttribute('aria-current', 'true'); else p.removeAttribute('aria-current'); });
+  let b = document.querySelector('.rlist .rrow.on');
+  if (!b) { delete BATCH_OPEN[WORK.job.id + ':' + Math.floor((n - 1) / BATCH)]; renderWorkKeep(); }
+  listReveal('.rrow.on');
 }
-function showLeft() { $('#pausebox').classList.add('on'); $('#pause-why').focus(); }
+function showLeft() { const b = $('#pausebox'); if (b) { b.classList.add('on'); $('#pause-why').focus(); } }
 async function rollAction(status, confirmText) {
+  const n = WORK_ROLL, pk = 'panel:' + WORK.job.id + ':' + n;
+  if (INFLIGHT.has(pk)) return;
+  INFLIGHT.add(pk);
+  try { await rollActionRun(n, status, confirmText); } finally { INFLIGHT.delete(pk); }
+}
+async function rollActionRun(n, status, confirmText) {
+  const q = {paused: `Who is leaving roll ${n} in progress?`, running: `Who is reopening roll ${n}?`, pending: `Who is resetting roll ${n}?`}[status];
+  const who = await panelWho(q); if (!who) return;
   if (confirmText && !confirm(confirmText)) return;
-  const n = WORK_ROLL;
-  const note = status === 'running' ? ($('#pause-why')?.value || '').trim() : '';
-  const q = {complete: `Who completed roll ${n}?`, running: `Who is leaving roll ${n} in progress?`, pending: `Who is resetting roll ${n}?`}[status];
-  const who = await askName(q, status === 'complete' ? `${WORK.job.customer}, ticket ${WORK.job.job_ticket || WORK.job.job_number}` : '');
-  if (!who) return;
+  const note = status === 'paused' ? ($('#pause-why')?.value || '').trim() : '';
+  if (status === 'paused' && (currentRoll() || {}).status === 'paused') {
+    /* Already left in progress: the server ignores paused -> paused, so keep the note through the job notes endpoint. */
+    if (!note) { $('#pausebox').classList.remove('on'); return; }
+    try {
+      await api(`/api/jobs/${WORK.job.id}/notes`, {method: 'POST', body: {body: note, author: who, roll_number: n, important: false}});
+      toast(`Note added to roll ${n}`); PANEL_NAME = ''; PANEL_NEED = false;
+      await openWork(WORK.job.id); loadFloor(true);
+    } catch (e) { toast(e.message, true); }
+    return;
+  }
   try {
     await api(`/api/jobs/${WORK.job.id}/rolls/${n}`, {method: 'POST', body: {status, note, operator: who}});
-    toast({running: `Roll ${n} saved as in progress`, complete: `Roll ${n} done`, pending: `Roll ${n} reset`}[status]);
-    // After completing, move on to the next roll that still needs work.
-    if (status === 'complete') {
-      const after = WORK.rolls.find(x => x.roll_number > n && !isDone(x) && x.roll_number !== n) || WORK.rolls.find(x => !isDone(x) && x.roll_number !== n);
-      if (after) WORK_ROLL = after.roll_number;
-    }
+    toast({paused: `Roll ${n} saved as in progress`, running: `Roll ${n} reopened`, pending: `Roll ${n} reset`}[status]);
+    PANEL_NAME = ''; PANEL_NEED = false;
     await openWork(WORK.job.id); loadFloor(true);
   } catch (e) { toast(e.message, true); }
-}
-
-/* EPC check: decode the tag and compare with this roll's product prefix and serial range. */
-function epcParts(hex) {
-  const bits = BigInt('0x' + hex).toString(2).padStart(96, '0');
-  return {prefix: bits.slice(0, 58), serial: BigInt('0b' + bits.slice(58))};
-}
-function verifyEpc() {
-  const inp = $('#verify-in'); const raw = inp.value.replace(/\s+/g, '').toUpperCase(); if (!raw) return;
-  const {job: j, rolls} = WORK, r = rolls.find(x => x.roll_number === WORK_ROLL);
-  let ok = false, msg, go = null;
-  if (!/^[0-9A-F]{24}$/.test(raw)) msg = 'Not an EPC: needs 24 characters, 0–9 and A–F.';
-  else {
-    const got = epcParts(raw), exp = epcParts(r.epc_start), s = got.serial;
-    const fmtS = x => Number(x).toLocaleString();
-    if (got.prefix !== exp.prefix) msg = `Wrong product: this tag is not encoded for UPC ${j.upc}.`;
-    else if (s >= BigInt(r.serial_start) && s <= BigInt(r.serial_end)) {
-      ok = true; msg = `Belongs to roll ${r.roll_number}: serial ${fmtS(s)}, label ${fmtS(s - BigInt(r.serial_start) + 1n)} of ${fmt(r.quantity)}.`;
-    } else {
-      const other = rolls.find(x => s >= BigInt(x.serial_start) && s <= BigInt(x.serial_end));
-      go = other ? other.roll_number : null;
-      msg = other ? `Serial ${fmtS(s)} belongs to roll ${other.roll_number}, not roll ${r.roll_number}.`
-                  : `Serial ${fmtS(s)} is not part of this job.`;
-    }
-  }
-  const key = `${j.id}:${r.roll_number}`; (VERIFY[key] = VERIFY[key] || []).push({epc: raw, ok, msg, go});
-  refreshCard(); $('#verify-in').focus();
 }
 
 function rangesText(nums) {
