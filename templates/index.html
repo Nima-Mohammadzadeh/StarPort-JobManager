@@ -352,23 +352,20 @@ details.more p.d{margin:6px 0 0}
 .fi.k-status{border-left-color:var(--violet)}
 .fi.k-deleted{border-left-color:var(--red)}
 .fi.day{border:0;padding:8px 12px 2px;font-size:11.5px;color:var(--muted);font-weight:600;cursor:default;background:none}
-.fr{display:block;width:100%;text-align:left;background:none;border:0;border-left:3px solid var(--line);padding:6px 12px 6px 11px;cursor:pointer;font-size:13px;line-height:1.35;color:var(--ink)}
-.fr:hover{background:var(--sunk)}
-.fr .l1{display:flex;gap:8px;align-items:baseline}
-.fr .l1 b{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:auto}
-.fr .l1 time{flex:none;font-size:11.5px;color:var(--muted)}
-.fr .l2{display:block;color:var(--muted);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fr.k-note .l2,.fr.k-note_important .l2{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;color:var(--ink)}
-.fr .n{display:inline-block;margin-left:4px;padding:0 5px;border-radius:8px;background:var(--sunk);border:1px solid var(--line);font-size:11px;color:var(--muted)}
-.fr.k-created,.fr.k-upload,.fr.k-template{border-left-color:var(--accent)}
-.fr.k-roll{border-left-color:var(--green)}
-.fr.k-roll_start{border-left-color:var(--blue-bright)}
-.fr.k-roll_pause{border-left-color:#C98A1B}
-.fr.k-note{border-left-color:#8BA3A8}
-.fr.k-note_important{border-left-color:var(--amber);background:#FFFBF2}
-.fr.k-status{border-left-color:var(--violet)}
-.fr.k-deleted,.fr.k-print_failed,.fr.k-serial_conflict{border-left-color:var(--red)}
-.feed-more{display:block;margin:6px auto 8px;font-size:12.5px}
+.af{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:8px 14px;cursor:pointer;font-size:13px;line-height:1.4;color:var(--ink)}
+.af:hover{background:var(--sunk)}
+.af .l1{display:flex;gap:8px;align-items:baseline}
+.af .l1 b{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:auto}
+.af .l1 time{flex:none;font-size:11.5px;color:var(--muted)}
+.af .l2{display:block;color:var(--muted);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.af.k-note .l2,.af.k-note_important .l2{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.af .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px;vertical-align:1px;flex:none}
+.af.k-note_important .dot{background:var(--amber)}
+.af.k-deleted .dot,.af.k-print_failed .dot,.af.k-serial_conflict .dot{background:var(--red)}
+.feed .stabs{margin:0;padding:0 8px;border-bottom:1px solid var(--line)}
+.feed .stabs button{padding:7px 9px;font-size:12.5px}
+.feed .fi.day{padding:10px 14px 4px;text-transform:none;letter-spacing:0}
+.feed-more{text-align:center;padding:8px 0 10px}
 .feed-end{padding:6px 12px 10px;font-size:11.5px;color:var(--muted);text-align:center}
 
 /* ── Roll tracking page ── */
@@ -1103,10 +1100,10 @@ html[data-theme=dark] .rp-pause{background:var(--blue-soft)}
         <ol class="pc-list" id="pc-list"></ol>
       </section>
       <aside class="feed" aria-label="Recent activity">
-        <div class="feed-head"><h2>Recent activity</h2>
-          <div class="seg sm" id="feed-seg">
-            <button class="on" data-f="main" title="Jobs, rolls, status changes and notes">Main</button><button data-f="notes">Notes</button><button data-f="rolls">Rolls</button><button data-f="all" title="Everything, including template copies, priority moves and edits">All</button>
-          </div></div>
+        <div class="feed-head"><h2>Recent activity</h2></div>
+        <div class="stabs" id="feed-seg" role="tablist" aria-label="Activity filter">
+          <button class="on" data-f="main" title="Jobs, rolls, status changes and notes">Main</button><button data-f="notes">Notes</button><button data-f="rolls">Rolls</button><button data-f="all" title="Everything, including template copies, priority moves and edits">All</button>
+        </div>
         <div class="feed-list" id="feed-list"></div>
       </aside>
       </div>
@@ -3417,7 +3414,7 @@ function feedHtml(items, withDays = true) {
    priority moves, edits) only show under All. Hover an entry for the full wording; the
    job's own history (feedHtml above) still lists every entry in full. */
 const FEED_ROUTINE = new Set(['template', 'priority', 'edited', 'proof', 'print', 'upload', 'import', 'data_added', 'serials']);
-const FEED_PAGE = 12;
+const FEED_PAGE = 10;
 let FEED_SHOW = FEED_PAGE;
 function feedJob(it) { return it.job_id ? `${it.customer || ''} ${it.job_ticket || it.job_number || ''}`.trim() : ''; }
 function feedWhat(it) {
@@ -3443,14 +3440,12 @@ function feedGroups(items) {
   return out;
 }
 function feedLine(g) {
-  const top = g.items[0], n = g.items.length;
-  let what = feedWhat(top);
-  if (n > 1 && g.key === 'roll') {
+  const top = g.items[0];
+  if (g.items.length > 1 && g.key === 'roll') {
     const p = /\((\d+) of (\d+)\)\s*$/.exec(top.message || '');
-    what = p ? `Rolls updated, ${p[1]} of ${p[2]} done` : what;
+    if (p) return esc(`Rolls: ${p[1]} of ${p[2]} done`);
   }
-  const who = [...new Set(g.items.map(i => i.actor).filter(Boolean))].join(', ');
-  return `${esc(what)}${n > 1 ? `<span class="n">×${n}</span>` : ''}${who ? ' · ' + esc(who) : ''}`;
+  return esc(feedWhat(top));
 }
 /* One entry per job: back-to-back activity on the same job (same day) shares one name line. */
 function feedBlocks(groups) {
@@ -3462,20 +3457,23 @@ function feedBlocks(groups) {
   });
   return out;
 }
+function feedAgo(ts) {
+  const d = new Date(ts.replace(' ', 'T')), m = (Date.now() - d) / 60000;
+  if (m < 1) return 'now';
+  if (m < 60) return Math.floor(m) + 'm';
+  if (m < 24 * 60 && d.getDate() === new Date().getDate()) return ts.slice(11, 16);
+  return d.toLocaleDateString(undefined, {month: 'short', day: 'numeric'});
+}
+/* One calm row per job: the job, its latest change, and the time. Everything else that
+   happened to it in that stretch is in the hover text and the job's own history. */
 function feedRow(b) {
-  const top = b.groups[0].items[0], job = feedJob(top), MAX = 2;
-  const full = b.groups.flatMap(g => g.items.map(i => i.message)).join('\n');
-  let lines;
-  if (job) {
-    const fits = b.groups.length <= MAX, show = fits ? b.groups : b.groups.slice(0, MAX - 1);
-    lines = show.map(g => `<span class="l2">${feedLine(g)}</span>`).join('');
-    if (!fits) lines += `<span class="l2">+${b.groups.length - show.length} earlier</span>`;
-  } else {
-    const who = top.actor ? esc(top.actor) : '';
-    lines = who ? `<span class="l2">${who}</span>` : '';
-  }
-  return `<button class="fr k-${esc(top.kind)}" title="${esc(full)}" ${top.job_id ? `onclick="openJob(${top.job_id})"` : 'style="cursor:default"'}>
-    <span class="l1"><b>${esc(job || feedWhat(top))}</b><time>${esc(ago(top.ts))}</time></span>${lines}</button>`;
+  const g = b.groups[0], top = g.items[0], job = feedJob(top);
+  const all = b.groups.flatMap(x => x.items);
+  const full = all.map(i => (i.actor ? i.actor + ': ' : '') + i.message).join('\n');
+  let what = job ? feedLine(g) : esc(top.actor || '');
+  if (top.kind.startsWith('note') && top.actor) what = esc(top.actor) + ': ' + what;
+  return `<button class="af k-${esc(top.kind)}" title="${esc(full)}" ${top.job_id ? `onclick="openJob(${top.job_id})"` : 'style="cursor:default"'}>
+    <span class="l1"><b>${/^(note_important|deleted|print_failed|serial_conflict)$/.test(top.kind) ? '<span class="dot"></span>' : ''}${esc(job || feedWhat(top))}</b><time>${esc(feedAgo(top.ts))}</time></span>${what ? `<span class="l2">${what}</span>` : ''}</button>`;
 }
 function feedDay(d) {
   const t = new Date(), y = new Date(Date.now() - 864e5), iso = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
@@ -3495,7 +3493,7 @@ async function loadFeed() {
       if (day !== lastDay) { h += `<div class="fi day">${esc(feedDay(day))}</div>`; lastDay = day; }
       h += feedRow(g);
     });
-    if (groups.length > shown.length) h += `<button class="btn sm feed-more" onclick="FEED_SHOW+=${FEED_PAGE};loadFeed()">Show more</button>`;
+    if (groups.length > shown.length) h += `<div class="feed-more"><button class="btn sm quiet" onclick="FEED_SHOW+=${FEED_PAGE};loadFeed()">Show more</button></div>`;
     else if (shown.length) h += '<div class="feed-end">Older activity is in each job\'s history.</div>';
     $('#feed-list').innerHTML = shown.length ? h : '<div class="empty" style="padding:24px 12px">Activity shows up here as jobs are created, rolls are checked off and notes are added.</div>';
   } catch (_) {}
