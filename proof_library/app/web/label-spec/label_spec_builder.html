@@ -2906,7 +2906,7 @@ function barcode(cx,y,h,upc,ds,m=MOD,gp){
     if(bits[i]==="1"){let j=i;while(j<bits.length&&bits[j]==="1"&&isG(j)===isG(i))j++;
       o+=`<rect x="${(x+i*m).toFixed(3)}" y="${y}" width="${((j-i)*m).toFixed(3)}" height="${(h+(isG(i)?ext:0)).toFixed(2)}" fill="${INK}"/>`;i=j}else i++}
   const by=(y+h+gap+cap).toFixed(2);
-  const t=(px,s)=>`<text x="${px.toFixed(2)}" y="${by}" font-size="${ds}" text-anchor="middle" fill="${INK}">${s}</text>`;
+  const t=(px,s)=>`<text x="${px.toFixed(2)}" y="${by}" font-size="${ds}" text-anchor="middle" fill="${INK}">${esc(s)}</text>`;
   let d=t(x-6.9*m,upc[0])+t(x+101.3*m,upc[11]);
   for(let k=0;k<5;k++){d+=t(x+(13.4+7.2*k)*m,upc[1+k])+t(x+(52.8+7.3*k)*m,upc[6+k])}
   return o+d;
@@ -3034,7 +3034,7 @@ function barcodeEAN(cx,y,h,ean,ds,m=MOD,gp){
   const ext=gap+0.5*cap,isG=k=>k<3||(k>=45&&k<50)||k>=92;
   while(i<bits.length){if(bits[i]==="1"){let j=i;while(j<bits.length&&bits[j]==="1"&&isG(j)===isG(i))j++;
       o+=`<rect x="${(x+i*m).toFixed(3)}" y="${y}" width="${((j-i)*m).toFixed(3)}" height="${(h+(isG(i)?ext:0)).toFixed(2)}" fill="${INK}"/>`;i=j}else i++}
-  const by=(y+h+gap+cap).toFixed(2),t=(px,s)=>`<text x="${px.toFixed(2)}" y="${by}" font-size="${ds}" text-anchor="middle" fill="${INK}">${s}</text>`;
+  const by=(y+h+gap+cap).toFixed(2),t=(px,s)=>`<text x="${px.toFixed(2)}" y="${by}" font-size="${ds}" text-anchor="middle" fill="${INK}">${esc(s)}</text>`;
   let d=t(x-6.9*m,ean[0]);for(let k=0;k<6;k++)d+=t(x+(6.5+7*k)*m,ean[1+k])+t(x+(53.5+7*k)*m,ean[7+k]);
   return o+d}
 /* Code 128: set B for text, set C for runs of digits (two digits per symbol) */
