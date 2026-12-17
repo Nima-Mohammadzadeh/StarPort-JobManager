@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Job Manager</title>
-<script>try{var t=localStorage.getItem('jm-theme');if(!t)t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t}catch(e){}</script>
+{% include '_theme_init.html' %}
 <style>
 :root{
   /* Palette: cool teal-grey neutrals carry ~90% of the screen; teal means "click me / selected";
@@ -882,12 +882,7 @@ body.pane-resizing .app,body.pane-resizing .job-pane{transition:none}
   .jp-resize{display:none}
 }
 
-/* ── Dark theme (toggle in the header; choice saved in localStorage as jm-theme) ── */
-.theme-btn{width:32px;padding:0;flex:none}
-.theme-btn svg{width:17px;height:17px}
-.theme-btn .i-sun{display:none}
-:where(html[data-theme=dark]) .theme-btn .i-sun{display:block}
-:where(html[data-theme=dark]) .theme-btn .i-moon{display:none}
+/* ── Dark theme (picked from the theme menu in the header; see Color themes below) ── */
 html[data-theme=dark]{
   color-scheme:dark;
   --field:#122126; --canvas:#0B1619; --surface:#122126; --sunk:#0F1D21; --sunk-2:#1A2C32;
@@ -1066,6 +1061,123 @@ html[data-theme=dark] .rp-file .data{background:var(--sunk-2);color:var(--ink-2)
 html[data-theme=dark] .rp-kv .data b{background:#5A4A12;color:#FFF3C4}
 html[data-theme=dark] .rp-copy{background:var(--sunk-2);color:var(--accent-dark)}
 html[data-theme=dark] .rp-pause{background:var(--blue-soft)}
+/* ── Color themes (picker in the header; choice saved in localStorage as jm-theme).
+   Each theme is light or dark (data-theme, so every dark rule above still applies)
+   plus an optional palette (data-palette) that recolors the neutrals, side bar and accent.
+   Status colors (blue/amber/violet/green/red) stay the same in every theme. ── */
+
+/* light palettes */
+html[data-palette=ocean]{
+  --field:#FCFDFF;
+  --surface:#F4F7FB;
+  --canvas:#DCE4EE; --sunk:#E8EEF5; --sunk-2:#DEE6F0; --line:#D9E1EC; --line-strong:#BFCBDB; --row-line:#E9EEF5; --hover:#E7EDF5;
+  --ink:#0E1C2E; --ink-2:#2A3B52; --muted:#526379;
+  --accent:#0369A1; --accent-dark:#075985; --accent-soft:#E0F0FA; --ring:0 0 0 3px rgba(3,105,161,.2);
+  --nav-bg:#0C1A2C; --nav-ink:#9FB3CB; --nav-hi:#7DC8F2; --nav-on:rgba(125,200,242,.13); --sel:#CBE6F6;
+  /* status colors come from this theme: in progress, on hold, pending, complete, cancelled */
+  --blue:#0369A1; --blue-soft:#E0F0FA; --blue-bright:#2B8CC4; --violet:#4F46A8; --violet-soft:#E9E7F7; --amber:#8F5E08; --amber-soft:#F8EBD0; --pend:#D9A43A; --green:#0F766E; --green-soft:#DDF1EE; --st-cancel:#B9403A; --st-cancel-soft:#F9E3E1; --red:#B02E48; --red-soft:#F8E0E5;
+}
+html[data-palette=forest]{
+  --field:#FDFEFB;
+  --surface:#F5F7F2;
+  --canvas:#DEE5D8; --sunk:#EAEFE5; --sunk-2:#E0E8D9; --line:#DCE4D5; --line-strong:#C0CDB5; --row-line:#EAF0E5; --hover:#E8EEE2;
+  --ink:#16241A; --ink-2:#2E4032; --muted:#55665A;
+  --accent:#3F6B12; --accent-dark:#2F530C; --accent-soft:#E6F0D6; --ring:0 0 0 3px rgba(63,107,18,.2);
+  --nav-bg:#142318; --nav-ink:#A7BCA6; --nav-hi:#A9D876; --nav-on:rgba(169,216,118,.13); --sel:#D9EBC2;
+  /* status colors come from this theme: in progress, on hold, pending, complete, cancelled */
+  --blue:#4D7C0F; --blue-soft:#E8F1D8; --blue-bright:#6E9B2C; --violet:#7A4B35; --violet-soft:#F2E6DF; --amber:#8A5705; --amber-soft:#F6EACD; --pend:#CF9B33; --green:#1E6B4A; --green-soft:#DCEFE5; --st-cancel:#A53825; --st-cancel-soft:#F5DFD9; --red:#A53825; --red-soft:#F5DFD9;
+}
+html[data-palette=sunset]{
+  --field:#FFFDFB;
+  --surface:#FAF5F1;
+  --canvas:#EBDFD5; --sunk:#F1E8E1; --sunk-2:#E9DDD3; --line:#EADCD1; --line-strong:#D5C0B0; --row-line:#F3E9E1; --hover:#F0E6DE;
+  --ink:#2A1912; --ink-2:#4A3429; --muted:#6F574A;
+  --accent:#C2410C; --accent-dark:#9A3412; --accent-soft:#FDE8DA; --ring:0 0 0 3px rgba(194,65,12,.2);
+  --nav-bg:#2A1711; --nav-ink:#C9AFA2; --nav-hi:#FDBA74; --nav-on:rgba(253,186,116,.13); --sel:#FBD5BC;
+  /* status colors come from this theme: in progress, on hold, pending, complete, cancelled */
+  --blue:#C2410C; --blue-soft:#FDE8DA; --blue-bright:#E86A2C; --violet:#A3286A; --violet-soft:#F8E0EC; --amber:#875F00; --amber-soft:#F7ECC8; --pend:#D6A21E; --green:#6B4FA0; --green-soft:#ECE6F6; --st-cancel:#7A6358; --st-cancel-soft:#F0E8E3; --red:#AD2440; --red-soft:#F8DDE3;
+}
+/* dark palettes (used with data-theme=dark) */
+html[data-palette=midnight]{
+  --field:#121931;
+  --canvas:#0A0F1F; --surface:#121931; --sunk:#0E142A; --sunk-2:#1A2241;
+  --line:#252F52; --line-strong:#36416B; --row-line:#1C2546; --hover:#182040;
+  --ink:#E6E9F6; --ink-2:#C4CAE4; --muted:#949DBF;
+  --accent:#8B95F9; --accent-dark:#AAB4FD; --accent-soft:#222A58; --ring:0 0 0 3px rgba(139,149,249,.3);
+  --btn-a:#5B5FEF; --btn-b:#4338CA;
+  --nav-bg:#060A16; --nav-ink:#98A1C4; --nav-hi:#AAB4FD; --nav-on:rgba(170,180,253,.13); --sel:#2E3780;
+  /* status colors come from this theme: in progress, on hold, pending, complete, cancelled */
+  --blue:#8B95F9; --blue-soft:#222A58; --blue-bright:#7B86F5; --violet:#D3A6FF; --violet-soft:#2E1F4F; --amber:#F2D16B; --amber-soft:#352D12; --pend:#E4C04E; --green:#67D3F5; --green-soft:#10303D; --st-cancel:#F08AA0; --st-cancel-soft:#3D1A28; --red:#FF7E8A; --red-soft:#3D1A26; --fill-blue:#4F56D8; --fill-green:#1C86A8;
+}
+html[data-palette=ember]{
+  --field:#211814;
+  --canvas:#16100D; --surface:#211814; --sunk:#1A130F; --sunk-2:#2B201A;
+  --line:#3A2B23; --line-strong:#55412F; --row-line:#2E221C; --hover:#2A1F19;
+  --ink:#F4EBE5; --ink-2:#DDCCC1; --muted:#B09A8A;
+  --accent:#FB923C; --accent-dark:#FDBA74; --accent-soft:#3F2615; --ring:0 0 0 3px rgba(251,146,60,.3);
+  --btn-a:#D9550F; --btn-b:#B5420A;
+  --nav-bg:#0E0907; --nav-ink:#B9A396; --nav-hi:#FDBA74; --nav-on:rgba(253,186,116,.12); --sel:#5A3216;
+  /* status colors come from this theme: in progress, on hold, pending, complete, cancelled */
+  --blue:#FB923C; --blue-soft:#3F2615; --blue-bright:#F07F28; --violet:#E3A3C4; --violet-soft:#3A2030; --amber:#F4D35E; --amber-soft:#3A3112; --pend:#E0BC45; --green:#C2D86A; --green-soft:#2C3316; --st-cancel:#B3A194; --st-cancel-soft:#2E2620; --red:#FF6B5E; --red-soft:#3F1A16; --fill-blue:#C2560F; --fill-green:#6E7F1E;
+}
+/* Vice: 80s neon teal up front, hot pink underneath, on a deep purple night */
+html[data-palette=vice]{
+  --field:#1D1233;
+  --canvas:#130B22; --surface:#1D1233; --sunk:#180E2B; --sunk-2:#281A44;
+  --line:#35255A; --line-strong:#4D3878; --row-line:#2A1C48; --hover:#24173F;
+  --ink:#F5EEFF; --ink-2:#DCCCF2; --muted:#AE9CCB;
+  --accent:#2EE6D6; --accent-dark:#7CF3E8; --accent-soft:#123F48; --ring:0 0 0 3px rgba(46,230,214,.3); --pink:#FF5FAE;
+  --btn-a:#3FF0DF; --btn-b:#16BFB0; --btn-ink:#0C0618;
+  --nav-bg:#0C0618; --nav-ink:#A99BC6; --nav-hi:#FF5FAE; --nav-on:rgba(255,95,174,.13); --sel:#6A1F5C;
+  /* status colors come from this theme: in progress, on hold, pending, complete, cancelled */
+  --blue:#2EE6D6; --blue-soft:#123F48; --blue-bright:#2EE6D6; --violet:#B98BFF; --violet-soft:#2F1A4D; --amber:#FF5FAE; --amber-soft:#45163A; --pend:#FF5FAE; --green:#FFA25A; --green-soft:#3D2414; --st-cancel:#9C8CB9; --st-cancel-soft:#271C3D; --red:#FF5A7A; --red-soft:#45152E; --fill-blue:#0E8F84; --fill-green:#C9601A;
+}
+html[data-palette=vice] header{border-bottom:2px solid transparent;border-image:linear-gradient(90deg,#2EE6D6,#FF5FAE) 1}
+html[data-palette=vice] .sidenav nav button.on{color:#fff}
+html[data-palette=vice] .theme-menu button.on{box-shadow:inset 3px 0 0 var(--pink)}
+html[data-palette=vice] .sidenav{background:linear-gradient(180deg,#0C0618 55%,#1E0B2E)}
+/* job and roll statuses follow the palette (fixed hex colors above are the Light theme's) */
+html[data-palette] .st-in-progress{border-color:color-mix(in srgb,var(--blue) 30%,transparent)}
+html[data-palette] .st-on-hold{border-color:color-mix(in srgb,var(--violet) 30%,transparent)}
+html[data-palette] .st-pending{border-color:color-mix(in srgb,var(--amber) 30%,transparent)}
+html[data-palette] .st-complete{border-color:color-mix(in srgb,var(--green) 30%,transparent)}
+html[data-palette] .st-cancelled{background:var(--st-cancel-soft);color:var(--st-cancel);border-color:color-mix(in srgb,var(--st-cancel) 30%,transparent)}
+html[data-palette] .rstate.s-running,html[data-palette] .rp-pause{background:var(--blue-soft)}
+html[data-palette] .strip i.p,html[data-palette] .minibar i.p,html[data-palette] .stack-bar i.p{background:var(--pend)}
+html[data-palette] .rrow.s-done .g{color:var(--green)}html[data-palette] .rrow.s-running .g{color:var(--blue)}
+html[data-palette] .rr-sel.run{border-color:var(--blue-bright);color:var(--blue)}
+html[data-palette] .rr-sel.need{border-color:var(--red);box-shadow:0 0 0 2px var(--red-soft)}
+html[data-palette] .rr-act.start,html[data-palette] .rp-save{background:var(--fill-blue,var(--blue));color:#fff}
+html[data-palette] .rr-act.complete{background:var(--fill-green,var(--green));color:#fff}
+html[data-palette] .rr-act.start.dash{border-color:var(--blue);background:var(--blue-soft);color:var(--blue)}
+html[data-palette] .rr-act.complete.dash{border-color:var(--green);background:var(--green-soft);color:var(--green)}
+html[data-palette] .rt-alert{background:var(--red-soft);color:var(--red);border-bottom-color:var(--line)}
+html[data-palette] .rp-alert{color:var(--red)}
+html[data-palette] .rp-kv .data b{background:var(--amber-soft);color:var(--ink)}
+html[data-palette] .rr-cp:hover,html[data-palette] .rr-cp:focus-visible{background:var(--accent-soft);color:var(--accent-dark)}
+html[data-palette] .rlist .rrow.s-done .rr-pick .g{background:var(--fill-green,var(--green));color:#fff}
+html[data-palette] .fi.k-note_important,html[data-palette] .note.important{background:var(--amber-soft)}
+html[data-palette] .note.important{border-bottom-color:color-mix(in srgb,var(--amber) 30%,transparent)}
+html[data-palette]:not([data-theme=dark]) .d-head{background:var(--surface)}
+html[data-palette] ::selection{background:var(--sel)}
+html[data-palette] .sidenav{background:var(--nav-bg);border-right-color:rgba(0,0,0,.3)}
+html[data-palette] .sidenav nav button{color:var(--nav-ink)}
+html[data-palette] .sidenav nav button:hover{color:#fff}
+html[data-palette] .sidenav nav button.on{background:var(--nav-on);color:#fff;box-shadow:inset 0 0 0 1px var(--nav-on)}
+html[data-palette] .sidenav nav button.on svg,html[data-palette] .brand svg{color:var(--nav-hi)}
+html[data-palette] .sidenav nav button.on::before{background:var(--nav-hi)}
+html[data-palette] .btn.primary{background:linear-gradient(180deg,var(--btn-a,var(--accent)),var(--btn-b,var(--accent-dark)));border-color:var(--btn-b,var(--accent-dark));color:var(--btn-ink,#fff);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 1px 2px rgba(0,0,0,.25)}
+html[data-palette] .btn.primary:hover{background:var(--btn-b,var(--accent-dark))}
+html[data-palette] .rrow.on{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent)}
+html[data-palette] .rp-ico.hide,html[data-palette] .rp-big,html[data-palette] .rp-copy,html[data-palette] .rp-closed{color:var(--accent-dark)}
+html[data-palette][data-theme=dark] header{background:color-mix(in srgb,var(--surface) 88%,transparent)}
+html[data-palette][data-theme=dark] .toast{background:var(--sunk-2)}
+html[data-palette][data-theme=dark] .d-head,html[data-palette][data-theme=dark] .w-head{background:linear-gradient(180deg,var(--sunk-2),var(--surface))}
+html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(180deg,var(--sunk-2),var(--sunk))}
+/* track colors only: :where keeps the done/running fills on top */
+:where(html[data-palette]) .strip i{background:var(--line)}
+:where(html[data-palette][data-theme=dark]) .minibar,:where(html[data-palette][data-theme=dark]) .strip i,:where(html[data-palette][data-theme=dark]) .progress,:where(html[data-palette][data-theme=dark]) .fc-bar,
+:where(html[data-palette][data-theme=dark]) .stack-bar,:where(html[data-palette][data-theme=dark]) .rb-head .rb-bar,:where(html[data-palette][data-theme=dark]) .grp-btn .gbar{background:var(--line)}
 </style>
 </head>
 <body>
@@ -1092,10 +1204,7 @@ html[data-theme=dark] .rp-pause{background:var(--blue-soft)}
     <span class="conn" id="conn">Connecting…</span>
     <span class="conn" id="serial-status" role="button" tabindex="0" title="Serial records" onclick="openSerialTool()"></span>
     <span class="conn" id="backup-status" role="button" tabindex="0" title="Backups: open Settings" onclick="showView('settings')" hidden></span>
-    <button class="btn quiet theme-btn" id="theme-btn" type="button" onclick="toggleTheme()" title="Toggle dark mode" aria-label="Toggle dark mode">
-      <svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
-      <svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>
-    </button>
+    {% include '_theme_picker.html' %}
     <button class="btn hide-sm" onclick="openBatch()">Batch add</button>
     <button class="btn primary" onclick="openNewJob()">New job</button>
   </div>
@@ -1594,11 +1703,6 @@ html[data-theme=dark] .rp-pause{background:var(--blue-soft)}
 <div id="toasts"></div>
 
 <script>
-function toggleTheme() {
-  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-  document.documentElement.dataset.theme = next;
-  try { localStorage.setItem('jm-theme', next); } catch (e) {}
-}
 /* ───────────────────────── helpers ───────────────────────── */
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1721,7 +1825,7 @@ function renderJobs() {
   }).join('');
 }
 /* Grouping: rows cascade under a header that can be folded away, so long lists stay scannable. */
-const STATUS_COLOR = {'In Progress': 'var(--blue)', 'On Hold': 'var(--violet)', 'Pending': 'var(--amber)', 'Complete': 'var(--green)', 'Cancelled': 'var(--red)'};
+const STATUS_COLOR = {'In Progress': 'var(--blue)', 'On Hold': 'var(--violet)', 'Pending': 'var(--amber)', 'Complete': 'var(--green)', 'Cancelled': 'var(--st-cancel, var(--red))'};
 const STATUS_ORDER = ['In Progress', 'On Hold', 'Pending', 'Complete', 'Cancelled'];
 function pref(k, d) { try { return localStorage.getItem('jm_' + k) || d; } catch (_) { return d; } }
 function setPref(k, v) { try { localStorage.setItem('jm_' + k, v); } catch (_) {} }
