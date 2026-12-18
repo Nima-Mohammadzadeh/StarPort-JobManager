@@ -86,7 +86,7 @@ Use a sheet key `<short>_seq` (e.g. `excelta_seq`). Every item is required.
 | 2 | `generators.py` | `SEQ_FORMATS[<KEY>] = {"header": [...exact headers...], "row": <x>_row, "epc": <x>_epc}` |
 | 3 | `generators.py` | `DATA_SHEETS[<KEY>] = {"customer": <exact name>, "label", "detail", "sequential": True, "epc_note"}` |
 | 4 | `sheet_serials.py` | `SEQ_SHEETS["<key>"] = {"first": <last used + 1>, "max": <largest the width holds>, "limit": "..."}` with a comment saying where `first` came from (file and row). |
-| 5 | `app.py` `_seq_serial` | A branch that reads the serial back out of the EPC. **Required**: the last line is Excelta's "last 8 digits" fallback, so a missing branch gives the right roll but the wrong label number and FIRST/LAST call-out. |
+| 5 | `app.py` `_seq_serial` | A branch that reads the serial back out of the EPC. **Required** (the shared tests fail without it): the last line is Excelta's "last 8 digits" fallback, so a missing branch gives the right roll but the wrong label number and FIRST/LAST call-out. |
 | 6 | `app.py` `_lookup` | Only if the EPC starts with `30` or isn't 8/24 long: route tags that start with **this sheet's fixed prefix** to `_lookup_sequential` before the SGTIN decode. Match on the prefix only; do not move the sequential lookup ahead of SGTIN for every tag. |
 | 7 | `lists.py` | The customer name, in alphabetical place, if not already there. |
 | 8 | `README.md` | A "<Customer> data sheet" bullet after Excelta's: columns, how each is built, `<key>`, where the first number comes from, the limit. |
@@ -96,26 +96,34 @@ Use a sheet key `<short>_seq` (e.g. `excelta_seq`). Every item is required.
 The New job form, data sheet picker, roll sheets, additions and backups all read `DATA_SHEETS`,
 `SEQ_FORMATS` and `SEQ_SHEETS`; they need no change. Don't edit `templates/index.html` for a new sheet.
 
-## Step 4: Tests (copy `tests/test_excelta.py`)
+## Step 4: Tests
 
-`tests/test_<customer>.py`:
+**Shared tests, automatic.** `tests/test_seq_sheet_contract.py` runs these checks for every key in
+`SEQ_SHEET_KEYS`, so the new sheet gets them as soon as items 2 and 3 are in:
+- EPC is fixed width, upper-case hex, and sorts like the serial
+- Serial reads back out of the EPC at `first` and `max` (catches a missing item 5)
+- Job, data sheet and rolls agree row for row
+- Next job continues and never repeats; concurrent jobs get distinct numbers
+- Failed job and failed **addition** leave a gap, never a repeat
+- Series survives losing the database and the sheet log
+- Stops at `max`; only its own customer can use it; listed in `/api/meta`
+- **Add data to a job** continues the series with matching rows and rolls
+- **Scan lookup** finds the roll, label number and FIRST/LAST; an unissued tag is not found
+
+Read their failures carefully: each one means the sheet breaks a rule every customer relies on. Never
+skip a shared test for one sheet or loosen it; fix the sheet, or stop and ask.
+
+**The customer's own file** `tests/test_<customer>.py` (copy `tests/test_excelta.py`):
 - `test_row_matches_their_proof`: rows copied **from the customer's real file** (first and last row of
   the sample, values and types), compared to `<x>_row(n)`. This is the only test that proves the format
   is theirs and not just consistent with itself.
-- The first job starts at `first`; the next job continues with no overlap.
-- Concurrent jobs get distinct ranges.
-- Runs out at `max` with a clear error.
-- Refused for any other customer.
-- `jm.app._seq_serial("<key>", <x>_epc(n)) == n` for `n` = `first` **and** `max`. At small serials the
-  Excelta "last 8 digits" fallback gives the same answer, so only the `max` case proves item 5 is there.
+- Anything specific to this customer that the shared tests can't know (e.g. a barcode column's layout).
 
-Also:
-- `tests/test_lookup_nonupc.py`: a tag from roll 2 finds roll 2 with the right `label_no` and
-  `position`, and a tag never issued is not found.
-- `tests/test_cdo.py` `test_meta_lists_both_sheets`: add the key to the expected set.
+Also update `tests/test_cdo.py` `test_meta_lists_both_sheets`: add the key to the expected set.
 
-Run `python -m pytest -q` and `node --test tests/*.js`; both must pass. To see the New job form with the
-new sheet, use the **encoding-floor-sandbox** skill, never the live app.
+Run `python -m pytest -q` and `node --test tests/*.js`; both must pass, and the shared test file must
+show the new key in its test names (`pytest -q tests/test_seq_sheet_contract.py -v | grep <key>`). To see
+the New job form with the new sheet, use the **encoding-floor-sandbox** skill, never the live app.
 
 ## Step 5: Report
 
