@@ -667,6 +667,14 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 .conn.warn{color:var(--amber);font-weight:600}
 @container app (max-width:1280px){.side{position:static;max-height:none}.pcard{max-height:320px}}
 @media (max-width:640px){.tools{grid-template-columns:1fr}.seracts{grid-template-columns:1fr}}
+.cs-cols{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0}
+.cs-cols th{text-align:left;color:var(--muted);font-weight:600;padding:4px 6px;border-bottom:1px solid var(--line)}
+.cs-cols td{padding:4px 6px;border-bottom:1px solid #EEF1F1;vertical-align:middle}
+.cs-cols .i{padding:5px 8px}
+.cs-prev{overflow:auto;max-height:220px;margin-top:6px}
+.cs-list .row{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #EEF1F1;font-size:13px;flex-wrap:wrap}
+.cs-list .row b{min-width:140px}.cs-list .row .grow{flex:1}
+.rfd-files label{display:flex;gap:8px;align-items:center;font-size:13px;padding:3px 0}
 
 
 /* header: keep one line on tablets */
@@ -1477,6 +1485,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
       <button data-tool="roll" onclick="setToolsSection('roll')">Print roll sheet</button>
       <button data-tool="db" onclick="setToolsSection('db')">Encoding database</button>
       <button data-tool="serial" onclick="setToolsSection('serial')">Serial numbers</button>
+      <button data-tool="sheets" onclick="setToolsSection('sheets')">Customer data sheets</button>
     </nav>
     <div class="tools">
       <div class="panel tool" data-tool="roll">
@@ -1514,6 +1523,12 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
         <div id="db-job" hidden><label class="f">Job<input class="i" id="db-jobq" list="dl-upcjobs" placeholder="Ticket or job number"></label><datalist id="dl-upcjobs"></datalist></div>
         <div class="fieldmsg" id="db-msg"></div>
         <button class="btn primary" onclick="toolDatabase(this)">Download database</button>
+      </div>
+      <div class="panel tool" id="cs-tool" data-tool="sheets">
+        <h2>Customer data sheets</h2>
+        <p class="d">Set up the data sheet a customer needs: its columns, the serial that counts up, and which column is the EPC. Once saved, typing that customer on a special job picks the sheet, and the serial is never handed out twice.</p>
+        <div class="cs-list" id="cs-list"></div>
+        <button class="btn primary" style="margin-top:10px" onclick="csOpen()">+ New data sheet</button>
       </div>
       <div class="panel tool" id="serial-tool" data-tool="serial">
         <h2>Serial numbers</h2>
@@ -1819,6 +1834,42 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
     <div id="ad-preview" class="ticketnote" style="margin-top:12px" aria-live="polite"></div>
   </div>
   <div class="m-foot"><span class="msg" id="ad-msg" role="alert"></span><button class="btn" onclick="closeOv('ov-add')">Cancel</button><button class="btn primary" id="ad-ok" onclick="submitAddData(this)" disabled>Add data</button></div>
+</div></div>
+
+<!-- Customer data sheet editor -->
+<div class="ov" id="ov-cs"><div class="modal wide">
+  <div class="m-head"><h2 id="cs-title">New data sheet</h2><button class="btn quiet x" onclick="closeOv('ov-cs')" aria-label="Close">✕</button></div>
+  <div class="m-body">
+    <div class="grid3">
+      <label class="f">Customer<span class="hint">Exactly as typed on new jobs</span><input class="i" id="cs-customer" list="dl-customers" maxlength="80"></label>
+      <label class="f">First serial<span class="hint">Where the series starts. Later jobs continue after the last one used.</span><input class="i data" id="cs-first" inputmode="numeric"></label>
+      <label class="f">Short description<span class="hint">Optional, shown in New job</span><input class="i" id="cs-desc" maxlength="200"></label>
+    </div>
+    <table class="cs-cols"><thead><tr><th>Column name</th><th>What goes in it</th><th>Settings</th><th>EPC</th><th></th></tr></thead><tbody id="cs-cols"></tbody></table>
+    <button class="btn sm" onclick="csAddCol()">+ Add column</button>
+    <p class="sub" style="font-size:12px;margin:8px 0 0">Combine joins columns to its left: <span class="data">{Prefix}{Serial}</span>. Use <span class="data">{Serial:first 4}</span> or <span class="data">{Serial:last 4}</span> for part of one, like Excel's LEFT and RIGHT.</p>
+    <h3 style="font-size:13.5px;margin:14px 0 0">Preview (first rows of the file)</h3>
+    <div id="cs-prev" class="cs-prev" aria-live="polite"></div>
+  </div>
+  <div class="m-foot"><span class="msg" id="cs-msg" role="alert"></span><button class="btn" onclick="closeOv('ov-cs')">Cancel</button><button class="btn primary" id="cs-ok" onclick="csSave(this)">Save data sheet</button></div>
+</div></div>
+
+<!-- Roll tracker from data file -->
+<div class="ov" id="ov-rfd"><div class="modal wide">
+  <div class="m-head"><h2>Build roll tracker from data file</h2><button class="btn quiet x" onclick="closeOv('ov-rfd')" aria-label="Close">✕</button></div>
+  <div class="m-body">
+    <p class="sub" style="margin:0 0 10px">Reads the file(s) in this job's Data folder and makes one roll per <i>labels per roll</i> rows, with each roll's first and last EPC taken from the file. It replaces the current roll tracker.</p>
+    <div id="rfd-state"></div>
+    <div class="rfd-files" id="rfd-files"></div>
+    <label class="f" style="margin-top:6px">Upload a data file to the job's Data folder<input class="i" type="file" id="rfd-up" accept=".xlsx,.xlsm,.csv,.txt" multiple onchange="rfdUpload(this)"></label>
+    <div class="grid3" style="margin-top:8px">
+      <label class="f">EPC column<select class="i" id="rfd-epc"></select></label>
+      <label class="f">Serial column<span class="hint">Optional</span><select class="i" id="rfd-ser"></select></label>
+      <label class="f">Labels per roll<input class="i" id="rfd-lpr" type="number" min="1"></label>
+    </div>
+    <div id="rfd-prev" class="ticketnote" style="margin-top:12px" aria-live="polite"></div>
+  </div>
+  <div class="m-foot"><span class="msg" id="rfd-msg" role="alert"></span><button class="btn" onclick="closeOv('ov-rfd')">Cancel</button><button class="btn primary" id="rfd-ok" onclick="rfdApply(this)" disabled>Replace roll tracker</button></div>
 </div></div>
 
 <!-- Batch -->
@@ -2285,6 +2336,7 @@ function jpActions(job, rollCount) {
     !archived && (job.upc || job.data_sheet) ? 'add_data' : null,
     archived ? null : job.priority_rank ? 'priority_remove' : 'priority_add',
     archived ? 'unarchive' : 'archive',
+    !archived && job.folder_path ? 'rolls_from_data' : null,
     'set_status', 'delete'].filter(Boolean);
   return {primary, front, menu};
 }
@@ -2308,6 +2360,7 @@ function renderDrawer(keepRoll) {
     priority_remove: `<button class="btn sm" onclick="priorityChange('remove', ${j.id})">Remove from priority (#${j.priority_rank})</button>`,
     archive: `<button class="btn sm" onclick="archiveJob(false)">Archive</button>`,
     unarchive: `<button class="btn sm" onclick="archiveJob(true)">Move back to jobs</button>`,
+    rolls_from_data: `<button class="btn sm" onclick="openRollsFromData()">Build roll tracker from data file…</button>`,
     set_status: `<label for="jm-status">Set status</label>
         <select class="i" id="jm-status" onchange="$('#jm-more').open = false; setStatus(this.value)">${META.statuses.map(x => `<option ${x === j.status ? 'selected' : ''}>${x}</option>`).join('')}</select>`,
     delete: `<div class="sep"></div><button class="btn sm danger" onclick="deleteJob()">Delete job record…</button>`,
@@ -4194,6 +4247,7 @@ function priorityAddFromInput() {
 const TF = ['customer', 'job_ticket', 'title', 'upc', 'start_serial', 'label_size', 'quantity', 'overage_pct', 'lpr', 'inlay_type', 'po_number', 'part_number'];
 let DB_MODE = 'new';
 async function loadTools() {
+  csLoad();
   try { const h = await api('/api/serials/health'); renderSerialHealth(h); } catch (_) {}
   const jobs = (await api('/api/jobs?view=active')).jobs.filter(j => j.upc && j.start_serial);
   $('#dl-upcjobs').innerHTML = jobs.map(j => `<option value="${esc((j.job_ticket || j.job_number) + ' — ' + j.customer + ' — ' + j.job_number)}">`).join('');
@@ -4361,6 +4415,140 @@ async function toolDatabase(btn) {
     if (DB_MODE === 'new') { $('#db-note').value = ''; }
   } catch (e) { msg.className = 'fieldmsg bad'; msg.textContent = e.message; }
   finally { btn.disabled = false; }
+}
+/* ───────────── customer data sheets (Tools) ───────────── */
+let CS_KEY = null, CS_COLS = [], CS_EPC = '';
+async function csLoad() {
+  let d; try { d = await api('/api/custom-sheets'); } catch (e) { $('#cs-list').textContent = e.message; return; }
+  const own = d.sheets.map(x => `<div class="row"><b>${esc(x.customer)}</b>
+      <span class="grow sub">${esc((x.definition.columns || []).map(c => c.header).join(' | '))}${x.retired ? ' · <span class="bad">retired</span>' : ''}${x.broken ? ' · <span class="bad">can\u2019t be read</span>' : ''}<br>
+      <small>${x.jobs} job(s)${x.next_serial != null ? ` · next serial ${fmt(x.next_serial)}` : ''}</small></span>
+      <button class="btn sm" onclick="csOpen('${esc(x.sheet_key)}')">Edit</button>
+      <button class="btn sm" onclick="csRetire('${esc(x.sheet_key)}', ${x.retired ? 'false' : 'true'})">${x.retired ? 'Turn back on' : 'Retire'}</button>
+      ${x.jobs ? '' : `<button class="btn sm danger" onclick="csDelete('${esc(x.sheet_key)}')">Delete</button>`}</div>`).join('');
+  const built = d.built_in.map(x => `<div class="row"><b>${esc(x.customer)}</b><span class="grow sub">${esc(x.label)}<br><small>Built in</small></span></div>`).join('');
+  $('#cs-list').innerHTML = own + built;
+  CS_LIST = d.sheets;
+}
+let CS_LIST = [];
+function csOpen(key) {
+  const x = key ? CS_LIST.find(s => s.sheet_key === key) : null, d = x ? x.definition : null;
+  CS_KEY = key || null;
+  $('#cs-title').textContent = x ? `Data sheet: ${x.customer}` : 'New data sheet';
+  $('#cs-customer').value = d ? d.customer : ''; $('#cs-first').value = d ? d.first_serial : '1'; $('#cs-desc').value = d ? (d.description || '') : '';
+  CS_COLS = d ? d.columns.map(c => ({...c})) : [{header: 'Serial', type: 'serial', digits: 8, base: 'dec'}, {header: 'EPC', type: 'serial', digits: 24, base: 'hex'}];
+  CS_EPC = d ? d.epc_column : 'EPC';
+  $('#cs-msg').textContent = ''; csRender(); openOv('ov-cs'); setTimeout(() => $('#cs-customer').focus(), 30);
+}
+function csRender() {
+  const typeSel = (c, i) => `<select class="i" onchange="csSet(${i}, 'type', this.value)">${[['text', 'Fixed text'], ['serial', 'Serial (counts up)'], ['combine', 'Combine columns']]
+    .map(([v, l]) => `<option value="${v}" ${c.type === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+  const settings = (c, i) => c.type === 'text' ? `<input class="i data" value="${esc(c.value || '')}" placeholder="Same on every row" oninput="csSet(${i}, 'value', this.value)">`
+    : c.type === 'serial' ? `<span style="display:flex;gap:6px;align-items:center"><input class="i data" style="width:70px" type="number" min="0" max="30" value="${c.digits || 0}" oninput="csSet(${i}, 'digits', this.value)" aria-label="Digits"><small>digits (0 = no padding)</small>
+        <select class="i" style="width:auto" onchange="csSet(${i}, 'base', this.value)"><option value="dec" ${c.base !== 'hex' ? 'selected' : ''}>Decimal</option><option value="hex" ${c.base === 'hex' ? 'selected' : ''}>Hex</option></select></span>`
+    : `<input class="i data" value="${esc(c.template || '')}" placeholder="{Prefix}{Serial}" oninput="csSet(${i}, 'template', this.value)">`;
+  $('#cs-cols').innerHTML = CS_COLS.map((c, i) => `<tr>
+    <td><input class="i" value="${esc(c.header || '')}" oninput="csSet(${i}, 'header', this.value)" aria-label="Column name"></td>
+    <td>${typeSel(c, i)}</td><td>${settings(c, i)}</td>
+    <td><input type="radio" name="cs-epc" ${c.header && c.header === CS_EPC ? 'checked' : ''} onchange="CS_EPC = CS_COLS[${i}].header; csPreview()" aria-label="This column is the EPC"></td>
+    <td style="white-space:nowrap"><button class="btn quiet sm" onclick="csMove(${i}, -1)" ${i ? '' : 'disabled'} aria-label="Move up">↑</button><button class="btn quiet sm" onclick="csMove(${i}, 1)" ${i < CS_COLS.length - 1 ? '' : 'disabled'} aria-label="Move down">↓</button><button class="btn quiet sm" onclick="csDel(${i})" aria-label="Remove column">✕</button></td></tr>`).join('');
+  csPreview();
+}
+function csSet(i, k, v) {
+  const c = CS_COLS[i];
+  if (k === 'header' && c.header === CS_EPC) CS_EPC = v;
+  c[k] = k === 'digits' ? (+v || 0) : v;
+  if (k === 'type') { if (v === 'serial') { c.digits = c.digits || 0; c.base = c.base || 'dec'; } csRender(); } else csPreview();
+}
+function csAddCol() { CS_COLS.push({header: `Column ${CS_COLS.length + 1}`, type: 'text', value: ''}); csRender(); }
+function csDel(i) { CS_COLS.splice(i, 1); csRender(); }
+function csMove(i, d) { const [c] = CS_COLS.splice(i, 1); CS_COLS.splice(i + d, 0, c); csRender(); }
+const csBody = () => ({customer: $('#cs-customer').value.trim(), first_serial: $('#cs-first').value.replace(/[,\s]/g, ''), description: $('#cs-desc').value.trim(), columns: CS_COLS, epc_column: CS_EPC});
+const csPreview = debounce(async () => {
+  const box = $('#cs-prev');
+  try {
+    const p = await api('/api/custom-sheets/preview', {method: 'POST', body: {...csBody(), customer: csBody().customer || 'preview'}});
+    box.innerHTML = `<table class="sertable"><thead><tr>${p.header.map(h => `<th>${esc(h)}${h === CS_EPC && h.toUpperCase() !== 'EPC' ? ' (EPC)' : ''}</th>`).join('')}</tr></thead>
+      <tbody>${p.rows.map(r => `<tr>${r.map(v => `<td class="data">${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>
+      <div class="sub" style="font-size:12px;margin-top:4px">EPC is ${p.epc_length} characters. Largest serial: ${BigInt(p.max_serial).toLocaleString()}.</div>
+      ${p.warnings.map(w => `<div class="fieldmsg bad">${esc(w)}</div>`).join('')}`;
+  } catch (e) { box.innerHTML = `<div class="fieldmsg bad">${esc(e.message)}</div>`; }
+}, 250);
+async function csSave(btn) {
+  const msg = $('#cs-msg'); msg.textContent = '';
+  const who = await askName(CS_KEY ? 'Who is changing this data sheet?' : 'Who is adding this data sheet?', 'Kept in the activity log.'); if (!who) return;
+  btn.disabled = true;
+  try {
+    await api(CS_KEY ? `/api/custom-sheets/${CS_KEY}` : '/api/custom-sheets', {method: CS_KEY ? 'PUT' : 'POST', body: {...csBody(), operator: who}});
+    closeOv('ov-cs'); toast('Data sheet saved'); csLoad(); META = await api('/api/meta');
+  } catch (e) { msg.textContent = e.message; }
+  finally { btn.disabled = false; }
+}
+async function csRetire(key, retired) {
+  try { await api(`/api/custom-sheets/${key}/retire`, {method: 'POST', body: {retired}}); toast(retired ? 'Retired: hidden from New job' : 'Turned back on'); csLoad(); META = await api('/api/meta'); }
+  catch (e) { toast(e.message, true); }
+}
+async function csDelete(key) {
+  if (!confirm('Delete this data sheet? No job has used it.')) return;
+  try { await api(`/api/custom-sheets/${key}`, {method: 'DELETE'}); csLoad(); META = await api('/api/meta'); } catch (e) { toast(e.message, true); }
+}
+
+/* ───────────── roll tracker from the job's data file ───────────── */
+let RFD = null;
+async function openRollsFromData() {
+  const det = $('#jm-more'); if (det) det.open = false;
+  $('#rfd-msg').textContent = ''; $('#rfd-prev').innerHTML = ''; $('#rfd-ok').disabled = true; $('#rfd-up').value = '';
+  openOv('ov-rfd'); await rfdLoad();
+}
+async function rfdLoad() {
+  const j = CURRENT.job;
+  try { RFD = await api(`/api/jobs/${j.id}/data-files`); } catch (e) { $('#rfd-state').innerHTML = `<div class="warnbox">${esc(e.message)}</div>`; return; }
+  $('#rfd-state').innerHTML = RFD.rolls_started ? `<div class="warnbox">${RFD.rolls_started} roll(s) have been started, so the roll tracker can't be replaced. You can still preview.</div>` : '';
+  const ok = RFD.files.filter(f => !f.error);
+  $('#rfd-files').innerHTML = RFD.files.length ? RFD.files.map((f, i) => `<label><input type="checkbox" value="${esc(f.name)}" ${f.error ? 'disabled' : 'checked'} onchange="rfdPreview()">
+      <span class="data">${esc(f.name)}</span>${f.error ? ` <span class="bad">${esc(f.error)}</span>` : ''}</label>`).join('')
+    : '<div class="sub">No data files in the Data folder yet. Upload one below.</div>';
+  const first = ok[0];
+  const opts = first ? first.header.map((h, i) => `<option value="${i}">${esc(h || 'Column ' + (i + 1))}${first.sample[0] && first.sample[0][i] ? ' (e.g. ' + esc(String(first.sample[0][i]).slice(0, 28)) + ')' : ''}</option>`).join('') : '';
+  $('#rfd-epc').innerHTML = opts; $('#rfd-ser').innerHTML = '<option value="">None</option>' + opts;
+  if (first && first.epc != null) $('#rfd-epc').value = first.epc;
+  $('#rfd-ser').value = first && first.serial != null ? first.serial : '';
+  $('#rfd-lpr').value = RFD.lpr || '';
+  rfdPreview();
+}
+const rfdBody = () => ({files: [...document.querySelectorAll('#rfd-files input:checked')].map(x => x.value), epc_column: $('#rfd-epc').value,
+                        serial_column: $('#rfd-ser').value, lpr: $('#rfd-lpr').value});
+const rfdPreview = debounce(async () => {
+  const box = $('#rfd-prev'), b = rfdBody(); $('#rfd-ok').disabled = true;
+  if (!b.files.length || b.epc_column === '' || !b.lpr) { box.innerHTML = '<span class="sub">Choose file(s), the EPC column and labels per roll.</span>'; return; }
+  try {
+    const p = await api(`/api/jobs/${CURRENT.job.id}/rolls/from-data`, {method: 'POST', body: b});
+    const r = p.rolls, gap = p.roll_count > r.length;
+    box.innerHTML = `<b>${fmt(p.rows)} labels → ${p.roll_count} roll(s)</b> <span class="sub">(${p.files.map(f => esc(f.file) + ': ' + fmt(f.rows)).join(', ')})</span>
+      <table class="sertable"><thead><tr><th>Roll</th><th class="num">Labels</th><th>First EPC</th><th>Last EPC</th>${p.serials ? '<th>Serials</th>' : ''}</tr></thead><tbody>
+      ${r.map((x, i) => `${gap && i === 3 ? '<tr><td colspan="5" class="sub">…</td></tr>' : ''}<tr><td>${x.roll_number}</td><td class="num">${fmt(x.quantity)}</td><td class="data">${esc(x.epc_start)}</td><td class="data">${esc(x.epc_end)}</td>${p.serials ? `<td class="data">${fmt(x.serial_start)} – ${fmt(x.serial_end)}</td>` : ''}</tr>`).join('')}</tbody></table>
+      ${p.warnings.map(w => `<div class="fieldmsg bad">${esc(w)}</div>`).join('')}`;
+    $('#rfd-ok').disabled = !!RFD.rolls_started;
+  } catch (e) { box.innerHTML = `<div class="fieldmsg bad">${esc(e.message)}</div>`; }
+}, 250);
+['rfd-epc', 'rfd-ser', 'rfd-lpr'].forEach(id => $('#' + id).addEventListener('input', rfdPreview));
+async function rfdUpload(input) {
+  if (!input.files.length) return;
+  const fd = new FormData(); fd.append('folder', 'Data'); [...input.files].forEach(f => fd.append('files', f));
+  try { await api(`/api/jobs/${CURRENT.job.id}/upload`, {method: 'POST', body: fd}); input.value = ''; toast('Uploaded to Data'); await rfdLoad(); }
+  catch (e) { $('#rfd-msg').textContent = e.message; }
+}
+async function rfdApply(btn) {
+  const b = rfdBody(), msg = $('#rfd-msg'); msg.textContent = '';
+  const n = CURRENT.rolls.length;
+  if (n && !confirm(`Replace the ${n} roll(s) on this job's roll tracker with rolls from the data file?`)) return;
+  const who = await askName('Who is rebuilding the roll tracker?', 'Kept in the activity log.'); if (!who) return;
+  btn.disabled = true;
+  try {
+    const r = await api(`/api/jobs/${CURRENT.job.id}/rolls/from-data`, {method: 'POST', body: {...b, apply: true, operator: who}});
+    closeOv('ov-rfd'); toast(`Roll tracker rebuilt: ${r.roll_count} rolls` + (r.warnings.length ? ' (see warnings in the activity log)' : ''));
+    openJob(CURRENT.job.id); loadJobs();
+  } catch (e) { msg.textContent = e.message; btn.disabled = false; }
 }
 function renderSerialHealth(h) {
   $('#ser-health').innerHTML = `

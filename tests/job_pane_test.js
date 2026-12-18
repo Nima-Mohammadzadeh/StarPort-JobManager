@@ -13,7 +13,7 @@ test('in progress with rolls', () => {
   assert.deepStrictEqual(jpActions({status: 'In Progress', upc: '0123', folder_path: 'x'}, 10), {
     primary: {label: 'Mark complete', status: 'Complete'},
     front: ['roll_tracking', 'open_folder', 'edit'],
-    menu: ['hold', 'roll_sheet', 'add_data', 'priority_add', 'archive', 'set_status', 'delete'],
+    menu: ['hold', 'roll_sheet', 'add_data', 'priority_add', 'archive', 'rolls_from_data', 'set_status', 'delete'],
   });
 });
 
@@ -45,4 +45,10 @@ test('each status label', () => {
 test('add data needs a UPC or a data sheet', () => {
   assert.ok(jpActions({status: 'Pending', data_sheet: 'go2'}, 0).menu.includes('add_data'));
   assert.ok(!jpActions({status: 'Pending'}, 0).menu.includes('add_data'));
+});
+
+test('roll tracker from data file needs a folder and an open job', () => {
+  assert.ok(jpActions({status: 'Pending', folder_path: 'x'}, 0).menu.includes('rolls_from_data'));
+  assert.ok(!jpActions({status: 'Pending'}, 0).menu.includes('rolls_from_data'));
+  assert.ok(!jpActions({status: 'Complete', archived_at: '2026-12-01', folder_path: 'x'}, 1).menu.includes('rolls_from_data'));
 });

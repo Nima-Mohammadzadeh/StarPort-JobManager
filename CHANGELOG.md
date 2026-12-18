@@ -13,6 +13,10 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Tools > Customer data sheets: set up a new customer's data sheet in the app (fixed text, serial and combined columns, EPC column, first serial) with a live preview. It follows the same rules as CDO, Venture and Excelta (24 hex characters, counts up, never repeats, scan lookup works) and is checked by the same shared tests.
+- Job > ⋯ > Build roll tracker from data file: reads the job's Data file(s) (Excel or CSV, upload from the window), cuts the rows into rolls and takes each roll's first and last EPC from the file. Preview first; refused once a roll has started.
+
 ## [3.7.0] - 2026-12-18
 
 ### Added
