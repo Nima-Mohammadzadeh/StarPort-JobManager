@@ -27,7 +27,7 @@
 - **Tablet width:** the two columns stack and there is no horizontal scroll. Covered by the `tablet` check.
 
 ### Task 0: Before screenshots
-- [ ] Write `docs/superpowers/screenshots/backups/shoot.js` with shots `1-backups` (1920, viewport), `2-backups-full` (1920, full page) and `3-tablet` (820, full page). Run `before` and commit.
+- [ ] Write `docs/superpowers/screenshots/backups-page/shoot.js` with shots `1-backups` (1920, viewport), `2-backups-full` (1920, full page) and `3-tablet` (820, full page). Run `before` and commit.
 
 ### Task 1: Health card, two columns, folded table
 - [ ] Write failing Node tests in `tests/backups_test.js` for `bkSummary`:
