@@ -157,3 +157,82 @@ def test_print_color_is_read_from_the_proof_pdf_form_field(jm, monkeypatch):
     monkeypatch.setattr(jm.app.PROOFS, "PROOF_REGISTRY", reg)
     d = jm.app.app.test_client().get(f"/api/upc/{upc}").get_json()
     assert d["proof"]["print_color"] == "Gold" and d["proof"]["ribbon"] == "H-GLD-80-Z"
+
+
+# ── ribbon estimator ──────────────────────────────────────────────────────────
+def test_estimate_uses_label_length_gap_and_roll_length():
+    r = R.callout("Paper", "4 x 2")
+    e = R.estimate(r, "4 x 2", 10000, roll_m=450, gap_in=0.125, waste_pct=0)
+    # 10,000 x 2.125 in = 21,250 in = 539.75 m -> 1.2 rolls of 450 m, pull 2
+    assert e["metres"] == 539.8 and e["rolls"] == 1.2 and e["pull"] == 2 and e["roll_m"] == 450
+
+
+def test_colored_ribbon_roll_length_comes_from_its_name():
+    r = R.callout("Paper", "2 x 1", "RL GENIUS CSO DC200RD 80mmx300m")
+    assert R.estimate(r, "2 x 1", 1000, waste_pct=0)["roll_m"] == 300
+    assert R.roll_length_m(R.callout(None, "2 x 1", "H-GLD-80-Z"), 450) == 450      # no length in the name
+
+
+def test_waste_allowance_and_no_estimate_without_what_it_needs():
+    r = R.callout("BOPP", "2 x 1")
+    assert R.estimate(r, "2 x 1", 1000, gap_in=0, waste_pct=10)["metres"] == round(1000 * 1 * 0.0254 * 1.1, 1)
+    assert R.estimate(None, "2 x 1", 1000) is None and R.estimate(r, "2", 1000) is None and R.estimate(r, "2 x 1", 0) is None
+
+
+def test_job_detail_settings_and_open_job_needs(jm):
+    cl = jm.app.app.test_client()
+    assert cl.post("/api/settings", json={"ribbon_roll_m": 600, "ribbon_gap_in": 0.125, "ribbon_waste_pct": 0}).status_code == 200
+    body, code = jm.app.create_job({**STD, "upc": jm.upc(7), "material": "Paper", "label_size": "4 x 2", "quantity": 1000, "lpr": 500})
+    assert code == 201
+    jid = body["job"]["id"]
+    use = cl.get(f"/api/jobs/{jid}").get_json()["job"]["ribbon_use"]
+    assert use["roll_m"] == 600 and use["labels"] == 1000 and use["pull"] == 1
+    jm.app.create_job({**STD, "job_ticket": "T200", "upc": jm.upc(8), "label_size": "4 x 2"})       # no material: listed as missing
+    d = cl.get("/api/ribbon/needs").get_json()
+    assert [(g["code"], g["width"]) for g in d["ribbons"]] == [("AWXFH", '4.33"')]
+    assert d["ribbons"][0]["jobs"][0]["labels_left"] == 1000
+    assert [m["why"] for m in d["missing"]] == ["no material set"]
+    cl.post(f"/api/jobs/{jid}/rolls/1", json={"status": "complete", "operator": "Dana"})                # half done: half the ribbon left
+    d = cl.get("/api/ribbon/needs").get_json()
+    assert d["ribbons"][0]["jobs"][0]["labels_left"] == 500
+
+
+@pytest.mark.parametrize("t", ["Hang tag RFID", "hangtags", "HANG-TAG", "Hang_Tag"])
+def test_hang_tags_are_found_from_the_item(t):
+    assert R.is_hangtag(t)
+
+
+def test_hang_tags_have_no_gap(jm):
+    st = {"ribbon_roll_m": 450, "ribbon_gap_in": 0.125, "ribbon_waste_pct": 0}
+    job = {"title": "Hang tag RFID", "label_size": "2 x 3", "ribbon": R.callout("Paper", "2 x 3")}
+    e = jm.app.ribbon_estimate(job, 1000, st)
+    assert e["gap_in"] == 0 and e["metres"] == round(1000 * 3 * 0.0254, 1) and "no gap" in e["text"]
+    assert jm.app.ribbon_estimate({**job, "title": "Care label"}, 1000, st)["gap_in"] == 0.125
+
+
+def test_catalog_lists_standard_ribbons_in_both_widths_then_colored():
+    cat = [(c["code"], c["width"]) for c in R.catalog()]
+    assert cat[:6] == [("AWXFH", '2.56"'), ("AWXFH", '4.33"'), ("AXR1", '2.56"'), ("AXR1", '4.33"'), ("AWR1", '2.56"'), ("AWR1", '4.33"')]
+    assert len(cat) == 11
+
+
+def test_ribbon_inventory_counts_receives_uses_and_flags_short_and_reorder(jm):
+    cl = jm.app.app.test_client()
+    cl.post("/api/settings", json={"ribbon_roll_m": 450, "ribbon_gap_in": 0.125, "ribbon_waste_pct": 0})
+    jm.app.create_job({**STD, "upc": jm.upc(9), "material": "Paper", "label_size": "4 x 2", "quantity": 20000, "lpr": 5000})
+    post = lambda **b: cl.post("/api/ribbon/inventory", json={"code": "AWXFH", "width": '4.33"', "operator": "Dana", **b})
+    row = lambda: next(r for r in cl.get("/api/ribbon/inventory").get_json()["ribbons"] if r["code"] == "AWXFH" and r["width"] == '4.33"')
+    assert row()["on_hand"] == 0 and row()["needed"] == 2.4 and row()["state"] == "short"
+    assert post(on_hand=2).status_code == 200
+    assert post(add=3).get_json()["on_hand"] == 5
+    assert post(add=-1).get_json()["on_hand"] == 4
+    assert post(add=-10).status_code == 400                                 # can't go below 0
+    assert row()["reorder_at"] == 12 and row()["state"] == "low"            # default: fewer than 12 rolls = reorder
+    assert post(reorder_at=1.6).status_code == 200
+    assert row()["state"] == "ok"                                            # 1.6 left is not fewer than 1.6
+    assert post(reorder_at=2).status_code == 200
+    r = row()
+    assert r["on_hand"] == 4 and r["after"] == 1.6 and r["state"] == "low" and r["reorder_at"] == 2
+    log = cl.get("/api/ribbon/inventory").get_json()["log"]
+    assert [l["change"] for l in log] == [-1, 3, 2] and log[0]["who"] == "Dana"
+    assert post(on_hand="lots").status_code == 400

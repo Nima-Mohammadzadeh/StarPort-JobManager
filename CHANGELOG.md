@@ -13,6 +13,18 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Ribbon estimate: each job shows about how many ribbon rolls it uses and how many to pull (labels x label length plus a 0.125" gap, none for hang tags, plus a setup/waste allowance, over the roll length). Shown in New job, the job pane and roll tracking. Roll length, gap and waste are in Settings; colored ribbons use the length in their name (300 m).
+- Ribbon inventory (Tools): rolls on hand for every stocked ribbon, what open jobs still need, what is left after them and a reorder point. Count, Received and Used update the stock and every change is logged. Short ribbons show red; fewer rolls left than the reorder point (12 by default) shows Reorder in amber. Standard ribbon rolls are 450 m.
+- Proofs tab: the Proof Library now runs inside Job Manager (one server on port 5050). Search, Build a proof, Proofs on hold and the admin pages open in the Proofs tab; the old stand-alone Proof Library install is no longer needed (#17).
+- Job pane: Proof section shows whether the job's proof is approved, on hold or missing, with "Build a proof for this job" or "Open in Proofs" (#17).
+- New job: proof status is checked as the UPC is entered and shown as one green or red check box; jobs whose proof is missing or waiting for approval start On hold and move to Pending once the proof is approved (#16).
+- Proofs: the RFID tag lock is on the proof. The proof template has Tag Lock (Locked or Unlocked, Permanent or Non-permanent), Kill Password and Access Password (8 hex digits); Build a proof fills them and carries them over from the proof being replaced; Proof details show them.
+- `[proofs]` settings in config.ini: `library` (builtin or off), `proof_root`, `admin_password`, `hold_jobs`, `job_links` (#16, #17).
+
+### Fixed
+- File paths built from names typed in the app are checked to stay inside their folder (templates, serial registry, Tools downloads) (#29).
+
 ## [3.7.0] - 2026-12-18
 
 ### Added

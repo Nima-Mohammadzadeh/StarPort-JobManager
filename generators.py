@@ -7,6 +7,7 @@ generators.py — everything that turns job numbers into encoding data
   • Encoding database files (Data/*.xlsx)
   • Quality Control sheet (job folder root)
 """
+from safe_paths import contained
 import os
 import csv
 import math
@@ -126,10 +127,10 @@ def generate_db_files(job_dir: str, upc: str, start_serial: int,
             serial += 1
         suffix = tag + (f"_DB{idx}" if len(split) > 1 else "")
         if XLSX_AVAILABLE:
-            path = os.path.join(data_dir, f"{upc}{suffix}.xlsx")
+            path = contained(data_dir, os.path.join(data_dir, f"{upc}{suffix}.xlsx"))
             _write_xlsx(path, records, f"DB{idx}" if len(split) > 1 else "Database")
         else:
-            path = os.path.join(data_dir, f"{upc}{suffix}.csv")
+            path = contained(data_dir, os.path.join(data_dir, f"{upc}{suffix}.csv"))
             with open(path, "w", newline="", encoding="utf-8") as fh:
                 w = csv.writer(fh); w.writerow(["Serial #", "UPC", "EPC"]); w.writerows(records)
         files.append(path)

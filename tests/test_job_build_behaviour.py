@@ -343,6 +343,8 @@ def _golden():
 
 @pytest.mark.parametrize("name", sorted(SCENARIOS))
 def test_behaviour_is_unchanged(name, jm, monkeypatch):
+    # Job status from the proof (hold_jobs) runs after the job is built and has its own tests (test_proof_status.py).
+    monkeypatch.setattr(jm.app, "PROOF_HOLD_JOBS", False)
     body, code = SCENARIOS[name](jm, monkeypatch)
     monkeypatch.undo()
     got = json.loads(json.dumps(_norm({"status": code, "answer": body, "left_behind": _state(jm)}, jm)))
