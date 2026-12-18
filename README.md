@@ -30,94 +30,72 @@ a second, empty one. A database newer than the app is refused the same way.
 
 ## What it does
 
-- **Jobs**: open jobs, search, status, roll progress, a **Priority** card you can
-  reorder, and a recent activity feed.
-- **New job**: Standard (UPC + serials) or **Special** (no UPC, nothing outside the
-  normal process gets serials). Folder: `Customer\Label size\MM.DD.YY - <ticket>`.
-- **GO2 data sheet** (customer GO2 only): typing the customer as GO2 (any capitalization) switches
-  New job to Special and selects the **random EPC** data sheet: `E2004` + 19 random hex digits, all
-  unique, written into the job's Data folder (split by Qty per DB file if set). Values only, never
-  formulas, and every file is re-read and checked before the job is created, so the prefix can't
-  drift (the old sheet counted up to `E2005`, `E2006`... after row 100,000). Choose **None** to skip it.
-- **CDO data sheet** (customer CDO only): `Serial` + `EPC`, where EPC is the serial as 8 hex digits (the old
-  `=DEC2HEX(serial,8)` sheet, written as values). One running series for the customer: the first job starts
-  at 3,768,677,565 (the sample sheet ended at 3,768,677,564) and every job after continues where the last
-  ended, so a number is never used twice. The series is kept in the database, `serial_registry/data_sheets/cdo_seq.txt`
-  and `sheet_serial_journal.csv` in the backup folder; the next number is past the highest of the three. A job
-  that fails after taking numbers leaves a marked gap, never a repeat. It stops at `FFFFFFFF`.
-- **Venture Research data sheet** (customer Venture Research only): `Prefix` + `Serial` + `EPC`, the same columns as the
-  last sheet we ran. Prefix is always `34083328448A2E`, Serial is 10 digits with leading zeros, EPC is prefix + serial
-  (24 characters, written as values, not the old `=A&B` formula). One running series like CDO, kept in the same three
-  places (`venture_seq`). The last sheet ended at `0000380020`, so the first job starts at 380,021. It stops at 9,999,999,999.
-- **Excelta Corporation data sheet** (customer Excelta Corporation only): `leading | filler | serial | barcode hr | rfid & barcode`,
-  the layout of their proof. Leading is `2853`, filler `-0000-0000-0000-`, serial is 8 digits with leading zeros,
-  barcode hr is `2853-0000-0000-0000-` + first 4 + `-` + last 4 serial digits, and rfid & barcode is `2853` + 12 zeros + serial
-  (24 characters). Written as values, not the old formulas. One running series (`excelta_seq`), recorded like CDO and
-  Venture, never repeated, and a job that fails leaves a marked gap. The proof used serial 00015034, so the first job
-  starts at 15,035. It stops at 99,999,999.
-- **Picking a sheet**: the Customer data sheet box always shows on Special jobs. Typing a customer that has a sheet
-  (GO2, CDO, any capitalization) switches to Special and selects it; a sheet only works for its own customer.
-- **One job per ticket**: a ticket that already has a job can't be used again (cancel
-  the old job first to redo it). The form warns as soon as the ticket is typed, and
-  the server refuses even if two people enter it at the same instant.
-- **Data and backups** (Settings, first panel): lists where each kind of data lives (app
-  database, serial registry, serial journal, job folders, Master Templates, config.ini), whether it
-  can be reached, and whether the backups cover it, with plain warnings: no backup, backup
-  overdue, backups only on this PC, serial registry offline. Every backup (database,
-  registry, previews, config.ini) is checked by opening its copy of the database, and **Check the
-  latest backup** repeats that on demand. With no backup folder set, backups go to a `backups`
-  folder next to the app; set a folder on the share for real protection (it also turns on the
-  serial journal). A header warning appears whenever backups need attention.
-- **Rewind page (Android tablets)**: a separate page just for the rewind operators, at
-  `http://<host-ip>:5050/rewind`. It isn't in the desktop menu; they open it by scanning
-  the QR sign (Settings, Rewind page, Print QR sign) and add it to the home screen.
-  They pick a job from the open jobs in encoding (new jobs appear by themselves within
-  seconds), see every roll as on the printed sheet, and **scan a tag with the fob**:
-  Serial Magic types it in and the page jumps to that roll and shows which label it is,
-  calling out the FIRST and LAST tag. The job list's search box also takes a scan, and a **ticket number typed there
-  and Enter** opens that job (typing without Enter just filters the list); the scan box inside a job takes a ticket too.
-  Lookups are read-only.
-- **Floor page (Zebra RFID handhelds)**: a page for encoders at `http://<host-ip>:5050/floor`, opened from its
-  own QR sign (Settings, Tablets and handhelds, Print QR sign). Scanning is the front door: pull the trigger on any
-  tag and its roll appears on the home screen at once (job, roll, state, label number with FIRST or LAST), with one
-  big button for the next step (**Start**, **Complete**, **Resume** or **Reopen**) and Pause and Change printer
-  beneath. Scan another tag and the card is replaced. A scan the page cannot use (unknown tag, two tags together)
-  clears the card and shows a red message, so no button can act on the wrong roll. **Browse jobs** is there for the
-  rare time there is no tag to hand. **Scan the traveler's barcode** (the job ticket) and the page opens that job's
-  rolls; for this, Barcode Input must be on in the Zebra's DataWedge profile (with Keystroke Output and Enter, as for tags). Names come from the **Encoders** box in Settings; an encoder picks theirs once and
-  it is recorded on every roll action. **Auto-submit:** a complete 24-character EPC goes through by itself after
-  150 ms, so Enter is optional (if the Zebra sends it, it still works). Only one tag is used per pull; the same tag
-  is ignored for 1.5 s after use (a held trigger) but a different tag is accepted at once. The gear icon opens a
-  **Scan test** that shows exactly what the Zebra sent. Zebra setup (DataWedge profile): RFID Input on, memory bank
-  **EPC** only, hex-to-ASCII off, RSSI off, trigger mode Immediate, a short tag read duration; Keystroke Output on
-  with a 50 ms inter-character delay (Append ENTER is optional). Tune `AUTO_MS`, `BURST_MS` and `COOLDOWN_MS` at the
-  top of `templates/floor.html` if scans are refused or stack.
-- **Add data to a job**: if a job needs more labels after it was made, open it and choose **Add data**
-  (standard, CDO and GO2 jobs; not archived ones). The preview shows the new serial range, rolls and files
-  before anything is taken. The extra labels get new serials that are never reused (they may not sit next
-  to the original range), new rolls that continue the numbering, and new `_ADD<n>` data files; existing
-  files and rolls are never changed. A completed job reopens. The job's own quantity and start serial stay
-  as ordered; each addition is kept in the `job_additions` table, which the serial safety nets, backups
-  and the restore tool all read.
-- **Proofs come with the job**: a new job with a UPC looks the UPC up in the proof registry (`Proof_Registry.xlsx`,
-  sheet Proof Registry, column UPC / Item Number; path set in `config.ini` under `[proofs]`), copies the approved
-  PDF into the job's `Proof` folder, checks the copy against the registry's SHA-256, and prints it on the **host PC's**
-  default printer. If the UPC has several proofs, this customer's newest is used and the job shows a warning. No match,
-  an unreachable `Z:` or a missing PDF never stops a job; it just adds a warning. The registry is only read, never changed.
-  `auto_print = 0` copies without printing; `print_command` can name SumatraPDF for a silent print.
-- **Roll sheet and proof print silently on the host PC**: when a job with rolls is created, the host PC turns its roll
-  tracking sheet into a PDF with Edge or Chrome running without a window (saved as `Print\Roll sheet.pdf` in the job
-  folder) and prints it on its default printer, then prints the proof the same way. Nobody needs a shortcut or any setup
-  on their own PC. Printing uses SumatraPDF if it is installed (no window at all), else Adobe Reader, else Windows' own
-  Print. Sheets print one after another in the background, so creating a job never waits for the printer. A sheet that
-  fails to print is recorded in the job's activity log; the job and its files are unaffected. `config.ini` `[printing]`
-  `roll_sheet = browser` goes back to each PC's own browser printing (the old shortcut method). If the host PC has
-  neither Edge nor Chrome, the browser method is used automatically.
-- **Roll tracking**: pick any roll; Complete, Left in progress (with a note), Reopen.
-  The app asks who did it at that moment. Nobody signs in.
+- **Jobs**: open jobs, search, status, roll progress, a reorderable **Priority** card and a recent activity feed.
+- **New job**: Standard (UPC + serials) or **Special** (no UPC; nothing outside the normal process gets serials).
+  Folder: `Customer\Label size\MM.DD.YY - <ticket>`.
+- **One job per ticket**: a ticket that already has a job can't be reused (cancel the old job to redo it). The form
+  warns as soon as the ticket is typed, and the server refuses a simultaneous duplicate.
+- **Data sheets** (Special jobs, own customer only): typing a customer that has a sheet (any capitalization) switches
+  to Special and selects it. Everything is written as values, never formulas. **None** skips it.
+  - **GO2**: random EPC, `E2004` + 19 random hex digits, all unique, written to the job's Data folder (split by Qty per
+    DB file if set). Each file is re-read and checked before the job is created so the prefix can't drift.
+  - **CDO**: `Serial` + `EPC` (the serial as 8 hex digits). First job starts at 3,768,677,565; stops at `FFFFFFFF`.
+  - **Venture Research**: `Prefix` + `Serial` + `EPC`. Prefix `34083328448A2E`, Serial 10 digits with leading zeros,
+    EPC = prefix + serial (24 characters). First job starts at 380,021; stops at 9,999,999,999.
+  - **Excelta Corporation**: `leading | filler | serial | barcode hr | rfid & barcode`. Leading `2853`, filler
+    `-0000-0000-0000-`, serial 8 digits with leading zeros, barcode hr `2853-0000-0000-0000-` + first 4 + `-` + last 4
+    serial digits, rfid & barcode `2853` + 12 zeros + serial (24 characters). First job starts at 15,035; stops at 99,999,999.
+
+  CDO, Venture and Excelta each keep one running series per customer, so a number is never reused. It is recorded in
+  the database, `serial_registry/data_sheets/<name>_seq.txt` and `sheet_serial_journal.csv` in the backup folder; the next
+  number is past the highest of the three. A job that fails after taking numbers leaves a marked gap, never a repeat.
+- **Add data to a job**: **Add data** on a standard, CDO or GO2 job (not archived) adds labels after the fact. The preview
+  shows the new serial range, rolls and files before anything is taken. New serials are never reused (they may not sit
+  next to the original range), rolls continue the numbering and files are named `_ADD<n>`; existing files and rolls
+  never change. A completed job reopens. Each addition is stored in `job_additions`, which the serial safety nets,
+  backups and the restore tool all read.
+- **Proofs**: a new job with a UPC looks it up in the proof registry (`Proof_Registry.xlsx`, sheet Proof Registry,
+  columns UPC / Item Number; path in `config.ini` under `[proofs]`), copies the approved PDF to the job's `Proof` folder,
+  checks it against the registry's SHA-256 and prints it on the host PC's default printer. With several proofs, this
+  customer's newest is used and a warning shows. No match, an unreachable `Z:` or a missing PDF only adds a warning.
+  The registry is read-only. `auto_print = 0` copies without printing; `print_command` can name SumatraPDF.
+- **Silent printing on the host PC**: when a job with rolls is created, the host turns the roll sheet into a PDF with Edge
+  or Chrome (no window), saves it as `Print\Roll sheet.pdf`, prints it, then prints the proof. Nobody needs setup on their
+  own PC. Printing uses SumatraPDF if installed, else Adobe Reader, else Windows Print, one sheet at a time in the
+  background. A failed print is logged in the job's activity and never affects the job. `config.ini` `[printing]`
+  `roll_sheet = browser` returns to each PC's own browser printing; it is also used if the host has neither Edge nor Chrome.
+- **Roll tracking**: pick a roll; Complete, Left in progress (with a note), Reopen. The app asks who did it each time;
+  nobody signs in.
+- **Data and backups** (Settings, first panel): shows where each kind of data lives (app database, serial registry,
+  serial journal, job folders, Master Templates, `config.ini`), whether it is reachable and whether backups cover it,
+  with plain warnings (no backup, overdue, only on this PC, registry offline). Every backup is verified by opening its
+  copy of the database; **Check the latest backup** repeats that on demand. With no backup folder set, backups go to
+  `backups` next to the app; set a folder on the share for real protection (it also turns on the serial journal).
+  A header warning shows whenever backups need attention.
+- **Rewind page (Android tablets)**: for rewind operators at `http://<host-ip>:5050/rewind`, not in the desktop menu.
+  They scan the QR sign (Settings, Rewind page, Print QR sign) and add it to the home screen. They pick an open job
+  (new jobs appear within seconds), see every roll as on the printed sheet, and **scan a tag with the fob** (Serial Magic
+  types it): the page jumps to that roll and shows its label, calling out FIRST and LAST. The job list search takes a
+  scan too, and a **ticket number plus Enter** opens that job; the scan box inside a job takes a ticket as well.
+  Read-only.
+- **Floor page (Zebra RFID handhelds)**: for encoders at `http://<host-ip>:5050/floor`, opened from its own QR sign
+  (Settings, Tablets and handhelds, Print QR sign). Names come from the **Encoders** box in Settings; an encoder picks
+  their name once and it is recorded on every roll action.
+  - Pull the trigger on any tag and its roll appears (job, roll, state, label number with FIRST or LAST) with one big
+    button for the next step (**Start**, **Complete**, **Resume** or **Reopen**), plus Pause and Change printer.
+    A new scan replaces the card. An unusable scan (unknown tag, two tags together) clears the card and shows red,
+    so no button can act on the wrong roll.
+  - **Browse jobs** is for when there is no tag. Scanning the traveler's barcode (job ticket) opens that job's rolls;
+    this needs Barcode Input on in the DataWedge profile (Keystroke Output and Enter, as for tags).
+  - A complete 24-character EPC submits by itself after 150 ms (Enter optional). One tag per pull; the same tag is ignored
+    for 1.5 s (held trigger), a different tag is accepted at once. The gear icon opens a **Scan test** showing what the
+    Zebra sent.
+  - DataWedge profile: RFID Input on, memory bank **EPC** only, hex-to-ASCII off, RSSI off, trigger mode Immediate, short
+    tag read duration; Keystroke Output on with a 50 ms inter-character delay (Append ENTER optional). If scans are refused
+    or stack, tune `AUTO_MS`, `BURST_MS` and `COOLDOWN_MS` at the top of `templates/floor.html`.
 - **Tools**: roll tracker sheet, checklist, encoding database, serial lookup.
-- **BarTender**: the template is copied into `Print\`. Each job shows **Copy path** buttons
-  for the template and the encoding database so they can be pasted into BarTender's file box.
+- **BarTender**: the template is copied into `Print\`. **Copy path** buttons on each job give the template and encoding
+  database paths for BarTender's file box.
 - **Templates**: Master Templates index, picked automatically by UPC.
 
 ## Serial numbers, in short
