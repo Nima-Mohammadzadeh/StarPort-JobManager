@@ -543,6 +543,14 @@ details.more p.d{margin:6px 0 0}
 .pc-head{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line)}
 .pc-head h2{font-size:14px;margin:0;font-weight:650}
 .pc-count{font-size:12px;color:var(--muted)}
+.side-tabs{display:flex;gap:2px;margin:0;padding:0 4px;border-bottom:1px solid var(--line);flex:none}
+.side-tabs button{padding:8px 12px;font-size:13px}
+.side-tabs .pc-count{margin-left:4px}
+.side{gap:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg,8px);box-shadow:var(--sh-2,none);overflow:hidden}
+.side-tabs{background:var(--sunk)}
+.side .pcard,.side .feed{flex:1;min-height:240px;max-height:none;border:0;border-radius:0;box-shadow:none;background:none}
+.side .pcard[hidden],.side .feed[hidden]{display:none}
+.side .pc-head{border-radius:0;background:none}
 .pc-add{margin-left:auto;width:140px;padding:4px 8px;font-size:12.5px}
 .pc-list{list-style:none;margin:0;padding:4px 0;overflow:auto}
 .pc-list li{display:grid;grid-template-columns:22px 1fr auto;align-items:center;gap:6px;padding:5px 8px 5px 10px;border-bottom:1px solid #EEF1F1;cursor:grab;font-size:13px}
@@ -1284,14 +1292,16 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
         <tbody id="jobs-body"></tbody>
       </table></div>
       <div class="side">
-      <section class="pcard" aria-label="Priority list">
-        <div class="pc-head"><h2>Priority</h2><span class="pc-count" id="pc-count"></span>
+      <div class="side-tabs stabs" id="side-tabs" role="tablist" aria-label="Side panel">
+        <button role="tab" id="st-priority" data-tab="priority" aria-controls="sp-priority" onclick="setSideTab('priority')">Priority <span class="pc-count" id="pc-count"></span></button><button role="tab" id="st-activity" data-tab="activity" aria-controls="sp-activity" onclick="setSideTab('activity')">Activity</button>
+      </div>
+      <section class="pcard" id="sp-priority" role="tabpanel" aria-labelledby="st-priority">
+        <div class="pc-head">
           <input class="i pc-add" id="pc-add" list="dl-openjobs" placeholder="Add a ticket…" autocomplete="off"
             onkeydown="if(event.key==='Enter'){event.preventDefault();priorityAddFromInput()}" onchange="priorityAddFromInput()"></div>
         <ol class="pc-list" id="pc-list"></ol>
       </section>
-      <aside class="feed" aria-label="Recent activity">
-        <div class="feed-head"><h2>Recent activity</h2></div>
+      <aside class="feed" id="sp-activity" role="tabpanel" aria-labelledby="st-activity">
         <div class="stabs" id="feed-seg" role="tablist" aria-label="Activity filter">
           <button class="on" data-f="main" title="Jobs, rolls, status changes and notes">Main</button><button data-f="notes">Notes</button><button data-f="rolls">Rolls</button><button data-f="all" title="Everything, including template copies, priority moves and edits">All</button>
         </div>
@@ -1883,6 +1893,25 @@ let COLLAPSED = new Set(JSON.parse(pref('collapsed', '[]')));
 function saveCollapsed() { setPref('collapsed', JSON.stringify([...COLLAPSED])); }
 function setGroupBy(v) { GROUP_BY = v; setPref('group', v); renderJobs(); }
 function setDensity(v) { DENSITY = v; setPref('density', v); renderJobs(); }
+/* jobs-screen-logic:start */
+/* Which side tab (Priority or Activity) to show from the saved choice (tests/jobs_screen_test.js). */
+function jsSideTab(saved) { return saved === 'activity' ? 'activity' : 'priority'; }
+/* jobs-screen-logic:end */
+function setSideTab(name, focus) {
+  document.querySelectorAll('#side-tabs [role=tab]').forEach(t => {
+    const on = t.dataset.tab === name;
+    t.classList.toggle('on', on); t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1;
+    if (on && focus) t.focus();
+  });
+  $('#sp-priority').hidden = name !== 'priority'; $('#sp-activity').hidden = name !== 'activity';
+  setPref('sidetab', name);
+}
+$('#side-tabs').addEventListener('keydown', e => {
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  e.preventDefault();
+  setSideTab($('#st-priority').getAttribute('aria-selected') === 'true' ? 'activity' : 'priority', true);
+});
+setSideTab(jsSideTab(pref('sidetab', '')));
 function toggleGroup(key) { const k = GROUP_BY + ':' + key; COLLAPSED.has(k) ? COLLAPSED.delete(k) : COLLAPSED.add(k); saveCollapsed(); renderJobs(); }
 function toggleAllGroups() {
   const rows = JOBS.filter(filterFn(STATUS_FILTER)), keys = groupJobs(rows, localIso()).map(g => GROUP_BY + ':' + g.key);
