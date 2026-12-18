@@ -13,6 +13,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Stock list: typing a stock part number (e.g. 106-STK018E) on a new job fills in its label size and inlay, and the letters after the number show Clear Wet (CW), White Wet (WW) and Removable (R). Starts from the team's Encoding Stock Radius sheet (23 parts). A number that isn't on the list can be added right from the form, with or without its size and inlay; without them it waits as "waiting for details". Settings → Stock list has search, edit, remove and spreadsheet import (an import never overwrites a part already on the list).
+
 ### Changed
 - New job window: redesigned to be compact and centred on the screen. Ticket, due date and PO share one row, template rows are one line (name, tags, folder), hints are shorter, and missing fields are marked in red where they are (the footer says how many need attention). The running totals box is gone. Fits a 1920×1080 screen without scrolling.
 - New job window: "Your name" is a dropdown of the saved names (this PC's name, the Encoder names from Settings and recently used names), with an "Add name" button for someone new.

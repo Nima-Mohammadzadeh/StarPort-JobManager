@@ -4083,7 +4083,13 @@ let TOOL_JOBS = [];
 /* ───────────────────────── stock list: part # -> label size + inlay (stock_parts.py) ───────────────────────── */
 let N_STOCK = null, N_STOCK_FILLED = {size: '', inlay: ''}, STK_EDIT = null, STK_FROM_FORM = false, STK_FILTER = '', STK_ROWS = [];
 const stockRibbon = () => { if (typeof ribbonPreview === 'function') ribbonPreview('n'); };   // ribbon call-out, where that feature is in
-const stockSay = s => `${esc(s.label_size)}, ${esc(s.inlay)}`;
+const stockTags = s => [s.material, s.removable && 'Removable'].filter(Boolean);
+const stockSay = s => [s.label_size, s.inlay, ...stockTags(s)].map(esc).join(', ');
+// Clear Wet / White Wet from the part number go into the Material picker where the form has one (ribbon feature).
+function stockMaterial(s) {
+  const sel = $('#n-material');
+  if (sel && s.material && !sel.value && [...sel.options].some(o => o.value === s.material)) { sel.value = s.material; sel.dispatchEvent(new Event('change')); }
+}
 async function checkStock() {
   const p = N('part').value.trim(), msg = $('#n-part-msg'); N_STOCK = null;
   msg.className = 'fieldmsg stockmsg';
@@ -4105,7 +4111,7 @@ async function checkStock() {
     msg.className = 'fieldmsg stockmsg ok';
     msg.innerHTML = `Stock list: <b class="data">${esc(s.part_number)}</b> is ${stockSay(s)}.`
       + (same ? ' Label size and inlay filled in.' : ` <span style="color:var(--red)">That differs from what's typed.</span> <a onclick="useStock()">Use the stock list's</a>`);
-    updateSummary(); stockRibbon(); runMatch();
+    stockMaterial(s); updateSummary(); stockRibbon(); runMatch();
   } else if (s) {
     msg.className = 'fieldmsg stockmsg';
     msg.innerHTML = `<b class="data">${esc(s.part_number)}</b> is saved on the stock list but its size and inlay aren't known yet. <a onclick="openStock(N_STOCK)">Fill them in</a>`;
@@ -4155,10 +4161,10 @@ const stockSearch = debounce(async () => {
   try { d = await api('/api/stock?' + new URLSearchParams({q: $('#stk-q').value.trim(), status: STK_FILTER})); } catch (e) { $('#stk-out').textContent = e.message; return; }
   STK_ROWS = d.parts;
   $('#stk-count').textContent = `${d.counts.registered} part numbers with size and inlay` + (d.counts.pending ? `, ${d.counts.pending} waiting for details` : '');
-  $('#stk-out').innerHTML = d.parts.length ? `<table class="sertable"><thead><tr><th>Part #</th><th>Label size</th><th>Inlay</th><th>Notes</th><th></th></tr></thead><tbody>
+  $('#stk-out').innerHTML = d.parts.length ? `<table class="sertable"><thead><tr><th>Part #</th><th>Label size</th><th>Inlay</th><th>Material</th><th>Notes</th><th></th></tr></thead><tbody>
     ${d.parts.map((r, i) => `<tr class="${r.status === 'pending' ? 'stk-pending' : ''}"><td class="data nw">${esc(r.part_number)}</td>
       <td>${r.label_size ? esc(r.label_size) : '<i style="color:var(--muted)">not known yet</i>'}</td><td>${r.inlay ? esc(r.inlay) : '<i style="color:var(--muted)">not known yet</i>'}</td>
-      <td>${esc(r.notes || '')}</td><td class="nw"><a class="lnk" style="cursor:pointer;color:var(--accent)" onclick="openStock(STK_ROWS[${i}])">${r.status === 'pending' ? 'Fill in' : 'Edit'}</a>
+      <td>${esc(stockTags(r).join(', '))}</td><td>${esc(r.notes || '')}</td><td class="nw"><a class="lnk" style="cursor:pointer;color:var(--accent)" onclick="openStock(STK_ROWS[${i}])">${r.status === 'pending' ? 'Fill in' : 'Edit'}</a>
       · <a style="cursor:pointer;color:var(--muted)" onclick="removeStock(${i})">Remove</a></td></tr>`).join('')}</tbody></table>`
     : '<div class="none" style="color:var(--muted);font-size:13px;padding:8px 0">No part numbers match.</div>';
 }, 200);

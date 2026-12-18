@@ -122,3 +122,11 @@ def test_a_damaged_workbook_gets_a_plain_message_not_the_error_text(jm):
     r = _client(jm).post("/api/stock/import", data={"file": (io.BytesIO(b"not a workbook"), "x.xlsx")},
                          content_type="multipart/form-data")
     assert r.status_code == 400 and r.get_json()["error"].startswith("Couldn't read that file. Check it opens in Excel")
+
+
+@pytest.mark.parametrize("part, material, removable", [
+    ("106-STK006E", None, False), ("106-STK018CWE", "Clear Wet", False), ("106-STK052CEW", "Clear Wet", False),
+    ("106-STK051WWRE", "White Wet", True), ("106-STK52WWRE", "White Wet", True)])
+def test_the_letters_after_the_number_say_material_and_removable(jm, part, material, removable):
+    p = _client(jm).get("/api/stock/lookup", query_string={"part": part}).get_json()["part"]
+    assert (p["material"], p["removable"]) == (material, removable)

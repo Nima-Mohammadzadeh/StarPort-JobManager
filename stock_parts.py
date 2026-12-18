@@ -85,8 +85,26 @@ def clean_text(value, field):
     return re.sub(r"\s+", " ", str(value or "")).strip()[:MAX_LEN[field]]
 
 
+_SUFFIX = re.compile(r"STK\d+([A-Z]*)$")
+
+
+def decode(part):
+    """What the letters after the stock number say (Brett, 2026-12-18): CW = Clear Wet, WW = White Wet,
+    R = removable adhesive, E = encoded (every stock here has it, so it says nothing extra).
+    106-STK037CWE -> Clear Wet; 106-STK051WWRE -> White Wet, removable. The letters may come in
+    any order (106-STK052CEW is Clear Wet)."""
+    m = _SUFFIX.search(match_key(part))
+    letters = m.group(1).replace("E", "") if m else ""
+    material = "Clear Wet" if "CW" in letters else "White Wet" if "WW" in letters else None
+    return {"material": material, "removable": "R" in letters.replace("CW", "").replace("WW", "")}
+
+
 def _row(r):
-    return dict(r) if r is not None else None
+    if r is None:
+        return None
+    d = dict(r)
+    d.update(decode(d.get("part_number")))
+    return d
 
 
 def get(conn, part):
