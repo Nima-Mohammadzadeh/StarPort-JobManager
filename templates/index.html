@@ -3085,7 +3085,7 @@ function bShowRow(tr, r) {
     const k = inp.dataset.k, f = r && r.filled[k];
     inp.classList.toggle('bad', !!r && r.errors.some(e => B_FIELD_ERR[k] && B_FIELD_ERR[k].test(e)));
     inp.classList.toggle('blank', !!r && !r.errors.length && r.missing.includes(B_FIELD_MISS[k]));
-    inp.placeholder = f ? f.value : (k === 'ribbon' ? 'Automatic' : ''); inp.title = f ? `Blank, so ${f.value} will be used (${f.from})` : '';
+    inp.placeholder = f ? f.value : (k === 'ribbon' ? 'Auto' : ''); inp.title = f ? `Blank, so ${f.value} will be used (${f.from})` : '';
   });
   const cell = bCell(tr), t = bRowText(r);
   cell.className = 'res ' + t.cls; cell.textContent = t.text;
