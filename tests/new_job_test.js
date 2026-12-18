@@ -1,0 +1,43 @@
+// Tests for the New job window logic (templates/index.html): required fields, template folder, name list.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const html = fs.readFileSync(path.join(__dirname, '..', 'templates', 'index.html'), 'utf8');
+const m = html.match(/\/\* new-job-logic:start \*\/([\s\S]*?)\/\* new-job-logic:end \*\//);
+assert.ok(m, 'new-job-logic markers not found in templates/index.html');
+const {njProblems, njAttention, tplWhere, njNames} = new Function(m[1] + '; return {njProblems, njAttention, tplWhere, njNames};')();
+
+test('required fields in screen order', () => {
+  const p = njProblems({type: 'standard', customer: '', title: ' ', by: '', upc: '', qty: '', sheet: ''});
+  assert.deepStrictEqual(p.map(x => x.field), ['customer', 'title', 'upc', 'by']);
+  assert.strictEqual(p[1].msg, 'Item / description is required');
+});
+test('quantity needed with a UPC or a data sheet', () => {
+  assert.deepStrictEqual(njProblems({type: 'standard', customer: 'a', title: 'b', by: 'c', upc: '012345678905', qty: '', sheet: ''}).map(x => x.field), ['qty']);
+  assert.strictEqual(njProblems({type: 'special', customer: 'a', title: 'b', by: 'c', upc: '', qty: '', sheet: 'cdo'})[0].msg, 'Quantity is required for a data sheet');
+  assert.deepStrictEqual(njProblems({type: 'special', customer: 'a', title: 'b', by: 'c', upc: '', qty: '', sheet: ''}), []);
+});
+test('footer text', () => {
+  assert.strictEqual(njAttention([]), '');
+  assert.strictEqual(njAttention([{label: 'Item / description'}]), '1 field needs attention: Item / description');
+  assert.strictEqual(njAttention([{label: 'Customer'}, {label: 'UPC'}]), '2 fields need attention: Customer, UPC');
+});
+test('template rows show the last two folder names', () => {
+  assert.strictEqual(tplWhere('Z:\\Master Templates\\Tops Products\\a.btw'), 'Master Templates \\ Tops Products');
+  assert.strictEqual(tplWhere('/srv/site/Master Templates/Acme Apparel/Archive 2024/a.btw'), 'Acme Apparel / Archive 2024');
+  assert.strictEqual(tplWhere('Z:\\a.btw'), 'Z:');
+  assert.strictEqual(tplWhere('a.btw'), '');
+});
+
+test('name list: this PC first, then the saved names, then recent ones, no repeats', () => {
+  assert.deepStrictEqual(njNames('Priya', ['Sam', ' priya ', 'Dana', ''], ['dana', 'Lee', null]), ['Priya', 'Sam', 'Dana', 'Lee']);
+  assert.deepStrictEqual(njNames('', ['Sam'], []), ['Sam']);
+  assert.deepStrictEqual(njNames('', [], []), []);
+});
+
+test('a missing name asks to pick one', () => {
+  const p = njProblems({type: 'special', customer: 'a', title: 'b', by: '', upc: '', qty: '', sheet: ''});
+  assert.deepStrictEqual(p, [{field: 'by', label: 'Your name', msg: 'Pick your name'}]);
+});
