@@ -167,7 +167,7 @@ def _append_allocation(upc: str, job_number: str,
         if is_new:
             f.write(f"# UPC Serial Registry: {upc}\n")
             f.write(f"# Initialized: {now}\n")
-            f.write(f"# Format: TIMESTAMP | JOB_NUMBER | START | END | QTY | NOTE\n")
+            f.write("# Format: TIMESTAMP | JOB_NUMBER | START | END | QTY | NOTE\n")
             f.write("#\n")
         f.write(f"{now} | {job_number} | {start} | {end} | {qty} | {overage_note}\n")
 
@@ -308,44 +308,6 @@ def peek_next_start(upc: str) -> int:
     return SERIAL_START_DEFAULT if last_end is None else (last_end + 1)
 
 
-def get_registry_summary() -> list[dict]:
-    """Summary of every UPC for the /api/serial-registry endpoint."""
-    os.makedirs(REGISTRY_DIR, exist_ok=True)
-    summary = []
-    for fname in sorted(os.listdir(REGISTRY_DIR)):
-        if not fname.endswith(".txt"):
-            continue
-        upc  = fname[:-4]
-        path = os.path.join(REGISTRY_DIR, fname)
-        records, total_qty, last_end, initialized = [], 0, None, None
-        with open(path, "r", encoding="utf-8") as f:
-            for line in f:
-                line = line.strip()
-                if line.startswith("# Initialized:"):
-                    initialized = line.replace("# Initialized:", "").strip(); continue
-                if not line or line.startswith("#"):
-                    continue
-                parts = [p.strip() for p in line.split("|")]
-                if len(parts) >= 5:
-                    try:
-                        rec = {"timestamp": parts[0], "job_number": parts[1],
-                               "start": int(parts[2]), "end": int(parts[3]),
-                               "qty": int(parts[4]),
-                               "note": parts[5] if len(parts) > 5 else ""}
-                        records.append(rec); total_qty += rec["qty"]
-                        last_end = rec["end"] if last_end is None else max(last_end, rec["end"])
-                    except (ValueError, IndexError):
-                        pass
-        summary.append({
-            "upc": upc, "initialized": initialized,
-            "allocations": sum(1 for r in records if r["job_number"] != "HISTORY"), "total_qty": total_qty,
-            "last_end": last_end,
-            "next_start": (last_end + 1) if last_end else SERIAL_START_DEFAULT,
-            "records": records,
-        })
-    return summary
-
-
 def read_records(upc: str) -> list[dict]:
     """All allocation lines for one UPC (reads only that UPC's file)."""
     path = _registry_path(upc.strip())
@@ -391,13 +353,3 @@ def append_records(upc: str, records: list[dict]) -> None:
                     f.write(f"{r['timestamp']} | {r['job_number']} | {r['start']} | {r['end']} | {r['qty']} | {note}\n")
         finally:
             _release_file_lock(lock_path)
-
-
-def get_upc_history(upc: str) -> dict | None:
-    recs = read_records(upc)
-    if not recs and not os.path.isfile(_registry_path(upc.strip())):
-        return None
-    last_end = max((r["end"] for r in recs), default=None)
-    return {"upc": upc.strip(), "allocations": sum(1 for r in recs if r["job_number"] not in ("HISTORY", "RESERVED")),
-            "total_qty": sum(r["qty"] for r in recs), "last_end": last_end,
-            "next_start": (last_end + 1) if last_end else SERIAL_START_DEFAULT, "records": recs}

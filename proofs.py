@@ -13,7 +13,6 @@ Nothing here can stop a job being made: the registry is only ever read (never wr
 problem comes back as a plain message for the job's warnings. No registry file, no proof, no message.
 """
 import os
-import re
 import shutil
 import hashlib
 import threading

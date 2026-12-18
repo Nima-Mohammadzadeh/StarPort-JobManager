@@ -32,8 +32,6 @@ from flask import Flask, jsonify, render_template, request, send_file, abort, Re
 
 from config import (DB_PATH, Z_DRIVE_BASE, Z_IS_DEFAULT, SERIAL_REGISTRY_DIR, THUMBNAIL_DIR, CONFIG_INI,
                     HOST, PORT, SYSTEM, PROOF_AUTO_PRINT, validate_and_prepare)
-from serial_registry import (allocate_serials, peek_next_start, get_upc_history,
-                             SERIAL_START_DEFAULT)
 from generators import (validate_upc, production_qty, roll_plan, roll_plan_plain, db_file_split,
                         generate_db_files, generate_go2_files, generate_cdo_files, generate_seq_files, DATA_SHEETS, GO2_SHEET, CDO_SHEET, SEQ_SHEET_KEYS,
                         sheet_customer, qc_file_name, roll_plan_seq, read_go2_epcs, GO2_PREFIX, VENTURE_SHEET, VENTURE_PREFIX, CDO_EPC_LEN, go2_file_names, sheet_size_error, generate_qc_sheet, qc_html, _safe_name, safe_folder_name)
@@ -1961,7 +1959,7 @@ def api_regenerate(job_id):
         job = _load_job(conn, job_id)
         if not job:
             return err("Job not found", 404)
-        rolls = ensure_rolls(conn, job)
+        ensure_rolls(conn, job)
     folder = job["folder_path"]
     if not folder or not os.path.isdir(folder):
         return err("The job folder isn't reachable")
