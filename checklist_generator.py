@@ -22,6 +22,7 @@ def generate_checklist_html(job_dir, job_data):
         label_size   = _esc(str(job_data.get("label_size",  "") or ""))
         title        = _esc(str(job_data.get("title",       "") or ""))
         rib          = RIBBON.with_ribbon(dict(job_data))["ribbon"]
+        ribbon       = _esc(rib["text"]) if rib else ""     # the write-in line below shows the ribbon too
         upc          = _esc(str(job_data.get("upc",         "") or ""))
         quantity     = int(job_data.get("quantity")     or 0)
         lpr          = int(job_data.get("lpr")          or 0)
