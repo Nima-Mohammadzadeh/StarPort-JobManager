@@ -13,6 +13,19 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Batch add: every row is checked as you type or paste, before anything is made. Red cells must be fixed (missing customer or item, bad UPC, missing quantity, a ticket that already has a job or appears twice in the batch, a date or number that can't be read). Amber cells are blank fields a complete job should have (ticket, stock #, material, LPR, due date, template); Create asks once before making rows that still have them. A short line under each row says what it will become. All columns fit on one screen with no sideways scrolling.
+- Batch add: new Due, Start serial and Notes columns. Due dates can be typed as 12/20/2026, 12/20/26, 12/20 or 2026-12-20. A start serial means "I'll specify the start", just like the New job window.
+- Batch add: a Type drop-down on each row: UPC item, one of the customer databases (GO2, CDO, Venture Research, Excelta), Special (no UPC), or Auto (decides from the UPC and customer as before). A database fills in its customer and refuses a UPC or another customer's name.
+- Batch add: a Stock # column replaces Label size and Inlay. The label size and inlay are looked up from the stock list in the background (Clear Wet / White Wet from the letters fills Material), and a stock number that isn't on the list is red. A Material column feeds the ribbon. Values typed or pasted always win.
+- Batch add: paste with a header row (Ticket, Customer, Item, UPC, Qty, ...) and the columns can be in any order.
+- Batch add: blank customer, item, stock #, label size, inlay, material and LPR are filled from the last job with the same UPC, shown in grey in the cell before you create.
+
+### Fixed
+- Batch add: a blank Over % now takes the default overage from Settings (it used to make the job with 0%).
+- Batch add: a row without a UPC for a customer with a data sheet (GO2, CDO, ...) now gets that data sheet, as the New job window does. It used to become a plain special job with no data file.
+- Batch add: quantities pasted from Excel as 10,000 (or Over % as 2%) are read instead of refused.
+
 ## [3.7.0] - 2026-12-18
 
 ### Added
