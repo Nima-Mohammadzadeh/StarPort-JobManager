@@ -11,3 +11,4 @@
 - Follow the `write-pull-request` skill and `.github/pull_request_template.md`.
 - Keep commit messages, PR text and docs short and plain.
 - Say what changed and why, not what the diff already shows.
+- Name branches `type/short-topic` (see the skill).

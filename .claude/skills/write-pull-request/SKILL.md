@@ -12,6 +12,12 @@ Say what changed and why. Don't restate the diff.
 - Body is optional: 1-3 short lines on why, not what.
 - Keep any attribution trailers the session requires.
 
+## Branches
+- Name: `type/short-topic`, lowercase, hyphens, 2-4 words.
+- Types: `feat`, `fix`, `docs`, `chore`, `release`.
+- Examples: `feat/new-job-window`, `fix/roll-sheet-print`, `docs/readme-trim`, `release/3.6.0`.
+- No random suffixes or session ids.
+
 ## PR title
 Same style as a commit subject.
 
