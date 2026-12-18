@@ -1,6 +1,6 @@
 ---
 name: add-customer-data-sheet
-description: Use when a new customer (or a new data type for an existing customer) needs its own RFID data sheet in Job Manager, with serial numbers that continue across orders, like CDO, Venture Research or Excelta. Triggers include "add customer X", "new data sheet", "their serials keep counting up", "they send us a sheet every order", "like Venture's sheet", or a customer proof / old spreadsheet with Serial and EPC columns.
+description: Use when a new customer (or a new data type for an existing customer) needs its own RFID data sheet in Job Manager, with serial numbers that continue across orders, like CDO, Venture Research or Excelta. Triggers include "add customer X", "onboard a new customer", "new data sheet", "their serials keep counting up", "they send us a sheet every order", "like Venture's sheet", or a customer proof / old spreadsheet with Serial and EPC columns.
 ---
 
 # Add a customer data sheet
@@ -15,6 +15,25 @@ easy to get subtly wrong while every test stays green.
 The supported pattern is the **sequential sheet**: one decimal counter, written into fixed-width columns,
 EPC built from it. CDO, Venture Research and Excelta are the working examples. Read Excelta's code
 (`generators.py`, search `EXCELTA`) before starting: it is the most recent and the cleanest.
+
+## Step 0: The customer's encoding scheme doc
+
+Every customer with a data sheet has a scheme doc: `docs/encoding-schemes/<Customer> - Encoding Scheme.docx`
+(exact customer name, as in the intake table below). It is what the floor uses, and it is the analysis
+the intake table is filled from.
+
+- **Doc exists:** read it (the docx skill can extract its text). Use its scheme summary, field table and
+  database check to fill the intake table, then still check the new sample file against it: a
+  customer's format can drift between orders. If they differ, stop and ask which is right.
+- **No doc:** use the **customer-encoding-scheme-doc** skill on the customer's sample file to write it,
+  and save it to `docs/encoding-schemes/` (that path replaces the "encoding-docs folder" the doc skill
+  mentions). Its every-row check (prefix, widths, gaps, duplicates, Excel traps) is how you fill the
+  intake table.
+- **No sample file:** neither can be done. Stop and ask for the file (see Step 1).
+
+The doc's **Open questions** section and the intake table's empty rows are the same list: ask them together.
+Once they're answered, update the doc so it matches what was built, and commit it in the same PR as the
+data sheet. Add or update its row in `docs/encoding-schemes/README.md`.
 
 ## Step 1: Fill in the intake sheet before writing any code
 
@@ -38,8 +57,6 @@ How to get them:
 - The **last serial used** comes from the customer's last sheet or proof, never from a guess or from
   "start at 1". If they've ever run labels on an old spreadsheet, those numbers are on tags in the field.
   A proof's serials count as used (Excelta's proof used 00015034, so `first` is 15,035).
-- Analyze the sample with the **customer-encoding-scheme-doc** skill first if it isn't documented yet: it
-  checks every row (prefix consistency, widths, gaps, duplicates, Excel traps) and produces the floor's doc.
 - Show the filled table to the requester and get a yes before coding. They know the customer; you don't.
 
 ## Step 2: Check it fits the sequential pattern
@@ -74,6 +91,7 @@ Use a sheet key `<short>_seq` (e.g. `excelta_seq`). Every item is required.
 | 7 | `lists.py` | The customer name, in alphabetical place, if not already there. |
 | 8 | `README.md` | A "<Customer> data sheet" bullet after Excelta's: columns, how each is built, `<key>`, where the first number comes from, the limit. |
 | 9 | `CHANGELOG.md` | One line under **Unreleased → Added**. Do not bump the version (see CLAUDE.md). |
+| 10 | `docs/encoding-schemes/<Customer> - Encoding Scheme.docx` | New or updated in Step 0, matching what was built (first serial, columns, cell types). The README bullet names it. |
 
 The New job form, data sheet picker, roll sheets, additions and backups all read `DATA_SHEETS`,
 `SEQ_FORMATS` and `SEQ_SHEETS`; they need no change. Don't edit `templates/index.html` for a new sheet.
@@ -101,7 +119,7 @@ new sheet, use the **encoding-floor-sandbox** skill, never the live app.
 
 ## Step 5: Report
 
-End with the filled intake table, the files changed, test results, and anything the encoding team must
+End with the filled intake table, the scheme doc (created, updated or unchanged, and its path), the files changed, test results, and anything the encoding team must
 check on the first real job: read back the first tag of the first roll and compare it with row 1 of the
 generated Data sheet.
 
@@ -111,7 +129,8 @@ generated Data sheet.
 |---|---|
 | "No last serial was given, I'll start at 1 / leave it unset for now" | Ask. Write nothing until you have it. |
 | "The job's on the press today, I'll guess and they can fix it" | A wrong start can't be fixed once tags ship. Ask. |
-| "No sample file, but the description is clear enough" | Ask for the file or the last proof. The proof test needs real rows. |
+| "No sample file, but the description is clear enough" | Ask for the file or the last proof. The proof test and the scheme doc need real rows. |
+| "The scheme doc exists, so I don't need to check the new file" | Check it. Formats drift between orders. |
 | "I'll make the sequential lookup run first for all tags" | Route by this sheet's prefix only. |
 | "The serial column looks like a number, I'll write an int" | Match the cell type in their file. Record it in the intake table. |
 | "I'll also tidy up / add a UI switch / a new mode" | Out of scope. The checklist is the whole change. |
