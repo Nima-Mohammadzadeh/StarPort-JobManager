@@ -65,3 +65,7 @@ CUSTOMERS = [
     "Wes & Willy","Wilde Tool","William Frick","William W Harris",
     "WoodStock Line","Yakima Bait",
 ]
+
+# Always offered for Ribbon and Part # on a job. Anything else typed on a job is offered after that.
+RIBBONS = ["AWR1", "AWXFH", "AXR1", "AXR7+"]
+PART_NUMBERS = ["106-STK051E", "106-STK052E", "106-STK018E", "106-STK032E"]

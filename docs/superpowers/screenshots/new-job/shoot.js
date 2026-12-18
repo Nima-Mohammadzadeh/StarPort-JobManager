@@ -31,7 +31,7 @@ async function fillStandard(p, customer = 'Tops Products') {
   const upc = await p.evaluate(async () => { const j = await (await fetch('/api/jobs')).json(); return (j.jobs || j).find(x => x.upc).upc; });
   await p.fill('#n-ticket', '2022880'); await p.fill('#n-po', '4500128833');
   await p.fill('#n-customer', customer);
-  await p.fill('#n-part', '106-STK006E'); await p.fill('#n-size', '1" x 2"'); await p.fill('#n-inlay', 'Dogbone');
+  await p.fill('#n-part', '106-STK051E'); await p.fill('#n-ribbon', 'AXR7+'); await p.fill('#n-size', '1" x 2"'); await p.fill('#n-inlay', 'Dogbone');
   await p.fill('#n-notes', 'Customer wants rolls wound out.');
   await p.fill('#n-upc', upc); await p.waitForTimeout(700);
   await p.click('#n-smode button[data-m=auto]');
@@ -76,6 +76,14 @@ const fit = p => p.evaluate(() => {
     const closed = await p.evaluate(() => !document.querySelector('#ov-new').classList.contains('on'));
     const toast = await p.evaluate(() => [...document.querySelectorAll('.toast, #toasts *')].map(e => e.textContent).join(' | '));
     ok('creates', closed && /created/.test(toast), toast.slice(0, 120));
+    const made = await p.evaluate(async () => { const j = await (await fetch('/api/jobs')).json(); const row = (j.jobs || j).find(x => x.ribbon === 'AXR7+'); const m = await (await fetch('/api/meta')).json(); return {ribbon: row && row.ribbon, ribbons: m.ribbons, parts: m.parts}; });
+    ok('ribbon saved, lists offered', made.ribbon === 'AXR7+' && ['AWR1', 'AWXFH', 'AXR1', 'AXR7+'].every(r => made.ribbons.includes(r)) && made.parts.includes('106-STK032E'), JSON.stringify(made).slice(0, 160));
+    const lists = await p.evaluate(() => ({part: document.querySelector('#n-part').getAttribute('list'), ribbon: document.querySelector('#n-ribbon').getAttribute('list'), n: document.querySelectorAll('#dl-ribbons option').length}));
+    ok('part and ribbon pick or type', lists.part === 'dl-parts' && lists.ribbon === 'dl-ribbons' && lists.n >= 4, JSON.stringify(lists));
+    await p.evaluate(() => openBatch()); await p.waitForTimeout(300);
+    const bb = await p.evaluate(() => { const s = document.querySelector('#b-by'); return {tag: s.tagName, value: s.value, opts: [...s.options].map(o => o.textContent), part: document.querySelector('#b-body input[data-k=part_number]').getAttribute('list')}; });
+    ok('batch add name dropdown', bb.tag === 'SELECT' && bb.value === 'Priya' && bb.opts.includes('Sam') && bb.part === 'dl-parts', JSON.stringify(bb));
+    await p.screenshot({path: path.join(OUT, `${PREFIX}-5-batch.png`)});
   }
   await p.context().close();
 

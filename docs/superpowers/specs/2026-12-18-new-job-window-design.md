@@ -50,3 +50,9 @@ in, and shows each problem where it is.
 - Before/after screenshots at 1920×1080: standard job with Item missing (like the mock), special job,
   dark, tablet. Checks: fits without scrolling, strip values, inline error and footer count, Create
   still makes the job.
+
+## Follow-up: Ribbon, Part # list, Batch add name (after #47)
+
+- Ribbon is a new job field (`jobs.ribbon`, database version 2), shown on the New job and Edit windows and in the job details.
+- Part # and Ribbon are pick-or-type: a text box with a suggestion list. The lists start from `lists.py` (`PART_NUMBERS`, `RIBBONS`, given by the user) and grow with whatever is typed on a job, so nothing has to be maintained in Settings.
+- Batch add uses the same "Your name" dropdown and "Add name" button as the New job window.
