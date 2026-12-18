@@ -218,17 +218,18 @@ table.jobs{width:100%;border-collapse:collapse}
 .why i.k{background:var(--green-soft);border-color:#B9DCC5;color:var(--green)}
 
 /* Batch grid */
-.bgrid{width:100%;border-collapse:collapse;font-size:13px}
-.bgrid th{font-weight:600;color:var(--muted);text-align:left;padding:4px 3px;font-size:12px;white-space:nowrap}
-.bgrid td{padding:2px 3px}
-.bgrid input{width:100%;border:1px solid var(--line);border-radius:4px;padding:5px 6px;background:var(--surface)}
+.bgrid{width:100%;border-collapse:collapse;font-size:12.5px;table-layout:fixed}
+.modal.batch{width:min(1500px,100%)}
+.bgrid th{font-weight:600;color:var(--muted);text-align:left;padding:4px 2px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bgrid td{padding:2px 2px}
+.bgrid input{width:100%;min-width:0;border:1px solid var(--line);border-radius:4px;padding:4px 5px;background:var(--surface);font-size:12.5px}
 .bgrid input:focus{border-color:var(--accent);outline:none}
 .bgrid input.bad{border-color:var(--red);background:var(--red-soft)}
 .bgrid input.blank{border-color:var(--amber);background:var(--amber-soft)}
 .bgrid input::placeholder{color:var(--muted);font-style:italic}
 .bgrid select{width:auto}
-.bgrid td.res{font-size:12px;min-width:230px;max-width:260px;line-height:1.3;position:sticky;left:0;background:var(--surface);z-index:1}
-.bgrid th:first-child{position:sticky;left:0;background:var(--surface);z-index:1}
+.bgrid tr.bnote td.res{font-size:12px;line-height:1.3;padding:0 4px 5px}
+.bgrid tr.bnote:has(td.res:empty){display:none}
 .bgrid td.res.ok{color:var(--green)} .bgrid td.res.bad{color:var(--red)} .bgrid td.res.warn{color:var(--amber-ink)}
 .bgrid tr.done input{background:var(--green-soft);border-color:transparent}
 
@@ -1786,11 +1787,11 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
 </div></div>
 
 <!-- Batch -->
-<div class="ov" id="ov-batch"><div class="modal wide">
+<div class="ov" id="ov-batch"><div class="modal batch">
   <div class="m-head"><h2>Batch add</h2><button class="btn quiet x" onclick="closeOv('ov-batch')" aria-label="Close">✕</button></div>
   <div class="m-body">
-    <p style="margin:0 0 12px;color:var(--muted);font-size:13px">Paste rows from Excel into any cell. With a header row (Ticket, Customer, Item, UPC, Qty, ...) the columns can be in any order; without one they are read left to right in the order below. Every row is checked as you go: <b style="color:var(--red)">red</b> must be fixed, <b style="color:var(--amber)">amber</b> is blank and should usually be filled, grey text in a cell is filled in for you (from the last job with that UPC, or the default overage). Rows without a UPC become special jobs; customers with a data sheet (GO2, CDO, ...) get it. Rows that fail stay here so you can fix and retry them.</p>
-    <div style="overflow:auto"><table class="bgrid"><thead><tr id="b-head"></tr></thead><tbody id="b-body"></tbody></table></div>
+    <p style="margin:0 0 10px;color:var(--muted);font-size:13px">Paste rows from Excel into any cell (with a header row, columns can be in any order). <b style="color:var(--red)">Red</b> must be fixed, <b style="color:var(--amber)">amber</b> is blank and should be filled, grey text is filled in for you. No UPC = special job; GO2, CDO and other data-sheet customers get their sheet.</p>
+    <div><table class="bgrid"><colgroup id="b-cols"></colgroup><thead><tr id="b-head"></tr></thead><tbody id="b-body"></tbody></table></div>
     <div style="margin-top:10px;display:flex;gap:8px"><button class="btn sm" onclick="addBatchRows(5)">Add 5 rows</button><button class="btn sm quiet" onclick="clearBatch()">Clear all</button></div>
   </div>
   <div class="m-foot"><label class="foot-name">Your name <select class="i" id="b-by"></select></label><button type="button" class="btn sm" id="b-by-add" title="Add a name to the list">Add name</button>
@@ -2799,9 +2800,9 @@ async function submitNewJob(allowDup = false, offline = null) {
 /* ───────────────────────── batch ───────────────────────── */
 /* batch-logic:start */
 /* Batch add: the columns, reading a pasted header row, and the words shown for each row (tests/batch_add_test.js). */
-const BCOLS = [['job_ticket', 'Ticket', 90], ['customer', 'Customer', 150], ['title', 'Item', 170], ['label_size', 'Label size', 100], ['inlay_type', 'Inlay', 130],
-  ['part_number', 'Part #', 100], ['po_number', 'PO #', 100], ['upc', 'UPC', 120], ['quantity', 'Qty', 80], ['lpr', 'LPR', 70], ['qty_db', 'Qty/DB', 80], ['overage_pct', 'Over %', 60],
-  ['due_date', 'Due', 95], ['start_serial', 'Start serial', 120], ['notes', 'Notes', 180]];
+const BCOLS = [['job_ticket', 'Ticket', 70], ['customer', 'Customer', 125], ['title', 'Item', 150], ['label_size', 'Label size', 75], ['inlay_type', 'Inlay', 95],
+  ['part_number', 'Part #', 85], ['po_number', 'PO #', 80], ['upc', 'UPC', 115], ['quantity', 'Qty', 70], ['lpr', 'LPR', 55], ['qty_db', 'Qty/DB', 65], ['overage_pct', 'Over %', 55],
+  ['due_date', 'Due', 80], ['start_serial', 'Start serial', 110], ['notes', 'Notes', 140]];   // widths are shares of the row: it always fits, no sideways scrolling
 const BALIASES = {
   job_ticket: ['ticket', 'job ticket', 'job ticket #', 'ticket #', 'ticket no', 'job #', 'job'],
   customer: ['customer', 'customer name', 'cust'],
@@ -2834,8 +2835,10 @@ function bSummary(n, errors, missing) {
 /* batch-logic:end */
 let B_SEQ = 0, B_CHECK = null, B_CONFIRM = '';
 function openBatch() {
-  $('#b-head').innerHTML = '<th>Check</th>' + BCOLS.map(c => `<th style="min-width:${c[2]}px">${c[1]}</th>`).join('');
-  if (!$('#b-body').children.length) addBatchRows(8);
+  const total = BCOLS.reduce((t, c) => t + c[2], 0);
+  $('#b-cols').innerHTML = BCOLS.map(c => `<col style="width:${(100 * c[2] / total).toFixed(2)}%">`).join('');
+  $('#b-head').innerHTML = BCOLS.map(c => `<th title="${c[1]}">${c[1]}</th>`).join('');
+  if (!bRows().length) addBatchRows(8);
   $('#b-msg').textContent = ''; bFillNames(); openOv('ov-batch'); checkBatch();
 }
 function bFillNames() {
@@ -2851,11 +2854,16 @@ $('#b-by-add').onclick = async () => {
 $('#b-by').addEventListener('change', () => $('#b-by').classList.remove('bad'));
 function addBatchRows(n) {
   for (let i = 0; i < n; i++) {
-    const tr = document.createElement('tr');
-    tr.innerHTML = '<td class="res"></td>' + BCOLS.map(([k]) => `<td><input data-k="${k}" ${k === 'customer' ? 'list="dl-customers"' : k === 'label_size' ? 'list="dl-sizes"' : k === 'inlay_type' ? 'list="dl-inlays"' : ''} ${k === 'upc' ? 'class="data" maxlength="12"' : ''}></td>`).join('');
-    $('#b-body').appendChild(tr);
+    const tr = document.createElement('tr'), note = document.createElement('tr');
+    tr.className = 'brow'; note.className = 'bnote'; note.innerHTML = `<td class="res" colspan="${BCOLS.length}"></td>`;
+    tr.innerHTML = BCOLS.map(([k]) => `<td><input data-k="${k}" ${k === 'customer' ? 'list="dl-customers"' : k === 'label_size' ? 'list="dl-sizes"' : k === 'inlay_type' ? 'list="dl-inlays"' : ''} ${k === 'upc' ? 'class="data" maxlength="12"' : ''}></td>`).join('');
+    $('#b-body').append(tr, note);
   }
 }
+/* Each row of inputs has a note row under it for what the check says, so the table never needs a wide column for it. */
+const bRows = () => [...document.querySelectorAll('#b-body tr.brow')];
+const bCell = tr => tr.nextElementSibling.querySelector('.res');
+const bNext = tr => { const n = tr.nextElementSibling && tr.nextElementSibling.nextElementSibling; return n && n.classList.contains('brow') ? n : null; };
 function clearBatch() { $('#b-body').innerHTML = ''; addBatchRows(8); $('#b-msg').textContent = ''; checkBatch(); }
 $('#b-body').addEventListener('paste', e => {
   const t = e.target; if (t.tagName !== 'INPUT') return;
@@ -2863,28 +2871,28 @@ $('#b-body').addEventListener('paste', e => {
   if (!text.includes('\t') && !text.includes('\n')) return;
   e.preventDefault();
   const lines = text.replace(/\r/g, '').split('\n').filter(l => l.trim() !== '').map(l => l.split('\t'));
-  let tr = t.closest('tr'), keys = null;
+  let tr = t.closest('tr.brow'), keys = null;
   const head = lines.length && bHeaderKeys(lines[0]);
   if (head) { keys = head; lines.shift(); }
   else { const at = BCOLS.findIndex(c => c[0] === t.dataset.k); keys = BCOLS.slice(at).map(c => c[0]); }
   lines.forEach(cells => {
-    if (!tr) { addBatchRows(1); tr = $('#b-body').lastElementChild; }
+    if (!tr) { addBatchRows(1); tr = bRows().pop(); }
     cells.forEach((v, i) => { const inp = keys[i] && tr.querySelector(`[data-k="${keys[i]}"]`); if (inp && !inp.readOnly) inp.value = v.trim(); });
-    tr = tr.nextElementSibling;
+    tr = bNext(tr);
   });
   if (head) toast(`Columns read from the header row: ${head.filter(Boolean).length} of ${head.length} matched`);
   checkBatch();
 });
 $('#b-body').addEventListener('input', () => { B_CHECK = null; B_CONFIRM = ''; checkBatchSoon(); });
 function batchRows() {
-  return [...$('#b-body').children].map(tr => {
+  return bRows().map(tr => {
     const o = {}; tr.querySelectorAll('input').forEach(i => o[i.dataset.k] = i.value.trim()); return {tr, o};
   }).filter(r => !r.tr.classList.contains('done') && Object.values(r.o).some(v => v));
 }
 /* Ask the server what Create would do with each row: errors, blanks, what it fills in and which template. */
 async function checkBatch() {
   const rows = batchRows(), seq = ++B_SEQ;
-  [...$('#b-body').children].forEach(tr => { if (!tr.classList.contains('done') && !rows.some(r => r.tr === tr)) bShowRow(tr, null); });
+  bRows().forEach(tr => { if (!tr.classList.contains('done') && !rows.some(r => r.tr === tr)) bShowRow(tr, null); });
   if (!rows.length) { B_CHECK = null; $('#b-msg').textContent = ''; $('#b-go').disabled = true; return null; }
   let d;
   try { d = await api('/api/jobs/batch/check', {method: 'POST', body: {jobs: rows.map(r => r.o)}}); }
@@ -2908,7 +2916,7 @@ function bShowRow(tr, r) {
     inp.classList.toggle('blank', !!r && !r.errors.length && r.missing.includes(B_FIELD_MISS[k]));
     inp.placeholder = f ? f.value : ''; inp.title = f ? `Blank, so ${f.value} will be used (${f.from})` : '';
   });
-  const cell = tr.querySelector('.res'), t = bRowText(r);
+  const cell = bCell(tr), t = bRowText(r);
   cell.className = 'res ' + t.cls; cell.textContent = t.text;
 }
 async function submitBatch() {
@@ -2928,7 +2936,7 @@ async function submitBatch() {
   try {
     const d = await api('/api/jobs/batch', {method: 'POST', body: {jobs}});
     d.results.forEach(res => {
-      const {tr} = rows[res.row]; const cell = tr.querySelector('.res');
+      const {tr} = rows[res.row]; const cell = bCell(tr);
       if (res.ok) {
         tr.classList.add('done');
         tr.querySelectorAll('input').forEach(i => { if (!i.value && i.placeholder) i.value = i.placeholder; i.readOnly = true; i.classList.remove('blank', 'bad'); });

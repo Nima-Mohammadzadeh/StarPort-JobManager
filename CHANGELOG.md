@@ -14,7 +14,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ## [Unreleased]
 
 ### Added
-- Batch add: every row is checked as you type or paste, before anything is made. Red cells must be fixed (missing customer or item, bad UPC, missing quantity, a ticket that already has a job or appears twice in the batch, a date or number that can't be read). Amber cells are blank fields a complete job should have (ticket, label size, inlay, LPR, due date, template); Create asks once before making rows that still have them. A Check column at the left says what each row will become.
+- Batch add: every row is checked as you type or paste, before anything is made. Red cells must be fixed (missing customer or item, bad UPC, missing quantity, a ticket that already has a job or appears twice in the batch, a date or number that can't be read). Amber cells are blank fields a complete job should have (ticket, label size, inlay, LPR, due date, template); Create asks once before making rows that still have them. A short line under each row says what it will become. All columns fit on one screen with no sideways scrolling.
 - Batch add: new Due, Start serial and Notes columns. Due dates can be typed as 12/20/2026, 12/20/26, 12/20 or 2026-12-20. A start serial means "I'll specify the start", just like the New job window.
 - Batch add: paste with a header row (Ticket, Customer, Item, UPC, Qty, ...) and the columns can be in any order.
 - Batch add: blank customer, item, label size, inlay, part # and LPR are filled from the last job with the same UPC, shown in grey in the cell before you create.
