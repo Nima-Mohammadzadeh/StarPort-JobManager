@@ -657,21 +657,18 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 .nj .tlist .tn{overflow:hidden;text-overflow:ellipsis;flex:0 0 auto;max-width:100%}
 .nj .tlist .why{flex:0 1 auto;min-width:0;overflow:hidden;flex-wrap:nowrap;margin-left:0}.nj .tlist .why i{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.nj .tlist .why i:first-child{flex:none}
 .nj .tlist small{display:block;flex:0 1000 auto;min-width:0;margin-left:auto;overflow:hidden;text-overflow:ellipsis;word-break:normal;font-size:11px}
-.nj #n-tq{margin-top:6px!important}
+.nj #n-tq{margin-top:0!important}
 .nj .foot-name{margin-right:0}.nj .foot-name select{width:180px;padding:4px 8px}
 .nj #n-ticket-msg:empty{display:none}
-/* label preview in New job */
-.nj-pv{display:grid;grid-template-columns:168px minmax(0,1fr);gap:12px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--sunk)}
-.nj-pv-img{width:168px;aspect-ratio:2/1;border:1px solid var(--line);border-radius:8px;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:0;cursor:zoom-in;color:var(--muted);font-size:12px;text-align:center}
-.nj-pv-img img{width:100%;height:100%;object-fit:contain}
-.nj-pv-img.empty{cursor:default;background:var(--surface);border-style:dashed;padding:8px;line-height:1.35}
-.nj-pv-info{display:flex;flex-direction:column;gap:2px;min-width:0;font-size:12px}
-.nj-pv-info b{font-size:13px;font-weight:620;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.nj-pv-info .sub{color:var(--muted)}
-.nj-pv-ok{color:var(--green);font-weight:600}
-.nj-pv-warn{background:var(--amber-soft);color:var(--amber-ink);border-radius:6px;padding:3px 8px;margin-top:2px}
-.nj-pv-warn a{color:inherit;font-weight:650;text-decoration:underline;cursor:pointer}
-.nj-pv-bad{background:var(--red-soft);color:var(--red-ink);border-radius:6px;padding:3px 8px;margin-top:2px}
+/* Preview label button in New job */
+.nj-tq-row{display:flex;gap:8px;margin-top:6px}
+.nj-tq-row .i{flex:1;min-width:0}
+.nj-tq-row .btn{flex:none;height:30px;padding:0 12px}
+.pic-warn{margin:0 16px 12px;background:var(--amber-soft);color:var(--amber-ink);border-radius:8px;padding:8px 12px;font-size:13.5px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.pic-warn.ok{background:var(--green-soft);color:var(--green-ink)}
+.pic-warn.bad{background:var(--red-soft);color:var(--red-ink)}
+.pic-warn .btn{margin-left:auto}
+.pic-none{padding:40px 20px;color:var(--muted);font-size:14px;text-align:center}
 .pic-modal{width:min(1100px,96vw)}
 .pic-body{padding:16px;background:var(--sunk);display:flex;justify-content:center;max-height:calc(100vh - 200px);overflow:auto}
 .pic-body img{width:min(900px,100%);height:auto;max-height:calc(100vh - 240px);object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:8px}
@@ -1757,7 +1754,6 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
         <label class="f">Label size<input class="i" id="n-size" list="dl-sizes" autocomplete="off"></label>
         <label class="f">Inlay type<input class="i" id="n-inlay" list="dl-inlays" autocomplete="off"></label>
       </div>
-      <div class="nj-pv" id="n-pv" aria-live="polite"></div>
       <label class="f">Notes<textarea class="i" id="n-notes" rows="2"></textarea></label>
     </div>
     <div class="stack">
@@ -1799,7 +1795,8 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
       <div class="tpl-box">
         <div class="tpl-head"><p class="nj-sec">BarTender template</p><span id="n-tstat" class="tstat"></span></div>
         <div class="tlist" id="n-tlist"></div>
-        <input class="i" id="n-tq" placeholder="Search all templates" autocomplete="off" style="margin-top:8px">
+        <div class="nj-tq-row"><input class="i" id="n-tq" placeholder="Search all templates" autocomplete="off">
+          <button type="button" class="btn" id="n-pv-btn" onclick="njPreviewOpen()" disabled title="Pick a template first">Preview label</button></div>
       </div>
     </div>
   </div></div>
@@ -1877,6 +1874,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
 <div class="ov" id="ov-pic" onclick="if (event.target === this) closeOv('ov-pic')"><div class="modal pic-modal" role="dialog" aria-modal="true" aria-labelledby="pic-title">
   <div class="m-head"><h2 id="pic-title"></h2><button class="btn quiet x" onclick="closeOv('ov-pic')" aria-label="Close">✕</button></div>
   <div class="pic-body"><img id="pic-img" alt=""></div>
+  <div class="pic-warn" id="pic-warn" hidden></div>
   <div class="m-foot"><span class="pic-sub" id="pic-sub"></span><button class="btn" onclick="closeOv('ov-pic')">Close</button></div>
 </div></div>
 
@@ -2784,34 +2782,34 @@ function renderTemplateMatch() {
       <span><span class="tn">${esc(t.file_name)}</span><span class="why">${t.reasons.map(r => `<i class="${strong(r) || r.startsWith('Newest') ? 'k' : r === 'Older version' ? 'old' : ''}">${esc(r)}</i>`).join('')}</span><small title="${esc(t.file_path)}">${esc(tplWhere(t.file_path))}</small></span></label>`).join('')
     + `<label class="${!N_TEMPLATE ? 'sel' : ''}"><input type="radio" name="ntpl" value="" ${!N_TEMPLATE ? 'checked' : ''}><span>No template</span></label>`;
 }
-/* Label preview: the picked template's picture, its date and whether a newer file exists */
+/* Preview label: a button that opens the picked template's picture, with its date and whether a newer file exists */
 const NJ_TPL = {};
-async function njPreview() {
-  const box = $('#n-pv'), id = N_TEMPLATE;
-  if (!id) {
-    box.innerHTML = `<div class="nj-pv-img empty">No template picked</div><div class="nj-pv-info"><p class="nj-sec">Label preview</p>
-      <span class="sub">Enter the UPC or customer. The matching template's label shows here so you can check it before creating the job.</span></div>`;
-    return;
-  }
-  let t = NJ_TPL[id];
-  if (!t) { try { t = NJ_TPL[id] = await api(`/api/templates/${id}`); } catch (_) { return; } }
-  if (N_TEMPLATE !== id) return;                                  // picked another one meanwhile
-  const src = t.has_thumb || t.preview === 'unknown' ? `/api/templates/${id}/thumbnail?v=${TL.v}` : '';
-  box.innerHTML = `<button type="button" class="nj-pv-img${src ? '' : ' empty'}" ${src ? `onclick="tlShowPic(${id})" title="Show larger"` : 'tabindex="-1"'}>
-      ${src ? `<img src="${src}" alt="Label preview of ${esc(t.name)}" onerror="this.parentNode.classList.add('empty');this.replaceWith(document.createTextNode('No picture for this template yet'))">` : 'No picture for this template yet'}</button>
-    <div class="nj-pv-info"><p class="nj-sec">Label preview</p>
-      <b title="${esc(t.name)}">${esc(t.name)}</b>
-      <span class="sub">Last modified ${esc(tlDate(t.modified))} (${esc(tlAge(t.modified))})</span>
-      ${t.missing ? '<div class="nj-pv-bad">This file is no longer on disk. Pick another template or rescan.</div>'
-        : t.newer ? `<div class="nj-pv-warn">Older version: a newer file was saved ${esc(tlDate(t.newer.modified))}. <a onclick="njUseTemplate(${t.newer.id})">Use the newest</a></div>`
-        : (t.family || []).length ? '<span class="nj-pv-ok">Newest file for this label</span>' : ''}
-    </div>`;
+function njPreview() {
+  const b = $('#n-pv-btn'); if (!b) return;
+  b.disabled = !N_TEMPLATE; b.title = N_TEMPLATE ? 'See the label picture for the picked template' : 'Pick a template first';
 }
-function njUseTemplate(id) { N_TEMPLATE = id; N_TMANUAL = true; N('tq').value = ''; renderTemplateMatch(); }
+async function njPreviewOpen() {
+  if (!N_TEMPLATE) return;
+  const id = N_TEMPLATE;
+  try { NJ_TPL[id] = await api(`/api/templates/${id}`); } catch (e) { return toast(e.message, true); }
+  tlShowPic(id);
+}
+function njUseTemplate(id) { N_TEMPLATE = id; N_TMANUAL = true; N('tq').value = ''; renderTemplateMatch(); njPreviewOpen(); }
 async function tlShowPic(id) {
   const t = NJ_TPL[id] || (TL.cur && TL.cur.id === id ? TL.cur : await api(`/api/templates/${id}`).catch(() => null)); if (!t) return;
-  $('#pic-title').textContent = t.name; $('#pic-img').src = `/api/templates/${id}/thumbnail?v=${TL.v}`; $('#pic-img').alt = `Label preview of ${t.name}`;
-  $('#pic-sub').textContent = `Template last modified ${tlDate(t.modified, true)}`;
+  $('#pic-title').textContent = t.name;
+  const body = $('#ov-pic .pic-body');
+  body.innerHTML = t.has_thumb || t.preview === 'unknown'
+    ? `<img id="pic-img" src="/api/templates/${id}/thumbnail?v=${TL.v}" alt="Label preview of ${esc(t.name)}" onerror="this.outerHTML='<div class=pic-none>No picture for this template yet. Add one to the Template Pictures folder.</div>'">`
+    : '<div class="pic-none">No picture for this template yet. Add one to the Template Pictures folder.</div>';
+  $('#pic-sub').textContent = `Last modified ${tlDate(t.modified, true)} (${tlAge(t.modified)})`;
+  const w = $('#pic-warn'), inJob = $('#ov-new').classList.contains('on') && N_TEMPLATE === id;
+  w.hidden = false; w.className = 'pic-warn';
+  if (t.missing) { w.classList.add('bad'); w.textContent = 'This file is no longer on disk. Pick another template or rescan.'; }
+  else if (t.newer) w.innerHTML = `<span><b>Older version.</b> A newer file for this label was saved ${esc(tlDate(t.newer.modified))}: ${esc(t.newer.name)}</span>`
+      + (inJob ? `<button type="button" class="btn sm primary" onclick="njUseTemplate(${t.newer.id})">Use the newest</button>` : `<button type="button" class="btn sm" onclick="closeOv('ov-pic');tlGo(${t.newer.id})">Open it</button>`);
+  else if ((t.family || []).length) { w.classList.add('ok'); w.textContent = 'This is the newest file for this label.'; }
+  else w.hidden = true;
   openOv('ov-pic');
 }
 ['upc', 'customer', 'size', 'part'].forEach(k => N(k).addEventListener('input', runMatch));
