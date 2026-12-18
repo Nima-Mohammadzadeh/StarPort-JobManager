@@ -165,3 +165,59 @@ def test_other_print_errors_are_reported_as_before(lib, monkeypatch):
     _win(monkeypatch, p, boom)
     monkeypatch.setattr(p, "_find_pdf_printer", lambda: None)
     assert "offline" in lib.real_print("a.pdf")
+
+
+# ── Print proof from the job pane ──
+
+def _print_proof(jm, job_id, **body):
+    return jm.app.app.test_client().post(f"/api/jobs/{job_id}/print-proof", json=body)
+
+
+def test_print_proof_reprints_the_jobs_proof_and_logs_who(jm, lib):
+    upc = jm.upc(31)
+    pdf = str(lib.dir / "Z" / "Acme - PF-RP - 2026-01-01.pdf"); sha = _pdf(pdf)
+    _registry(lib.reg, [_row("PF-RP", "Acme", upc, pdf, sha)])
+    res, code = _job(jm, 31, upc)
+    assert code == 201, res
+    lib.printed.clear()
+    r = _print_proof(jm, res["job"]["id"], operator="Sam")
+    assert r.status_code == 200, r.get_json()
+    dest = os.path.join(res["folder_path"], "Proof", os.path.basename(pdf))
+    assert lib.printed == [dest]
+    assert r.get_json()["file"] == os.path.basename(pdf)
+    with jm.db.connect() as c:
+        row = c.execute("SELECT actor, message FROM activity WHERE job_id=? AND kind='print' ORDER BY id DESC",
+                        (res["job"]["id"],)).fetchone()
+    assert row["actor"] == "Sam" and os.path.basename(pdf) in row["message"]
+
+
+def test_print_proof_needs_a_name(jm, lib):
+    res, _ = _job(jm, 32, jm.upc(32))
+    r = _print_proof(jm, res["job"]["id"])
+    assert r.status_code == 400 and lib.printed == []
+
+
+def test_print_proof_with_no_pdf_says_so(jm, lib):
+    res, _ = _job(jm, 33, jm.upc(33))
+    r = _print_proof(jm, res["job"]["id"], operator="Sam")
+    assert r.status_code == 400 and "no proof" in r.get_json()["error"].lower()
+    assert lib.printed == []
+
+
+def test_print_proof_picks_the_named_file_and_stays_in_the_proof_folder(jm, lib):
+    res, _ = _job(jm, 34, jm.upc(34))
+    proof_dir = os.path.join(res["folder_path"], "Proof")
+    _pdf(os.path.join(proof_dir, "a.pdf")); _pdf(os.path.join(proof_dir, "b.pdf"))
+    r = _print_proof(jm, res["job"]["id"], operator="Sam", file="a.pdf")
+    assert r.status_code == 200 and lib.printed == [os.path.join(proof_dir, "a.pdf")]
+    lib.printed.clear()
+    r = _print_proof(jm, res["job"]["id"], operator="Sam", file="../Data/x.pdf")
+    assert r.status_code == 400 and lib.printed == []
+
+
+def test_print_proof_printer_failure_is_an_error(jm, lib, monkeypatch):
+    res, _ = _job(jm, 35, jm.upc(35))
+    _pdf(os.path.join(res["folder_path"], "Proof", "a.pdf"))
+    monkeypatch.setattr(lib.proofs, "print_pdf", lambda p: "The proof was copied but could not be sent to the printer: jammed")
+    r = _print_proof(jm, res["job"]["id"], operator="Sam")
+    assert r.status_code == 500 and r.get_json()["error"] == "a.pdf was not sent to the printer. jammed"
