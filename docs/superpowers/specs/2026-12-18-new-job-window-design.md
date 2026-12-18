@@ -38,7 +38,7 @@ in, and shows each problem where it is.
 3. CSS only. Can't move the totals to the top or show errors under fields.
 
 ## Calls left to the builder (mine, stated)
-- Window width `min(1440px, 100%)`; the template list scrolls inside itself so the window keeps its height.
+- Window width `min(1120px, 100%)` (the user found 1440px too large: tighter spacing, Notes fills the left column so there is no empty space); the template list scrolls inside itself so the window keeps its height.
 - Totals strip cells show "—" until there is something to show. Special jobs show their own text
   (no serials, or the data sheet series) in the Serials cell. The DB-file overflow warning shows under the strip.
 - The required-field checks (customer, item, your name, UPC for a standard job, quantity when there

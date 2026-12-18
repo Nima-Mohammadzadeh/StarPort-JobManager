@@ -13,6 +13,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Changed
+- New job window: wider, with the totals in a strip across the top, ticket, due date and PO on one row, shorter template rows, and missing fields marked in red where they are (the footer says how many need attention). Fits a 1920×1080 screen without scrolling.
+
 ## [3.5.0] - 2026-12-18
 
 Layout refresh: less clutter and fewer clicks (#39, #40, #41, #44, #45).

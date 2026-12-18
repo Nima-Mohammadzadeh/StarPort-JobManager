@@ -76,7 +76,7 @@ const fit = p => p.evaluate(() => {
     p = await page(b);
     await fillStandard(p, 'Tops Products International Packaging Division Holdings');
     const f = await fit(p);
-    ok('fits with a long name', f.bottom <= 1080 && f.inner <= 1 && f.page <= 1 && f.width <= 1440, JSON.stringify(f));
+    ok('fits with a long name', f.bottom <= 1080 && f.inner <= 1 && f.page <= 1 && f.width <= 1120, JSON.stringify(f));
     await p.context().close();
   }
 

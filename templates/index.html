@@ -593,25 +593,38 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 .foot-name input{width:150px;padding:5px 8px}
 .m-foot .msg{margin-right:0;flex:1;text-align:right}
 /* New job window: wide, totals strip on top, two titled columns (docs/superpowers/specs/2026-12-18-new-job-window-design.md) */
-.modal.nj{width:min(1440px,100%)}
-.nj .m-body{padding:16px 24px}
+.modal.nj{width:min(1120px,100%)}
+.nj .m-head{padding:12px 20px}
+.nj .m-body{padding:12px 20px 14px}
+.nj .m-foot{padding:10px 20px}
 .nj .cols{grid-template-columns:1fr 1fr;gap:0}
-.nj .cols>.stack:first-child{padding-right:24px;border-right:1px solid var(--line)}
-.nj .cols>.stack:last-child{padding-left:24px}
-.nj-sec{margin:0;font-size:11.5px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.nj .cols>.stack{gap:10px}
+.nj .cols>.stack:first-child{padding-right:20px;border-right:1px solid var(--line)}
+.nj .cols>.stack:last-child{padding-left:20px}
+.nj .cols>.stack:first-child>label.f:last-child{flex:1}
+.nj .cols>.stack:first-child>label.f:last-child textarea{flex:1;resize:none}
+.nj input.i,.nj select.i{height:30px}
+.nj .grid3,.nj .grid4{gap:10px}
+.nj .seg.jt button{padding:4px 8px}
+.nj .typenote,.nj .fieldmsg,.nj label.f span.hint{font-size:12px}
+.nj-sec{margin:0;font-size:11px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-.nj-strip{display:grid;grid-template-columns:1fr 1.5fr 1fr 2fr;margin:14px 24px 0;border:1px solid var(--line);border-radius:8px;background:var(--sunk);overflow:hidden}
-.nj-cell{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;padding:8px 14px;border-left:1px solid var(--line);min-width:0}
+.nj-strip{display:grid;grid-template-columns:.9fr 1.6fr .9fr 1.8fr;margin:12px 20px 0;border:1px solid var(--line);border-radius:8px;background:var(--sunk);overflow:hidden}
+.nj-cell{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;padding:6px 12px;border-left:1px solid var(--line);min-width:0}
 .nj-cell:first-child{border-left:0}
-.nj-cell .k{flex-basis:100%;font-size:11px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-.nj-cell .v{font-family:var(--data);font-size:14px;font-weight:600;color:var(--ink)}
-.nj-cell .s{font-size:12px;color:var(--muted)}
-#ns-folder .v{font-size:12.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.nj-spill{margin:6px 24px 0;color:var(--amber);font-size:12.5px}
-.nj .tpl-box{border-top:0;padding-top:2px}
-.nj .tlist{max-height:150px}
-.nj .tlist label{padding:6px 10px}
-.nj .foot-name input{width:200px}
+.nj-cell .k{flex-basis:100%;font-size:10.5px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.nj-cell .v{font-family:var(--data);font-size:13px;font-weight:600;color:var(--ink);white-space:nowrap}
+.nj-cell .s{font-size:11.5px;color:var(--muted)}
+#ns-folder .v{font-size:12px;font-weight:500;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.nj-spill{margin:6px 20px 0;color:var(--amber);font-size:12px}
+.nj .tpl-box{border-top:0;padding-top:0}
+.nj .tpl-head{margin-bottom:4px}
+.nj .tlist{max-height:128px}
+.nj .tlist label{padding:5px 10px;font-size:12.5px}
+.nj .tlist small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;word-break:normal;font-size:11px}
+.nj .tlist label>span{min-width:0;flex:1}
+.nj .foot-name input{width:180px}
+.nj #n-ticket-msg:empty{display:none}
 .nj input.i.bad{background:var(--red-soft)}
 .nj .nj-err{min-height:0;font-weight:500}
 .nj #n-msg a{color:var(--red);text-decoration:underline;cursor:pointer}
