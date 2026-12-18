@@ -21,6 +21,14 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ### Changed
 - Template matching in New job and Batch add never auto-picks an older file for the same label; the newest one is listed first.
 
+## [3.7.0] - 2026-12-18
+
+### Added
+- Ribbon: each job says which ribbon to load. Material picks the type (Paper AWXFH, BOPP and HDPE AXR1, Clear Wet AWR1) and the label width picks the size (up to 2.56" wide takes the 2.56" ribbon, wider takes 4.33"). A job can use one of the 5 stocked colored ribbons instead, and a label wider than that ribbon is flagged. A ribbon typed or picked by hand in the Ribbon box (AWR1, AWXFH, AXR1, AXR7+ or anything else; typed ones are offered again) replaces the automatic one. When the UPC's approved proof has a Print Color, it sets the colored ribbon and a mismatch is warned about. The ribbon shows in the job pane, roll tracking, the floor tablet and the rewind page.
+- Stock list: on a new job, a stock item code fills in its label size and inlay (anything typed by hand is left alone), and the letters after the number show Clear Wet (CW), White Wet (WW) and Removable (R); Clear Wet sets Material to Clear Wet and White Wet sets Paper. Starts from the team's Encoding Stock Radius sheet (23 parts). A number that isn't on the list can be added right from the form, with or without its size and inlay; without them it waits as "waiting for details". Settings → Stock list has search, add, edit, remove and spreadsheet import (an import never overwrites a part already on the list).
+- Ribbon is printed on the encoding checklist when the job has one (the line stays blank to write on when it does not).
+- Batch add has a Ribbon column. It is the last column, so spreadsheets already laid out for pasting still line up.
+
 ## [3.6.0] - 2026-12-18
 
 ### Added
