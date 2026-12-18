@@ -54,6 +54,11 @@ const fit = p => p.evaluate(() => {
   if (check) {
     const f = await fit(p);
     ok('fits', f.bottom <= 1080 && f.inner <= 1 && f.page <= 1, JSON.stringify(f));
+    const box = await p.evaluate(() => { const m = document.querySelector('#ov-new .modal').getBoundingClientRect(); return {w: Math.round(m.width), h: Math.round(m.height)}; });
+    ok('compact', box.w <= 1000 && box.h <= 600, JSON.stringify(box));
+    ok('totals in the title bar', await p.evaluate(() => !!document.querySelector('#ov-new .m-head #n-strip')));
+    const rowH = await p.evaluate(() => Math.max(...[...document.querySelectorAll('#n-tlist label')].map(l => Math.round(l.getBoundingClientRect().height))));
+    ok('one-line template rows', rowH <= 30, 'tallest ' + rowH);
     ok('strip', await text(p, '#ns-total .v') === '10,200' && await text(p, '#ns-rolls .v') === '11',
       `${await text(p, '#ns-total')} | ${await text(p, '#ns-rolls')}`);
     const tops = await p.evaluate(() => ['#n-ticket', '#n-due', '#n-po'].map(s => Math.round(document.querySelector(s).getBoundingClientRect().top)));
@@ -76,7 +81,7 @@ const fit = p => p.evaluate(() => {
     p = await page(b);
     await fillStandard(p, 'Tops Products International Packaging Division Holdings');
     const f = await fit(p);
-    ok('fits with a long name', f.bottom <= 1080 && f.inner <= 1 && f.page <= 1 && f.width <= 1120, JSON.stringify(f));
+    ok('fits with a long name', f.bottom <= 1080 && f.inner <= 1 && f.page <= 1 && f.width <= 1000, JSON.stringify(f));
     await p.context().close();
   }
 

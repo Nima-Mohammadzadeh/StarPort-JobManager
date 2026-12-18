@@ -7,7 +7,7 @@ const path = require('node:path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'templates', 'index.html'), 'utf8');
 const m = html.match(/\/\* new-job-logic:start \*\/([\s\S]*?)\/\* new-job-logic:end \*\//);
 assert.ok(m, 'new-job-logic markers not found in templates/index.html');
-const {njSummary, njProblems, njAttention, tplFolder} = new Function(m[1] + '; return {njSummary, njProblems, njAttention, tplFolder};')();
+const {njSummary, njProblems, njAttention, tplWhere} = new Function(m[1] + '; return {njSummary, njProblems, njAttention, tplWhere};')();
 
 test('total shows the overage under it', () => {
   const s = njSummary({type: 'standard', qty: 10000, ov: 2, total: 10200, lpr: 1000, files: [10200], serials: {from: 26000049301, to: 26000059500, note: ''}, folder: 'Tops \\ 1" x 2"'});
@@ -47,8 +47,9 @@ test('footer text', () => {
   assert.strictEqual(njAttention([{label: 'Item / description'}]), '1 field needs attention: Item / description');
   assert.strictEqual(njAttention([{label: 'Customer'}, {label: 'UPC'}]), '2 fields need attention: Customer, UPC');
 });
-test('template folder', () => {
-  assert.strictEqual(tplFolder('Z:\\Master Templates\\Tops Products\\a.btw'), 'Z:\\Master Templates\\Tops Products\\');
-  assert.strictEqual(tplFolder('/srv/t/a.btw'), '/srv/t/');
-  assert.strictEqual(tplFolder('a.btw'), '');
+test('template rows show the last two folder names', () => {
+  assert.strictEqual(tplWhere('Z:\\Master Templates\\Tops Products\\a.btw'), 'Master Templates \\ Tops Products');
+  assert.strictEqual(tplWhere('/srv/site/Master Templates/Acme Apparel/Archive 2024/a.btw'), 'Acme Apparel / Archive 2024');
+  assert.strictEqual(tplWhere('Z:\\a.btw'), 'Z:');
+  assert.strictEqual(tplWhere('a.btw'), '');
 });

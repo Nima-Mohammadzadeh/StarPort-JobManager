@@ -11,7 +11,7 @@ in, and shows each problem where it is.
 
 ## Goals
 - The window fits a 1920×1080 screen with no scrolling for a normal standard job.
-- The running totals sit in a strip across the top: Total, Serials, Rolls · DB files, Folder.
+- The running totals sit in the title bar, beside "New job": Total, Serials, Rolls · DB files, Folder.
 - Left column "Ticket and product": Job ticket # | Due date | PO # on one row; ticket message;
   Customer; Item / description; Part # | Label size | Inlay type; Notes.
 - Right column "Encoding": job type; UPC and its message; Serial numbers; Quantity | Overage % |
@@ -38,7 +38,7 @@ in, and shows each problem where it is.
 3. CSS only. Can't move the totals to the top or show errors under fields.
 
 ## Calls left to the builder (mine, stated)
-- Window width `min(1120px, 100%)` (the user found 1440px too large: tighter spacing, Notes fills the left column so there is no empty space); the template list scrolls inside itself so the window keeps its height.
+- Window width `min(1000px, 100%)`, about 580px tall for a standard job (the user found 1440px, then 1120px, too large: totals moved into the title bar, tighter spacing, shorter hints, one-line template rows, Notes fills the left column so there is no empty space); the template list scrolls inside itself so the window keeps its height.
 - Totals strip cells show "—" until there is something to show. Special jobs show their own text
   (no serials, or the data sheet series) in the Serials cell. The DB-file overflow warning shows under the strip.
 - The required-field checks (customer, item, your name, UPC for a standard job, quantity when there
