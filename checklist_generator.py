@@ -5,6 +5,8 @@ import os, math, json
 from html import escape as _esc
 from datetime import datetime
 
+import ribbon as RIBBON
+
 
 def generate_checklist_html(job_dir, job_data):
     result = {"success": False, "path": None, "error": None}
@@ -15,8 +17,11 @@ def generate_checklist_html(job_dir, job_data):
         po_number    = _esc(str(job_data.get("po_number",   "") or ""))
         part_number  = _esc(str(job_data.get("part_number", "") or ""))
         inlay_type   = _esc(str(job_data.get("inlay_type",  "") or ""))
+        ribbon       = _esc(str(job_data.get("ribbon",      "") or ""))
         label_size   = _esc(str(job_data.get("label_size",  "") or ""))
         title        = _esc(str(job_data.get("title",       "") or ""))
+        rib          = RIBBON.with_ribbon(dict(job_data))["ribbon"]
+        ribbon       = _esc(rib["text"]) if rib else ""     # the write-in line below shows the ribbon too
         upc          = _esc(str(job_data.get("upc",         "") or ""))
         quantity     = int(job_data.get("quantity")     or 0)
         lpr          = int(job_data.get("lpr")          or 0)
@@ -55,9 +60,9 @@ def generate_checklist_html(job_dir, job_data):
             return (f'<div class="chk">'
                     f'<div class="chk-box"></div><span>{text}</span></div>')
 
-        def wr(label):
-            return (f'<div class="wline"><span class="wl">{label}</span>'
-                    f'<div class="wl-rule"></div></div>')
+        def wr(label, value=""):
+            fill = f'<div class="wl-val">{value}</div>' if value else '<div class="wl-rule"></div>'
+            return f'<div class="wline"><span class="wl">{label}</span>{fill}</div>'
 
         def stat(label, value, mono=False):
             """A single stat cell in the encoding data block."""
@@ -207,6 +212,7 @@ header{{
 .wl{{font-size:7.5pt;font-weight:600;color:#64748b;
   white-space:nowrap;min-width:52pt;flex-shrink:0}}
 .wl-rule{{flex:1;border-bottom:.75pt solid #cbd5e1;min-height:12pt}}
+.wl-val{{flex:1;border-bottom:.75pt solid #cbd5e1;min-height:12pt;font-size:9pt;font-weight:700;color:#0f172a}}
 .opts{{display:flex;gap:9pt;align-items:center}}
 .opt{{display:flex;align-items:center;gap:4pt;font-size:8.5pt}}
 .opt-box{{width:9pt;height:9pt;border:1.25pt solid #94a3b8;
@@ -278,9 +284,10 @@ header{{
     {row("Item", title)}
     {row("Job Ticket #", job_ticket)}
     {row("Customer PO #", po_number)}
-    {row("Part #", part_number)}
+    {row("Item code", part_number)}
     {row("Inlay Type", inlay_type)}
     {row("Label Size", label_size)}
+    {(row("Material", _esc(rib["material"])) if rib["material"] else "") + row("Ribbon", _esc(rib["text"])) if rib else ""}
     {row("Overage", ov_str)}
   </div>
 </div>
@@ -337,7 +344,7 @@ header{{
         <span class="wl" style="min-width:44pt;padding-left:8pt">Darkness</span>
         <div class="wl-rule"></div>
       </div>
-      {wr("Ribbon")}
+      {wr("Ribbon", ribbon)}
       <div class="wline">
         <span class="wl">Software</span>
         <div class="opts">
