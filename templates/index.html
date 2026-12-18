@@ -1024,6 +1024,14 @@ body.pane-resizing .app,body.pane-resizing .job-pane{transition:none}
 .job-pane .d-fold>summary{padding:10px 0;text-transform:uppercase;letter-spacing:.04em;font-size:11.5px;color:var(--muted)}
 .job-pane .d-fold[open]>summary{border-bottom:1px solid var(--row-line);margin-bottom:8px}
 .job-pane .jm-body .ticketnote,.job-pane .jm-body .warnbox{border-radius:10px;margin:0 0 10px}
+.jm-load{margin-top:10px;padding:8px 10px;border:1px solid var(--accent);border-left-width:3px;border-radius:var(--r);background:var(--accent-soft)}
+.jm-load-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.jm-load h3{margin:0;font-size:13px;font-weight:600;color:var(--ink)}
+.jm-load ul{list-style:none;margin:4px 0 0;padding:0}
+.jm-load li{display:flex;align-items:center;gap:8px;padding:3px 0;font-size:13px;min-width:0}
+.jm-load li .f{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.jm-load li .m{color:var(--muted);white-space:nowrap}
+.jm-load li .btn{margin-left:auto;flex:none}
 html[data-theme=dark] .job-pane .d-sec,html[data-theme=dark] .job-pane .jp-top,html[data-theme=dark] .job-pane .d-head{background:var(--surface)}
 @media (max-width:900px){
   .job-pane{width:100%;border-left:0;z-index:35}
@@ -2305,18 +2313,32 @@ document.addEventListener('click', e => { const m = $('#jm-more'); if (m && m.op
 /* Which job pane actions sit out front and which go in the ⋯ menu (tests/job_pane_test.js). */
 const JP_NEXT_STATUS = {'Pending': ['Start job', 'In Progress'], 'In Progress': ['Mark complete', 'Complete'],
   'On Hold': ['Resume job', 'In Progress'], 'Complete': ['Reopen job', 'In Progress'], 'Cancelled': ['Reopen job', 'Pending']};
-function jpActions(job, rollCount) {
+function jpActions(job, rollCount, files) {
   const archived = !!job.archived_at, next = JP_NEXT_STATUS[job.status];
   const primary = archived || !next ? null : {label: next[0], status: next[1]};
-  const front = [rollCount ? 'roll_tracking' : null, 'open_folder', 'edit'].filter(Boolean);
+  const hasProof = (files || []).some(f => f.folder === 'Proof' && /\.pdf$/i.test(f.name));
+  const front = [rollCount ? 'roll_tracking' : null, rollCount ? 'roll_sheet' : null, 'open_folder', 'edit'].filter(Boolean);
   const menu = [
     job.status === 'In Progress' && !archived ? 'hold' : null,
-    'roll_sheet',
+    hasProof ? 'print_proof' : null,
     !archived && (job.upc || job.data_sheet) ? 'add_data' : null,
     archived ? null : job.priority_rank ? 'priority_remove' : 'priority_add',
     archived ? 'unarchive' : 'archive',
     'set_status', 'delete'].filter(Boolean);
   return {primary, front, menu};
+}
+/* What to load in BarTender after Create or Add data: one line per new data file, with the records inside
+   that file and the rolls it feeds. Records/rolls are left out when the files don't match the planned split. */
+function jpLoadLines(names, qty, perDb, lpr, firstRoll) {
+  const split = []; perDb = +perDb || 0;
+  if (!perDb || perDb >= qty) split.push(qty); else for (let i = 0; i * perDb < qty; i++) split.push(Math.min(perDb, qty - i * perDb));
+  if (names.length !== split.length) return names.map(file => ({file, records: null, rolls: null}));
+  let off = 0;
+  return names.map((file, i) => {
+    const n = split[i], rolls = lpr > 0 ? [firstRoll + Math.floor(off / lpr), firstRoll + Math.ceil((off + n) / lpr) - 1] : null;
+    off += n;
+    return {file, records: [1, n], rolls};
+  });
 }
 /* job-pane-actions:end */
 function renderDrawer(keepRoll) {
@@ -2326,13 +2348,14 @@ function renderDrawer(keepRoll) {
   const rangeHtml = ranges.map(r => `${ranges.length > 1 ? `<small>${esc(r.label)}</small> ` : ''}${fmt(r.start)} – ${fmt(r.end)}`).join('<br>');
   const done = rolls.filter(r => r.status === 'complete' || r.status === 'verified').length;
   const archived = !!j.archived_at;
-  const acts = jpActions(j, rolls.length);
+  const acts = jpActions(j, rolls.length, files);
   const actHtml = {
     roll_tracking: `<button class="btn" onclick="trackJob(${j.id})">Roll tracking</button>`,
     open_folder: `<button class="btn" onclick="openFolder()" ${j.folder_path ? '' : 'disabled'}>Open folder</button>`,
     edit: `<button class="btn" onclick="openEdit()" title="Edit details" aria-label="Edit details">Edit</button>`,
     hold: `<button class="btn sm" onclick="setStatus('On Hold')">Put on hold</button>`,
-    roll_sheet: `<button class="btn sm" onclick="window.open('/jobs/${j.id}/roll-sheet?print=1','_blank')" ${rolls.length ? '' : 'disabled'}>Print roll sheet</button>`,
+    roll_sheet: `<button class="btn" onclick="window.open('/jobs/${j.id}/roll-sheet?print=1','_blank')" title="Print roll sheet" aria-label="Print roll sheet">Roll sheet</button>`,
+    print_proof: `<button class="btn sm" onclick="printProof()">Print proof</button>`,
     add_data: `<button class="btn sm" onclick="openAddData()">Add data</button>`,
     priority_add: `<button class="btn sm" onclick="priorityChange('add', ${j.id})">Add to priority</button>`,
     priority_remove: `<button class="btn sm" onclick="priorityChange('remove', ${j.id})">Remove from priority (#${j.priority_rank})</button>`,
@@ -2367,7 +2390,8 @@ function renderDrawer(keepRoll) {
       <details class="jm-more" id="jm-more"><summary class="btn" aria-label="More actions" title="More actions">⋯</summary><div class="menu">
         ${acts.menu.map(k => actHtml[k]).join('')}
       </div></details>
-    </div>`;
+    </div>
+    ${loadNoteHtml(j)}`;
 
   const kv = (k, v, cls = '') => `<div><dt>${k}</dt><dd class="${cls}">${v === '' || v == null ? '—' : v}</dd></div>`;
   const fold = (key, title, right, body) => `<details class="d-sec d-fold" ${FOLD[key] ? 'open' : ''} ontoggle="FOLD.${key}=this.open"><summary><span>${title}</span>${right ? `<span class="r">${right}</span>` : ''}</summary><div class="d-fold-body">${body}</div></details>`;
@@ -2405,6 +2429,31 @@ function renderDrawer(keepRoll) {
   $('#d-body').innerHTML = h;
   $('#d-body').dataset.job = j.id;
   if (NOTE_DRAFTS[j.id] && $('#d-note-body')) $('#d-note-body').value = NOTE_DRAFTS[j.id];
+}
+/* "Load this file" note after Create / Add data. Kept per job until dismissed or the page reloads. */
+const LOAD_NOTE = {};
+function setLoadNote(jobId, title, names, qty, perDb, lpr, firstRoll) {
+  if (names.length) LOAD_NOTE[jobId] = {title, lines: jpLoadLines(names, qty, perDb, lpr, firstRoll)};
+}
+function loadNoteHtml(j) {
+  const ln = LOAD_NOTE[j.id]; if (!ln || !j.folder_path) return '';
+  const range = (a, w) => a ? `${w} ${fmt(a[0])}${a[1] !== a[0] ? '\u2013' + fmt(a[1]) : ''}` : '';
+  return `<section class="jm-load" aria-labelledby="jm-load-h">
+    <div class="jm-load-top"><h3 id="jm-load-h">${esc(ln.title)}</h3>
+      <button class="btn quiet sm" onclick="delete LOAD_NOTE[${j.id}];renderDrawer(true)" aria-label="Dismiss what to load">Dismiss</button></div>
+    <ul>${ln.lines.map(l => `<li><span class="data f">${esc(l.file)}</span>
+      <span class="m">${[range(l.records, 'records'), range(l.rolls, l.rolls && l.rolls[1] !== l.rolls[0] ? 'rolls' : 'roll')].filter(Boolean).join(' \u00b7 ')}</span>
+      <button class="btn sm quiet" data-path="${esc(fullPath(j.folder_path, 'Data/' + l.file))}" onclick="copyThis(this)" aria-label="Copy path to ${esc(l.file)}">Copy path</button></li>`).join('')}</ul>
+  </section>`;
+}
+async function printProof() {
+  const j = CURRENT.job, pdfs = CURRENT.files.filter(f => f.folder === 'Proof' && /\.pdf$/i.test(f.name));
+  if (!pdfs.length) return toast('No proof PDF in this job\'s Proof folder', true);
+  const who = await askName('Who is printing the proof?', `${j.customer}, ticket ${j.job_ticket || j.job_number}`); if (!who) return;
+  try {
+    const r = await api(`/api/jobs/${j.id}/print-proof`, {method: 'POST', body: {operator: who}});
+    toast(`Proof ${r.file} sent to the host PC's printer`); openJob(j.id, true);
+  } catch (e) { toast(e.message, true); }
 }
 function fullPath(folder, rel) {                       // as the host PC sees it (same note as Open folder)
   const sep = folder.includes('\\') ? '\\' : '/';
@@ -2517,6 +2566,9 @@ async function submitAddData(btn) {
   try {
     const r = await api('/api/jobs/' + CURRENT.job.id + '/additions', {method: 'POST', body: {quantity: q, reason: $('#ad-reason').value, added_by: who}});
     closeOv('ov-add');
+    const j = CURRENT.job, firstRoll = (CURRENT.rolls.length ? Math.max(...CURRENT.rolls.map(x => x.roll_number)) : 0) + 1;
+    setLoadNote(j.id, `Load the added data (${fmt(q)} labels)`, r.files || [], q, j.qty_db, r.rolls_added ? j.lpr : 0, firstRoll);
+    FOLD.files = true;
     toast(`Added ${fmt(q)} labels` + (r.addition.serial_start ? `, serials ${fmt(r.addition.serial_start)}–${fmt(r.addition.serial_end)}` : '') + (r.warnings && r.warnings.length ? '. ' + r.warnings[0] : ''));
     openJob(CURRENT.job.id, true); refreshList();
     if (typeof WORK !== 'undefined' && WORK && WORK.job.id === CURRENT.job.id) openWork(CURRENT.job.id, true);
@@ -3045,7 +3097,15 @@ async function submitNewJob(allowDup = false, offline = null) {
     toast(`${r.job_number} created` + (r.serial_alloc ? ` — serials ${fmt(r.serial_alloc.start)}–${fmt(r.serial_alloc.end)}` : ''));
     r.warnings.forEach(w => toast(w, true));
     if (r.rolls) printRollSheets([{id: r.job.id, number: r.job_number}]);
-    STATUS_FILTER = 'all'; if (!$('#v-rolls').classList.contains('on')) { showView('jobs'); await loadJobs(); openJob(r.job.id); } else loadFloor();
+    STATUS_FILTER = 'all';
+    if (!$('#v-rolls').classList.contains('on')) {
+      showView('jobs'); await loadJobs(); FOLD.files = true; await openJob(r.job.id);
+      if (CURRENT && CURRENT.job.id === r.job.id) {
+        const base = CURRENT.files.filter(f => f.folder === 'Data').map(f => f.name);
+        setLoadNote(r.job.id, 'Load in BarTender', base, CURRENT.total_qty || r.job.quantity, r.job.qty_db, r.rolls ? r.job.lpr : 0, 1);
+        renderDrawer(true);
+      }
+    } else loadFloor();
     loadMeta();
   } catch (e) {
     if (e.status === 409 && e.data.duplicate_of) {
@@ -3738,6 +3798,11 @@ function rtNeedText(n, missing) {
 function rtEpcTail(epcStart, epcEnd) {
   return epcStart && epcEnd ? String(epcStart).slice(-5) + '\u2013' + String(epcEnd).slice(-5) : '\u2014';
 }
+/* After Complete: the next roll keeps the printer the finished roll was on, unless someone already picked one. */
+function rtCarryPrinter(printer, nextState, pick) {
+  pick = pick || {};
+  return printer && nextState === 'pending' && !pick.printer ? {...pick, printer} : null;
+}
 function rtNextOpen(rolls, n, isDoneFn) {
   const open = rolls.filter(r => r.roll_number !== n && !isDoneFn(r));
   const after = open.find(r => r.roll_number > n);
@@ -3794,7 +3859,9 @@ function runnersText(s) {
 async function loadPrinters() {
   try { PRINTERS = await api('/api/printers'); } catch (_) { /* keep what we had */ }
 }
-const busyOn = (name, job, roll) => PRINTERS.busy.find(b => b.printer.toLowerCase() === name.toLowerCase() && !(b.job_id === job && b.roll_number === roll));
+/* For the open job, trust its own roll list over the printer list, which can be a moment older (a roll just completed). */
+const stillOn = b => { if (!WORK || b.job_id !== WORK.job.id) return true; const r = rollByNo(b.roll_number); return !r || (r.printer === b.printer && ['running', 'paused'].includes(r.status)); };
+const busyOn = (name, job, roll) => PRINTERS.busy.find(b => b.printer.toLowerCase() === name.toLowerCase() && !(b.job_id === job && b.roll_number === roll) && stillOn(b));
 
 function trackJob(id) { closeDrawer(); showView('rolls'); openWork(id); }
 
@@ -3979,6 +4046,8 @@ async function rowAct(n) {
       await api(`/api/jobs/${j.id}/rolls/${n}`, {method: 'POST', body: {status: 'complete', operator: who}});
       toast(`Roll ${n} done`);
       const next = rtNextOpen(WORK.rolls, n, isDone); if (next) WORK_ROLL = next;
+      const fresh = rtNextOpen(WORK.rolls, n, x => RSTATE(x) !== 'pending');   // the printer just freed goes to the next unstarted roll
+      if (fresh) { const carry = rtCarryPrinter(r.printer, 'pending', ROW_PICK[rowKey(fresh)]); if (carry) ROW_PICK[rowKey(fresh)] = carry; }
     }
     delete ROW_PICK[k]; ROW_NEED = null;
     await openWork(j.id); loadFloor(true);

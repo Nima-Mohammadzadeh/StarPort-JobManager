@@ -2053,6 +2053,40 @@ def api_job_file(job_id, rel):
     return send_file(target, as_attachment=not target.lower().endswith((".html", ".pdf", ".png", ".jpg")))
 
 
+@app.route("/api/jobs/<int:job_id>/print-proof", methods=["POST"])
+def api_print_proof(job_id):
+    """Reprint the job's proof on the host PC's printer: the named PDF in Proof, else the newest one there."""
+    d = request.get_json(silent=True) or {}
+    who = (d.get("operator") or "").strip()
+    if not who:
+        return err("Pick your name first")
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+    if not job:
+        return err("Job not found", 404)
+    proof_dir = os.path.join(job["folder_path"] or "", "Proof")
+    if not job["folder_path"] or not os.path.isdir(proof_dir):
+        return err("This job has no proof: its Proof folder can't be reached or doesn't exist")
+    pdfs = [e for e in os.scandir(proof_dir) if e.is_file() and e.name.lower().endswith(".pdf") and not e.name.startswith(("~$", "."))]
+    want = (d.get("file") or "").strip()
+    if want:
+        pick = next((e for e in pdfs if e.name == want), None)
+        if not pick:
+            return err(f"{want} is not a PDF in this job's Proof folder")
+    else:
+        if not pdfs:
+            return err("This job has no proof PDF in its Proof folder")
+        pick = max(pdfs, key=lambda e: e.stat().st_mtime)
+    problem = PROOFS.print_pdf(pick.path)
+    if problem:
+        why = problem.split("printer: ", 1)[1] if "could not be sent to the printer: " in problem else PROOFS.NO_PRINTER_HELP
+        return err(f"{pick.name} was not sent to the printer. {why}", 500)
+    with DB.connect() as conn:
+        log_activity(conn, "print", job_id, f"{job_label(job)}: proof {pick.name} reprinted", who)
+        conn.commit()
+    return jsonify({"success": True, "file": pick.name})
+
+
 @app.route("/api/jobs/<int:job_id>/upload", methods=["POST"])
 def api_job_upload(job_id):
     """Drop files (proofs, customer art, reports) into the job folder from any PC."""

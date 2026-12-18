@@ -7,8 +7,8 @@ const path = require('node:path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'templates', 'index.html'), 'utf8');
 const m = html.match(/\/\* roll-tracker-logic:start \*\/([\s\S]*?)\/\* roll-tracker-logic:end \*\//);
 assert.ok(m, 'roll-tracker-logic markers not found in templates/index.html');
-const {rtRowAction, rtNeedText, rtEpcTail, rtNextOpen} =
-  new Function(m[1] + '; return {rtRowAction, rtNeedText, rtEpcTail, rtNextOpen};')();
+const {rtRowAction, rtNeedText, rtEpcTail, rtNextOpen, rtCarryPrinter} =
+  new Function(m[1] + '; return {rtRowAction, rtNeedText, rtEpcTail, rtNextOpen, rtCarryPrinter};')();
 
 test('pending with nothing picked needs printer and name', () => {
   assert.deepStrictEqual(rtRowAction('pending', {}, true), {kind: 'start', ready: false, missing: {printer: true, name: true}});
@@ -47,4 +47,16 @@ test('rtNextOpen', () => {
   assert.strictEqual(rtNextOpen(rolls, 3, f), null);
   done.delete(4); done.delete(1);
   assert.strictEqual(rtNextOpen(rolls, 4, f), 1);
+});
+
+test('rtCarryPrinter: the next pending roll gets the finished roll\'s printer', () => {
+  assert.deepStrictEqual(rtCarryPrinter('P4', 'pending', {}), {printer: 'P4'});
+  assert.deepStrictEqual(rtCarryPrinter('P4', 'pending', {name: 'Sam'}), {name: 'Sam', printer: 'P4'});
+});
+test('rtCarryPrinter: never overrides a pick, a running roll, or no printer', () => {
+  assert.strictEqual(rtCarryPrinter('P4', 'pending', {printer: 'P2'}), null);
+  assert.strictEqual(rtCarryPrinter('P4', 'running', {}), null);
+  assert.strictEqual(rtCarryPrinter('P4', 'paused', {}), null);
+  assert.strictEqual(rtCarryPrinter('', 'pending', {}), null);
+  assert.strictEqual(rtCarryPrinter(null, 'pending', undefined), null);
 });
