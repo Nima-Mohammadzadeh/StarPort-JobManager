@@ -48,7 +48,7 @@ import proofs as PROOFS
 import rollprint as ROLLPRINT
 from generators import decode_epc
 from checklist_generator import generate_checklist_html
-from lists import CUSTOMERS, LABEL_SIZES, RIBBONS, PART_NUMBERS
+from lists import CUSTOMERS, LABEL_SIZES, RIBBONS, STOCK
 
 APP_VERSION = "3.5.0"
 DEFAULT_TEMPLATE_DIR = r"Z:\3 Encoding and Printing Files\Master Templates"
@@ -978,7 +978,8 @@ def api_meta():
         "customers": _dedupe(CUSTOMERS + hist_c + _customer_folders()),
         "label_sizes": _dedupe(LABEL_SIZES + hist_s),
         "inlays": _dedupe(inlays), "statuses": STATUSES,
-        "parts": _dedupe(PART_NUMBERS + parts), "ribbons": _dedupe(RIBBONS + ribbons),
+        "stock": [{"part": p, "size": s, "inlay": i} for p, s, i in STOCK],
+        "parts": _dedupe([p for p, _, _ in STOCK] + parts), "ribbons": _dedupe(RIBBONS + ribbons),
         "names": _recent_names(), "serials": {**SS.health(), "registry_gaps": _registry_gap_count["n"]},
         "settings": get_settings(), "backup": backup_health(),
         "data_sheets": [{"key": k, "customer": c["customer"], "label": c["label"], "detail": c["detail"],

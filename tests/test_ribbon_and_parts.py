@@ -29,7 +29,7 @@ def test_used_values_are_offered_again(jm):
     _make(jm, ticket="R2", ribbon="resin", part_number="205-ABC")
     m = jm.app.app.test_client().get("/api/meta").get_json()
     assert m["ribbons"] == ["AWR1", "AWXFH", "AXR1", "AXR7+", "Resin"]      # the built-in ones, plus what was typed, once
-    assert m["parts"] == ["106-STK006E", "106-STK018E", "106-STK032E", "106-STK051E", "106-STK052E", "205-ABC"]
+    assert "205-ABC" in m["parts"] and m["parts"].count("106-STK006E") == 1
 
 
 def test_older_database_gains_the_column(jm):
@@ -40,3 +40,12 @@ def test_older_database_gains_the_column(jm):
         jm.migrations.run(conn, None, log=lambda *a: None); conn.commit()
         assert "ribbon" in [r[1] for r in conn.execute("PRAGMA table_info(jobs)")]
         assert jm.migrations.version(conn) == jm.migrations.LATEST == 2
+
+
+def test_stock_list_is_served_and_leads_the_part_list(jm):
+    m = jm.app.app.test_client().get("/api/meta").get_json()
+    by_part = {s["part"]: s for s in m["stock"]}
+    assert len(m["stock"]) == 23
+    assert by_part["106-STK006E"] == {"part": "106-STK006E", "size": "1.764 x 0.7188", "inlay": "EOS-241-M730"}
+    assert by_part["106-STK046E"]["size"] == "3.82 x 1.065"            # trimmed, and "X" written the usual way
+    assert set(by_part) <= set(m["parts"])

@@ -622,8 +622,8 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 .nj .tlist .why{flex:0 1 auto;min-width:0;overflow:hidden;flex-wrap:nowrap;margin-left:0}.nj .tlist .why i{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.nj .tlist .why i:first-child{flex:none}
 .nj .tlist small{display:block;flex:0 1000 auto;min-width:0;margin-left:auto;overflow:hidden;text-overflow:ellipsis;word-break:normal;font-size:11px}
 .nj #n-tq{margin-top:6px!important}
-.foot-name:has(select){margin-right:0}.foot-name select{width:180px;height:30px;padding:4px 8px}.nj-stock{grid-template-columns:minmax(0,1.35fr) repeat(3,minmax(0,1fr))}
-.nj #n-ticket-msg:empty{display:none}
+.foot-name:has(select){margin-right:0}.foot-name select{width:180px;height:30px;padding:4px 8px}
+.nj #n-ticket-msg:empty{display:none}.nj #n-stock-msg{grid-column:span 2;align-self:end;min-height:0;padding-bottom:6px}
 .nj input.i.bad,.nj select.i.bad{background:var(--red-soft)}.nj select.i.bad{border-color:var(--red);box-shadow:0 0 0 3px var(--red-soft)}
 .nj .nj-err{min-height:0;font-weight:500}
 .nj #n-msg a{color:var(--red);text-decoration:underline;cursor:pointer}
@@ -1693,11 +1693,14 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
       <div class="fieldmsg" id="n-ticket-msg" style="margin-top:-6px"></div>
       <label class="f">Customer<input class="i" id="n-customer" list="dl-customers" autocomplete="off"></label>
       <label class="f">Item / description<input class="i" id="n-title" autocomplete="off"></label>
-      <div class="grid4 nj-stock">
+      <div class="grid3">
         <label class="f">Part #<input class="i" id="n-part" list="dl-parts" autocomplete="off"></label>
         <label class="f">Label size<input class="i" id="n-size" list="dl-sizes" autocomplete="off"></label>
         <label class="f">Inlay type<input class="i" id="n-inlay" list="dl-inlays" autocomplete="off"></label>
+      </div>
+      <div class="grid3">
         <label class="f">Ribbon<input class="i" id="n-ribbon" list="dl-ribbons" maxlength="40" autocomplete="off"></label>
+        <div class="fieldmsg ok" id="n-stock-msg"></div>
       </div>
       <label class="f">Notes<textarea class="i" id="n-notes" rows="2"></textarea></label>
     </div>
@@ -1888,7 +1891,7 @@ async function loadMeta() {
   $('#dl-customers').innerHTML = META.customers.map(c => `<option value="${esc(c)}">`).join('');
   $('#dl-sizes').innerHTML = META.label_sizes.map(c => `<option value="${esc(c)}">`).join('');
   $('#dl-inlays').innerHTML = META.inlays.map(c => `<option value="${esc(c)}">`).join('');
-  $('#dl-parts').innerHTML = META.parts.map(c => `<option value="${esc(c)}">`).join('');
+  $('#dl-parts').innerHTML = META.parts.map(c => { const s = stockFor(c, META.stock); return `<option value="${esc(c)}"${s ? ` label="${esc(s.size + ' · ' + s.inlay)}"` : ''}>`; }).join('');
   $('#dl-ribbons').innerHTML = META.ribbons.map(c => `<option value="${esc(c)}">`).join('');
   const names = [...new Set([operator(), ...(META.names || [])].filter(Boolean))];
   $('#dl-names').innerHTML = names.map(n => `<option value="${esc(n)}">`).join('');
@@ -2584,6 +2587,14 @@ function njNames(me, saved, recent) {   // this PC's name, then the saved names,
   });
   return out;
 }
+function stockFor(part, stock) {   // the stock item with this part number, or null
+  const k = String(part || '').trim().toLowerCase();
+  return (k && stock.find(s => s.part.toLowerCase() === k)) || null;
+}
+function stockFill(item, now, last) {   // size and inlay to show: stock fills a field that is empty or still holds what stock put there
+  const pick = f => item && (!now[f].trim() || (last && now[f] === last[f])) ? item[f] : now[f];
+  return {size: pick('size'), inlay: pick('inlay')};
+}
 /* new-job-logic:end */
 /* Mark missing fields where they are; the footer counts them and each name jumps to its field. */
 let NJ_PROB = [];
@@ -2621,7 +2632,20 @@ async function njAddName(sel) {
 }
 $('#n-by-add').onclick = async () => { await njAddName(N('by')); if (N('by').value) njClear('by'); };
 $('#b-by-add').onclick = async () => { await njAddName($('#b-by')); if ($('#b-by').value) $('#b-msg').textContent = ''; };
+/* A stock part number fills in its label size and inlay. */
+let N_STOCK = null;
+function njStock() {
+  const item = stockFor(N('part').value, META.stock || []);
+  const f = stockFill(item, {size: N('size').value, inlay: N('inlay').value}, N_STOCK);
+  const changed = f.size !== N('size').value || f.inlay !== N('inlay').value;
+  N('size').value = f.size; N('inlay').value = f.inlay; N_STOCK = item || N_STOCK;
+  $('#n-stock-msg').textContent = item && f.size === item.size && f.inlay === item.inlay ? 'Size and inlay filled from the stock list.' : '';
+  if (changed) { updateSummary(); runMatch(); }
+}
+N('part').addEventListener('input', njStock);
+['size', 'inlay'].forEach(k => N(k).addEventListener('input', () => { $('#n-stock-msg').textContent = ''; }));
 function openNewJob() {
+  N_STOCK = null; $('#n-stock-msg').textContent = '';
   ['ticket', 'due', 'customer', 'title', 'size', 'inlay', 'part', 'ribbon', 'po', 'notes', 'upc', 'qty', 'lpr', 'qtydb', 'tq', 'start'].forEach(k => N(k).value = '');
   fillSheetOptions(); N('sheet').value = ''; N_SHEET_AUTO = ''; N_AUTO_SPECIAL = false;
   N('ov').value = META.settings.default_overage_pct && +META.settings.default_overage_pct ? META.settings.default_overage_pct : '';

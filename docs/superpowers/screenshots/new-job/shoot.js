@@ -31,7 +31,7 @@ async function fillStandard(p, customer = 'Tops Products') {
   const upc = await p.evaluate(async () => { const j = await (await fetch('/api/jobs')).json(); return (j.jobs || j).find(x => x.upc).upc; });
   await p.fill('#n-ticket', '2022880'); await p.fill('#n-po', '4500128833');
   await p.fill('#n-customer', customer);
-  await p.fill('#n-part', '106-STK051E'); await p.fill('#n-ribbon', 'AXR7+'); await p.fill('#n-size', '1" x 2"'); await p.fill('#n-inlay', 'Dogbone');
+  await p.fill('#n-part', '106-STK051E'); await p.fill('#n-ribbon', 'AXR7+');   // size and inlay come from the stock list
   await p.fill('#n-notes', 'Customer wants rolls wound out.');
   await p.fill('#n-upc', upc); await p.waitForTimeout(700);
   await p.click('#n-smode button[data-m=auto]');
@@ -60,6 +60,14 @@ const fit = p => p.evaluate(() => {
     ok('centred', Math.abs(mid.x - 960) <= 2 && Math.abs(mid.y - 540) <= 2, JSON.stringify(mid));
     const names = await p.evaluate(() => { const s = document.querySelector('#n-by'); return {tag: s.tagName, value: s.value, opts: [...s.options].map(o => o.textContent)}; });
     ok('name is a dropdown', names.tag === 'SELECT' && names.value === 'Priya' && ['Sam', 'Dana'].every(n => names.opts.includes(n)) && !names.opts.includes('System'), JSON.stringify(names));
+    const st = async () => p.evaluate(() => ({size: document.querySelector('#n-size').value, inlay: document.querySelector('#n-inlay').value, msg: document.querySelector('#n-stock-msg').textContent}));
+    const s1 = await st();
+    ok('stock fills size and inlay', s1.size === '1.764 x 0.7188' && s1.inlay === 'EOS-241-M830' && /stock list/.test(s1.msg), JSON.stringify(s1));
+    await p.fill('#n-part', '106-stk052e'); const s2 = await st();
+    ok('another stock part replaces them', s2.size === '1.85 x 0.91' && s2.inlay === 'EOS-261-M830', JSON.stringify(s2));
+    await p.fill('#n-size', '2 x 1'); await p.fill('#n-part', '106-STK006E'); const s3 = await st();
+    ok('a typed size is kept', s3.size === '2 x 1' && s3.inlay === 'EOS-241-M730' && s3.msg === '', JSON.stringify(s3));
+    await p.fill('#n-size', ''); await p.fill('#n-part', '106-STK051E');
     ok('no totals strip', await p.evaluate(() => !document.querySelector('#n-strip') && document.querySelector('#ov-new .m-head').children.length === 2));
     const rowH = await p.evaluate(() => Math.max(...[...document.querySelectorAll('#n-tlist label')].map(l => Math.round(l.getBoundingClientRect().height))));
     ok('one-line template rows', rowH <= 30, 'tallest ' + rowH);
