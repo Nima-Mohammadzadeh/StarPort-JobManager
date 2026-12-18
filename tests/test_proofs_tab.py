@@ -50,6 +50,9 @@ def test_proofs_page_is_served_under_proofs_with_its_links_moved(jm, tab):
 def test_search_and_pdf_links_point_inside_proofs(jm, tab):
     d = _client(jm).get(f"/proofs/api/proof/{SAMPLE_ID}").get_json()
     assert d["pdf"] == f"/proofs/pdf/{SAMPLE_ID}"
+    assert d["lock"] == d["kill"] == d["access"] == ""              # the sample PDF is not on this PC
+    page = _client(jm).get(f"/proofs/proof/{SAMPLE_ID}").get_data(as_text=True)
+    assert "<dt>Tag lock</dt><dd>Not on the proof</dd>" in page
 
 
 def test_job_manager_pages_are_untouched(jm, tab):

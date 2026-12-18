@@ -122,7 +122,7 @@ def page(lib,rev,params,management=False,base='/search'):
     body=f'''<section class="intro"><div><div class="eyebrow">QA workspace</div><h2>Find a proof</h2><p class="muted">Scan a barcode or enter an item to find the current reviewed proof.</p></div><div class="pill"><span class="dot"></span> Read-only · Live registry</div></section>{age_bar}{quick}<div id="notice" class="banner" role="status" hidden></div><form class="search" action="{E(base)}" method="get"><div class="searchbar"><div class="query"><label for="q">Search proofs</label><input id="q" name="q" value="{E(q)}" placeholder="Scan UPC, search customer, item or Proof ID" autocomplete="off" maxlength="250" autofocus></div><button>Search</button><a class="btn secondary" href="{E(base)}">Clear</a></div><div class="help">Press Enter to search · Ctrl+K to focus search</div><details class="filters"{' open' if customer or size or cls or age or review!='all' else ''}><summary>Filter by customer, size, type or age{(' · filters active' if customer or size or cls or age or review!='all' else '')}</summary><div class="fields">{filters}<div class="filter"><label for="age">Artwork age</label><select id="age" name="age">{age_options}</select></div><div class="filter"><label for="review">Approval / renewal review</label><select id="review" name="review">{review_options}</select></div><button class="secondary">Apply filters</button></div></details></form><div class="topline"><strong>{len(results):,} results</strong><span class="muted">{len(visible):,} reviewed proofs • {len(lib.records):,} total</span><nav aria-label="Result pages (top)">{previous} {following}</nav></div><div class="results qa-results"><table><thead><tr>{''.join(headers)}<th scope="col" class="action">Proof</th></tr></thead><tbody>{''.join(rows) or empty}</tbody></table></div><div class="pager"><span class="muted">Page {pagen} of {pages} · {((pagen-1)*50+1) if results else 0}–{min(pagen*50,len(results))} of {len(results):,}</span><nav aria-label="Result pages">{previous}{following}</nav></div>'''
     return document(body,'QA Search',management=management,script='<script defer src="/refresh.js"></script>',attrs=f'data-revision="{rev}"')
 
-def proof_details(p,management=False):
+def proof_details(p,management=False,lib=None,root=None):
     """Read-only QA metadata; never asserts production approval based on a file date."""
     from qa_workflow import signal
     from customer_policy import approval
@@ -133,7 +133,8 @@ def proof_details(p,management=False):
             f' <a class="btn secondary" href="{E(__import__("label_specs").prefill_link(p))}" title="Open the Label Spec Builder with this customer, item and label size filled in">Start label spec</a>')
     fields=[('Customer',p.customer),('UPC / Item number',p.item),('Label size',p.size),
             ('Classification',p.classification),('Proof ID',p.id),('PDF last modified',p.date or 'Unknown'),
-            ('Customer approval date',str(approved) if approved else 'Not documented'),('Next review / renewal date',review)]
+            ('Customer approval date',str(approved) if approved else 'Not documented'),('Next review / renewal date',review),
+            *__import__('workspace').lock_rows(__import__('workspace').tag_lock(lib,root,p))]
     meta=''.join(f'<dt>{E(label)}</dt><dd>{E(value)}</dd>' for label,value in fields)
     badge=f'<span class="status-tag {sig["tone"]}">{E(sig["label"])}</span>'
     body=f"""<section class="intro"><div><div class="eyebrow">QA proof details</div><h2>{E(p.customer)}</h2><p class="muted">Confirm the item, size and approval history before using the PDF.</p></div>{badge}</section>
@@ -262,7 +263,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not ID_RE.fullmatch(pid):return self.emit(404,'Proof not found')
                 ps=[p for p in lib.records if p.id==pid.upper()]
                 if len(ps)!=1 or not approved(ps[0]):return self.emit(404,'Proof unavailable or pending review')
-                return self.emit(200,json.dumps(ws.details(ps[0])),'application/json')
+                return self.emit(200,json.dumps(ws.details(ps[0],lib,self.server.cache.root)),'application/json')
             is_details=u.path.startswith('/proof/')
             pid=u.path.removeprefix('/proof/' if is_details else '/pdf/')
             if not ID_RE.fullmatch(pid):return self.emit(404,'Proof not found')
@@ -270,7 +271,7 @@ class Handler(BaseHTTPRequestHandler):
             if len(ps)!=1 or not approved(ps[0]):return self.emit(404,'Proof unavailable or pending review')
             p=ps[0]
             if is_details:
-                return self.emit(200,proof_details(p,bool(self.server.management)),'text/html; charset=utf-8')
+                return self.emit(200,proof_details(p,bool(self.server.management),lib,self.server.cache.root),'text/html; charset=utf-8')
             try:
                 def read_verified(path,proof):
                     with path.open('rb') as f:data=f.read(MAX_PDF+1)

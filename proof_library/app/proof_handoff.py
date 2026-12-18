@@ -37,7 +37,7 @@ COMPLETE = ('Customer', 'Part Description', 'UPC or Item Number', 'Label Size', 
             'Starting Serial', 'Rewind Orientation')
 # Printer and print settings carried over from the proof being replaced when the builder leaves them blank.
 CARRY = ('Font Type and Size', 'Print', 'Print Color', 'Printer Speed', 'Printer Darkness', 'Rewind Orientation', 'Inlay',
-         'Barcode Type', 'Human Readable', 'Production Notes')
+         'Barcode Type', 'Human Readable', 'Production Notes', 'Tag Lock', 'Kill Password', 'Access Password')
 MAX_JOBS = 500
 _lock = threading.Lock()
 

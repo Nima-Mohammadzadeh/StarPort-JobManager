@@ -145,9 +145,25 @@ TEMPLATE_FIELDS = ('Customer', 'Part Description', 'UPC or Item Number', 'Label 
                    'Encoding Scheme', 'Human Readable', 'Starting Serial', 'Item Type', 'Approved By', 'Approval Date',
                    # V2.24: everything else the proof needs, so nothing is left to type in Acrobat
                    'Font Type and Size', 'Print', 'Print Color', 'Printer Speed', 'Printer Darkness', 'Rewind Orientation',
-                   'Replaces Proof ID', 'Production Notes')
+                   'Replaces Proof ID', 'Production Notes',
+                   # RFID tag lock: how the tag is locked and its kill / access passwords
+                   'Tag Lock', 'Kill Password', 'Access Password')
 MULTILINE = ('Production Notes',)
 ITEM_TYPES = ('UPC', 'Non-UPC')
+LOCK_STATES = ('Locked - Permanent', 'Locked - Non-permanent', 'Unlocked - Permanent', 'Unlocked - Non-permanent')
+PASSWORDS = ('Kill Password', 'Access Password')
+
+
+def tag_lock_value(name, value):
+    """Tidy a Tag Lock or password value; raises ValueError for a password that is not 8 hex digits."""
+    v = ' '.join(str(value or '').split())
+    if name == 'Tag Lock':
+        key = re.sub(r'[^a-z]', '', v.casefold())
+        return next((s for s in LOCK_STATES if re.sub(r'[^a-z]', '', s.casefold()) == key), '')
+    v = re.sub(r'^0x', '', v.replace(' ', ''), flags=re.I).upper()
+    if v and not re.fullmatch(r'[0-9A-F]{8}', v):
+        raise ValueError(f'{name} must be 8 hex digits (0-9, A-F), e.g. 00000000.')
+    return v
 
 
 MAX_SNIPPET = 3 * 1024 * 1024
@@ -170,6 +186,8 @@ def fill_template(values, template=None, epc_hex='', label_png=b'', proof_id='')
             v = ' '.join(str(values.get(k) or '').split())[:200]
         if k == 'Item Type' and v not in ITEM_TYPES:
             v = ''
+        if k == 'Tag Lock' or k in PASSWORDS:
+            v = tag_lock_value(k, v)
         if v:
             clean[k] = v
     # The Proof ID is only ever assigned by Proof Library (proof_handoff), never typed in the builder.
