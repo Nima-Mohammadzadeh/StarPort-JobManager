@@ -71,7 +71,7 @@ RIBBONS = ["AWR1", "AWXFH", "AXR1", "AXR7+"]
 
 # Encoding stock (from "Encoding Stock Radius.xlsx"): part number, label size, inlay.
 # Choosing one of these as Part # on a new job fills in its label size and inlay.
-# Three part numbers were written "SKT" in the sheet (032E, 033E, 057E) and are entered here as "STK".
+# Three part numbers were written "SKT" in the sheet (032E, 033E, 057E); "STK" is right (confirmed).
 STOCK = [
     ("106-STK006E", "1.764 x 0.7188", "EOS-241-M730"),
     ("106-STK007E", "1.85 x 0.91", "EOS-261-M730"),

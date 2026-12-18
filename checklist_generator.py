@@ -278,7 +278,7 @@ header{{
     {row("Item", title)}
     {row("Job Ticket #", job_ticket)}
     {row("Customer PO #", po_number)}
-    {row("Part #", part_number)}
+    {row("Item code", part_number)}
     {row("Inlay Type", inlay_type)}
     {row("Label Size", label_size)}
     {row("Overage", ov_str)}
