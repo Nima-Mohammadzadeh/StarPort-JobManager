@@ -13,7 +13,13 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Templates page: customers listed on the left, label pictures as cards (List view still there), each template's last-modified date read from the file, and an "Older version" flag when a newer file exists for the same customer and UPC. Click a picture to see it full size.
+- Template pictures are read from the Template Pictures folder (new shared setting, default `Z:\3 Encoding and Printing Files\Template Pictures`), matched by name. Pictures can also be pulled from inside the .btw, uploaded, pasted with Ctrl+V or imported in bulk from a zip.
+- New job window: a "Preview label" button next to the template search shows the picked template's picture and date, and offers "Use the newest" when an older file is picked.
+
 ### Changed
+- Template matching in New job and Batch add never auto-picks an older file for the same label; the newest one is listed first.
 - New job window: redesigned to be compact and centred on the screen. Ticket, due date and PO share one row, template rows are one line (name, tags, folder), hints are shorter, and missing fields are marked in red where they are (the footer says how many need attention). The running totals box is gone. Fits a 1920×1080 screen without scrolling.
 - New job window: "Your name" is a dropdown of the saved names (this PC's name, the Encoder names from Settings and recently used names), with an "Add name" button for someone new.
 
