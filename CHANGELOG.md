@@ -13,11 +13,21 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Batch add: every row is checked as you type or paste, before anything is made. Red cells must be fixed (missing customer or item, bad UPC, missing quantity, a ticket that already has a job or appears twice in the batch, a date or number that can't be read). Amber cells are blank fields a complete job should have (ticket, label size, inlay, LPR, due date, template); Create asks once before making rows that still have them. A Check column at the left says what each row will become.
+- Batch add: new Due, Start serial and Notes columns. Due dates can be typed as 12/20/2026, 12/20/26, 12/20 or 2026-12-20. A start serial means "I'll specify the start", just like the New job window.
+- Batch add: paste with a header row (Ticket, Customer, Item, UPC, Qty, ...) and the columns can be in any order.
+- Batch add: blank customer, item, label size, inlay, part # and LPR are filled from the last job with the same UPC, shown in grey in the cell before you create.
+
 ### Changed
+- Batch add: "Your name" is the same dropdown of saved names as the New job window, with Add name.
 - New job window: redesigned to be compact and centred on the screen. Ticket, due date and PO share one row, template rows are one line (name, tags, folder), hints are shorter, and missing fields are marked in red where they are (the footer says how many need attention). The running totals box is gone. Fits a 1920×1080 screen without scrolling.
 - New job window: "Your name" is a dropdown of the saved names (this PC's name, the Encoder names from Settings and recently used names), with an "Add name" button for someone new.
 
 ### Fixed
+- Batch add: a blank Over % now takes the default overage from Settings (it used to make the job with 0%).
+- Batch add: a row without a UPC for a customer with a data sheet (GO2, CDO, ...) now gets that data sheet, as the New job window does. It used to become a plain special job with no data file.
+- Batch add: quantities pasted from Excel as 10,000 (or Over % as 2%) are read instead of refused.
 - The "Who is doing this?" name prompt now cancels properly when Escape is pressed outside its text box.
 
 ## [3.5.0] - 2026-12-18

@@ -25,7 +25,7 @@ import subprocess
 import io
 import base64
 from html import escape
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from types import SimpleNamespace
 
 from flask import Flask, jsonify, render_template, request, send_file, abort, Response
@@ -1097,27 +1097,181 @@ def api_create_job():
     return jsonify(result), code
 
 
-@app.route("/api/jobs/batch", methods=["POST"])
-def api_batch_create():
-    body = request.get_json(silent=True)
+# ── Batch add ────────────────────────────────────────────────────────────────
+# Every row goes through prepare_batch() first, both for the "check" the window runs as rows are typed or
+# pasted and for the real create, so what the window shows is exactly what gets made:
+#   - blanks are filled from the last job with the same UPC (customer, item, size, inlay, part #, LPR),
+#   - a blank overage takes the default from Settings (the New job window does the same),
+#   - a row without a UPC for a customer that has a data sheet (GO2, CDO, ...) gets that sheet,
+#   - a start serial means "I'll specify the start", and quantities pasted as 10,000 are read as 10000,
+#   - due dates typed as 12/20/2026, 12/20/26, 12/20 or 2026-12-20 are stored as 2026-12-20.
+# Errors stop a row. "missing" lists fields that are blank and that a complete job should have; the window
+# asks once before it creates rows that still have them.
+BATCH_FILL_FROM_LAST = ("customer", "title", "label_size", "inlay_type", "part_number", "lpr")
+BATCH_RECOMMENDED = (("job_ticket", "Ticket"), ("label_size", "Label size"), ("inlay_type", "Inlay"),
+                     ("lpr", "LPR"), ("due_date", "Due date"))
+_BATCH_NUMBERS = ("quantity", "lpr", "qty_db", "overage_pct", "start_serial")
+
+
+def _batch_due(v, today=None):
+    """A due date as YYYY-MM-DD, from the ways people type or paste one. ValueError if it can't be read."""
+    v = (v or "").strip()
+    if not v:
+        return None
+    today = today or date.today()
+    m = re.fullmatch(r"(\d{4})-(\d{1,2})-(\d{1,2})", v)
+    if m:
+        y, mo, d = int(m[1]), int(m[2]), int(m[3])
+    else:
+        m = re.fullmatch(r"(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2}|\d{4}))?", v)
+        if not m:
+            raise ValueError(f"Due date \"{v}\" isn't a date. Use 12/20/2026.")
+        mo, d = int(m[1]), int(m[2])
+        if m[3]:
+            y = int(m[3]) + (2000 if len(m[3]) == 2 else 0)
+        else:                                   # no year: the next time that date comes round (allowing a month late)
+            y = today.year
+            try:
+                if date(y, mo, d) < today - timedelta(days=31):
+                    y += 1
+            except ValueError:
+                pass
+    try:
+        return date(y, mo, d).isoformat()
+    except ValueError:
+        raise ValueError(f"Due date \"{v}\" isn't a real date.")
+
+
+def prepare_batch(rows):
+    """One entry per row: {row, job, filled, errors, missing, template, data_sheet}. Takes nothing."""
+    default_ov = (get_settings().get("default_overage_pct") or "").strip()
+    default_ov = default_ov if default_ov not in ("", "0") else ""
+    seen_tickets, out = {}, []
+    with DB.connect() as conn:
+        for i, row in enumerate(rows):
+            if not isinstance(row, dict):
+                out.append({"row": i, "job": None, "filled": {}, "errors": ["This row isn't a job"], "missing": [],
+                            "template": None, "data_sheet": None})
+                continue
+            job = {k: (v.strip() if isinstance(v, str) else v) for k, v in row.items()}
+            for k in _BATCH_NUMBERS:
+                if isinstance(job.get(k), str):
+                    job[k] = re.sub(r"[,\s%]", "", job[k])
+            filled, errors, missing = {}, [], []
+            blank = lambda k: job.get(k) in (None, "")
+            upc = str(job.get("upc") or "")
+            upc_ok = False
+            if upc:
+                v = validate_upc(upc)
+                upc_ok = v["valid"]
+                if not upc_ok:
+                    errors.append(f"UPC: {v['error']}")
+            if upc_ok and any(blank(k) for k in BATCH_FILL_FROM_LAST):
+                prev = conn.execute(f"SELECT job_number, {', '.join(BATCH_FILL_FROM_LAST)} FROM jobs WHERE upc=? "
+                                    "AND status!='Cancelled' ORDER BY id DESC LIMIT 1", (upc,)).fetchone()
+                if prev:
+                    for k in BATCH_FILL_FROM_LAST:
+                        if blank(k) and prev[k] not in (None, ""):
+                            job[k] = str(prev[k]); filled[k] = {"value": job[k], "from": f"last job for this UPC ({prev['job_number']})"}
+            if blank("overage_pct") and default_ov:
+                job["overage_pct"] = default_ov; filled["overage_pct"] = {"value": default_ov, "from": "the default in Settings"}
+            job["job_type"] = (job.get("job_type") or ("standard" if upc else "special")).lower()
+            if not upc and blank("data_sheet") and not job.get("no_data_sheet"):
+                cust = sheet_customer(job.get("customer"))
+                key = next((k for k, c in DATA_SHEETS.items() if c["customer"] == cust), None) if cust else None
+                if key:
+                    job["data_sheet"] = key; filled["data_sheet"] = {"value": key, "from": f"customer {cust}"}
+            if not blank("start_serial") and blank("serial_mode"):
+                job["serial_mode"] = "manual"
+            try:
+                job["due_date"] = _batch_due(str(job.get("due_date") or ""))
+            except ValueError as e:
+                errors.append(str(e))
+
+            if blank("customer"):
+                errors.append("Customer is required")
+            if blank("title"):
+                errors.append("Item is required")
+            if not blank("start_serial") and not upc:
+                errors.append("A start serial needs a UPC")
+            sheet = job.get("data_sheet")
+            for k, label in (("quantity", "Quantity"), ("lpr", "Labels per roll"), ("qty_db", "Qty per DB file"), ("start_serial", "Start serial")):
+                try:
+                    _int(job.get(k), label, required=(k == "quantity" and bool(upc or sheet)))
+                except ValueError as e:
+                    errors.append(str(e) + (" when there is a UPC" if k == "quantity" and upc and blank(k) else
+                                            f" for the {DATA_SHEETS[sheet]['customer']} data sheet" if k == "quantity" and blank(k) and sheet in DATA_SHEETS else ""))
+            try:
+                if not 0 <= float(job.get("overage_pct") or 0) <= 100:
+                    raise ValueError
+            except ValueError:
+                errors.append("Over % must be a number from 0 to 100")
+            t = str(job.get("job_ticket") or "").lower()
+            if t:
+                same = _same_ticket(conn, t)
+                if same:
+                    errors.append(f"Ticket already has {', '.join(j['job_number'] for j in same)}")
+                elif t in seen_tickets:
+                    errors.append(f"Same ticket as row {seen_tickets[t] + 1}")
+                seen_tickets.setdefault(t, i)
+            for k, label in BATCH_RECOMMENDED:
+                if blank(k) and not (k == "lpr" and blank("quantity")):
+                    missing.append(label)
+
+            tpl = None
+            if job.get("template_id"):
+                tpl = {"id": job["template_id"], "name": None, "how": "picked"}
+            elif not job.get("no_template") and not errors:
+                m = match_templates_fresh(upc if upc_ok else "", job.get("customer") or "",
+                                          job.get("label_size") or "", job.get("part_number") or "")
+                if m["auto_id"] and m["confidence"] in ("upc", "history"):
+                    name = next(c["file_name"] for c in m["candidates"] if c["id"] == m["auto_id"])
+                    tpl = {"id": m["auto_id"], "name": name, "how": m["confidence"]}
+                    job["template_id"] = m["auto_id"]
+                elif m["ambiguous"]:
+                    missing.append("Template (more than one has this UPC)")
+                else:
+                    missing.append("Template")
+            out.append({"row": i, "job": job, "filled": filled, "errors": errors, "missing": missing,
+                        "template": tpl, "data_sheet": DATA_SHEETS[sheet]["label"] if sheet in DATA_SHEETS else None})
+    return out
+
+
+def _batch_rows(body):
     rows = (body.get("jobs") if isinstance(body, dict) else None) or []
     if not isinstance(rows, list) or not rows:
-        return err("No rows to create")
+        raise ValueError("No rows to create")
     if len(rows) > 100:
-        return err("Create at most 100 jobs at a time")
+        raise ValueError("Create at most 100 jobs at a time")
+    return rows
+
+
+@app.route("/api/jobs/batch/check", methods=["POST"])
+def api_batch_check():
+    """What Create would do with each row, without taking anything."""
+    try:
+        rows = _batch_rows(request.get_json(silent=True))
+    except ValueError as e:
+        return err(str(e))
+    prep = prepare_batch(rows)
+    return jsonify({"rows": [{k: v for k, v in p.items() if k != "job"} for p in prep],
+                    "errors": sum(bool(p["errors"]) for p in prep),
+                    "missing": sum(bool(p["missing"]) and not p["errors"] for p in prep)})
+
+
+@app.route("/api/jobs/batch", methods=["POST"])
+def api_batch_create():
+    try:
+        rows = _batch_rows(request.get_json(silent=True))
+    except ValueError as e:
+        return err(str(e))
     results = []
-    for i, row in enumerate(rows):
-        if not isinstance(row, dict):
+    for p in prepare_batch(rows):
+        i, row = p["row"], p["job"]
+        if p["errors"]:
             results.append({"row": i, "ok": False, "job_number": None, "job_id": None, "rolls": 0, "template": None,
-                            "error": "This row isn't a job", "duplicate_of": None, "warnings": []})
+                            "error": "; ".join(p["errors"]), "duplicate_of": None, "warnings": []})
             continue
-        picked = None
-        if not row.get("template_id") and not row.get("no_template"):
-            m = match_templates_fresh(row.get("upc", ""), row.get("customer", ""),
-                                      row.get("label_size", ""), row.get("part_number", ""))
-            if m["auto_id"] and m["confidence"] in ("upc", "history"):
-                row["template_id"] = m["auto_id"]
-                picked = next(c["file_name"] for c in m["candidates"] if c["id"] == m["auto_id"])
         try:
             res, code = create_job(row)
         except Exception as e:
@@ -1126,7 +1280,9 @@ def api_batch_create():
         results.append({"row": i, "ok": made, "job_number": res.get("job_number"),
                         "job_id": (res.get("job") or {}).get("id") if made else None,
                         "rolls": res.get("rolls", 0) if made else 0,
-                        "template": picked if code == 201 and (res.get("job") or {}).get("template_path") else None,
+                        "template": (p["template"] or {}).get("name") if made and (res.get("job") or {}).get("template_path") else None,
+                        "data_sheet": p["data_sheet"] if made else None, "filled": p["filled"] if made else {},
+                        "missing": p["missing"] if made else [],
                         "error": res.get("error"), "duplicate_of": res.get("duplicate_of"),
                         "warnings": res.get("warnings", [])})
     ok = sum(r["ok"] for r in results)
