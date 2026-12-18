@@ -11,7 +11,7 @@ in, and shows each problem where it is.
 
 ## Goals
 - The window fits a 1920×1080 screen with no scrolling for a normal standard job.
-- The running totals sit in the title bar, beside "New job": Total, Serials, Rolls · DB files, Folder.
+- No running totals: the user found the Total / Serials / Rolls · DB files / Folder strip "not useful information", so it was removed. The only total-related text left is the warning about a nearly empty last DB file.
 - Left column "Ticket and product": Job ticket # | Due date | PO # on one row; ticket message;
   Customer; Item / description; Part # | Label size | Inlay type; Notes.
 - Right column "Encoding": job type; UPC and its message; Serial numbers; Quantity | Overage % |
@@ -38,9 +38,10 @@ in, and shows each problem where it is.
 3. CSS only. Can't move the totals to the top or show errors under fields.
 
 ## Calls left to the builder (mine, stated)
-- Window width `min(1000px, 100%)`, about 580px tall for a standard job (the user found 1440px, then 1120px, too large: totals moved into the title bar, tighter spacing, shorter hints, one-line template rows, Notes fills the left column so there is no empty space); the template list scrolls inside itself so the window keeps its height.
-- Totals strip cells show "—" until there is something to show. Special jobs show their own text
-  (no serials, or the data sheet series) in the Serials cell. The DB-file overflow warning shows under the strip.
+- Window width `min(1000px, 100%)` (the user found 1440px, then 1120px, too large: tighter spacing, shorter hints, one-line template rows, Notes fills the left column so there is no empty space); the template list scrolls inside itself so the window keeps its height.
+- On screens at least 1200px wide and 800px tall the window and everything in it is scaled up 10% (CSS `zoom:1.1`, so 1100px wide and about 650px tall) and sits in the centre of the screen (`margin:auto`). Shorter screens keep the normal size so Create stays in view. The two columns keep a minimum height so the window does not shift much when the job type changes.
+- "Your name" is a dropdown: the name saved on this PC first, then the Encoder names from Settings, then names used recently (never the app's own "System" or "Import"). The "Add name" button beside it asks for a new name, saves it on this PC and selects it. With no name saved on this PC the dropdown says "Pick your name" and Create asks for it.
+- The DB-file overflow warning shows under the title bar when it applies.
 - The required-field checks (customer, item, your name, UPC for a standard job, quantity when there
   is a UPC or a data sheet) are collected together. The other checks (duplicate ticket, bad UPC,
   serial choice, start serial, data sheet) keep today's footer message.
