@@ -13,6 +13,13 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Changed
+- New job window: redesigned to be compact and centred on the screen. Ticket, due date and PO share one row, template rows are one line (name, tags, folder), hints are shorter, and missing fields are marked in red where they are (the footer says how many need attention). The running totals box is gone. Fits a 1920×1080 screen without scrolling.
+- New job window: "Your name" is a dropdown of the saved names (this PC's name, the Encoder names from Settings and recently used names), with an "Add name" button for someone new.
+
+### Fixed
+- The "Who is doing this?" name prompt now cancels properly when Escape is pressed outside its text box.
+
 ## [3.5.0] - 2026-12-18
 
 Layout refresh: less clutter and fewer clicks (#39, #40, #41, #44, #45).

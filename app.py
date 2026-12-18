@@ -988,7 +988,7 @@ def api_meta():
 def _recent_names():
     with DB.connect() as conn:
         rows = [r[0] for r in conn.execute("""SELECT actor FROM activity WHERE actor IS NOT NULL AND actor != ''
-        AND actor != 'Import' GROUP BY actor ORDER BY MAX(ts) DESC LIMIT 40""")]
+        AND actor NOT IN ('Import', 'System') GROUP BY actor ORDER BY MAX(ts) DESC LIMIT 40""")]
     return rows
 
 

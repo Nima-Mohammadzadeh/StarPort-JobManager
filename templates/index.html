@@ -592,6 +592,48 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 .foot-name{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);margin-right:auto}
 .foot-name input{width:150px;padding:5px 8px}
 .m-foot .msg{margin-right:0;flex:1;text-align:right}
+/* New job window: compact, centred, two titled columns (docs/superpowers/specs/2026-12-18-new-job-window-design.md) */
+.modal.nj{width:min(1000px,100%);margin:auto}@media (min-width:1200px) and (min-height:800px){.modal.nj{zoom:1.1}}@media (min-width:901px){.nj .cols{min-height:444px}}
+.nj .m-head{padding:10px 14px 10px 20px}
+.nj .m-body{padding:12px 20px 14px}
+.nj .m-foot{padding:9px 20px}
+.nj .cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0}
+.nj .cols>.stack{gap:9px;min-width:0}
+.nj .grid3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.nj .cols>.stack:first-child{padding-right:20px;border-right:1px solid var(--line)}
+.nj .cols>.stack:last-child{padding-left:20px}
+.nj .cols>.stack:first-child>label.f:last-child{flex:1}
+.nj .cols>.stack:first-child>label.f:last-child textarea{flex:1;resize:none}
+.nj #n-std{gap:9px}
+.nj input.i,.nj select.i{height:30px}
+.nj .grid3,.nj .grid4{gap:10px}
+.nj .seg.jt button{padding:4px 8px}
+.nj .typenote,.nj .fieldmsg,.nj label.f span.hint{font-size:12px}
+.nj .typenote{margin-top:-4px}.nj .typenote:empty{display:none}
+.nj-f{display:flex;flex-direction:column;gap:5px}
+.nj-lab{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:10px;font-size:12.5px;font-weight:560;color:var(--ink-2)}
+.nj-lab .hint{font-size:12px;font-weight:400;color:var(--muted)}
+.nj-sec{margin:0;font-size:11px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.nj .tlist{max-height:86px}
+.nj .tlist label{padding:4px 10px;font-size:12.5px;align-items:center}
+.nj .tlist label>span{display:flex;align-items:baseline;gap:6px;min-width:0;flex:1;white-space:nowrap;overflow:hidden}
+.nj .tlist .tn{overflow:hidden;text-overflow:ellipsis;flex:0 0 auto;max-width:100%}
+.nj .tlist .why{flex:0 1 auto;min-width:0;overflow:hidden;flex-wrap:nowrap;margin-left:0}.nj .tlist .why i{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.nj .tlist .why i:first-child{flex:none}
+.nj .tlist small{display:block;flex:0 1000 auto;min-width:0;margin-left:auto;overflow:hidden;text-overflow:ellipsis;word-break:normal;font-size:11px}
+.nj #n-tq{margin-top:6px!important}
+.nj .foot-name{margin-right:0}.nj .foot-name select{width:180px;padding:4px 8px}
+.nj #n-ticket-msg:empty{display:none}
+.nj input.i.bad,.nj select.i.bad{background:var(--red-soft)}.nj select.i.bad{border-color:var(--red);box-shadow:0 0 0 3px var(--red-soft)}
+.nj .nj-err{min-height:0;font-weight:500}
+.nj #n-msg a{color:var(--red);text-decoration:underline;cursor:pointer}
+@media (max-width:900px){
+  .nj .cols{grid-template-columns:1fr}
+  .nj .cols>.stack:first-child{padding:0 0 18px;border-right:0;border-bottom:1px solid var(--line)}
+  .nj .cols>.stack:last-child{padding:18px 0 0}
+  .grid4{grid-template-columns:1fr 1fr}
+  .nj .grid3{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
 /* tools */
 .tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(520px,1fr));gap:16px}
 .tools .panel{max-width:none;margin:0}
@@ -1636,44 +1678,44 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
 </aside>
 
 <!-- New job -->
-<div class="ov" id="ov-new"><div class="modal">
-  <div class="m-head"><h2>New job</h2><button class="btn quiet x" onclick="closeOv('ov-new')" aria-label="Close">✕</button></div>
+<div class="ov" id="ov-new"><div class="modal nj" role="dialog" aria-modal="true" aria-labelledby="nj-title">
+  <div class="m-head"><h2 id="nj-title">New job</h2>
+    <button class="btn quiet x" onclick="closeOv('ov-new')" aria-label="Close">✕</button></div>
+  <div class="nj-spill" id="n-spill" hidden></div>
   <div class="m-body"><div class="cols">
     <div class="stack">
-      <p class="col-title">Ticket</p>
-      <div class="grid2">
+      <p class="nj-sec">Ticket and product</p>
+      <div class="grid3">
         <label class="f">Job ticket #<input class="i" id="n-ticket" autocomplete="off"></label>
         <label class="f">Due date<input class="i" id="n-due" type="date"></label>
+        <label class="f">PO #<input class="i" id="n-po" autocomplete="off"></label>
       </div>
       <div class="fieldmsg" id="n-ticket-msg" style="margin-top:-6px"></div>
       <label class="f">Customer<input class="i" id="n-customer" list="dl-customers" autocomplete="off"></label>
       <label class="f">Item / description<input class="i" id="n-title" autocomplete="off"></label>
-      <div class="grid2">
+      <div class="grid3">
+        <label class="f">Part #<input class="i" id="n-part" autocomplete="off"></label>
         <label class="f">Label size<input class="i" id="n-size" list="dl-sizes" autocomplete="off"></label>
         <label class="f">Inlay type<input class="i" id="n-inlay" list="dl-inlays" autocomplete="off"></label>
-      </div>
-      <div class="grid2">
-        <label class="f">Part #<input class="i" id="n-part" autocomplete="off"></label>
-        <label class="f">PO #<input class="i" id="n-po" autocomplete="off"></label>
       </div>
       <label class="f">Notes<textarea class="i" id="n-notes" rows="2"></textarea></label>
     </div>
     <div class="stack">
-      <p class="col-title">Encoding</p>
+      <p class="nj-sec">Encoding</p>
       <div class="seg jt" id="n-type" role="radiogroup" aria-label="Job type">
-        <button type="button" role="radio" data-t="standard" class="on" aria-checked="true">Standard: UPC + serials</button>
-        <button type="button" role="radio" data-t="special" aria-checked="false">Special: no UPC</button>
+        <button type="button" role="radio" data-t="standard" class="on" aria-checked="true" title="Serials come from the registry; nothing is ever reused.">Standard: UPC + serials</button>
+        <button type="button" role="radio" data-t="special" aria-checked="false" title="For jobs without a UPC or outside the normal process: folder, checklist, template, notes and rolls by quantity. No serials, no encoding database.">Special: no UPC</button>
       </div>
       <div class="typenote" id="n-type-note"></div>
       <div id="n-std" class="stack">
       <label class="f">UPC<input class="i data" id="n-upc" maxlength="12" inputmode="numeric" autocomplete="off"></label>
       <div class="fieldmsg" id="n-upc-msg"></div>
-      <div class="f" id="n-smode-wrap">Serial numbers
+      <div class="nj-f" id="n-smode-wrap">
+        <div class="nj-lab"><span>Serial numbers</span><span class="hint" id="n-smode-hint">Choose how this job gets its serials.</span></div>
         <div class="seg jt" id="n-smode" role="radiogroup" aria-label="Serial numbers">
           <button type="button" role="radio" data-m="auto" aria-checked="false">Automatic: next free</button>
           <button type="button" role="radio" data-m="manual" aria-checked="false">I'll specify the start</button>
         </div>
-        <span class="hint" id="n-smode-hint">Choose how this job gets its serials.</span>
       </div>
       <div id="n-start-row" hidden>
         <label class="f">Start serial<input class="i data" id="n-start" inputmode="numeric" autocomplete="off" placeholder="e.g. 26,004,500,001">
@@ -1686,26 +1728,23 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
             <option value="">None</option>
           </select><span class="hint" id="n-sheet-hint"></span></label>
       </div>
-      <div class="grid2">
+      <div class="grid4">
         <label class="f">Quantity<input class="i" id="n-qty" type="number" min="1"></label>
         <label class="f">Overage %<input class="i" id="n-ov" type="number" min="0" max="100" step="0.5"></label>
-      </div>
-      <div class="grid2">
         <label class="f">Labels per roll<input class="i" id="n-lpr" type="number" min="1"></label>
-        <label class="f" id="n-qtydb-wrap">Qty per DB file<span class="hint">Blank = one file</span><input class="i" id="n-qtydb" type="number" min="1"></label>
+        <label class="f" id="n-qtydb-wrap">Qty per DB file<input class="i" id="n-qtydb" type="number" min="1" placeholder="One file"></label>
       </div>
-      <div class="summary" id="n-summary"></div>
       <div id="n-attach-row" hidden><label class="f">Attach files<input class="i" type="file" id="n-files" multiple>
-        <span class="hint">Optional: customer data, art or instructions. Saved in the job's Data folder.</span></label></div>
+        <span class="hint">Optional: customer data, art or instructions, saved in the job's Data folder.</span></label></div>
       <div class="tpl-box">
-        <div class="tpl-head"><b>BarTender template</b><span id="n-tstat" class="tstat"></span></div>
+        <div class="tpl-head"><p class="nj-sec">BarTender template</p><span id="n-tstat" class="tstat"></span></div>
         <div class="tlist" id="n-tlist"></div>
-        <input class="i" id="n-tq" placeholder="Search all templates instead" autocomplete="off" style="margin-top:8px">
+        <input class="i" id="n-tq" placeholder="Search all templates" autocomplete="off" style="margin-top:8px">
       </div>
     </div>
   </div></div>
-  <div class="m-foot"><label class="foot-name">Your name <input class="i" id="n-by" list="dl-names" maxlength="40" autocomplete="off"></label>
-    <span class="msg" id="n-msg"></span><button class="btn" onclick="closeOv('ov-new')">Cancel</button><button class="btn primary" id="n-create" onclick="submitNewJob()">Create job</button></div>
+  <div class="m-foot"><label class="foot-name">Your name <select class="i" id="n-by"></select></label><button type="button" class="btn sm" id="n-by-add" title="Add a name to the list">Add name</button>
+    <span class="msg" id="n-msg" role="status"></span><button class="btn" onclick="closeOv('ov-new')">Cancel</button><button class="btn primary" id="n-create" onclick="submitNewJob()">Create job</button></div>
 </div></div>
 
 <!-- Edit job -->
@@ -2399,7 +2438,7 @@ function closeOv(id) { $('#' + id).classList.remove('on'); }
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   const open = [...document.querySelectorAll('.ov.on')].pop();
-  if (open) { open.classList.remove('on'); return; }
+  if (open) { if (open.id === 'ov-name') nmDone(false); else open.classList.remove('on'); return; }
   const more = $('#jm-more');
   if (more && more.open) { more.open = false; more.querySelector('summary').focus(); return; }
   if (jobOpen()) closeDrawer();
@@ -2423,8 +2462,8 @@ function smodeHint() {
   const h = $('#n-smode-hint'), d = N_UPC_INFO;
   h.style.color = '';
   h.textContent = !N_SMODE ? 'Choose how this job gets its serials.'
-    : N_SMODE === 'auto' ? (d && d.valid ? `The next free serial for this UPC, ${fmt(d.next_start)}, is used.` : 'The next free serial for this UPC is used.')
-    : 'You type the first serial. It is checked against every record for this UPC: the whole range must be unused.';
+    : N_SMODE === 'auto' ? (d && d.valid ? `Uses the next free serial, ${fmt(d.next_start)}.` : 'Uses the next free serial for this UPC.')
+    : 'Type the first serial. The whole range must be unused.';
 }
 document.querySelectorAll('#n-smode button').forEach(b => b.onclick = () => setSerialMode(b.dataset.m));
 function startProblem() {
@@ -2467,8 +2506,7 @@ function setJobType(t) {
   if (std) N('sheet').value = '';
   else if (N_SHEET_AUTO && !N('sheet').value) N('sheet').value = sheetForCustomer();
   sheetChanged();
-  $('#n-type-note').textContent = std ? 'Serials come from the registry; nothing is ever reused.'
-    : 'For jobs without a UPC or outside the normal process: folder, checklist, template, notes and rolls by quantity. No serials, no encoding database.';
+  $('#n-type-note').textContent = std ? '' : 'Folder, checklist, template and rolls. No serials or encoding database.';
   if (!std) { N('upc').value = ''; setSerialMode(''); checkNewUpc(); }
   updateSummary(); runMatch();
 }
@@ -2514,49 +2552,88 @@ N('sheet').addEventListener('change', sheetChanged);
 N('customer').addEventListener('input', syncSheet);
 N('customer').addEventListener('change', syncSheet);
 document.querySelectorAll('#n-type button').forEach(b => b.onclick = () => { N_AUTO_SPECIAL = false; setJobType(b.dataset.t); });
+/* new-job-logic:start */
+/* New job window: the totals strip, the required fields and the template folder names (tests/new_job_test.js). */
+const NJ_LABELS = {customer: 'Customer', title: 'Item / description', upc: 'UPC', qty: 'Quantity', by: 'Your name'};
+function njProblems(v) {
+  const p = [], add = (field, msg) => p.push({field, label: NJ_LABELS[field], msg}), has = x => !!String(x || '').trim();
+  if (!has(v.customer)) add('customer', 'Customer is required');
+  if (!has(v.title)) add('title', 'Item / description is required');
+  if (v.type === 'standard' && !has(v.upc)) add('upc', 'A standard job needs a UPC. Choose Special for jobs without one.');
+  if (has(v.upc) && !has(v.qty)) add('qty', 'Quantity is required when there is a UPC');
+  else if (has(v.sheet) && !has(v.qty)) add('qty', 'Quantity is required for a data sheet');
+  if (!has(v.by)) add('by', 'Pick your name');
+  return p;
+}
+function njAttention(p) {
+  return p.length ? `${p.length} field${p.length > 1 ? 's need' : ' needs'} attention: ${p.map(x => x.label).join(', ')}` : '';
+}
+function tplWhere(path) {   // the last two folder names; the full path is the row's hover tip
+  const sep = path.includes('\\') ? '\\' : '/', parts = path.split(sep).slice(0, -1).filter(Boolean);
+  return parts.slice(-2).join(` ${sep} `);
+}
+function njNames(me, saved, recent) {   // this PC's name, then the saved names, then recently used ones
+  const seen = new Set(), out = [];
+  [me, ...saved, ...recent].forEach(x => {
+    const n = String(x || '').trim(), k = n.toLowerCase();
+    if (n && !seen.has(k)) { seen.add(k); out.push(n); }
+  });
+  return out;
+}
+/* new-job-logic:end */
+/* Mark missing fields where they are; the footer counts them and each name jumps to its field. */
+let NJ_PROB = [];
+function njFooter() {
+  const m = $('#n-msg'), t = njAttention(NJ_PROB);
+  m.innerHTML = t ? esc(t.slice(0, t.indexOf(': ') + 2)) + NJ_PROB.map(x => `<a href="#" data-f="${x.field}">${esc(x.label)}</a>`).join(', ') : '';
+}
+function njMark(p) {
+  document.querySelectorAll('#ov-new .nj-err').forEach(e => e.remove());
+  Object.keys(NJ_LABELS).forEach(f => N(f).classList.remove('bad'));
+  NJ_PROB = p;
+  p.forEach(x => {
+    const el = N(x.field); el.classList.add('bad'); el.setAttribute('aria-invalid', 'true');
+    const lab = el.closest('label.f');
+    if (lab && !lab.classList.contains('foot-name')) lab.insertAdjacentHTML('beforeend', `<div class="fieldmsg bad nj-err" data-for="${x.field}">${esc(x.msg)}</div>`);
+  });
+  njFooter();
+}
+function njClear(f) {
+  if (!NJ_PROB.some(x => x.field === f)) return;
+  N(f).classList.remove('bad'); N(f).removeAttribute('aria-invalid');
+  document.querySelectorAll(`#ov-new .nj-err[data-for="${f}"]`).forEach(e => e.remove());
+  NJ_PROB = NJ_PROB.filter(x => x.field !== f); njFooter();
+}
+/* Your name is picked from the saved names; "Add name" asks once and keeps it on this PC. */
+function njFillNames() {
+  const names = njNames(operator(), (META.settings.encoders || '').split('\n'), META.names || []), me = operator();
+  N('by').innerHTML = '<option value="" disabled hidden>Pick your name</option>' + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  N('by').value = names.includes(me) ? me : '';
+}
+$('#n-by-add').onclick = async () => {
+  const keep = N('by').value, name = await askName('Add your name', 'Saved on this PC and added to the list.', '');
+  njFillNames(); if (!name && keep) N('by').value = keep;
+  if (N('by').value) njClear('by');
+  N('by').focus();
+};
 function openNewJob() {
   ['ticket', 'due', 'customer', 'title', 'size', 'inlay', 'part', 'po', 'notes', 'upc', 'qty', 'lpr', 'qtydb', 'tq', 'start'].forEach(k => N(k).value = '');
   fillSheetOptions(); N('sheet').value = ''; N_SHEET_AUTO = ''; N_AUTO_SPECIAL = false;
   N('ov').value = META.settings.default_overage_pct && +META.settings.default_overage_pct ? META.settings.default_overage_pct : '';
   N_TEMPLATE = null; N_UPC_INFO = null; N_TMANUAL = false; N_MATCH = null; N_LAST_UPC = ''; N_START_UPC = ''; setSerialMode(''); $('#n-msg').textContent = ''; $('#n-upc-msg').textContent = ''; N('upc').classList.remove('bad');
-  N('files').value = ''; N('by').value = operator(); N_TICKET_DUP = null; $('#n-ticket-msg').textContent = ''; setJobType('standard');
+  njMark([]); N('files').value = ''; njFillNames(); N_TICKET_DUP = null; $('#n-ticket-msg').textContent = ''; setJobType('standard');
   renderTemplateMatch();
   updateSummary(); openOv('ov-new'); setTimeout(() => N('ticket').focus(), 30);
   api('/api/meta').then(m => { META.cdo_next = m.cdo_next; META.seq_next = m.seq_next; sheetChanged(); }).catch(() => {});   // the CDO series moves as jobs are made
 }
-function updateSummary() {
-  const qty = +N('qty').value || 0, ov = +N('ov').value || 0, lpr = +N('lpr').value || 0, per = +N('qtydb').value || 0;
-  const total = prodQty(qty, ov);
-  const rows = [];
-  if (qty) rows.push([N_TYPE === 'special' ? 'Total labels' : 'Total to encode', fmt(total) + (ov ? ` (${fmt(qty)} + ${ov}%)` : '')]);
-  if (N_UPC_INFO && N_UPC_INFO.valid && qty) {
-    const custom = startValue() && !startProblem(), from = custom ? startValue() : N_UPC_INFO.next_start;
-    rows.push([custom ? 'Serials (your start)' : 'Serials (estimated)', `${fmt(from)} – ${fmt(from + total - 1)}`]);
-    if (custom && from > N_UPC_INFO.next_start) rows.push(['Skipped', fmt(from - N_UPC_INFO.next_start)]);
-    if (custom && from < N_UPC_INFO.next_start) rows.push(['Fills', 'an unused gap before the last serial']);
-  }
-  if (qty && lpr) { const full = Math.floor(total / lpr), rest = total % lpr; rows.push(['Rolls', `${full + (rest ? 1 : 0)}` + (rest ? ` (last roll ${fmt(rest)})` : '')]); }
-  let spill = '';
-  const sheet = N('sheet').value;
-  if (N_TYPE === 'special' && qty && !sheet) rows.push(['Serials', 'None (special job)']);
-  const sd = sheetDef(sheet);
-  if (sd && qty) rows.push(sd.sequential ? ['Serials', `${fmt(seqNext(sheet))} – ${fmt(seqNext(sheet) + total - 1)} (${sd.epc_note})`]
-                                         : ['EPCs', `${fmt(total)} random, all E2004…`]);
-  if (sheet && qty) rows.push(['Data files', dbSplit(total, per).map(fmt).join(' + ')]);
-  if (qty && N('upc').value) {
-    const s = dbSplit(total, per); rows.push(['DB files', s.map(fmt).join(' + ')]);
-    if (s.length > 1 && s[s.length - 1] < per * 0.1) spill = `The last DB file only holds ${fmt(s[s.length - 1])} rows because overage pushed past ${fmt(per)}. Leave Qty per DB file blank for a single file.`;
-  }
-  const cust = (sheetDef(sheetForCustomer()) || {}).customer || N('customer').value.trim();
-  if (cust) {
-    const po = N('po').value.trim(), tk = N('ticket').value.trim();
-    const d = new Date(); const ds = `${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}.${String(d.getFullYear()).slice(2)}`;
-    rows.push(['Folder', `<span class="data" style="font-size:12px">${esc([cust, N('size').value.trim(), `${ds} - ${tk || 'JOB-####'}`].filter(Boolean).join(' \\ '))}</span>`]);
-  }
-  $('#n-summary').innerHTML = rows.length ? rows.map(([a, b]) => `<div class="row"><span>${a}</span><span>${b}</span></div>`).join('') + (spill ? `<div class="spill">${spill}</div>` : '')
-    : '<span style="color:var(--muted)">Fill in quantity and UPC to see serials, rolls and files.</span>';
+function updateSummary() {   // the only total still shown is the warning about a nearly empty last DB file
+  const qty = +N('qty').value || 0, per = +N('qtydb').value || 0, sd = N_TYPE === 'special' ? sheetDef(N('sheet').value) : null;
+  const files = qty && ((N_TYPE === 'standard' && N('upc').value.trim()) || sd) ? dbSplit(prodQty(qty, +N('ov').value || 0), per) : null;
+  const sp = $('#n-spill'), last = files && files.length > 1 ? files[files.length - 1] : 0;
+  sp.textContent = last && last < per * 0.1 ? `The last DB file only holds ${fmt(last)} rows because overage pushed past ${fmt(per)}. Leave Qty per DB file blank for a single file.` : '';
+  sp.hidden = !sp.textContent;
 }
-['qty', 'ov', 'lpr', 'qtydb', 'customer', 'size', 'po', 'ticket'].forEach(k => N(k).addEventListener('input', () => { updateSummary(); if (!$('#n-start-row').hidden) { startHint(); checkRange(); } }));
+['qty', 'ov', 'qtydb'].forEach(k => N(k).addEventListener('input', () => { updateSummary(); if (!$('#n-start-row').hidden) { startHint(); checkRange(); } }));
 N('upc').addEventListener('input', debounce(checkNewUpc, 250));
 async function checkNewUpc() {
   const u = N('upc').value.trim(), msg = $('#n-upc-msg'); N_UPC_INFO = null; N('upc').classList.remove('bad');
@@ -2598,7 +2675,7 @@ async function searchTemplates(q, listEl, selectedId, name) {
   if (!q.trim()) { listEl.innerHTML = '<div class="none">Type to search templates.</div>'; return; }
   const d = await api('/api/templates?q=' + encodeURIComponent(q));
   listEl.innerHTML = d.templates.length ? d.templates.map(t => `<label><input type="radio" name="${name}" value="${t.id}" ${t.id === selectedId ? 'checked' : ''}>
-    <span>${esc(t.name)}<small>${esc(t.file_path)}</small></span></label>`).join('')
+    <span><span class="tn">${esc(t.name)}</span><small title="${esc(t.file_path)}">${esc(tplWhere(t.file_path))}</small></span></label>`).join('')
     : `<div class="none">No templates match "${esc(q)}".</div>`;
 }
 /* Template matching: the UPC decides, customer / size / part # break ties.
@@ -2629,7 +2706,7 @@ function renderTemplateMatch() {
   else set('muted', c.length ? 'Pick one, or enter the UPC' : '');
   const strong = r => r.startsWith('UPC') || r.startsWith('Used before for this UPC');
   list.innerHTML = c.map(t => `<label class="${t.id === N_TEMPLATE ? 'sel' : ''}"><input type="radio" name="ntpl" value="${t.id}" ${t.id === N_TEMPLATE ? 'checked' : ''}>
-      <span>${esc(t.file_name)}<span class="why">${t.reasons.map(r => `<i class="${strong(r) ? 'k' : ''}">${esc(r)}</i>`).join('')}</span><small>${esc(t.file_path)}</small></span></label>`).join('')
+      <span><span class="tn">${esc(t.file_name)}</span><span class="why">${t.reasons.map(r => `<i class="${strong(r) ? 'k' : ''}">${esc(r)}</i>`).join('')}</span><small title="${esc(t.file_path)}">${esc(tplWhere(t.file_path))}</small></span></label>`).join('')
     + `<label class="${!N_TEMPLATE ? 'sel' : ''}"><input type="radio" name="ntpl" value="" ${!N_TEMPLATE ? 'checked' : ''}><span>No template</span></label>`;
 }
 ['upc', 'customer', 'size', 'part'].forEach(k => N(k).addEventListener('input', runMatch));
@@ -2663,6 +2740,8 @@ async function checkTicket() {
   } catch (_) {}
 }
 N('ticket').addEventListener('input', debounce(checkTicket, 300));
+Object.keys(NJ_LABELS).forEach(f => N(f).addEventListener('input', () => njClear(f)));
+$('#n-msg').addEventListener('click', e => { const a = e.target.closest('a[data-f]'); if (a) { e.preventDefault(); N(a.dataset.f).focus(); } });
 let N_OFFLINE = null;
 const body_mode = () => (N_TYPE === 'standard' && N('upc').value.trim()) ? N_SMODE : '';
 async function submitNewJob(allowDup = false, offline = null) {
@@ -2676,18 +2755,14 @@ async function submitNewJob(allowDup = false, offline = null) {
     start_serial: startValue() || '', serial_mode: body_mode(),
     data_sheet: N_TYPE === 'special' ? N('sheet').value : '',
   };
-  const msg = $('#n-msg'); msg.textContent = '';
+  const msg = $('#n-msg'); njMark([]);
   if (N_TICKET_DUP) return msg.textContent = `Ticket ${body.job_ticket.trim()} already has ${N_TICKET_DUP[0].job_number}. A ticket can only have one job.`, N('ticket').focus();
-  if (!body.customer.trim()) return msg.textContent = 'Customer is required', N('customer').focus();
-  if (!body.title.trim()) return msg.textContent = 'Item / description is required', N('title').focus();
+  const missing = njProblems({type: N_TYPE, customer: body.customer, title: body.title, by: body.created_by, upc: body.upc, qty: body.quantity, sheet: body.data_sheet});
+  if (missing.length) return njMark(missing), N(missing[0].field).focus();
   if (body.upc && upcProblem(body.upc)) return msg.textContent = 'Fix the UPC first', N('upc').focus();
-  if (!body.created_by) return msg.textContent = 'Enter your name', N('by').focus();
-  if (N_TYPE === 'standard' && !body.upc) return msg.textContent = 'A standard job needs a UPC. Choose Special for jobs without one.', N('upc').focus();
-  if (body.upc && !body.quantity) return msg.textContent = 'Quantity is required when there is a UPC', N('qty').focus();
   if (body.upc && !N_SMODE) { $('#n-smode-hint').style.color = 'var(--red)'; return msg.textContent = 'Choose Automatic or specify the start serial.', $('#n-smode button').focus(); }
   if (startProblem()) return msg.textContent = 'Start serial: ' + startProblem(), N('start').focus();
   if (body.data_sheet && sheetProblem()) return msg.textContent = sheetProblem(), N('customer').focus();
-  if (body.data_sheet && !body.quantity) return msg.textContent = 'Quantity is required for a data sheet', N('qty').focus();
   const btn = $('#n-create'); btn.disabled = true; btn.textContent = 'Creating…';
   try {
     localStorage.setItem('jm_operator', body.created_by);
@@ -3196,10 +3271,10 @@ async function uploadFiles(jobId, input) {
 
 /* ───────────────────────── who did it? (asked when it matters) ───────────────────────── */
 let NM_RESOLVE = null;
-function askName(title, sub = '') {
+function askName(title, sub = '', initial = operator()) {
   return new Promise(resolve => {
     $('#nm-title').textContent = title; $('#nm-sub').textContent = sub; $('#nm-msg').textContent = '';
-    $('#nm-input').value = operator(); NM_RESOLVE = resolve; openOv('ov-name');
+    $('#nm-input').value = initial; NM_RESOLVE = resolve; openOv('ov-name');
     setTimeout(() => { $('#nm-input').focus(); $('#nm-input').select(); }, 30);
   });
 }
