@@ -51,6 +51,17 @@ const frontTexts = p => p.$$eval('#job-pane .d-actions > .btn', bs => bs.filter(
     await p.waitForTimeout(400);
     ok('pick closes menu', await p.evaluate(() => !(document.querySelector('#jm-more') || {}).open));
     await p.click('#jm-more summary');
+    await p.evaluate(() => openOv('ov-add'));
+    await p.keyboard.press('Escape');
+    await p.waitForTimeout(150);
+    ok('esc closes a dialog before the menu', await p.evaluate(() => !document.querySelector('#ov-add').classList.contains('on')));
+    await p.evaluate(() => { closeOv('ov-add'); document.querySelector('#jm-more').open = false; });
+    await p.click('#jm-more summary');
+    const realSet = await p.evaluate(() => { window._setStatus = setStatus; window.setStatus = () => {}; return true; });
+    await p.selectOption('#jm-status', 'Complete');
+    await p.waitForTimeout(150);
+    ok('choosing a status closes the menu', await p.evaluate(() => !document.querySelector('#jm-more').open));
+    await p.evaluate(() => { window.setStatus = window._setStatus; document.querySelector('#jm-more').open = true; });
     const rm = p.locator('#jm-more .menu .btn', {hasText: 'Remove from priority'});
     if (await rm.count()) { await rm.click(); await p.waitForTimeout(400); }
   }

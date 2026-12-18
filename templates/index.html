@@ -2126,7 +2126,7 @@ function renderDrawer(keepRoll) {
     archive: `<button class="btn sm" onclick="archiveJob(false)">Archive</button>`,
     unarchive: `<button class="btn sm" onclick="archiveJob(true)">Move back to jobs</button>`,
     set_status: `<label for="jm-status">Set status</label>
-        <select class="i" id="jm-status" onchange="setStatus(this.value)">${META.statuses.map(x => `<option ${x === j.status ? 'selected' : ''}>${x}</option>`).join('')}</select>`,
+        <select class="i" id="jm-status" onchange="$('#jm-more').open = false; setStatus(this.value)">${META.statuses.map(x => `<option ${x === j.status ? 'selected' : ''}>${x}</option>`).join('')}</select>`,
     delete: `<div class="sep"></div><button class="btn sm danger" onclick="deleteJob()">Delete job record…</button>`,
   };
   const tile = (k, v, extra = '') => `<div class="tile"><dt>${k}</dt><dd>${v}${extra}</dd></div>`;
@@ -2314,11 +2314,11 @@ const isRunning = r => r.status === 'running';
 function closeOv(id) { $('#' + id).classList.remove('on'); }
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
+  const open = [...document.querySelectorAll('.ov.on')].pop();
+  if (open) { open.classList.remove('on'); return; }
   const more = $('#jm-more');
   if (more && more.open) { more.open = false; more.querySelector('summary').focus(); return; }
-  const open = [...document.querySelectorAll('.ov.on')].pop();
-  if (open) open.classList.remove('on');
-  else if (jobOpen()) closeDrawer();
+  if (jobOpen()) closeDrawer();
 });
 
 /* ───────────────────────── new job ───────────────────────── */
