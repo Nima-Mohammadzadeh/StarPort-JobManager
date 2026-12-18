@@ -4365,7 +4365,7 @@
     "folder_path": "<ROOT>/customers/CDO/<DATE> - C201",
     "id": 2,
     "inlay_type": null,
-    "job_number": "JOB-0001",
+    "job_number": "JOB-0002",
     "job_ticket": "C201",
     "job_type": "special",
     "label_size": null,
@@ -4385,11 +4385,11 @@
     "upc": null,
     "updated_at": "<TS>"
    },
-   "job_number": "JOB-0001",
+   "job_number": "JOB-0002",
    "rolls": 3,
    "serial_alloc": {
     "end": 3768677804,
-    "job_number": "JOB-0001",
+    "job_number": "JOB-0002",
     "qty": 120,
     "sheet": "cdo_seq",
     "start": 3768677685
@@ -4403,7 +4403,7 @@
      "actor": "Dana",
      "job_id": 2,
      "kind": "created",
-     "message": "Created JOB-0001 for CDO, ticket C201 (special, CDO data sheet) — 120 labels in 3 rolls"
+     "message": "Created JOB-0002 for CDO, ticket C201 (special, CDO data sheet) — 120 labels in 3 rolls"
     }
    ],
    "additions": [],
@@ -4411,16 +4411,16 @@
     "./",
     "CDO/",
     "CDO/<DATE> - C201/",
-    "CDO/<DATE> - C201/CDO-C201-JOB-0001-QualityControl.html",
+    "CDO/<DATE> - C201/CDO-C201-JOB-0002-QualityControl.html",
     "CDO/<DATE> - C201/Data/",
     "CDO/<DATE> - C201/Data/C201_DB1_Serials.xlsx",
     "CDO/<DATE> - C201/Data/C201_DB2_Serials.xlsx",
-    "CDO/<DATE> - C201/Encoding Checklist - JOB-0001.html",
+    "CDO/<DATE> - C201/Encoding Checklist - JOB-0002.html",
     "CDO/<DATE> - C201/Print/",
     "CDO/<DATE> - C201/Proof/"
    ],
    "job_number_last": [
-    "1"
+    "2"
    ],
    "jobs": [
     {
@@ -4434,7 +4434,7 @@
      "folder_path": "<ROOT>/customers/CDO/<DATE> - C201",
      "id": 2,
      "inlay_type": null,
-     "job_number": "JOB-0001",
+     "job_number": "JOB-0002",
      "job_ticket": "C201",
      "job_type": "special",
      "label_size": null,
@@ -4459,7 +4459,7 @@
     "data_sheets/cdo_seq.txt": [
      "<TS> | JOB-0001 | 3768677565 | 3768677684 | 120 | base",
      "<TS> | JOB-0001 | 3768677565 | 3768677684 | 0 | VOID: sheet not written for JOB-0001",
-     "<TS> | JOB-0001 | 3768677685 | 3768677804 | 120 | base"
+     "<TS> | JOB-0002 | 3768677685 | 3768677804 | 120 | base"
     ]
    },
    "rolls": [
@@ -4511,7 +4511,7 @@
     {
      "created_by": "Dana",
      "end": 3768677804,
-     "job_number": "JOB-0001",
+     "job_number": "JOB-0002",
      "note": "base",
      "qty": 120,
      "sheet": "cdo_seq",
@@ -4879,7 +4879,7 @@
     "CDO/"
    ],
    "job_number_last": [
-    "0"
+    "1"
    ],
    "jobs": [],
    "registry_files": {},
@@ -4901,7 +4901,7 @@
     "CDO/"
    ],
    "job_number_last": [
-    "0"
+    "1"
    ],
    "jobs": [],
    "registry_files": {
@@ -5161,7 +5161,7 @@
     "Acme/2 x 1/"
    ],
    "job_number_last": [
-    "0"
+    "1"
    ],
    "jobs": [],
    "registry_files": {},
@@ -5184,7 +5184,7 @@
     "Acme/2 x 1/"
    ],
    "job_number_last": [
-    "0"
+    "1"
    ],
    "jobs": [],
    "registry_files": {},

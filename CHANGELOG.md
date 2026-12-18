@@ -17,6 +17,20 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Job pane: status button plus Roll tracking, Open folder and Edit out front; everything else moved into the ⋯ menu. Esc closes the menu without closing the job, and the menu stays inside the pane.
 - Job pane: stronger contrast between areas. The header and buttons sit on a white band, and Notes, Job info and Files are separate cards on a darker background.
 
+## [3.4.1] - 2026-12-18
+
+Data sheet serial safety fixes (#42).
+
+### Fixed
+- Backups now include each customer data sheet series (CDO, Venture Research, Excelta): their logs, journal and
+  highest number, and the backup check fails if any is missing. A restore keeps every data sheet range made after
+  the backup, puts lost data sheet logs back, and stops if a series would go backwards. Before, a restore could
+  reissue data sheet numbers already on tags. The series is also read from the jobs' rolls as a fourth record.
+- A job that fails after taking serials or data sheet numbers no longer hands its job number to the next job.
+  Before, a failed CDO, Venture or Excelta sheet left its voided range under a job number that the next job then
+  reused, so two jobs shared one number in the serial records. A job refused before any number is taken still
+  frees its number.
+
 ## [3.4.0] - 2026-12-18
 
 Everything merged to `main` since 3.3.
