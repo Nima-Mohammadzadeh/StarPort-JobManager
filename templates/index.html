@@ -2823,7 +2823,7 @@ async function submitNewJob(allowDup = false, offline = null) {
 
 /* ───────────────────────── batch ───────────────────────── */
 const BCOLS = [['job_ticket', 'Ticket', 90], ['customer', 'Customer', 150], ['title', 'Item', 170], ['label_size', 'Label size', 100], ['inlay_type', 'Inlay', 130],
-  ['part_number', 'Item code', 100], ['po_number', 'PO #', 100], ['upc', 'UPC', 120], ['quantity', 'Qty', 80], ['lpr', 'LPR', 70], ['qty_db', 'Qty/DB', 80], ['overage_pct', 'Over %', 60]];
+  ['part_number', 'Item code', 100], ['po_number', 'PO #', 100], ['upc', 'UPC', 120], ['quantity', 'Qty', 80], ['lpr', 'LPR', 70], ['qty_db', 'Qty/DB', 80], ['overage_pct', 'Over %', 60], ['ribbon', 'Ribbon', 90]];   // new columns go last so existing spreadsheets still paste in order
 function openBatch() {
   $('#b-head').innerHTML = BCOLS.map(c => `<th style="min-width:${c[2]}px">${c[1]}</th>`).join('') + '<th>Result</th>';
   if (!$('#b-body').children.length) addBatchRows(8);
@@ -2832,7 +2832,7 @@ function openBatch() {
 function addBatchRows(n) {
   for (let i = 0; i < n; i++) {
     const tr = document.createElement('tr');
-    tr.innerHTML = BCOLS.map(([k]) => `<td><input data-k="${k}" ${['customer'].includes(k) ? 'list="dl-customers"' : k === 'label_size' ? 'list="dl-sizes"' : k === 'inlay_type' ? 'list="dl-inlays"' : k === 'part_number' ? 'list="dl-parts"' : ''} ${k === 'upc' ? 'class="data" maxlength="12"' : ''}></td>`).join('') + '<td class="res"></td>';
+    tr.innerHTML = BCOLS.map(([k]) => `<td><input data-k="${k}" ${['customer'].includes(k) ? 'list="dl-customers"' : k === 'label_size' ? 'list="dl-sizes"' : k === 'inlay_type' ? 'list="dl-inlays"' : k === 'part_number' ? 'list="dl-parts"' : k === 'ribbon' ? 'list="dl-ribbons" maxlength="40"' : ''} ${k === 'upc' ? 'class="data" maxlength="12"' : ''}></td>`).join('') + '<td class="res"></td>';
     $('#b-body').appendChild(tr);
   }
 }

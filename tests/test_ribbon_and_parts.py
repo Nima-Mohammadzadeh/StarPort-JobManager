@@ -49,3 +49,20 @@ def test_stock_list_is_served_and_leads_the_part_list(jm):
     assert by_part["106-STK006E"] == {"part": "106-STK006E", "size": "1.764 x 0.7188", "inlay": "EOS-241-M730"}
     assert by_part["106-STK046E"]["size"] == "3.82 x 1.065"            # trimmed, and "X" written the usual way
     assert set(by_part) <= set(m["parts"])
+
+
+def _checklist(jm, jid):
+    import glob, os
+    path = glob.glob(os.path.join(_job(jm, jid)["folder_path"], "Encoding Checklist*.html"))[0]
+    with open(path, encoding="utf-8") as fh:
+        return fh.read()
+
+
+def test_checklist_prints_the_ribbon(jm):
+    html = _checklist(jm, _make(jm, ribbon="AXR7+"))
+    assert '<span class="wl">Ribbon</span><div class="wl-val">AXR7+</div>' in html
+
+
+def test_checklist_leaves_a_line_to_write_on_without_a_ribbon(jm):
+    html = _checklist(jm, _make(jm))
+    assert '<span class="wl">Ribbon</span><div class="wl-rule"></div>' in html
