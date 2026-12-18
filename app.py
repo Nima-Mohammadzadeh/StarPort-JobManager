@@ -36,7 +36,7 @@ from serial_registry import (allocate_serials, peek_next_start, get_upc_history,
                              SERIAL_START_DEFAULT)
 from generators import (validate_upc, production_qty, roll_plan, roll_plan_plain, db_file_split,
                         generate_db_files, generate_go2_files, generate_cdo_files, generate_seq_files, DATA_SHEETS, GO2_SHEET, CDO_SHEET, SEQ_SHEET_KEYS, SEQ_FORMATS,
-                        sheet_customer, qc_file_name, roll_plan_seq, read_go2_epcs, go2_file_names, sheet_size_error, generate_qc_sheet, qc_html, _safe_name, safe_folder_name)
+                        sheet_customer, qc_file_name, roll_plan_seq, read_go2_epcs, GO2_PREFIX, VENTURE_SHEET, VENTURE_PREFIX, CDO_EPC_LEN, go2_file_names, sheet_size_error, generate_qc_sheet, qc_html, _safe_name, safe_folder_name)
 import db as DB
 from job_build import Build, Stop, refuse
 import migrations as MIG
@@ -52,7 +52,7 @@ from generators import decode_epc
 from checklist_generator import generate_checklist_html
 from lists import CUSTOMERS, LABEL_SIZES
 
-APP_VERSION = "3.3"
+APP_VERSION = "3.5.0"
 DEFAULT_TEMPLATE_DIR = r"Z:\3 Encoding and Printing Files\Master Templates"
 STATUSES    = ["Pending", "In Progress", "On Hold", "Complete", "Cancelled"]
 JUNK_PO     = {"0", "00", "000", "na", "n/a", "none", "-", "--", "tbd", "x"}
@@ -437,7 +437,9 @@ def _reserve_job_number(build, s):
             conn.rollback()
             raise refuse(f"Could not reserve a job number: {e}", 500)
     s.job_number, s.job_id = job_number, job_id
-    build.took("job number", undo=lambda why: _discard_job(job_id))
+    # Undo drops the row. The number itself is given back only if no serial or sheet number was
+    # recorded under it: those records name the job number, so reusing it would make two jobs share one.
+    build.took("job number", undo=lambda why: _discard_job(job_id, give_back=not build.has(NUMBERS_RECORDED)))
 
 
 def _make_job_folder(build, s):
@@ -458,6 +460,12 @@ def _make_job_folder(build, s):
         raise build.stop(f"The job folder couldn't be created, so nothing was created: {e}", 500)
 
 
+NUMBERS_RECORDED = "numbers recorded under the job number"
+# Raised before anything is written, so the job number may still be given back. Any other error
+# (a plain ValueError too: the range-limit check runs after the registry line is written) may not be.
+_REFUSED_BEFORE_WRITING = (SS.SerialsOffline, R.SerialOverlap, SHEETS_SEQ.SheetSerialError)
+
+
 def _reserve_numbers(build, kind, upc, job_number, qty, note, who, **serial_opts):
     """Take the numbers this kind of job encodes (new job and added data both come through here).
     Returns the allocation (it has "start"), or None when the kind takes none. Errors are passed up
@@ -465,17 +473,29 @@ def _reserve_numbers(build, kind, upc, job_number, qty, note, who, **serial_opts
 
     standard   UPC serials: recorded in registry + database + journal, never given back. From here on
                the job number and folder stay too, because the serials are recorded under them.
-    CDO sheet  the customer's running series. Undo marks the numbers VOID (a gap, never a repeat)."""
+    CDO sheet  the customer's running series. Undo marks the numbers VOID (a gap, never a repeat).
+    Either way the job number is never given back once numbers may be recorded under it, including a
+    reservation that fails part way (the registry, sheet log or journal may already name it). Only the
+    refusals in _REFUSED_BEFORE_WRITING leave the number free."""
+    if kind not in ("standard", *SEQ_SHEET_KEYS):
+        return None
+    try:
+        if kind == "standard":
+            alloc = SS.reserve(upc, job_number, qty, note, who=who, **serial_opts)
+        else:
+            alloc = SHEETS_SEQ.reserve(kind, job_number, qty, who=who, note=note)
+    except _REFUSED_BEFORE_WRITING:
+        raise
+    except BaseException:
+        build.took(NUMBERS_RECORDED)
+        raise
+    build.took(NUMBERS_RECORDED)
     if kind == "standard":
-        alloc = SS.reserve(upc, job_number, qty, note, who=who, **serial_opts)
         build.took("serials")
         build.keep()
-        return alloc
-    if kind in SEQ_SHEET_KEYS:
-        alloc = SHEETS_SEQ.reserve(kind, job_number, qty, who=who, note=note)
+    else:
         build.took("sheet numbers", undo=lambda why: SHEETS_SEQ.void(alloc, why))
-        return alloc
-    return None
+    return alloc
 
 
 def _roll_plan(kind, upc, start, qty, lpr, first_roll=1):
@@ -867,14 +887,15 @@ def _finish_addition(build, a):
             "files": a.names, "warnings": build.warnings}, 201
 
 
-def _discard_job(job_id):
-    """Undo a job that failed before any serials were taken: drop the reserved row."""
+def _discard_job(job_id, give_back=True):
+    """Undo a job that failed: drop the reserved row. give_back also frees its job number for the next
+    job, which is only safe when no serial or sheet number was recorded under it."""
     try:
         with DB.connect() as c:
             row = c.execute("SELECT job_number FROM jobs WHERE id=?", (job_id,)).fetchone()
             c.execute("DELETE FROM jobs WHERE id=?", (job_id,))
             # Give the number back if nothing was issued after it (no serials were taken under it).
-            if row:
+            if row and give_back:
                 n = int(row["job_number"].split("-")[1])
                 c.execute("UPDATE app_settings SET value=? WHERE key='job_number_last' AND value=?", (str(n - 1), str(n)))
             c.commit()
@@ -973,7 +994,7 @@ def api_meta():
 def _recent_names():
     with DB.connect() as conn:
         rows = [r[0] for r in conn.execute("""SELECT actor FROM activity WHERE actor IS NOT NULL AND actor != ''
-        AND actor != 'Import' GROUP BY actor ORDER BY MAX(ts) DESC LIMIT 40""")]
+        AND actor NOT IN ('Import', 'System') GROUP BY actor ORDER BY MAX(ts) DESC LIMIT 40""")]
     return rows
 
 
@@ -1273,7 +1294,12 @@ def api_roll_printer(job_id, roll_number):
         job = _load_job(conn, job_id)
         if not job:
             return err("Job not found", 404)
+        if (blocked := _roll_edit_blocked(job)):
+            return blocked
         ensure_rolls(conn, job)
+        job = _lock_job(conn, job_id)
+        if not job:
+            return err("Job not found", 404)
         row = conn.execute("SELECT status, printer FROM job_rolls WHERE job_id=? AND roll_number=?",
                            (job_id, roll_number)).fetchone()
         if not row:
@@ -1357,6 +1383,38 @@ def _ranges(nums):
     return ", ".join(out)
 
 
+def _roll_edit_blocked(job):
+    """Roll changes make no sense on a cancelled or archived job. Returns an error response, or None."""
+    if job.get("archived_at"):
+        return err("This job is archived. Move it back to jobs before changing its rolls.", 409)
+    if job["status"] == "Cancelled":
+        return err("This job is cancelled. Reopen it before changing its rolls.", 409)
+    return None
+
+
+def _reopen_if_rolls_unfinished(conn, job, who):
+    """A Complete job with a roll that is no longer done goes back to In Progress, so it shows up on the
+    floor and rewind lists again and auto-archive leaves it alone. (Setting Complete stays the user's job.)"""
+    if job["status"] != "Complete":
+        return False
+    open_rolls = conn.execute("SELECT COUNT(*) FROM job_rolls WHERE job_id=? AND status NOT IN ('complete','verified')",
+                              (job["id"],)).fetchone()[0]
+    if not open_rolls:
+        return False
+    conn.execute("UPDATE jobs SET status='In Progress', completed_at=NULL WHERE id=?", (job["id"],))
+    log_activity(conn, "status", job["id"], f"{job_label(job)} set to In Progress (a roll was reopened)", who)
+    return True
+
+
+def _lock_job(conn, job_id):
+    """Take SQLite's write lock now (BEGIN IMMEDIATE) and re-read the job under it, so a
+    read-check-write on rolls can't interleave with another request. Commits anything
+    pending first (ensure_rolls commits). Released by the caller's conn.commit()."""
+    conn.commit()
+    conn.execute("BEGIN IMMEDIATE")
+    return _load_job(conn, job_id)
+
+
 def _set_rolls(job_id, nums, status, who, note=""):
     """Roll states: pending (not started) → running (in progress) ⇄ paused → complete.
     Any state can be reset to pending. An optional note (e.g. why it was paused) is
@@ -1367,7 +1425,12 @@ def _set_rolls(job_id, nums, status, who, note=""):
         job = _load_job(conn, job_id)
         if not job:
             return err("Job not found", 404)
+        if (blocked := _roll_edit_blocked(job)):
+            return blocked
         ensure_rolls(conn, job)
+        job = _lock_job(conn, job_id)
+        if not job:
+            return err("Job not found", 404)
         ts, changed, words = now_str(), [], []
         for n in nums:
             row = conn.execute("SELECT status FROM job_rolls WHERE job_id=? AND roll_number=?", (job_id, n)).fetchone()
@@ -1402,6 +1465,7 @@ def _set_rolls(job_id, nums, status, who, note=""):
             if status in ("running", "paused", "complete") and job["status"] == "Pending":
                 conn.execute("UPDATE jobs SET status='In Progress' WHERE id=?", (job_id,))
             conn.execute("UPDATE jobs SET updated_at=? WHERE id=?", (ts, job_id))
+            _reopen_if_rolls_unfinished(conn, job, who)
             if note and len(changed) == 1:
                 conn.execute("INSERT INTO job_notes (job_id, roll_number, author, body, important, created_at)"
                              " VALUES (?,?,?,?,0,?)", (job_id, changed[0], who, note, ts))
@@ -1433,15 +1497,24 @@ def api_rolls_done_through(job_id):
         job = _load_job(conn, job_id)
         if not job:
             return err("Job not found", 404)
+        if (blocked := _roll_edit_blocked(job)):
+            return blocked
         ensure_rolls(conn, job)
+        job = _lock_job(conn, job_id)
+        if not job:
+            return err("Job not found", 404)
         who = (data.get("operator") or "").strip()[:40] or actor()
-        cur = conn.execute("""UPDATE job_rolls SET status='complete', completed_at=?, completed_by=?
+        ts = now_str()
+        # started_at/by filled in too so duration reporting works for caught-up rolls.
+        cur = conn.execute("""UPDATE job_rolls SET status='complete', completed_at=?, completed_by=?,
+                          started_at=COALESCE(started_at, ?), started_by=COALESCE(started_by, ?)
                           WHERE job_id=? AND roll_number<=? AND status='pending'""",
-                           (now_str(), who, job_id, upto))
+                           (ts, who, ts, who, job_id, upto))
         if cur.rowcount:
             if job["status"] == "Pending":
                 conn.execute("UPDATE jobs SET status='In Progress' WHERE id=?", (job_id,))
             conn.execute("UPDATE jobs SET updated_at=? WHERE id=?", (now_str(), job_id))
+            _reopen_if_rolls_unfinished(conn, job, who)
             log_activity(conn, "roll", job_id, f"{job_label(job)}: {cur.rowcount} rolls done through roll {upto}"
                          + _roll_progress(conn, job_id), who)
         conn.commit()
@@ -1710,6 +1783,66 @@ def _roll_detail(conn, o, serial=None):
     return d
 
 
+def _seq_serial(sheet, epc):
+    """The serial number inside a sequential-sheet EPC (CDO / Venture / Excelta), or None if it doesn't parse."""
+    custom = SEQ_FORMATS.get(sheet, {}).get("serial_of")      # sheets set up in Tools (custom_sheets.py)
+    if custom:
+        return custom(epc)
+    try:
+        if sheet == CDO_SHEET:
+            return int(epc, 16)
+        if sheet == VENTURE_SHEET:
+            return int(epc[len(VENTURE_PREFIX):])
+        return int(epc[-8:])                                    # Excelta: the last 8 digits
+    except ValueError:
+        return None
+
+
+def _lookup_sequential(conn, t, job_id, res):
+    """A tag from a CDO / Venture / Excelta job. Those EPCs aren't SGTIN, so they're matched against each
+    roll's stored epc_start..epc_end (fixed-width, upper-case, so a plain string compare is a range test).
+    Returns a result dict when the tag belongs to one of those jobs, else None."""
+    owners = [dict(o) for o in conn.execute(
+        """SELECT r.*, j.job_number, j.job_ticket, j.customer, j.title, j.upc, j.archived_at, j.data_sheet
+           FROM job_rolls r JOIN jobs j ON j.id=r.job_id
+           WHERE j.data_sheet IN (%s) AND r.epc_start IS NOT NULL AND LENGTH(r.epc_start)=?
+                 AND r.epc_start<=? AND r.epc_end>=? AND j.status!='Cancelled'
+           ORDER BY (j.archived_at IS NULL) DESC, j.id DESC""" % ",".join("?" * len(SEQ_SHEET_KEYS)),
+        (*SEQ_SHEET_KEYS, len(t), t, t))]
+    if not owners:
+        return None
+
+    def detail(o):
+        return _roll_detail(conn, o, _seq_serial(o["data_sheet"], t))
+    if job_id:
+        mine = [o for o in owners if o["job_id"] == job_id]
+        if mine:
+            return res("found", "", roll=detail(mine[0]))
+        o = owners[0]
+        return res("other_job", f"This tag is from a different job: {o['customer']}, ticket "
+                                f"{o['job_ticket'] or o['job_number']}, roll {o['roll_number']}.", roll=detail(o))
+    if len(owners) == 1:
+        return res("found", "", roll=detail(owners[0]))
+    return res("ambiguous", "That serial is in more than one job. Open the job first, then scan.")
+
+
+def _lookup_go2(conn, t, job_id, res):
+    """A GO2 tag (E2004 + 19 random hex). GO2 EPCs are random, so no roll holds a range of them; the only
+    record is the Data sheet in the job folder. Finds the job (not the roll) by reading those sheets."""
+    jobs = [dict(r) for r in conn.execute(
+        """SELECT id, job_number, job_ticket, customer, title, folder_path FROM jobs
+           WHERE data_sheet=? AND status!='Cancelled' AND archived_at IS NULL AND folder_path IS NOT NULL
+           ORDER BY (id=?) DESC, id DESC LIMIT 25""", (GO2_SHEET, job_id or 0))]
+    for j in jobs:
+        try:
+            if t in read_go2_epcs(j["folder_path"]):
+                return res("job", "", job_id=j["id"], job_ticket=j["job_ticket"], job_number=j["job_number"],
+                           customer=j["customer"], title=j["title"], status=None)
+        except OSError:
+            continue                                            # folder not reachable: try the next job
+    return None
+
+
 def _lookup(conn, raw, job_id=None):
     """What is this tag? Read-only: nothing is recorded."""
     t = _clean_epc(raw)
@@ -1745,8 +1878,16 @@ def _lookup(conn, raw, job_id=None):
                                   "Set it to send the EPC as hex.")
         t = out["epc"] = runs[0]
         out["note"] = "Extra text around the tag was ignored. Clear the prefix and suffix in Serial Magic Keys settings."
+    if len(t) == CDO_EPC_LEN:                       # CDO tags are 8 hex digits, not 24
+        hit = _lookup_sequential(conn, t, job_id, res)
+        if hit:
+            return hit
     if len(t) != 24:
         return res("invalid", f"That is {len(t)} characters; an EPC is 24. Check that Serial Magic sends the full EPC.")
+    if not t.startswith("30"):                      # not SGTIN: Venture / Excelta rolls, or a GO2 sheet
+        hit = _lookup_sequential(conn, t, job_id, res) or (_lookup_go2(conn, t, job_id, res) if t.startswith(GO2_PREFIX) else None)
+        if hit:
+            return hit
     if t.startswith("E2"):
         return res("tid", "That looks like a TID (it starts with E2), not an EPC. Set the reader to report the EPC.")
     if not t.startswith("30") or format(int(t, 16), "096b")[11:14] != "101":
@@ -3133,6 +3274,55 @@ def api_thumb_put(tid):
 # ══════════════════════════════════════════════════════════════════════════════
 # Settings + backups
 # ══════════════════════════════════════════════════════════════════════════════
+# ── Roll Runner (the hidden break-room game in Settings): shared top-5 leaderboard ──
+# Kept as one JSON value in app_settings (key arcade_top5), so every PC sees the same board.
+ARCADE_KEY, ARCADE_TOP, ARCADE_NAME_MAX = "arcade_top5", 5, 16
+_arcade_lock = threading.Lock()
+
+
+def arcade_board():
+    try:
+        rows = json.loads(get_setting(ARCADE_KEY, "[]"))
+        return [r for r in rows if isinstance(r, dict) and "name" in r and "score" in r][:ARCADE_TOP]
+    except (TypeError, ValueError):
+        return []
+
+
+def arcade_qualifies(score, board):
+    return score > 0 and (len(board) < ARCADE_TOP or score > board[-1]["score"])
+
+
+@app.route("/api/arcade/scores")
+def api_arcade_scores():
+    return jsonify({"scores": arcade_board()})
+
+
+@app.route("/api/arcade/scores", methods=["POST"])
+def api_arcade_add():
+    data = request.get_json(silent=True) or {}
+    name = re.sub(r"\s+", " ", str(data.get("name") or "")).strip()[:ARCADE_NAME_MAX]
+    try:
+        score = int(data.get("score"))
+    except (TypeError, ValueError):
+        return jsonify({"success": False, "error": "No score."}), 400
+    if not name:
+        return jsonify({"success": False, "error": "Type a name."}), 400
+    if score < 1 or score > 400:          # 20 x 20 board: 397 is the most rolls that fit
+        return jsonify({"success": False, "error": "That score isn't possible."}), 400
+    with _arcade_lock:
+        board = arcade_board()
+        if not arcade_qualifies(score, board):
+            return jsonify({"success": False, "error": "Not a top 5 score.", "scores": board}), 409
+        entry = {"name": name, "score": score, "at": now_str()}
+        board.append(entry)
+        board.sort(key=lambda r: (-r["score"], r.get("at", "")))   # ties: the earlier score stays ahead
+        board = board[:ARCADE_TOP]
+        with DB.connect() as conn:
+            conn.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)", (ARCADE_KEY, json.dumps(board)))
+            conn.commit()
+    return jsonify({"success": True, "scores": board, "rank": board.index(entry) + 1})
+
+
 @app.route("/api/settings", methods=["POST"])
 def api_settings_save():
     data = request.get_json(silent=True) or {}
@@ -3225,7 +3415,8 @@ def make_backup(label=""):
             backup.write_snapshot(part, db_path=DB_PATH, registry_dir=SERIAL_REGISTRY_DIR,
                                   thumbnail_dir=THUMBNAIL_DIR, config_ini=CONFIG_INI,
                                   journal_path=SS.journal_path(), job_folder_base=Z_DRIVE_BASE,
-                                  app_version=APP_VERSION, serial_lock=SS._lock)
+                                  app_version=APP_VERSION, serial_lock=SS._lock,
+                                  sheet_lock=SHEETS_SEQ._lock, sheet_journal_path=SHEETS_SEQ._journal_file())
             check = backup.verify_backup(part)
             check["file"] = name
             if check["ok"]:
@@ -3525,7 +3716,9 @@ def auto_archive_completed():
     with DB.connect() as conn:
         jobs = [dict(r) for r in conn.execute(
             """SELECT * FROM jobs WHERE status='Complete' AND archived_at IS NULL
-           AND completed_at IS NOT NULL AND completed_at <= ?""", (cutoff,))]
+           AND completed_at IS NOT NULL AND completed_at <= ?
+           AND NOT EXISTS (SELECT 1 FROM job_rolls r WHERE r.job_id = jobs.id
+                           AND r.status NOT IN ('complete','verified'))""", (cutoff,))]
         ts, ranked = now_str(), False
         for job in jobs:
             conn.execute("UPDATE jobs SET archived_at=?, updated_at=?, priority_rank=NULL WHERE id=?", (ts, ts, job["id"]))

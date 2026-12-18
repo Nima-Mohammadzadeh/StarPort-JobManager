@@ -145,7 +145,64 @@ def clean(defn) -> dict:
     f = epc_fn(out)
     if f(out["first_serial"]) == f(out["first_serial"] + 1):
         raise SheetError(f"The EPC column ({epc}) would be the same on every label. Put the serial in it.")
+    _check_epc_rules(out)
     return out
+
+
+EPC_LEN = 24
+
+
+def _sample_serials(defn):
+    first, top = defn["first_serial"], max_serial(defn)
+    ns = {first, top, top - 1, (first + top) // 2}
+    for base in (10, 16):                        # every place where a digit rolls over
+        p = 1
+        while p <= top:
+            for n in (p - 1, p, p * 2 - 1):
+                if first <= n <= top:
+                    ns.add(n)
+            p *= base
+    for k in range(1, 200):
+        if first + k <= top:
+            ns.add(first + k)
+    return sorted(n for n in ns if first <= n <= top)
+
+
+def _check_epc_rules(defn):
+    """What the floor's scan lookup needs from every EPC (same rules as the built-in sheets):
+    24 upper-case hex characters, not starting with 30 (that is a UPC/SGTIN tag), and text order
+    equal to serial order, because each roll is matched as epc_start <= tag <= epc_end."""
+    f = epc_fn(defn)
+    ns = _sample_serials(defn)
+    epcs = [f(n) for n in ns]
+    for n, e in zip(ns, epcs):
+        if len(e) != EPC_LEN:
+            raise SheetError(f"The EPC must be {EPC_LEN} characters on every label; at serial {n:,} it is {len(e)} ({e}). "
+                             "Pad the serial to a fixed number of digits.")
+        if not re.fullmatch(r"[0-9A-F]+", e):
+            raise SheetError(f"The EPC must be hex (0-9, A-F, upper case); at serial {n:,} it is {e}.")
+    if epcs[0].startswith("30"):
+        raise SheetError("The EPC can't start with 30: that is how UPC (SGTIN) tags start, so scans would be read as a UPC tag.")
+    if epcs != sorted(epcs) or len(set(epcs)) != len(epcs):
+        raise SheetError("The EPC doesn't count up with the serial (it can repeat or go backwards). "
+                         "Put the full, padded serial in it, not just part of it.")
+
+
+def serial_fn(defn):
+    """EPC -> serial (or None). EPCs sort like serials, so a binary search over the series finds it."""
+    f, lo0, hi0 = epc_fn(defn), defn["first_serial"], max_serial(defn)
+
+    def serial_of(epc):
+        t = (epc or "").upper()
+        lo, hi = lo0, hi0
+        while lo <= hi:
+            mid = (lo + hi) // 2
+            e = f(mid)
+            if e == t:
+                return mid
+            lo, hi = (mid + 1, hi) if e < t else (lo, mid - 1)
+        return None
+    return serial_of
 
 
 # ── turning a definition into rows ───────────────────────────────────────────
@@ -231,7 +288,8 @@ def _epc_uses_part(defn) -> bool:
 
 # ── registering into the tables the app already uses ────────────────────────
 def _register(key, defn, retired=False):
-    G.SEQ_FORMATS[key] = {"header": [c["header"] for c in defn["columns"]], "row": row_fn(defn), "epc": epc_fn(defn)}
+    G.SEQ_FORMATS[key] = {"header": [c["header"] for c in defn["columns"]], "row": row_fn(defn), "epc": epc_fn(defn),
+                          "serial_of": serial_fn(defn)}
     G.DATA_SHEETS[key] = {"customer": defn["customer"],
                           "label": f"{defn['customer']}: " + (defn.get("description") or ", ".join(c["header"] for c in defn["columns"]))
                                    + ", counts up, never repeats",

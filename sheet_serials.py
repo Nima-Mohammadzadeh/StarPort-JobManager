@@ -10,6 +10,7 @@ ever be handed out twice, so it is recorded in three places like the UPC serials
   2. Sheet log           serial_registry/data_sheets/<sheet>.txt  (human-readable)
   3. Journal             <backup folder>/sheet_serial_journal.csv (append-only)
 
+and the rolls of the jobs themselves (local.db → job_rolls) are read as a fourth.
 The next number is always 1 past the HIGHEST end found in any of them (and never below the
 sheet's first number), so losing or rolling back one record cannot cause a repeat. A range is
 never taken back: if a job fails after taking numbers they are marked VOID and skipped, which
@@ -85,6 +86,21 @@ def _db_last_end(conn, sheet):
     return conn.execute('SELECT MAX("end") FROM sheet_serials WHERE sheet=?', (sheet,)).fetchone()[0]
 
 
+def _jobs_last_end(conn, sheet):
+    """Highest serial on any roll of a job with this sheet: the fourth record, so a series is still known
+    if the sheet_serials table, the log and the journal are all lost (e.g. restoring an older backup)."""
+    try:
+        return conn.execute("SELECT MAX(r.serial_end) FROM job_rolls r JOIN jobs j ON j.id = r.job_id "
+                            "WHERE j.data_sheet = ?", (sheet,)).fetchone()[0]
+    except Exception:                               # very old database without these columns
+        return None
+
+
+def _all_last_ends(conn, sheet):
+    return _max_end([_db_last_end(conn, sheet), _jobs_last_end(conn, sheet), _log_last_end(sheet),
+                     _journal_last_end(sheet)])
+
+
 def _log_last_end(sheet):
     p = _log_path(sheet)
     if not os.path.isfile(p):
@@ -124,7 +140,7 @@ def last_end(sheet, conn=None):
     own = conn is None
     conn = conn or DB.open()
     try:
-        return _max_end([_db_last_end(conn, sheet), _log_last_end(sheet), _journal_last_end(sheet)])
+        return _all_last_ends(conn, sheet)
     finally:
         if own:
             conn.close()
@@ -180,7 +196,7 @@ def reserve(sheet, job_number, qty, who=None, note="base"):
             try:
                 conn.execute("BEGIN IMMEDIATE")
                 start = cfg["first"]
-                last = _max_end([_db_last_end(conn, sheet), _log_last_end(sheet), _journal_last_end(sheet)])
+                last = _all_last_ends(conn, sheet)
                 if last is not None:
                     start = max(start, last + 1)
                 end = start + qty - 1

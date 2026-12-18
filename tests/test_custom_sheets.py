@@ -6,8 +6,8 @@ import pytest
 from openpyxl import Workbook, load_workbook
 
 ACME = {"customer": "Acme Tags", "first_serial": 500,
-        "columns": [{"header": "Prefix", "type": "text", "value": "3034ABCD"},
-                    {"header": "Serial", "type": "serial", "digits": 10, "base": "dec"},
+        "columns": [{"header": "Prefix", "type": "text", "value": "AC0FFEE0"},
+                    {"header": "Serial", "type": "serial", "digits": 16, "base": "dec"},
                     {"header": "Barcode", "type": "combine", "template": "AT-{Serial:first 5}-{Serial:last 5}"},
                     {"header": "EPC", "type": "combine", "template": "{Prefix}{Serial}"}],
         "epc_column": "EPC"}
@@ -33,8 +33,8 @@ def _client(jm):
 def test_preview_shows_rows(jm):
     r = _client(jm).post("/api/custom-sheets/preview", json=ACME).get_json()
     assert r["header"] == ["Prefix", "Serial", "Barcode", "EPC"]
-    assert r["rows"][0] == ["3034ABCD", "0000000500", "AT-00000-00500", "3034ABCD0000000500"]
-    assert r["epc_length"] == 18 and r["max_serial"] == "9999999999"
+    assert r["rows"][0] == ["AC0FFEE0", "0000000000000500", "AT-00000-00500", "AC0FFEE00000000000000500"]
+    assert r["epc_length"] == 24 and r["max_serial"] == "9999999999999999"
 
 
 @pytest.mark.parametrize("bad, words", [
@@ -43,7 +43,11 @@ def test_preview_shows_rows(jm):
     ({**ACME, "columns": ACME["columns"][:1] + [{"header": "E", "type": "combine", "template": "{Prefix}x"}]}, "serial column"),
     ({**ACME, "columns": [{"header": "Serial", "type": "serial"}, {"header": "EPC", "type": "combine", "template": "{Nope}"}]}, "no column"),
     ({**ACME, "epc_column": "Prefix"}, "same on every label"),
-    ({**ACME, "first_serial": 10 ** 11}, "doesn't fit"),
+    ({**ACME, "first_serial": 10 ** 17}, "doesn't fit"),
+    ({**ACME, "columns": [{"header": "Serial", "type": "serial", "digits": 0}, {"header": "EPC", "type": "combine", "template": "AC0FFEE0{Serial}"}]}, "24 characters"),
+    ({**ACME, "columns": [{"header": "Serial", "type": "serial", "digits": 16}, {"header": "EPC", "type": "combine", "template": "ACOFFEE0{Serial}"}]}, "hex"),
+    ({**ACME, "columns": [{"header": "Serial", "type": "serial", "digits": 16}, {"header": "EPC", "type": "combine", "template": "3034ABCD{Serial}"}]}, "start with 30"),
+    ({**ACME, "columns": [{"header": "Serial", "type": "serial", "digits": 16}, {"header": "EPC", "type": "combine", "template": "AC0FFEE0{Serial:last 8}AC0FFEE0"}]}, "count up"),
 ])
 def test_bad_definitions_are_refused(jm, bad, words):
     r = _client(jm).post("/api/custom-sheets", json=bad)
@@ -63,11 +67,11 @@ def test_saved_sheet_makes_jobs_and_never_repeats(jm):
     assert code == 201, res
     rows = _rows(_files(res)[0])
     assert rows[0] == ("Prefix", "Serial", "Barcode", "EPC") and len(rows) == 121
-    assert rows[1] == ("3034ABCD", "0000000500", "AT-00000-00500", "3034ABCD0000000500")
+    assert rows[1] == ("AC0FFEE0", "0000000000000500", "AT-00000-00500", "AC0FFEE00000000000000500")
     assert res["job"]["customer"] == "Acme Tags"
     rolls = cl.get(f"/api/jobs/{res['job']['id']}").get_json()["rolls"]
     assert [r["quantity"] for r in rolls] == [50, 50, 20]
-    assert rolls[0]["epc_start"] == "3034ABCD0000000500" and rolls[-1]["epc_end"] == "3034ABCD0000000619"
+    assert rolls[0]["epc_start"] == "AC0FFEE00000000000000500" and rolls[-1]["epc_end"] == "AC0FFEE00000000000000619"
 
     add = cl.post(f"/api/jobs/{res['job']['id']}/additions", json={"quantity": 10}).get_json()
     assert add["addition"]["serial_start"] == 620
