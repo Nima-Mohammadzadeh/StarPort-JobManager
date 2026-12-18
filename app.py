@@ -660,7 +660,8 @@ def proof_check(job_number=None, ticket=None, upc=None, customer=None, size=None
                 registry_hit = PROOFS.find(upc, customer)["proof"]
                 registry_hit = registry_hit["id"] if registry_hit else False
         except Exception as e:                                   # noqa: BLE001
-            out["message"] = f"The proof registry could not be read: {e}"
+            print(f"  [PROOF] proof registry could not be read: {e}")
+            out["message"] = "The proof registry could not be read. See the Job Manager window on the host."
     if registry_hit:
         out.update(state="approved", proof_id=registry_hit)
     elif registry_hit is False:
