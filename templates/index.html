@@ -216,6 +216,7 @@ table.jobs{width:100%;border-collapse:collapse}
 .why{display:inline-flex;gap:4px;flex-wrap:wrap;margin-left:6px}
 .why i{font-style:normal;font-size:11px;padding:0 6px;border-radius:3px;background:var(--sunk);border:1px solid var(--line);color:var(--muted)}
 .why i.k{background:var(--green-soft);border-color:#B9DCC5;color:var(--green)}
+.why i.old{background:var(--amber-soft);border-color:transparent;color:var(--amber-ink)}
 
 /* Batch grid */
 .bgrid{width:100%;border-collapse:collapse;font-size:13px}
@@ -238,13 +239,17 @@ table.jobs{width:100%;border-collapse:collapse}
 .tl-cwrap{display:flex;flex-direction:column;min-height:0;flex:1}
 #tl-cq{margin:0 0 6px;padding:6px 9px;font-size:13px}
 #tl-clist{overflow:auto;min-height:0;flex:1}
-.tl-c{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px;width:100%;text-align:left;border:0;background:none;border-radius:var(--r);padding:7px 9px;cursor:pointer;color:var(--ink);font-size:13.5px}
+.tl-c{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:0 10px;align-items:center;width:100%;text-align:left;border:0;background:none;border-radius:var(--r);padding:7px 9px;cursor:pointer;color:var(--ink);font-size:13.5px}
 .tl-c:hover{background:var(--sunk)}
 .tl-c.on{background:var(--accent-soft);color:var(--accent-dark)}
 .tl-c .n{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tl-c .c{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;align-self:center}
-.tl-c .s{grid-column:1/-1;font-size:11.5px;color:var(--muted)}
-.tl-c .s .old{color:var(--amber)}
+.tl-c .s{grid-column:2/-1;font-size:11.5px;color:var(--muted)}
+.tl-c .av{grid-row:span 2;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:700;color:#fff;background:hsl(var(--h) 38% 46%);letter-spacing:.02em}
+.tl-c.all .av{background:#5B6B70}
+.tl-c.all{grid-template-rows:auto}
+.tl-c.all .av{grid-row:auto}
+.tl-c .s .old{white-space:nowrap;color:var(--amber-ink);background:var(--amber-soft);border-radius:4px;padding:0 5px;font-weight:600}
 .tl-c.all{border-bottom:1px solid var(--line);border-radius:var(--r) var(--r) 0 0;margin-bottom:4px}
 .tl-cnone{color:var(--muted);font-size:13px;padding:10px}
 .tl-fsel{display:none;font-size:13px;color:var(--muted);margin-bottom:6px}
@@ -274,14 +279,17 @@ table.tl-table{width:100%;border-collapse:collapse}
 .tl-nm{font-weight:600;overflow-wrap:anywhere}
 .tl-nm small{display:block;font-weight:400;color:var(--muted);font-size:12px}
 .tl-flag{display:inline-block;margin-left:6px;font-size:11.5px;font-weight:600;color:var(--red);background:var(--red-soft);border-radius:4px;padding:0 6px}
-.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;padding:12px}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;padding:14px}
 .tcard{background:var(--surface);border:1px solid var(--line);border-radius:8px;overflow:hidden;display:flex;flex-direction:column;text-align:left;padding:0;cursor:pointer}
 .tcard:hover{border-color:var(--accent)}
 .tcard.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
-.tcard .img{aspect-ratio:2/1;background:var(--sunk);display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px;width:100%}
-.tcard .img img{width:100%;height:100%;object-fit:contain;background:#fff}
-.tcard .b{padding:8px 10px;font-size:13px;font-weight:600;overflow-wrap:anywhere}
-.tcard .b small{display:block;color:var(--muted);font-weight:400;font-size:12px;margin-top:2px}
+.tcard .img{aspect-ratio:2/1;background:var(--sunk);display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px;width:100%;padding:8px;border-bottom:1px solid var(--line)}
+.tcard.older .img{opacity:.75}
+.tcard .img img{width:100%;height:100%;object-fit:contain;background:#fff;border-radius:4px}
+.tcard .b{padding:9px 11px 10px;font-size:13.5px;font-weight:620;overflow-wrap:anywhere;display:flex;flex-direction:column;gap:3px}
+.tcard .b .tl-badge{margin:0;align-self:flex-start}
+.tcard .b small{display:block;color:var(--muted);font-weight:400;font-size:12px}
+.tcard .b small.recent{color:var(--green);font-weight:600}
 .tl-detail{padding:14px;max-height:calc(100vh - 96px);overflow:auto}
 .td-big{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;background:var(--sunk);border-radius:8px;padding:9px 12px;margin:10px 0 4px}
 .td-big span{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;font-weight:650}
@@ -652,6 +660,23 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 .nj #n-tq{margin-top:6px!important}
 .nj .foot-name{margin-right:0}.nj .foot-name select{width:180px;padding:4px 8px}
 .nj #n-ticket-msg:empty{display:none}
+/* label preview in New job */
+.nj-pv{display:grid;grid-template-columns:168px minmax(0,1fr);gap:12px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--sunk)}
+.nj-pv-img{width:168px;aspect-ratio:2/1;border:1px solid var(--line);border-radius:8px;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:0;cursor:zoom-in;color:var(--muted);font-size:12px;text-align:center}
+.nj-pv-img img{width:100%;height:100%;object-fit:contain}
+.nj-pv-img.empty{cursor:default;background:var(--surface);border-style:dashed;padding:8px;line-height:1.35}
+.nj-pv-info{display:flex;flex-direction:column;gap:2px;min-width:0;font-size:12px}
+.nj-pv-info b{font-size:13px;font-weight:620;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nj-pv-info .sub{color:var(--muted)}
+.nj-pv-ok{color:var(--green);font-weight:600}
+.nj-pv-warn{background:var(--amber-soft);color:var(--amber-ink);border-radius:6px;padding:3px 8px;margin-top:2px}
+.nj-pv-warn a{color:inherit;font-weight:650;text-decoration:underline;cursor:pointer}
+.nj-pv-bad{background:var(--red-soft);color:var(--red-ink);border-radius:6px;padding:3px 8px;margin-top:2px}
+.pic-modal{width:min(1100px,96vw)}
+.pic-body{padding:16px;background:var(--sunk);display:flex;justify-content:center;max-height:calc(100vh - 200px);overflow:auto}
+.pic-body img{width:min(900px,100%);height:auto;max-height:calc(100vh - 240px);object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:8px}
+.pic-sub{font-size:13px;color:var(--muted);margin-right:auto}
+.td-img img{cursor:zoom-in}
 .nj input.i.bad,.nj select.i.bad{background:var(--red-soft)}.nj select.i.bad{border-color:var(--red);box-shadow:0 0 0 3px var(--red-soft)}
 .nj .nj-err{min-height:0;font-weight:500}
 .nj #n-msg a{color:var(--red);text-decoration:underline;cursor:pointer}
@@ -1732,6 +1757,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
         <label class="f">Label size<input class="i" id="n-size" list="dl-sizes" autocomplete="off"></label>
         <label class="f">Inlay type<input class="i" id="n-inlay" list="dl-inlays" autocomplete="off"></label>
       </div>
+      <div class="nj-pv" id="n-pv" aria-live="polite"></div>
       <label class="f">Notes<textarea class="i" id="n-notes" rows="2"></textarea></label>
     </div>
     <div class="stack">
@@ -1845,6 +1871,13 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
   <div class="m-body stack"><p id="nm-sub" style="margin:0;color:var(--muted);font-size:13.5px"></p>
     <label class="f">Name<input class="i" id="nm-input" list="dl-names" maxlength="40" autocomplete="off"></label></div>
   <div class="m-foot"><span class="msg" id="nm-msg"></span><button class="btn" id="nm-cancel">Cancel</button><button class="btn primary" id="nm-ok">OK</button></div>
+</div></div>
+
+<!-- A label picture, full size -->
+<div class="ov" id="ov-pic" onclick="if (event.target === this) closeOv('ov-pic')"><div class="modal pic-modal" role="dialog" aria-modal="true" aria-labelledby="pic-title">
+  <div class="m-head"><h2 id="pic-title"></h2><button class="btn quiet x" onclick="closeOv('ov-pic')" aria-label="Close">✕</button></div>
+  <div class="pic-body"><img id="pic-img" alt=""></div>
+  <div class="m-foot"><span class="pic-sub" id="pic-sub"></span><button class="btn" onclick="closeOv('ov-pic')">Close</button></div>
 </div></div>
 
 <!-- Template library: import preview pictures from a zip -->
@@ -2664,7 +2697,7 @@ function openNewJob() {
   N_TEMPLATE = null; N_UPC_INFO = null; N_TMANUAL = false; N_MATCH = null; N_LAST_UPC = ''; N_START_UPC = ''; setSerialMode(''); $('#n-msg').textContent = ''; $('#n-upc-msg').textContent = ''; N('upc').classList.remove('bad');
   njMark([]); N('files').value = ''; njFillNames(); N_TICKET_DUP = null; $('#n-ticket-msg').textContent = ''; setJobType('standard');
   renderTemplateMatch();
-  updateSummary(); openOv('ov-new'); setTimeout(() => N('ticket').focus(), 30);
+  updateSummary(); njPreview(); openOv('ov-new'); setTimeout(() => N('ticket').focus(), 30);
   api('/api/meta').then(m => { META.cdo_next = m.cdo_next; META.seq_next = m.seq_next; sheetChanged(); }).catch(() => {});   // the CDO series moves as jobs are made
 }
 function updateSummary() {   // the only total still shown is the warning about a nearly empty last DB file
@@ -2736,6 +2769,7 @@ function renderTemplateMatch() {
   if (N('tq').value.trim()) return;                  // the user is searching; leave their results alone
   const st = $('#n-tstat'), list = $('#n-tlist'), m = N_MATCH;
   const set = (cls, txt) => { st.className = 'tstat ' + cls; st.textContent = txt; };
+  njPreview();
   if (!m) { set('muted', ''); list.innerHTML = '<div class="none">Enter the UPC (or customer) and the best template is picked for you.</div>'; return; }
   const c = m.candidates, upcOk = N('upc').value.trim() && !upcProblem(N('upc').value.trim());
   if (N_TMANUAL) set(N_TEMPLATE ? 'ok' : 'muted', N_TEMPLATE ? 'Picked by you' : 'No template');
@@ -2747,8 +2781,38 @@ function renderTemplateMatch() {
   else set('muted', c.length ? 'Pick one, or enter the UPC' : '');
   const strong = r => r.startsWith('UPC') || r.startsWith('Used before for this UPC');
   list.innerHTML = c.map(t => `<label class="${t.id === N_TEMPLATE ? 'sel' : ''}"><input type="radio" name="ntpl" value="${t.id}" ${t.id === N_TEMPLATE ? 'checked' : ''}>
-      <span><span class="tn">${esc(t.file_name)}</span><span class="why">${t.reasons.map(r => `<i class="${strong(r) ? 'k' : ''}">${esc(r)}</i>`).join('')}</span><small title="${esc(t.file_path)}">${esc(tplWhere(t.file_path))}</small></span></label>`).join('')
+      <span><span class="tn">${esc(t.file_name)}</span><span class="why">${t.reasons.map(r => `<i class="${strong(r) || r.startsWith('Newest') ? 'k' : r === 'Older version' ? 'old' : ''}">${esc(r)}</i>`).join('')}</span><small title="${esc(t.file_path)}">${esc(tplWhere(t.file_path))}</small></span></label>`).join('')
     + `<label class="${!N_TEMPLATE ? 'sel' : ''}"><input type="radio" name="ntpl" value="" ${!N_TEMPLATE ? 'checked' : ''}><span>No template</span></label>`;
+}
+/* Label preview: the picked template's picture, its date and whether a newer file exists */
+const NJ_TPL = {};
+async function njPreview() {
+  const box = $('#n-pv'), id = N_TEMPLATE;
+  if (!id) {
+    box.innerHTML = `<div class="nj-pv-img empty">No template picked</div><div class="nj-pv-info"><p class="nj-sec">Label preview</p>
+      <span class="sub">Enter the UPC or customer. The matching template's label shows here so you can check it before creating the job.</span></div>`;
+    return;
+  }
+  let t = NJ_TPL[id];
+  if (!t) { try { t = NJ_TPL[id] = await api(`/api/templates/${id}`); } catch (_) { return; } }
+  if (N_TEMPLATE !== id) return;                                  // picked another one meanwhile
+  const src = t.has_thumb || t.preview === 'unknown' ? `/api/templates/${id}/thumbnail?v=${TL.v}` : '';
+  box.innerHTML = `<button type="button" class="nj-pv-img${src ? '' : ' empty'}" ${src ? `onclick="tlShowPic(${id})" title="Show larger"` : 'tabindex="-1"'}>
+      ${src ? `<img src="${src}" alt="Label preview of ${esc(t.name)}" onerror="this.parentNode.classList.add('empty');this.replaceWith(document.createTextNode('No picture for this template yet'))">` : 'No picture for this template yet'}</button>
+    <div class="nj-pv-info"><p class="nj-sec">Label preview</p>
+      <b title="${esc(t.name)}">${esc(t.name)}</b>
+      <span class="sub">Last modified ${esc(tlDate(t.modified))} (${esc(tlAge(t.modified))})</span>
+      ${t.missing ? '<div class="nj-pv-bad">This file is no longer on disk. Pick another template or rescan.</div>'
+        : t.newer ? `<div class="nj-pv-warn">Older version: a newer file was saved ${esc(tlDate(t.newer.modified))}. <a onclick="njUseTemplate(${t.newer.id})">Use the newest</a></div>`
+        : (t.family || []).length ? '<span class="nj-pv-ok">Newest file for this label</span>' : ''}
+    </div>`;
+}
+function njUseTemplate(id) { N_TEMPLATE = id; N_TMANUAL = true; N('tq').value = ''; renderTemplateMatch(); }
+async function tlShowPic(id) {
+  const t = NJ_TPL[id] || (TL.cur && TL.cur.id === id ? TL.cur : await api(`/api/templates/${id}`).catch(() => null)); if (!t) return;
+  $('#pic-title').textContent = t.name; $('#pic-img').src = `/api/templates/${id}/thumbnail?v=${TL.v}`; $('#pic-img').alt = `Label preview of ${t.name}`;
+  $('#pic-sub').textContent = `Template last modified ${tlDate(t.modified, true)}`;
+  openOv('ov-pic');
 }
 ['upc', 'customer', 'size', 'part'].forEach(k => N(k).addEventListener('input', runMatch));
 N('customer').addEventListener('change', runMatch);
@@ -2761,6 +2825,7 @@ N('tq').addEventListener('input', debounce(() => {
 $('#n-tlist').addEventListener('change', e => {
   if (e.target.name !== 'ntpl') return;
   N_TEMPLATE = e.target.value ? +e.target.value : null; N_TMANUAL = true;
+  njPreview();
   if (!N('tq').value.trim()) renderTemplateMatch();
   else { $('#n-tstat').className = 'tstat ok'; $('#n-tstat').textContent = N_TEMPLATE ? 'Picked by you' : 'No template'; }
 });
@@ -2922,8 +2987,8 @@ async function applyTemplate(btn) {
 }
 
 /* ───────────────────────── templates page ───────────────────────── */
-const TL = {customer: null, sort: 'modified', dir: 'desc', page: 1, per: 25, layout: 'list', sel: null, cur: null, data: null, custs: null, v: Date.now()};
-try { TL.layout = localStorage.getItem('jm_tpl_layout') === 'grid' ? 'grid' : 'list'; } catch (_) {}
+const TL = {customer: null, sort: 'modified', dir: 'desc', page: 1, per: 24, layout: 'grid', sel: null, cur: null, data: null, custs: null, v: Date.now()};
+try { TL.layout = localStorage.getItem('jm_tpl_layout') === 'list' ? 'list' : 'grid'; } catch (_) { TL.layout = 'grid'; }
 const kb = n => n == null ? '—' : n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 const thumbUrl = id => `/api/templates/${id}/thumbnail?v=${TL.v}`;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -2953,7 +3018,7 @@ const tlThumb = t => t.has_thumb || t.preview === 'unknown'
 async function loadTemplates() {
   try { await tlLoadCustomers(); await tlLoadList(); } catch (e) { toast(e.message, true); }
   tlSyncControls();
-  if (!TL.sel) $('#tl-detail').innerHTML = '<div class="none">Pick a template to see its preview, when it was last changed, and whether a newer file exists.</div>';
+  if (!TL.sel) $('#tl-detail').innerHTML = '<div class="none"><b style="display:block;color:var(--ink);font-size:14.5px;margin-bottom:6px">Pick a template</b>Its label picture shows here, with when the file was last changed and whether a newer file exists.</div>';
 }
 function tlSyncControls() {
   $('#tl-v-list').setAttribute('aria-pressed', TL.layout === 'list'); $('#tl-v-grid').setAttribute('aria-pressed', TL.layout === 'grid');
@@ -2970,11 +3035,13 @@ async function tlLoadCustomers() {
 }
 function tlRenderCustomers() {
   const d = TL.custs, cur = TL.customer === null ? '' : TL.customer.toLowerCase(), q = $('#tl-cq').value.trim().toLowerCase();
-  const sub = c => `<span class="s">${c.latest ? 'Last change ' + esc(tlDate(c.latest)) : 'No dates yet'}${c.older ? ` · <span class="old">${c.older} older</span>` : ''}</span>`;
+  const sub = c => `<span class="s">${c.latest ? `<span title="Last change ${esc(tlDate(c.latest, true))}">Updated ${esc(tlAge(c.latest))}</span>` : 'No dates yet'}${c.older ? ` <span class="old">${c.older} older</span>` : ''}</span>`;
   const shown = d.customers.filter(c => !q || c.name.toLowerCase().includes(q));
-  $('#tl-clist').innerHTML = (q ? '' : `<button type="button" class="tl-c all${cur === '' ? ' on' : ''}" data-c="" ${cur === '' ? 'aria-current="true"' : ''}><span class="n">All customers</span><span class="c">${fmt(d.total)}</span></button>`)
+  const av = n => { const w = n.split(/\s+/).filter(Boolean); let h = 0; for (const ch of n) h = (h * 31 + ch.charCodeAt(0)) % 360;
+    return `<span class="av" style="--h:${h}" aria-hidden="true">${esc(((w[0] || '?')[0] + (w[1] ? w[1][0] : '')).toUpperCase())}</span>`; };
+  $('#tl-clist').innerHTML = (q ? '' : `<button type="button" class="tl-c all${cur === '' ? ' on' : ''}" data-c="" ${cur === '' ? 'aria-current="true"' : ''}><span class="av" aria-hidden="true">All</span><span class="n">All customers</span><span class="c">${fmt(d.total)}</span></button>`)
     + shown.map(c => `<button type="button" role="listitem" class="tl-c${c.name.toLowerCase() === cur ? ' on' : ''}" data-c="${esc(c.name)}" ${c.name.toLowerCase() === cur ? 'aria-current="true"' : ''}>
-      <span class="n">${esc(c.name)}</span><span class="c">${fmt(c.count)}</span>${sub(c)}</button>`).join('')
+      ${av(c.name)}<span class="n">${esc(c.name)}</span><span class="c">${fmt(c.count)}</span>${sub(c)}</button>`).join('')
     + (shown.length ? '' : '<div class="tl-cnone">No customer matches that.</div>');
   $('#tl-cust-sel').innerHTML = `<option value="">All customers (${fmt(d.total)})</option>` + d.customers.map(c => `<option value="${esc(c.name)}"${c.name.toLowerCase() === cur ? ' selected' : ''}>${esc(c.name)} (${fmt(c.count)})</option>`).join('');
 }
@@ -3012,9 +3079,10 @@ function tlRenderList() {
   }
   const oldBadge = t => t.newer ? `<span class="tl-badge old" title="A newer file for this label was saved ${esc(tlDate(t.newer.modified, true))}: ${esc(t.newer.name)}">Older version</span>` : '';
   if (TL.layout === 'grid') {
-    box.innerHTML = `<div class="tgrid">${d.templates.map(t => `<button type="button" class="tcard${t.id === TL.sel ? ' sel' : ''}" data-id="${t.id}" aria-label="${esc(t.name)}" aria-pressed="${t.id === TL.sel}">
+    box.innerHTML = `<div class="tgrid">${d.templates.map(t => `<button type="button" class="tcard${t.id === TL.sel ? ' sel' : ''}${t.newer ? ' older' : ''}" data-id="${t.id}" aria-label="${esc(t.name)}" aria-pressed="${t.id === TL.sel}">
       <span class="img">${tlThumb(t)}</span>
-      <span class="b">${esc(tlShort(t))}${oldBadge(t)}<small>${TL.customer ? '' : esc(t.customer) + ' · '}Modified ${esc(tlDate(t.modified))}${t.missing ? ' · file missing' : ''}</small></span></button>`).join('')}</div>`;
+      <span class="b">${esc(tlShort(t))}
+        <small class="${tlRecent(t.modified) ? 'recent' : ''}">Modified ${esc(tlDate(t.modified))} · ${esc(tlAge(t.modified))}</small>${oldBadge(t)}${t.missing ? '<span class="tl-flag">file missing</span>' : ''}</span></button>`).join('')}</div>`;
     return;
   }
   const sortBtn = (k, label, cls = '') => `<th class="${cls}" scope="col" aria-sort="${TL.sort === k ? (TL.dir === 'asc' ? 'ascending' : 'descending') : 'none'}"><button type="button" class="th-sort${TL.sort === k ? ' on' : ''}" onclick="tlSortBy('${k}')">${label}<span class="arrow" aria-hidden="true">${TL.sort === k ? (TL.dir === 'asc' ? '▲' : '▼') : '↕'}</span></button></th>`;
@@ -3074,7 +3142,7 @@ function tlRenderDetail(t) {
   const fam = t.family || [];
   $('#tl-detail').innerHTML = `
     ${t.missing ? '<div class="td-warn" role="alert">The file is no longer on disk. Rescan the folder, or replace it with a new file.</div>' : ''}
-    <div class="td-img">${t.has_thumb ? `<img src="${thumbUrl(t.id)}" alt="Preview of ${esc(t.name)}">` : 'No preview yet. Paste a screenshot (Ctrl+V) or add a picture.'}</div>
+    <div class="td-img">${t.has_thumb ? `<img src="${thumbUrl(t.id)}" alt="Preview of ${esc(t.name)}" title="Show larger" onclick="tlShowPic(${t.id})">` : 'No preview yet. Paste a screenshot (Ctrl+V) or add a picture.'}</div>
     <div class="td-pv">${pvNote ? `<span>${pvNote}</span>` : ''}
       <label class="btn sm quiet">${t.preview === 'uploaded' ? 'Change picture' : 'Add picture'}<input type="file" accept="image/*" hidden onchange="tlPreview(${t.id}, this)"></label>
       ${t.preview === 'uploaded' ? `<button type="button" class="btn sm quiet" onclick="tlPreviewReset(${t.id})">Remove added picture</button>` : ''}</div>

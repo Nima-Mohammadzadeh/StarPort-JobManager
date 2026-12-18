@@ -319,3 +319,16 @@ def test_pictures_folder_can_be_turned_off(lib, tmp_path):
     c.post("/api/settings", json={"template_pictures_dir": ""})
     assert c.get("/api/meta").get_json()["settings"]["template_pictures_dir"] == ""
     assert c.get(f"/api/templates/{by['Loose file']['id']}/thumbnail").status_code == 404
+
+
+def test_job_template_match_prefers_the_newest_file(lib):
+    c, _, by = lib
+    m = c.get("/api/templates/match?upc=012345678905&customer=Acme%20Apparel").get_json()
+    names = [x["name"] for x in m["candidates"]]
+    assert m["auto_id"] == by["Acme Apparel - 012345678905"]["id"]
+    assert names.index("Acme Apparel - 012345678905") < names.index("Acme Apparel - 012345678905 (old layout)")
+    old = next(x for x in m["candidates"] if x["name"].endswith("(old layout)"))
+    assert old["reasons"][0] == "Older version" and old["newer"]["id"] == m["auto_id"]
+    new = next(x for x in m["candidates"] if x["id"] == m["auto_id"])
+    assert "Newest file" in new["reasons"]
+    assert c.get(f"/api/templates/{m['auto_id']}").get_json()["preview"] == "auto"     # what New job shows
