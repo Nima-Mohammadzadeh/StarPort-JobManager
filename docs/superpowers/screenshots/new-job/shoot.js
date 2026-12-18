@@ -63,7 +63,7 @@ const fit = p => p.evaluate(() => {
     await p.fill('#n-title', 'Hang tag'); await p.waitForTimeout(100);
     ok('fix clears', !(await p.evaluate(() => document.querySelector('#n-title').classList.contains('bad'))) && !(await vis(p, '.nj-err[data-for=title]')) && await text(p, '#n-msg') === '',
       await text(p, '#n-msg'));
-    await p.fill('#n-ticket', '2029999'); await p.waitForTimeout(500);   // its own ticket, so later shots don't see a duplicate
+    await p.fill('#n-ticket', String(2000000 + Date.now() % 1000000)); await p.waitForTimeout(500);   // its own ticket, so later shots don't see a duplicate
     await p.click('#n-create');
     await p.waitForFunction(() => !document.querySelector('#ov-new').classList.contains('on'), null, {timeout: 8000}).catch(() => {});
     const closed = await p.evaluate(() => !document.querySelector('#ov-new').classList.contains('on'));
