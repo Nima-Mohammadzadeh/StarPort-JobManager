@@ -21,7 +21,7 @@ def test_a_new_database_starts_with_the_teams_stock_sheet(jm):
 @pytest.mark.parametrize("typed, part", [
     ("106-STK006E", "106-STK006E"), ("106-stk006e", "106-STK006E"), (" 106 STK006E ", "106-STK006E"),
     ("STK006E", "106-STK006E"), ("106STK006E", "106-STK006E"),
-    ("106-STK032E", "106-SKT032E"),              # the sheet's SKT slip still matches STK
+    ("106-STK032E", "106-STK032E"), ("106-SKT032E", "106-STK032E"),   # the sheet's SKT slip still matches STK
     ("106-STK046E", "106-STK046E"),              # trailing space in the sheet
 ])
 def test_part_numbers_match_the_way_the_shop_writes_them(jm, typed, part):

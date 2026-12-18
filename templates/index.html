@@ -1346,7 +1346,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
       <h1>Jobs</h1>
       <div class="search">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input class="i" id="q-jobs" placeholder="Ticket, customer, UPC, PO, part…" autocomplete="off">
+        <input class="i" id="q-jobs" placeholder="Ticket, customer, UPC, PO, item code…" autocomplete="off">
       </div>
       <label class="inline-sel">Status <select class="i" id="status-sel" onchange="STATUS_FILTER=this.value;renderJobs()"></select></label>
       <div class="bar-right">
@@ -1494,7 +1494,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
           <label class="f">Labels per roll<input class="i" id="t-lpr" type="number" min="1"></label>
           <label class="f">Inlay<input class="i" id="t-inlay_type" list="dl-inlays"></label>
           <label class="f">PO #<input class="i" id="t-po_number"></label>
-          <label class="f">Part #<input class="i" id="t-part_number"></label>
+          <label class="f">Item code<input class="i" id="t-part_number"></label>
         </div>
         <div class="fieldmsg" id="t-check"></div>
         <div style="display:flex;gap:8px;margin-top:4px"><button class="btn primary" onclick="toolPrint('roll-sheet')">Print roll tracker</button>
@@ -1668,14 +1668,14 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
     </div>
     <div class="panel" data-sec="stock" id="stock-tool">
       <h2>Stock list</h2>
-      <p class="d">Each stock part number's label size and inlay. Typing a part number on a new job fills these in.
-        Save a part number without its size and inlay if they aren't known yet; it waits here until someone fills them in.</p>
+      <p class="d">Each stock item code's label size and inlay. Typing a item code on a new job fills these in.
+        Save a item code without its size and inlay if they aren't known yet; it waits here until someone fills them in.</p>
       <div id="stk-count" style="font-size:13px;color:var(--muted)"></div>
       <div class="stk-tools">
-        <label class="f" style="flex:1 1 200px">Search<input class="i" id="stk-q" placeholder="Part #, size or inlay" oninput="stockSearch()"></label>
+        <label class="f" style="flex:1 1 200px">Search<input class="i" id="stk-q" placeholder="Item code, size or inlay" oninput="stockSearch()"></label>
         <div class="seg sm" id="stk-filter"><button class="on" data-s="">All</button><button data-s="pending">Waiting for details</button></div>
-        <button class="btn primary" onclick="openStock()">+ Add part number</button>
-        <label class="btn" title="An .xlsx or .csv with Part #, Size and Inlay columns, like the Encoding Stock Radius sheet">Import spreadsheet
+        <button class="btn primary" onclick="openStock()">+ Add item code</button>
+        <label class="btn" title="An .xlsx or .csv with Item code, Size and Inlay columns, like the Encoding Stock Radius sheet">Import spreadsheet
           <input type="file" id="stk-file" accept=".xlsx,.xlsm,.csv" hidden onchange="stockImport(this)"></label>
       </div>
       <div class="fieldmsg" id="stk-msg"></div>
@@ -1718,7 +1718,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
       <label class="f">Customer<input class="i" id="n-customer" list="dl-customers" autocomplete="off"></label>
       <label class="f">Item / description<input class="i" id="n-title" autocomplete="off"></label>
       <div class="grid3">
-        <label class="f">Part # (stock number)<input class="i data" id="n-part" list="dl-parts" autocomplete="off" placeholder="e.g. 106-STK006E"></label>
+        <label class="f">Item code (stock number)<input class="i data" id="n-part" list="dl-parts" autocomplete="off" placeholder="e.g. 106-STK006E"></label>
         <label class="f">Label size<input class="i" id="n-size" list="dl-sizes" autocomplete="off"></label>
         <label class="f">Inlay type<input class="i" id="n-inlay" list="dl-inlays" autocomplete="off"></label>
       </div>
@@ -1799,7 +1799,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
       </div>
       <label class="f">Ribbon (typed or picked)<input class="i" id="e-ribbon" list="dl-ribbons" maxlength="40" placeholder="Automatic"></label>
       <div class="ribbon-call" id="e-rcall" aria-live="polite"></div>
-      <label class="f">Part #<input class="i data" id="e-part_number" list="dl-parts"></label>
+      <label class="f">Item code<input class="i data" id="e-part_number" list="dl-parts"></label>
       <label class="f">PO #<input class="i" id="e-po_number"></label>
       <label class="f" style="grid-column:1/-1">Notes<textarea class="i" id="e-notes" rows="3"></textarea></label>
     </div>
@@ -1877,15 +1877,15 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
   <div class="m-foot"><span class="msg" id="off-msg"></span><button class="btn" onclick="closeOv('ov-offline')">Cancel</button><button class="btn primary" onclick="confirmOffline()">Create with this start</button></div>
 </div></div>
 <div class="ov" id="ov-stock"><div class="modal narrow">
-  <div class="m-head"><h2 id="stk-title">Add a stock part number</h2><button class="btn quiet x" onclick="closeOv('ov-stock')" aria-label="Close">✕</button></div>
+  <div class="m-head"><h2 id="stk-title">Add a stock item code</h2><button class="btn quiet x" onclick="closeOv('ov-stock')" aria-label="Close">✕</button></div>
   <div class="m-body stack">
-    <label class="f">Part # (stock number)<input class="i data" id="stk-part" autocomplete="off" placeholder="e.g. 106-STK060E"></label>
+    <label class="f">Item code (stock number)<input class="i data" id="stk-part" autocomplete="off" placeholder="e.g. 106-STK060E"></label>
     <div class="grid2">
       <label class="f">Label size<input class="i" id="stk-size" list="dl-sizes" autocomplete="off" placeholder="e.g. 2.126 x 1.339"></label>
       <label class="f">Inlay<input class="i" id="stk-inlay" list="dl-inlays" autocomplete="off" placeholder="e.g. EOS-300-M730"></label>
     </div>
     <label class="f">Notes<input class="i" id="stk-notes" maxlength="300" autocomplete="off"></label>
-    <p class="hint" id="stk-hint" style="margin:0">Don't know the size or inlay yet? Leave them blank. The part number is saved and shows as waiting for details under Settings, Stock list.</p>
+    <p class="hint" id="stk-hint" style="margin:0">Don't know the size or inlay yet? Leave them blank. The item code is saved and shows as waiting for details under Settings, Stock list.</p>
   </div>
   <div class="m-foot"><span class="msg" id="stk-emsg"></span><button class="btn" onclick="closeOv('ov-stock')">Cancel</button><button class="btn primary" id="stk-save" onclick="saveStock(this)">Save to stock list</button></div>
 </div></div>
@@ -2356,7 +2356,7 @@ function renderDrawer(keepRoll) {
     kv('DB files', baseQty ? dbSplit(baseQty, j.qty_db).map(fmt).join(' + ') + adds.map(a => `; added #${a.seq}: ` + dbSplit(a.quantity, j.qty_db).map(fmt).join(' + ')).join('') : '', 'num wide')
   ];
   info.push(kv('Material', esc(j.material || '')), kv('Ribbon', ribbonHtml(j.ribbon), 'wide'));
-  info.push(kv('PO #', esc(j.po_number || '')), kv('Part #', esc(j.part_number || '')),
+  info.push(kv('PO #', esc(j.po_number || '')), kv('Item code', esc(j.part_number || '')),
     kv('Created', esc(j.created_at)), kv('Updated', esc(j.updated_at)), kv('Template', j.template_path ? esc(j.template_path.split(/[\\/]/).pop()) : '', 'wide'));
   const special = j.job_type === 'special' ? `<span class="chip-special">${j.data_sheet ? 'No UPC, ' + esc((sheetDef(j.data_sheet) || {customer: ''}).customer) + ' data sheet' : 'No UPC, no serials'}</span>` : '';
   h += fold('info', 'Job info', special, `<dl class="kv">${info.join('')}</dl>`);
@@ -2950,7 +2950,7 @@ async function submitNewJob(allowDup = false, offline = null) {
 
 /* ───────────────────────── batch ───────────────────────── */
 const BCOLS = [['job_ticket', 'Ticket', 90], ['customer', 'Customer', 150], ['title', 'Item', 170], ['label_size', 'Label size', 100], ['inlay_type', 'Inlay', 130],
-  ['part_number', 'Part #', 100], ['po_number', 'PO #', 100], ['upc', 'UPC', 120], ['quantity', 'Qty', 80], ['lpr', 'LPR', 70], ['qty_db', 'Qty/DB', 80], ['overage_pct', 'Over %', 60]];
+  ['part_number', 'Item code', 100], ['po_number', 'PO #', 100], ['upc', 'UPC', 120], ['quantity', 'Qty', 80], ['lpr', 'LPR', 70], ['qty_db', 'Qty/DB', 80], ['overage_pct', 'Over %', 60], ['ribbon', 'Ribbon', 90]];   // new columns go last so existing spreadsheets still paste in order
 function openBatch() {
   $('#b-head').innerHTML = BCOLS.map(c => `<th style="min-width:${c[2]}px">${c[1]}</th>`).join('') + '<th>Result</th>';
   if (!$('#b-body').children.length) addBatchRows(8);
@@ -2959,7 +2959,7 @@ function openBatch() {
 function addBatchRows(n) {
   for (let i = 0; i < n; i++) {
     const tr = document.createElement('tr');
-    tr.innerHTML = BCOLS.map(([k]) => `<td><input data-k="${k}" ${['customer'].includes(k) ? 'list="dl-customers"' : k === 'label_size' ? 'list="dl-sizes"' : k === 'inlay_type' ? 'list="dl-inlays"' : k === 'part_number' ? 'list="dl-parts"' : ''} ${k === 'upc' ? 'class="data" maxlength="12"' : ''}></td>`).join('') + '<td class="res"></td>';
+    tr.innerHTML = BCOLS.map(([k]) => `<td><input data-k="${k}" ${['customer'].includes(k) ? 'list="dl-customers"' : k === 'label_size' ? 'list="dl-sizes"' : k === 'inlay_type' ? 'list="dl-inlays"' : k === 'part_number' ? 'list="dl-parts"' : k === 'ribbon' ? 'list="dl-ribbons" maxlength="40"' : ''} ${k === 'upc' ? 'class="data" maxlength="12"' : ''}></td>`).join('') + '<td class="res"></td>';
     $('#b-body').appendChild(tr);
   }
 }
@@ -4253,7 +4253,7 @@ function useStock() {
 function openStock(row, fromForm) {
   STK_EDIT = row && row.id ? row : null; STK_FROM_FORM = !!fromForm || $('#ov-new').classList.contains('on');
   const src = STK_EDIT || (fromForm ? {part_number: N('part').value.trim(), label_size: N('size').value.trim(), inlay: N('inlay').value.trim()} : {});
-  $('#stk-title').textContent = STK_EDIT ? 'Edit ' + STK_EDIT.part_number : 'Add a stock part number';
+  $('#stk-title').textContent = STK_EDIT ? 'Edit ' + STK_EDIT.part_number : 'Add a stock item code';
   $('#stk-part').value = src.part_number || ''; $('#stk-size').value = src.label_size || '';
   $('#stk-inlay').value = src.inlay || ''; $('#stk-notes').value = src.notes || ''; $('#stk-emsg').textContent = '';
   openOv('ov-stock');
@@ -4261,7 +4261,7 @@ function openStock(row, fromForm) {
 }
 async function saveStock(btn) {
   const body = {part_number: $('#stk-part').value, label_size: $('#stk-size').value, inlay: $('#stk-inlay').value, notes: $('#stk-notes').value};
-  if (!body.part_number.trim()) return $('#stk-emsg').textContent = 'Enter the part number';
+  if (!body.part_number.trim()) return $('#stk-emsg').textContent = 'Enter the item code';
   btn.disabled = true;
   try {
     const d = STK_EDIT ? await api('/api/stock/' + STK_EDIT.id, {method: 'PATCH', body}) : await api('/api/stock', {method: 'POST', body});
@@ -4282,13 +4282,13 @@ const stockSearch = debounce(async () => {
   let d;
   try { d = await api('/api/stock?' + new URLSearchParams({q: $('#stk-q').value.trim(), status: STK_FILTER})); } catch (e) { $('#stk-out').textContent = e.message; return; }
   STK_ROWS = d.parts;
-  $('#stk-count').textContent = `${d.counts.registered} part numbers with size and inlay` + (d.counts.pending ? `, ${d.counts.pending} waiting for details` : '');
-  $('#stk-out').innerHTML = d.parts.length ? `<table class="sertable"><thead><tr><th>Part #</th><th>Label size</th><th>Inlay</th><th>Material</th><th>Notes</th><th></th></tr></thead><tbody>
+  $('#stk-count').textContent = `${d.counts.registered} item codes with size and inlay` + (d.counts.pending ? `, ${d.counts.pending} waiting for details` : '');
+  $('#stk-out').innerHTML = d.parts.length ? `<table class="sertable"><thead><tr><th>Item code</th><th>Label size</th><th>Inlay</th><th>Material</th><th>Notes</th><th></th></tr></thead><tbody>
     ${d.parts.map((r, i) => `<tr class="${r.status === 'pending' ? 'stk-pending' : ''}"><td class="data nw">${esc(r.part_number)}</td>
       <td>${r.label_size ? esc(r.label_size) : '<i style="color:var(--muted)">not known yet</i>'}</td><td>${r.inlay ? esc(r.inlay) : '<i style="color:var(--muted)">not known yet</i>'}</td>
       <td>${esc(stockTags(r).join(', '))}</td><td>${esc(r.notes || '')}</td><td class="nw"><a class="lnk" style="cursor:pointer;color:var(--accent)" onclick="openStock(STK_ROWS[${i}])">${r.status === 'pending' ? 'Fill in' : 'Edit'}</a>
       · <a style="cursor:pointer;color:var(--muted)" onclick="removeStock(${i})">Remove</a></td></tr>`).join('')}</tbody></table>`
-    : '<div class="none" style="color:var(--muted);font-size:13px;padding:8px 0">No part numbers match.</div>';
+    : '<div class="none" style="color:var(--muted);font-size:13px;padding:8px 0">No item codes match.</div>';
 }, 200);
 document.querySelectorAll('#stk-filter button').forEach(b => b.onclick = () => {
   STK_FILTER = b.dataset.s; document.querySelectorAll('#stk-filter button').forEach(x => x.classList.toggle('on', x === b)); stockSearch();

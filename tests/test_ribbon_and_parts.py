@@ -71,3 +71,20 @@ def test_a_typed_ribbon_replaces_the_automatic_one(jm):
     assert j["ribbon"]["code"] == "AXR7+" and j["ribbon"]["width"] == '2.56"'
     jid2 = _make(jm, ticket="R9", material="Paper", label_size="2 x 1")
     assert _job(jm, jid2)["ribbon"]["code"] == "AWXFH"
+
+
+def _checklist(jm, jid):
+    import glob, os
+    path = glob.glob(os.path.join(_job(jm, jid)["folder_path"], "Encoding Checklist*.html"))[0]
+    with open(path, encoding="utf-8") as fh:
+        return fh.read()
+
+
+def test_checklist_prints_the_ribbon(jm):
+    html = _checklist(jm, _make(jm, ribbon="AXR7+"))
+    assert '<span class="wl">Ribbon</span><div class="wl-val">AXR7+</div>' in html
+
+
+def test_checklist_leaves_a_line_to_write_on_without_a_ribbon(jm):
+    html = _checklist(jm, _make(jm))
+    assert '<span class="wl">Ribbon</span><div class="wl-rule"></div>' in html
