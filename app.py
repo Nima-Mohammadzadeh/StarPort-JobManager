@@ -550,7 +550,7 @@ def _write_new_job_files(build, s):
     the rest are reported as warnings."""
     job = {"job_number": s.job_number, "customer": s.customer, "title": s.title,
            "job_ticket": s.ticket, "po_number": s.po, "po_clean": clean_po(s.po),
-           "part_number": s.part, "inlay_type": s.inlay, "label_size": s.label_size,
+           "part_number": s.part, "inlay_type": s.inlay, "ribbon": s.ribbon, "label_size": s.label_size,
            "due_date": s.due, "upc": s.upc, "quantity": s.quantity, "lpr": s.lpr,
            "qty_db": s.qty_db, "start_serial": s.start_serial, "overage_pct": s.overage}
     if s.kind == "standard":
@@ -3662,7 +3662,7 @@ def _tool_job(a):
         except ValueError:
             return 0
     return {"customer": g("customer"), "job_ticket": g("job_ticket"), "title": g("title"), "upc": g("upc"),
-            "po_number": g("po_number"), "part_number": g("part_number"), "inlay_type": g("inlay_type"),
+            "po_number": g("po_number"), "part_number": g("part_number"), "inlay_type": g("inlay_type"), "ribbon": g("ribbon"),
             "label_size": g("label_size"), "due_date": g("due_date"), "quantity": n("quantity"),
             "lpr": n("lpr"), "qty_db": n("qty_db") or None, "start_serial": n("start_serial") or None,
             "overage_pct": float(g("overage_pct") or 0), "job_number": g("job_ticket") or "TOOL"}

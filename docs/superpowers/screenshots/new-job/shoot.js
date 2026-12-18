@@ -91,6 +91,8 @@ const fit = p => p.evaluate(() => {
     await p.evaluate(() => openBatch()); await p.waitForTimeout(300);
     const bb = await p.evaluate(() => { const s = document.querySelector('#b-by'); return {tag: s.tagName, value: s.value, opts: [...s.options].map(o => o.textContent), part: document.querySelector('#b-body input[data-k=part_number]').getAttribute('list')}; });
     ok('batch add name dropdown', bb.tag === 'SELECT' && bb.value === 'Priya' && bb.opts.includes('Sam') && bb.part === 'dl-parts', JSON.stringify(bb));
+    const bc = await p.evaluate(() => ({last: document.querySelector('#b-head th:nth-last-child(2)').textContent, list: document.querySelector('#b-body tr td:nth-last-child(2) input').getAttribute('list'), wide: document.querySelector('#ov-batch .modal').scrollWidth - document.querySelector('#ov-batch .modal').clientWidth}));
+    ok('batch add ribbon column, last', bc.last === 'Ribbon' && bc.list === 'dl-ribbons' && bc.wide <= 1, JSON.stringify(bc));
     await p.screenshot({path: path.join(OUT, `${PREFIX}-5-batch.png`)});
   }
   await p.context().close();
