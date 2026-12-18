@@ -49,13 +49,15 @@ import rollprint as ROLLPRINT
 from generators import decode_epc
 from checklist_generator import generate_checklist_html
 from lists import CUSTOMERS, LABEL_SIZES
+import stock_parts as STOCK
+import ribbon as RIBBON
 
 APP_VERSION = "3.5.0"
 DEFAULT_TEMPLATE_DIR = r"Z:\3 Encoding and Printing Files\Master Templates"
 STATUSES    = ["Pending", "In Progress", "On Hold", "Complete", "Cancelled"]
 JUNK_PO     = {"0", "00", "000", "na", "n/a", "none", "-", "--", "tbd", "x"}
 EDITABLE    = ["title", "job_ticket", "customer", "status", "due_date", "notes",
-               "inlay_type", "part_number", "po_number", "label_size"]
+               "inlay_type", "part_number", "po_number", "label_size", "material", "ribbon_color"]
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 250 * 1024 * 1024   # uploads into job folders
@@ -322,13 +324,28 @@ def create_job(data: dict) -> tuple[dict, int]:
         raise
 
 
+def _material(value):
+    """The material as listed, None for blank; anything else is refused so the ribbon is never guessed."""
+    m = RIBBON.material_name(value)
+    if m == "":
+        raise refuse(f"Material must be one of {', '.join(RIBBON.MATERIALS)} (or blank)", 400)
+    return m
+
+
+def _ribbon_name(value):
+    """A stocked colored ribbon in its listed spelling; any other name is kept as typed (60 characters)."""
+    c = RIBBON.colored_ribbon(value)
+    return c["name"] if c else (str(value or "").strip()[:60] or None)
+
+
 def _read_new_job(data) -> SimpleNamespace:
     """Read and check what was entered. Raises a refusal; nothing has been taken yet."""
     g = lambda k: (str(data.get(k) or "")).strip() or None
     s = SimpleNamespace(
         customer=g("customer"), title=g("title"), ticket=g("job_ticket"),
         upc=g("upc"), label_size=g("label_size"), inlay=g("inlay_type"),
-        part=g("part_number"), po=g("po_number"), notes=g("notes"), due=g("due_date"))
+        part=g("part_number"), po=g("po_number"), notes=g("notes"), due=g("due_date"),
+        material=_material(g("material")), ribbon_color=_ribbon_name(g("ribbon_color")))
     s.created_by = (g("created_by") or actor() or "")[:40] or None
     s.job_type = (g("job_type") or ("standard" if s.upc else "special")).lower()
     if s.job_type not in ("standard", "special"):
@@ -551,7 +568,8 @@ def _write_new_job_files(build, s):
            "job_ticket": s.ticket, "po_number": s.po, "po_clean": clean_po(s.po),
            "part_number": s.part, "inlay_type": s.inlay, "label_size": s.label_size,
            "due_date": s.due, "upc": s.upc, "quantity": s.quantity, "lpr": s.lpr,
-           "qty_db": s.qty_db, "start_serial": s.start_serial, "overage_pct": s.overage}
+           "qty_db": s.qty_db, "start_serial": s.start_serial, "overage_pct": s.overage,
+           "material": s.material, "ribbon_color": s.ribbon_color}
     if s.kind == "standard":
         try:
             _generate_data_files("standard", s.job_dir, s.upc, None, s.start_serial, s.total_qty, s.qty_db)
@@ -591,6 +609,10 @@ def _copy_proof(build, s):
         s.proof = PROOFS.attach(s.upc, s.customer, s.job_dir, print_it=False)
         for w in s.proof["warnings"]:
             build.warn(w)
+        if s.proof["found"]:
+            clash = RIBBON.proof_mismatch(s.proof.get("color"), s.ribbon_color)
+            if clash:
+                build.warn(f"Ribbon: {clash}")
 
 
 def _print_proof(s, result):
@@ -647,10 +669,10 @@ def _save_new_job(build, s):
             conn.execute("""UPDATE jobs SET job_ticket=?, po_number=?, part_number=?, due_date=?,
                 notes=?, upc=?, quantity=?, lpr=?, qty_db=?, start_serial=?, overage_pct=?,
                 label_size=?, inlay_type=?, folder_path=?, template_path=?, job_type=?, created_by=?,
-                updated_at=? WHERE id=?""",
+                material=?, ribbon_color=?, updated_at=? WHERE id=?""",
                 (s.ticket, s.po, s.part, s.due, s.notes, s.upc, s.quantity, s.lpr, s.qty_db, s.start_serial, s.overage,
                  s.label_size, s.inlay, s.job_dir, s.template_path, s.job_type, s.created_by,
-                 now_str(), s.job_id))
+                 s.material, s.ribbon_color, now_str(), s.job_id))
             _insert_rolls(conn, s.job_id, s.rolls)
             log_activity(conn, "created", s.job_id,
                          f"Created {s.job_number} for {s.customer}"
@@ -661,7 +683,7 @@ def _save_new_job(build, s):
                          + (f"; serials {s.alloc['start']:,}–{s.alloc['end']:,} ({'specified by user' if s.manual_start else 'automatic'})"
                             if s.alloc else ""), s.created_by)
             conn.commit()
-            saved = dict(conn.execute("SELECT * FROM jobs WHERE id=?", (s.job_id,)).fetchone())
+            saved = RIBBON.with_ribbon(dict(conn.execute("SELECT * FROM jobs WHERE id=?", (s.job_id,)).fetchone()))
         except Exception as e:
             conn.rollback()
             raise refuse(f"Files were created but the job record could not be saved: {e}. "
@@ -968,13 +990,19 @@ def api_meta():
         hist_s = [r[0] for r in conn.execute("SELECT DISTINCT label_size FROM jobs")]
         inlays = [r[0] for r in conn.execute(
             "SELECT inlay_type FROM jobs WHERE inlay_type IS NOT NULL GROUP BY inlay_type ORDER BY COUNT(*) DESC")]
+        stock = [r[0] for r in conn.execute("SELECT part_number FROM stock_parts ORDER BY match_key")]
+        stock_inlays = [r[0] for r in conn.execute("SELECT DISTINCT inlay FROM stock_parts WHERE inlay IS NOT NULL")]
+        stock_sizes = [r[0] for r in conn.execute("SELECT DISTINCT label_size FROM stock_parts WHERE label_size IS NOT NULL")]
     return jsonify({
         "version": APP_VERSION, "system": SYSTEM,
         "db_path": DB_PATH, "registry_dir": SERIAL_REGISTRY_DIR, "z_drive_base": Z_DRIVE_BASE,
         "z_reachable": os.path.isdir(Z_DRIVE_BASE), "z_shared": not Z_IS_DEFAULT,
         "customers": _dedupe(CUSTOMERS + hist_c + _customer_folders()),
-        "label_sizes": _dedupe(LABEL_SIZES + hist_s),
-        "inlays": _dedupe(inlays), "statuses": STATUSES,
+        "label_sizes": _dedupe(LABEL_SIZES + hist_s + stock_sizes),
+        "inlays": _dedupe(inlays + stock_inlays), "statuses": STATUSES,
+        "stock_parts": stock,
+        "materials": [{"name": m, "ribbon": RIBBON.RIBBONS[m]} for m in RIBBON.MATERIALS],
+        "colored_ribbons": RIBBON.COLORED, "ribbon_narrow_max": RIBBON.NARROW_MAX, "ribbon_widths": [RIBBON.NARROW, RIBBON.WIDE],
         "names": _recent_names(), "serials": {**SS.health(), "registry_gaps": _registry_gap_count["n"]},
         "settings": get_settings(), "backup": backup_health(),
         "data_sheets": [{"key": k, "customer": c["customer"], "label": c["label"], "detail": c["detail"],
@@ -1360,6 +1388,7 @@ def api_job_detail(job_id):
         additions = job_additions(conn, job_id)
         ranges = job_serial_ranges(conn, job)
         total = job_total_qty(conn, job) if job["quantity"] else None
+    RIBBON.with_ribbon(job)
     return jsonify({"job": job, "rolls": rolls, "notes": notes, "files": _list_files(job["folder_path"]),
                     "total_qty": total, "additions": additions, "serial_ranges": ranges,
                     "end_serial": ranges[-1]["end"] if ranges else None,
@@ -1387,6 +1416,13 @@ def api_job_edit(job_id):
             v = data[f].strip() if isinstance(data[f], str) else data[f]
             if f in ("title", "customer") and not v:
                 return err(f"{f.title()} can't be empty")
+            if f == "material":
+                try:
+                    v = _material(v)
+                except Stop as stop:
+                    return stop.answer
+            if f == "ribbon_color" and v:
+                v = _ribbon_name(v)
             sets.append(f"{f}=?"); vals.append(v or None)
     if not sets:
         return err("Nothing to update")
@@ -1415,7 +1451,7 @@ def api_job_edit(job_id):
             if changed:
                 log_activity(conn, "edited", job_id, f"{job_label(before)}: changed {', '.join(changed)}")
         conn.commit()
-        job = _load_job(conn, job_id)
+        job = RIBBON.with_ribbon(_load_job(conn, job_id))
     if not cur.rowcount:
         return err("Job not found", 404)
     return jsonify({"success": True, "job": job})
@@ -1937,11 +1973,12 @@ def api_rewind_jobs():
 def api_rewind_job(job_id):
     """One job with its roll data and notes. Light on purpose: no file listing."""
     with DB.connect() as conn:
-        row = conn.execute(f"SELECT {_REWIND_FIELDS}, j.notes AS ticket_notes, j.archived_at, j.inlay_type "
+        row = conn.execute(f"SELECT {_REWIND_FIELDS}, j.notes AS ticket_notes, j.archived_at, j.inlay_type, "
+                           "j.material, j.ribbon_color "
                            "FROM jobs j WHERE j.id=?", (job_id,)).fetchone()
         if not row:
             return err("Job not found", 404)
-        job = dict(row)
+        job = RIBBON.with_ribbon(dict(row))
         full = _load_job(conn, job_id)
         rolls = ensure_rolls(conn, full)
         notes = _notes(conn, job_id)
@@ -2437,12 +2474,100 @@ def api_upc(upc):
     with DB.connect() as conn:
         prev = conn.execute("""SELECT customer, label_size, inlay_type, lpr, title, part_number
         FROM jobs WHERE upc=? ORDER BY id DESC LIMIT 1""", (upc,)).fetchone()
+    proof = None                     # what the approved proof says about the ribbon, for the New Job form
+    try:
+        p = PROOFS.find(upc, request.args.get("customer"))["proof"]
+        if p:
+            color = PROOFS.print_color(p)
+            want = RIBBON.proof_ribbon(color)
+            proof = {"id": p["id"], "print_color": color,
+                     "ribbon": want["name"] if want else "", "ribbon_color": want["color"] if want else ""}
+    except Exception:
+        proof = None
     return jsonify({"valid": True, "next_start": h["next_start"], "is_new": not rows,
                     "default_start": SS.DEFAULT_START, "allocations": h["jobs"],
                     "registry_ok": h["registry_ok"],
                     "last_alloc": ({"job_number": last["job_number"], "end": last["end"],
                                     "date": (last["when"] or "")[:10], "note": last["note"]} if last else None),
-                    "last_job": dict(prev) if prev else None})
+                    "last_job": dict(prev) if prev else None, "proof": proof})
+
+
+# ── Stock list: STK part number -> label size and inlay (stock_parts.py) ───────
+@app.route("/api/stock")
+def api_stock_list():
+    with DB.connect() as conn:
+        return jsonify({"parts": STOCK.search(conn, request.args.get("q", ""), request.args.get("status")),
+                        "counts": STOCK.counts(conn)})
+
+
+@app.route("/api/stock/lookup")
+def api_stock_lookup():
+    with DB.connect() as conn:
+        return jsonify(STOCK.lookup(conn, request.args.get("part", "")))
+
+
+@app.route("/api/stock", methods=["POST"])
+def api_stock_add():
+    data = request.get_json(silent=True) or {}
+    try:
+        with DB.connect() as conn:
+            row = STOCK.add(conn, data, actor())
+            log_activity(conn, "stock", None, f"Stock list: added {row['part_number']}"
+                         + (f" ({row['label_size']}, {row['inlay']})" if row["status"] == STOCK.REGISTERED
+                            else " (waiting for size and inlay)"))
+            conn.commit()
+    except STOCK.StockError as e:
+        return err(str(e), 409 if "already" in str(e) else 400)
+    return jsonify({"part": row}), 201
+
+
+@app.route("/api/stock/<int:pid>", methods=["PATCH"])
+def api_stock_edit(pid):
+    data = request.get_json(silent=True) or {}
+    try:
+        with DB.connect() as conn:
+            row = STOCK.update(conn, pid, data, actor())
+            if not row:
+                return err("That stock part is no longer on the list.", 404)
+            log_activity(conn, "stock", None, f"Stock list: changed {row['part_number']}"
+                         f" ({row['label_size'] or 'no size'}, {row['inlay'] or 'no inlay'})")
+            conn.commit()
+    except STOCK.StockError as e:
+        return err(str(e), 409 if "already" in str(e) else 400)
+    return jsonify({"part": row})
+
+
+@app.route("/api/stock/<int:pid>", methods=["DELETE"])
+def api_stock_remove(pid):
+    with DB.connect() as conn:
+        row = STOCK.remove(conn, pid)
+        if not row:
+            return err("That stock part is no longer on the list.", 404)
+        log_activity(conn, "stock", None, f"Stock list: removed {row['part_number']}"
+                     f" ({row['label_size'] or 'no size'}, {row['inlay'] or 'no inlay'})")
+        conn.commit()
+    return jsonify({"removed": row})
+
+
+@app.route("/api/stock/import", methods=["POST"])
+def api_stock_import():
+    f = request.files.get("file")
+    if not f or not f.filename:
+        return err("Choose the stock spreadsheet (.xlsx or .csv).")
+    try:
+        rows = STOCK.read_rows(f.filename, f.read())
+        with DB.connect() as conn:
+            res = STOCK.import_rows(conn, rows, actor(), os.path.basename(f.filename))
+            if res["added"] or res["filled"]:
+                log_activity(conn, "stock", None, f"Stock list: imported {os.path.basename(f.filename)}, "
+                             f"{len(res['added'])} added, {len(res['filled'])} filled in")
+            conn.commit()
+    except STOCK.StockError as e:
+        return err(str(e))
+    except Exception:                            # a damaged or password-protected workbook
+        app.logger.exception("Stock list import failed")
+        return err("Couldn't read that file. Check it opens in Excel and isn't password-protected.")
+    return jsonify(res)
 
 
 # ── Priority list ─────────────────────────────────────────────────────────────
