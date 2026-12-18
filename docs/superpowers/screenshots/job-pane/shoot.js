@@ -41,6 +41,7 @@ const frontTexts = p => p.$$eval('#job-pane .d-actions > .btn', bs => bs.filter(
   await p.click('#jm-more summary');
   await p.waitForTimeout(150);
   await shot(p, '2-more-open');
+  if (check) ok('desktop menu inside pane', await p.evaluate(() => document.querySelector('#jm-more .menu').getBoundingClientRect().right <= document.querySelector('#job-pane').getBoundingClientRect().right + 1));
   if (check) {
     await p.keyboard.press('Escape');
     await p.waitForTimeout(150);
@@ -56,8 +57,8 @@ const frontTexts = p => p.$$eval('#job-pane .d-actions > .btn', bs => bs.filter(
   await openTicket(p, '40161');
   await shot(p, '3-pending');
   await openTicket(p, '40170');
-  await shot(p, '4-no-rolls');
-  if (check) ok('no rolls: no Roll tracking button', !(await frontTexts(p)).includes('Roll tracking'), JSON.stringify(await frontTexts(p)));
+  await shot(p, '4-special');
+  if (check) ok('special job front buttons', JSON.stringify(await frontTexts(p)) === JSON.stringify(['Start job', 'Roll tracking', 'Open folder', 'Edit']), JSON.stringify(await frontTexts(p)));
   await p.context().close();
 
   p = await page(b, {theme: 'dark'});
