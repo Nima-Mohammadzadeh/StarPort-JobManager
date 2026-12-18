@@ -199,7 +199,10 @@ table.jobs{width:100%;border-collapse:collapse}
 .ribbon-call{font-size:13px;min-height:18px;margin-top:-4px;grid-column:1/-1}
 .ribbon-box{border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;display:flex;flex-direction:column;gap:8px}
 .rb-ok{color:var(--green);font-weight:600} .ribbon-call a{color:var(--accent);cursor:pointer;text-decoration:underline}
-.rb-inv .rb-num{width:84px;padding:4px 6px} .rb-inv td{vertical-align:middle} .rb-acts{display:flex;gap:4px;white-space:nowrap}
+.rb-inv{font-size:12.5px} .rb-inv th{padding:4px 6px} .dtab.rb-inv td{vertical-align:middle;padding:3px 6px}
+.rb-inv .rb-num{width:58px;padding:2px 6px;height:26px;font-size:12.5px} .rb-acts{display:flex;gap:2px;white-space:nowrap}
+.rb-inv .btn.sm{padding:2px 8px;font-size:12px} .rb-inv .rb-name{white-space:nowrap} .rb-inv .rb-color{font-size:11px;padding:0 6px}
+.rb-inv .rb-st{font-size:11px;padding:0 6px}
 .rb-inv tr.rbrow-short td{background:#fdecec} .rb-inv tr.rbrow-low td{background:#fff8e6}
 .rb-st{font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px} .rb-st.ok{color:var(--green)} .rb-st.warn{color:#9a6700;background:#fff4d6} .rb-st.bad{color:#fff;background:var(--red)}
 .rb-miss{color:var(--muted)} #rb-needs a{color:var(--accent);cursor:pointer;text-decoration:underline} .rb-warn{color:var(--red);font-weight:600;margin-left:4px}
@@ -1521,8 +1524,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
       </div>
       <div class="panel tool" data-tool="ribbon">
         <h2>Ribbon inventory</h2>
-        <p class="d">Rolls on hand for each ribbon, what the open jobs still need (labels on rolls not done yet) and what is left after them.
-          Type a count in On hand, or use Received / Used. A ribbon goes to Reorder when fewer rolls than its reorder point (12 unless changed) are left after open jobs. Roll length, label gap and waste for the estimate are in Settings.</p>
+        <p class="d">Rolls on hand, what open jobs still need, and what's left. Reorder shows when fewer rolls than the reorder point are left (12 unless changed).</p>
         <div id="rb-needs"><p class="d">Loading…</p></div>
       </div>
       <div class="panel tool" id="serial-tool" data-tool="serial">
@@ -3284,18 +3286,18 @@ async function loadRibbonNeeds() {
   const d = RB_INV, n = v => (Math.round(v * 100) / 100).toLocaleString();
   const ST = {short: ['bad', 'Short'], low: ['warn', 'Reorder'], ok: ['ok', 'OK']};
   const rows = d.ribbons.map((g, i) => `<tr class="rbrow-${g.state}">
-      <td><b class="data">${esc(g.code)}</b>${g.color ? ` <span class="rb-color">${esc(g.color)}</span>` : ''}</td><td>${esc(g.width || '')}</td>
+      <td class="rb-name" title="${esc(g.code)}">${g.color ? `<span class="rb-color">${esc(g.color)}</span> <span class="data">${esc(g.code.replace(/^RL GENIUS CSO /, '').replace(/x300m$/, ''))}</span>` : `<b class="data">${esc(g.code)}</b>`}</td><td>${esc(g.width || '')}</td>
       <td><input class="i rb-num" id="rb-oh-${i}" type="number" min="0" step="0.5" value="${g.on_hand}" aria-label="Rolls on hand of ${esc(g.code)} ${esc(g.width)}"
         onkeydown="if(event.key==='Enter')rbSave(${i},'count')"></td>
-      <td><span class="rb-acts"><button class="btn sm quiet" onclick="rbAdjust(${i}, 1)">Received…</button><button class="btn sm quiet" onclick="rbAdjust(${i}, -1)">Used…</button></span></td>
+      <td><span class="rb-acts"><button class="btn sm quiet" onclick="rbAdjust(${i}, 1)" title="Rolls received">+ In</button><button class="btn sm quiet" onclick="rbAdjust(${i}, -1)" title="Rolls used">− Out</button></span></td>
       <td class="num" title="${esc(g.jobs.map(x => x.job + ': ' + x.rolls).join(', '))}">${g.needed ? n(g.needed) : '—'}${g.jobs.length ? ` <small>(${g.jobs.length} job${g.jobs.length > 1 ? 's' : ''})</small>` : ''}</td>
       <td class="num"><b>${n(g.after)}</b></td>
       <td><input class="i rb-num" id="rb-ro-${i}" type="number" min="0" step="0.5" value="${g.reorder_at ?? ''}" placeholder="—" aria-label="Reorder at"
         onkeydown="if(event.key==='Enter')rbSave(${i},'reorder')"></td>
       <td><span class="rb-st ${ST[g.state][0]}">${ST[g.state][1]}</span></td>
       <td><button class="btn sm" onclick="rbSave(${i})">Save</button></td></tr>`).join('');
-  box.innerHTML = `<div style="overflow:auto"><table class="dtab rb-inv"><thead><tr><th>Ribbon</th><th>Width</th><th>On hand (rolls)</th><th></th>
-      <th class="num">Open jobs need</th><th class="num">Left after</th><th>Reorder at</th><th>Status</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+  box.innerHTML = `<div style="overflow:auto"><table class="dtab rb-inv"><thead><tr><th>Ribbon</th><th>Width</th><th>On hand</th><th></th>
+      <th class="num">Jobs need</th><th class="num">Left</th><th>Reorder</th><th>Status</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
     + (d.missing.length ? `<details style="margin-top:10px"><summary>${d.missing.length} open job${d.missing.length > 1 ? 's are' : ' is'} not counted (no material or label size)</summary><p class="d">${d.missing.map(x => `<a onclick="openJob(${x.id})">${esc(x.job)}</a> (${esc(x.why)})`).join(', ')}.</p></details>` : '')
     + (d.log.length ? `<details style="margin-top:10px"><summary>Recent changes</summary><table class="dtab"><tbody>${d.log.map(l =>
         `<tr><td class="nw">${esc(l.ts)}</td><td><span class="data">${esc(l.code)}</span> ${esc(l.width)}</td><td class="num">${l.change > 0 ? '+' : ''}${n(l.change)}</td><td class="num">${n(l.on_hand)} on hand</td><td>${esc(l.note || '')}</td><td>${esc(l.who || '')}</td></tr>`).join('')}</tbody></table></details>` : '')
