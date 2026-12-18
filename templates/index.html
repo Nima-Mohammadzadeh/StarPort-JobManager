@@ -196,7 +196,7 @@ table.jobs{width:100%;border-collapse:collapse}
 .col-title{font-size:14px;font-weight:650;margin:0 0 2px}
 .fieldmsg{font-size:12.5px;min-height:18px}
 .fieldmsg.ok{color:var(--green)} .fieldmsg.bad{color:var(--red)}
-.ribbon-call{font-size:13px;min-height:18px;margin-top:-4px;grid-column:1/-1}
+.ribbon-call{font-size:13px;margin-top:-4px;grid-column:1/-1}.ribbon-call:empty{display:none}
 .ribbon-box{border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;display:flex;flex-direction:column;gap:8px}
 .rb-ok{color:var(--green);font-weight:600} .ribbon-call a{color:var(--accent);cursor:pointer;text-decoration:underline}
 .rb-miss{color:var(--muted)} .rb-warn{color:var(--red);font-weight:600;margin-left:4px}
@@ -1716,22 +1716,6 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
       </div>
       <div class="fieldmsg" id="n-ticket-msg" style="margin-top:-6px"></div>
       <label class="f">Customer<input class="i" id="n-customer" list="dl-customers" autocomplete="off"></label>
-      <div class="ribbon-box">
-        <div class="f">Ribbon
-          <div class="seg jt" id="n-rkind" role="radiogroup" aria-label="Ribbon">
-            <button type="button" role="radio" data-r="std" class="on" aria-checked="true" onclick="setRibbonKind('n', false)">Standard ribbon</button>
-            <button type="button" role="radio" data-r="col" aria-checked="false" onclick="setRibbonKind('n', true)">Colored ribbon</button>
-          </div>
-          <input type="checkbox" id="n-colored" hidden>
-        </div>
-        <div class="grid2">
-          <label class="f">Material<select class="i" id="n-material" data-material></select></label>
-          <label class="f" id="n-rcolor-wrap" hidden>Colored ribbon<select class="i" id="n-rcolor" data-colored></select></label>
-        </div>
-        <div class="ribbon-call" id="n-rcall" aria-live="polite"></div>
-        <label class="f">Or type or pick a ribbon<input class="i" id="n-ribbon" list="dl-ribbons" maxlength="40" autocomplete="off" placeholder="Automatic"></label>
-        <div class="ribbon-call" id="n-ribbon-proof" aria-live="polite"></div>
-      </div>
       <label class="f">Item / description<input class="i" id="n-title" autocomplete="off"></label>
       <div class="grid3">
         <label class="f">Part # (stock number)<input class="i data" id="n-part" list="dl-parts" autocomplete="off" placeholder="e.g. 106-STK006E"></label>
@@ -1739,6 +1723,14 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
         <label class="f">Inlay type<input class="i" id="n-inlay" list="dl-inlays" autocomplete="off"></label>
       </div>
       <div class="fieldmsg stockmsg" id="n-part-msg" aria-live="polite" style="margin-top:-6px"></div>
+      <div class="grid3">
+        <label class="f">Material<select class="i" id="n-material" data-material></select></label>
+        <label class="f">Ribbon<input class="i" id="n-ribbon" list="dl-ribbons" maxlength="40" autocomplete="off" placeholder="Automatic"></label>
+        <label class="f" id="n-rcolor-wrap">Colored ribbon<select class="i" id="n-rcolor" data-colored></select></label>
+      </div>
+      <div class="ribbon-call" id="n-rcall" aria-live="polite"></div>
+      <div class="ribbon-call" id="n-ribbon-proof" aria-live="polite"></div>
+      <input type="checkbox" id="n-colored" hidden>
       <label class="f">Notes<textarea class="i" id="n-notes" rows="2"></textarea></label>
     </div>
     <div class="stack">
@@ -1951,8 +1943,9 @@ async function loadMeta() {
   $('#dl-ribbons').innerHTML = META.ribbons.map(c => `<option value="${esc(c)}">`).join('');
   document.querySelectorAll('select[data-colored]').forEach(sel => sel.innerHTML = '<option value="">Pick the colored ribbon</option>'
     + (META.colored_ribbons || []).map(c => `<option value="${esc(c.name)}">${esc(c.color)}: ${esc(c.name)}</option>`).join(''));
+  $('#n-rcolor').options[0].textContent = 'None (standard)';
   document.querySelectorAll('select[data-material]').forEach(sel => sel.innerHTML = '<option value="">Not set</option>'
-    + (META.materials || []).map(m => `<option value="${esc(m.name)}">${esc(m.name)} (${esc(m.ribbon)} ribbon)</option>`).join(''));
+    + (META.materials || []).map(m => `<option value="${esc(m.name)}">${esc(m.name)}</option>`).join(''));
   const names = [...new Set([operator(), ...(META.names || [])].filter(Boolean))];
   $('#dl-names').innerHTML = names.map(n => `<option value="${esc(n)}">`).join('');
   showSerialStatus(META.serials); showBackupStatus(META.backup);
@@ -2724,13 +2717,12 @@ function colorToggle(p) {
   ribbonPreview(p);
 }
 // New Job: Standard / Colored ribbon choice (the hidden n-colored box keeps the shared code working)
-function setRibbonKind(p, colored, quiet) {
+function setRibbonKind(p, colored, quiet) {   // New job has no toggle: picking a colored ribbon is what makes it colored
   $('#' + p + '-colored').checked = colored;
-  document.querySelectorAll('#' + p + '-rkind button').forEach(b => { const on = (b.dataset.r === 'col') === colored; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
-  $('#' + p + '-rcolor-wrap').hidden = !colored;
   if (!colored) $('#' + p + '-rcolor').value = ''; else if (!quiet) $('#' + p + '-rcolor').focus();
   ribbonPreview(p);
 }
+$('#n-rcolor').addEventListener('change', () => { $('#n-colored').checked = !!$('#n-rcolor').value; });
 // What the job's approved proof says (from /api/upc), and whether the ribbon picked matches it.
 let N_PROOF = null;
 function proofRibbonCheck() {
