@@ -17,6 +17,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Job pane: status button plus Roll tracking, Open folder and Edit out front; everything else moved into the ⋯ menu. Esc closes the menu without closing the job, and the menu stays inside the pane.
 - Job pane: stronger contrast between areas. The header and buttons sit on a white band, and Notes, Job info and Files are separate cards on a darker background.
 - Jobs screen: Priority and Recent activity share the side column as tabs in one card (the last one used is remembered).
+- Tools: on narrower screens, a left menu shows one tool at a time (wide screens keep the three side by side). Settings: Data and backups and Backup schedule are now one Backups section with a single Back up now button.
 
 ## [3.4.1] - 2026-12-18
 

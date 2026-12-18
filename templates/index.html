@@ -577,6 +577,16 @@ details.more p.d{margin:6px 0 0}
 /* tools */
 .tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(520px,1fr));gap:16px}
 .tools .panel{max-width:none;margin:0}
+/* Tools: side by side on wide screens; on narrow ones a left menu shows one tool at a time. */
+.tools-layout{grid-template-columns:minmax(0,1fr)}
+.tools-layout #tool-nav{display:none}
+@container app (max-width:1600px){
+  .tools-layout{grid-template-columns:220px minmax(0,1fr)}
+  .tools-layout #tool-nav{display:flex}
+  .tools-layout .tools{grid-template-columns:minmax(0,1fr)}
+  #v-tools .panel[data-tool]:not(.show){display:none}
+}
+@container app (max-width:900px){.tools-layout{grid-template-columns:minmax(0,1fr)}}
 .serhealth{font-size:13px;display:flex;flex-direction:column;gap:3px}
 .serhealth .bad{color:var(--red);font-weight:600}.serhealth .ok{color:var(--green);font-weight:600}
 .sertable{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
@@ -1395,8 +1405,14 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
   <!-- Tools -->
   <section class="view" id="v-tools">
     <div class="bar"><h1>Tools</h1><span style="color:var(--muted);font-size:13px">Standalone helpers. Nothing here creates a job.</span></div>
+    <div class="set-layout tools-layout">
+    <nav class="set-nav" id="tool-nav" aria-label="Tools">
+      <button data-tool="roll" onclick="setToolsSection('roll')">Print roll sheet</button>
+      <button data-tool="db" onclick="setToolsSection('db')">Encoding database</button>
+      <button data-tool="serial" onclick="setToolsSection('serial')">Serial numbers</button>
+    </nav>
     <div class="tools">
-      <div class="panel tool">
+      <div class="panel tool" data-tool="roll">
         <h2>Roll tracker and checklist</h2>
         <p class="d">Print a roll tracker (QC sheet) or an encoding checklist from details you type in. For a job that already exists, use its own Print roll sheet button instead.</p>
         <div class="grid3">
@@ -1417,7 +1433,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
         <div style="display:flex;gap:8px;margin-top:4px"><button class="btn primary" onclick="toolPrint('roll-sheet')">Print roll tracker</button>
           <button class="btn" onclick="toolPrint('checklist')">Print checklist</button></div>
       </div>
-      <div class="panel tool">
+      <div class="panel tool" data-tool="db">
         <h2>Encoding database</h2>
         <p class="d">Download Serial # / UPC / EPC files. A new range is recorded in the serial registry like a job, so it can never be reused.</p>
         <div class="seg sm" id="db-mode" style="width:max-content;margin-bottom:12px"><button class="on" data-m="new">New serial range</button><button data-m="job">For an existing job</button></div>
@@ -1432,7 +1448,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
         <div class="fieldmsg" id="db-msg"></div>
         <button class="btn primary" onclick="toolDatabase(this)">Download database</button>
       </div>
-      <div class="panel tool" id="serial-tool">
+      <div class="panel tool" id="serial-tool" data-tool="serial">
         <h2>Serial numbers</h2>
         <p class="d">Look up every range used for a UPC, set a range aside, or record serials that were used outside this app. Nothing here ever lowers the next serial.</p>
         <div id="ser-health" class="serhealth"></div>
@@ -1442,6 +1458,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
         <div id="ser-out"></div>
       </div>
     </div>
+    </div>
   </section>
 
   <!-- Settings -->
@@ -1449,24 +1466,37 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
     <div class="bar"><h1>Settings</h1></div>
     <div class="set-layout">
     <nav class="set-nav" id="set-nav" aria-label="Settings sections">
-      <button data-sec="data" onclick="setSettingsSection('data')">Data and backups</button>
-      <button data-sec="backup" onclick="setSettingsSection('backup')">Backup schedule</button>
+      <button data-sec="data" onclick="setSettingsSection('data')">Backups</button>
       <button data-sec="printers" onclick="setSettingsSection('printers')">Printers</button>
-      <button data-sec="shared" onclick="setSettingsSection('shared')">Shared settings</button>
       <button data-sec="pc" onclick="setSettingsSection('pc')">This PC</button>
       <button data-sec="tablets" onclick="setSettingsSection('tablets')">Tablets and handhelds</button>
+      <button data-sec="shared" onclick="setSettingsSection('shared')">Shared settings</button>
       <button data-sec="import" onclick="setSettingsSection('import')">Import old app</button>
       <button class="egg-btn" type="button" tabindex="-1" aria-hidden="true" onclick="arcadeKnock()"></button>
     </nav>
     <div class="set-body">
     <div class="panel show" data-sec="data" id="data-panel">
-      <h2>Data and backups</h2>
+      <h2>Backups</h2>
       <details class="more"><summary>About this</summary><p class="d">There is no single database. Each kind of data has one place that is its source of truth, listed below with whether it can be reached and whether the backups cover it. The app database, serial registry, template previews and config.ini are backed up together; files on the share are not, so the share needs its own backup.</p></details>
       <div id="dp-warn"></div>
       <div style="overflow:auto"><table class="dtab"><thead><tr><th>Data</th><th>Source of truth for</th><th>Location</th><th>Status</th><th>In backups?</th></tr></thead><tbody id="dp-rows"></tbody></table></div>
       <div id="dp-bk" class="dp-bk"></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn primary" onclick="backupNow(this)">Back up now</button><button class="btn" onclick="verifyBackup(this)">Check the latest backup</button></div>
       <div class="fieldmsg" id="dp-verify" style="margin-top:8px"></div>
+    </div>
+    <div class="panel" data-sec="data" id="backup-schedule-panel">
+      <h2>Backup schedule</h2>
+      <details class="more"><summary>About this</summary><p class="d">Each backup zips the database, serial registry, serial journal, template previews and config.ini, then checks that the serial history in the zip is complete. With no folder set, backups go to a <b>backups</b> folder next to the app: that is this PC only, so set a folder on the share. A folder here also switches on the serial journal. To restore in an emergency, close the app and drag a backup zip onto <b>restore_backup.bat</b> (see RESTORE.md). A restore never moves serial numbers backwards.</p></details>
+      <div class="stack">
+        <label class="f">Backup folder<input class="i" id="s-bdir" placeholder="Z:\3 Encoding and Printing Files\Operations\Backups"></label>
+        <div class="grid3">
+          <label class="f">Every (hours)<input class="i" id="s-bint" type="number" min="1"></label>
+          <label class="f">Keep newest<input class="i" id="s-bkeep" type="number" min="5"></label>
+          <label class="f">Automatic<select class="i" id="s-bauto"><option value="1">On</option><option value="0">Off</option></select></label>
+        </div>
+        <div style="display:flex;gap:8px"><button class="btn primary" onclick="saveBackup(this)">Save backup settings</button></div>
+      </div>
+      <div class="blist" id="blist"></div>
     </div>
     <div class="panel" data-sec="pc">
       <h2>This computer</h2>
@@ -1557,20 +1587,6 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
           <label class="f">Archive completed jobs after (hours)<input class="i" id="s-autoarch" type="number" min="0" max="8760" step="1"><span class="hint">0 turns it off. Jobs marked Complete move to the Archive by themselves.</span></label></div>
         <div><button class="btn primary" onclick="saveShared(this)">Save shared settings</button></div>
       </div>
-    </div>
-    <div class="panel" data-sec="backup">
-      <h2>Backups</h2>
-      <details class="more"><summary>About this</summary><p class="d">Each backup zips the database, serial registry, serial journal, template previews and config.ini, then checks that the serial history in the zip is complete. With no folder set, backups go to a <b>backups</b> folder next to the app: that is this PC only, so set a folder on the share. A folder here also switches on the serial journal. To restore in an emergency, close the app and drag a backup zip onto <b>restore_backup.bat</b> (see RESTORE.md). A restore never moves serial numbers backwards.</p></details>
-      <div class="stack">
-        <label class="f">Backup folder<input class="i" id="s-bdir" placeholder="Z:\3 Encoding and Printing Files\Operations\Backups"></label>
-        <div class="grid3">
-          <label class="f">Every (hours)<input class="i" id="s-bint" type="number" min="1"></label>
-          <label class="f">Keep newest<input class="i" id="s-bkeep" type="number" min="5"></label>
-          <label class="f">Automatic<select class="i" id="s-bauto"><option value="1">On</option><option value="0">Off</option></select></label>
-        </div>
-        <div style="display:flex;gap:8px"><button class="btn primary" onclick="saveBackup(this)">Save backup settings</button><button class="btn" onclick="backupNow(this)">Back up now</button></div>
-      </div>
-      <div class="blist" id="blist"></div>
     </div>
     <div class="panel" data-sec="import">
       <h2>Bring data over from the old app</h2>
@@ -2977,8 +2993,24 @@ async function loadSettings() {
   loadDataPanel(); loadBackups(); showHelperState(); showPrintState(); loadRewind(); loadFloorLink();
   setSettingsSection(pref('setsec', 'data'));
 }
+/* sections-logic:start */
+/* Which Tools / Settings section to show from the saved choice (tests/tools_settings_test.js). */
+const SECTION_ALIASES = {backup: 'data'};   // "Backup schedule" was merged into Backups
+function pickSection(saved, keys, fallback) {
+  const k = SECTION_ALIASES[saved] || saved;
+  return keys.includes(k) ? k : fallback;
+}
+/* sections-logic:end */
+const navKeys = (sel, attr) => [...document.querySelectorAll(sel + ' button[' + attr + ']')].map(b => b.getAttribute(attr));
+function setToolsSection(k) {
+  k = pickSection(k, navKeys('#tool-nav', 'data-tool'), 'roll');
+  setPref('toolsec', k);
+  document.querySelectorAll('#tool-nav button').forEach(b => { const on = b.dataset.tool === k; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
+  document.querySelectorAll('#v-tools .panel[data-tool]').forEach(el => el.classList.toggle('show', el.dataset.tool === k));
+}
+setToolsSection(pref('toolsec', ''));
 function setSettingsSection(k) {
-  if (!document.querySelector(`#set-nav [data-sec="${k}"]`)) k = 'data';
+  k = pickSection(k, navKeys('#set-nav', 'data-sec'), 'data');
   setPref('setsec', k);
   document.querySelectorAll('#set-nav button').forEach(b => { const on = b.dataset.sec === k; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
   document.querySelectorAll('#v-settings .panel[data-sec]').forEach(el => el.classList.toggle('show', el.dataset.sec === k));
@@ -3949,7 +3981,7 @@ async function resolveConflict(id, job) {
     renderSerialHealth(r.health); showSerialStatus(r.health); toast('Conflict marked as reviewed. The range stays recorded.'); }
   catch (e) { toast(e.message, true); }
 }
-function openSerialTool() { showView('tools'); setTimeout(() => { $('#serial-tool').scrollIntoView({behavior: 'smooth'}); $('#ser-upc').focus(); }, 50); }
+function openSerialTool() { showView('tools'); setToolsSection('serial'); setTimeout(() => { $('#serial-tool').scrollIntoView({behavior: 'smooth'}); $('#ser-upc').focus(); }, 50); }
 async function serialLookup() {
   const upc = $('#ser-upc').value.trim(), out = $('#ser-out');
   if (upcProblem(upc) || !upc) { out.innerHTML = `<div class="fieldmsg bad">${esc(upcProblem(upc) || 'Enter a UPC')}</div>`; return; }
