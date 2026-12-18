@@ -104,14 +104,28 @@ def journal_highs(text):
     return out
 
 
+def extract_db(z):
+    """Copy local.db out of an open backup zip into a temp file and return its path.
+    The temp file is removed again if the copy fails."""
+    fd, tmp = tempfile.mkstemp(suffix=".db"); os.close(fd)
+    try:
+        with z.open("local.db") as src, open(tmp, "wb") as dst:
+            shutil.copyfileobj(src, dst)
+    except BaseException:
+        os.remove(tmp)
+        raise
+    return tmp
+
+
 # ── data sheet series (CDO, Venture Research, Excelta...) ──────────────────────
 SHEET_NAME = re.compile(r"^[a-z0-9_]+$")             # a sheet key, never a path
 
 
-def sheet_log_highs(text):
-    """Highest END in the text of one data sheet log ("TS | JOB | START | END | QTY | NOTE"), or None."""
+def sheet_log_highs(lines):
+    """Highest END in the lines of one data sheet log ("TS | JOB | START | END | QTY | NOTE"), or None.
+    sheet_serials uses it too, so allocation and backup checks read the log the same way."""
     best = None
-    for line in text.splitlines():
+    for line in lines:
         parts = [x.strip() for x in line.split("|")]
         if line.startswith("#") or len(parts) < 5:
             continue
@@ -182,13 +196,9 @@ def _merge_max(*maps):
 # ── writing ───────────────────────────────────────────────────────────────────
 def _copy_registry_file(upc, src, z):
     """Copy one registry file under that UPC's locks, so no half-written line is copied."""
-    with R._thread_lock_for(upc):
-        lock = R._acquire_file_lock(upc)
-        try:
-            with open(src, "rb") as fh:
-                z.writestr(f"serial_registry/{upc}.txt", fh.read())
-        finally:
-            R._release_file_lock(lock)
+    with R.locked(upc):
+        with open(src, "rb") as fh:
+            z.writestr(f"serial_registry/{upc}.txt", fh.read())
 
 
 def _count_job_folders(base):
@@ -226,7 +236,7 @@ def write_snapshot(part_path, *, db_path, registry_dir, thumbnail_dir, config_in
                     with open(fp, "r", encoding="utf-8", errors="replace") as fh:
                         text = fh.read()
                     z.writestr(f"data_sheets/{sheet}.txt", text)
-                    end = sheet_log_highs(text)
+                    end = sheet_log_highs(text.splitlines())
                     if end is not None:
                         sheet_high[sheet] = max(sheet_high.get(sheet, 0), end)
                 if sheet_journal_path and os.path.isfile(sheet_journal_path):
@@ -317,9 +327,7 @@ def verify_backup(path):
             if "local.db" not in names:
                 out["error"] = "local.db is missing from the backup"
                 return out
-            fd, tmp = tempfile.mkstemp(suffix=".db"); os.close(fd)
-            with z.open("local.db") as src, open(tmp, "wb") as dst:
-                shutil.copyfileobj(src, dst)
+            tmp = extract_db(z)
             if out["has_journal"]:
                 try:
                     list(csv.DictReader(io.StringIO(z.read("serial_journal.csv").decode("utf-8"))))
@@ -358,7 +366,7 @@ def verify_backup(path):
                 seen.add(upc)
         # (d) the data sheet records in the zip cover the highest number of every series at backup time
         have_sheet = _merge_max(sheet_db_highs(conn),
-                                {k: v for k, v in ((k, sheet_log_highs(t)) for k, t in zsheet_logs.items()) if v is not None},
+                                {k: v for k, v in ((k, sheet_log_highs(t.splitlines())) for k, t in zsheet_logs.items()) if v is not None},
                                 sheet_journal_highs(zsheet_journal) if zsheet_journal else {})
         for sheet, need in sorted(manifest.get("sheet_high", {}).items()):
             have = have_sheet.get(sheet)

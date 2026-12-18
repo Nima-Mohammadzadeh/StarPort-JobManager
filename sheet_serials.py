@@ -21,6 +21,7 @@ import csv
 import threading
 from datetime import datetime
 
+import backup
 import db as DB
 import serial_registry as R
 import serial_store as SS
@@ -97,35 +98,20 @@ def _log_last_end(sheet):
     p = _log_path(sheet)
     if not os.path.isfile(p):
         return None
-    best = None
     with open(p, "r", encoding="utf-8") as fh:
-        for line in fh:
-            parts = [x.strip() for x in line.split("|")]
-            if line.startswith("#") or len(parts) < 5:
-                continue
-            try:
-                best = max(best or 0, int(parts[3]))
-            except ValueError:
-                pass
-    return best
+        return backup.sheet_log_highs(fh)
 
 
 def _journal_last_end(sheet):
     p = _journal_file()
     if not p or not os.path.isfile(p):
         return None
-    best = None
     try:
         with open(p, "r", encoding="utf-8", newline="") as fh:
-            for row in csv.DictReader(fh):
-                try:
-                    if row["sheet"] == sheet:
-                        best = max(best or 0, int(row["end"]))
-                except (KeyError, ValueError, TypeError):
-                    pass
+            text = fh.read()
     except OSError:
         return None
-    return best
+    return backup.sheet_journal_highs(text).get(sheet)
 
 
 def last_end(sheet, conn=None):
@@ -181,35 +167,31 @@ def reserve(sheet, job_number, qty, who=None, note="base"):
     qty = int(qty)
     if qty <= 0:
         raise SheetSerialError("Quantity must be positive")
-    with _lock:
-        lock_path = R._acquire_file_lock(f"sheet_{sheet}")
+    with R.locked(f"sheet_{sheet}", _lock):
+        conn = DB.open()
         try:
-            conn = DB.open()
-            try:
-                conn.execute("BEGIN IMMEDIATE")
-                start = cfg["first"]
-                last = _all_last_ends(conn, sheet)
-                if last is not None:
-                    start = max(start, last + 1)
-                end = start + qty - 1
-                if end > cfg["max"]:
-                    raise SheetSerialError(
-                        f"That would run past {cfg['max']:,}, the largest number {cfg['limit']} "
-                        f"(next free is {start:,}).")
-                ts = _now()
-                _append_log(sheet, job_number, start, end, qty, note, ts)
-                conn.execute('INSERT INTO sheet_serials (sheet, job_number, start, "end", qty, note, created_by, created_at)'
-                             " VALUES (?,?,?,?,?,?,?,?)", (sheet, job_number, start, end, qty, note, who, ts))
-                conn.commit()
-            except Exception:
-                conn.rollback()
-                raise
-            finally:
-                conn.close()
-            _append_journal(sheet, job_number, start, end, qty, note, who, ts)
-            return {"sheet": sheet, "start": start, "end": end, "qty": qty, "job_number": job_number}
+            conn.execute("BEGIN IMMEDIATE")
+            start = cfg["first"]
+            last = _all_last_ends(conn, sheet)
+            if last is not None:
+                start = max(start, last + 1)
+            end = start + qty - 1
+            if end > cfg["max"]:
+                raise SheetSerialError(
+                    f"That would run past {cfg['max']:,}, the largest number {cfg['limit']} "
+                    f"(next free is {start:,}).")
+            ts = _now()
+            _append_log(sheet, job_number, start, end, qty, note, ts)
+            conn.execute('INSERT INTO sheet_serials (sheet, job_number, start, "end", qty, note, created_by, created_at)'
+                         " VALUES (?,?,?,?,?,?,?,?)", (sheet, job_number, start, end, qty, note, who, ts))
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
         finally:
-            R._release_file_lock(lock_path)
+            conn.close()
+        _append_journal(sheet, job_number, start, end, qty, note, who, ts)
+        return {"sheet": sheet, "start": start, "end": end, "qty": qty, "job_number": job_number}
 
 
 def void(alloc, reason):

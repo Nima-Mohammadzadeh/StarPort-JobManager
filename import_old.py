@@ -112,8 +112,8 @@ def main():
 
     if not dry:
         bk = f"{config.DB_PATH}.before-import-{datetime.now():%Y%m%d-%H%M%S}"
-        src, dst = sqlite3.connect(config.DB_PATH), sqlite3.connect(bk)
-        src.backup(dst); dst.close(); src.close()
+        import db as DB
+        DB.copy_file(config.DB_PATH, bk)
         print(f"\n  Safety copy of the new database: {bk}")
 
     # ── Serial registry ──────────────────────────────────────────────────────

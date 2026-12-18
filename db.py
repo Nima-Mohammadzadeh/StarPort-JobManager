@@ -32,6 +32,20 @@ def open():
     return conn
 
 
+def copy_file(src_path, dst_path):
+    """Copy one database file to another with SQLite's backup API, closing both connections
+    even if the copy fails."""
+    src = sqlite3.connect(src_path)
+    try:
+        dst = sqlite3.connect(dst_path)
+        try:
+            src.backup(dst)
+        finally:
+            dst.close()
+    finally:
+        src.close()
+
+
 def exists() -> bool:
     """True when DB_PATH holds a Job Manager database (a readable SQLite file with a jobs table).
     Only looks: a missing, empty or foreign file is left exactly as it is."""

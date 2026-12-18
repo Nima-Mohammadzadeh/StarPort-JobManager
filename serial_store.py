@@ -146,15 +146,7 @@ def _jobs_last_end(conn, upc):
     """Fourth safety net: the highest serial any job in the database used for this UPC,
     worked out from its start serial and quantity. Protects against a registry folder
     that was never copied or was lost."""
-    from generators import production_qty
-    best = None
-    for r in conn.execute("SELECT start_serial, quantity, overage_pct FROM jobs WHERE upc=? AND start_serial IS NOT NULL", (upc,)):
-        if r[0] and r[1]:
-            end = int(r[0]) + production_qty(int(r[1]), float(r[2] or 0)) - 1
-            best = end if best is None else max(best, end)
-    for r in _addition_rows(conn, upc):
-        best = r[2] if best is None else max(best, r[2])
-    return best
+    return max((r["end"] for r in _jobs_ranges(conn, upc)), default=None)
 
 
 def _addition_rows(conn, upc):

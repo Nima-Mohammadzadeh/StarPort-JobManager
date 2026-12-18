@@ -40,6 +40,7 @@ import os
 import time
 import socket
 import threading
+from contextlib import contextmanager
 from datetime import datetime
 
 # ── Constants ─────────────────────────────────────────────────────────────────
@@ -135,6 +136,18 @@ def _release_file_lock(lock_path: str) -> None:
         pass
 
 
+@contextmanager
+def locked(key: str, thread_lock=None):
+    """Hold the in-process lock (the key's own unless one is given) and then the cross-process
+    file lock for `key`, releasing both in reverse order."""
+    with (thread_lock or _thread_lock_for(key)):
+        lock_path = _acquire_file_lock(key)
+        try:
+            yield
+        finally:
+            _release_file_lock(lock_path)
+
+
 # ── Registry I/O ──────────────────────────────────────────────────────────────
 def _read_last_end(upc: str) -> int | None:
     path = _registry_path(upc)
@@ -194,42 +207,37 @@ def allocate_serials(upc: str, job_number: str, adjusted_qty: int,
     if adjusted_qty <= 0:
         raise ValueError(f"Quantity must be positive, got: {adjusted_qty}")
 
-    # Layer 1: in-process thread lock (cheap, prevents same-process races)
-    with _thread_lock_for(upc):
-        # Layer 2: cross-process file lock (expensive, prevents cross-machine races)
-        lock_path = _acquire_file_lock(upc)
+    # Thread lock (cheap, same process), then file lock (other processes and PCs)
+    with locked(upc):
+        last_end = _read_last_end(upc)
+        is_new   = (last_end is None)
+        natural  = SERIAL_START_DEFAULT if is_new else (last_end + 1)
+        start    = natural
+        if min_start is not None:
+            if min_start < natural:
+                raise ValueError(f"Start serial {min_start:,} would reuse serials already used for "
+                                 f"this UPC. The next free serial is {natural:,}.")
+            start = min_start
+        end      = start + adjusted_qty - 1
+        if end >= 1 << 38:
+            raise ValueError("That range runs past the largest serial an EPC can hold.")
+        if start > natural:
+            overage_note = f"{overage_note}; {skip_reason}, skipped {start - natural:,}"
+
         try:
-            last_end = _read_last_end(upc)
-            is_new   = (last_end is None)
-            natural  = SERIAL_START_DEFAULT if is_new else (last_end + 1)
-            start    = natural
-            if min_start is not None:
-                if min_start < natural:
-                    raise ValueError(f"Start serial {min_start:,} would reuse serials already used for "
-                                     f"this UPC. The next free serial is {natural:,}.")
-                start = min_start
-            end      = start + adjusted_qty - 1
-            if end >= 1 << 38:
-                raise ValueError("That range runs past the largest serial an EPC can hold.")
-            if start > natural:
-                overage_note = f"{overage_note}; {skip_reason}, skipped {start - natural:,}"
+            _append_allocation(upc, job_number, start, end, adjusted_qty, overage_note)
+        except Exception as e:
+            raise RuntimeError(f"Failed to write serial registry for UPC {upc}: {e}") from e
 
-            try:
-                _append_allocation(upc, job_number, start, end, adjusted_qty, overage_note)
-            except Exception as e:
-                raise RuntimeError(f"Failed to write serial registry for UPC {upc}: {e}") from e
-
-            return {
-                "start":      start,
-                "end":        end,
-                "qty":        adjusted_qty,
-                "upc":        upc,
-                "job_number": job_number,
-                "is_new_upc": is_new,
-                "skipped":    start - natural,
-            }
-        finally:
-            _release_file_lock(lock_path)
+        return {
+            "start":      start,
+            "end":        end,
+            "qty":        adjusted_qty,
+            "upc":        upc,
+            "job_number": job_number,
+            "is_new_upc": is_new,
+            "skipped":    start - natural,
+        }
 
 
 class SerialOverlap(ValueError):
@@ -264,22 +272,18 @@ def allocate_range(upc: str, job_number: str, start: int, adjusted_qty: int,
     end = start + adjusted_qty - 1
     if end >= 1 << 38:
         raise ValueError("That range runs past the largest serial an EPC can hold.")
-    with _thread_lock_for(upc):
-        lock_path = _acquire_file_lock(upc)
+    with locked(upc):
+        clash = overlapping(read_records(upc), start, end)
+        if clash:
+            raise SerialOverlap(start, end, clash)
+        last_end = _read_last_end(upc)
+        natural = SERIAL_START_DEFAULT if last_end is None else last_end + 1
         try:
-            clash = overlapping(read_records(upc), start, end)
-            if clash:
-                raise SerialOverlap(start, end, clash)
-            last_end = _read_last_end(upc)
-            natural = SERIAL_START_DEFAULT if last_end is None else last_end + 1
-            try:
-                _append_allocation(upc, job_number, start, end, adjusted_qty, overage_note)
-            except Exception as e:
-                raise RuntimeError(f"Failed to write serial registry for UPC {upc}: {e}") from e
-            return {"start": start, "end": end, "qty": adjusted_qty, "upc": upc, "job_number": job_number,
-                    "is_new_upc": last_end is None, "skipped": max(0, start - natural)}
-        finally:
-            _release_file_lock(lock_path)
+            _append_allocation(upc, job_number, start, end, adjusted_qty, overage_note)
+        except Exception as e:
+            raise RuntimeError(f"Failed to write serial registry for UPC {upc}: {e}") from e
+        return {"start": start, "end": end, "qty": adjusted_qty, "upc": upc, "job_number": job_number,
+                "is_new_upc": last_end is None, "skipped": max(0, start - natural)}
 
 
 def seed_last_used(upc: str, last_used: int, note: str = "ran before this app") -> dict:
@@ -288,17 +292,13 @@ def seed_last_used(upc: str, last_used: int, note: str = "ran before this app") 
     upc = upc.strip()
     if not upc.isdigit() or len(upc) != 12:
         raise ValueError(f"UPC must be exactly 12 digits, got: {upc!r}")
-    with _thread_lock_for(upc):
-        lock_path = _acquire_file_lock(upc)
-        try:
-            last_end = _read_last_end(upc)
-            floor = SERIAL_START_DEFAULT - 1 if last_end is None else last_end
-            if last_used <= floor:
-                return {"changed": False, "next_start": floor + 1}
-            _append_allocation(upc, "HISTORY", floor + 1, last_used, 0, note)
-            return {"changed": True, "next_start": last_used + 1}
-        finally:
-            _release_file_lock(lock_path)
+    with locked(upc):
+        last_end = _read_last_end(upc)
+        floor = SERIAL_START_DEFAULT - 1 if last_end is None else last_end
+        if last_used <= floor:
+            return {"changed": False, "next_start": floor + 1}
+        _append_allocation(upc, "HISTORY", floor + 1, last_used, 0, note)
+        return {"changed": True, "next_start": last_used + 1}
 
 
 def peek_next_start(upc: str) -> int:
@@ -337,19 +337,15 @@ def append_records(upc: str, records: list[dict]) -> None:
     if not records:
         return
     upc = upc.strip()
-    with _thread_lock_for(upc):
-        lock_path = _acquire_file_lock(upc)
-        try:
-            os.makedirs(REGISTRY_DIR, exist_ok=True)
-            path = _registry_path(upc)
-            is_new = not os.path.isfile(path)
-            with open(path, "a", encoding="utf-8") as f:
-                if is_new:
-                    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-                    f.write(f"# UPC Serial Registry: {upc}\n# Initialized: {now}\n"
-                            "# Format: TIMESTAMP | JOB_NUMBER | START | END | QTY | NOTE\n#\n")
-                for r in records:
-                    note = str(r.get("note") or "").replace("|", "/")
-                    f.write(f"{r['timestamp']} | {r['job_number']} | {r['start']} | {r['end']} | {r['qty']} | {note}\n")
-        finally:
-            _release_file_lock(lock_path)
+    with locked(upc):
+        os.makedirs(REGISTRY_DIR, exist_ok=True)
+        path = _registry_path(upc)
+        is_new = not os.path.isfile(path)
+        with open(path, "a", encoding="utf-8") as f:
+            if is_new:
+                now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                f.write(f"# UPC Serial Registry: {upc}\n# Initialized: {now}\n"
+                        "# Format: TIMESTAMP | JOB_NUMBER | START | END | QTY | NOTE\n#\n")
+            for r in records:
+                note = str(r.get("note") or "").replace("|", "/")
+                f.write(f"{r['timestamp']} | {r['job_number']} | {r['start']} | {r['end']} | {r['qty']} | {note}\n")

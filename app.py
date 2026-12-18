@@ -75,6 +75,11 @@ def actor():
         return None
 
 
+def _who(data, key="operator"):
+    """The name sent with a change (trimmed to 40 characters), else the browser's operator name."""
+    return (data.get(key) or "").strip()[:40] or actor()
+
+
 def log_activity(conn, kind, job_id, message, who=None):
     conn.execute("INSERT INTO activity (ts, job_id, kind, actor, message) VALUES (?,?,?,?,?)",
                  (now_str(), job_id, kind, who or actor(), message))
@@ -148,24 +153,24 @@ def repair_data(conn):
 DEFAULT_PRINTERS = "Printer 1\nPrinter 2\nPrinter 3\nPrinter 4"
 
 
-def clean_printers(raw) -> str:
-    """One printer name per line (commas also split), trimmed, no repeats, at most 24 names."""
+def _clean_names(raw, name_max, count_max) -> str:
+    """One name per line (commas and semicolons also split), trimmed, no repeats ignoring case."""
     seen, out = set(), []
     for part in re.split(r"[\n,;]+", str(raw or "")):
-        name = " ".join(part.split())[:30]
+        name = " ".join(part.split())[:name_max]
         if name and name.lower() not in seen:
             seen.add(name.lower()); out.append(name)
-    return "\n".join(out[:24])
+    return "\n".join(out[:count_max])
+
+
+def clean_printers(raw) -> str:
+    """At most 24 printer names of 30 characters."""
+    return _clean_names(raw, 30, 24)
 
 
 def clean_encoders(raw) -> str:
-    """One encoder name per line (commas also split), trimmed, no repeats, at most 40 names of 40 characters."""
-    seen, out = set(), []
-    for part in re.split(r"[\n,;]+", str(raw or "")):
-        name = " ".join(part.split())[:40]
-        if name and name.lower() not in seen:
-            seen.add(name.lower()); out.append(name)
-    return "\n".join(out[:40])
+    """At most 40 encoder names of 40 characters."""
+    return _clean_names(raw, 40, 40)
 
 
 def get_setting(key, default=""):
@@ -1018,6 +1023,11 @@ ROLL_SUMMARY = """(SELECT COUNT(*) FROM job_rolls r WHERE r.job_id=j.id) AS roll
                   (SELECT COUNT(*) FROM job_rolls r WHERE r.job_id=j.id AND r.status='paused') AS roll_paused"""
 
 
+# One search word: matches any of these columns (one ? per column).
+JOB_SEARCH = ("(j.job_number LIKE ? OR j.customer LIKE ? OR j.title LIKE ? OR j.job_ticket LIKE ?"
+              " OR j.po_number LIKE ? OR j.upc LIKE ? OR j.part_number LIKE ? OR j.inlay_type LIKE ?)")
+
+
 @app.route("/api/jobs")
 def api_jobs():
     view = request.args.get("view", "active")
@@ -1026,8 +1036,7 @@ def api_jobs():
     sql += "j.archived_at IS NULL" if view == "active" else "j.archived_at IS NOT NULL"
     params = []
     for word in q.split():
-        sql += (" AND (j.job_number LIKE ? OR j.customer LIKE ? OR j.title LIKE ? OR j.job_ticket LIKE ?"
-                " OR j.po_number LIKE ? OR j.upc LIKE ? OR j.part_number LIKE ? OR j.inlay_type LIKE ?)")
+        sql += " AND " + JOB_SEARCH
         params += [f"%{word}%"] * 8
     sql += " ORDER BY j.created_at DESC"
     if view != "active":
@@ -1062,8 +1071,7 @@ def api_archive_list():
         return err("Bad page or size")
     where, params = ["j.archived_at IS NOT NULL"], []
     for word in a.get("q", "").split():
-        where.append("(j.job_number LIKE ? OR j.customer LIKE ? OR j.title LIKE ? OR j.job_ticket LIKE ?"
-                     " OR j.po_number LIKE ? OR j.upc LIKE ? OR j.part_number LIKE ? OR j.inlay_type LIKE ?)")
+        where.append(JOB_SEARCH)
         params += [f"%{word}%"] * 8
     if a.get("customer"):
         where.append("j.customer = ? COLLATE NOCASE"); params.append(a["customer"])
@@ -1204,7 +1212,7 @@ def api_job_edit(job_id):
     sets.append("updated_at=?"); vals += [now_str(), job_id]
     with DB.connect() as conn:
         before = _load_job(conn, job_id)
-        who = (data.get("operator") or "").strip()[:40] or actor()
+        who = _who(data)
         if before:
             new_ticket = (data["job_ticket"] if "job_ticket" in data else before.get("job_ticket")) or ""
             new_status = data.get("status", before["status"])
@@ -1276,7 +1284,7 @@ def api_job_delete(job_id):
 def api_roll_update(job_id, roll_number):
     data = request.get_json(silent=True) or {}
     return _set_rolls(job_id, [roll_number], data.get("status", "complete"),
-                      (data.get("operator") or "").strip()[:40] or actor(),
+                      _who(data),
                       (data.get("note") or "").strip()[:2000])
 
 
@@ -1286,17 +1294,11 @@ def api_roll_printer(job_id, roll_number):
     so an encoder only has to say which printer they are loading it on."""
     data = request.get_json(silent=True) or {}
     printer = " ".join(str(data.get("printer") or "").split())[:30]
-    who = (data.get("operator") or "").strip()[:40] or actor()
+    who = _who(data)
     with DB.connect() as conn:
-        job = _load_job(conn, job_id)
-        if not job:
-            return err("Job not found", 404)
-        if (blocked := _roll_edit_blocked(job)):
-            return blocked
-        ensure_rolls(conn, job)
-        job = _lock_job(conn, job_id)
-        if not job:
-            return err("Job not found", 404)
+        job, error = _job_for_roll_edit(conn, job_id)
+        if error:
+            return error
         row = conn.execute("SELECT status, printer FROM job_rolls WHERE job_id=? AND roll_number=?",
                            (job_id, roll_number)).fetchone()
         if not row:
@@ -1363,7 +1365,7 @@ def api_rolls_bulk(job_id):
     if not nums:
         return err("Select at least one roll")
     return _set_rolls(job_id, nums, data.get("status", "complete"),
-                      (data.get("operator") or "").strip()[:40] or actor())
+                      _who(data))
 
 
 def _ranges(nums):
@@ -1387,6 +1389,21 @@ def _roll_edit_blocked(job):
     if job["status"] == "Cancelled":
         return err("This job is cancelled. Reopen it before changing its rolls.", 409)
     return None
+
+
+def _job_for_roll_edit(conn, job_id):
+    """The job, with its rolls made and its row locked, ready for a roll change: (job, None),
+    or (None, error response) when it is missing, archived or cancelled."""
+    job = _load_job(conn, job_id)
+    if not job:
+        return None, err("Job not found", 404)
+    if (blocked := _roll_edit_blocked(job)):
+        return None, blocked
+    ensure_rolls(conn, job)
+    job = _lock_job(conn, job_id)
+    if not job:
+        return None, err("Job not found", 404)
+    return job, None
 
 
 def _reopen_if_rolls_unfinished(conn, job, who):
@@ -1419,15 +1436,9 @@ def _set_rolls(job_id, nums, status, who, note=""):
     if status not in ("pending", "running", "paused", "complete"):
         return err("Unknown roll status")
     with DB.connect() as conn:
-        job = _load_job(conn, job_id)
-        if not job:
-            return err("Job not found", 404)
-        if (blocked := _roll_edit_blocked(job)):
-            return blocked
-        ensure_rolls(conn, job)
-        job = _lock_job(conn, job_id)
-        if not job:
-            return err("Job not found", 404)
+        job, error = _job_for_roll_edit(conn, job_id)
+        if error:
+            return error
         ts, changed, words = now_str(), [], []
         for n in nums:
             row = conn.execute("SELECT status FROM job_rolls WHERE job_id=? AND roll_number=?", (job_id, n)).fetchone()
@@ -1491,16 +1502,10 @@ def api_rolls_done_through(job_id):
     except (TypeError, ValueError):
         return err("Enter a roll number")
     with DB.connect() as conn:
-        job = _load_job(conn, job_id)
-        if not job:
-            return err("Job not found", 404)
-        if (blocked := _roll_edit_blocked(job)):
-            return blocked
-        ensure_rolls(conn, job)
-        job = _lock_job(conn, job_id)
-        if not job:
-            return err("Job not found", 404)
-        who = (data.get("operator") or "").strip()[:40] or actor()
+        job, error = _job_for_roll_edit(conn, job_id)
+        if error:
+            return error
+        who = _who(data)
         ts = now_str()
         # started_at/by filled in too so duration reporting works for caught-up rolls.
         cur = conn.execute("""UPDATE job_rolls SET status='complete', completed_at=?, completed_by=?,
@@ -1536,7 +1541,7 @@ def api_note_add(job_id):
         job = _load_job(conn, job_id)
         if not job:
             return err("Job not found", 404)
-        who = (data.get("author") or "").strip()[:40] or actor()
+        who = _who(data, "author")
         conn.execute("INSERT INTO job_notes (job_id, roll_number, author, body, important, created_at)"
                      " VALUES (?,?,?,?,?,?)", (job_id, roll, who, body[:2000], important, now_str()))
         short = body if len(body) <= 90 else body[:87] + "…"
@@ -2032,10 +2037,7 @@ def api_job_upload(job_id):
             name = _safe_name(os.path.basename(f.filename or "").strip())
             if not name:
                 continue
-            stem, ext = os.path.splitext(name)
-            target, n = os.path.join(dest_dir, name), 2
-            while os.path.exists(target):          # never overwrite
-                target = os.path.join(dest_dir, f"{stem} ({n}){ext}"); n += 1
+            target = _unique_path(os.path.join(dest_dir, name))      # never overwrite
             f.save(target)
             saved.append(os.path.basename(target))
         if saved:
@@ -2475,11 +2477,7 @@ def match_templates(upc="", customer="", label_size="", part_number="", limit=8)
         seen[k] = r; uniq.append(r)
     out = uniq[:limit]
 
-    thumbs = set()
-    try:
-        thumbs = {os.path.splitext(f)[0] for f in os.listdir(THUMBNAIL_DIR)}
-    except OSError:
-        pass
+    thumbs = _thumb_ids()
     for r in out:
         r["has_thumb"] = str(r["id"]) in thumbs
 
@@ -3188,7 +3186,6 @@ def _list_backups(bdir):
         return []
 
 
-verify_backup = backup.verify_backup        # kept under this name for the routes below
 FAILED_KEEP = 10                           # failed zips kept for inspection
 
 
@@ -3356,7 +3353,7 @@ def api_backup_verify():
     zips = _list_backups(bdir)
     if not zips:
         return err("There is no backup to check yet", 404)
-    v = verify_backup(os.path.join(bdir, zips[-1]))
+    v = backup.verify_backup(os.path.join(bdir, zips[-1]))
     _backup_state["verify"] = v
     return jsonify(v)
 
@@ -3593,7 +3590,7 @@ def api_serials_change(upc):
     if not v["valid"]:
         return err(v["error"])
     data = request.get_json(silent=True) or {}
-    who = (data.get("operator") or "").strip()[:40] or actor()
+    who = _who(data)
     note = (data.get("note") or "").strip()[:200]
     if not who:
         return err("Enter your name")
@@ -3721,7 +3718,7 @@ def tool_database():
                 qty_db = _int(data.get("qty_db"), "Qty per DB file")
             except ValueError as e:
                 return err(str(e))
-            who = (data.get("operator") or "").strip()[:40] or actor()
+            who = _who(data)
             reason = (data.get("note") or "").strip()[:120]
             if not who or not reason:
                 return err("Enter your name and what the file is for")

@@ -44,6 +44,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import config                                  # noqa: E402
+import db as DB                                # noqa: E402
 import serial_registry as R                    # noqa: E402
 import serial_store as SS                      # noqa: E402
 import sheet_serials as SHEETS                 # noqa: E402
@@ -170,9 +171,7 @@ def plan_restore(zip_path):
         names = set(z.namelist())
         manifest = json.loads(z.read("manifest.json")) if "manifest.json" in names else {}
         zreg, _ = backup.read_zip_registry(z)
-        fd, tmp = tempfile.mkstemp(suffix=".db"); os.close(fd)
-        with z.open("local.db") as src, open(tmp, "wb") as dst:
-            shutil.copyfileobj(src, dst)
+        tmp = backup.extract_db(z)
     old = sqlite3.connect(tmp)
     cur_ok = _db_readable(config.DB_PATH)
     cur = sqlite3.connect(config.DB_PATH) if cur_ok else None
@@ -243,8 +242,7 @@ def _safety_copy():
     os.makedirs(dest)
     if os.path.isfile(config.DB_PATH):
         try:
-            src, dst = sqlite3.connect(config.DB_PATH), sqlite3.connect(os.path.join(dest, "local.db"))
-            src.backup(dst); dst.close(); src.close()
+            DB.copy_file(config.DB_PATH, os.path.join(dest, "local.db"))
         except sqlite3.Error:                      # damaged: copy the raw files instead
             for ext in ("", "-wal", "-shm"):
                 if os.path.isfile(config.DB_PATH + ext):
@@ -271,12 +269,8 @@ def _merge_registry_from_zip(z):
             src = os.path.join(tmpdir, f"{upc}.txt")
             with open(src, "wb") as fh:
                 fh.write(z.read(n))
-            with R._thread_lock_for(upc):
-                lock = R._acquire_file_lock(upc)
-                try:
-                    stats[merge_registry(src, os.path.join(config.SERIAL_REGISTRY_DIR, f"{upc}.txt"), False)] += 1
-                finally:
-                    R._release_file_lock(lock)
+            with R.locked(upc):
+                stats[merge_registry(src, os.path.join(config.SERIAL_REGISTRY_DIR, f"{upc}.txt"), False)] += 1
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
     return stats
@@ -289,25 +283,21 @@ def _merge_sheet_logs_from_zip(z):
     for sheet, text in logs.items():
         dest = SHEETS._log_path(sheet)
         os.makedirs(os.path.dirname(dest), exist_ok=True)
-        with SHEETS._lock:
-            lock = R._acquire_file_lock(f"sheet_{sheet}")
-            try:
-                if not os.path.isfile(dest):
-                    with open(dest, "w", encoding="utf-8") as fh:
-                        fh.write(text)
-                    stats["copied"] += 1
-                    continue
-                with open(dest, "r", encoding="utf-8", errors="replace") as fh:
-                    have = set(fh.read().splitlines())
-                missing = [ln for ln in text.splitlines() if ln.strip() and not ln.startswith("#") and ln not in have]
-                if missing:
-                    with open(dest, "a", encoding="utf-8") as fh:
-                        fh.write("".join(ln + "\n" for ln in missing))
-                    stats["merged"] += 1
-                else:
-                    stats["same"] += 1
-            finally:
-                R._release_file_lock(lock)
+        with R.locked(f"sheet_{sheet}", SHEETS._lock):
+            if not os.path.isfile(dest):
+                with open(dest, "w", encoding="utf-8") as fh:
+                    fh.write(text)
+                stats["copied"] += 1
+                continue
+            with open(dest, "r", encoding="utf-8", errors="replace") as fh:
+                have = set(fh.read().splitlines())
+            missing = [ln for ln in text.splitlines() if ln.strip() and not ln.startswith("#") and ln not in have]
+            if missing:
+                with open(dest, "a", encoding="utf-8") as fh:
+                    fh.write("".join(ln + "\n" for ln in missing))
+                stats["merged"] += 1
+            else:
+                stats["same"] += 1
     return stats
 
 
@@ -406,8 +396,7 @@ def _build_db(tmp, keep, plan):
 
 def _install_db(tmp, readable):
     if readable:
-        src, dst = sqlite3.connect(tmp), sqlite3.connect(config.DB_PATH)
-        src.backup(dst); dst.close(); src.close()
+        DB.copy_file(tmp, config.DB_PATH)
         return
     for ext in ("", "-wal", "-shm"):
         if os.path.isfile(config.DB_PATH + ext):
@@ -435,9 +424,7 @@ def apply_restore(zip_path, keep=None, allow_unverified=False, ask=None):
     with zipfile.ZipFile(zip_path) as z:
         reg = _merge_registry_from_zip(z)
         sheet_logs = _merge_sheet_logs_from_zip(z)
-        fd, tmp = tempfile.mkstemp(suffix=".db"); os.close(fd)
-        with z.open("local.db") as src, open(tmp, "wb") as dst:
-            shutil.copyfileobj(src, dst)
+        tmp = backup.extract_db(z)
         try:
             kept = _build_db(tmp, keep, plan)
             _install_db(tmp, plan["current_readable"])
