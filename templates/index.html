@@ -81,6 +81,14 @@ main{padding:20px 18px 60px;max-width:2200px;margin:0 auto}
 .proof-state .none{background:#fdecec;color:#9b1c1c;border-color:#f3c0c0}
 .proof-state .off{background:#eef0f3;color:#555;border-color:#d8dce2}
 .proof-state small{color:var(--muted,#666)}
+/* Proof check: one box, green when an approved proof is found, red when not. Details only on hover. */
+.pcheck{display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:13.5px;font-weight:600;background:none;border:0;padding:2px 0;color:inherit;cursor:default;text-align:left}
+button.pcheck{cursor:pointer}button.pcheck:hover span:last-child{text-decoration:underline}
+.pcheck .box{width:20px;height:20px;border-radius:5px;display:inline-grid;place-items:center;color:#fff;font-size:13px;line-height:1;flex:none}
+.pcheck.yes .box{background:#1e8e3e}.pcheck.yes{color:#1e6b34}
+.pcheck.no .box{background:#c62828}.pcheck.no{color:#9b1c1c}
+.pcheck.na .box{background:#9aa3ad}.pcheck.na{color:var(--muted,#666)}
+.pcheck small{font-weight:400;color:var(--muted,#666)}
 .bar{display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}
 .bar h1{font-size:20px;margin:0 12px 0 0;font-weight:650}
 .search{position:relative;flex:0 1 380px}
@@ -1697,9 +1705,15 @@ function openProofs(url) {
   else if (f.getAttribute('src') === 'about:blank') f.src = '/proofs/';
   if (!$('#v-proofs').classList.contains('on')) showView('proofs');
 }
-const PROOF_STATES = {
-  approved: ['ok', 'Approved proof on file'], on_hold: ['hold', 'Proof on hold, waiting for an admin'],
-  missing: ['none', 'No approved proof yet'], off: ['off', 'Proofs tab is off'], error: ['off', 'Proofs unavailable']};
+// The proof as one check box: green = approved proof found, red = not (no proof, or waiting for customer approval).
+// Proof IDs and details are in the hover text; clicking opens the proof (or the builder when there is none).
+function proofCheckHtml(state, title, onclick, extra) {
+  const look = state === 'approved' ? ['yes', '✓', 'Proof found'] : state === 'on_hold' ? ['no', '✕', 'Waiting for customer approval']
+    : state === 'missing' ? ['no', '✕', 'No proof'] : ['na', '?', 'Proof not checked'];
+  const tag = onclick ? 'button' : 'span';
+  return `<${tag} class="pcheck ${look[0]}" ${onclick ? `type="button" onclick="${onclick}"` : ''} title="${esc(title || look[2])}">`
+    + `<span class="box">${look[1]}</span><span>${look[2]}</span>${extra ? ` <small>${extra}</small>` : ''}</${tag}>`;
+}
 async function loadJobProof(jobId) {
   const box = document.getElementById('job-proof');
   if (!box) return;
@@ -1707,15 +1721,13 @@ async function loadJobProof(jobId) {
   try { d = await api(`/api/jobs/${jobId}/proof`); } catch (e) { d = {state: 'error', message: e.message}; }
   if (!CURRENT || CURRENT.job.id !== jobId || !document.body.contains(box)) return;
   if (d.released) { toast('Proof approved: job moved to Pending'); loadJobs(); return openJob(jobId); }
-  const [cls, label] = PROOF_STATES[d.state] || PROOF_STATES.error;
-  let h = `<span class="pill ${cls}">${label}</span>`;
-  if (d.state === 'approved') h += d.proofs.map(p => `<small>${esc(p.id)}${p.status ? ' · ' + esc(p.status) : ''}</small>`).join('');
-  if (d.state === 'on_hold') h += d.holds.map(p => `<small>${esc(p.id)} sent ${esc((p.created_at || '').slice(0, 10))}</small>`).join('');
-  if (d.message) h += `<small>${esc(d.message)}</small>`;
-  if (d.state === 'off' && CURRENT.proof_library) h += `<a class="btn sm" href="/jobs/${jobId}/proof-library" target="_blank" rel="noopener">Open proof in Proof Library</a>`;
-  else if (d.link) h += `<button class="btn sm" type="button" onclick="openProofs(${esc(JSON.stringify(d.link))})">${d.state === 'missing' ? 'Search Proofs' : 'Open in Proofs'}</button>`;
-  if (d.build) h += `<button class="btn sm primary" type="button" onclick="openProofs(${esc(JSON.stringify(d.build))})">Build a proof for this job</button>`;
-  box.innerHTML = h;
+  const ids = d.state === 'approved' ? (d.proofs || []).map(p => p.id + (p.status ? ' · ' + p.status : ''))
+    : d.state === 'on_hold' ? (d.holds || []).map(p => `${p.id} sent ${(p.created_at || '').slice(0, 10)}`) : [];
+  const title = [...ids, d.message || ''].filter(Boolean).join('\n');
+  const go = d.state === 'missing' && d.build ? d.build : d.link;
+  let click = go ? `openProofs(${esc(JSON.stringify(go))})` : '';
+  if (d.state === 'off' && CURRENT.proof_library) click = `window.open('/jobs/${jobId}/proof-library','_blank','noopener')`;
+  box.innerHTML = proofCheckHtml(d.state, title + (click ? (title ? '\n' : '') + (d.state === 'missing' ? 'Click to build a proof' : 'Click to open the proof') : ''), click);
 }
 
 /* ───────────────────────── jobs list ───────────────────────── */
@@ -2446,13 +2458,8 @@ const runProofCheck = debounce(async () => {
   let d; try { d = await api('/api/proof-check?' + qs); } catch (_) { return; }
   if (N_PROOF_Q !== q) return;                                         // typed on since
   if (d.state === 'unknown' && !d.message) { box.hidden = true; return; }
-  const look = {approved: ['ok', 'Proof approved'], on_hold: ['hold', 'Proof waiting for customer approval'],
-                missing: ['none', 'No approved proof for this UPC'], unknown: ['off', 'Proof status unknown']}[d.state] || ['off', 'Proof status unknown'];
-  let h = `<span class="pill ${look[0]}">${look[1]}</span>`;
-  if (d.proof_id) h += `<small>${esc(d.proof_id)}</small>`;
-  else if (d.hold_id) h += `<small>${esc(d.hold_id)}</small>`;
-  if (d.message) h += `<small>${esc(d.message)}</small>`;
-  if (d.starts) h += `<small>Job starts <b>${esc(d.starts)}</b>${d.starts === 'On Hold' ? ' and moves to Pending once the proof is approved' : ''}</small>`;
+  const title = [d.proof_id || d.hold_id, d.message].filter(Boolean).join('\n');
+  const h = proofCheckHtml(d.state, title, '', d.starts ? `Job starts ${esc(d.starts)}` : '');
   box.innerHTML = h; box.hidden = false;
 }, 300);
 ['upc', 'customer', 'size', 'ticket'].forEach(k => N(k).addEventListener('input', runProofCheck));
