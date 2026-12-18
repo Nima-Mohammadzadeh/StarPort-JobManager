@@ -80,7 +80,40 @@ def job(lib, root, number):
     return dict(job=out['job'], total=out['total'], proofs=[dict(r, pdf='/pdf/' + quote(r['id']) if r['open'] else None) for r in out['results']])
 
 
-def details(p):
+LOCK_FIELDS = (('lock', 'Tag Lock'), ('kill', 'Kill Password'), ('access', 'Access Password'))
+_lock_cache = {}
+
+
+def tag_lock(lib, root, p):
+    """The RFID tag lock written on the proof PDF: {'lock', 'kill', 'access'} ('' when blank or unreadable)."""
+    out = {k: '' for k, _ in LOCK_FIELDS}
+    if lib is None or root is None:
+        return out
+    try:
+        from proof_lookup import resolve_pdf
+        from proof_handoff import form_values
+        path, _ = resolve_pdf(p, lib, root)
+        st = path.stat()
+        key = (str(path), st.st_mtime_ns, st.st_size)
+        if key not in _lock_cache:
+            values = form_values(path)
+            if len(_lock_cache) > 500:
+                _lock_cache.clear()
+            _lock_cache[key] = {k: values.get(name, '') for k, name in LOCK_FIELDS}
+        out.update(_lock_cache[key])
+    except Exception:                       # a missing or odd PDF never blocks the details
+        pass
+    return out
+
+
+def lock_rows(lock):
+    """(label, value) rows for a details screen; one 'Not on the proof' row when the proof has none."""
+    rows = [(label, lock.get(k, '')) for k, label in (('lock', 'Tag lock'), ('kill', 'Kill password'), ('access', 'Access password'))]
+    rows = [r for r in rows if r[1]]
+    return rows or [('Tag lock', 'Not on the proof')]
+
+
+def details(p, lib=None, root=None):
     """Read-only proof details. A PDF modification date is never shown as approval."""
     from qa_workflow import signal
     from customer_policy import approval
@@ -91,7 +124,7 @@ def details(p):
                 approved=str(approved_on) if approved_on else 'Not documented',
                 review=str(sig['due']) if sig['due'] else 'Requires date verification',
                 status=sig['label'], tone=sig['tone'],
-                pdf='/pdf/' + quote(p.id), builder=prefill_link(p))
+                pdf='/pdf/' + quote(p.id), builder=prefill_link(p), **tag_lock(lib, root, p))
 
 
 def summary(m):

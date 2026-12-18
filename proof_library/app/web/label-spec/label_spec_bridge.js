@@ -304,7 +304,7 @@
 
   /* ---------- 4. Proof Library: extra proof details, completeness and sending ---------- */
   const JOBS_API = "/label-spec/api/jobs", LIB_API = "/label-spec/api/library";
-  /* [template field, input id, label, hint] */
+  /* [template field, input id, label, hint, pick list, text for the blank choice] */
   const PL_INPUTS = [
     ["Replaces Proof ID", "pl-replaces", "Replaces Proof ID", "PF-... of the proof this one updates. Blank for a new item."],
     ["Font Type and Size", "pl-font", "Font type and size", "e.g. Arial 8 pt"],
@@ -312,13 +312,19 @@
     ["Print Color", "pl-color", "Print color (colored ribbon)", "", ["", "Blue", "Silver", "Gold", "Red", "White"]],
     ["Printer Speed", "pl-speed", "Printer speed", "e.g. 4 ips"],
     ["Printer Darkness", "pl-dark", "Printer darkness", "e.g. 18"],
-    ["Rewind Orientation", "pl-rewind", "Rewind orientation", "e.g. Out, top first"]
+    ["Rewind Orientation", "pl-rewind", "Rewind orientation", "e.g. Out, top first"],
+    /* RFID tag lock: same choices as app/label_specs.py LOCK_STATES; passwords are 8 hex digits */
+    ["Tag Lock", "pl-lock", "Tag lock", "", ["", "Locked - Permanent", "Locked - Non-permanent", "Unlocked - Permanent", "Unlocked - Non-permanent"], "Not set"],
+    ["Kill Password", "pl-kill", "Kill password (8 hex)", "e.g. 00000000"],
+    ["Access Password", "pl-access", "Access password (8 hex)", "e.g. 1A2B3C4D"]
   ];
+  const HEX_PASSWORDS = ["pl-kill", "pl-access"];
   /* Same lists as app/proof_handoff.py: CORE blocks sending, COMPLETE is what a finished proof shows. */
   const CORE = ["Customer", "UPC or Item Number", "Label Size", "Item Type"];
   const COMPLETE = ["Customer", "Part Description", "UPC or Item Number", "Label Size", "Item Type", "Inlay", "Encoding Scheme",
     "Barcode Type", "Human Readable", "Font Type and Size", "Print", "Printer Speed", "Printer Darkness", "Starting Serial", "Rewind Orientation"];
-  const CARRY = { "Font Type and Size": "pl-font", "Print": "pl-print", "Print Color": "pl-color", "Printer Speed": "pl-speed", "Printer Darkness": "pl-dark", "Rewind Orientation": "pl-rewind" };
+  const CARRY = { "Font Type and Size": "pl-font", "Print": "pl-print", "Print Color": "pl-color", "Printer Speed": "pl-speed", "Printer Darkness": "pl-dark", "Rewind Orientation": "pl-rewind",
+    "Tag Lock": "pl-lock", "Kill Password": "pl-kill", "Access Password": "pl-access" };
   let plJob = "", plSending = false, plLast = null;
 
   function readPL() {
@@ -352,9 +358,9 @@
     if (!panel || $("pl-lib")) return;
     const sec = document.createElement("div");
     sec.className = "psec"; sec.id = "pl-lib";
-    const inputs = PL_INPUTS.map(([, id, label, hint, opts]) => opts
-      ? `<div><label for="${id}">${esc(label)}</label><select id="${id}">${opts.map(o => `<option value="${esc(o)}">${esc(o || "None (standard black ribbon)")}</option>`).join("")}</select></div>`
-      : `<div><label for="${id}">${esc(label)}</label><input id="${id}" type="text" autocomplete="off" maxlength="200" placeholder="${esc(hint)}"></div>`).join("");
+    const inputs = PL_INPUTS.map(([, id, label, hint, opts, blank]) => opts
+      ? `<div><label for="${id}">${esc(label)}</label><select id="${id}">${opts.map(o => `<option value="${esc(o)}">${esc(o || blank || "None (standard black ribbon)")}</option>`).join("")}</select></div>`
+      : `<div><label for="${id}">${esc(label)}</label><input id="${id}" type="text" autocomplete="off" spellcheck="false" maxlength="${HEX_PASSWORDS.includes(id) ? 11 : 200}" placeholder="${esc(hint)}"></div>`).join("");
     sec.innerHTML = `<h3>Proof Library</h3>
       <div class="hint">Everything here is printed on the proof. Printer settings are copied from the proof being replaced when you leave them blank. Notes from step 2 print as Production Notes.</div>
       <div id="pl-fields" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px 16px;margin-top:10px">
@@ -367,7 +373,7 @@
         <span class="hint" id="pl-status" role="status" style="margin:0"></span></div>`;
     const before = $("msg");
     panel.insertBefore(sec, before || null);
-    for (const [, id] of PL_INPUTS) $(id).addEventListener("change", () => { if (id === "pl-replaces") onReplacesChanged(); render(); });
+    for (const [, id] of PL_INPUTS) $(id).addEventListener("change", () => { if (id === "pl-replaces") onReplacesChanged(); if (HEX_PASSWORDS.includes(id)) tidyPassword(id); render(); });
     $("pl-type").addEventListener("change", () => render());
     $("pl-send").addEventListener("click", () => sendToLibrary(false));
     $("pl-find").addEventListener("click", findCurrent);
@@ -378,6 +384,20 @@
     const origAfter = window.afterRender;
     if (typeof origAfter === "function") window.afterRender = function () { const r = origAfter.apply(this, arguments); checkLibrary(); return r; };
     checkLibrary();
+  }
+
+  /* Kill and access passwords: 8 hex digits, shown upper case ("0x" and spaces are dropped). */
+  function tidyPassword(id) {
+    const box = $(id), v = box.value.trim().replace(/^0x/i, "").replace(/\s+/g, "").toUpperCase();
+    box.value = v;
+    const ok = !v || /^[0-9A-F]{8}$/.test(v);
+    box.setCustomValidity(ok ? "" : "Use 8 hex digits (0-9, A-F), e.g. 00000000");
+    box.title = ok ? "" : "Use 8 hex digits (0-9, A-F), e.g. 00000000";
+    box.style.outline = ok ? "" : "2px solid #c62828";
+    return ok;
+  }
+  function badPasswords() {
+    return PL_INPUTS.filter(([, id]) => HEX_PASSWORDS.includes(id) && $(id) && !tidyPassword(id)).map(([, , label]) => label.replace(/ \(8 hex\)$/, ""));
   }
 
   let pendingReplaces = "";
@@ -403,6 +423,7 @@
     /* the builder's own review: red items must be fixed, open questions can wait for the customer */
     const sb = $("statusbar");
     if (sb && sb.classList.contains("bad")) core.push(`the ${sb.textContent.replace(/ for review$/, "")} marked for review in Review`);
+    for (const name of badPasswords()) core.push(`a ${name.toLowerCase()} of 8 hex digits`);
     if (Array.isArray(lastSpec.waitingOn) && lastSpec.waitingOn.length) rest.push("answers for " + lastSpec.waitingOn.join(", "));
     return { core, rest };
   }

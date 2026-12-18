@@ -25,6 +25,7 @@ since Proof Library V3.5.0 / Job Manager 3.4 it runs inside Job Manager as the *
 | `app/web_host.py` | The app's web server (the routes); `app/web_api.py` = the admin JSON API |
 | `app/*.py` | Registry reading, proofs on hold, follow-ups, new PDF scanner, EPC engine, proof builder |
 | `templates/Proof_Template.pdf` | The fillable proof template the builder fills |
+| `tools/build_proof_template.py` | Rebuilds the template (dev only, needs reportlab): `python3 proof_library/tools/build_proof_template.py`. Keep field names; the app reads them |
 | `docs/` | How the HTML app, the label spec builder and proofs on hold work |
 
 ## Where it came from
