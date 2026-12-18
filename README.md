@@ -35,20 +35,9 @@ a second, empty one. A database newer than the app is refused the same way.
   Folder: `Customer\Label size\MM.DD.YY - <ticket>`.
 - **One job per ticket**: a ticket that already has a job can't be reused (cancel the old job to redo it). The form
   warns as soon as the ticket is typed, and the server refuses a simultaneous duplicate.
-- **Data sheets** (Special jobs, own customer only): typing a customer that has a sheet (any capitalization) switches
-  to Special and selects it. Everything is written as values, never formulas. **None** skips it.
-  - **GO2**: random EPC, `E2004` + 19 random hex digits, all unique, written to the job's Data folder (split by Qty per
-    DB file if set). Each file is re-read and checked before the job is created so the prefix can't drift.
-  - **CDO**: `Serial` + `EPC` (the serial as 8 hex digits). First job starts at 3,768,677,565; stops at `FFFFFFFF`.
-  - **Venture Research**: `Prefix` + `Serial` + `EPC`. Prefix `34083328448A2E`, Serial 10 digits with leading zeros,
-    EPC = prefix + serial (24 characters). First job starts at 380,021; stops at 9,999,999,999.
-  - **Excelta Corporation**: `leading | filler | serial | barcode hr | rfid & barcode`. Leading `2853`, filler
-    `-0000-0000-0000-`, serial 8 digits with leading zeros, barcode hr `2853-0000-0000-0000-` + first 4 + `-` + last 4
-    serial digits, rfid & barcode `2853` + 12 zeros + serial (24 characters). First job starts at 15,035; stops at 99,999,999.
-
-  CDO, Venture and Excelta each keep one running series per customer, so a number is never reused. It is recorded in
-  the database, `serial_registry/data_sheets/<name>_seq.txt` and `sheet_serial_journal.csv` in the backup folder; the next
-  number is past the highest of the three. A job that fails after taking numbers leaves a marked gap, never a repeat.
+- **Data sheets** (Special jobs, own customer only): GO2 (random EPC), CDO, Venture Research and Excelta get a data
+  sheet written as values, with one never-repeating serial series per customer. Typing the customer selects it;
+  **None** skips it. Layouts, start numbers and limits: [docs/data-sheets.md](docs/data-sheets.md).
 - **Add data to a job**: **Add data** on a standard, CDO or GO2 job (not archived) adds labels after the fact. The preview
   shows the new serial range, rolls and files before anything is taken. New serials are never reused (they may not sit
   next to the original range), rolls continue the numbering and files are named `_ADD<n>`; existing files and rolls
@@ -78,21 +67,10 @@ a second, empty one. A database newer than the app is refused the same way.
   types it): the page jumps to that roll and shows its label, calling out FIRST and LAST. The job list search takes a
   scan too, and a **ticket number plus Enter** opens that job; the scan box inside a job takes a ticket as well.
   Read-only.
-- **Floor page (Zebra RFID handhelds)**: for encoders at `http://<host-ip>:5050/floor`, opened from its own QR sign
-  (Settings, Tablets and handhelds, Print QR sign). Names come from the **Encoders** box in Settings; an encoder picks
-  their name once and it is recorded on every roll action.
-  - Pull the trigger on any tag and its roll appears (job, roll, state, label number with FIRST or LAST) with one big
-    button for the next step (**Start**, **Complete**, **Resume** or **Reopen**), plus Pause and Change printer.
-    A new scan replaces the card. An unusable scan (unknown tag, two tags together) clears the card and shows red,
-    so no button can act on the wrong roll.
-  - **Browse jobs** is for when there is no tag. Scanning the traveler's barcode (job ticket) opens that job's rolls;
-    this needs Barcode Input on in the DataWedge profile (Keystroke Output and Enter, as for tags).
-  - A complete 24-character EPC submits by itself after 150 ms (Enter optional). One tag per pull; the same tag is ignored
-    for 1.5 s (held trigger), a different tag is accepted at once. The gear icon opens a **Scan test** showing what the
-    Zebra sent.
-  - DataWedge profile: RFID Input on, memory bank **EPC** only, hex-to-ASCII off, RSSI off, trigger mode Immediate, short
-    tag read duration; Keystroke Output on with a 50 ms inter-character delay (Append ENTER optional). If scans are refused
-    or stack, tune `AUTO_MS`, `BURST_MS` and `COOLDOWN_MS` at the top of `templates/floor.html`.
+- **Floor page (Zebra RFID handhelds)**: for encoders at `http://<host-ip>:5050/floor`, from its own QR sign
+  (Settings, Tablets and handhelds, Print QR sign). Pull the trigger on a tag to open its roll with one big button
+  for the next step; names come from the **Encoders** box in Settings. DataWedge setup and tuning:
+  [docs/floor-page.md](docs/floor-page.md).
 - **Tools**: roll tracker sheet, checklist, encoding database, serial lookup.
 - **BarTender**: the template is copied into `Print\`. **Copy path** buttons on each job give the template and encoding
   database paths for BarTender's file box.
