@@ -13,6 +13,10 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Changed
+- Job pane: status button plus Roll tracking, Open folder and Edit out front; everything else moved into the ⋯ menu. Esc closes the menu without closing the job, and the menu stays inside the pane.
+- Job pane: stronger contrast between areas. The header and buttons sit on a white band, and Notes, Job info and Files are separate cards on a darker background.
+
 ## [3.4.1] - 2026-12-18
 
 Data sheet serial safety fixes (#42).
