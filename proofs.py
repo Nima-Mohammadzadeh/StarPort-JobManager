@@ -18,8 +18,9 @@ import shutil
 import hashlib
 import threading
 import subprocess
+import csv
 
-from config import PROOF_REGISTRY, PROOF_AUTO_PRINT, PROOF_PRINT_COMMAND, SYSTEM
+from config import PROOF_REGISTRY, PROOF_AUTO_PRINT, PROOF_PRINT_COMMAND, PROOF_JOB_LINKS, SYSTEM
 
 SHEET = "Proof Registry"
 HEADER = {"id": "Proof ID", "customer": "Customer", "kind": "UPC / Non-UPC", "item": "UPC / Item Number",
@@ -232,3 +233,57 @@ def attach(upc, customer, job_dir, print_it=None, printer=None):
     except Exception as e:
         out["warnings"].append(f"The proof registry could not be used: {e}")
     return out
+
+
+# ---- Job links: tell the Proof Library which proof belongs to which job ----------------------------------------
+# The Proof Library reads <proof root>\_Job_Links\Job_Links.csv (it never writes it). One row per job number, and one
+# per ticket so a scanned ticket finds it too. A row finds its proofs by Proof ID, else UPC / Item, else Customer and
+# Label Size. Job Manager only ever adds rows; it never rewrites or removes what someone else put there.
+LINK_HEADERS = ["Job Number", "Proof ID", "UPC / Item", "Customer", "Label Size"]
+_link_lock = threading.Lock()
+
+
+def _link_key(value):
+    return " ".join(str(value or "").casefold().split())
+
+
+def link_job(job_number, ticket=None, proof_id=None, upc=None, customer=None, label_size=None, path=None):
+    """Add this job to the Proof Library's job links file, unless it is already there.
+    Returns a warning, or None when it is written, already there, or the proof library isn't set up on this PC."""
+    path = PROOF_JOB_LINKS if path is None else path
+    if not path or not job_number:
+        return None
+    root = os.path.dirname(os.path.dirname(path))
+    if not os.path.isdir(root):
+        return None                                           # no proof library here (Z:\Proofs missing): quietly nothing
+    row = [proof_id or "", upc or "", "" if (proof_id or upc) else (customer or ""), "" if (proof_id or upc) else (label_size or "")]
+    numbers = [job_number] + ([ticket] if ticket and _link_key(ticket) != _link_key(job_number) else [])
+    try:
+        with _link_lock:
+            have = set()
+            new_file = not os.path.isfile(path) or os.path.getsize(path) == 0
+            if not new_file:
+                with open(path, newline="", encoding="utf-8-sig") as fh:
+                    for r in csv.reader(fh):
+                        if r:
+                            have.add((_link_key(r[0]), tuple(x.strip() for x in r[1:5])))
+            add = [[n] + row for n in numbers if (_link_key(n), tuple(row)) not in have]
+            if not add:
+                return None
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            ends_open = False
+            if not new_file:
+                with open(path, "rb") as fh:
+                    fh.seek(-1, os.SEEK_END)
+                    ends_open = fh.read(1) not in (b"\n", b"\r")     # last line typed by hand with no line break
+            with open(path, "a", newline="", encoding="utf-8-sig" if new_file else "utf-8") as fh:
+                if ends_open:
+                    fh.write("\r\n")
+                w = csv.writer(fh)
+                if new_file:
+                    w.writerow(LINK_HEADERS)
+                w.writerows(add)
+        return None
+    except OSError as e:
+        return (f"The job was not added to the Proof Library's job list ({path}): {e}. "
+                "Opening the proof from the job will try again.")

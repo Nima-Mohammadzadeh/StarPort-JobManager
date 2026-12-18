@@ -28,6 +28,19 @@ Job Manager never creates a database by itself. If it is started from a folder t
 (for example a new copy unzipped somewhere else), it stops and says so instead of quietly starting
 a second, empty one. A database newer than the app is refused the same way.
 
+## Moving from the stand-alone Proof Library (once)
+
+Job Manager runs the Proof Library itself (the **Proofs** tab), so the old Proof Library install on the host
+is no longer needed. After this version is running and the Proofs tab shows the registry:
+
+1. Stop the old Proof Library host (close its window) and remove its shortcut or startup entry
+   (`Launch_Proof_Library.bat`, "Start everything").
+2. Point people's bookmarks from `http://<host>:8765` to `http://<host>:5050/proofs/`.
+3. Leave `library_url` blank in `config.ini`.
+4. **Keep `Z:\Proofs`.** The registry, PDFs, proofs on hold, saved label specs and job links all stay there and the
+   Proofs tab uses them. Only the old program folder (for example `C:\Proof_Library`) can go; rename it first
+   (e.g. `Proof_Library_old`) and delete it after a week of normal use.
+
 ## What it does
 
 - **Jobs**: open jobs, search, status, roll progress, a **Priority** card you can
@@ -105,6 +118,30 @@ a second, empty one. A database newer than the app is refused the same way.
   default printer. If the UPC has several proofs, this customer's newest is used and the job shows a warning. No match,
   an unreachable `Z:` or a missing PDF never stops a job; it just adds a warning. The registry is only read, never changed.
   `auto_print = 0` copies without printing; `print_command` can name SumatraPDF for a silent print.
+- **Proofs tab (the Proof Library, built in)**: the Proof Library now runs inside Job Manager. The **Proofs** button in the
+  side menu shows it at `http://<host>:5050/proofs/`: find a proof (scan a UPC, customer, job or ticket number, label
+  size), build a proof in the Label Spec Builder, and, after the Admin sign-in, proofs on hold, new PDFs, follow-ups and
+  reports. Nothing else has to be started: `run.bat` starts it, on a private port only this PC can reach, and Job Manager
+  passes `/proofs/` through to it. It reads `Proof_Registry.xlsx` and the proof folder (`proof_root`, default
+  `Z:\Proofs`) and never stops Job Manager: if the folder can't be reached the tab says so. The admin sign-in is the
+  temporary **Admin / ADMIN1234** until `admin_password` (12+ characters) is set under `[proofs]`. `library = off` turns the
+  tab off. The Proof Library's code is in `proof_library/` (see `proof_library/README.md`).
+- **Each job shows its proof**: the job drawer has a **Proof** line, live from the Proofs tab: *Approved proof on file*
+  (with its Proof ID and renewal status), *Proof on hold* (sent from the builder, waiting for an admin to publish it) or
+  *No approved proof yet*. **Open in Proofs** opens the Proofs tab at that job; with no proof, **Build a proof for this
+  job** opens the Label Spec Builder already filled in with the job's customer, UPC, label size and item. When an admin
+  publishes the proof, the job shows it as approved the next time it is opened.
+- **Proof Library job list**: each new job is also added to the Proof Library's job list, `Z:\Proofs\_Job_Links\Job_Links.csv`
+  (`job_links` in `config.ini`; `off` turns it off), once under its job number and once under its ticket, with the
+  proof it got (or its UPC, or for special jobs its customer and label size), so typing or scanning either number in
+  the Proof Library finds it. Job Manager only adds rows; if `Z:\Proofs` can't be reached nothing is written, and the
+  button adds the job when it is clicked. Jobs made before this work the same way the first time the button is used.
+- **Job status follows the proof**: the New job form shows the proof for the UPC beside the matched template
+  (approved, waiting for customer approval, or none) and the status the job will start in. A new UPC job whose proof
+  is approved starts **Pending**; one whose proof is waiting for customer approval, or that has no approved proof,
+  starts **On Hold** with an important System note saying why. Once the proof is approved in the Proofs tab the job
+  moves to Pending by itself (checked every minute and whenever the job is opened) and gets a second System note.
+  A hold set by a person is never lifted automatically. `hold_jobs = 0` under `[proofs]` turns this off.
 - **Roll sheet and proof print silently on the host PC**: when a job with rolls is created, the host PC turns its roll
   tracking sheet into a PDF with Edge or Chrome running without a window (saved as `Print\Roll sheet.pdf` in the job
   folder) and prints it on its default printer, then prints the proof the same way. Nobody needs a shortcut or any setup
@@ -146,6 +183,9 @@ is flagged as a conflict.
 | `templates/index.html` | The desktop interface |
 | `templates/rewind.html` | The rewind operators' page (tablets, phones) |
 | `templates/floor.html` | The encoders' page for Zebra RFID handhelds |
+| `proofs.py` | Copies and prints a new job's approved proof; adds jobs to the Proof Library's job list |
+| `proof_engine.py` | Runs the Proof Library inside Job Manager (the Proofs tab at `/proofs/`) and reports each job's proof |
+| `proof_library/` | The Proof Library itself (HTML app in `app/web`, its Python host and the proof template) |
 | `run.bat`, `run.sh` | Start the app |
 | `new_install.bat` | Make the empty database for a brand-new install (once) |
 | `import_old.py`, `.bat` | Bring data over from the old app |

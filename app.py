@@ -28,10 +28,10 @@ from html import escape
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 
-from flask import Flask, jsonify, render_template, request, send_file, abort, Response
+from flask import Flask, jsonify, render_template, request, send_file, abort, Response, redirect
 
 from config import (DB_PATH, Z_DRIVE_BASE, Z_IS_DEFAULT, SERIAL_REGISTRY_DIR, THUMBNAIL_DIR, CONFIG_INI,
-                    HOST, PORT, SYSTEM, PROOF_AUTO_PRINT, validate_and_prepare)
+                    HOST, PORT, SYSTEM, PROOF_AUTO_PRINT, PROOF_LIBRARY_URL, PROOF_HOLD_JOBS, validate_and_prepare)
 from serial_registry import (allocate_serials, peek_next_start, get_upc_history,
                              SERIAL_START_DEFAULT)
 from generators import (validate_upc, production_qty, roll_plan, roll_plan_plain, db_file_split,
@@ -45,6 +45,8 @@ import serial_store as SS
 import sheet_serials as SHEETS_SEQ
 import backup
 import proofs as PROOFS
+import proof_engine as PROOF_ENGINE
+from safe_paths import contained
 import rollprint as ROLLPRINT
 from generators import decode_epc
 from checklist_generator import generate_checklist_html
@@ -333,6 +335,8 @@ def create_job(data: dict) -> tuple[dict, int]:
         _copy_proof(build, s)
         result = _save_new_job(build, s)
         _print_proof(s, result)
+        _link_proof(s, result)
+        _proof_sets_status(s, result)
         _print_roll_sheet(s, result)
         return result
     except Stop as stop:
@@ -654,6 +658,157 @@ def _print_proof(s, result):
             conn.commit()
     except Exception:
         pass
+
+
+def _link_proof(s, result):
+    """After the job is saved (201): add it to the Proof Library's job list, so the job number or ticket finds its proof
+    there. A warning at most; the job is already made."""
+    body, code = result
+    if code != 201:
+        return
+    p = getattr(s, "proof", None)
+    warn = PROOFS.link_job(s.job_number, s.ticket, p["proof_id"] if p and p["found"] else None,
+                           s.upc, s.customer, s.label_size)
+    if warn:
+        body["warnings"].append(warn)
+
+
+# ── Job status follows the proof ──────────────────────────────────────────────────────────────────
+# A new UPC job whose proof is approved starts Pending. One whose proof waits for customer approval, or that has no
+# approved proof, starts On Hold with a system note. A job held that way (activity kind "proof_hold", with no status
+# change by a person since) moves to Pending by itself once an approved proof is found. Holds set by a person are
+# never touched. [proofs] hold_jobs = 0 turns all of this off.
+SYSTEM_AUTHOR = "System"
+PROOF_STATE_TEXT = {"approved": "approved", "on_hold": "waiting for customer approval", "missing": "not found"}
+
+
+def proof_check(job_number=None, ticket=None, upc=None, customer=None, size=None, title=None, registry_hit=None):
+    """{"state": approved | on_hold | missing | unknown, "proof_id", "hold_id", "message"} for a job (or a job being
+    entered). Uses the Proofs tab when it runs; otherwise the registry workbook. Never raises."""
+    out = {"state": "unknown", "proof_id": None, "hold_id": None, "message": ""}
+    if PROOF_ENGINE.enabled():
+        d = PROOF_ENGINE.job_status(job_number, ticket, upc, customer, size, title)
+        if d.get("state") in ("approved", "on_hold", "missing"):
+            out["state"] = d["state"]
+            out["proof_id"] = (d.get("proofs") or [{}])[0].get("id")
+            out["hold_id"] = (d.get("holds") or [{}])[0].get("id")
+            return out
+        out["message"] = d.get("message") or ""
+    if registry_hit is None and upc:
+        try:
+            if PROOFS.PROOF_REGISTRY and os.path.isfile(PROOFS.PROOF_REGISTRY):
+                registry_hit = PROOFS.find(upc, customer)["proof"]
+                registry_hit = registry_hit["id"] if registry_hit else False
+        except Exception as e:                                   # noqa: BLE001
+            print(f"  [PROOF] proof registry could not be read: {e}")
+            out["message"] = "The proof registry could not be read. See the Job Manager window on the host."
+    if registry_hit:
+        out.update(state="approved", proof_id=registry_hit)
+    elif registry_hit is False:
+        out["state"] = "missing"
+    return out
+
+
+def _system_note(conn, job_id, body, important=False):
+    conn.execute("INSERT INTO job_notes (job_id, roll_number, author, body, important, created_at) VALUES (?,?,?,?,?,?)",
+                 (job_id, None, SYSTEM_AUTHOR, body, 1 if important else 0, now_str()))
+
+
+def _hold_note(c):
+    if c["state"] == "on_hold":
+        why = (f"its proof{(' ' + c['hold_id']) if c['hold_id'] else ''} is waiting for customer approval")
+    else:
+        why = "no approved proof was found for this UPC"
+    return (f"Placed On Hold: {why}. The job moves to Pending by itself once the proof is approved "
+            "in the Proofs tab. To run it anyway, change the status by hand.")
+
+
+def _proof_sets_status(s, result):
+    """After the job is saved (201): set its starting status from its proof, with a system note saying why."""
+    body, code = result
+    if code != 201 or not PROOF_HOLD_JOBS or s.kind != "standard" or not s.upc:
+        return
+    p = getattr(s, "proof", None)
+    c = proof_check(s.job_number, s.ticket, s.upc, s.customer, s.label_size, s.title,
+                    registry_hit=(p["proof_id"] if p and p["found"] else None))
+    if c["state"] == "unknown" and not c["message"]:
+        return                                                   # no proof library on this PC: as before, quietly nothing
+    body["proof_check"] = c
+    try:
+        with DB.connect() as conn:
+            if c["state"] == "approved":
+                _system_note(conn, s.job_id, f"Starts Pending: proof {c['proof_id'] or ''} is approved.".replace("  ", " "))
+            elif c["state"] in ("on_hold", "missing"):
+                conn.execute("UPDATE jobs SET status='On Hold', updated_at=? WHERE id=?", (now_str(), s.job_id))
+                _system_note(conn, s.job_id, _hold_note(c), important=True)
+                log_activity(conn, "proof_hold", s.job_id, f"{s.customer} {s.ticket or s.job_number} put On Hold: proof "
+                             + PROOF_STATE_TEXT[c["state"]], SYSTEM_AUTHOR)
+                body["job"]["status"] = "On Hold"
+            else:
+                _system_note(conn, s.job_id, "Starts Pending: the proof status could not be checked"
+                             + (f" ({c['message']})" if c["message"] else "") + ". Check the proof before encoding.")
+            conn.commit()
+    except Exception as e:                                       # noqa: BLE001
+        body["warnings"].append(f"The job's status could not be set from its proof: {e}")
+
+
+def _proof_held(conn, job_id):
+    """Was this job put On Hold by the proof check, with no status change by a person since?"""
+    r = conn.execute("SELECT kind FROM activity WHERE job_id=? AND kind IN ('status','proof_hold','proof_release') "
+                     "ORDER BY id DESC LIMIT 1", (job_id,)).fetchone()
+    return bool(r and r["kind"] == "proof_hold")
+
+
+def release_proof_holds(job_id=None):
+    """Move jobs held for their proof to Pending once the proof is approved. Returns the job numbers moved."""
+    if not PROOF_HOLD_JOBS:
+        return []
+    with DB.connect() as conn:
+        q = "SELECT * FROM jobs WHERE status='On Hold' AND archived_at IS NULL" + (" AND id=?" if job_id else "")
+        jobs = [dict(r) for r in conn.execute(q, (job_id,) if job_id else ())]
+        jobs = [j for j in jobs if _proof_held(conn, j["id"])]
+    moved = []
+    for j in jobs:
+        c = proof_check(j["job_number"], j.get("job_ticket"), j.get("upc"), j.get("customer"), j.get("label_size"), j.get("title"))
+        if c["state"] != "approved":
+            continue
+        with DB.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute("SELECT status FROM jobs WHERE id=?", (j["id"],)).fetchone()
+            if not row or row["status"] != "On Hold" or not _proof_held(conn, j["id"]):
+                conn.rollback()
+                continue
+            conn.execute("UPDATE jobs SET status='Pending', updated_at=? WHERE id=?", (now_str(), j["id"]))
+            _system_note(conn, j["id"], f"Moved to Pending: proof {c['proof_id'] or ''} is now approved.".replace("  ", " "))
+            log_activity(conn, "proof_release", j["id"], f"{job_label(j)} moved to Pending: proof approved", SYSTEM_AUTHOR)
+            conn.commit()
+        moved.append(j["job_number"])
+    return moved
+
+
+def start_proof_watch():
+    def run():
+        while True:
+            time.sleep(60)
+            try:
+                moved = release_proof_holds()
+                if moved:
+                    print(f"  [PROOF] proof approved, moved to Pending: {', '.join(moved)}")
+            except Exception as e:                               # noqa: BLE001
+                print(f"  [PROOF] proof check failed: {e}")
+    threading.Thread(target=run, daemon=True, name="proof-watch").start()
+
+
+@app.route("/api/proof-check")
+def api_proof_check():
+    """For the New job form: the proof status for this UPC / customer, and the status the job would start in."""
+    a = request.args
+    upc = (a.get("upc") or "").strip()
+    if not upc:
+        return jsonify({"state": "none"})
+    c = proof_check(None, (a.get("ticket") or "").strip() or None, upc, a.get("customer"), a.get("label_size"), a.get("title"))
+    c["starts"] = ("On Hold" if c["state"] in ("on_hold", "missing") else "Pending") if PROOF_HOLD_JOBS else "Pending"
+    return jsonify(c)
 
 
 def _print_roll_sheet(s, result):
@@ -1219,7 +1374,87 @@ def api_job_detail(job_id):
     return jsonify({"job": job, "rolls": rolls, "notes": notes, "files": _list_files(job["folder_path"]),
                     "total_qty": total, "additions": additions, "serial_ranges": ranges,
                     "end_serial": ranges[-1]["end"] if ranges else None,
-                    "folder_exists": bool(job["folder_path"] and os.path.isdir(job["folder_path"]))})
+                    "folder_exists": bool(job["folder_path"] and os.path.isdir(job["folder_path"])),
+                    "proof_library": bool(PROOF_LIBRARY_URL) or PROOF_ENGINE.enabled()})
+
+
+@app.route("/jobs/<int:job_id>/proof-library")
+def open_in_proof_library(job_id):
+    """The job's "Open proof in Proof Library" button: make sure the job is in the Proof Library's job list (jobs made
+    before the link existed, or while Z:\\Proofs was offline), then open the Proof Library at that job."""
+    if not PROOF_LIBRARY_URL and not PROOF_ENGINE.enabled():
+        return err(PROOF_ENGINE.error() or "The Proofs tab is not running.", 404)
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+    if not job:
+        return err("Job not found", 404)
+    proof_id = None
+    if job.get("upc"):
+        try:
+            hit = PROOFS.find(job["upc"], job["customer"])["proof"]
+            proof_id = hit["id"] if hit else None
+        except Exception:
+            pass                                  # registry unreadable: link by UPC, the Proof Library still finds it
+    PROOFS.link_job(job["job_number"], job.get("job_ticket"), proof_id, job.get("upc"), job["customer"], job.get("label_size"))
+    from urllib.parse import quote
+    base = PROOF_ENGINE.PREFIX if PROOF_ENGINE.enabled() else PROOF_LIBRARY_URL   # the built-in Proofs tab wins
+    return redirect(f"{base}/?job={quote(job['job_number'])}")
+
+
+@app.route("/api/jobs/<int:job_id>/proof")
+def api_job_proof(job_id):
+    """The job's proof, live from the Proofs tab: approved / on_hold / missing / off (see proof_engine.job_status).
+    A job held for its proof moves to Pending here as soon as the proof is approved ("released": true)."""
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+    if not job:
+        return err("Job not found", 404)
+    released = False
+    if job["status"] == "On Hold":
+        try:
+            released = bool(release_proof_holds(job_id))
+        except Exception:                                    # noqa: BLE001
+            pass
+    d = PROOF_ENGINE.job_status(job["job_number"], job.get("job_ticket"), job.get("upc"), job.get("customer"),
+                                job.get("label_size"), job.get("title"))
+    d["released"] = released
+    if d.get("link"):
+        d["link"] = f"/jobs/{job_id}/proof-library"     # adds the job to the job list first, then opens the Proofs tab at it
+    return jsonify(d)
+
+
+# ── Proofs tab: the Proof Library, running inside Job Manager (proof_engine.py) ──────────────────
+_PROOF_METHODS = ["GET", "POST", "PUT", "DELETE", "HEAD"]
+
+
+@app.route("/proofs")
+def proofs_home():
+    return redirect("/proofs/" + (("?" + request.query_string.decode()) if request.query_string else ""))
+
+
+@app.route("/proofs/", defaults={"sub": ""}, methods=_PROOF_METHODS)
+@app.route("/proofs/<path:sub>", methods=_PROOF_METHODS)
+def proofs_forward(sub):
+    if not PROOF_ENGINE.enabled():
+        msg = escape(PROOF_ENGINE.error() or "The Proofs tab is not running.")
+        return Response(f"<!doctype html><title>Proofs</title><body style='font-family:sans-serif;padding:2em'>"
+                        f"<h2>Proofs are unavailable</h2><p>{msg}</p><p>Fix it on the Job Manager PC, then restart "
+                        f"Job Manager.</p><p><a href='/'>Back to Job Manager</a></p>", 503, mimetype="text/html")
+    from urllib.parse import quote
+    try:
+        status, headers, body = PROOF_ENGINE.forward(
+            request.method, "/" + quote(sub, safe="/-_.~%"), request.query_string.decode("latin-1"),
+            request.headers, request.get_data(cache=False), request.host_url.rstrip("/"))
+    except Exception as e:                                   # noqa: BLE001
+        print(f"[PROOFS] {request.method} /proofs/{sub} failed: {e!r}")
+        return err("The Proofs tab did not answer. See the Job Manager window on the host.", 502)
+    resp = Response(body, status=status)
+    for k, v in headers:
+        if k.lower() == "content-type":
+            resp.headers["Content-Type"] = v
+        else:
+            resp.headers.add(k, v)
+    return resp
 
 
 @app.route("/api/jobs/<int:job_id>/additions", methods=["POST"])
@@ -2541,12 +2776,17 @@ def _tokens(t):
 
 def _sizes(text):
     """All 'W x H' sizes in a string, as sorted float pairs."""
-    out = []
-    for a, b in re.findall(r"(\d*\.?\d+)\s*[xX×]\s*(\d*\.?\d+)", text or ""):
-        try:
-            out.append(tuple(sorted((float(a), float(b)))))
-        except ValueError:
-            pass
+    out, nums, i = [], list(re.finditer(r"[\d.]+", text or "")), 0    # numbers first: no backtracking regex
+    while i + 1 < len(nums):
+        a, b = nums[i], nums[i + 1]
+        if text[a.end():b.start()].strip() in ("x", "X", "×"):
+            try:
+                out.append(tuple(sorted((float(a.group()), float(b.group())))))
+                i += 2
+                continue
+            except ValueError:
+                pass
+        i += 1
     return out
 
 
@@ -2695,6 +2935,10 @@ def _tpl_rel_dir(root, file_path):
 
 
 def _tpl_stat_update(conn, path):
+    root = os.path.realpath(_tpl_root())
+    path = os.path.realpath(path)
+    if not path.startswith(root + os.sep):
+        return
     try:
         st = os.stat(path)
     except OSError:
@@ -2901,6 +3145,10 @@ def _tpl_save_upload(f, dest):
         return "That file is empty"
     if len(data) > TPL_MAX_BYTES:
         return "That file is larger than 200 MB"
+    try:
+        dest = contained(_tpl_root(), dest)
+    except ValueError:
+        return "That folder is outside Master Templates"
     tmp = dest + ".uploading"
     try:
         with open(tmp, "wb") as fh:
@@ -2921,8 +3169,12 @@ def api_template_rename(tid):
     stem, bad = _clean_name((request.get_json(silent=True) or {}).get("name"))
     if bad:
         return err(bad)
-    old = row["file_path"]
-    new = os.path.join(os.path.dirname(old), stem + ".btw")
+    root = _tpl_root()
+    try:
+        old = contained(root, row["file_path"])
+        new = contained(root, os.path.join(os.path.dirname(old), stem + ".btw"))
+    except ValueError:
+        return err("That template is outside Master Templates")
     if _same(new) == _same(old):
         return jsonify({"success": True})
     if os.path.exists(new):
@@ -2931,11 +3183,14 @@ def api_template_rename(tid):
         return err("The file isn't on disk any more. Rescan Master Templates.")
     try:
         os.rename(old, new)
-        root = _tpl_root()
         old_stem = os.path.splitext(os.path.basename(old))[0]
+        prev = os.path.join(root, "_Previous versions")
+        prev = os.path.realpath(prev)
         for v in _tpl_versions(root, old_stem):           # keep the version history with the template
-            src = os.path.join(root, "_Previous versions", v["file"])
-            os.rename(src, os.path.join(root, "_Previous versions", stem + v["file"][len(old_stem):]))
+            src = os.path.realpath(os.path.join(prev, v["file"]))
+            dst = os.path.realpath(os.path.join(prev, stem + v["file"][len(old_stem):]))
+            if src.startswith(prev + os.sep) and dst.startswith(prev + os.sep):
+                os.rename(src, dst)
     except OSError as e:
         return err(str(e))
     with DB.connect() as conn:
@@ -2986,11 +3241,18 @@ def api_template_duplicate(tid):
                             os.path.splitext(os.path.basename(row["file_path"]))[0] + " copy")
     if bad:
         return err(bad)
-    new = os.path.join(os.path.dirname(row["file_path"]), stem + ".btw")
+    try:
+        src = contained(_tpl_root(), row["file_path"])
+        new = contained(_tpl_root(), os.path.join(os.path.dirname(src), stem + ".btw"))
+    except ValueError:
+        return err("That template is outside Master Templates")
     if os.path.exists(new):
         return err(f'A template called "{stem}" is already in that folder')
+    if not (src.startswith(os.path.normpath(os.path.abspath(_tpl_root())) + os.sep)
+            and new.startswith(os.path.normpath(os.path.abspath(_tpl_root())) + os.sep)):
+        return err("That template is outside Master Templates")
     try:
-        shutil.copy2(row["file_path"], new)
+        shutil.copy2(src, new)
     except OSError as e:
         return err(str(e))
     with DB.connect() as conn:
@@ -3100,8 +3362,11 @@ def api_template_upload():
     stem, bad = _clean_name(os.path.basename(f.filename))
     if bad:
         return err(bad)
-    dest_dir = os.path.join(root, *parts)
-    dest = os.path.join(dest_dir, stem + ".btw")
+    try:
+        dest_dir = contained(root, os.path.join(root, *parts))
+        dest = contained(root, os.path.join(dest_dir, stem + ".btw"))
+    except ValueError:
+        return err("That folder is outside Master Templates")
     if os.path.exists(dest):
         return err(f'"{stem}.btw" is already in that folder. Use Replace file on it instead.')
     try:
@@ -3959,7 +4224,9 @@ def tool_checklist():
         r = generate_checklist_html(tmp, j)
         if not r.get("success"):
             return Response(f"Checklist error: {escape(str(r.get('error')))}", status=500)
-        html = open(r["path"], encoding="utf-8").read()
+        made = [f for f in os.listdir(tmp) if f.endswith(".html")]      # the one checklist just written there
+        with open(os.path.join(tmp, made[0]), encoding="utf-8") as fh:
+            html = fh.read()
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     if request.args.get("print") == "1":
@@ -4013,7 +4280,9 @@ def tool_database():
         info = generate_db_files(tmp, upc, start, total, qty_db)
         files = info["files"]
         if len(files) == 1:
-            buf = io.BytesIO(open(files[0], "rb").read())
+            made = [os.path.join(d, f) for d, _, fs in os.walk(tmp) for f in fs]   # the one database file just written
+            with open(made[0], "rb") as fh:
+                buf = io.BytesIO(fh.read())
             name = f"{label} - {os.path.basename(files[0])}"
         else:
             buf = io.BytesIO()
@@ -4077,6 +4346,8 @@ if __name__ == "__main__":
     start_template_sync()
     start_serial_keeper()
     start_auto_archive()
+    start_proof_watch()
+    PROOF_ENGINE.start()
     print(f"[APP] Job Manager {APP_VERSION} is running.")
     print(f"      On this PC open:   http://localhost:{PORT}")
     for ip in _lan_ips():

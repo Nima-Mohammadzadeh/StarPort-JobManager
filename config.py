@@ -51,6 +51,22 @@ PROOF_AUTO_PRINT    = _get("proofs", "auto_print", "1").lower() not in ("0", "no
 ROLL_SHEET_PRINT    = "browser" if _get("printing", "roll_sheet", "host").lower() == "browser" else "host"
 PRINT_BROWSER       = _norm(_get("printing", "browser"))       # blank = find Edge or Chrome by itself
 PROOF_PRINT_COMMAND = _get("proofs", "print_command")      # blank = the PDF app's own Print; else e.g. SumatraPDF with {file}
+# New UPC jobs start On Hold until their proof is approved (and move to Pending by themselves once it is).
+PROOF_HOLD_JOBS     = _get("proofs", "hold_jobs", "1").lower() not in ("0", "no", "false", "off")
+# Proof Library (the encoding team's proof app). library_url blank = no "Open proof" button on jobs.
+PROOF_LIBRARY_URL   = _get("proofs", "library_url").rstrip("/")
+# Job links file the Proof Library reads to find a job's proof. Blank = <proof root>\_Job_Links\Job_Links.csv next to
+# the registry's folder (Z:\Proofs\_Job_Links\Job_Links.csv); "off" = don't write it.
+_links              = _get("proofs", "job_links")
+PROOF_JOB_LINKS     = ("" if _links.lower() in ("off", "0", "no", "false") else _norm(_links)) if _links else (
+    os.path.join(os.path.dirname(os.path.dirname(PROOF_REGISTRY)), "_Job_Links", "Job_Links.csv") if PROOF_REGISTRY else "")
+# The Proof Library runs inside Job Manager as the Proofs tab (/proofs/). library = off turns it off.
+PROOF_LIBRARY_MODE  = "off" if _get("proofs", "library", "builtin").lower() in ("off", "0", "no", "false") else "builtin"
+PROOF_ROOT          = _norm(_get("proofs", "proof_root")) or (
+    os.path.dirname(os.path.dirname(PROOF_REGISTRY)) if PROOF_REGISTRY else _norm(r"Z:\Proofs"))
+# Blank = the temporary Proofs admin sign-in (user Admin, password ADMIN1234). Set 12+ characters to use your own.
+PROOF_ADMIN_PASSWORD = _get("proofs", "admin_password")
+PROOF_LIBRARY_DIR   = _get("proofs", "library_dir") or os.path.join(HERE, "proof_library")
 Z_IS_DEFAULT        = not _zdr          # no job-folder location set: folders stay on this PC
 
 HOST = _get("server", "host", "0.0.0.0")

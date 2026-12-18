@@ -54,6 +54,7 @@ header{display:flex;align-items:center;gap:16px;padding:0 18px;height:56px;backg
 /* ── Buttons & fields ── */
 .btn{border:1px solid var(--line-strong);background:var(--field,var(--surface));border-radius:var(--r);padding:7px 14px;cursor:pointer;font-weight:550;white-space:nowrap}
 .btn:hover{background:var(--sunk)}
+a.btn{color:inherit;text-decoration:none;display:inline-block}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 .btn.primary:hover{background:var(--accent-dark)}
 .btn.danger{color:var(--red);border-color:#DDB4B4}
@@ -72,6 +73,23 @@ textarea.i{resize:vertical;min-height:56px}
 /* ── Layout ── */
 main{padding:20px 18px 60px;max-width:2200px;margin:0 auto}
 .view{display:none}.view.on{display:block}
+#v-proofs.on{margin:-20px -18px -60px}
+#proofs-frame{display:block;width:100%;height:calc(100vh - 64px);border:0;background:var(--bg,#fff)}
+.proof-state{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px}
+.proof-state .pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid transparent}
+.proof-state .ok{background:#e6f4ea;color:#1e6b34;border-color:#b7dfc2}
+.proof-state .hold{background:#fff4dc;color:#8a5a00;border-color:#f0d491}
+.proof-state .none{background:#fdecec;color:#9b1c1c;border-color:#f3c0c0}
+.proof-state .off{background:#eef0f3;color:#555;border-color:#d8dce2}
+.proof-state small{color:var(--muted,#666)}
+/* Proof check: one box, green when an approved proof is found, red when not. Details only on hover. */
+.pcheck{display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:13.5px;font-weight:600;background:none;border:0;padding:2px 0;color:inherit;cursor:default;text-align:left}
+button.pcheck{cursor:pointer}button.pcheck:hover span:last-child{text-decoration:underline}
+.pcheck .box{width:20px;height:20px;border-radius:5px;display:inline-grid;place-items:center;color:#fff;font-size:13px;line-height:1;flex:none}
+.pcheck.yes .box{background:#1e8e3e}.pcheck.yes{color:#1e6b34}
+.pcheck.no .box{background:#c62828}.pcheck.no{color:#9b1c1c}
+.pcheck.na .box{background:#9aa3ad}.pcheck.na{color:var(--muted,#666)}
+.pcheck small{font-weight:400;color:var(--muted,#666)}
 .bar{display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}
 .bar h1{font-size:20px;margin:0 12px 0 0;font-weight:650}
 .search{position:relative;flex:0 1 380px}
@@ -1332,6 +1350,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
     <div class="nav-sep" role="separator"></div>
     <button data-view="archive" title="Archive" aria-label="Archive"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1.2"/><path d="M5 9v10h14V9M10 13h4"/></svg><span class="lbl">Archive</span></button>
     <button data-view="templates" title="Templates" aria-label="Templates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 10v10"/></svg><span class="lbl">Templates</span></button>
+    <button data-view="proofs" title="Proofs" aria-label="Proofs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 14l2 2 4-4"/></svg><span class="lbl">Proofs</span></button>
     <button data-view="tools" title="Tools" aria-label="Tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6.2a4.2 4.2 0 0 0 5.3 5.3l-9 9a2.1 2.1 0 0 1-3-3z"/><path d="m15 4 5 5"/></svg><span class="lbl">Tools</span></button>
     <button data-view="settings" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span class="lbl">Settings</span></button>
   </nav>
@@ -1438,6 +1457,11 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
       <tbody id="archive-body"></tbody>
     </table></div>
     <div class="pager" id="archive-pager" role="navigation" aria-label="Archive pages"></div>
+  </section>
+
+  <!-- Proofs: the Proof Library, running inside Job Manager at /proofs/ (proof_engine.py) -->
+  <section class="view" id="v-proofs">
+    <iframe id="proofs-frame" title="Proofs" src="about:blank"></iframe>
   </section>
 
   <!-- Templates -->
@@ -1797,6 +1821,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
         <span class="hint">Optional: customer data, art or instructions, saved in the job's Data folder.</span></label></div>
       <div class="tpl-box">
         <div class="tpl-head"><p class="nj-sec">BarTender template</p><span id="n-tstat" class="tstat"></span></div>
+        <div class="proof-state" id="n-proof" hidden></div>
         <div class="tlist" id="n-tlist"></div>
         <input class="i" id="n-tq" placeholder="Search all templates" autocomplete="off" style="margin-top:8px">
       </div>
@@ -1980,7 +2005,7 @@ async function loadMeta() {
 
 /* ───────────────────────── navigation ───────────────────────── */
 document.querySelectorAll('.sidenav nav button').forEach(b => b.onclick = () => showView(b.dataset.view));
-const VIEW_TITLES = {jobs: 'Jobs', rolls: 'Roll tracking', archive: 'Archive', templates: 'Templates', tools: 'Tools', settings: 'Settings'};
+const VIEW_TITLES = {jobs: 'Jobs', rolls: 'Roll tracking', archive: 'Archive', templates: 'Templates', proofs: 'Proofs', tools: 'Tools', settings: 'Settings'};
 function showView(v) {
   $('#crumb').textContent = VIEW_TITLES[v] || '';
   document.querySelectorAll('.sidenav nav button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
@@ -1992,7 +2017,41 @@ function showView(v) {
   if (v === 'jobs') { loadFeed(); loadPriority(); }
   if (v === 'tools') loadTools();
   if (v === 'templates') loadTemplates();
+  if (v === 'proofs') openProofs();
   if (v === 'settings') loadSettings();
+}
+
+/* ───────────────────────── proofs (the Proof Library inside Job Manager) ───────────────────────── */
+// url: where to open it (e.g. /proofs/?job=JOB-0001). Without one, the tab keeps whatever it was showing.
+function openProofs(url) {
+  const f = $('#proofs-frame');
+  if (url) f.src = url;
+  else if (f.getAttribute('src') === 'about:blank') f.src = '/proofs/';
+  if (!$('#v-proofs').classList.contains('on')) showView('proofs');
+}
+// The proof as one check box: green = approved proof found, red = not (no proof, or waiting for customer approval).
+// Proof IDs and details are in the hover text; clicking opens the proof (or the builder when there is none).
+function proofCheckHtml(state, title, onclick, extra) {
+  const look = state === 'approved' ? ['yes', '✓', 'Proof found'] : state === 'on_hold' ? ['no', '✕', 'Waiting for customer approval']
+    : state === 'missing' ? ['no', '✕', 'No proof'] : ['na', '?', 'Proof not checked'];
+  const tag = onclick ? 'button' : 'span';
+  return `<${tag} class="pcheck ${look[0]}" ${onclick ? `type="button" onclick="${onclick}"` : ''} title="${esc(title || look[2])}">`
+    + `<span class="box">${look[1]}</span><span>${look[2]}</span>${extra ? ` <small>${extra}</small>` : ''}</${tag}>`;
+}
+async function loadJobProof(jobId) {
+  const box = document.getElementById('job-proof');
+  if (!box) return;
+  let d;
+  try { d = await api(`/api/jobs/${jobId}/proof`); } catch (e) { d = {state: 'error', message: e.message}; }
+  if (!CURRENT || CURRENT.job.id !== jobId || !document.body.contains(box)) return;
+  if (d.released) { toast('Proof approved: job moved to Pending'); loadJobs(); return openJob(jobId); }
+  const ids = d.state === 'approved' ? (d.proofs || []).map(p => p.id + (p.status ? ' · ' + p.status : ''))
+    : d.state === 'on_hold' ? (d.holds || []).map(p => `${p.id} sent ${(p.created_at || '').slice(0, 10)}`) : [];
+  const title = [...ids, d.message || ''].filter(Boolean).join('\n');
+  const go = d.state === 'missing' && d.build ? d.build : d.link;
+  let click = go ? `openProofs(${esc(JSON.stringify(go))})` : '';
+  if (d.state === 'off' && CURRENT.proof_library) click = `window.open('/jobs/${jobId}/proof-library','_blank','noopener')`;
+  box.innerHTML = proofCheckHtml(d.state, title + (click ? (title ? '\n' : '') + (d.state === 'missing' ? 'Click to build a proof' : 'Click to open the proof') : ''), click);
 }
 
 /* ───────────────────────── jobs list ───────────────────────── */
@@ -2204,7 +2263,7 @@ $('#q-archive').oninput = debounce(archiveFilter, 300);
 
 /* ───────────────────────── drawer ───────────────────────── */
 let OPEN_SEQ = 0, NAV_ID = null;
-const FOLD = {notes: true, info: true, files: false};   // which drawer sections are open (kept between jobs)
+const FOLD = {notes: true, proof: true, info: true, files: false};   // which drawer sections are open (kept between jobs)
 async function openJob(id, keepRoll) {
   const seq = ++OPEN_SEQ;                              // quick J/K presses: only the last request renders
   NAV_ID = id;
@@ -2313,7 +2372,7 @@ function jpActions(job, rollCount) {
 }
 /* job-pane-actions:end */
 function renderDrawer(keepRoll) {
-  const {job: j, rolls, files, total_qty, end_serial, folder_exists} = CURRENT;
+  const {job: j, rolls, files, total_qty, end_serial, folder_exists, proof_library} = CURRENT;
   const adds = CURRENT.additions || [], ranges = CURRENT.serial_ranges || [];
   const addedQty = adds.reduce((a, x) => a + x.quantity, 0), baseQty = (total_qty || 0) - addedQty;
   const rangeHtml = ranges.map(r => `${ranges.length > 1 ? `<small>${esc(r.label)}</small> ` : ''}${fmt(r.start)} – ${fmt(r.end)}`).join('<br>');
@@ -2369,6 +2428,8 @@ function renderDrawer(keepRoll) {
   if (j.notes) h += `<div class="ticketnote"><b>Notes from the ticket</b>${esc(j.notes)}</div>`;
 
   h += fold('notes', `Notes <span class="cnt">${CURRENT.notes.length}</span>`, '', `${composerHtml('d', rolls)}<div id="d-notes">${notesHtml(CURRENT.notes)}</div>`);
+  h += fold('proof', 'Proof', '', `<div class="proof-state" id="job-proof"><small>Checking the Proofs tab…</small></div>`);
+  setTimeout(() => loadJobProof(j.id), 0);
 
   const info = j.job_type === 'special' ? [
     kv('Quantity', fmt(j.quantity), 'num'), kv('Overage', j.overage_pct ? '+' + j.overage_pct + '%' : 'None'), kv('Labels per roll', fmt(j.lpr), 'num'),
@@ -2587,7 +2648,7 @@ N('start').addEventListener('input', () => {
 });
 let N_TYPE = 'standard';
 function setJobType(t) {
-  N_TYPE = t;
+  N_TYPE = t; if (typeof runProofCheck === 'function') runProofCheck();
   document.querySelectorAll('#n-type button').forEach(b => { const on = b.dataset.t === t; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
   const std = t === 'standard';
   $('#n-std').hidden = !std; $('#n-attach-row').hidden = std; $('#n-go2').hidden = std;
@@ -2793,7 +2854,7 @@ function openNewJob() {
   N_PROOF = null; setRibbonFields('n', '', ''); setRibbonKind('n', false, true);
   fillSheetOptions(); N('sheet').value = ''; N_SHEET_AUTO = ''; N_AUTO_SPECIAL = false;
   N('ov').value = META.settings.default_overage_pct && +META.settings.default_overage_pct ? META.settings.default_overage_pct : '';
-  N_TEMPLATE = null; N_UPC_INFO = null; N_TMANUAL = false; N_MATCH = null; N_LAST_UPC = ''; N_START_UPC = ''; setSerialMode(''); $('#n-msg').textContent = ''; $('#n-upc-msg').textContent = ''; N('upc').classList.remove('bad');
+  N_TEMPLATE = null; N_UPC_INFO = null; N_TMANUAL = false; N_MATCH = null; N_LAST_UPC = ''; N_START_UPC = ''; N_PROOF_Q = ''; $('#n-proof').hidden = true; $('#n-proof').innerHTML = ''; setSerialMode(''); $('#n-msg').textContent = ''; $('#n-upc-msg').textContent = ''; N('upc').classList.remove('bad');
   njMark([]); N('files').value = ''; njFillNames(); N_TICKET_DUP = null; $('#n-ticket-msg').textContent = ''; setJobType('standard');
   renderTemplateMatch();
   updateSummary(); openOv('ov-new'); setTimeout(() => N('ticket').focus(), 30);
@@ -2885,6 +2946,22 @@ function renderTemplateMatch() {
       <span><span class="tn">${esc(t.file_name)}</span><span class="why">${t.reasons.map(r => `<i class="${strong(r) ? 'k' : ''}">${esc(r)}</i>`).join('')}</span><small title="${esc(t.file_path)}">${esc(tplWhere(t.file_path))}</small></span></label>`).join('')
     + `<label class="${!N_TEMPLATE ? 'sel' : ''}"><input type="radio" name="ntpl" value="" ${!N_TEMPLATE ? 'checked' : ''}><span>No template</span></label>`;
 }
+/* The proof for this UPC, beside the template it pulls with: approved, waiting for customer approval, or none.
+   Says which status the job will start in (On Hold until the proof is approved). */
+let N_PROOF_Q = '';
+const runProofCheck = debounce(async () => {
+  const box = $('#n-proof'), upc = N('upc').value.trim();
+  if (N_TYPE !== 'standard' || !upc || upcProblem(upc)) { N_PROOF_Q = ''; box.hidden = true; box.innerHTML = ''; return; }
+  const qs = new URLSearchParams({upc, customer: N('customer').value.trim(), label_size: N('size').value.trim(), ticket: N('ticket').value.trim()});
+  const q = qs.toString(); N_PROOF_Q = q;
+  let d; try { d = await api('/api/proof-check?' + qs); } catch (_) { return; }
+  if (N_PROOF_Q !== q) return;                                         // typed on since
+  if (d.state === 'unknown' && !d.message) { box.hidden = true; return; }
+  const title = [d.proof_id || d.hold_id, d.message].filter(Boolean).join('\n');
+  const h = proofCheckHtml(d.state, title, '', d.starts ? `Job starts ${esc(d.starts)}` : '');
+  box.innerHTML = h; box.hidden = false;
+}, 300);
+['upc', 'customer', 'size', 'ticket'].forEach(k => N(k).addEventListener('input', runProofCheck));
 ['upc', 'customer', 'size', 'part'].forEach(k => N(k).addEventListener('input', runMatch));
 N('customer').addEventListener('change', runMatch);
 N('tq').addEventListener('input', debounce(() => {
@@ -2953,6 +3030,7 @@ async function submitNewJob(allowDup = false, offline = null) {
     }
     toast(`${r.job_number} created` + (r.serial_alloc ? ` — serials ${fmt(r.serial_alloc.start)}–${fmt(r.serial_alloc.end)}` : ''));
     r.warnings.forEach(w => toast(w, true));
+    if (r.job.status === 'On Hold' && r.proof_check) toast(`${r.job_number} starts On Hold: proof ${r.proof_check.state === 'on_hold' ? 'waiting for customer approval' : 'not found'}`, true);
     if (r.rolls) printRollSheets([{id: r.job.id, number: r.job_number}]);
     STATUS_FILTER = 'all'; if (!$('#v-rolls').classList.contains('on')) { showView('jobs'); await loadJobs(); openJob(r.job.id); } else loadFloor();
     loadMeta();

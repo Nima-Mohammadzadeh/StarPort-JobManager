@@ -18,12 +18,17 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Ribbon estimate: each job shows about how many ribbon rolls it uses and how many to pull (labels x label length plus a 0.125" gap, none for hang tags, plus a setup/waste allowance, over the roll length). Shown in New job, the job pane and roll tracking. Roll length, gap and waste are in Settings; colored ribbons use the length in their name (300 m).
 - Ribbon inventory (Tools): rolls on hand for every stocked ribbon, what open jobs still need, what is left after them and a reorder point. Count, Received and Used update the stock and every change is logged. Short ribbons show red; fewer rolls left than the reorder point (12 by default) shows Reorder in amber. Standard ribbon rolls are 450 m.
 - Stock list: typing a stock part number (e.g. 106-STK018E) on a new job fills in its label size and inlay, and the letters after the number show Clear Wet (CW), White Wet (WW) and Removable (R). Where the form has a Material picker, Clear Wet sets Clear Wet and White Wet sets Paper. Starts from the team's Encoding Stock Radius sheet (23 parts). A number that isn't on the list can be added right from the form, with or without its size and inlay; without them it waits as "waiting for details". Settings → Stock list has search, edit, remove and spreadsheet import (an import never overwrites a part already on the list).
+- Proofs tab: the Proof Library now runs inside Job Manager (one server on port 5050). Search, Build a proof, Proofs on hold and the admin pages open in the Proofs tab; the old stand-alone Proof Library install is no longer needed (#17).
+- Job pane: Proof section shows whether the job's proof is approved, on hold or missing, with "Build a proof for this job" or "Open in Proofs" (#17).
+- New job: proof status is checked as the UPC is entered and shown as one green or red check box; jobs whose proof is missing or waiting for approval start On hold and move to Pending once the proof is approved (#16).
+- `[proofs]` settings in config.ini: `library` (builtin or off), `proof_root`, `admin_password`, `hold_jobs`, `job_links` (#16, #17).
 
 ### Changed
 - New job window: redesigned to be compact and centred on the screen. Ticket, due date and PO share one row, template rows are one line (name, tags, folder), hints are shorter, and missing fields are marked in red where they are (the footer says how many need attention). The running totals box is gone. Fits a 1920×1080 screen without scrolling.
 - New job window: "Your name" is a dropdown of the saved names (this PC's name, the Encoder names from Settings and recently used names), with an "Add name" button for someone new.
 
 ### Fixed
+- File paths built from names typed in the app are checked to stay inside their folder (templates, serial registry, Tools downloads) (#29).
 - The "Who is doing this?" name prompt now cancels properly when Escape is pressed outside its text box.
 
 ## [3.5.0] - 2026-12-18
