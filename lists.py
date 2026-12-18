@@ -65,3 +65,35 @@ CUSTOMERS = [
     "Wes & Willy","Wilde Tool","William Frick","William W Harris",
     "WoodStock Line","Yakima Bait",
 ]
+
+# Always offered for Ribbon on a job. Anything else typed on a job is offered after that.
+RIBBONS = ["AWR1", "AWXFH", "AXR1", "AXR7+"]
+
+# Encoding stock (from "Encoding Stock Radius.xlsx"): part number, label size, inlay.
+# Choosing one of these as Part # on a new job fills in its label size and inlay.
+# Three part numbers were written "SKT" in the sheet (032E, 033E, 057E) and are entered here as "STK".
+STOCK = [
+    ("106-STK006E", "1.764 x 0.7188", "EOS-241-M730"),
+    ("106-STK007E", "1.85 x 0.91", "EOS-261-M730"),
+    ("106-STK012E", "3.81 x 0.50", "Nova M730"),
+    ("106-STK018CWE", "2.126 x 1.339", "EOS-300-M730"),
+    ("106-STK018E", "2.126 x 1.339", "EOS-300-M730"),
+    ("106-STK019E", "2.91 x 0.47", "EOS-430-M730"),
+    ("106-STK031E", "2.126 x 1.339", "EOS-300-M830"),
+    ("106-STK032E", "2.91 x 0.47", "EOS-430-M830"),
+    ("106-STK033E", "1.764 x 0.7188", "TX 4216 M730"),
+    ("106-STK034E", "1.85 x 0.91", "EOS-261-M830"),
+    ("106-STK035E", "1.85 x 0.91", "AD SONIC M830"),
+    ("106-STK037CWE", "2.126 x 1.339", "TX 5030 M730"),
+    ("106-STK037E", "2.126 x 1.339", "TX 5030 M730"),
+    ("106-STK043E", "3.00 x 1.00", "TX 7010 U9"),
+    ("106-STK045E", "3.81 x 0.50", "Nova M730"),
+    ("106-STK046E", "3.82 x 1.065", "EOS-500-M830"),
+    ("106-STK051E", "1.764 x 0.7188", "EOS-241-M830"),
+    ("106-STK051WWRE", "1.764 x 0.7188", "EOS-241-M830"),
+    ("106-STK052CEW", "1.85 x 0.91", "EOS-261-M830"),
+    ("106-STK052E", "1.85 x 0.91", "EOS-261-M830"),
+    ("106-STK52WWRE", "1.85 x 0.91", "EOS-261-M830"),
+    ("106-STK055E", "4.00 x 6.00", "Nova M730"),
+    ("106-STK057E", "4.00 x 6.00", "Nova M730"),
+]
