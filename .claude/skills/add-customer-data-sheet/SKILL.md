@@ -1,0 +1,117 @@
+---
+name: add-customer-data-sheet
+description: Use when a new customer (or a new data type for an existing customer) needs its own RFID data sheet in Job Manager, with serial numbers that continue across orders, like CDO, Venture Research or Excelta. Triggers include "add customer X", "new data sheet", "their serials keep counting up", "they send us a sheet every order", "like Venture's sheet", or a customer proof / old spreadsheet with Serial and EPC columns.
+---
+
+# Add a customer data sheet
+
+## Why this needs care
+
+A customer data sheet gives every label a number from one running series that belongs to the customer,
+not to a job. **A number must never be issued twice.** A repeat puts two identical EPCs in the field, and
+nothing in the app can detect it afterwards. The series start, the EPC format and the scan lookup are all
+easy to get subtly wrong while every test stays green.
+
+The supported pattern is the **sequential sheet**: one decimal counter, written into fixed-width columns,
+EPC built from it. CDO, Venture Research and Excelta are the working examples. Read Excelta's code
+(`generators.py`, search `EXCELTA`) before starting: it is the most recent and the cleanest.
+
+## Step 1: Fill in the intake sheet before writing any code
+
+Copy this table into your reply and fill every row from the customer's real files or the requester.
+**Any row you cannot fill from a source: stop, ask the requester, and write no code until it's answered.**
+Do not add placeholder values, "not set yet" switches or new features to work around a missing fact.
+
+| Fact | Value | Source (file, row, or who said it) |
+|---|---|---|
+| Customer name, exactly as in the Z: drive customer folder and `lists.py` | | |
+| Sample sheet or proof: the real file they sent (path) | | |
+| Column headers, exact text and order | | |
+| Each column: how it's built from the serial (copy the old Excel formula if there is one) | | |
+| Each column's cell type in their file (number, or text with leading zeros) | | |
+| EPC: length, characters (hex only?), upper case? | | |
+| Serial width (digits) and so the largest serial (`max`) | | |
+| **Last serial ever used**, on any old spreadsheet, proof or sample. `first` = last + 1 | | |
+| Does any other customer or old system share this series? | | |
+
+How to get them:
+- The **last serial used** comes from the customer's last sheet or proof, never from a guess or from
+  "start at 1". If they've ever run labels on an old spreadsheet, those numbers are on tags in the field.
+  A proof's serials count as used (Excelta's proof used 00015034, so `first` is 15,035).
+- Analyze the sample with the **customer-encoding-scheme-doc** skill first if it isn't documented yet: it
+  checks every row (prefix consistency, widths, gaps, duplicates, Excel traps) and produces the floor's doc.
+- Show the filled table to the requester and get a yes before coding. They know the customer; you don't.
+
+## Step 2: Check it fits the sequential pattern
+
+All must be true. If any is false, **stop and explain** what doesn't fit; it needs a design decision, not
+this checklist.
+
+- [ ] One counter goes up by 1 per label, and every column is a pure function of it.
+- [ ] The EPC is fixed width, upper-case hex, and **sorting EPCs as text sorts them by serial**
+      (fixed prefix + zero-padded counter + fixed suffix is fine). The roll lookup compares
+      `epc_start <= tag <= epc_end` as strings.
+- [ ] The EPC is 24 characters, or exactly 8 like CDO. Any other length needs a new route in `_lookup`.
+- [ ] The EPC is hex, not plain ASCII text (BarTender Text mode). Text EPCs are not supported by the lookup.
+- [ ] If the EPC starts with `30` (the SGTIN-96 header our UPC jobs use), run `decode_epc` on the first and
+      last EPC. If they decode as SGTINs, tell the requester: those tags look like real GTINs in the field.
+      The customer must confirm the prefix is theirs to use before you build it.
+- [ ] It is not random (GO2 style). `_generate_data_files` in `app.py` writes **any unrecognised
+      non-sequential sheet as GO2**, so a random scheme needs its own generator.
+
+## Step 3: Make the changes (one PR)
+
+Use a sheet key `<short>_seq` (e.g. `excelta_seq`). Every item is required.
+
+| # | File | What to add |
+|---|---|---|
+| 1 | `generators.py` | Constants and `<x>_serial(n)`, `<x>_epc(n)`, `<x>_row(n)` next to Excelta's. `<x>_row` returns cells with the **same types as the customer's file** (int vs zero-padded str). |
+| 2 | `generators.py` | `SEQ_FORMATS[<KEY>] = {"header": [...exact headers...], "row": <x>_row, "epc": <x>_epc}` |
+| 3 | `generators.py` | `DATA_SHEETS[<KEY>] = {"customer": <exact name>, "label", "detail", "sequential": True, "epc_note"}` |
+| 4 | `sheet_serials.py` | `SEQ_SHEETS["<key>"] = {"first": <last used + 1>, "max": <largest the width holds>, "limit": "..."}` with a comment saying where `first` came from (file and row). |
+| 5 | `app.py` `_seq_serial` | A branch that reads the serial back out of the EPC. **Required**: the last line is Excelta's "last 8 digits" fallback, so a missing branch gives the right roll but the wrong label number and FIRST/LAST call-out. |
+| 6 | `app.py` `_lookup` | Only if the EPC starts with `30` or isn't 8/24 long: route tags that start with **this sheet's fixed prefix** to `_lookup_sequential` before the SGTIN decode. Match on the prefix only; do not move the sequential lookup ahead of SGTIN for every tag. |
+| 7 | `lists.py` | The customer name, in alphabetical place, if not already there. |
+| 8 | `README.md` | A "<Customer> data sheet" bullet after Excelta's: columns, how each is built, `<key>`, where the first number comes from, the limit. |
+| 9 | `CHANGELOG.md` | One line under **Unreleased → Added**. Do not bump the version (see CLAUDE.md). |
+
+The New job form, data sheet picker, roll sheets, additions and backups all read `DATA_SHEETS`,
+`SEQ_FORMATS` and `SEQ_SHEETS`; they need no change. Don't edit `templates/index.html` for a new sheet.
+
+## Step 4: Tests (copy `tests/test_excelta.py`)
+
+`tests/test_<customer>.py`:
+- `test_row_matches_their_proof`: rows copied **from the customer's real file** (first and last row of
+  the sample, values and types), compared to `<x>_row(n)`. This is the only test that proves the format
+  is theirs and not just consistent with itself.
+- The first job starts at `first`; the next job continues with no overlap.
+- Concurrent jobs get distinct ranges.
+- Runs out at `max` with a clear error.
+- Refused for any other customer.
+- `jm.app._seq_serial("<key>", <x>_epc(n)) == n` for `n` = `first` **and** `max`. At small serials the
+  Excelta "last 8 digits" fallback gives the same answer, so only the `max` case proves item 5 is there.
+
+Also:
+- `tests/test_lookup_nonupc.py`: a tag from roll 2 finds roll 2 with the right `label_no` and
+  `position`, and a tag never issued is not found.
+- `tests/test_cdo.py` `test_meta_lists_both_sheets`: add the key to the expected set.
+
+Run `python -m pytest -q` and `node --test tests/*.js`; both must pass. To see the New job form with the
+new sheet, use the **encoding-floor-sandbox** skill, never the live app.
+
+## Step 5: Report
+
+End with the filled intake table, the files changed, test results, and anything the encoding team must
+check on the first real job: read back the first tag of the first roll and compare it with row 1 of the
+generated Data sheet.
+
+## Red flags: stop if you catch yourself
+
+| Thought | What to do |
+|---|---|
+| "No last serial was given, I'll start at 1 / leave it unset for now" | Ask. Write nothing until you have it. |
+| "The job's on the press today, I'll guess and they can fix it" | A wrong start can't be fixed once tags ship. Ask. |
+| "No sample file, but the description is clear enough" | Ask for the file or the last proof. The proof test needs real rows. |
+| "I'll make the sequential lookup run first for all tags" | Route by this sheet's prefix only. |
+| "The serial column looks like a number, I'll write an int" | Match the cell type in their file. Record it in the intake table. |
+| "I'll also tidy up / add a UI switch / a new mode" | Out of scope. The checklist is the whole change. |
