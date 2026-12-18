@@ -19,6 +19,20 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Jobs screen: Priority and Recent activity share the side column as tabs in one card (the last one used is remembered).
 - Tools: on narrower screens, a left menu shows one tool at a time (wide screens keep the three side by side). Settings: Data and backups and Backup schedule are now one Backups section with a single Back up now button.
 
+## [3.4.1] - 2026-12-18
+
+Data sheet serial safety fixes (#42).
+
+### Fixed
+- Backups now include each customer data sheet series (CDO, Venture Research, Excelta): their logs, journal and
+  highest number, and the backup check fails if any is missing. A restore keeps every data sheet range made after
+  the backup, puts lost data sheet logs back, and stops if a series would go backwards. Before, a restore could
+  reissue data sheet numbers already on tags. The series is also read from the jobs' rolls as a fourth record.
+- A job that fails after taking serials or data sheet numbers no longer hands its job number to the next job.
+  Before, a failed CDO, Venture or Excelta sheet left its voided range under a job number that the next job then
+  reused, so two jobs shared one number in the serial records. A job refused before any number is taken still
+  frees its number.
+
 ## [3.4.0] - 2026-12-18
 
 Everything merged to `main` since 3.3.
