@@ -11,7 +11,7 @@ import pytest
 
 SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP_MODULES = ("config", "db", "migrations", "job_build", "serial_registry", "serial_store", "sheet_serials", "generators", "checklist_generator",
-               "lists", "stock_parts", "proofs", "rollprint", "app", "backup", "restore_backup", "import_old")
+               "lists", "stock_parts", "proofs", "rollprint", "template_preview", "app", "backup", "restore_backup", "import_old")
 
 
 def _upc(n):
@@ -85,7 +85,7 @@ def jm(tmp_path):
     root = str(tmp_path / "app")
     shutil.copytree(SRC, root, ignore=shutil.ignore_patterns(
         "tests", ".git", "__pycache__", ".pytest_cache", "local.db*", "serial_registry",
-        "backups", "template_thumbnails", "config.ini"))
+        "backups", "template_thumbnails", "template_thumbnails_auto", "config.ini"))
     h = JM(root)
     os.makedirs(h.customers)
     with open(os.path.join(root, "config.ini"), "w") as fh:
