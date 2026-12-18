@@ -6,6 +6,9 @@ def test_suggestions_box_and_hub_are_on_the_tools_page(jm):
     tools = html[html.index('id="v-tools"'):html.index("</section>", html.index('id="v-tools"'))]
     assert 'id="suggest-tool"' in tools and 'id="sg-text"' in tools and "openSuggestHub()" in tools
     assert 'id="ov-suggest"' in html
+    # on narrow screens Tools shows one tool at a time: the box has its own entry in the left menu
+    assert 'data-tool="suggest" onclick="setToolsSection(\'suggest\')"' in tools
+    assert 'id="suggest-tool" data-tool="suggest"' in tools
 
 
 def test_suggestion_is_recorded_with_or_without_a_name(jm):
