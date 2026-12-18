@@ -13,9 +13,19 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Batch add has Due date and Notes columns, after Ribbon so spreadsheets already laid out for pasting still line up. Dates like 1/15/2027, 1/15/27 and 2027-01-15 are understood.
+
 ### Changed
 - New job: Customer, Item code, Label size, Inlay type and Ribbon now open the app's own dropdown instead of the browser's suggestion list. Click to see every choice, type to narrow it (matches at the start come first), pick with the mouse or the arrow keys and Enter. Item codes show their size and inlay beside them. Anything typed that isn't on the list is still kept.
 - New job: the Item code label is shorter so its box lines up with Label size and Inlay type.
+- Batch add, reworked:
+  - Columns have fixed widths, so results are no longer cut off at the right edge. Each row has a number and a remove button, and the header stays in view while scrolling.
+  - Problems show under the row they belong to, before anything is created: a missing customer or item, a bad UPC, numbers that aren't whole numbers, a ticket used twice in the paste, and a ticket that already has a job.
+  - A stock item code fills in its label size and inlay, and a typed size or inlay that differs from the stock list is pointed out.
+  - Created rows link to their job and keep their warnings. "Remove created rows" clears them, and "Clear all" asks first.
+  - Pasting skips a header row, keeps quoted cells together, accepts 5,000 and 2%, and says when columns were left out. Enter moves down a row.
+  - Customer, Label size, Inlay, Item code and Ribbon use the in-app dropdown.
 
 ## [3.7.0] - 2026-12-18
 
