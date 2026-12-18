@@ -6,9 +6,11 @@ serial registry folder was deleted. Day to day you never need this.
 ## What a backup holds
 
 Every zip in the backup folder is a full snapshot of what the app owns: the app database,
-every serial registry file, a copy of the serial journal, template previews, config.ini and
+every serial registry file, a copy of the serial journal, the log and journal of every customer
+data sheet series (CDO, Venture Research, Excelta...), template previews, config.ini and
 a manifest. Each one was checked when it was made: a zip is only named `backup_...zip` if
-its serial registry covers every serial that was in use. Zips that failed the check are
+its serial registry covers every serial that was in use, and its data sheet records cover the
+highest number of every data sheet series. Zips that failed the check are
 named `failed_backup_...zip` and should not be used.
 
 Job folders and Master Templates are on the share, which IT backs up. A restore does not touch them.
@@ -32,6 +34,9 @@ Job folders and Master Templates are on the share, which IT backs up. A restore 
 - Serial numbers never go backwards. The registry is merged (no line is removed) and every
   serial range in the current database is kept. After the restore it checks every UPC and
   stops with a warning if any next serial is lower than before.
+- Data sheet numbers (CDO, Venture Research, Excelta...) never go backwards either: their logs
+  are merged, every range in the current database is kept, and it stops with a warning if any
+  series' next number is lower than before.
 - Job numbers never go backwards.
 - It never overwrites without a copy: everything that was there is saved first in
   `restore_safety_<date>` next to the app, with `restore_log.txt`.

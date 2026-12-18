@@ -1,4 +1,4 @@
-# Job Manager 3.4 — encoding team edition
+# Job Manager 3.5.0 — encoding team edition
 
 One host PC runs the app. Everyone else uses it in a browser at `http://<host-ip>:5050`.
 The full guide (how it works, where everything is stored, how it compares with the old
@@ -30,7 +30,7 @@ a second, empty one. A database newer than the app is refused the same way.
 
 ## Moving from the stand-alone Proof Library (once)
 
-Job Manager 3.4 runs the Proof Library itself (the **Proofs** tab), so the old Proof Library install on the host
+Job Manager runs the Proof Library itself (the **Proofs** tab), so the old Proof Library install on the host
 is no longer needed. After this version is running and the Proofs tab shows the registry:
 
 1. Stop the old Proof Library host (close its window) and remove its shortcut or startup entry

@@ -247,8 +247,11 @@ def test_failed_sheet_leaves_no_job_folder_or_files(jm, monkeypatch, customer, s
     assert r.status_code == 500 and "nothing was created" in r.get_json()["error"]
     assert job_rows(jm) == [] and folders_on_disk(jm) == []
     monkeypatch.undo()
-    ok = post(jm, body(customer, sheet, 15))                  # same ticket works again, same job number
-    assert ok.status_code == 201 and ok.get_json()["job_number"] == "JOB-0001"
+    ok = post(jm, body(customer, sheet, 15))                  # same ticket works again
+    # GO2 recorded nothing under JOB-0001, so the number is free again. CDO's VOID range names
+    # JOB-0001, so that number is never handed to another job.
+    want = "JOB-0002" if sheet == "cdo_seq" else "JOB-0001"
+    assert ok.status_code == 201 and ok.get_json()["job_number"] == want
 
 
 def test_failed_job_save_after_sheet_still_keeps_numbers_used(jm, monkeypatch):
