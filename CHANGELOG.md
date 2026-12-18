@@ -14,6 +14,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ## [Unreleased]
 
 ### Added
+- Ribbon: each job says which ribbon to load. Material picks the type (Paper AWXFH, BOPP and HDPE AXR1, Clear Wet AWR1) and the label width picks the size (up to 2.56" wide takes the 2.56" ribbon, wider takes 4.33"). A job can use one of the 5 stocked colored ribbons instead, and a label wider than that ribbon is flagged. New job has a Ribbon box under Customer; when the UPC's approved proof has a Print Color, it sets the colored ribbon and a mismatch is warned about. The ribbon shows in the job pane, roll tracking, the floor tablet, the rewind page and the printed checklist.
 - Stock list: typing a stock part number (e.g. 106-STK018E) on a new job fills in its label size and inlay, and the letters after the number show Clear Wet (CW), White Wet (WW) and Removable (R). Where the form has a Material picker, Clear Wet sets Clear Wet and White Wet sets Paper. Starts from the team's Encoding Stock Radius sheet (23 parts). A number that isn't on the list can be added right from the form, with or without its size and inlay; without them it waits as "waiting for details". Settings → Stock list has search, edit, remove and spreadsheet import (an import never overwrites a part already on the list).
 
 ### Changed

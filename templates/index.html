@@ -196,6 +196,11 @@ table.jobs{width:100%;border-collapse:collapse}
 .col-title{font-size:14px;font-weight:650;margin:0 0 2px}
 .fieldmsg{font-size:12.5px;min-height:18px}
 .fieldmsg.ok{color:var(--green)} .fieldmsg.bad{color:var(--red)}
+.ribbon-call{font-size:13px;min-height:18px;margin-top:-4px;grid-column:1/-1}
+.ribbon-box{border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.rb-ok{color:var(--green);font-weight:600} .ribbon-call a{color:var(--accent);cursor:pointer;text-decoration:underline}
+.rb-miss{color:var(--muted)} .rb-warn{color:var(--red);font-weight:600;margin-left:4px}
+.rb-color{display:inline-block;padding:1px 8px;border-radius:999px;border:1px solid var(--line-strong);font-size:12px;font-weight:600;margin-left:4px}
 .fieldmsg a{color:var(--accent);cursor:pointer;text-decoration:underline}
 .stockmsg .addstk{display:inline-block;margin-left:6px;padding:1px 10px;border-radius:999px;border:1px solid var(--accent);text-decoration:none;font-weight:600}
 .stk-pending td{background:var(--amber-soft)}
@@ -1711,6 +1716,21 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
       </div>
       <div class="fieldmsg" id="n-ticket-msg" style="margin-top:-6px"></div>
       <label class="f">Customer<input class="i" id="n-customer" list="dl-customers" autocomplete="off"></label>
+      <div class="ribbon-box">
+        <div class="f">Ribbon
+          <div class="seg jt" id="n-rkind" role="radiogroup" aria-label="Ribbon">
+            <button type="button" role="radio" data-r="std" class="on" aria-checked="true" onclick="setRibbonKind('n', false)">Standard ribbon</button>
+            <button type="button" role="radio" data-r="col" aria-checked="false" onclick="setRibbonKind('n', true)">Colored ribbon</button>
+          </div>
+          <input type="checkbox" id="n-colored" hidden>
+        </div>
+        <div class="grid2">
+          <label class="f">Material<select class="i" id="n-material" data-material></select></label>
+          <label class="f" id="n-rcolor-wrap" hidden>Colored ribbon<select class="i" id="n-rcolor" data-colored></select></label>
+        </div>
+        <div class="ribbon-call" id="n-ribbon" aria-live="polite"></div>
+        <div class="ribbon-call" id="n-ribbon-proof" aria-live="polite"></div>
+      </div>
       <label class="f">Item / description<input class="i" id="n-title" autocomplete="off"></label>
       <div class="grid3">
         <label class="f">Part # (stock number)<input class="i data" id="n-part" list="dl-stock" autocomplete="off" placeholder="e.g. 106-STK006E"></label>
@@ -1779,6 +1799,12 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
       <label class="f" style="grid-column:span 2">Item / description<input class="i" id="e-title_"></label>
       <label class="f">Label size<input class="i" id="e-label_size" list="dl-sizes"></label>
       <label class="f">Inlay type<input class="i" id="e-inlay_type" list="dl-inlays"></label>
+      <label class="f">Material<select class="i" id="e-material" data-material></select></label>
+      <div class="f">Ribbon
+        <label class="ck" style="display:flex;gap:8px;font-weight:400"><input type="checkbox" id="e-colored" onchange="colorToggle('e')"> Colored ribbon</label>
+        <select class="i" id="e-rcolor" data-colored hidden></select>
+      </div>
+      <div class="ribbon-call" id="e-ribbon" aria-live="polite"></div>
       <label class="f">Part #<input class="i data" id="e-part_number" list="dl-stock"></label>
       <label class="f">PO #<input class="i" id="e-po_number"></label>
       <label class="f" style="grid-column:1/-1">Notes<textarea class="i" id="e-notes" rows="3"></textarea></label>
@@ -1920,6 +1946,10 @@ async function loadMeta() {
   $('#dl-sizes').innerHTML = META.label_sizes.map(c => `<option value="${esc(c)}">`).join('');
   $('#dl-inlays').innerHTML = META.inlays.map(c => `<option value="${esc(c)}">`).join('');
   $('#dl-stock').innerHTML = (META.stock_parts || []).map(c => `<option value="${esc(c)}">`).join('');
+  document.querySelectorAll('select[data-colored]').forEach(sel => sel.innerHTML = '<option value="">Pick the colored ribbon</option>'
+    + (META.colored_ribbons || []).map(c => `<option value="${esc(c.name)}">${esc(c.color)}: ${esc(c.name)}</option>`).join(''));
+  document.querySelectorAll('select[data-material]').forEach(sel => sel.innerHTML = '<option value="">Not set</option>'
+    + (META.materials || []).map(m => `<option value="${esc(m.name)}">${esc(m.name)} (${esc(m.ribbon)} ribbon)</option>`).join(''));
   const names = [...new Set([operator(), ...(META.names || [])].filter(Boolean))];
   $('#dl-names').innerHTML = names.map(n => `<option value="${esc(n)}">`).join('');
   showSerialStatus(META.serials); showBackupStatus(META.backup);
@@ -2292,7 +2322,7 @@ function renderDrawer(keepRoll) {
   $('#d-top').innerHTML = `
     <div class="d-title">
       <div class="dt-main"><h2 id="jm-title"><span class="tk data">${esc(j.job_ticket || '—')}</span> ${esc(j.customer)}</h2>
-      <div class="sub">${sub}</div></div>
+      <div class="sub">${sub}</div>${j.ribbon ? `<div class="sub">Ribbon: ${ribbonHtml(j.ribbon)}</div>` : ''}</div>
       <span class="pill ${stc(j.status)}">${esc(j.status)}</span>
       <span class="jp-nav">${(document.querySelector(`#jobs-body tr[data-id="${j.id}"]`) || {}).offsetParent ? `<button class="btn quiet" onclick="stepJob(-1)" title="Previous job (K)" aria-label="Previous job">‹</button><button class="btn quiet" onclick="stepJob(1)" title="Next job (J)" aria-label="Next job">›</button>` : ''}
       <button class="btn quiet x" onclick="closeDrawer()" aria-label="Close job details" title="Close (Esc)">✕</button></span>
@@ -2329,6 +2359,7 @@ function renderDrawer(keepRoll) {
     kv('UPC', esc(j.upc || ''), 'data'), kv('Base quantity', fmt(j.quantity), 'num'), kv('Overage', j.overage_pct ? '+' + j.overage_pct + '%' : 'None'), kv('Labels per roll', fmt(j.lpr), 'num'),
     kv('DB files', baseQty ? dbSplit(baseQty, j.qty_db).map(fmt).join(' + ') + adds.map(a => `; added #${a.seq}: ` + dbSplit(a.quantity, j.qty_db).map(fmt).join(' + ')).join('') : '', 'num wide')
   ];
+  info.push(kv('Material', esc(j.material || '')), kv('Ribbon', ribbonHtml(j.ribbon), 'wide'));
   info.push(kv('PO #', esc(j.po_number || '')), kv('Part #', esc(j.part_number || '')),
     kv('Created', esc(j.created_at)), kv('Updated', esc(j.updated_at)), kv('Template', j.template_path ? esc(j.template_path.split(/[\\/]/).pop()) : '', 'wide'));
   const special = j.job_type === 'special' ? `<span class="chip-special">${j.data_sheet ? 'No UPC, ' + esc((sheetDef(j.data_sheet) || {customer: ''}).customer) + ' data sheet' : 'No UPC, no serials'}</span>` : '';
@@ -2413,10 +2444,13 @@ const EDIT_FIELDS = ['job_ticket', 'customer', 'due_date', 'label_size', 'inlay_
 function openEdit() {
   const j = CURRENT.job; $('#e-title').textContent = 'Edit ' + j.job_number;
   EDIT_FIELDS.forEach(f => $('#e-' + f).value = j[f] || ''); $('#e-title_').value = j.title || ''; $('#e-msg').textContent = '';
+  setRibbonFields('e', j.material, j.ribbon_color);
   openOv('ov-edit');
 }
 async function saveEdit(btn) {
   const body = {title: $('#e-title_').value}; EDIT_FIELDS.forEach(f => body[f] = $('#e-' + f).value);
+  body.material = $('#e-material').value; body.ribbon_color = $('#e-colored').checked ? $('#e-rcolor').value.trim() : '';
+  if ($('#e-colored').checked && !body.ribbon_color) return $('#e-msg').textContent = 'Pick the colored ribbon, or untick Colored ribbon';
   btn.disabled = true;
   try { await api('/api/jobs/' + CURRENT.job.id, {method: 'PATCH', body}); closeOv('ov-edit'); toast('Changes saved'); openJob(CURRENT.job.id); refreshList(); }
   catch (e) { $('#e-msg').textContent = e.message; } finally { btn.disabled = false; }
@@ -2650,9 +2684,80 @@ $('#n-by-add').onclick = async () => {
   if (N('by').value) njClear('by');
   N('by').focus();
 };
+/* ───────────────────────── ribbon (rules live in ribbon.py; the server sends job.ribbon) ───────────────────────── */
+// Same rule as ribbon.py, only for the live preview while a form is being filled in.
+function ribbonFor(material, size, color) {
+  const m = (META.materials || []).find(x => x.name === material);
+  color = (color || '').trim();
+  if (!m && !color) return null;
+  const n = (String(size || '').match(/\d+(?:\.\d+)?|\.\d+/) || [])[0], lw = n && +n > 0 ? +n : null;
+  if (color) {
+    const c = (META.colored_ribbons || []).find(x => x.name.toLowerCase() === color.toLowerCase());
+    return {code: c ? c.name : color, width: c ? c.width : null, color: c ? c.color : color, colored: true, material: m ? m.name : null,
+            too_narrow: !!(c && lw && lw > c.inches)};
+  }
+  const width = lw ? META.ribbon_widths[lw <= META.ribbon_narrow_max ? 0 : 1] : null;
+  return {code: m.ribbon, width, color: null, colored: false, material: m.name};
+}
+function ribbonHtml(r) {
+  if (!r) return '';
+  if (r.colored) return `<b class="data">${esc(r.code)}</b> <span class="rb-color">${esc(r.color && r.color !== r.code ? r.color : 'Colored')}</span>`
+    + (r.too_narrow ? ` <span class="rb-warn">Label is wider than this ${esc(r.width)} ribbon</span>` : '');
+  return `<b class="data">${esc(r.code)}</b> ${r.width ? `<b>${esc(r.width)}</b> ribbon` : 'ribbon <span class="rb-miss">(add the label size for the width)</span>'}`;
+}
+function colorToggle(p) {
+  const on = $('#' + p + '-colored').checked, inp = $('#' + p + '-rcolor');
+  if (p !== 'n') inp.hidden = !on;
+  if (on) inp.focus(); else inp.value = '';
+  ribbonPreview(p);
+}
+// New Job: Standard / Colored ribbon choice (the hidden n-colored box keeps the shared code working)
+function setRibbonKind(p, colored, quiet) {
+  $('#' + p + '-colored').checked = colored;
+  document.querySelectorAll('#' + p + '-rkind button').forEach(b => { const on = (b.dataset.r === 'col') === colored; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+  $('#' + p + '-rcolor-wrap').hidden = !colored;
+  if (!colored) $('#' + p + '-rcolor').value = ''; else if (!quiet) $('#' + p + '-rcolor').focus();
+  ribbonPreview(p);
+}
+// What the job's approved proof says (from /api/upc), and whether the ribbon picked matches it.
+let N_PROOF = null;
+function proofRibbonCheck() {
+  const out = $('#n-ribbon-proof'), pr = N_PROOF;
+  if (!out) return;
+  if (!pr) { out.innerHTML = ''; return; }
+  const picked = N('colored').checked ? N('rcolor').value : '';
+  const wantCol = !!pr.ribbon_color, src = `Proof ${esc(pr.id)}`;
+  if (!wantCol) out.innerHTML = picked ? `<span class="rb-warn">${src} prints with the standard ribbon, not a colored one.</span>` : `<span class="rb-ok">✓ ${src}: standard ribbon.</span>`;
+  else if (!pr.ribbon) out.innerHTML = `<span class="rb-warn">${src} calls for ${esc(pr.ribbon_color)}, which isn't a stocked colored ribbon.</span>`;
+  else if (picked === pr.ribbon) out.innerHTML = `<span class="rb-ok">✓ Matches ${src}: ${esc(pr.ribbon_color)}.</span>`;
+  else out.innerHTML = `<span class="rb-warn">${src} calls for the ${esc(pr.ribbon_color)} colored ribbon.</span> <a onclick="useProofRibbon()">Use ${esc(pr.ribbon_color)}</a>`;
+}
+function useProofRibbon() {
+  if (!N_PROOF) return;
+  if (N_PROOF.ribbon) { setRibbonKind('n', true, true); N('rcolor').value = N_PROOF.ribbon; } else setRibbonKind('n', false);
+  ribbonPreview('n');
+}
+function ribbonPreview(p) {
+  const size = p === 'n' ? N('size').value : $('#e-label_size').value;
+  if (p === 'n') proofRibbonCheck();
+  const r = ribbonFor($('#' + p + '-material').value, size, $('#' + p + '-colored').checked ? $('#' + p + '-rcolor').value : '');
+  $('#' + p + '-ribbon').innerHTML = r ? 'Ribbon for this job: ' + ribbonHtml(r) : '<span class="rb-miss">Pick the material to see which ribbon this job needs.</span>';
+}
+function setRibbonFields(p, material, color) {
+  $('#' + p + '-material').value = material || ''; $('#' + p + '-colored').checked = !!color;
+  const sel = $('#' + p + '-rcolor');
+  sel.querySelectorAll('option[data-old]').forEach(o => o.remove());
+  if (color && ![...sel.options].some(o => o.value === color))           // a name saved before the pick list existed
+    sel.insertAdjacentHTML('beforeend', `<option data-old value="${esc(color)}">${esc(color)}</option>`);
+  sel.value = color || ''; if (p !== 'n') sel.hidden = !color; ribbonPreview(p);
+}
+['n-size', 'n-material', 'n-rcolor'].forEach(id => ['input', 'change'].forEach(ev => $('#' + id).addEventListener(ev, () => ribbonPreview('n'))));
+['e-label_size', 'e-material', 'e-rcolor'].forEach(id => ['input', 'change'].forEach(ev => $('#' + id).addEventListener(ev, () => ribbonPreview('e'))));
+
 function openNewJob() {
   ['ticket', 'due', 'customer', 'title', 'size', 'inlay', 'part', 'po', 'notes', 'upc', 'qty', 'lpr', 'qtydb', 'tq', 'start'].forEach(k => N(k).value = '');
   N_STOCK = null; N_STOCK_FILLED = {size: '', inlay: ''}; $('#n-part-msg').textContent = ''; $('#n-part-msg').className = 'fieldmsg stockmsg';
+  N_PROOF = null; setRibbonFields('n', '', ''); setRibbonKind('n', false, true);
   fillSheetOptions(); N('sheet').value = ''; N_SHEET_AUTO = ''; N_AUTO_SPECIAL = false;
   N('ov').value = META.settings.default_overage_pct && +META.settings.default_overage_pct ? META.settings.default_overage_pct : '';
   N_TEMPLATE = null; N_UPC_INFO = null; N_TMANUAL = false; N_MATCH = null; N_LAST_UPC = ''; N_START_UPC = ''; setSerialMode(''); $('#n-msg').textContent = ''; $('#n-upc-msg').textContent = ''; N('upc').classList.remove('bad');
@@ -2672,7 +2777,7 @@ function updateSummary() {   // the only total still shown is the warning about 
 N('upc').addEventListener('input', debounce(checkNewUpc, 250));
 async function checkNewUpc() {
   const u = N('upc').value.trim(), msg = $('#n-upc-msg'); N_UPC_INFO = null; N('upc').classList.remove('bad');
-  if (u !== N_START_UPC) { N_START_UPC = u; setSerialMode(''); }   // a serial choice belongs to one UPC: ask again
+  if (u !== N_START_UPC) { N_START_UPC = u; setSerialMode(''); N_PROOF = null; proofRibbonCheck(); }   // a serial choice belongs to one UPC: ask again
   if (!u) { msg.textContent = ''; msg.className = 'fieldmsg'; updateSummary(); return; }
   const p = upcProblem(u);
   if (p) {
@@ -2683,7 +2788,10 @@ async function checkNewUpc() {
     updateSummary(); return;
   }
   try {
-    const d = await api('/api/upc/' + u); N_UPC_INFO = d;
+    const d = await api('/api/upc/' + u + '?customer=' + encodeURIComponent(N('customer').value.trim())); N_UPC_INFO = d;
+    const hadProof = N_PROOF; N_PROOF = d.proof || null;
+    if (N_PROOF && (!hadProof || hadProof.id !== N_PROOF.id)) useProofRibbon();   // the proof sets the ribbon; the operator can still change it
+    proofRibbonCheck();
     msg.className = 'fieldmsg ok';
     const la = d.last_alloc;
     msg.innerHTML = d.is_new ? `New UPC. Serials start at ${fmt(d.next_start)}. <a onclick="toggleStart()">Ran before this app? Set the start</a>`
@@ -2785,6 +2893,7 @@ async function submitNewJob(allowDup = false, offline = null) {
     offline_confirm: !!offline, offline_start: offline || '',
     job_ticket: N('ticket').value, due_date: N('due').value, customer: N('customer').value, title: N('title').value,
     label_size: N('size').value, inlay_type: N('inlay').value, part_number: N('part').value, po_number: N('po').value,
+    material: N('material').value, ribbon_color: N('colored').checked ? N('rcolor').value.trim() : '',
     notes: N('notes').value, upc: N('upc').value.trim(), quantity: N('qty').value, overage_pct: N('ov').value,
     lpr: N('lpr').value, qty_db: N('qtydb').value, template_id: N_TEMPLATE,
     start_serial: startValue() || '', serial_mode: body_mode(),
@@ -2794,6 +2903,7 @@ async function submitNewJob(allowDup = false, offline = null) {
   if (N_TICKET_DUP) return msg.textContent = `Ticket ${body.job_ticket.trim()} already has ${N_TICKET_DUP[0].job_number}. A ticket can only have one job.`, N('ticket').focus();
   const missing = njProblems({type: N_TYPE, customer: body.customer, title: body.title, by: body.created_by, upc: body.upc, qty: body.quantity, sheet: body.data_sheet});
   if (missing.length) return njMark(missing), N(missing[0].field).focus();
+  if (N('colored').checked && !body.ribbon_color) return msg.textContent = 'Pick the colored ribbon, or untick Colored ribbon', N('rcolor').focus();
   if (body.upc && upcProblem(body.upc)) return msg.textContent = 'Fix the UPC first', N('upc').focus();
   if (body.upc && !N_SMODE) { $('#n-smode-hint').style.color = 'var(--red)'; return msg.textContent = 'Choose Automatic or specify the start serial.', $('#n-smode button').focus(); }
   if (startProblem()) return msg.textContent = 'Start serial: ' + startProblem(), N('start').focus();
@@ -3651,7 +3761,7 @@ function renderWork() {
     <div class="w-head">
       <span class="wh-dot ${stc(j.status)}" role="img" aria-label="Job status: ${esc(j.status)}" title="${esc(j.status)}"></span>
       <div class="wh-l1"><h2>${esc(j.customer)}</h2>
-        <span class="wh-tk">ticket <b>${esc(j.job_ticket || '\u2014')}</b> ${j.inlay_type ? ' \u00b7 ' + esc(j.inlay_type) : ''}</span>
+        <span class="wh-tk">ticket <b>${esc(j.job_ticket || '\u2014')}</b> ${j.inlay_type ? ' \u00b7 ' + esc(j.inlay_type) : ''}${j.ribbon ? ' \u00b7 ribbon ' + ribbonHtml(j.ribbon) : ''}</span>
         ${qtyTxt}<span class="grow"></span>${statusBtns}
         <button class="btn" onclick="openFolder(${j.id}, ${esc(JSON.stringify(j.folder_path || ''))})" ${j.folder_path ? '' : 'disabled'}>Open folder</button>
         <button class="btn" onclick="window.open('/jobs/${j.id}/roll-sheet?print=1','_blank')" ${rolls.length ? '' : 'disabled'}>Print roll sheet</button>

@@ -109,10 +109,17 @@ def _v2_stock_parts(conn):
     STOCK.seed(conn)
 
 
+def _v3_ribbon(conn):
+    """Label material and ribbon color, so a job can say which ribbon it needs (ribbon.py)."""
+    _add_col(conn, "jobs", "material", "material TEXT")
+    _add_col(conn, "jobs", "ribbon_color", "ribbon_color TEXT")
+
+
 # (version, what it does, function). Add new steps at the end; never change one that has shipped.
 MIGRATIONS = [
     (1, "tables and columns as of Job Manager 3.3", _v1_baseline),
     (2, "stock list: label size and inlay for each stock part number", _v2_stock_parts),
+    (3, "label material and ribbon color on jobs", _v3_ribbon),
 ]
 LATEST = MIGRATIONS[-1][0]
 
