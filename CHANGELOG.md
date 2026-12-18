@@ -13,6 +13,10 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+## [3.4.1] - 2026-12-18
+
+Data sheet serial safety fixes (#42).
+
 ### Fixed
 - Backups now include each customer data sheet series (CDO, Venture Research, Excelta): their logs, journal and
   highest number, and the backup check fails if any is missing. A restore keeps every data sheet range made after
