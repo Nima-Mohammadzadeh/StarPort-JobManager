@@ -196,8 +196,13 @@ table.jobs{width:100%;border-collapse:collapse}
 .col-title{font-size:14px;font-weight:650;margin:0 0 2px}
 .fieldmsg{font-size:12.5px;min-height:18px}
 .fieldmsg.ok{color:var(--green)} .fieldmsg.bad{color:var(--red)}
-.ribbon-call{font-size:13px;min-height:18px;margin-top:-4px;grid-column:1/-1}
-.ribbon-box{border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.ribbon-call{font-size:12px;line-height:1.35;grid-column:1/-1} .ribbon-call:empty{display:none}
+.ribbon-box{border:1px solid var(--line);border-radius:var(--r);padding:6px 8px;display:flex;flex-direction:column;gap:4px}
+.ribbon-box .rb-row{display:flex;align-items:center;gap:6px;min-width:0}
+.ribbon-box .rb-lbl{font-size:12.5px;font-weight:600}
+.ribbon-box .seg.sm button{padding:3px 8px;font-size:12px}
+.ribbon-box select.i{height:28px;padding:2px 6px;font-size:12.5px;min-width:0;flex:1 1 0}
+.ribbon-box #n-rcolor-wrap{flex:1.4 1 0;min-width:0;display:flex} .ribbon-box #n-rcolor-wrap[hidden]{display:none} .ribbon-box #n-rcolor-wrap select{width:100%}
 .rb-ok{color:var(--green);font-weight:600} .ribbon-call a{color:var(--accent);cursor:pointer;text-decoration:underline}
 .rb-inv{font-size:12.5px} .rb-inv th{padding:4px 6px} .dtab.rb-inv td{vertical-align:middle;padding:3px 6px}
 .rb-inv .rb-num{width:58px;padding:2px 6px;height:26px;font-size:12.5px} .rb-acts{display:flex;gap:2px;white-space:nowrap}
@@ -1732,16 +1737,15 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
       <div class="fieldmsg" id="n-ticket-msg" style="margin-top:-6px"></div>
       <label class="f">Customer<input class="i" id="n-customer" list="dl-customers" autocomplete="off"></label>
       <div class="ribbon-box">
-        <div class="f">Ribbon
-          <div class="seg jt" id="n-rkind" role="radiogroup" aria-label="Ribbon">
-            <button type="button" role="radio" data-r="std" class="on" aria-checked="true" onclick="setRibbonKind('n', false)">Standard ribbon</button>
-            <button type="button" role="radio" data-r="col" aria-checked="false" onclick="setRibbonKind('n', true)">Colored ribbon</button>
+        <div class="rb-row">
+          <span class="rb-lbl">Ribbon</span>
+          <div class="seg sm" id="n-rkind" role="radiogroup" aria-label="Ribbon">
+            <button type="button" role="radio" data-r="std" class="on" aria-checked="true" onclick="setRibbonKind('n', false)">Standard</button>
+            <button type="button" role="radio" data-r="col" aria-checked="false" onclick="setRibbonKind('n', true)">Colored</button>
           </div>
           <input type="checkbox" id="n-colored" hidden>
-        </div>
-        <div class="grid2">
-          <label class="f">Material<select class="i" id="n-material" data-material></select></label>
-          <label class="f" id="n-rcolor-wrap" hidden>Colored ribbon<select class="i" id="n-rcolor" data-colored></select></label>
+          <select class="i" id="n-material" data-material aria-label="Material"></select>
+          <span id="n-rcolor-wrap" hidden><select class="i" id="n-rcolor" data-colored aria-label="Colored ribbon"></select></span>
         </div>
         <div class="ribbon-call" id="n-ribbon" aria-live="polite"></div>
         <div class="ribbon-call" id="n-ribbon-proof" aria-live="polite"></div>
@@ -1962,9 +1966,9 @@ async function loadMeta() {
   $('#dl-inlays').innerHTML = META.inlays.map(c => `<option value="${esc(c)}">`).join('');
   $('#dl-stock').innerHTML = (META.stock_parts || []).map(c => `<option value="${esc(c)}">`).join('');
   document.querySelectorAll('select[data-colored]').forEach(sel => sel.innerHTML = '<option value="">Pick the colored ribbon</option>'
-    + (META.colored_ribbons || []).map(c => `<option value="${esc(c.name)}">${esc(c.color)}: ${esc(c.name)}</option>`).join(''));
-  document.querySelectorAll('select[data-material]').forEach(sel => sel.innerHTML = '<option value="">Not set</option>'
-    + (META.materials || []).map(m => `<option value="${esc(m.name)}">${esc(m.name)} (${esc(m.ribbon)} ribbon)</option>`).join(''));
+    + (META.colored_ribbons || []).map(c => `<option value="${esc(c.name)}" title="${esc(c.name)}">${esc(c.color)} (${esc(c.name.replace(/^RL GENIUS CSO /, '').replace(/x300m$/, ''))})</option>`).join(''));
+  document.querySelectorAll('select[data-material]').forEach(sel => sel.innerHTML = '<option value="">Material…</option>'
+    + (META.materials || []).map(m => `<option value="${esc(m.name)}">${esc(m.name)} (${esc(m.ribbon)})</option>`).join(''));
   const names = [...new Set([operator(), ...(META.names || [])].filter(Boolean))];
   $('#dl-names').innerHTML = names.map(n => `<option value="${esc(n)}">`).join('');
   showSerialStatus(META.serials); showBackupStatus(META.backup);
@@ -2769,8 +2773,8 @@ function ribbonPreview(p) {
   if (p === 'n') proofRibbonCheck();
   const r = ribbonFor($('#' + p + '-material').value, size, $('#' + p + '-colored').checked ? $('#' + p + '-rcolor').value : '');
   const use = p === 'n' && r ? ribbonUse(r, size, prodQty(N('qty').value, N('ov').value), /hang[\s_-]*tags?\b/i.test(N('title').value + ' ' + N('part').value)) : null;
-  $('#' + p + '-ribbon').innerHTML = r ? 'Ribbon for this job: ' + ribbonHtml(r)
-    + (use ? `<br>About <b>${use.rolls}</b> rolls (${fmt(use.metres)} m of ${use.roll_m} m rolls): pull <b>${use.pull}</b>${use.hangtag ? ' (hang tags, no gap)' : ''}` : '') : '<span class="rb-miss">Pick the material to see which ribbon this job needs.</span>';
+  $('#' + p + '-ribbon').innerHTML = r ? 'Ribbon: ' + ribbonHtml(r)
+    + (use ? ` \u00b7 <span title="${fmt(use.metres)} m of ${use.roll_m} m rolls${use.hangtag ? ', hang tags: no gap' : ''}">~${use.rolls} rolls, pull <b>${use.pull}</b></span>` : '') : '<span class="rb-miss">Pick the material to see the ribbon.</span>';
 }
 function setRibbonFields(p, material, color) {
   $('#' + p + '-material').value = material || ''; $('#' + p + '-colored').checked = !!color;
