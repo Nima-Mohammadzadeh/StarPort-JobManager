@@ -235,3 +235,10 @@ def test_stock_number_from_the_last_job_also_fills(jm):
     r = _check(jm, [{"job_ticket": "S3", "upc": upc, "quantity": "100"}])["rows"][0]
     assert r["filled"]["part_number"]["value"] == "106-STK012E"
     assert r["filled"]["label_size"]["value"] == "3.81 x 0.5"
+
+
+def test_ribbon_column_is_saved_with_the_job(jm):
+    out = _create(jm, [_full(40, ribbon="AXR7+"), _full(41)])
+    a, b = out["results"]
+    assert _job(jm, a["job_id"])["ribbon"] == "AXR7+"
+    assert not _job(jm, b["job_id"])["ribbon"]

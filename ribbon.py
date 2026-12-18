@@ -128,7 +128,21 @@ def callout(material, label_size, color=None):
 
 
 def with_ribbon(job):
-    """The job dict with its ribbon callout added under "ribbon"."""
-    if job is not None:
-        job["ribbon"] = callout(job.get("material"), job.get("label_size"), job.get("ribbon_color"))
+    """The job dict with its ribbon call-out under "ribbon". A ribbon typed or picked by hand (the saved
+    jobs.ribbon text, kept as "ribbon_text") replaces the one worked out from material and color."""
+    if job is None:
+        return job
+    saved = job.get("ribbon_text") if isinstance(job.get("ribbon"), dict) else job.get("ribbon")
+    typed = str(saved or "").strip()
+    if typed:
+        job["ribbon_text"] = typed
+    auto = callout(job.get("material"), job.get("label_size"), job.get("ribbon_color"))
+    if not typed:
+        job["ribbon"] = auto
+        return job
+    width = auto["width"] if auto else ribbon_width(label_width(job.get("label_size")))
+    job["ribbon"] = {"code": typed, "width": width, "color": auto["color"] if auto else None,
+                     "colored": bool(auto and auto["colored"]), "material": auto["material"] if auto else None,
+                     "text": f"{typed} {width}" if width else typed,
+                     "too_narrow": bool(auto and auto["too_narrow"]), "typed": True}
     return job

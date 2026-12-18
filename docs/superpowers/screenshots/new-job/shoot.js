@@ -31,7 +31,7 @@ async function fillStandard(p, customer = 'Tops Products') {
   const upc = await p.evaluate(async () => { const j = await (await fetch('/api/jobs')).json(); return (j.jobs || j).find(x => x.upc).upc; });
   await p.fill('#n-ticket', '2022880'); await p.fill('#n-po', '4500128833');
   await p.fill('#n-customer', customer);
-  await p.fill('#n-part', '106-STK006E'); await p.fill('#n-size', '1" x 2"'); await p.fill('#n-inlay', 'Dogbone');
+  await p.fill('#n-part', '106-STK051E'); await p.fill('#n-ribbon', 'AXR7+');   // size and inlay come from the stock list
   await p.fill('#n-notes', 'Customer wants rolls wound out.');
   await p.fill('#n-upc', upc); await p.waitForTimeout(700);
   await p.click('#n-smode button[data-m=auto]');
@@ -60,6 +60,14 @@ const fit = p => p.evaluate(() => {
     ok('centred', Math.abs(mid.x - 960) <= 2 && Math.abs(mid.y - 540) <= 2, JSON.stringify(mid));
     const names = await p.evaluate(() => { const s = document.querySelector('#n-by'); return {tag: s.tagName, value: s.value, opts: [...s.options].map(o => o.textContent)}; });
     ok('name is a dropdown', names.tag === 'SELECT' && names.value === 'Priya' && ['Sam', 'Dana'].every(n => names.opts.includes(n)) && !names.opts.includes('System'), JSON.stringify(names));
+    const st = async () => p.evaluate(() => ({size: document.querySelector('#n-size').value, inlay: document.querySelector('#n-inlay').value, msg: document.querySelector('#n-stock-msg').textContent}));
+    const s1 = await st();
+    ok('stock fills size and inlay', s1.size === '1.764 x 0.7188' && s1.inlay === 'EOS-241-M830' && /stock list/.test(s1.msg), JSON.stringify(s1));
+    await p.fill('#n-part', '106-stk052e'); const s2 = await st();
+    ok('another stock part replaces them', s2.size === '1.85 x 0.91' && s2.inlay === 'EOS-261-M830', JSON.stringify(s2));
+    await p.fill('#n-size', '2 x 1'); await p.fill('#n-part', '106-STK006E'); const s3 = await st();
+    ok('a typed size is kept', s3.size === '2 x 1' && s3.inlay === 'EOS-241-M730' && s3.msg === '', JSON.stringify(s3));
+    await p.fill('#n-size', ''); await p.fill('#n-part', '106-STK051E');
     ok('no totals strip', await p.evaluate(() => !document.querySelector('#n-strip') && document.querySelector('#ov-new .m-head').children.length === 2));
     const rowH = await p.evaluate(() => Math.max(...[...document.querySelectorAll('#n-tlist label')].map(l => Math.round(l.getBoundingClientRect().height))));
     ok('one-line template rows', rowH <= 30, 'tallest ' + rowH);
@@ -76,6 +84,16 @@ const fit = p => p.evaluate(() => {
     const closed = await p.evaluate(() => !document.querySelector('#ov-new').classList.contains('on'));
     const toast = await p.evaluate(() => [...document.querySelectorAll('.toast, #toasts *')].map(e => e.textContent).join(' | '));
     ok('creates', closed && /created/.test(toast), toast.slice(0, 120));
+    const made = await p.evaluate(async () => { const j = await (await fetch('/api/jobs')).json(); const row = (j.jobs || j).find(x => x.ribbon === 'AXR7+'); const m = await (await fetch('/api/meta')).json(); return {ribbon: row && row.ribbon, ribbons: m.ribbons, parts: m.parts}; });
+    ok('ribbon saved, lists offered', made.ribbon === 'AXR7+' && ['AWR1', 'AWXFH', 'AXR1', 'AXR7+'].every(r => made.ribbons.includes(r)) && made.parts.includes('106-STK032E'), JSON.stringify(made).slice(0, 160));
+    const lists = await p.evaluate(() => ({part: document.querySelector('#n-part').getAttribute('list'), ribbon: document.querySelector('#n-ribbon').getAttribute('list'), n: document.querySelectorAll('#dl-ribbons option').length}));
+    ok('part and ribbon pick or type', lists.part === 'dl-parts' && lists.ribbon === 'dl-ribbons' && lists.n >= 4, JSON.stringify(lists));
+    await p.evaluate(() => openBatch()); await p.waitForTimeout(300);
+    const bb = await p.evaluate(() => { const s = document.querySelector('#b-by'); return {tag: s.tagName, value: s.value, opts: [...s.options].map(o => o.textContent), part: document.querySelector('#b-body input[data-k=part_number]').getAttribute('list')}; });
+    ok('batch add name dropdown', bb.tag === 'SELECT' && bb.value === 'Priya' && bb.opts.includes('Sam') && bb.part === 'dl-parts', JSON.stringify(bb));
+    const bc = await p.evaluate(() => ({last: document.querySelector('#b-head th:nth-last-child(2)').textContent, list: document.querySelector('#b-body tr td:nth-last-child(2) input').getAttribute('list'), wide: document.querySelector('#ov-batch .modal').scrollWidth - document.querySelector('#ov-batch .modal').clientWidth}));
+    ok('batch add ribbon column, last', bc.last === 'Ribbon' && bc.list === 'dl-ribbons' && bc.wide <= 1, JSON.stringify(bc));
+    await p.screenshot({path: path.join(OUT, `${PREFIX}-5-batch.png`)});
   }
   await p.context().close();
 

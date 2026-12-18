@@ -20,18 +20,32 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Batch add: a Stock # column replaces Label size and Inlay. The label size and inlay are looked up from the stock list in the background (Clear Wet / White Wet from the letters fills Material), and a stock number that isn't on the list is red. A Material column feeds the ribbon. Values typed or pasted always win.
 - Batch add: paste with a header row (Ticket, Customer, Item, UPC, Qty, ...) and the columns can be in any order.
 - Batch add: blank customer, item, stock #, label size, inlay, material and LPR are filled from the last job with the same UPC, shown in grey in the cell before you create.
-- Ribbon: each job says which ribbon to load. Material picks the type (Paper AWXFH, BOPP and HDPE AXR1, Clear Wet AWR1) and the label width picks the size (up to 2.56" wide takes the 2.56" ribbon, wider takes 4.33"). A job can use one of the 5 stocked colored ribbons instead, and a label wider than that ribbon is flagged. New job has a Ribbon box under Customer; when the UPC's approved proof has a Print Color, it sets the colored ribbon and a mismatch is warned about. The ribbon shows in the job pane, roll tracking, the floor tablet, the rewind page and the printed checklist.
-- Stock list: typing a stock part number (e.g. 106-STK018E) on a new job fills in its label size and inlay, and the letters after the number show Clear Wet (CW), White Wet (WW) and Removable (R). Where the form has a Material picker, Clear Wet sets Clear Wet and White Wet sets Paper. Starts from the team's Encoding Stock Radius sheet (23 parts). A number that isn't on the list can be added right from the form, with or without its size and inlay; without them it waits as "waiting for details". Settings → Stock list has search, edit, remove and spreadsheet import (an import never overwrites a part already on the list).
-
-### Changed
-- Batch add: "Your name" is the same dropdown of saved names as the New job window, with Add name.
-- New job window: redesigned to be compact and centred on the screen. Ticket, due date and PO share one row, template rows are one line (name, tags, folder), hints are shorter, and missing fields are marked in red where they are (the footer says how many need attention). The running totals box is gone. Fits a 1920×1080 screen without scrolling.
-- New job window: "Your name" is a dropdown of the saved names (this PC's name, the Encoder names from Settings and recently used names), with an "Add name" button for someone new.
 
 ### Fixed
 - Batch add: a blank Over % now takes the default overage from Settings (it used to make the job with 0%).
 - Batch add: a row without a UPC for a customer with a data sheet (GO2, CDO, ...) now gets that data sheet, as the New job window does. It used to become a plain special job with no data file.
 - Batch add: quantities pasted from Excel as 10,000 (or Over % as 2%) are read instead of refused.
+
+## [3.7.0] - 2026-12-18
+
+### Added
+- Ribbon: each job says which ribbon to load. Material picks the type (Paper AWXFH, BOPP and HDPE AXR1, Clear Wet AWR1) and the label width picks the size (up to 2.56" wide takes the 2.56" ribbon, wider takes 4.33"). A job can use one of the 5 stocked colored ribbons instead, and a label wider than that ribbon is flagged. A ribbon typed or picked by hand in the Ribbon box (AWR1, AWXFH, AXR1, AXR7+ or anything else; typed ones are offered again) replaces the automatic one. When the UPC's approved proof has a Print Color, it sets the colored ribbon and a mismatch is warned about. The ribbon shows in the job pane, roll tracking, the floor tablet and the rewind page.
+- Stock list: on a new job, a stock item code fills in its label size and inlay (anything typed by hand is left alone), and the letters after the number show Clear Wet (CW), White Wet (WW) and Removable (R); Clear Wet sets Material to Clear Wet and White Wet sets Paper. Starts from the team's Encoding Stock Radius sheet (23 parts). A number that isn't on the list can be added right from the form, with or without its size and inlay; without them it waits as "waiting for details". Settings → Stock list has search, add, edit, remove and spreadsheet import (an import never overwrites a part already on the list).
+- Ribbon is printed on the encoding checklist when the job has one (the line stays blank to write on when it does not).
+- Batch add has a Ribbon column. It is the last column, so spreadsheets already laid out for pasting still line up.
+
+## [3.6.0] - 2026-12-18
+
+### Added
+- Ribbon is saved with each job: a new field on the New job and Edit windows, shown in the job details. Pick AWR1, AWXFH, AXR1 or AXR7+ from the list or type another; anything typed is offered again on later jobs.
+- Part # is now labelled "Item code" on every window, the checklist and the QC sheet. It now offers the encoding stock list (23 part numbers, each shown with its size and inlay) plus any part number used on an earlier job, on the New job, Edit and Batch add windows. On a new job, choosing a stock part fills in its label size and inlay; anything typed by hand is left alone. Typing an item code that is not on the list still works and adds it to the list.
+
+### Changed
+- New job window: redesigned to be compact and centred on the screen. Ticket, due date and PO share one row, template rows are one line (name, tags, folder), hints are shorter, and missing fields are marked in red where they are (the footer says how many need attention). The running totals box is gone. Fits a 1920×1080 screen without scrolling.
+- New job window: "Your name" is a dropdown of the saved names (this PC's name, the Encoder names from Settings and recently used names), with an "Add name" button for someone new.
+- Batch add: "Your name" is the same dropdown of saved names as the New job window, with an "Add name" button.
+
+### Fixed
 - The "Who is doing this?" name prompt now cancels properly when Escape is pressed outside its text box.
 
 ## [3.5.0] - 2026-12-18
