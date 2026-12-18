@@ -16,6 +16,13 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ### Added
 - Ribbon: each job says which ribbon to load. Material picks the type (Paper AWXFH, BOPP and HDPE AXR1, Clear Wet AWR1) and the label width picks the size (up to 2.56" wide takes the 2.56" ribbon, wider takes 4.33"). A job can use one of the 5 stocked colored ribbons instead, and a label wider than that ribbon is flagged. A ribbon typed or picked by hand in the Ribbon box (AWR1, AWXFH, AXR1, AXR7+ or anything else; typed ones are offered again) replaces the automatic one. When the UPC's approved proof has a Print Color, it sets the colored ribbon and a mismatch is warned about. The ribbon shows in the job pane, roll tracking, the floor tablet, the rewind page and the printed checklist.
 - Stock list: Part # offers the stock list plus any part number used on an earlier job, on the New job, Edit and Batch add windows. On a new job, a stock part fills in its label size and inlay (anything typed by hand is left alone), and the letters after the number show Clear Wet (CW), White Wet (WW) and Removable (R); Clear Wet sets Material to Clear Wet and White Wet sets Paper. Starts from the team's Encoding Stock Radius sheet (23 parts). A number that isn't on the list can be added right from the form, with or without its size and inlay; without them it waits as "waiting for details". Settings → Stock list has search, add, edit, remove and spreadsheet import (an import never overwrites a part already on the list).
+- Ribbon estimate: each job shows about how many ribbon rolls it uses and how many to pull (labels x label length plus a 0.125" gap, none for hang tags, plus a setup/waste allowance, over the roll length). Shown in New job, the job pane and roll tracking. Roll length, gap and waste are in Settings; colored ribbons use the length in their name (300 m).
+- Ribbon inventory (Tools): rolls on hand for every stocked ribbon, what open jobs still need, what is left after them and a reorder point. Count, Received and Used update the stock and every change is logged. Short ribbons show red; fewer rolls left than the reorder point (12 by default) shows Reorder in amber. Standard ribbon rolls are 450 m.
+- Proofs tab: the Proof Library now runs inside Job Manager (one server on port 5050). Search, Build a proof, Proofs on hold and the admin pages open in the Proofs tab; the old stand-alone Proof Library install is no longer needed (#17).
+- Job pane: Proof section shows whether the job's proof is approved, on hold or missing, with "Build a proof for this job" or "Open in Proofs" (#17).
+- New job: proof status is checked as the UPC is entered and shown as one green or red check box; jobs whose proof is missing or waiting for approval start On hold and move to Pending once the proof is approved (#16).
+- Proofs: the RFID tag lock is on the proof. The proof template has Tag Lock (Locked or Unlocked, Permanent or Non-permanent), Kill Password and Access Password (8 hex digits); Build a proof fills them and carries them over from the proof being replaced; Proof details show them.
+- `[proofs]` settings in config.ini: `library` (builtin or off), `proof_root`, `admin_password`, `hold_jobs`, `job_links` (#16, #17).
 
 ### Changed
 - New job window: redesigned to be compact and centred on the screen. Ticket, due date and PO share one row, template rows are one line (name, tags, folder), hints are shorter, and missing fields are marked in red where they are (the footer says how many need attention). The running totals box is gone. Fits a 1920×1080 screen without scrolling.
@@ -23,6 +30,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Batch add: "Your name" is the same dropdown of saved names as the New job window, with an "Add name" button.
 
 ### Fixed
+- File paths built from names typed in the app are checked to stay inside their folder (templates, serial registry, Tools downloads) (#29).
 - The "Who is doing this?" name prompt now cancels properly when Escape is pressed outside its text box.
 
 ## [3.5.0] - 2026-12-18

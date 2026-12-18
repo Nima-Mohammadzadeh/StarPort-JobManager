@@ -28,6 +28,19 @@ Job Manager never creates a database by itself. If it is started from a folder t
 (for example a new copy unzipped somewhere else), it stops and says so instead of quietly starting
 a second, empty one. A database newer than the app is refused the same way.
 
+## Moving from the stand-alone Proof Library (once)
+
+Job Manager runs the Proof Library itself (the **Proofs** tab), so the old Proof Library install on the host
+is no longer needed. After this version is running and the Proofs tab shows the registry:
+
+1. Stop the old Proof Library host (close its window) and remove its shortcut or startup entry
+   (`Launch_Proof_Library.bat`, "Start everything").
+2. Point people's bookmarks from `http://<host>:8765` to `http://<host>:5050/proofs/`.
+3. Leave `library_url` blank in `config.ini`.
+4. **Keep `Z:\Proofs`.** The registry, PDFs, proofs on hold, saved label specs and job links all stay there and the
+   Proofs tab uses them. Only the old program folder (for example `C:\Proof_Library`) can go; rename it first
+   (e.g. `Proof_Library_old`) and delete it after a week of normal use.
+
 ## What it does
 
 - **Jobs**: open jobs, search, status, roll progress, a reorderable **Priority** card and a recent activity feed.
@@ -102,6 +115,9 @@ is flagged as a conflict.
 | `templates/index.html` | The desktop interface |
 | `templates/rewind.html` | The rewind operators' page (tablets, phones) |
 | `templates/floor.html` | The encoders' page for Zebra RFID handhelds |
+| `proofs.py` | Copies and prints a new job's approved proof; adds jobs to the Proof Library's job list |
+| `proof_engine.py` | Runs the Proof Library inside Job Manager (the Proofs tab at `/proofs/`) and reports each job's proof |
+| `proof_library/` | The Proof Library itself (HTML app in `app/web`, its Python host and the proof template) |
 | `run.bat`, `run.sh` | Start the app |
 | `new_install.bat` | Make the empty database for a brand-new install (once) |
 | `import_old.py`, `.bat` | Bring data over from the old app |

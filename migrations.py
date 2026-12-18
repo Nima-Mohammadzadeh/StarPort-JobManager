@@ -119,12 +119,23 @@ def _v4_material(conn):
     _add_col(conn, "jobs", "ribbon_color", "ribbon_color TEXT")
 
 
+def _v5_ribbon_stock(conn):
+    """Ribbon inventory: rolls on hand and a reorder point for each ribbon, and every change to them."""
+    conn.execute("""CREATE TABLE IF NOT EXISTS ribbon_stock (
+        code TEXT NOT NULL, width TEXT NOT NULL DEFAULT '', on_hand REAL NOT NULL DEFAULT 0,
+        reorder_at REAL, updated_at TEXT, updated_by TEXT, PRIMARY KEY (code, width))""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS ribbon_stock_log (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, code TEXT NOT NULL, width TEXT NOT NULL DEFAULT '',
+        change REAL NOT NULL, on_hand REAL NOT NULL, who TEXT, note TEXT)""")
+
+
 # (version, what it does, function). Add new steps at the end; never change one that has shipped.
 MIGRATIONS = [
     (1, "tables and columns as of Job Manager 3.3", _v1_baseline),
     (2, "ribbon saved with each job", _v2_ribbon),
     (3, "stock list: label size and inlay for each stock part number", _v3_stock_parts),
     (4, "label material and ribbon color on jobs", _v4_material),
+    (5, "ribbon inventory", _v5_ribbon_stock),
 ]
 LATEST = MIGRATIONS[-1][0]
 

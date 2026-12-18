@@ -28,10 +28,10 @@ from html import escape
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 
-from flask import Flask, jsonify, render_template, request, send_file, abort, Response
+from flask import Flask, jsonify, render_template, request, send_file, abort, Response, redirect
 
 from config import (DB_PATH, Z_DRIVE_BASE, Z_IS_DEFAULT, SERIAL_REGISTRY_DIR, THUMBNAIL_DIR, CONFIG_INI,
-                    HOST, PORT, SYSTEM, PROOF_AUTO_PRINT, validate_and_prepare)
+                    HOST, PORT, SYSTEM, PROOF_AUTO_PRINT, PROOF_LIBRARY_URL, PROOF_HOLD_JOBS, validate_and_prepare)
 from serial_registry import (allocate_serials, peek_next_start, get_upc_history,
                              SERIAL_START_DEFAULT)
 from generators import (validate_upc, production_qty, roll_plan, roll_plan_plain, db_file_split,
@@ -45,6 +45,8 @@ import serial_store as SS
 import sheet_serials as SHEETS_SEQ
 import backup
 import proofs as PROOFS
+import proof_engine as PROOF_ENGINE
+from safe_paths import contained
 import rollprint as ROLLPRINT
 from generators import decode_epc
 from checklist_generator import generate_checklist_html
@@ -192,7 +194,25 @@ def get_settings() -> dict:
         "printers":              s.get("printers", DEFAULT_PRINTERS),
         "encoders":              s.get("encoders", ""),
         "auto_archive_hours":    max(0, min(8760, int(s.get("auto_archive_hours", "32") or 0))),
+        "ribbon_roll_m":         _num_setting(s.get("ribbon_roll_m"), RIBBON.DEFAULT_ROLL_M, 1, 5000),
+        "ribbon_gap_in":         _num_setting(s.get("ribbon_gap_in"), RIBBON.DEFAULT_GAP_IN, 0, 5),
+        "ribbon_waste_pct":      _num_setting(s.get("ribbon_waste_pct"), RIBBON.DEFAULT_WASTE_PCT, 0, 100),
     }
+
+
+def _num_setting(v, default, lo, hi):
+    try:
+        return max(lo, min(hi, float(v)))
+    except (TypeError, ValueError):
+        return default
+
+
+def ribbon_estimate(job, labels, settings=None):
+    """How much ribbon this job uses (ribbon.estimate with the shared settings)."""
+    st = settings or get_settings()
+    gap = 0 if RIBBON.is_hangtag(job.get("title"), job.get("part_number")) else st["ribbon_gap_in"]
+    return RIBBON.estimate(job.get("ribbon"), job.get("label_size"), labels,
+                           st["ribbon_roll_m"], gap, st["ribbon_waste_pct"])
 
 
 def next_job_number(cur):
@@ -315,6 +335,8 @@ def create_job(data: dict) -> tuple[dict, int]:
         _copy_proof(build, s)
         result = _save_new_job(build, s)
         _print_proof(s, result)
+        _link_proof(s, result)
+        _proof_sets_status(s, result)
         _print_roll_sheet(s, result)
         return result
     except Stop as stop:
@@ -637,6 +659,157 @@ def _print_proof(s, result):
             conn.commit()
     except Exception:
         pass
+
+
+def _link_proof(s, result):
+    """After the job is saved (201): add it to the Proof Library's job list, so the job number or ticket finds its proof
+    there. A warning at most; the job is already made."""
+    body, code = result
+    if code != 201:
+        return
+    p = getattr(s, "proof", None)
+    warn = PROOFS.link_job(s.job_number, s.ticket, p["proof_id"] if p and p["found"] else None,
+                           s.upc, s.customer, s.label_size)
+    if warn:
+        body["warnings"].append(warn)
+
+
+# ── Job status follows the proof ──────────────────────────────────────────────────────────────────
+# A new UPC job whose proof is approved starts Pending. One whose proof waits for customer approval, or that has no
+# approved proof, starts On Hold with a system note. A job held that way (activity kind "proof_hold", with no status
+# change by a person since) moves to Pending by itself once an approved proof is found. Holds set by a person are
+# never touched. [proofs] hold_jobs = 0 turns all of this off.
+SYSTEM_AUTHOR = "System"
+PROOF_STATE_TEXT = {"approved": "approved", "on_hold": "waiting for customer approval", "missing": "not found"}
+
+
+def proof_check(job_number=None, ticket=None, upc=None, customer=None, size=None, title=None, registry_hit=None):
+    """{"state": approved | on_hold | missing | unknown, "proof_id", "hold_id", "message"} for a job (or a job being
+    entered). Uses the Proofs tab when it runs; otherwise the registry workbook. Never raises."""
+    out = {"state": "unknown", "proof_id": None, "hold_id": None, "message": ""}
+    if PROOF_ENGINE.enabled():
+        d = PROOF_ENGINE.job_status(job_number, ticket, upc, customer, size, title)
+        if d.get("state") in ("approved", "on_hold", "missing"):
+            out["state"] = d["state"]
+            out["proof_id"] = (d.get("proofs") or [{}])[0].get("id")
+            out["hold_id"] = (d.get("holds") or [{}])[0].get("id")
+            return out
+        out["message"] = d.get("message") or ""
+    if registry_hit is None and upc:
+        try:
+            if PROOFS.PROOF_REGISTRY and os.path.isfile(PROOFS.PROOF_REGISTRY):
+                registry_hit = PROOFS.find(upc, customer)["proof"]
+                registry_hit = registry_hit["id"] if registry_hit else False
+        except Exception as e:                                   # noqa: BLE001
+            print(f"  [PROOF] proof registry could not be read: {e}")
+            out["message"] = "The proof registry could not be read. See the Job Manager window on the host."
+    if registry_hit:
+        out.update(state="approved", proof_id=registry_hit)
+    elif registry_hit is False:
+        out["state"] = "missing"
+    return out
+
+
+def _system_note(conn, job_id, body, important=False):
+    conn.execute("INSERT INTO job_notes (job_id, roll_number, author, body, important, created_at) VALUES (?,?,?,?,?,?)",
+                 (job_id, None, SYSTEM_AUTHOR, body, 1 if important else 0, now_str()))
+
+
+def _hold_note(c):
+    if c["state"] == "on_hold":
+        why = (f"its proof{(' ' + c['hold_id']) if c['hold_id'] else ''} is waiting for customer approval")
+    else:
+        why = "no approved proof was found for this UPC"
+    return (f"Placed On Hold: {why}. The job moves to Pending by itself once the proof is approved "
+            "in the Proofs tab. To run it anyway, change the status by hand.")
+
+
+def _proof_sets_status(s, result):
+    """After the job is saved (201): set its starting status from its proof, with a system note saying why."""
+    body, code = result
+    if code != 201 or not PROOF_HOLD_JOBS or s.kind != "standard" or not s.upc:
+        return
+    p = getattr(s, "proof", None)
+    c = proof_check(s.job_number, s.ticket, s.upc, s.customer, s.label_size, s.title,
+                    registry_hit=(p["proof_id"] if p and p["found"] else None))
+    if c["state"] == "unknown" and not c["message"]:
+        return                                                   # no proof library on this PC: as before, quietly nothing
+    body["proof_check"] = c
+    try:
+        with DB.connect() as conn:
+            if c["state"] == "approved":
+                _system_note(conn, s.job_id, f"Starts Pending: proof {c['proof_id'] or ''} is approved.".replace("  ", " "))
+            elif c["state"] in ("on_hold", "missing"):
+                conn.execute("UPDATE jobs SET status='On Hold', updated_at=? WHERE id=?", (now_str(), s.job_id))
+                _system_note(conn, s.job_id, _hold_note(c), important=True)
+                log_activity(conn, "proof_hold", s.job_id, f"{s.customer} {s.ticket or s.job_number} put On Hold: proof "
+                             + PROOF_STATE_TEXT[c["state"]], SYSTEM_AUTHOR)
+                body["job"]["status"] = "On Hold"
+            else:
+                _system_note(conn, s.job_id, "Starts Pending: the proof status could not be checked"
+                             + (f" ({c['message']})" if c["message"] else "") + ". Check the proof before encoding.")
+            conn.commit()
+    except Exception as e:                                       # noqa: BLE001
+        body["warnings"].append(f"The job's status could not be set from its proof: {e}")
+
+
+def _proof_held(conn, job_id):
+    """Was this job put On Hold by the proof check, with no status change by a person since?"""
+    r = conn.execute("SELECT kind FROM activity WHERE job_id=? AND kind IN ('status','proof_hold','proof_release') "
+                     "ORDER BY id DESC LIMIT 1", (job_id,)).fetchone()
+    return bool(r and r["kind"] == "proof_hold")
+
+
+def release_proof_holds(job_id=None):
+    """Move jobs held for their proof to Pending once the proof is approved. Returns the job numbers moved."""
+    if not PROOF_HOLD_JOBS:
+        return []
+    with DB.connect() as conn:
+        q = "SELECT * FROM jobs WHERE status='On Hold' AND archived_at IS NULL" + (" AND id=?" if job_id else "")
+        jobs = [dict(r) for r in conn.execute(q, (job_id,) if job_id else ())]
+        jobs = [j for j in jobs if _proof_held(conn, j["id"])]
+    moved = []
+    for j in jobs:
+        c = proof_check(j["job_number"], j.get("job_ticket"), j.get("upc"), j.get("customer"), j.get("label_size"), j.get("title"))
+        if c["state"] != "approved":
+            continue
+        with DB.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute("SELECT status FROM jobs WHERE id=?", (j["id"],)).fetchone()
+            if not row or row["status"] != "On Hold" or not _proof_held(conn, j["id"]):
+                conn.rollback()
+                continue
+            conn.execute("UPDATE jobs SET status='Pending', updated_at=? WHERE id=?", (now_str(), j["id"]))
+            _system_note(conn, j["id"], f"Moved to Pending: proof {c['proof_id'] or ''} is now approved.".replace("  ", " "))
+            log_activity(conn, "proof_release", j["id"], f"{job_label(j)} moved to Pending: proof approved", SYSTEM_AUTHOR)
+            conn.commit()
+        moved.append(j["job_number"])
+    return moved
+
+
+def start_proof_watch():
+    def run():
+        while True:
+            time.sleep(60)
+            try:
+                moved = release_proof_holds()
+                if moved:
+                    print(f"  [PROOF] proof approved, moved to Pending: {', '.join(moved)}")
+            except Exception as e:                               # noqa: BLE001
+                print(f"  [PROOF] proof check failed: {e}")
+    threading.Thread(target=run, daemon=True, name="proof-watch").start()
+
+
+@app.route("/api/proof-check")
+def api_proof_check():
+    """For the New job form: the proof status for this UPC / customer, and the status the job would start in."""
+    a = request.args
+    upc = (a.get("upc") or "").strip()
+    if not upc:
+        return jsonify({"state": "none"})
+    c = proof_check(None, (a.get("ticket") or "").strip() or None, upc, a.get("customer"), a.get("label_size"), a.get("title"))
+    c["starts"] = ("On Hold" if c["state"] in ("on_hold", "missing") else "Pending") if PROOF_HOLD_JOBS else "Pending"
+    return jsonify(c)
 
 
 def _print_roll_sheet(s, result):
@@ -1204,10 +1377,91 @@ def api_job_detail(job_id):
         ranges = job_serial_ranges(conn, job)
         total = job_total_qty(conn, job) if job["quantity"] else None
     RIBBON.with_ribbon(job)
+    job["ribbon_use"] = ribbon_estimate(job, total)
     return jsonify({"job": job, "rolls": rolls, "notes": notes, "files": _list_files(job["folder_path"]),
                     "total_qty": total, "additions": additions, "serial_ranges": ranges,
                     "end_serial": ranges[-1]["end"] if ranges else None,
-                    "folder_exists": bool(job["folder_path"] and os.path.isdir(job["folder_path"]))})
+                    "folder_exists": bool(job["folder_path"] and os.path.isdir(job["folder_path"])),
+                    "proof_library": bool(PROOF_LIBRARY_URL) or PROOF_ENGINE.enabled()})
+
+
+@app.route("/jobs/<int:job_id>/proof-library")
+def open_in_proof_library(job_id):
+    """The job's "Open proof in Proof Library" button: make sure the job is in the Proof Library's job list (jobs made
+    before the link existed, or while Z:\\Proofs was offline), then open the Proof Library at that job."""
+    if not PROOF_LIBRARY_URL and not PROOF_ENGINE.enabled():
+        return err(PROOF_ENGINE.error() or "The Proofs tab is not running.", 404)
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+    if not job:
+        return err("Job not found", 404)
+    proof_id = None
+    if job.get("upc"):
+        try:
+            hit = PROOFS.find(job["upc"], job["customer"])["proof"]
+            proof_id = hit["id"] if hit else None
+        except Exception:
+            pass                                  # registry unreadable: link by UPC, the Proof Library still finds it
+    PROOFS.link_job(job["job_number"], job.get("job_ticket"), proof_id, job.get("upc"), job["customer"], job.get("label_size"))
+    from urllib.parse import quote
+    base = PROOF_ENGINE.PREFIX if PROOF_ENGINE.enabled() else PROOF_LIBRARY_URL   # the built-in Proofs tab wins
+    return redirect(f"{base}/?job={quote(job['job_number'])}")
+
+
+@app.route("/api/jobs/<int:job_id>/proof")
+def api_job_proof(job_id):
+    """The job's proof, live from the Proofs tab: approved / on_hold / missing / off (see proof_engine.job_status).
+    A job held for its proof moves to Pending here as soon as the proof is approved ("released": true)."""
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+    if not job:
+        return err("Job not found", 404)
+    released = False
+    if job["status"] == "On Hold":
+        try:
+            released = bool(release_proof_holds(job_id))
+        except Exception:                                    # noqa: BLE001
+            pass
+    d = PROOF_ENGINE.job_status(job["job_number"], job.get("job_ticket"), job.get("upc"), job.get("customer"),
+                                job.get("label_size"), job.get("title"))
+    d["released"] = released
+    if d.get("link"):
+        d["link"] = f"/jobs/{job_id}/proof-library"     # adds the job to the job list first, then opens the Proofs tab at it
+    return jsonify(d)
+
+
+# ── Proofs tab: the Proof Library, running inside Job Manager (proof_engine.py) ──────────────────
+_PROOF_METHODS = ["GET", "POST", "PUT", "DELETE", "HEAD"]
+
+
+@app.route("/proofs")
+def proofs_home():
+    return redirect("/proofs/" + (("?" + request.query_string.decode()) if request.query_string else ""))
+
+
+@app.route("/proofs/", defaults={"sub": ""}, methods=_PROOF_METHODS)
+@app.route("/proofs/<path:sub>", methods=_PROOF_METHODS)
+def proofs_forward(sub):
+    if not PROOF_ENGINE.enabled():
+        msg = escape(PROOF_ENGINE.error() or "The Proofs tab is not running.")
+        return Response(f"<!doctype html><title>Proofs</title><body style='font-family:sans-serif;padding:2em'>"
+                        f"<h2>Proofs are unavailable</h2><p>{msg}</p><p>Fix it on the Job Manager PC, then restart "
+                        f"Job Manager.</p><p><a href='/'>Back to Job Manager</a></p>", 503, mimetype="text/html")
+    from urllib.parse import quote
+    try:
+        status, headers, body = PROOF_ENGINE.forward(
+            request.method, "/" + quote(sub, safe="/-_.~%"), request.query_string.decode("latin-1"),
+            request.headers, request.get_data(cache=False), request.host_url.rstrip("/"))
+    except Exception as e:                                   # noqa: BLE001
+        print(f"[PROOFS] {request.method} /proofs/{sub} failed: {e!r}")
+        return err("The Proofs tab did not answer. See the Job Manager window on the host.", 502)
+    resp = Response(body, status=status)
+    for k, v in headers:
+        if k.lower() == "content-type":
+            resp.headers["Content-Type"] = v
+        else:
+            resp.headers.add(k, v)
+    return resp
 
 
 @app.route("/api/jobs/<int:job_id>/additions", methods=["POST"])
@@ -1795,6 +2049,7 @@ def api_rewind_job(job_id):
             return err("Job not found", 404)
         job = RIBBON.with_ribbon(dict(row))
         full = _load_job(conn, job_id)
+        job["ribbon_use"] = ribbon_estimate(job, job_total_qty(conn, full) if full and full.get("quantity") else None)
         rolls = ensure_rolls(conn, full)
         notes = _notes(conn, job_id)
     keep = ("roll_number", "quantity", "serial_start", "serial_end", "epc_start", "epc_end", "status",
@@ -2528,12 +2783,17 @@ def _tokens(t):
 
 def _sizes(text):
     """All 'W x H' sizes in a string, as sorted float pairs."""
-    out = []
-    for a, b in re.findall(r"(\d*\.?\d+)\s*[xX×]\s*(\d*\.?\d+)", text or ""):
-        try:
-            out.append(tuple(sorted((float(a), float(b)))))
-        except ValueError:
-            pass
+    out, nums, i = [], list(re.finditer(r"[\d.]+", text or "")), 0    # numbers first: no backtracking regex
+    while i + 1 < len(nums):
+        a, b = nums[i], nums[i + 1]
+        if text[a.end():b.start()].strip() in ("x", "X", "×"):
+            try:
+                out.append(tuple(sorted((float(a.group()), float(b.group())))))
+                i += 2
+                continue
+            except ValueError:
+                pass
+        i += 1
     return out
 
 
@@ -2682,6 +2942,10 @@ def _tpl_rel_dir(root, file_path):
 
 
 def _tpl_stat_update(conn, path):
+    root = os.path.realpath(_tpl_root())
+    path = os.path.realpath(path)
+    if not path.startswith(root + os.sep):
+        return
     try:
         st = os.stat(path)
     except OSError:
@@ -2888,6 +3152,10 @@ def _tpl_save_upload(f, dest):
         return "That file is empty"
     if len(data) > TPL_MAX_BYTES:
         return "That file is larger than 200 MB"
+    try:
+        dest = contained(_tpl_root(), dest)
+    except ValueError:
+        return "That folder is outside Master Templates"
     tmp = dest + ".uploading"
     try:
         with open(tmp, "wb") as fh:
@@ -2908,8 +3176,12 @@ def api_template_rename(tid):
     stem, bad = _clean_name((request.get_json(silent=True) or {}).get("name"))
     if bad:
         return err(bad)
-    old = row["file_path"]
-    new = os.path.join(os.path.dirname(old), stem + ".btw")
+    root = _tpl_root()
+    try:
+        old = contained(root, row["file_path"])
+        new = contained(root, os.path.join(os.path.dirname(old), stem + ".btw"))
+    except ValueError:
+        return err("That template is outside Master Templates")
     if _same(new) == _same(old):
         return jsonify({"success": True})
     if os.path.exists(new):
@@ -2918,11 +3190,14 @@ def api_template_rename(tid):
         return err("The file isn't on disk any more. Rescan Master Templates.")
     try:
         os.rename(old, new)
-        root = _tpl_root()
         old_stem = os.path.splitext(os.path.basename(old))[0]
+        prev = os.path.join(root, "_Previous versions")
+        prev = os.path.realpath(prev)
         for v in _tpl_versions(root, old_stem):           # keep the version history with the template
-            src = os.path.join(root, "_Previous versions", v["file"])
-            os.rename(src, os.path.join(root, "_Previous versions", stem + v["file"][len(old_stem):]))
+            src = os.path.realpath(os.path.join(prev, v["file"]))
+            dst = os.path.realpath(os.path.join(prev, stem + v["file"][len(old_stem):]))
+            if src.startswith(prev + os.sep) and dst.startswith(prev + os.sep):
+                os.rename(src, dst)
     except OSError as e:
         return err(str(e))
     with DB.connect() as conn:
@@ -2973,11 +3248,18 @@ def api_template_duplicate(tid):
                             os.path.splitext(os.path.basename(row["file_path"]))[0] + " copy")
     if bad:
         return err(bad)
-    new = os.path.join(os.path.dirname(row["file_path"]), stem + ".btw")
+    try:
+        src = contained(_tpl_root(), row["file_path"])
+        new = contained(_tpl_root(), os.path.join(os.path.dirname(src), stem + ".btw"))
+    except ValueError:
+        return err("That template is outside Master Templates")
     if os.path.exists(new):
         return err(f'A template called "{stem}" is already in that folder')
+    if not (src.startswith(os.path.normpath(os.path.abspath(_tpl_root())) + os.sep)
+            and new.startswith(os.path.normpath(os.path.abspath(_tpl_root())) + os.sep)):
+        return err("That template is outside Master Templates")
     try:
-        shutil.copy2(row["file_path"], new)
+        shutil.copy2(src, new)
     except OSError as e:
         return err(str(e))
     with DB.connect() as conn:
@@ -3087,8 +3369,11 @@ def api_template_upload():
     stem, bad = _clean_name(os.path.basename(f.filename))
     if bad:
         return err(bad)
-    dest_dir = os.path.join(root, *parts)
-    dest = os.path.join(dest_dir, stem + ".btw")
+    try:
+        dest_dir = contained(root, os.path.join(root, *parts))
+        dest = contained(root, os.path.join(dest_dir, stem + ".btw"))
+    except ValueError:
+        return err("That folder is outside Master Templates")
     if os.path.exists(dest):
         return err(f'"{stem}.btw" is already in that folder. Use Replace file on it instead.')
     try:
@@ -3268,12 +3553,135 @@ def api_arcade_add():
     return jsonify({"success": True, "scores": board, "rank": board.index(entry) + 1})
 
 
+@app.route("/api/ribbon/needs")
+def api_ribbon_needs():
+    return jsonify(ribbon_needs())
+
+
+def ribbon_needs():
+    """Ribbon the open jobs still need, by ribbon, for keeping ribbon stock.
+    Open = not archived and not Complete or Cancelled. A job counts its labels on rolls not yet done."""
+    st = get_settings()
+    out, missing = {}, []
+    with DB.connect() as conn:
+        jobs = [dict(r) for r in conn.execute(
+            "SELECT * FROM jobs WHERE archived_at IS NULL AND status NOT IN ('Complete','Cancelled') ORDER BY id")]
+        for j in jobs:
+            RIBBON.with_ribbon(j)
+            total = job_total_qty(conn, j) if j.get("quantity") else 0
+            done = conn.execute("""SELECT COALESCE(SUM(quantity),0) FROM job_rolls WHERE job_id=?
+                                   AND status IN ('complete','verified')""", (j["id"],)).fetchone()[0]
+            left = max(0, total - int(done or 0))
+            if not left:
+                continue
+            est = ribbon_estimate(j, left, st)
+            label = job_label(j)
+            if not est:
+                missing.append({"id": j["id"], "job": label, "why": "no material set" if not j["ribbon"] else "no label size"})
+                continue
+            r = j["ribbon"]
+            key = (r["code"], r["width"] or "")
+            g = out.setdefault(key, {"code": r["code"], "width": r["width"], "color": r["color"] if r.get("colored") else None,
+                                     "roll_m": est["roll_m"], "metres": 0.0, "jobs": []})
+            g["metres"] += est["metres"]
+            g["jobs"].append({"id": j["id"], "job": label, "labels_left": left, "rolls": est["rolls"]})
+    groups = []
+    for g in out.values():
+        g["rolls"] = round(g["metres"] / g["roll_m"], 2)
+        g["metres"] = round(g["metres"], 1)
+        g["pull"] = -(-int(round(g["rolls"] * 1000)) // 1000)
+        groups.append(g)
+    groups.sort(key=lambda g: (-g["rolls"], g["code"]))
+    return {"ribbons": groups, "missing": missing,
+            "settings": {k: st[k] for k in ("ribbon_roll_m", "ribbon_gap_in", "ribbon_waste_pct")}}
+
+
+@app.route("/api/ribbon/inventory")
+def api_ribbon_inventory():
+    """Rolls on hand for every stocked ribbon, what open jobs still need, and what is left after them."""
+    needs = ribbon_needs()
+    need = {(g["code"], g["width"] or ""): g for g in needs["ribbons"]}
+    with DB.connect() as conn:
+        stock = {(r["code"], r["width"]): dict(r) for r in conn.execute("SELECT * FROM ribbon_stock")}
+        log = [dict(r) for r in conn.execute("SELECT * FROM ribbon_stock_log ORDER BY id DESC LIMIT 30")]
+    rows = []
+    keys = [(c["code"], c["width"]) for c in RIBBON.catalog()]
+    colors = {c["code"]: c["color"] for c in RIBBON.catalog()}
+    keys += [k for k in list(stock) + list(need) if k not in keys]       # anything else on hand or needed
+    for k in keys:
+        s, n = stock.get(k, {}), need.get(k)
+        on_hand = s.get("on_hand") or 0
+        needed = n["rolls"] if n else 0
+        after = round(on_hand - needed, 2)
+        reorder = s.get("reorder_at")
+        if reorder is None:
+            reorder = RIBBON.DEFAULT_REORDER_AT
+        rows.append({"code": k[0], "width": k[1], "color": colors.get(k[0]) or (n or {}).get("color"),
+                     "on_hand": on_hand, "reorder_at": reorder, "needed": needed, "jobs": n["jobs"] if n else [],
+                     "after": after, "updated_at": s.get("updated_at"), "updated_by": s.get("updated_by"),
+                     "state": "short" if after < 0 else "low" if after < reorder else "ok"})
+    return jsonify({"ribbons": rows, "missing": needs["missing"], "log": log, "settings": needs["settings"]})
+
+
+@app.route("/api/ribbon/inventory", methods=["POST"])
+def api_ribbon_inventory_save():
+    """Set the rolls on hand (a count) or add to it (received: +n, used: -n), and/or the reorder point.
+    Every change to on hand is logged with who and why."""
+    d = request.get_json(silent=True) or {}
+    code = str(d.get("code") or "").strip()[:80]
+    width = str(d.get("width") or "").strip()[:12]
+    if not code:
+        return err("Which ribbon?")
+    who = (str(d.get("operator") or "").strip()[:40]) or actor()
+    note = str(d.get("note") or "").strip()[:200] or None
+
+    def num(k):
+        v = d.get(k)
+        if v in (None, ""):
+            return None
+        try:
+            f = float(v)
+        except (TypeError, ValueError):
+            raise ValueError(k)
+        if not (-100000 <= f <= 100000):
+            raise ValueError(k)
+        return round(f, 2)
+    try:
+        set_to, add, reorder = num("on_hand"), num("add"), num("reorder_at")
+    except ValueError as e:
+        return err(f"{str(e).replace('_', ' ').capitalize()} must be a number of rolls")
+    if set_to is not None and set_to < 0 or reorder is not None and reorder < 0:
+        return err("Rolls can't be below 0")
+    if set_to is None and add is None and "reorder_at" not in d:
+        return err("Nothing to change")
+    ts = now_str()
+    with DB.connect() as conn:
+        row = conn.execute("SELECT * FROM ribbon_stock WHERE code=? AND width=?", (code, width)).fetchone()
+        before = row["on_hand"] if row else 0
+        after = set_to if set_to is not None else before
+        if add is not None:
+            after = round(after + add, 2)
+        if after < 0:
+            return err(f"That would leave {after:g} rolls. On hand is {before:g}.")
+        new_reorder = reorder if "reorder_at" in d else (row["reorder_at"] if row else None)
+        conn.execute("""INSERT INTO ribbon_stock (code, width, on_hand, reorder_at, updated_at, updated_by) VALUES (?,?,?,?,?,?)
+            ON CONFLICT(code, width) DO UPDATE SET on_hand=excluded.on_hand, reorder_at=excluded.reorder_at,
+            updated_at=excluded.updated_at, updated_by=excluded.updated_by""", (code, width, after, new_reorder, ts, who))
+        if after != before:
+            why = note or ("count" if set_to is not None and add is None else "received" if (add or 0) > 0 else "used")
+            conn.execute("INSERT INTO ribbon_stock_log (ts, code, width, change, on_hand, who, note) VALUES (?,?,?,?,?,?,?)",
+                         (ts, code, width, round(after - before, 2), after, who, why))
+            log_activity(conn, "ribbon", None, f"Ribbon {code} {width}: {before:g} -> {after:g} rolls ({why})", who)
+        conn.commit()
+    return jsonify({"success": True, "on_hand": after, "reorder_at": new_reorder})
+
+
 @app.route("/api/settings", methods=["POST"])
 def api_settings_save():
     data = request.get_json(silent=True) or {}
     allowed = {"btw_template_dir", "default_overage_pct", "backup_dir",
                "backup_interval_hours", "backup_auto", "backup_keep", "rewind_base_url", "printers",
-               "encoders", "auto_archive_hours"}
+               "encoders", "auto_archive_hours", "ribbon_roll_m", "ribbon_gap_in", "ribbon_waste_pct"}
     with DB.connect() as conn:
         for k, v in data.items():
             if k in allowed:
@@ -3283,6 +3691,13 @@ def api_settings_save():
                     v = clean_printers(v)
                 if k == "encoders":
                     v = clean_encoders(v)
+                if k in ("ribbon_roll_m", "ribbon_gap_in", "ribbon_waste_pct"):
+                    try:
+                        v = float(v)
+                    except (TypeError, ValueError):
+                        continue
+                    if not (0 <= v <= 5000) or (k == "ribbon_roll_m" and v <= 0):
+                        continue
                 if k == "auto_archive_hours":
                     try:
                         v = max(0, min(8760, int(float(v))))
@@ -3816,7 +4231,9 @@ def tool_checklist():
         r = generate_checklist_html(tmp, j)
         if not r.get("success"):
             return Response(f"Checklist error: {escape(str(r.get('error')))}", status=500)
-        html = open(r["path"], encoding="utf-8").read()
+        made = [f for f in os.listdir(tmp) if f.endswith(".html")]      # the one checklist just written there
+        with open(os.path.join(tmp, made[0]), encoding="utf-8") as fh:
+            html = fh.read()
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     if request.args.get("print") == "1":
@@ -3870,7 +4287,9 @@ def tool_database():
         info = generate_db_files(tmp, upc, start, total, qty_db)
         files = info["files"]
         if len(files) == 1:
-            buf = io.BytesIO(open(files[0], "rb").read())
+            made = [os.path.join(d, f) for d, _, fs in os.walk(tmp) for f in fs]   # the one database file just written
+            with open(made[0], "rb") as fh:
+                buf = io.BytesIO(fh.read())
             name = f"{label} - {os.path.basename(files[0])}"
         else:
             buf = io.BytesIO()
@@ -3934,6 +4353,8 @@ if __name__ == "__main__":
     start_template_sync()
     start_serial_keeper()
     start_auto_archive()
+    start_proof_watch()
+    PROOF_ENGINE.start()
     print(f"[APP] Job Manager {APP_VERSION} is running.")
     print(f"      On this PC open:   http://localhost:{PORT}")
     for ip in _lan_ips():
