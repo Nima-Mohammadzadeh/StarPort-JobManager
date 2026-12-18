@@ -592,6 +592,34 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 .foot-name{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);margin-right:auto}
 .foot-name input{width:150px;padding:5px 8px}
 .m-foot .msg{margin-right:0;flex:1;text-align:right}
+/* New job window: wide, totals strip on top, two titled columns (docs/superpowers/specs/2026-12-18-new-job-window-design.md) */
+.modal.nj{width:min(1440px,100%)}
+.nj .m-body{padding:16px 24px}
+.nj .cols{grid-template-columns:1fr 1fr;gap:0}
+.nj .cols>.stack:first-child{padding-right:24px;border-right:1px solid var(--line)}
+.nj .cols>.stack:last-child{padding-left:24px}
+.nj-sec{margin:0;font-size:11.5px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.nj-strip{display:grid;grid-template-columns:1fr 1.5fr 1fr 2fr;margin:14px 24px 0;border:1px solid var(--line);border-radius:8px;background:var(--sunk);overflow:hidden}
+.nj-cell{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;padding:8px 14px;border-left:1px solid var(--line);min-width:0}
+.nj-cell:first-child{border-left:0}
+.nj-cell .k{flex-basis:100%;font-size:11px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.nj-cell .v{font-family:var(--data);font-size:14px;font-weight:600;color:var(--ink)}
+.nj-cell .s{font-size:12px;color:var(--muted)}
+#ns-folder .v{font-size:12.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.nj-spill{margin:6px 24px 0;color:var(--amber);font-size:12.5px}
+.nj .tpl-box{border-top:0;padding-top:2px}
+.nj .tlist{max-height:150px}
+.nj .tlist label{padding:6px 10px}
+.nj .foot-name input{width:200px}
+@media (max-width:900px){
+  .nj .cols{grid-template-columns:1fr}
+  .nj .cols>.stack:first-child{padding:0 0 18px;border-right:0;border-bottom:1px solid var(--line)}
+  .nj .cols>.stack:last-child{padding:18px 0 0}
+  .grid4,.nj-strip{grid-template-columns:1fr 1fr}
+  .nj .grid3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .nj-cell:nth-child(3){border-left:0}.nj-cell:nth-child(n+3){border-top:1px solid var(--line)}
+}
 /* tools */
 .tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(520px,1fr));gap:16px}
 .tools .panel{max-width:none;margin:0}
@@ -1636,30 +1664,35 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
 </aside>
 
 <!-- New job -->
-<div class="ov" id="ov-new"><div class="modal">
-  <div class="m-head"><h2>New job</h2><button class="btn quiet x" onclick="closeOv('ov-new')" aria-label="Close">✕</button></div>
+<div class="ov" id="ov-new"><div class="modal nj" role="dialog" aria-modal="true" aria-labelledby="nj-title">
+  <div class="m-head"><h2 id="nj-title">New job</h2><button class="btn quiet x" onclick="closeOv('ov-new')" aria-label="Close">✕</button></div>
+  <div class="nj-strip" id="n-strip" aria-live="polite">
+    <div class="nj-cell" id="ns-total"><span class="k">Total</span><span class="v">—</span><span class="s"></span></div>
+    <div class="nj-cell" id="ns-serials"><span class="k">Serials</span><span class="v">—</span><span class="s"></span></div>
+    <div class="nj-cell" id="ns-rolls"><span class="k">Rolls · DB files</span><span class="v">—</span><span class="s"></span></div>
+    <div class="nj-cell" id="ns-folder"><span class="k">Folder</span><span class="v data">—</span></div>
+  </div>
+  <div class="nj-spill" id="n-spill" hidden></div>
   <div class="m-body"><div class="cols">
     <div class="stack">
-      <p class="col-title">Ticket</p>
-      <div class="grid2">
+      <p class="nj-sec">Ticket and product</p>
+      <div class="grid3">
         <label class="f">Job ticket #<input class="i" id="n-ticket" autocomplete="off"></label>
         <label class="f">Due date<input class="i" id="n-due" type="date"></label>
+        <label class="f">PO #<input class="i" id="n-po" autocomplete="off"></label>
       </div>
       <div class="fieldmsg" id="n-ticket-msg" style="margin-top:-6px"></div>
       <label class="f">Customer<input class="i" id="n-customer" list="dl-customers" autocomplete="off"></label>
       <label class="f">Item / description<input class="i" id="n-title" autocomplete="off"></label>
-      <div class="grid2">
+      <div class="grid3">
+        <label class="f">Part #<input class="i" id="n-part" autocomplete="off"></label>
         <label class="f">Label size<input class="i" id="n-size" list="dl-sizes" autocomplete="off"></label>
         <label class="f">Inlay type<input class="i" id="n-inlay" list="dl-inlays" autocomplete="off"></label>
-      </div>
-      <div class="grid2">
-        <label class="f">Part #<input class="i" id="n-part" autocomplete="off"></label>
-        <label class="f">PO #<input class="i" id="n-po" autocomplete="off"></label>
       </div>
       <label class="f">Notes<textarea class="i" id="n-notes" rows="2"></textarea></label>
     </div>
     <div class="stack">
-      <p class="col-title">Encoding</p>
+      <p class="nj-sec">Encoding</p>
       <div class="seg jt" id="n-type" role="radiogroup" aria-label="Job type">
         <button type="button" role="radio" data-t="standard" class="on" aria-checked="true">Standard: UPC + serials</button>
         <button type="button" role="radio" data-t="special" aria-checked="false">Special: no UPC</button>
@@ -1686,21 +1719,18 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
             <option value="">None</option>
           </select><span class="hint" id="n-sheet-hint"></span></label>
       </div>
-      <div class="grid2">
+      <div class="grid4">
         <label class="f">Quantity<input class="i" id="n-qty" type="number" min="1"></label>
         <label class="f">Overage %<input class="i" id="n-ov" type="number" min="0" max="100" step="0.5"></label>
-      </div>
-      <div class="grid2">
         <label class="f">Labels per roll<input class="i" id="n-lpr" type="number" min="1"></label>
-        <label class="f" id="n-qtydb-wrap">Qty per DB file<span class="hint">Blank = one file</span><input class="i" id="n-qtydb" type="number" min="1"></label>
+        <label class="f" id="n-qtydb-wrap">Qty per DB file<input class="i" id="n-qtydb" type="number" min="1" placeholder="One file"></label>
       </div>
-      <div class="summary" id="n-summary"></div>
       <div id="n-attach-row" hidden><label class="f">Attach files<input class="i" type="file" id="n-files" multiple>
         <span class="hint">Optional: customer data, art or instructions. Saved in the job's Data folder.</span></label></div>
       <div class="tpl-box">
-        <div class="tpl-head"><b>BarTender template</b><span id="n-tstat" class="tstat"></span></div>
+        <div class="tpl-head"><p class="nj-sec">BarTender template</p><span id="n-tstat" class="tstat"></span></div>
         <div class="tlist" id="n-tlist"></div>
-        <input class="i" id="n-tq" placeholder="Search all templates instead" autocomplete="off" style="margin-top:8px">
+        <input class="i" id="n-tq" placeholder="Search all templates" autocomplete="off" style="margin-top:8px">
       </div>
     </div>
   </div></div>
@@ -2557,35 +2587,28 @@ function openNewJob() {
 }
 function updateSummary() {
   const qty = +N('qty').value || 0, ov = +N('ov').value || 0, lpr = +N('lpr').value || 0, per = +N('qtydb').value || 0;
-  const total = prodQty(qty, ov);
-  const rows = [];
-  if (qty) rows.push([N_TYPE === 'special' ? 'Total labels' : 'Total to encode', fmt(total) + (ov ? ` (${fmt(qty)} + ${ov}%)` : '')]);
-  if (N_UPC_INFO && N_UPC_INFO.valid && qty) {
+  const total = prodQty(qty, ov), sheet = N('sheet').value, sd = N_TYPE === 'special' ? sheetDef(sheet) : null;
+  let serials = null;
+  if (N_TYPE === 'standard' && N_UPC_INFO && N_UPC_INFO.valid && qty) {
     const custom = startValue() && !startProblem(), from = custom ? startValue() : N_UPC_INFO.next_start;
-    rows.push([custom ? 'Serials (your start)' : 'Serials (estimated)', `${fmt(from)} – ${fmt(from + total - 1)}`]);
-    if (custom && from > N_UPC_INFO.next_start) rows.push(['Skipped', fmt(from - N_UPC_INFO.next_start)]);
-    if (custom && from < N_UPC_INFO.next_start) rows.push(['Fills', 'an unused gap before the last serial']);
+    const note = !custom ? '' : from > N_UPC_INFO.next_start ? `your start, skips ${fmt(from - N_UPC_INFO.next_start)}`
+      : from < N_UPC_INFO.next_start ? 'your start, fills an unused gap' : 'your start';
+    serials = {from, to: from + total - 1, note};
   }
-  if (qty && lpr) { const full = Math.floor(total / lpr), rest = total % lpr; rows.push(['Rolls', `${full + (rest ? 1 : 0)}` + (rest ? ` (last roll ${fmt(rest)})` : '')]); }
-  let spill = '';
-  const sheet = N('sheet').value;
-  if (N_TYPE === 'special' && qty && !sheet) rows.push(['Serials', 'None (special job)']);
-  const sd = sheetDef(sheet);
-  if (sd && qty) rows.push(sd.sequential ? ['Serials', `${fmt(seqNext(sheet))} – ${fmt(seqNext(sheet) + total - 1)} (${sd.epc_note})`]
-                                         : ['EPCs', `${fmt(total)} random, all E2004…`]);
-  if (sheet && qty) rows.push(['Data files', dbSplit(total, per).map(fmt).join(' + ')]);
-  if (qty && N('upc').value) {
-    const s = dbSplit(total, per); rows.push(['DB files', s.map(fmt).join(' + ')]);
-    if (s.length > 1 && s[s.length - 1] < per * 0.1) spill = `The last DB file only holds ${fmt(s[s.length - 1])} rows because overage pushed past ${fmt(per)}. Leave Qty per DB file blank for a single file.`;
-  }
+  if (sd && sd.sequential && qty) serials = {from: seqNext(sheet), to: seqNext(sheet) + total - 1, note: sd.epc_note};
+  const files = qty && ((N_TYPE === 'standard' && N('upc').value.trim()) || sd) ? dbSplit(total, per) : null;
+  let folder = '';
   const cust = (sheetDef(sheetForCustomer()) || {}).customer || N('customer').value.trim();
   if (cust) {
-    const po = N('po').value.trim(), tk = N('ticket').value.trim();
-    const d = new Date(); const ds = `${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}.${String(d.getFullYear()).slice(2)}`;
-    rows.push(['Folder', `<span class="data" style="font-size:12px">${esc([cust, N('size').value.trim(), `${ds} - ${tk || 'JOB-####'}`].filter(Boolean).join(' \\ '))}</span>`]);
+    const d = new Date(), ds = `${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}.${String(d.getFullYear()).slice(2)}`;
+    folder = [cust, N('size').value.trim(), `${ds} - ${N('ticket').value.trim() || 'JOB-####'}`].filter(Boolean).join(' \\ ');
   }
-  $('#n-summary').innerHTML = rows.length ? rows.map(([a, b]) => `<div class="row"><span>${a}</span><span>${b}</span></div>`).join('') + (spill ? `<div class="spill">${spill}</div>` : '')
-    : '<span style="color:var(--muted)">Fill in quantity and UPC to see serials, rolls and files.</span>';
+  const sum = njSummary({type: N_TYPE, qty, ov, total, lpr, files, serials, sheetRandom: !!(sd && !sd.sequential), folder});
+  ['total', 'serials', 'rolls'].forEach(k => { const c = $('#ns-' + k); c.querySelector('.v').textContent = sum[k].main; c.querySelector('.s').textContent = sum[k].sub; });
+  const fv = $('#ns-folder .v'); fv.textContent = sum.folder; fv.title = sum.folder === '—' ? '' : sum.folder;
+  const sp = $('#n-spill'), last = files && files.length > 1 ? files[files.length - 1] : 0;
+  sp.textContent = last && last < per * 0.1 ? `The last DB file only holds ${fmt(last)} rows because overage pushed past ${fmt(per)}. Leave Qty per DB file blank for a single file.` : '';
+  sp.hidden = !sp.textContent;
 }
 ['qty', 'ov', 'lpr', 'qtydb', 'customer', 'size', 'po', 'ticket'].forEach(k => N(k).addEventListener('input', () => { updateSummary(); if (!$('#n-start-row').hidden) { startHint(); checkRange(); } }));
 N('upc').addEventListener('input', debounce(checkNewUpc, 250));
@@ -2629,7 +2652,7 @@ async function searchTemplates(q, listEl, selectedId, name) {
   if (!q.trim()) { listEl.innerHTML = '<div class="none">Type to search templates.</div>'; return; }
   const d = await api('/api/templates?q=' + encodeURIComponent(q));
   listEl.innerHTML = d.templates.length ? d.templates.map(t => `<label><input type="radio" name="${name}" value="${t.id}" ${t.id === selectedId ? 'checked' : ''}>
-    <span>${esc(t.name)}<small>${esc(t.file_path)}</small></span></label>`).join('')
+    <span>${esc(t.name)}<small title="${esc(t.file_path)}">${esc(tplFolder(t.file_path))}</small></span></label>`).join('')
     : `<div class="none">No templates match "${esc(q)}".</div>`;
 }
 /* Template matching: the UPC decides, customer / size / part # break ties.
@@ -2660,7 +2683,7 @@ function renderTemplateMatch() {
   else set('muted', c.length ? 'Pick one, or enter the UPC' : '');
   const strong = r => r.startsWith('UPC') || r.startsWith('Used before for this UPC');
   list.innerHTML = c.map(t => `<label class="${t.id === N_TEMPLATE ? 'sel' : ''}"><input type="radio" name="ntpl" value="${t.id}" ${t.id === N_TEMPLATE ? 'checked' : ''}>
-      <span>${esc(t.file_name)}<span class="why">${t.reasons.map(r => `<i class="${strong(r) ? 'k' : ''}">${esc(r)}</i>`).join('')}</span><small>${esc(t.file_path)}</small></span></label>`).join('')
+      <span>${esc(t.file_name)}<span class="why">${t.reasons.map(r => `<i class="${strong(r) ? 'k' : ''}">${esc(r)}</i>`).join('')}</span><small title="${esc(t.file_path)}">${esc(tplFolder(t.file_path))}</small></span></label>`).join('')
     + `<label class="${!N_TEMPLATE ? 'sel' : ''}"><input type="radio" name="ntpl" value="" ${!N_TEMPLATE ? 'checked' : ''}><span>No template</span></label>`;
 }
 ['upc', 'customer', 'size', 'part'].forEach(k => N(k).addEventListener('input', runMatch));
