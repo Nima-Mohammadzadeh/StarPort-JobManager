@@ -72,9 +72,10 @@ const routeMany = async p => {
     p = await page(b, {route: routeMany});
     const before = await p.$$eval('#blist .bk-row', r => r.filter(x => x.checkVisibility()).length);
     const first = await p.$eval('#blist .bk-row', r => r.textContent);
-    await p.click('#blist button:has-text("Show all (8)")'); await p.waitForTimeout(150);
+    await p.click('#blist button:has-text("Show 3 more")'); await p.waitForTimeout(150);
     const after = await p.$$eval('#blist .bk-row', r => r.filter(x => x.checkVisibility()).length);
-    ok('show all', before === 5 && after === 8 && /12-17/.test(first), `${before} -> ${after}, first ${first}`);
+    const focused = await p.evaluate(() => document.activeElement === document.querySelectorAll('#blist .bk-row')[5]);
+    ok('show more', before === 5 && after === 8 && /12-17/.test(first) && focused, `${before} -> ${after}, focus on 6th row ${focused}, first ${first}`);
     await p.context().close();
   }
 

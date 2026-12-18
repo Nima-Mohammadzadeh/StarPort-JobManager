@@ -36,6 +36,19 @@ test('last check line', () => {
   assert.ok(bkSummary({...base, verify: {ok: true, file: 'b.zip'}}, ok, []).lines.some(l => l.startsWith('Last check passed')));
   assert.ok(bkSummary({...base, verify: {ok: false, file: 'b.zip', error: 'bad zip'}}, ok, []).lines.some(l => l.startsWith('Last check failed') && l.includes('bad zip')));
 });
-test('warnings come through as sentences', () => {
-  assert.deepStrictEqual(bkSummary(base, {level: 'warn'}, [{level: 'warn', text: 'Set a folder.'}]).warnings, ['Set a folder.']);
+test('warnings come through with their level', () => {
+  assert.deepStrictEqual(bkSummary(base, {level: 'warn'}, [{level: 'warn', text: 'Set a folder.'}]).warnings, [{level: 'warn', text: 'Set a folder.'}]);
+});
+test('a failed check makes the card not safe, even when health says ok', () => {
+  const s = bkSummary({...base, verify: {ok: false, error: 'bad zip'}}, ok, []);
+  assert.strictEqual(s.level, 'bad');
+  assert.strictEqual(s.title, '✗ Backups are not safe');
+});
+test('says when no check has run yet', () => {
+  assert.ok(bkSummary(base, ok, []).lines.includes('Not checked since the app started'));
+});
+test('warnings keep their level and drop ones that repeat a card line', () => {
+  const w = bkSummary({...base, auto: false, newest: null}, {level: 'warn'},
+    [{level: 'warn', text: 'Automatic backups are off.'}, {level: 'bad', text: 'No backup yet.'}, {level: 'warn', text: 'Disk is low.'}]).warnings;
+  assert.deepStrictEqual(w, [{level: 'warn', text: 'Disk is low.'}]);
 });

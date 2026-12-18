@@ -644,7 +644,6 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 .dtab .sub2{color:var(--muted);font-size:12px;margin-top:2px;font-weight:400;white-space:normal}
 .dwarn{border-radius:8px;padding:9px 12px;margin:6px 0;font-size:13.5px}
 .dwarn.bad{background:var(--red-soft);color:var(--red-ink)}.dwarn.warn{background:var(--amber-soft);color:var(--amber-ink)}.dwarn.ok{background:var(--green-soft);color:var(--green-ink)}
-.dp-bk{margin-top:12px;font-size:13.5px;line-height:1.6;background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
 
 /* ════════════════════════════════════════════════════════════════════════════
    Refinement layer: denser, crisper, a little depth (Linear / Stripe direction).
@@ -3061,23 +3060,29 @@ function copyPlain(btn) { copyText(btn.dataset.path); toast('Path copied'); }
 /* The Backups health card: level, title and plain lines from /api/data/status (tests/backups_test.js). */
 const BK_TITLES = {ok: '✓ Backups are healthy', warn: '⚠ Backups need attention', bad: '✗ Backups are not safe'};
 function bkSummary(b, health, warnings) {
-  const level = (health && BK_TITLES[health.level]) ? health.level : 'warn';
   const v = b.verify, lines = [];
+  let level = (health && BK_TITLES[health.level]) ? health.level : 'warn';
+  if (v && v.ok === false) level = 'bad';  // a failed check outranks the schedule's view of health
   lines.push(b.newest ? `Last backup ${b.age_text}: ${b.newest.file} (${b.newest.size})` : 'No backups yet');
-  if (v) lines.push(v.ok ? `Last check passed: ${v.file}` : `Last check failed: ${v.error || v.integrity || 'the zip is damaged'}`);
+  lines.push(!v ? 'Not checked since the app started' : v.ok ? `Last check passed: ${v.file}` : `Last check failed: ${v.error || v.integrity || 'the zip is damaged'}`);
   lines.push(`Going to ${b.dir}, ${b.explicit ? 'on the share' : 'on this PC only'}`);
   lines.push(b.auto ? `Automatic every ${b.interval_hours} h, keeping the newest ${b.keep}` : 'Automatic backups are off');
-  return {level, title: BK_TITLES[level], lines, warnings: (warnings || []).map(w => w.text)};
+  const same = t => t.toLowerCase().replace(/backups/g, 'backup').replace(/[^a-z0-9]/g, '');
+  const shown = new Set(lines.map(same));
+  return {level, title: BK_TITLES[level], lines, warnings: (warnings || []).filter(w => !shown.has(same(w.text))).map(w => ({level: w.level, text: w.text}))};
 }
 /* backups-logic:end */
 async function loadDataPanel() {
   let d;
-  try { d = await api('/api/data/status'); } catch (e) { $('#dp-warn').innerHTML = `<div class="dwarn bad">${esc(e.message)}</div>`; return; }
+  try { d = await api('/api/data/status'); } catch (e) {
+    $('#bk-card').dataset.level = 'bad'; $('#bk-title').textContent = "✗ Couldn't check backups";
+    $('#dp-warn').innerHTML = `<div class="dwarn bad">${esc(e.message)}</div>`; return;
+  }
   const sum = bkSummary(d.backups, d.health, d.warnings);
   $('#bk-card').dataset.level = sum.level;
   $('#bk-title').textContent = sum.title;
   $('#dp-bk').innerHTML = sum.lines.map(l => `<li>${esc(l)}</li>`).join('');
-  $('#dp-warn').innerHTML = d.warnings.map(w => `<div class="dwarn ${w.level}">${esc(w.text)}</div>`).join('');
+  $('#dp-warn').innerHTML = sum.warnings.map(w => `<div class="dwarn ${esc(w.level)}">${esc(w.text)}</div>`).join('');
   $('#dp-count').textContent = d.stores.length;
   $('#dp-rows').innerHTML = d.stores.map(x => `<tr><td><b>${esc(x.name)}</b></td>
     <td>${esc(x.holds)}${x.detail ? `<div class="sub2">${esc(x.detail)}</div>` : ''}</td>
@@ -3113,8 +3118,14 @@ async function loadBackups() {
   const d = await api('/api/backups'), BK_SHOW = 5;
   $('#blist').innerHTML = !d.reachable ? `<div class="bk-bad">Backup folder not reachable: ${esc(d.dir)}</div>`
     : d.backups.length ? d.backups.map((b, i) => `<div class="bk-row"${i >= BK_SHOW ? ' hidden' : ''}><span class="data">${esc(b.file)}</span><span>${esc(b.modified || '')} · ${fmt(b.size_kb)} KB</span></div>`).join('')
-      + (d.backups.length > BK_SHOW ? `<button class="btn sm quiet bk-more" onclick="this.parentNode.querySelectorAll('.bk-row[hidden]').forEach(r => r.hidden = false); this.remove()">Show all (${d.backups.length})</button>` : '')
+      + (d.backups.length > BK_SHOW ? `<button class="btn sm quiet bk-more" onclick="bkShowMore(this)">Show ${d.backups.length - BK_SHOW} more</button>` : '')
     : '<div class="bk-empty">No backups yet.</div>';
+}
+function bkShowMore(btn) {
+  const rows = [...btn.parentNode.querySelectorAll('.bk-row[hidden]')];
+  rows.forEach(r => r.hidden = false);
+  if (rows[0]) { rows[0].tabIndex = -1; rows[0].focus(); }  // keep keyboard focus in the list
+  btn.remove();
 }
 
 /* ───────────────────────── notes (shared by drawer + roll tracking) ───────────────────────── */
