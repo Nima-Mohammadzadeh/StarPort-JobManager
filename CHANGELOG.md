@@ -21,6 +21,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Proofs tab: the Proof Library now runs inside Job Manager (one server on port 5050). Search, Build a proof, Proofs on hold and the admin pages open in the Proofs tab; the old stand-alone Proof Library install is no longer needed (#17).
 - Job pane: Proof section shows whether the job's proof is approved, on hold or missing, with "Build a proof for this job" or "Open in Proofs" (#17).
 - New job: proof status is checked as the UPC is entered and shown as one green or red check box; jobs whose proof is missing or waiting for approval start On hold and move to Pending once the proof is approved (#16).
+- Proofs: the RFID tag lock is on the proof. The proof template has Tag Lock (Locked or Unlocked, Permanent or Non-permanent), Kill Password and Access Password (8 hex digits); Build a proof fills them and carries them over from the proof being replaced; Proof details show them.
 - `[proofs]` settings in config.ini: `library` (builtin or off), `proof_root`, `admin_password`, `hold_jobs`, `job_links` (#16, #17).
 
 ### Changed

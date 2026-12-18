@@ -127,7 +127,9 @@ async function pick(id, auto) {
     if (!r.ok) throw Error();
     const p = await r.json();
     const dl = el('dl');
-    for (const [l, v, m] of [['UPC / Item', p.item, 1], ['Label size', p.size], ['Type', p.classification], ['Proof ID', p.id, 1], ['Description', p.description], ['PDF modified', p.modified], ['Customer approval', p.approved], ['Next review', p.review]])
+    for (const [l, v, m] of [['UPC / Item', p.item, 1], ['Label size', p.size], ['Type', p.classification], ['Proof ID', p.id, 1], ['Description', p.description], ['PDF modified', p.modified], ['Customer approval', p.approved], ['Next review', p.review],
+      // RFID tag lock from the proof PDF: Locked / Unlocked, Permanent / Non-permanent, plus the kill and access passwords
+      ['Tag lock', p.lock || (p.kill || p.access ? '' : 'Not on the proof')], ['Kill password', p.kill, 1], ['Access password', p.access, 1]])
       if (v) dl.append(el('dt', { text: l }), el('dd', { class: m ? 'mono' : null, text: v }));
     const [kind, head, todo] = nextStep(p);
     put(d,
