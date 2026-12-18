@@ -13,6 +13,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+## [3.8.0] - 2026-12-18
+
 ### Added
 - Batch add has Due date and Notes columns, after Ribbon so spreadsheets already laid out for pasting still line up. Dates like 1/15/2027, 1/15/27 and 2027-01-15 are understood.
 
