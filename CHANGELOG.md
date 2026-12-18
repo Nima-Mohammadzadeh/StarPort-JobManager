@@ -13,6 +13,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+## [3.7.0] - 2026-12-18
+
 ### Added
 - Ribbon is printed on the encoding checklist when the job has one (the line stays blank to write on when it does not).
 - Batch add has a Ribbon column. It is the last column, so spreadsheets already laid out for pasting still line up.
