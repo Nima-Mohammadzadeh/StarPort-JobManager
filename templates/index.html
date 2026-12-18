@@ -2678,8 +2678,8 @@ function stockFor(part, stock) {   // the stock item with this part number, or n
   const k = String(part || '').trim().toLowerCase();
   return (k && stock.find(s => s.part.toLowerCase() === k)) || null;
 }
-function fillPartList(m) {   // Part # suggestions: the stock list (with its size and inlay) plus parts used on earlier jobs
-  $('#dl-parts').innerHTML = (m.parts || []).map(c => { const t = stockFor(c, m.stock || []); return `<option value="${esc(c)}"${t && t.size && t.inlay ? ` label="${esc(t.size + ' · ' + t.inlay)}"` : ''}>`; }).join('');
+function fillPartList(m) {   // Item code choices: the stock list only (codes typed on earlier jobs are not offered; any code can still be typed)
+  $('#dl-parts').innerHTML = (m.stock || []).map(t => `<option value="${esc(t.part)}"${t.size && t.inlay ? ` label="${esc(t.size + ' · ' + t.inlay)}"` : ''}>`).join('');
 }
 function comboMatches(opts, q, max = 200) {   // in-app dropdown: what starts with the typed text first, then what contains it
   const k = String(q || '').trim().toLowerCase();
@@ -2787,7 +2787,10 @@ function njClear(f) {
 }
 /* Your name is picked from the saved names; "Add name" asks once and keeps it on this PC. */
 function njFillNames(sel = N('by')) {
-  const names = njNames(operator(), (META.settings.encoders || '').split('\n'), META.names || []), me = operator();
+  // Settings -> Encoder names is the team's list. Names from the activity log (anything typed in a "who" box) are only
+  // offered while that list is empty, so a typo or test entry never shows up here once the team's names are set.
+  const saved = (META.settings.encoders || '').split('\n').filter(x => x.trim());
+  const names = njNames(operator(), saved, saved.length ? [] : META.names || []), me = operator();
   sel.innerHTML = '<option value="" disabled hidden>Pick your name</option>' + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
   sel.value = names.includes(me) ? me : '';
 }

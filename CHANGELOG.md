@@ -19,6 +19,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ### Changed
 - New job: Customer, Item code, Label size, Inlay type and Ribbon now open the app's own dropdown instead of the browser's suggestion list. Click to see every choice, type to narrow it (matches at the start come first), pick with the mouse or the arrow keys and Enter. Item codes show their size and inlay beside them. Anything typed that isn't on the list is still kept.
 - New job: the Item code label is shorter so its box lines up with Label size and Inlay type.
+- New job and Batch add: the Item code list offers only the stock list. Codes typed on earlier jobs are no longer suggested, though any code can still be typed.
+- New job and Batch add: Your name lists the names in Settings → Encoder names, plus this PC's name. Names picked up from the activity log (anything once typed in a "who" box) are only offered while that list is empty.
 - Batch add, reworked:
   - Columns have fixed widths, so results are no longer cut off at the right edge. Each row has a number and a remove button, and the header stays in view while scrolling.
   - Problems show under the row they belong to, before anything is created: a missing customer or item, a bad UPC, numbers that aren't whole numbers, a ticket used twice in the paste, and a ticket that already has a job.
