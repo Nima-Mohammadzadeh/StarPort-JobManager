@@ -6,9 +6,11 @@ A backup is one zip holding every data source the app owns:
     local.db                  jobs, rolls, notes, activity, settings, copy of every serial range
     serial_registry/<UPC>.txt the primary record of every serial range
     serial_journal.csv        copy of the append-only journal from the backup folder
+    data_sheets/<sheet>.txt   the log of each customer data sheet series (CDO, Venture...)
+    sheet_serial_journal.csv  copy of the data sheet journal from the backup folder
     template_thumbnails/      preview images
     config.ini                paths and port
-    manifest.json             what was in the zip and the highest serial per UPC
+    manifest.json             what was in the zip, the highest serial per UPC and per data sheet
 
 Serial numbers only ever move forward, so the one thing a backup must never get wrong
 is the serial history. write_snapshot() copies everything while serial allocation is
@@ -26,8 +28,10 @@ import json
 import shutil
 import socket
 import sqlite3
+import re
 import zipfile
 import tempfile
+import contextlib
 from datetime import datetime
 
 import serial_registry as R
@@ -100,6 +104,73 @@ def journal_highs(text):
     return out
 
 
+# ── data sheet series (CDO, Venture Research, Excelta...) ──────────────────────
+SHEET_NAME = re.compile(r"^[a-z0-9_]+$")             # a sheet key, never a path
+
+
+def sheet_log_highs(text):
+    """Highest END in the text of one data sheet log ("TS | JOB | START | END | QTY | NOTE"), or None."""
+    best = None
+    for line in text.splitlines():
+        parts = [x.strip() for x in line.split("|")]
+        if line.startswith("#") or len(parts) < 5:
+            continue
+        try:
+            best = max(best or 0, int(parts[3]))
+        except ValueError:
+            pass
+    return best
+
+
+def sheet_journal_highs(text):
+    """{sheet: highest end} from the text of sheet_serial_journal.csv."""
+    out = {}
+    for row in csv.DictReader(io.StringIO(text)):
+        try:
+            out[row["sheet"]] = max(out.get(row["sheet"], 0), int(row["end"]))
+        except (KeyError, ValueError, TypeError):
+            pass
+    return out
+
+
+def sheet_db_highs(conn):
+    """{sheet: highest end} from a database's sheet_serials table and the rolls of its data sheet jobs."""
+    out = {}
+    queries = ('SELECT sheet, MAX("end") FROM sheet_serials GROUP BY sheet',
+               "SELECT j.data_sheet, MAX(r.serial_end) FROM job_rolls r JOIN jobs j ON j.id = r.job_id "
+               "WHERE j.data_sheet IS NOT NULL AND j.data_sheet != '' AND r.serial_end IS NOT NULL "
+               "GROUP BY j.data_sheet")
+    for q in queries:
+        try:
+            for sheet, end in conn.execute(q):
+                if end is not None:
+                    out[sheet] = max(out.get(sheet, 0), int(end))
+        except sqlite3.Error:                     # older database without the table or column
+            pass
+    return out
+
+
+def sheet_log_files(registry_dir):
+    """{sheet: path} of the data sheet logs under the registry folder."""
+    d = os.path.join(registry_dir, "data_sheets")
+    if not os.path.isdir(d):
+        return {}
+    return {f[:-4]: os.path.join(d, f) for f in sorted(os.listdir(d))
+            if f.endswith(".txt") and SHEET_NAME.match(f[:-4]) and os.path.isfile(os.path.join(d, f))}
+
+
+def read_zip_sheets(z):
+    """({sheet: log text}, sheet journal text or None) from a backup zip."""
+    logs = {}
+    for n in z.namelist():
+        if n.startswith("data_sheets/") and n.endswith(".txt") and SHEET_NAME.match(n[len("data_sheets/"):-4]):
+            logs[n[len("data_sheets/"):-4]] = z.read(n).decode("utf-8", errors="replace")
+    names = set(z.namelist())
+    journal = z.read("sheet_serial_journal.csv").decode("utf-8", errors="replace") \
+        if "sheet_serial_journal.csv" in names else None
+    return logs, journal
+
+
 def _merge_max(*maps):
     out = {}
     for m in maps:
@@ -134,20 +205,35 @@ def _count_job_folders(base):
 
 
 def write_snapshot(part_path, *, db_path, registry_dir, thumbnail_dir, config_ini, journal_path,
-                   job_folder_base, app_version, serial_lock):
-    """Write the zip to part_path. serial_lock is held while the serial records and the
-    database are copied, so they describe one moment. Returns the manifest."""
+                   job_folder_base, app_version, serial_lock, sheet_lock=None, sheet_journal_path=None):
+    """Write the zip to part_path. serial_lock (UPC serials) and sheet_lock (data sheet series) are
+    held while the serial records and the database are copied, so they describe one moment.
+    Returns the manifest."""
     fd, tmp_db = tempfile.mkstemp(suffix=".db"); os.close(fd)
     try:
         with zipfile.ZipFile(part_path, "w", zipfile.ZIP_DEFLATED) as z:
-            with serial_lock:
+            with serial_lock, (sheet_lock or contextlib.nullcontext()):
                 live = sqlite3.connect(db_path, timeout=15)
                 try:
                     high = _merge_max(registry_highs(registry_dir), mirror_highs(live))
+                    sheet_high = sheet_db_highs(live)
                     snap = sqlite3.connect(tmp_db)
                     live.backup(snap); snap.close()
                 finally:
                     live.close()
+                sheet_logs = sheet_log_files(registry_dir)
+                for sheet, fp in sheet_logs.items():
+                    with open(fp, "r", encoding="utf-8", errors="replace") as fh:
+                        text = fh.read()
+                    z.writestr(f"data_sheets/{sheet}.txt", text)
+                    end = sheet_log_highs(text)
+                    if end is not None:
+                        sheet_high[sheet] = max(sheet_high.get(sheet, 0), end)
+                if sheet_journal_path and os.path.isfile(sheet_journal_path):
+                    with open(sheet_journal_path, "r", encoding="utf-8", newline="") as fh:
+                        stext = fh.read()
+                    z.writestr("sheet_serial_journal.csv", stext)
+                    sheet_high = _merge_max(sheet_high, sheet_journal_highs(stext))
                 reg_files = 0
                 if os.path.isdir(registry_dir):
                     for f in sorted(os.listdir(registry_dir)):
@@ -176,7 +262,7 @@ def write_snapshot(part_path, *, db_path, registry_dir, thumbnail_dir, config_in
                 counts = {"jobs": count("SELECT COUNT(*) FROM jobs"),
                           "rolls": count("SELECT COUNT(*) FROM job_rolls"),
                           "serial_ranges": count("SELECT COUNT(*) FROM serial_allocations"),
-                          "registry_files": reg_files, "journal_rows": journal_rows,
+                          "registry_files": reg_files, "journal_rows": journal_rows, "sheet_logs": len(sheet_logs),
                           "job_folders": _count_job_folders(job_folder_base), "upcs": len(high)}
             finally:
                 c.close()
@@ -184,7 +270,7 @@ def write_snapshot(part_path, *, db_path, registry_dir, thumbnail_dir, config_in
                         "app_version": app_version, "host": socket.gethostname(),
                         "paths": {"database": db_path, "serial_registry": registry_dir,
                                   "journal": journal_path or None, "job_folders": job_folder_base},
-                        "counts": counts, "serial_high": high}
+                        "counts": counts, "serial_high": high, "sheet_high": sheet_high}
             z.writestr("manifest.json", json.dumps(manifest, indent=2))
         return manifest
     finally:
@@ -227,6 +313,7 @@ def verify_backup(path):
             out["format"] = int(manifest.get("format", 1))
             reg, bad = read_zip_registry(z)
             out["registry_files"] = len(reg)
+            zsheet_logs, zsheet_journal = read_zip_sheets(z)
             if "local.db" not in names:
                 out["error"] = "local.db is missing from the backup"
                 return out
@@ -269,6 +356,16 @@ def verify_backup(path):
                 problems.append({"upc": upc, "problem": f"range {start:,}-{end:,} ({job}) is in the database "
                                                          "but not in the registry file"})
                 seen.add(upc)
+        # (d) the data sheet records in the zip cover the highest number of every series at backup time
+        have_sheet = _merge_max(sheet_db_highs(conn),
+                                {k: v for k, v in ((k, sheet_log_highs(t)) for k, t in zsheet_logs.items()) if v is not None},
+                                sheet_journal_highs(zsheet_journal) if zsheet_journal else {})
+        for sheet, need in sorted(manifest.get("sheet_high", {}).items()):
+            have = have_sheet.get(sheet)
+            if have is None or have < need:
+                got = "no record of it" if have is None else f"records end at {have:,}"
+                problems.append({"upc": "", "problem": f"data sheet {sheet}: {got} but numbers up to {need:,} were in use"})
+        out["sheets_checked"] = len(set(manifest.get("sheet_high", {})) | set(zsheet_logs))
         # (e) counts match the manifest
         mc = manifest.get("counts", {})
         if mc and mc.get("registry_files") not in (None, len(reg)):
