@@ -130,3 +130,9 @@ def test_a_damaged_workbook_gets_a_plain_message_not_the_error_text(jm):
 def test_the_letters_after_the_number_say_material_and_removable(jm, part, material, removable):
     p = _client(jm).get("/api/stock/lookup", query_string={"part": part}).get_json()["part"]
     assert (p["material"], p["removable"]) == (material, removable)
+
+
+def test_white_wet_runs_as_paper_and_clear_wet_as_clear_wet(jm):
+    cl = _client(jm)
+    look = lambda p: cl.get("/api/stock/lookup", query_string={"part": p}).get_json()["part"]["ribbon_material"]
+    assert look("106-STK051WWRE") == "Paper" and look("106-STK037CWE") == "Clear Wet" and look("106-STK006E") is None

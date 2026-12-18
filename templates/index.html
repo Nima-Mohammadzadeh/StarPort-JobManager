@@ -4085,10 +4085,11 @@ let N_STOCK = null, N_STOCK_FILLED = {size: '', inlay: ''}, STK_EDIT = null, STK
 const stockRibbon = () => { if (typeof ribbonPreview === 'function') ribbonPreview('n'); };   // ribbon call-out, where that feature is in
 const stockTags = s => [s.material, s.removable && 'Removable'].filter(Boolean);
 const stockSay = s => [s.label_size, s.inlay, ...stockTags(s)].map(esc).join(', ');
-// Clear Wet / White Wet from the part number go into the Material picker where the form has one (ribbon feature).
+// Clear Wet -> Clear Wet, White Wet -> Paper (Brett) go into the Material picker where the form has one (ribbon feature).
 function stockMaterial(s) {
   const sel = $('#n-material');
-  if (sel && s.material && !sel.value && [...sel.options].some(o => o.value === s.material)) { sel.value = s.material; sel.dispatchEvent(new Event('change')); }
+  const m = s.ribbon_material;
+  if (sel && m && !sel.value && [...sel.options].some(o => o.value === m)) { sel.value = m; sel.dispatchEvent(new Event('change')); }
 }
 async function checkStock() {
   const p = N('part').value.trim(), msg = $('#n-part-msg'); N_STOCK = null;

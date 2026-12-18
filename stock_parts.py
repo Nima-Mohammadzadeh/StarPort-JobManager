@@ -85,6 +85,9 @@ def clean_text(value, field):
     return re.sub(r"\s+", " ", str(value or "")).strip()[:MAX_LEN[field]]
 
 
+# Which ribbon material each stock material runs as (Brett, 2026-12-18: White Wet is Paper
+# unless the ticket says otherwise). Plain stocks aren't set, so the operator picks.
+RIBBON_MATERIAL = {"Clear Wet": "Clear Wet", "White Wet": "Paper"}
 _SUFFIX = re.compile(r"STK\d+([A-Z]*)$")
 
 
@@ -96,7 +99,8 @@ def decode(part):
     m = _SUFFIX.search(match_key(part))
     letters = m.group(1).replace("E", "") if m else ""
     material = "Clear Wet" if "CW" in letters else "White Wet" if "WW" in letters else None
-    return {"material": material, "removable": "R" in letters.replace("CW", "").replace("WW", "")}
+    return {"material": material, "ribbon_material": RIBBON_MATERIAL.get(material),
+            "removable": "R" in letters.replace("CW", "").replace("WW", "")}
 
 
 def _row(r):
