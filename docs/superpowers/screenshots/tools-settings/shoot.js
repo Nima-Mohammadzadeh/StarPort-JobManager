@@ -27,7 +27,7 @@ async function page(b, {width = 1920, height = 1080, theme = 'light', extra = {}
 const view = async (p, v) => { await p.evaluate(v => showView(v), v); await p.waitForTimeout(500); };
 const shot = (p, name, full = false) => p.screenshot({path: path.join(OUT, `${PREFIX}-${name}.png`), fullPage: full});
 const vis = (p, sel) => p.evaluate(s => { const e = document.querySelector(s); return !!(e && e.checkVisibility({visibilityProperty: true})); }, sel);
-const texts = (p, sel) => p.$$eval(sel, bs => bs.filter(b => b.checkVisibility()).map(b => b.textContent.trim()));
+const texts = (p, sel) => p.$$eval(sel, bs => bs.filter(b => b.checkVisibility()).map(b => b.textContent.trim()).filter(Boolean));
 
 (async () => {
   const b = await chromium.launch();
@@ -36,18 +36,7 @@ const texts = (p, sel) => p.$$eval(sel, bs => bs.filter(b => b.checkVisibility()
   let p = await page(b);
   await view(p, 'tools');
   await shot(p, '1-tools');
-  if (check) {
-    ok('tools menu', JSON.stringify(await texts(p, '#tool-nav button')) === JSON.stringify(['Print roll sheet', 'Encoding database', 'Serial numbers']) &&
-      (await p.$$eval('#v-tools .panel', ps => ps.filter(x => x.checkVisibility()).length)) === 1, JSON.stringify(await texts(p, '#tool-nav button')));
-    await p.fill('#t-customer', 'Acme');
-    await p.click('#tool-nav button:nth-child(2)'); await p.waitForTimeout(150);
-    ok('switch tool', (await vis(p, '#db-upc')) && !(await vis(p, '#t-customer')));
-    await p.click('#tool-nav button:nth-child(1)'); await p.waitForTimeout(150);
-    ok('values kept', (await p.inputValue('#t-customer')) === 'Acme');
-    await p.click('#tool-nav button:nth-child(2)'); await p.waitForTimeout(150);
-    await p.reload(); await p.waitForSelector('#jobs-body tr[data-id]'); await view(p, 'tools');
-    ok('tool remembered', await vis(p, '#db-upc'));
-  }
+  if (check) ok('wide: tools side by side, no menu', !(await vis(p, '#tool-nav')) && (await p.$$eval('#v-tools .panel', ps => ps.filter(x => x.checkVisibility()).length)) === 3);
   await p.evaluate(() => openSerialTool()); await p.waitForTimeout(700);
   await shot(p, '2-tools-serial');
   if (check) ok('serial chip', (await vis(p, '#ser-upc')) && (await p.evaluate(() => document.activeElement && document.activeElement.id === 'ser-upc')));
@@ -67,6 +56,25 @@ const texts = (p, sel) => p.$$eval(sel, bs => bs.filter(b => b.checkVisibility()
     ok('old backup choice', (await vis(p, '#dp-rows')) && (await vis(p, '#s-bdir')));
     await p.context().close();
   }
+
+  p = await page(b, {width: 1280, height: 900});
+  await view(p, 'tools');
+  await shot(p, '6-narrow');
+  if (check) {
+    ok('tools menu', JSON.stringify(await texts(p, '#tool-nav button')) === JSON.stringify(['Print roll sheet', 'Encoding database', 'Serial numbers']) &&
+      (await p.$$eval('#v-tools .panel', ps => ps.filter(x => x.checkVisibility()).length)) === 1, JSON.stringify(await texts(p, '#tool-nav button')));
+    await p.fill('#t-customer', 'Acme');
+    await p.click('#tool-nav button:nth-child(2)'); await p.waitForTimeout(150);
+    ok('switch tool', (await vis(p, '#db-upc')) && !(await vis(p, '#t-customer')));
+    await p.click('#tool-nav button:nth-child(1)'); await p.waitForTimeout(150);
+    ok('values kept', (await p.inputValue('#t-customer')) === 'Acme');
+    await p.click('#tool-nav button:nth-child(2)'); await p.waitForTimeout(150);
+    await p.reload(); await p.waitForSelector('#jobs-body tr[data-id]'); await view(p, 'tools');
+    ok('tool remembered', await vis(p, '#db-upc'));
+    await p.evaluate(() => openSerialTool()); await p.waitForTimeout(700);
+    ok('serial chip (narrow)', (await vis(p, '#ser-upc')) && (await p.evaluate(() => document.activeElement && document.activeElement.id === 'ser-upc')));
+  }
+  await p.context().close();
 
   p = await page(b, {theme: 'dark'});
   await view(p, 'tools');

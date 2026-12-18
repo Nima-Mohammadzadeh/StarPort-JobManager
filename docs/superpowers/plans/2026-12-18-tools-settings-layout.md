@@ -17,6 +17,7 @@
 - **Backups section:** the backup status table (the old Data and backups panel) is followed by the schedule panel (folder, every, keep, automatic). The schedule panel's duplicate **Back up now** button is removed, and the one next to "Check the latest backup" stays.
 - **Section keys:** Backups keeps the key `data`. A saved `setsec=backup` maps to `data`, and an unknown key falls back to `data`.
 - **"This PC"** keeps its three panels unchanged.
+- **User decision (2026-12-18): the Tools menu shows only on narrow screens.** When the app area is 1600px wide or less (`@container app (max-width:1600px)`), the menu shows one tool at a time. On wider screens, the three tools stay side by side as today and the menu is hidden. The checks run the menu at 1280x900 and the side-by-side view at 1920x1080.
 - **Tools menu:** **Print roll sheet** (key `roll`), **Encoding database** (`db`) and **Serial numbers** (`serial`). One panel shows at a time. The choice is saved as `jm_toolsec` and defaults to `roll`.
 - **Serial chip:** `openSerialTool()` (the top-bar chip) opens Tools on Serial numbers and focuses the UPC field.
 - **Unchanged:** every id inside the panels stays the same, so the existing handlers keep working.
