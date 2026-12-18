@@ -432,7 +432,9 @@ def _reserve_job_number(build, s):
             conn.rollback()
             raise refuse(f"Could not reserve a job number: {e}", 500)
     s.job_number, s.job_id = job_number, job_id
-    build.took("job number", undo=lambda why: _discard_job(job_id))
+    # Undo drops the row. The number itself is given back only if no serial or sheet number was
+    # recorded under it: those records name the job number, so reusing it would make two jobs share one.
+    build.took("job number", undo=lambda why: _discard_job(job_id, give_back=not build.has(NUMBERS_RECORDED)))
 
 
 def _make_job_folder(build, s):
@@ -453,6 +455,12 @@ def _make_job_folder(build, s):
         raise build.stop(f"The job folder couldn't be created, so nothing was created: {e}", 500)
 
 
+NUMBERS_RECORDED = "numbers recorded under the job number"
+# Raised before anything is written, so the job number may still be given back. Any other error
+# (a plain ValueError too: the range-limit check runs after the registry line is written) may not be.
+_REFUSED_BEFORE_WRITING = (SS.SerialsOffline, R.SerialOverlap, SHEETS_SEQ.SheetSerialError)
+
+
 def _reserve_numbers(build, kind, upc, job_number, qty, note, who, **serial_opts):
     """Take the numbers this kind of job encodes (new job and added data both come through here).
     Returns the allocation (it has "start"), or None when the kind takes none. Errors are passed up
@@ -460,17 +468,29 @@ def _reserve_numbers(build, kind, upc, job_number, qty, note, who, **serial_opts
 
     standard   UPC serials: recorded in registry + database + journal, never given back. From here on
                the job number and folder stay too, because the serials are recorded under them.
-    CDO sheet  the customer's running series. Undo marks the numbers VOID (a gap, never a repeat)."""
+    CDO sheet  the customer's running series. Undo marks the numbers VOID (a gap, never a repeat).
+    Either way the job number is never given back once numbers may be recorded under it, including a
+    reservation that fails part way (the registry, sheet log or journal may already name it). Only the
+    refusals in _REFUSED_BEFORE_WRITING leave the number free."""
+    if kind not in ("standard", *SEQ_SHEET_KEYS):
+        return None
+    try:
+        if kind == "standard":
+            alloc = SS.reserve(upc, job_number, qty, note, who=who, **serial_opts)
+        else:
+            alloc = SHEETS_SEQ.reserve(kind, job_number, qty, who=who, note=note)
+    except _REFUSED_BEFORE_WRITING:
+        raise
+    except BaseException:
+        build.took(NUMBERS_RECORDED)
+        raise
+    build.took(NUMBERS_RECORDED)
     if kind == "standard":
-        alloc = SS.reserve(upc, job_number, qty, note, who=who, **serial_opts)
         build.took("serials")
         build.keep()
-        return alloc
-    if kind in SEQ_SHEET_KEYS:
-        alloc = SHEETS_SEQ.reserve(kind, job_number, qty, who=who, note=note)
+    else:
         build.took("sheet numbers", undo=lambda why: SHEETS_SEQ.void(alloc, why))
-        return alloc
-    return None
+    return alloc
 
 
 def _roll_plan(kind, upc, start, qty, lpr, first_roll=1):
@@ -862,14 +882,15 @@ def _finish_addition(build, a):
             "files": a.names, "warnings": build.warnings}, 201
 
 
-def _discard_job(job_id):
-    """Undo a job that failed before any serials were taken: drop the reserved row."""
+def _discard_job(job_id, give_back=True):
+    """Undo a job that failed: drop the reserved row. give_back also frees its job number for the next
+    job, which is only safe when no serial or sheet number was recorded under it."""
     try:
         with DB.connect() as c:
             row = c.execute("SELECT job_number FROM jobs WHERE id=?", (job_id,)).fetchone()
             c.execute("DELETE FROM jobs WHERE id=?", (job_id,))
             # Give the number back if nothing was issued after it (no serials were taken under it).
-            if row:
+            if row and give_back:
                 n = int(row["job_number"].split("-")[1])
                 c.execute("UPDATE app_settings SET value=? WHERE key='job_number_last' AND value=?", (str(n - 1), str(n)))
             c.commit()

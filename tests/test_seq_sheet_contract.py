@@ -172,6 +172,10 @@ def test_failed_job_leaves_a_gap_never_a_repeat(jm, sheet, customer, monkeypatch
     monkeypatch.undo()
     ok = made(jm, sheet, customer, 5, qty=10)
     assert ok["job"]["start_serial"] == start + 70             # the 70 burned numbers are skipped, not reused
+    c = jm.app.get_db()
+    owners = [r[0] for r in c.execute("SELECT job_number FROM sheet_serials WHERE sheet=? ORDER BY id", (sheet,))]
+    c.close()
+    assert len(owners) == 2 and len(set(owners)) == 2          # the failed job's number is not reused
 
 
 @each

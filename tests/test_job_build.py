@@ -84,12 +84,12 @@ def _counts(jm):
                 "last": c.execute("SELECT value FROM app_settings WHERE key='job_number_last'").fetchone()[0]}
 
 
-def test_unexpected_crash_before_serials_leaves_nothing_behind(jm, monkeypatch):
+def test_unexpected_crash_after_cdo_numbers_leaves_no_job_but_keeps_its_number_used(jm, monkeypatch):
     monkeypatch.setattr(jm.app, "roll_plan_seq", _boom)          # after the CDO numbers are taken
     with pytest.raises(RuntimeError, match="unexpected crash"):
         jm.app.create_job(CDO)
     got = _counts(jm)
-    assert got["jobs"] == 0 and got["last"] == "0"
+    assert got["jobs"] == 0 and got["last"] == "1"               # the VOID range names JOB-0001: never reissued
     assert got["sheet_notes"] == ["VOID: job creation failed unexpectedly"]        # a gap, never a repeat
     assert not any(fs for _b, _d, fs in os.walk(jm.customers))                     # no files left anywhere
 
