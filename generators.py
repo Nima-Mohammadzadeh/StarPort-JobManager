@@ -534,7 +534,7 @@ def qc_html(job: dict, rolls: list, auto_print: bool = False) -> tuple[str, bool
         ("Customer",         job.get("customer")),
         ("Job Ticket #:",    job.get("job_ticket")),
         ("PO #:",            job.get("po_number")),
-        ("Part #:",          job.get("part_number")),
+        ("Item code:",       job.get("part_number")),
         ("Item:",            job.get("title")),
         ("Due Date:",        job.get("due_date")),
         ("UPC Number:",      job.get("upc")),
