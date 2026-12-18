@@ -14,6 +14,8 @@ Rules it never breaks
   • Serial numbers never go backwards. The registry is MERGED with the backup's (every line
     kept), and every serial range in the current database is carried into the restored one.
     After a restore, the next serial for every UPC is the same or higher than before.
+    The same holds for each customer data sheet series (CDO, Venture...): their logs are
+    merged and every range in the current database is carried over.
   • Job numbers never go backwards, so a job number is never used twice.
   • Before changing anything it copies the current database, registry, previews and
     config.ini into a restore_safety_<date> folder next to the app.
@@ -44,6 +46,7 @@ if HERE not in sys.path:
 import config                                  # noqa: E402
 import serial_registry as R                    # noqa: E402
 import serial_store as SS                      # noqa: E402
+import sheet_serials as SHEETS                 # noqa: E402
 import backup                                  # noqa: E402
 from import_old import merge_registry          # noqa: E402
 
@@ -107,6 +110,18 @@ def next_starts(upcs):
     for u in sorted(upcs):
         last = R._read_last_end(u)
         out[u] = SS.DEFAULT_START if last is None else last + 1
+    return out
+
+
+def sheet_next_starts():
+    """Next free number of every data sheet series from every record the app reads right now.
+    With a missing or damaged database only the logs and the journal can be read."""
+    if _db_readable(config.DB_PATH):
+        return {sh: SHEETS.next_start(sh) for sh in SHEETS.SEQ_SHEETS}
+    out = {}
+    for sh, cfg in SHEETS.SEQ_SHEETS.items():
+        last = SHEETS._max_end([SHEETS._log_last_end(sh), SHEETS._journal_last_end(sh)])
+        out[sh] = cfg["first"] if last is None else max(cfg["first"], last + 1)
     return out
 
 
@@ -178,6 +193,7 @@ def plan_restore(zip_path):
             "new_jobs": new, "changed_jobs": changed, "conflict": bool(new or changed),
             "upcs": len(upcs), "registry_lines_added": lines_added,
             "next_before": before,
+            "sheet_next_before": sheet_next_starts(),
             "next_after_expected": {u: max(before.get(u, SS.DEFAULT_START), zip_high.get(u, 0) + 1) for u in upcs},
         }
     finally:
@@ -205,6 +221,8 @@ def print_plan(p):
         print(f"  Jobs now        : {p['current_jobs']:,}")
     print(f"  Serial registry : {p['upcs']:,} UPCs; {p['registry_lines_added']:,} line(s) from the backup are missing "
           "here and will be added. Nothing is removed.")
+    print("  Data sheets     : " + ", ".join(f"{k} next {v:,}" for k, v in sorted(p["sheet_next_before"].items()))
+          + ". Their logs are merged; no number is reused.")
     if p["conflict"]:
         print("-" * 66)
         print(f"  Work since the backup: {len(p['new_jobs'])} new job(s), {len(p['changed_jobs'])} changed job(s)")
@@ -264,6 +282,35 @@ def _merge_registry_from_zip(z):
     return stats
 
 
+def _merge_sheet_logs_from_zip(z):
+    """Add the backup's data sheet log lines that are missing here. Lines are only ever added."""
+    logs, _ = backup.read_zip_sheets(z)
+    stats = {"copied": 0, "merged": 0, "same": 0}
+    for sheet, text in logs.items():
+        dest = SHEETS._log_path(sheet)
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        with SHEETS._lock:
+            lock = R._acquire_file_lock(f"sheet_{sheet}")
+            try:
+                if not os.path.isfile(dest):
+                    with open(dest, "w", encoding="utf-8") as fh:
+                        fh.write(text)
+                    stats["copied"] += 1
+                    continue
+                with open(dest, "r", encoding="utf-8", errors="replace") as fh:
+                    have = set(fh.read().splitlines())
+                missing = [ln for ln in text.splitlines() if ln.strip() and not ln.startswith("#") and ln not in have]
+                if missing:
+                    with open(dest, "a", encoding="utf-8") as fh:
+                        fh.write("".join(ln + "\n" for ln in missing))
+                    stats["merged"] += 1
+                else:
+                    stats["same"] += 1
+            finally:
+                R._release_file_lock(lock)
+    return stats
+
+
 def _copy_job(cur, new, job_number, job_cols):
     """Copy one job with its rolls and notes from cur into new. A job already in new keeps
     its id (so its activity lines still point at it) and gets cur's details."""
@@ -300,6 +347,7 @@ def _build_db(tmp, keep, plan):
     new = sqlite3.connect(tmp); new.row_factory = sqlite3.Row
     SS.init_schema(new)                           # very old backups may lack the serial table
     SS.init_additions_schema(new)                 # ...or the table for data added to jobs
+    SHEETS.init_schema(new)                       # ...or the data sheet series table
     cur = None
     if plan["current_readable"]:
         cur = sqlite3.connect(config.DB_PATH); cur.row_factory = sqlite3.Row
@@ -312,6 +360,12 @@ def _build_db(tmp, keep, plan):
                 for r in cur.execute("SELECT * FROM serial_allocations"):
                     new.execute(f"INSERT OR IGNORE INTO serial_allocations ({', '.join(scols)}) "
                                 f"VALUES ({', '.join('?' * len(scols))})", [r[c] for c in scols])
+            # Data sheet ranges (CDO, Venture...): the same, so a dropped job's numbers stay used.
+            hcols = [c for c in _cols(new, "sheet_serials") if c in _cols(cur, "sheet_serials") and c != "id"]
+            if hcols:
+                for r in cur.execute("SELECT * FROM sheet_serials"):
+                    new.execute(f"INSERT OR IGNORE INTO sheet_serials ({', '.join(hcols)}) "
+                                f"VALUES ({', '.join('?' * len(hcols))})", [r[c] for c in hcols])
             if keep:
                 job_cols = [c for c in _cols(new, "jobs") if c in _cols(cur, "jobs")]
                 for j in plan["new_jobs"] + plan["changed_jobs"]:
@@ -380,6 +434,7 @@ def apply_restore(zip_path, keep=None, allow_unverified=False, ask=None):
 
     with zipfile.ZipFile(zip_path) as z:
         reg = _merge_registry_from_zip(z)
+        sheet_logs = _merge_sheet_logs_from_zip(z)
         fd, tmp = tempfile.mkstemp(suffix=".db"); os.close(fd)
         with z.open("local.db") as src, open(tmp, "wb") as dst:
             shutil.copyfileobj(src, dst)
@@ -412,6 +467,9 @@ def apply_restore(zip_path, keep=None, allow_unverified=False, ask=None):
     after = next_starts(set(plan["next_before"]) | _all_upcs())
     went_back = {u: (plan["next_before"][u], after.get(u)) for u in plan["next_before"]
                  if after.get(u, 0) < plan["next_before"][u]}
+    sheet_after = sheet_next_starts()
+    sheets_went_back = {sh: (n, sheet_after.get(sh)) for sh, n in plan["sheet_next_before"].items()
+                        if sheet_after.get(sh, 0) < n}
     dropped = [] if keep else plan["new_jobs"] + plan["changed_jobs"]
 
     conn = sqlite3.connect(config.DB_PATH)
@@ -424,16 +482,22 @@ def apply_restore(zip_path, keep=None, allow_unverified=False, ask=None):
 
     result = {"safety_copy": safety, "registry": reg, "kept_jobs": kept, "dropped_jobs": dropped,
               "thumbnails_added": thumbs, "config": config_note, "serials_went_back": went_back,
-              "next_after": after, "plan": plan}
+              "next_after": after, "plan": plan, "sheet_logs": sheet_logs,
+              "sheet_next_after": sheet_after, "sheets_went_back": sheets_went_back}
     with open(os.path.join(safety, "restore_log.txt"), "w", encoding="utf-8") as fh:
         fh.write(f"Restored {plan['zip']} at {datetime.now():%Y-%m-%d %H:%M:%S}\n{choice}\n")
-        fh.write(f"Registry: {reg}\nconfig.ini: {config_note}\n")
+        fh.write(f"Registry: {reg}\nData sheet logs: {sheet_logs}\nconfig.ini: {config_note}\n")
         if dropped:
             fh.write("\nDropped jobs (their serials stay used; folders on the share untouched):\n")
             for j in dropped:
                 fh.write(f"  {j['job_number']}  ticket {j['job_ticket']}  {j['customer']}  {j['folder_path']}\n")
         if went_back:
             fh.write(f"\nSERIALS WENT BACKWARDS (should never happen): {went_back}\n")
+        if sheets_went_back:
+            fh.write(f"\nDATA SHEET NUMBERS WENT BACKWARDS (should never happen): {sheets_went_back}\n")
+    if sheets_went_back:
+        raise RestoreError(f"Data sheet check failed after restore for {', '.join(sorted(sheets_went_back))}. Do not "
+                           f"start the app; copy back the files in {safety} and ask for help.")
     if went_back:
         raise RestoreError(f"Serial check failed after restore for {len(went_back)} UPC(s). Do not start the app; "
                            f"copy back the files in {safety} and ask for help.")
@@ -480,7 +544,7 @@ def main(argv=None):
     if r["dropped_jobs"]:
         print(f"  Dropped {len(r['dropped_jobs'])} job(s); listed in restore_log.txt in the safety copy")
     print(f"  config.ini: {r['config']}")
-    print("  Serial check: no UPC's next serial went backwards.")
+    print("  Serial check: no UPC's next serial went backwards, and no data sheet series went back.")
     print("  Start Job Manager with run.bat.")
     return 0
 
