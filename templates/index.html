@@ -612,6 +612,9 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 .nj .tlist{max-height:150px}
 .nj .tlist label{padding:6px 10px}
 .nj .foot-name input{width:200px}
+.nj input.i.bad{background:var(--red-soft)}
+.nj .nj-err{min-height:0;font-weight:500}
+.nj #n-msg a{color:var(--red);text-decoration:underline;cursor:pointer}
 @media (max-width:900px){
   .nj .cols{grid-template-columns:1fr}
   .nj .cols>.stack:first-child{padding:0 0 18px;border-right:0;border-bottom:1px solid var(--line)}
@@ -2575,12 +2578,35 @@ function njAttention(p) {
 }
 function tplFolder(path) { const i = Math.max(path.lastIndexOf('\\'), path.lastIndexOf('/')); return i < 0 ? '' : path.slice(0, i + 1); }
 /* new-job-logic:end */
+/* Mark missing fields where they are; the footer counts them and each name jumps to its field. */
+let NJ_PROB = [];
+function njFooter() {
+  const m = $('#n-msg'), t = njAttention(NJ_PROB);
+  m.innerHTML = t ? esc(t.slice(0, t.indexOf(': ') + 2)) + NJ_PROB.map(x => `<a href="#" data-f="${x.field}">${esc(x.label)}</a>`).join(', ') : '';
+}
+function njMark(p) {
+  document.querySelectorAll('#ov-new .nj-err').forEach(e => e.remove());
+  Object.keys(NJ_LABELS).forEach(f => N(f).classList.remove('bad'));
+  NJ_PROB = p;
+  p.forEach(x => {
+    const el = N(x.field); el.classList.add('bad'); el.setAttribute('aria-invalid', 'true');
+    const lab = el.closest('label.f');
+    if (lab && !lab.classList.contains('foot-name')) lab.insertAdjacentHTML('beforeend', `<div class="fieldmsg bad nj-err" data-for="${x.field}">${esc(x.msg)}</div>`);
+  });
+  njFooter();
+}
+function njClear(f) {
+  if (!NJ_PROB.some(x => x.field === f)) return;
+  N(f).classList.remove('bad'); N(f).removeAttribute('aria-invalid');
+  document.querySelectorAll(`#ov-new .nj-err[data-for="${f}"]`).forEach(e => e.remove());
+  NJ_PROB = NJ_PROB.filter(x => x.field !== f); njFooter();
+}
 function openNewJob() {
   ['ticket', 'due', 'customer', 'title', 'size', 'inlay', 'part', 'po', 'notes', 'upc', 'qty', 'lpr', 'qtydb', 'tq', 'start'].forEach(k => N(k).value = '');
   fillSheetOptions(); N('sheet').value = ''; N_SHEET_AUTO = ''; N_AUTO_SPECIAL = false;
   N('ov').value = META.settings.default_overage_pct && +META.settings.default_overage_pct ? META.settings.default_overage_pct : '';
   N_TEMPLATE = null; N_UPC_INFO = null; N_TMANUAL = false; N_MATCH = null; N_LAST_UPC = ''; N_START_UPC = ''; setSerialMode(''); $('#n-msg').textContent = ''; $('#n-upc-msg').textContent = ''; N('upc').classList.remove('bad');
-  N('files').value = ''; N('by').value = operator(); N_TICKET_DUP = null; $('#n-ticket-msg').textContent = ''; setJobType('standard');
+  njMark([]); N('files').value = ''; N('by').value = operator(); N_TICKET_DUP = null; $('#n-ticket-msg').textContent = ''; setJobType('standard');
   renderTemplateMatch();
   updateSummary(); openOv('ov-new'); setTimeout(() => N('ticket').focus(), 30);
   api('/api/meta').then(m => { META.cdo_next = m.cdo_next; META.seq_next = m.seq_next; sheetChanged(); }).catch(() => {});   // the CDO series moves as jobs are made
@@ -2717,6 +2743,8 @@ async function checkTicket() {
   } catch (_) {}
 }
 N('ticket').addEventListener('input', debounce(checkTicket, 300));
+Object.keys(NJ_LABELS).forEach(f => N(f).addEventListener('input', () => njClear(f)));
+$('#n-msg').addEventListener('click', e => { const a = e.target.closest('a[data-f]'); if (a) { e.preventDefault(); N(a.dataset.f).focus(); } });
 let N_OFFLINE = null;
 const body_mode = () => (N_TYPE === 'standard' && N('upc').value.trim()) ? N_SMODE : '';
 async function submitNewJob(allowDup = false, offline = null) {
@@ -2730,18 +2758,14 @@ async function submitNewJob(allowDup = false, offline = null) {
     start_serial: startValue() || '', serial_mode: body_mode(),
     data_sheet: N_TYPE === 'special' ? N('sheet').value : '',
   };
-  const msg = $('#n-msg'); msg.textContent = '';
+  const msg = $('#n-msg'); njMark([]);
   if (N_TICKET_DUP) return msg.textContent = `Ticket ${body.job_ticket.trim()} already has ${N_TICKET_DUP[0].job_number}. A ticket can only have one job.`, N('ticket').focus();
-  if (!body.customer.trim()) return msg.textContent = 'Customer is required', N('customer').focus();
-  if (!body.title.trim()) return msg.textContent = 'Item / description is required', N('title').focus();
+  const missing = njProblems({type: N_TYPE, customer: body.customer, title: body.title, by: body.created_by, upc: body.upc, qty: body.quantity, sheet: body.data_sheet});
+  if (missing.length) return njMark(missing), N(missing[0].field).focus();
   if (body.upc && upcProblem(body.upc)) return msg.textContent = 'Fix the UPC first', N('upc').focus();
-  if (!body.created_by) return msg.textContent = 'Enter your name', N('by').focus();
-  if (N_TYPE === 'standard' && !body.upc) return msg.textContent = 'A standard job needs a UPC. Choose Special for jobs without one.', N('upc').focus();
-  if (body.upc && !body.quantity) return msg.textContent = 'Quantity is required when there is a UPC', N('qty').focus();
   if (body.upc && !N_SMODE) { $('#n-smode-hint').style.color = 'var(--red)'; return msg.textContent = 'Choose Automatic or specify the start serial.', $('#n-smode button').focus(); }
   if (startProblem()) return msg.textContent = 'Start serial: ' + startProblem(), N('start').focus();
   if (body.data_sheet && sheetProblem()) return msg.textContent = sheetProblem(), N('customer').focus();
-  if (body.data_sheet && !body.quantity) return msg.textContent = 'Quantity is required for a data sheet', N('qty').focus();
   const btn = $('#n-create'); btn.disabled = true; btn.textContent = 'Creating…';
   try {
     localStorage.setItem('jm_operator', body.created_by);
