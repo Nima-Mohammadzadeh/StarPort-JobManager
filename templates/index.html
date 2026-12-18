@@ -659,7 +659,7 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 .nj .tlist .why{flex:0 1 auto;min-width:0;overflow:hidden;flex-wrap:nowrap;margin-left:0}.nj .tlist .why i{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.nj .tlist .why i:first-child{flex:none}
 .nj .tlist small{display:block;flex:0 1000 auto;min-width:0;margin-left:auto;overflow:hidden;text-overflow:ellipsis;word-break:normal;font-size:11px}
 .nj #n-tq{margin-top:6px!important}
-.nj .foot-name{margin-right:0}.nj .foot-name select{width:180px;padding:4px 8px}
+.foot-name:has(select){margin-right:0}.foot-name select{width:180px;height:30px;padding:4px 8px}
 .nj #n-ticket-msg:empty{display:none}
 .nj input.i.bad,.nj select.i.bad{background:var(--red-soft)}.nj select.i.bad{border-color:var(--red);box-shadow:0 0 0 3px var(--red-soft)}
 .nj .nj-err{min-height:0;font-weight:500}
@@ -1771,12 +1771,13 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
           <select class="i" id="n-material" data-material aria-label="Material"></select>
           <span id="n-rcolor-wrap" hidden><select class="i" id="n-rcolor" data-colored aria-label="Colored ribbon"></select></span>
         </div>
-        <div class="ribbon-call" id="n-ribbon" aria-live="polite"></div>
+        <div class="ribbon-call" id="n-rcall" aria-live="polite"></div>
+        <label class="f">Or type or pick a ribbon<input class="i" id="n-ribbon" list="dl-ribbons" maxlength="40" autocomplete="off" placeholder="Automatic"></label>
         <div class="ribbon-call" id="n-ribbon-proof" aria-live="polite"></div>
       </div>
       <label class="f">Item / description<input class="i" id="n-title" autocomplete="off"></label>
       <div class="grid3">
-        <label class="f">Part # (stock number)<input class="i data" id="n-part" list="dl-stock" autocomplete="off" placeholder="e.g. 106-STK006E"></label>
+        <label class="f">Part # (stock number)<input class="i data" id="n-part" list="dl-parts" autocomplete="off" placeholder="e.g. 106-STK006E"></label>
         <label class="f">Label size<input class="i" id="n-size" list="dl-sizes" autocomplete="off"></label>
         <label class="f">Inlay type<input class="i" id="n-inlay" list="dl-inlays" autocomplete="off"></label>
       </div>
@@ -1848,8 +1849,9 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
         <label class="ck" style="display:flex;gap:8px;font-weight:400"><input type="checkbox" id="e-colored" onchange="colorToggle('e')"> Colored ribbon</label>
         <select class="i" id="e-rcolor" data-colored hidden></select>
       </div>
-      <div class="ribbon-call" id="e-ribbon" aria-live="polite"></div>
-      <label class="f">Part #<input class="i data" id="e-part_number" list="dl-stock"></label>
+      <label class="f">Ribbon (typed or picked)<input class="i" id="e-ribbon" list="dl-ribbons" maxlength="40" placeholder="Automatic"></label>
+      <div class="ribbon-call" id="e-rcall" aria-live="polite"></div>
+      <label class="f">Part #<input class="i data" id="e-part_number" list="dl-parts"></label>
       <label class="f">PO #<input class="i" id="e-po_number"></label>
       <label class="f" style="grid-column:1/-1">Notes<textarea class="i" id="e-notes" rows="3"></textarea></label>
     </div>
@@ -1879,7 +1881,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
     <div style="overflow:auto"><table class="bgrid"><thead><tr id="b-head"></tr></thead><tbody id="b-body"></tbody></table></div>
     <div style="margin-top:10px;display:flex;gap:8px"><button class="btn sm" onclick="addBatchRows(5)">Add 5 rows</button><button class="btn sm quiet" onclick="clearBatch()">Clear all</button></div>
   </div>
-  <div class="m-foot"><label class="foot-name">Your name <input class="i" id="b-by" list="dl-names" maxlength="40" autocomplete="off"></label>
+  <div class="m-foot"><label class="foot-name">Your name <select class="i" id="b-by"></select></label><button type="button" class="btn sm" id="b-by-add" title="Add a name to the list">Add name</button>
     <span class="msg" id="b-msg" style="color:var(--muted)"></span><button class="btn" onclick="closeOv('ov-batch')">Close</button><button class="btn primary" id="b-go" onclick="submitBatch()">Create jobs</button></div>
 </div></div>
 
@@ -1939,7 +1941,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
   </div>
   <div class="m-foot"><span class="msg" id="stk-emsg"></span><button class="btn" onclick="closeOv('ov-stock')">Cancel</button><button class="btn primary" id="stk-save" onclick="saveStock(this)">Save to stock list</button></div>
 </div></div>
-<datalist id="dl-stock"></datalist><datalist id="dl-customers"></datalist><datalist id="dl-sizes"></datalist><datalist id="dl-inlays"></datalist>
+<datalist id="dl-parts"></datalist><datalist id="dl-ribbons"></datalist><datalist id="dl-customers"></datalist><datalist id="dl-sizes"></datalist><datalist id="dl-inlays"></datalist>
 <div id="toasts"></div>
 
 <script>
@@ -1989,7 +1991,8 @@ async function loadMeta() {
   $('#dl-customers').innerHTML = META.customers.map(c => `<option value="${esc(c)}">`).join('');
   $('#dl-sizes').innerHTML = META.label_sizes.map(c => `<option value="${esc(c)}">`).join('');
   $('#dl-inlays').innerHTML = META.inlays.map(c => `<option value="${esc(c)}">`).join('');
-  $('#dl-stock').innerHTML = (META.stock_parts || []).map(c => `<option value="${esc(c)}">`).join('');
+  fillPartList(META);
+  $('#dl-ribbons').innerHTML = META.ribbons.map(c => `<option value="${esc(c)}">`).join('');
   document.querySelectorAll('select[data-colored]').forEach(sel => sel.innerHTML = '<option value="">Pick the colored ribbon</option>'
     + (META.colored_ribbons || []).map(c => `<option value="${esc(c.name)}" title="${esc(c.name)}">${esc(c.color)} (${esc(c.name.replace(/^RL GENIUS CSO /, '').replace(/x300m$/, ''))})</option>`).join(''));
   document.querySelectorAll('select[data-material]').forEach(sel => sel.innerHTML = '<option value="">Material…</option>'
@@ -2521,10 +2524,10 @@ function refreshList() {
 }
 
 /* ───────────────────────── edit ───────────────────────── */
-const EDIT_FIELDS = ['job_ticket', 'customer', 'due_date', 'label_size', 'inlay_type', 'part_number', 'po_number', 'notes'];
+const EDIT_FIELDS = ['job_ticket', 'customer', 'due_date', 'label_size', 'inlay_type', 'part_number', 'ribbon', 'po_number', 'notes'];
 function openEdit() {
   const j = CURRENT.job; $('#e-title').textContent = 'Edit ' + j.job_number;
-  EDIT_FIELDS.forEach(f => $('#e-' + f).value = j[f] || ''); $('#e-title_').value = j.title || ''; $('#e-msg').textContent = '';
+  EDIT_FIELDS.forEach(f => $('#e-' + f).value = (f === 'ribbon' ? j.ribbon_text : j[f]) || ''); $('#e-title_').value = j.title || ''; $('#e-msg').textContent = '';
   setRibbonFields('e', j.material, j.ribbon_color);
   openOv('ov-edit');
 }
@@ -2729,6 +2732,13 @@ function njNames(me, saved, recent) {   // this PC's name, then the saved names,
   });
   return out;
 }
+function stockFor(part, stock) {   // the stock item with this part number, or null
+  const k = String(part || '').trim().toLowerCase();
+  return (k && stock.find(s => s.part.toLowerCase() === k)) || null;
+}
+function fillPartList(m) {   // Part # suggestions: the stock list (with its size and inlay) plus parts used on earlier jobs
+  $('#dl-parts').innerHTML = (m.parts || []).map(c => { const t = stockFor(c, m.stock || []); return `<option value="${esc(c)}"${t && t.size && t.inlay ? ` label="${esc(t.size + ' · ' + t.inlay)}"` : ''}>`; }).join('');
+}
 /* new-job-logic:end */
 /* Mark missing fields where they are; the footer counts them and each name jumps to its field. */
 let NJ_PROB = [];
@@ -2754,17 +2764,18 @@ function njClear(f) {
   NJ_PROB = NJ_PROB.filter(x => x.field !== f); njFooter();
 }
 /* Your name is picked from the saved names; "Add name" asks once and keeps it on this PC. */
-function njFillNames() {
+function njFillNames(sel = N('by')) {
   const names = njNames(operator(), (META.settings.encoders || '').split('\n'), META.names || []), me = operator();
-  N('by').innerHTML = '<option value="" disabled hidden>Pick your name</option>' + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
-  N('by').value = names.includes(me) ? me : '';
+  sel.innerHTML = '<option value="" disabled hidden>Pick your name</option>' + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  sel.value = names.includes(me) ? me : '';
 }
-$('#n-by-add').onclick = async () => {
-  const keep = N('by').value, name = await askName('Add your name', 'Saved on this PC and added to the list.', '');
-  njFillNames(); if (!name && keep) N('by').value = keep;
-  if (N('by').value) njClear('by');
-  N('by').focus();
-};
+async function njAddName(sel) {
+  const keep = sel.value, name = await askName('Add your name', 'Saved on this PC and added to the list.', '');
+  njFillNames(sel); if (!name && keep) sel.value = keep;
+  sel.focus();
+}
+$('#n-by-add').onclick = async () => { await njAddName(N('by')); if (N('by').value) njClear('by'); };
+$('#b-by-add').onclick = async () => { await njAddName($('#b-by')); if ($('#b-by').value) $('#b-msg').textContent = ''; };
 /* ───────────────────────── ribbon (rules live in ribbon.py; the server sends job.ribbon) ───────────────────────── */
 // Same rule as ribbon.py, only for the live preview while a form is being filled in.
 function ribbonFor(material, size, color) {
@@ -2793,6 +2804,7 @@ function ribbonUse(r, size, labels, hangtag) {
 }
 function ribbonHtml(r) {
   if (!r) return '';
+  if (typeof r === 'string') return `<b class="data">${esc(r)}</b>`;
   if (r.colored) return `<b class="data">${esc(r.code)}</b> <span class="rb-color">${esc(r.color && r.color !== r.code ? r.color : 'Colored')}</span>`
     + (r.too_narrow ? ` <span class="rb-warn">Label is wider than this ${esc(r.width)} ribbon</span>` : '');
   return `<b class="data">${esc(r.code)}</b> ${r.width ? `<b>${esc(r.width)}</b> ribbon` : 'ribbon <span class="rb-miss">(add the label size for the width)</span>'}`;
@@ -2832,9 +2844,16 @@ function useProofRibbon() {
 function ribbonPreview(p) {
   const size = p === 'n' ? N('size').value : $('#e-label_size').value;
   if (p === 'n') proofRibbonCheck();
-  const r = ribbonFor($('#' + p + '-material').value, size, $('#' + p + '-colored').checked ? $('#' + p + '-rcolor').value : '');
+  let r = ribbonFor($('#' + p + '-material').value, size, $('#' + p + '-colored').checked ? $('#' + p + '-rcolor').value : '');
+  const typed = $('#' + p + '-ribbon').value.trim();
+  $('#' + p + '-ribbon').placeholder = r ? 'Automatic: ' + r.code : 'Automatic';
+  if (typed) {
+    const n = (String(size || '').match(/\d+(?:\.\d+)?|\.\d+/) || [])[0], lw = n && +n > 0 ? +n : null;
+    r = {code: typed, width: r ? r.width : (lw ? META.ribbon_widths[lw <= META.ribbon_narrow_max ? 0 : 1] : null),
+         colored: !!(r && r.colored), color: r && r.color, too_narrow: !!(r && r.too_narrow)};
+  }
   const use = p === 'n' && r ? ribbonUse(r, size, prodQty(N('qty').value, N('ov').value), /hang[\s_-]*tags?\b/i.test(N('title').value + ' ' + N('part').value)) : null;
-  $('#' + p + '-ribbon').innerHTML = r ? 'Ribbon: ' + ribbonHtml(r)
+  $('#' + p + '-rcall').innerHTML = r ? 'Ribbon: ' + ribbonHtml(r)
     + (use ? ` \u00b7 <span title="${fmt(use.metres)} m of ${use.roll_m} m rolls${use.hangtag ? ', hang tags: no gap' : ''}">~${use.rolls} rolls, pull <b>${use.pull}</b></span>` : '') : '<span class="rb-miss">Pick the material to see the ribbon.</span>';
 }
 function setRibbonFields(p, material, color) {
@@ -2845,11 +2864,11 @@ function setRibbonFields(p, material, color) {
     sel.insertAdjacentHTML('beforeend', `<option data-old value="${esc(color)}">${esc(color)}</option>`);
   sel.value = color || ''; if (p !== 'n') sel.hidden = !color; ribbonPreview(p);
 }
-['n-size', 'n-material', 'n-rcolor', 'n-title', 'n-part'].forEach(id => ['input', 'change'].forEach(ev => $('#' + id).addEventListener(ev, () => ribbonPreview('n'))));
-['e-label_size', 'e-material', 'e-rcolor'].forEach(id => ['input', 'change'].forEach(ev => $('#' + id).addEventListener(ev, () => ribbonPreview('e'))));
+['n-size', 'n-material', 'n-rcolor', 'n-ribbon', 'n-title', 'n-part'].forEach(id => ['input', 'change'].forEach(ev => $('#' + id).addEventListener(ev, () => ribbonPreview('n'))));
+['e-label_size', 'e-material', 'e-rcolor', 'e-ribbon'].forEach(id => ['input', 'change'].forEach(ev => $('#' + id).addEventListener(ev, () => ribbonPreview('e'))));
 
 function openNewJob() {
-  ['ticket', 'due', 'customer', 'title', 'size', 'inlay', 'part', 'po', 'notes', 'upc', 'qty', 'lpr', 'qtydb', 'tq', 'start'].forEach(k => N(k).value = '');
+  ['ticket', 'due', 'customer', 'title', 'size', 'inlay', 'part', 'ribbon', 'po', 'notes', 'upc', 'qty', 'lpr', 'qtydb', 'tq', 'start'].forEach(k => N(k).value = '');
   N_STOCK = null; N_STOCK_FILLED = {size: '', inlay: ''}; $('#n-part-msg').textContent = ''; $('#n-part-msg').className = 'fieldmsg stockmsg';
   N_PROOF = null; setRibbonFields('n', '', ''); setRibbonKind('n', false, true);
   fillSheetOptions(); N('sheet').value = ''; N_SHEET_AUTO = ''; N_AUTO_SPECIAL = false;
@@ -2904,7 +2923,7 @@ function confirmOffline() {
 }
 function fillFromLast() {
   const l = N_UPC_INFO.last_job;
-  const map = {customer: 'customer', size: 'label_size', inlay: 'inlay_type', lpr: 'lpr', title: 'title', part: 'part_number'};
+  const map = {customer: 'customer', size: 'label_size', inlay: 'inlay_type', lpr: 'lpr', title: 'title', part: 'part_number', ribbon: 'ribbon'};
   Object.entries(map).forEach(([k, f]) => { if (!N(k).value && l[f]) N(k).value = l[f]; });
   updateSummary(); runMatch(); if (N('part').value) checkStock();
 }
@@ -3002,7 +3021,7 @@ async function submitNewJob(allowDup = false, offline = null) {
     job_type: N_TYPE, created_by: N('by').value.trim(),
     offline_confirm: !!offline, offline_start: offline || '',
     job_ticket: N('ticket').value, due_date: N('due').value, customer: N('customer').value, title: N('title').value,
-    label_size: N('size').value, inlay_type: N('inlay').value, part_number: N('part').value, po_number: N('po').value,
+    label_size: N('size').value, inlay_type: N('inlay').value, part_number: N('part').value, ribbon: N('ribbon').value, po_number: N('po').value,
     material: N('material').value, ribbon_color: N('colored').checked ? N('rcolor').value.trim() : '',
     notes: N('notes').value, upc: N('upc').value.trim(), quantity: N('qty').value, overage_pct: N('ov').value,
     lpr: N('lpr').value, qty_db: N('qtydb').value, template_id: N_TEMPLATE,
@@ -3054,12 +3073,12 @@ const BCOLS = [['job_ticket', 'Ticket', 90], ['customer', 'Customer', 150], ['ti
 function openBatch() {
   $('#b-head').innerHTML = BCOLS.map(c => `<th style="min-width:${c[2]}px">${c[1]}</th>`).join('') + '<th>Result</th>';
   if (!$('#b-body').children.length) addBatchRows(8);
-  $('#b-msg').textContent = ''; $('#b-by').value = operator(); validateBatch(); openOv('ov-batch');
+  $('#b-msg').textContent = ''; njFillNames($('#b-by')); validateBatch(); openOv('ov-batch');
 }
 function addBatchRows(n) {
   for (let i = 0; i < n; i++) {
     const tr = document.createElement('tr');
-    tr.innerHTML = BCOLS.map(([k]) => `<td><input data-k="${k}" ${['customer'].includes(k) ? 'list="dl-customers"' : k === 'label_size' ? 'list="dl-sizes"' : k === 'inlay_type' ? 'list="dl-inlays"' : ''} ${k === 'upc' ? 'class="data" maxlength="12"' : ''}></td>`).join('') + '<td class="res"></td>';
+    tr.innerHTML = BCOLS.map(([k]) => `<td><input data-k="${k}" ${['customer'].includes(k) ? 'list="dl-customers"' : k === 'label_size' ? 'list="dl-sizes"' : k === 'inlay_type' ? 'list="dl-inlays"' : k === 'part_number' ? 'list="dl-parts"' : ''} ${k === 'upc' ? 'class="data" maxlength="12"' : ''}></td>`).join('') + '<td class="res"></td>';
     $('#b-body').appendChild(tr);
   }
 }
@@ -3102,7 +3121,7 @@ async function submitBatch() {
   if (!validateBatch()) return;
   const rows = batchRows(); const btn = $('#b-go'); btn.disabled = true; btn.textContent = 'Creating…';
   const by = $('#b-by').value.trim();
-  if (!by) { $('#b-msg').textContent = 'Enter your name'; $('#b-by').focus(); btn.disabled = false; btn.textContent = 'Create jobs'; return; }
+  if (!by) { $('#b-msg').textContent = 'Pick your name'; $('#b-by').focus(); btn.disabled = false; btn.textContent = 'Create jobs'; return; }
   localStorage.setItem('jm_operator', by);
   const jobs = rows.map(({tr, o}) => ({...o, created_by: by, job_type: o.upc ? 'standard' : 'special'}));
   try {
@@ -4416,8 +4435,8 @@ async function saveStock(btn) {
   } catch (e) { $('#stk-emsg').textContent = e.message; } finally { btn.disabled = false; }
 }
 async function refreshStockMeta() {
-  try { const m = await api('/api/meta'); META.stock_parts = m.stock_parts; META.inlays = m.inlays; META.label_sizes = m.label_sizes;
-    $('#dl-stock').innerHTML = m.stock_parts.map(c => `<option value="${esc(c)}">`).join('');
+  try { const m = await api('/api/meta'); META.stock = m.stock; META.parts = m.parts; META.inlays = m.inlays; META.label_sizes = m.label_sizes;
+    fillPartList(m);
     $('#dl-inlays').innerHTML = m.inlays.map(c => `<option value="${esc(c)}">`).join('');
     $('#dl-sizes').innerHTML = m.label_sizes.map(c => `<option value="${esc(c)}">`).join(''); } catch (_) {}
 }

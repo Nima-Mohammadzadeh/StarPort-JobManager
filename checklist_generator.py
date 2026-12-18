@@ -20,7 +20,7 @@ def generate_checklist_html(job_dir, job_data):
         inlay_type   = _esc(str(job_data.get("inlay_type",  "") or ""))
         label_size   = _esc(str(job_data.get("label_size",  "") or ""))
         title        = _esc(str(job_data.get("title",       "") or ""))
-        rib          = RIBBON.callout(job_data.get("material"), job_data.get("label_size"), job_data.get("ribbon_color"))
+        rib          = RIBBON.with_ribbon(dict(job_data))["ribbon"]
         upc          = _esc(str(job_data.get("upc",         "") or ""))
         quantity     = int(job_data.get("quantity")     or 0)
         lpr          = int(job_data.get("lpr")          or 0)

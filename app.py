@@ -50,7 +50,7 @@ from safe_paths import contained
 import rollprint as ROLLPRINT
 from generators import decode_epc
 from checklist_generator import generate_checklist_html
-from lists import CUSTOMERS, LABEL_SIZES
+from lists import CUSTOMERS, LABEL_SIZES, RIBBONS
 import stock_parts as STOCK
 import ribbon as RIBBON
 
@@ -59,7 +59,7 @@ DEFAULT_TEMPLATE_DIR = r"Z:\3 Encoding and Printing Files\Master Templates"
 STATUSES    = ["Pending", "In Progress", "On Hold", "Complete", "Cancelled"]
 JUNK_PO     = {"0", "00", "000", "na", "n/a", "none", "-", "--", "tbd", "x"}
 EDITABLE    = ["title", "job_ticket", "customer", "status", "due_date", "notes",
-               "inlay_type", "part_number", "po_number", "label_size", "material", "ribbon_color"]
+               "inlay_type", "part_number", "po_number", "label_size", "ribbon", "material", "ribbon_color"]
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 250 * 1024 * 1024   # uploads into job folders
@@ -367,6 +367,7 @@ def _read_new_job(data) -> SimpleNamespace:
         customer=g("customer"), title=g("title"), ticket=g("job_ticket"),
         upc=g("upc"), label_size=g("label_size"), inlay=g("inlay_type"),
         part=g("part_number"), po=g("po_number"), notes=g("notes"), due=g("due_date"),
+        ribbon=(g("ribbon") or "")[:40] or None,
         material=_material(g("material")), ribbon_color=_ribbon_name(g("ribbon_color")))
     s.created_by = (g("created_by") or actor() or "")[:40] or None
     s.job_type = (g("job_type") or ("standard" if s.upc else "special")).lower()
@@ -841,10 +842,10 @@ def _save_new_job(build, s):
         try:
             conn.execute("""UPDATE jobs SET job_ticket=?, po_number=?, part_number=?, due_date=?,
                 notes=?, upc=?, quantity=?, lpr=?, qty_db=?, start_serial=?, overage_pct=?,
-                label_size=?, inlay_type=?, folder_path=?, template_path=?, job_type=?, created_by=?,
+                label_size=?, inlay_type=?, ribbon=?, folder_path=?, template_path=?, job_type=?, created_by=?,
                 material=?, ribbon_color=?, updated_at=? WHERE id=?""",
                 (s.ticket, s.po, s.part, s.due, s.notes, s.upc, s.quantity, s.lpr, s.qty_db, s.start_serial, s.overage,
-                 s.label_size, s.inlay, s.job_dir, s.template_path, s.job_type, s.created_by,
+                 s.label_size, s.inlay, s.ribbon, s.job_dir, s.template_path, s.job_type, s.created_by,
                  s.material, s.ribbon_color, now_str(), s.job_id))
             _insert_rolls(conn, s.job_id, s.rolls)
             log_activity(conn, "created", s.job_id,
@@ -1163,7 +1164,10 @@ def api_meta():
         hist_s = [r[0] for r in conn.execute("SELECT DISTINCT label_size FROM jobs")]
         inlays = [r[0] for r in conn.execute(
             "SELECT inlay_type FROM jobs WHERE inlay_type IS NOT NULL GROUP BY inlay_type ORDER BY COUNT(*) DESC")]
-        stock = [r[0] for r in conn.execute("SELECT part_number FROM stock_parts ORDER BY match_key")]
+        parts = [r[0] for r in conn.execute("SELECT DISTINCT part_number FROM jobs")]
+        ribbons = [r[0] for r in conn.execute("SELECT DISTINCT ribbon FROM jobs")]
+        stock = [(r[0], r[1] or "", r[2] or "") for r in conn.execute(
+            "SELECT part_number, label_size, inlay FROM stock_parts ORDER BY match_key")]
         stock_inlays = [r[0] for r in conn.execute("SELECT DISTINCT inlay FROM stock_parts WHERE inlay IS NOT NULL")]
         stock_sizes = [r[0] for r in conn.execute("SELECT DISTINCT label_size FROM stock_parts WHERE label_size IS NOT NULL")]
     return jsonify({
@@ -1173,7 +1177,10 @@ def api_meta():
         "customers": _dedupe(CUSTOMERS + hist_c + _customer_folders()),
         "label_sizes": _dedupe(LABEL_SIZES + hist_s + stock_sizes),
         "inlays": _dedupe(inlays + stock_inlays), "statuses": STATUSES,
-        "stock_parts": stock,
+        "stock": [{"part": p, "size": s, "inlay": i} for p, s, i in stock],
+        "stock_parts": [p for p, _, _ in stock],
+        "parts": _dedupe([p for p, _, _ in stock] + parts),
+        "ribbons": _dedupe(RIBBONS + [c["name"] for c in RIBBON.COLORED] + ribbons),
         "materials": [{"name": m, "ribbon": RIBBON.RIBBONS[m]} for m in RIBBON.MATERIALS],
         "colored_ribbons": RIBBON.COLORED, "ribbon_narrow_max": RIBBON.NARROW_MAX, "ribbon_widths": [RIBBON.NARROW, RIBBON.WIDE],
         "names": _recent_names(), "serials": {**SS.health(), "registry_gaps": _registry_gap_count["n"]},
@@ -2036,7 +2043,7 @@ def api_rewind_job(job_id):
     """One job with its roll data and notes. Light on purpose: no file listing."""
     with DB.connect() as conn:
         row = conn.execute(f"SELECT {_REWIND_FIELDS}, j.notes AS ticket_notes, j.archived_at, j.inlay_type, "
-                           "j.material, j.ribbon_color "
+                           "j.material, j.ribbon_color, j.ribbon "
                            "FROM jobs j WHERE j.id=?", (job_id,)).fetchone()
         if not row:
             return err("Job not found", 404)
@@ -2535,7 +2542,7 @@ def api_upc(upc):
     rows = h["rows"]
     last = max(rows, key=lambda r: r["end"]) if rows else None
     with DB.connect() as conn:
-        prev = conn.execute("""SELECT customer, label_size, inlay_type, lpr, title, part_number
+        prev = conn.execute("""SELECT customer, label_size, inlay_type, lpr, title, part_number, ribbon
         FROM jobs WHERE upc=? ORDER BY id DESC LIMIT 1""", (upc,)).fetchone()
     proof = None                     # what the approved proof says about the ribbon, for the New Job form
     try:

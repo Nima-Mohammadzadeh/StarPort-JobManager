@@ -65,3 +65,6 @@ CUSTOMERS = [
     "Wes & Willy","Wilde Tool","William Frick","William W Harris",
     "WoodStock Line","Yakima Bait",
 ]
+
+# Always offered for Ribbon on a job. Anything else typed on a job is offered after that.
+RIBBONS = ["AWR1", "AWXFH", "AXR1", "AXR7+"]
