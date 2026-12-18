@@ -1,0 +1,43 @@
+# Changelog
+
+Versions follow `MAJOR.MINOR.PATCH`:
+- **MAJOR**: a breaking change (data format, config, or a workflow operators must relearn)
+- **MINOR**: new features, backwards compatible
+- **PATCH**: bug fixes or hardening only
+
+`APP_VERSION` in `app.py` is the source of truth. `VERSION`, the README title and this file must match it
+(`tests/test_version.py` checks this).
+
+Each pull request adds its lines under **Unreleased**. Releasing moves them under a new version heading,
+bumps the version, and tags the merge commit `vX.Y.Z`.
+
+## [Unreleased]
+
+## [3.4.0] - 2026-12-18
+
+Everything merged to `main` since 3.3.
+
+### Added
+- New look: side nav, grouped jobs, color themes picker and dark theme, docked three-pane job view (#15, #24, #27).
+- Compact roll tracker with per-row printer, operator, EPC tail, serial range, and Start/Complete (#21, #30).
+- Add data to an existing job: extra labels, serials, rolls and files (#4).
+- Floor page for Zebra RFID handhelds, with scan as the front door; scan or type a job ticket to open a job (#6 to #9).
+- Roll tracking sheet prints when a job is created, silently on the host PC (#10, #14).
+- Approved customer proof is copied and printed when a UPC job is created, with SumatraPDF or Adobe fallback (#12, #13).
+- Data sheets: GO2 (sequential and random EPC), CDO sequential, Venture Research, Excelta (#1, #11).
+- New job: operator chooses automatic or specified serials; a specified start serial only has to be unused for that UPC.
+- Templates: browse folders; view, rename, move, replace or remove Master Templates.
+- Auto-archive of completed jobs; paged, sortable Archive.
+- Confetti when a job is marked complete; hidden Roll Runner break-room game with a shared top 5 (#32 to #34).
+- CODEOWNERS: the owner reviews every change (#36).
+
+### Changed
+- Safer database handling: versioned migrations, no auto-created database, step-based job creation (#5).
+- Jobs page: simpler Recent activity and back to the Status dropdown (#23, #31).
+
+### Fixed
+- False "serial registry offline" when two threads checked at once.
+- Hardened CDO and GO2 job creation, with safety tests.
+
+## [3.3] - 2026-10-28
+- Baseline (initial commit).
