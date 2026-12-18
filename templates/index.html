@@ -657,9 +657,9 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 .nj .tlist .tn{overflow:hidden;text-overflow:ellipsis;flex:0 0 auto;max-width:100%}
 .nj .tlist .why{flex:0 1 auto;min-width:0;overflow:hidden;flex-wrap:nowrap;margin-left:0}.nj .tlist .why i{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.nj .tlist .why i:first-child{flex:none}
 .nj .tlist small{display:block;flex:0 1000 auto;min-width:0;margin-left:auto;overflow:hidden;text-overflow:ellipsis;word-break:normal;font-size:11px}
+.foot-name:has(select){margin-right:0}.foot-name select{width:180px;height:30px;padding:4px 8px}
+.nj #n-ticket-msg:empty{display:none}.nj #n-stock-msg{grid-column:span 2;align-self:end;min-height:0;padding-bottom:6px}
 .nj #n-tq{margin-top:0!important}
-.nj .foot-name{margin-right:0}.nj .foot-name select{width:180px;padding:4px 8px}
-.nj #n-ticket-msg:empty{display:none}
 /* Preview label button in New job */
 .nj-tq-row{display:flex;gap:8px;margin-top:6px}
 .nj-tq-row .i{flex:1;min-width:0}
@@ -1388,7 +1388,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
       <h1>Jobs</h1>
       <div class="search">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input class="i" id="q-jobs" placeholder="Ticket, customer, UPC, PO, part…" autocomplete="off">
+        <input class="i" id="q-jobs" placeholder="Ticket, customer, UPC, PO, item code…" autocomplete="off">
       </div>
       <label class="inline-sel">Status <select class="i" id="status-sel" onchange="STATUS_FILTER=this.value;renderJobs()"></select></label>
       <div class="bar-right">
@@ -1540,7 +1540,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
           <label class="f">Labels per roll<input class="i" id="t-lpr" type="number" min="1"></label>
           <label class="f">Inlay<input class="i" id="t-inlay_type" list="dl-inlays"></label>
           <label class="f">PO #<input class="i" id="t-po_number"></label>
-          <label class="f">Part #<input class="i" id="t-part_number"></label>
+          <label class="f">Item code<input class="i" id="t-part_number"></label>
         </div>
         <div class="fieldmsg" id="t-check"></div>
         <div style="display:flex;gap:8px;margin-top:4px"><button class="btn primary" onclick="toolPrint('roll-sheet')">Print roll tracker</button>
@@ -1750,9 +1750,13 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
       <label class="f">Customer<input class="i" id="n-customer" list="dl-customers" autocomplete="off"></label>
       <label class="f">Item / description<input class="i" id="n-title" autocomplete="off"></label>
       <div class="grid3">
-        <label class="f">Part #<input class="i" id="n-part" autocomplete="off"></label>
+        <label class="f">Item code<input class="i" id="n-part" list="dl-parts" autocomplete="off"></label>
         <label class="f">Label size<input class="i" id="n-size" list="dl-sizes" autocomplete="off"></label>
         <label class="f">Inlay type<input class="i" id="n-inlay" list="dl-inlays" autocomplete="off"></label>
+      </div>
+      <div class="grid3">
+        <label class="f">Ribbon<input class="i" id="n-ribbon" list="dl-ribbons" maxlength="40" autocomplete="off"></label>
+        <div class="fieldmsg ok" id="n-stock-msg"></div>
       </div>
       <label class="f">Notes<textarea class="i" id="n-notes" rows="2"></textarea></label>
     </div>
@@ -1816,7 +1820,8 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
       <label class="f" style="grid-column:span 2">Item / description<input class="i" id="e-title_"></label>
       <label class="f">Label size<input class="i" id="e-label_size" list="dl-sizes"></label>
       <label class="f">Inlay type<input class="i" id="e-inlay_type" list="dl-inlays"></label>
-      <label class="f">Part #<input class="i" id="e-part_number"></label>
+      <label class="f">Item code<input class="i" id="e-part_number" list="dl-parts"></label>
+      <label class="f">Ribbon<input class="i" id="e-ribbon" list="dl-ribbons" maxlength="40"></label>
       <label class="f">PO #<input class="i" id="e-po_number"></label>
       <label class="f" style="grid-column:1/-1">Notes<textarea class="i" id="e-notes" rows="3"></textarea></label>
     </div>
@@ -1846,7 +1851,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
     <div style="overflow:auto"><table class="bgrid"><thead><tr id="b-head"></tr></thead><tbody id="b-body"></tbody></table></div>
     <div style="margin-top:10px;display:flex;gap:8px"><button class="btn sm" onclick="addBatchRows(5)">Add 5 rows</button><button class="btn sm quiet" onclick="clearBatch()">Clear all</button></div>
   </div>
-  <div class="m-foot"><label class="foot-name">Your name <input class="i" id="b-by" list="dl-names" maxlength="40" autocomplete="off"></label>
+  <div class="m-foot"><label class="foot-name">Your name <select class="i" id="b-by"></select></label><button type="button" class="btn sm" id="b-by-add" title="Add a name to the list">Add name</button>
     <span class="msg" id="b-msg" style="color:var(--muted)"></span><button class="btn" onclick="closeOv('ov-batch')">Close</button><button class="btn primary" id="b-go" onclick="submitBatch()">Create jobs</button></div>
 </div></div>
 
@@ -1908,7 +1913,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
   </div>
   <div class="m-foot"><span class="msg" id="off-msg"></span><button class="btn" onclick="closeOv('ov-offline')">Cancel</button><button class="btn primary" onclick="confirmOffline()">Create with this start</button></div>
 </div></div>
-<datalist id="dl-customers"></datalist><datalist id="dl-sizes"></datalist><datalist id="dl-inlays"></datalist>
+<datalist id="dl-customers"></datalist><datalist id="dl-sizes"></datalist><datalist id="dl-inlays"></datalist><datalist id="dl-parts"></datalist><datalist id="dl-ribbons"></datalist>
 <div id="toasts"></div>
 
 <script>
@@ -1958,6 +1963,8 @@ async function loadMeta() {
   $('#dl-customers').innerHTML = META.customers.map(c => `<option value="${esc(c)}">`).join('');
   $('#dl-sizes').innerHTML = META.label_sizes.map(c => `<option value="${esc(c)}">`).join('');
   $('#dl-inlays').innerHTML = META.inlays.map(c => `<option value="${esc(c)}">`).join('');
+  $('#dl-parts').innerHTML = META.parts.map(c => { const s = stockFor(c, META.stock); return `<option value="${esc(c)}"${s ? ` label="${esc(s.size + ' · ' + s.inlay)}"` : ''}>`; }).join('');
+  $('#dl-ribbons').innerHTML = META.ribbons.map(c => `<option value="${esc(c)}">`).join('');
   const names = [...new Set([operator(), ...(META.names || [])].filter(Boolean))];
   $('#dl-names').innerHTML = names.map(n => `<option value="${esc(n)}">`).join('');
   showSerialStatus(META.serials); showBackupStatus(META.backup);
@@ -2367,7 +2374,7 @@ function renderDrawer(keepRoll) {
     kv('UPC', esc(j.upc || ''), 'data'), kv('Base quantity', fmt(j.quantity), 'num'), kv('Overage', j.overage_pct ? '+' + j.overage_pct + '%' : 'None'), kv('Labels per roll', fmt(j.lpr), 'num'),
     kv('DB files', baseQty ? dbSplit(baseQty, j.qty_db).map(fmt).join(' + ') + adds.map(a => `; added #${a.seq}: ` + dbSplit(a.quantity, j.qty_db).map(fmt).join(' + ')).join('') : '', 'num wide')
   ];
-  info.push(kv('PO #', esc(j.po_number || '')), kv('Part #', esc(j.part_number || '')),
+  info.push(kv('PO #', esc(j.po_number || '')), kv('Item code', esc(j.part_number || '')), kv('Ribbon', esc(j.ribbon || '')),
     kv('Created', esc(j.created_at)), kv('Updated', esc(j.updated_at)), kv('Template', j.template_path ? esc(j.template_path.split(/[\\/]/).pop()) : '', 'wide'));
   const special = j.job_type === 'special' ? `<span class="chip-special">${j.data_sheet ? 'No UPC, ' + esc((sheetDef(j.data_sheet) || {customer: ''}).customer) + ' data sheet' : 'No UPC, no serials'}</span>` : '';
   h += fold('info', 'Job info', special, `<dl class="kv">${info.join('')}</dl>`);
@@ -2447,7 +2454,7 @@ function refreshList() {
 }
 
 /* ───────────────────────── edit ───────────────────────── */
-const EDIT_FIELDS = ['job_ticket', 'customer', 'due_date', 'label_size', 'inlay_type', 'part_number', 'po_number', 'notes'];
+const EDIT_FIELDS = ['job_ticket', 'customer', 'due_date', 'label_size', 'inlay_type', 'part_number', 'ribbon', 'po_number', 'notes'];
 function openEdit() {
   const j = CURRENT.job; $('#e-title').textContent = 'Edit ' + j.job_number;
   EDIT_FIELDS.forEach(f => $('#e-' + f).value = j[f] || ''); $('#e-title_').value = j.title || ''; $('#e-msg').textContent = '';
@@ -2652,6 +2659,14 @@ function njNames(me, saved, recent) {   // this PC's name, then the saved names,
   });
   return out;
 }
+function stockFor(part, stock) {   // the stock item with this part number, or null
+  const k = String(part || '').trim().toLowerCase();
+  return (k && stock.find(s => s.part.toLowerCase() === k)) || null;
+}
+function stockFill(item, now, last) {   // size and inlay to show: stock fills a field that is empty or still holds what stock put there
+  const pick = f => item && (!now[f].trim() || (last && now[f] === last[f])) ? item[f] : now[f];
+  return {size: pick('size'), inlay: pick('inlay')};
+}
 /* new-job-logic:end */
 /* Mark missing fields where they are; the footer counts them and each name jumps to its field. */
 let NJ_PROB = [];
@@ -2677,19 +2692,33 @@ function njClear(f) {
   NJ_PROB = NJ_PROB.filter(x => x.field !== f); njFooter();
 }
 /* Your name is picked from the saved names; "Add name" asks once and keeps it on this PC. */
-function njFillNames() {
+function njFillNames(sel = N('by')) {
   const names = njNames(operator(), (META.settings.encoders || '').split('\n'), META.names || []), me = operator();
-  N('by').innerHTML = '<option value="" disabled hidden>Pick your name</option>' + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
-  N('by').value = names.includes(me) ? me : '';
+  sel.innerHTML = '<option value="" disabled hidden>Pick your name</option>' + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  sel.value = names.includes(me) ? me : '';
 }
-$('#n-by-add').onclick = async () => {
-  const keep = N('by').value, name = await askName('Add your name', 'Saved on this PC and added to the list.', '');
-  njFillNames(); if (!name && keep) N('by').value = keep;
-  if (N('by').value) njClear('by');
-  N('by').focus();
-};
+async function njAddName(sel) {
+  const keep = sel.value, name = await askName('Add your name', 'Saved on this PC and added to the list.', '');
+  njFillNames(sel); if (!name && keep) sel.value = keep;
+  sel.focus();
+}
+$('#n-by-add').onclick = async () => { await njAddName(N('by')); if (N('by').value) njClear('by'); };
+$('#b-by-add').onclick = async () => { await njAddName($('#b-by')); if ($('#b-by').value) $('#b-msg').textContent = ''; };
+/* A stock part number fills in its label size and inlay. */
+let N_STOCK = null;
+function njStock() {
+  const item = stockFor(N('part').value, META.stock || []);
+  const f = stockFill(item, {size: N('size').value, inlay: N('inlay').value}, N_STOCK);
+  const changed = f.size !== N('size').value || f.inlay !== N('inlay').value;
+  N('size').value = f.size; N('inlay').value = f.inlay; N_STOCK = item || N_STOCK;
+  $('#n-stock-msg').textContent = item && f.size === item.size && f.inlay === item.inlay ? 'Size and inlay filled from the stock list.' : '';
+  if (changed) { updateSummary(); runMatch(); }
+}
+N('part').addEventListener('input', njStock);
+['size', 'inlay'].forEach(k => N(k).addEventListener('input', () => { $('#n-stock-msg').textContent = ''; }));
 function openNewJob() {
-  ['ticket', 'due', 'customer', 'title', 'size', 'inlay', 'part', 'po', 'notes', 'upc', 'qty', 'lpr', 'qtydb', 'tq', 'start'].forEach(k => N(k).value = '');
+  N_STOCK = null; $('#n-stock-msg').textContent = '';
+  ['ticket', 'due', 'customer', 'title', 'size', 'inlay', 'part', 'ribbon', 'po', 'notes', 'upc', 'qty', 'lpr', 'qtydb', 'tq', 'start'].forEach(k => N(k).value = '');
   fillSheetOptions(); N('sheet').value = ''; N_SHEET_AUTO = ''; N_AUTO_SPECIAL = false;
   N('ov').value = META.settings.default_overage_pct && +META.settings.default_overage_pct ? META.settings.default_overage_pct : '';
   N_TEMPLATE = null; N_UPC_INFO = null; N_TMANUAL = false; N_MATCH = null; N_LAST_UPC = ''; N_START_UPC = ''; setSerialMode(''); $('#n-msg').textContent = ''; $('#n-upc-msg').textContent = ''; N('upc').classList.remove('bad');
@@ -2739,7 +2768,7 @@ function confirmOffline() {
 }
 function fillFromLast() {
   const l = N_UPC_INFO.last_job;
-  const map = {customer: 'customer', size: 'label_size', inlay: 'inlay_type', lpr: 'lpr', title: 'title', part: 'part_number'};
+  const map = {customer: 'customer', size: 'label_size', inlay: 'inlay_type', lpr: 'lpr', title: 'title', part: 'part_number', ribbon: 'ribbon'};
   Object.entries(map).forEach(([k, f]) => { if (!N(k).value && l[f]) N(k).value = l[f]; });
   updateSummary(); runMatch();
 }
@@ -2853,7 +2882,7 @@ async function submitNewJob(allowDup = false, offline = null) {
     job_type: N_TYPE, created_by: N('by').value.trim(),
     offline_confirm: !!offline, offline_start: offline || '',
     job_ticket: N('ticket').value, due_date: N('due').value, customer: N('customer').value, title: N('title').value,
-    label_size: N('size').value, inlay_type: N('inlay').value, part_number: N('part').value, po_number: N('po').value,
+    label_size: N('size').value, inlay_type: N('inlay').value, part_number: N('part').value, ribbon: N('ribbon').value, po_number: N('po').value,
     notes: N('notes').value, upc: N('upc').value.trim(), quantity: N('qty').value, overage_pct: N('ov').value,
     lpr: N('lpr').value, qty_db: N('qtydb').value, template_id: N_TEMPLATE,
     start_serial: startValue() || '', serial_mode: body_mode(),
@@ -2898,16 +2927,16 @@ async function submitNewJob(allowDup = false, offline = null) {
 
 /* ───────────────────────── batch ───────────────────────── */
 const BCOLS = [['job_ticket', 'Ticket', 90], ['customer', 'Customer', 150], ['title', 'Item', 170], ['label_size', 'Label size', 100], ['inlay_type', 'Inlay', 130],
-  ['part_number', 'Part #', 100], ['po_number', 'PO #', 100], ['upc', 'UPC', 120], ['quantity', 'Qty', 80], ['lpr', 'LPR', 70], ['qty_db', 'Qty/DB', 80], ['overage_pct', 'Over %', 60]];
+  ['part_number', 'Item code', 100], ['po_number', 'PO #', 100], ['upc', 'UPC', 120], ['quantity', 'Qty', 80], ['lpr', 'LPR', 70], ['qty_db', 'Qty/DB', 80], ['overage_pct', 'Over %', 60]];
 function openBatch() {
   $('#b-head').innerHTML = BCOLS.map(c => `<th style="min-width:${c[2]}px">${c[1]}</th>`).join('') + '<th>Result</th>';
   if (!$('#b-body').children.length) addBatchRows(8);
-  $('#b-msg').textContent = ''; $('#b-by').value = operator(); validateBatch(); openOv('ov-batch');
+  $('#b-msg').textContent = ''; njFillNames($('#b-by')); validateBatch(); openOv('ov-batch');
 }
 function addBatchRows(n) {
   for (let i = 0; i < n; i++) {
     const tr = document.createElement('tr');
-    tr.innerHTML = BCOLS.map(([k]) => `<td><input data-k="${k}" ${['customer'].includes(k) ? 'list="dl-customers"' : k === 'label_size' ? 'list="dl-sizes"' : k === 'inlay_type' ? 'list="dl-inlays"' : ''} ${k === 'upc' ? 'class="data" maxlength="12"' : ''}></td>`).join('') + '<td class="res"></td>';
+    tr.innerHTML = BCOLS.map(([k]) => `<td><input data-k="${k}" ${['customer'].includes(k) ? 'list="dl-customers"' : k === 'label_size' ? 'list="dl-sizes"' : k === 'inlay_type' ? 'list="dl-inlays"' : k === 'part_number' ? 'list="dl-parts"' : ''} ${k === 'upc' ? 'class="data" maxlength="12"' : ''}></td>`).join('') + '<td class="res"></td>';
     $('#b-body').appendChild(tr);
   }
 }
@@ -2950,7 +2979,7 @@ async function submitBatch() {
   if (!validateBatch()) return;
   const rows = batchRows(); const btn = $('#b-go'); btn.disabled = true; btn.textContent = 'Creating…';
   const by = $('#b-by').value.trim();
-  if (!by) { $('#b-msg').textContent = 'Enter your name'; $('#b-by').focus(); btn.disabled = false; btn.textContent = 'Create jobs'; return; }
+  if (!by) { $('#b-msg').textContent = 'Pick your name'; $('#b-by').focus(); btn.disabled = false; btn.textContent = 'Create jobs'; return; }
   localStorage.setItem('jm_operator', by);
   const jobs = rows.map(({tr, o}) => ({...o, created_by: by, job_type: o.upc ? 'standard' : 'special'}));
   try {
