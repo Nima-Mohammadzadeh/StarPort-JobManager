@@ -5,6 +5,8 @@ import os, math, json
 from html import escape as _esc
 from datetime import datetime
 
+import ribbon as RIBBON
+
 
 def generate_checklist_html(job_dir, job_data):
     result = {"success": False, "path": None, "error": None}
@@ -18,6 +20,8 @@ def generate_checklist_html(job_dir, job_data):
         ribbon       = _esc(str(job_data.get("ribbon",      "") or ""))
         label_size   = _esc(str(job_data.get("label_size",  "") or ""))
         title        = _esc(str(job_data.get("title",       "") or ""))
+        rib          = RIBBON.with_ribbon(dict(job_data))["ribbon"]
+        ribbon       = _esc(rib["text"]) if rib else ""     # the write-in line below shows the ribbon too
         upc          = _esc(str(job_data.get("upc",         "") or ""))
         quantity     = int(job_data.get("quantity")     or 0)
         lpr          = int(job_data.get("lpr")          or 0)
@@ -283,6 +287,7 @@ header{{
     {row("Item code", part_number)}
     {row("Inlay Type", inlay_type)}
     {row("Label Size", label_size)}
+    {(row("Material", _esc(rib["material"])) if rib["material"] else "") + row("Ribbon", _esc(rib["text"])) if rib else ""}
     {row("Overage", ov_str)}
   </div>
 </div>

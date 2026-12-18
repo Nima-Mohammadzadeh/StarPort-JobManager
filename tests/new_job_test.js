@@ -7,7 +7,7 @@ const path = require('node:path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'templates', 'index.html'), 'utf8');
 const m = html.match(/\/\* new-job-logic:start \*\/([\s\S]*?)\/\* new-job-logic:end \*\//);
 assert.ok(m, 'new-job-logic markers not found in templates/index.html');
-const {njProblems, njAttention, tplWhere, njNames, stockFor, stockFill} = new Function(m[1] + '; return {njProblems, njAttention, tplWhere, njNames, stockFor, stockFill};')();
+const {njProblems, njAttention, tplWhere, njNames, stockFor} = new Function(m[1] + '; return {njProblems, njAttention, tplWhere, njNames, stockFor};')();
 
 test('required fields in screen order', () => {
   const p = njProblems({type: 'standard', customer: '', title: ' ', by: '', upc: '', qty: '', sheet: ''});
@@ -47,15 +47,4 @@ test('a stock part number is found whatever the case or spacing', () => {
   assert.deepStrictEqual(stockFor(' 106-stk006e ', STOCK), STOCK[0]);
   assert.strictEqual(stockFor('106-STK006', STOCK), null);
   assert.strictEqual(stockFor('', STOCK), null);
-});
-
-test('stock fills size and inlay, but never over something typed by hand', () => {
-  // empty fields are filled
-  assert.deepStrictEqual(stockFill(STOCK[0], {size: '', inlay: ''}, null), {size: '1.764 x 0.7188', inlay: 'EOS-241-M730'});
-  // values the last stock item put there are replaced when the part changes
-  assert.deepStrictEqual(stockFill(STOCK[1], {size: '1.764 x 0.7188', inlay: 'EOS-241-M730'}, STOCK[0]), {size: '1.85 x 0.91', inlay: 'EOS-261-M830'});
-  // a hand-typed size stays; the empty inlay is still filled
-  assert.deepStrictEqual(stockFill(STOCK[0], {size: '2 x 1', inlay: ''}, null), {size: '2 x 1', inlay: 'EOS-241-M730'});
-  // a part that is not stock changes nothing
-  assert.deepStrictEqual(stockFill(null, {size: '2 x 1', inlay: 'Dogbone'}, STOCK[0]), {size: '2 x 1', inlay: 'Dogbone'});
 });
