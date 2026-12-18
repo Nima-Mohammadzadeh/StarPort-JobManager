@@ -127,6 +127,59 @@ def callout(material, label_size, color=None):
             "material": mat, "text": text, "too_narrow": too_narrow}
 
 
+# ── how much ribbon a job uses ───────────────────────────────────────────────
+# Ribbon runs the length of the label plus the gap to the next one, for every label printed.
+# The standard ribbons' roll length, the gap and a setup/waste allowance are shared settings;
+# a colored ribbon's roll length comes from its name ("...80mmx300m" = 300 m) when it has one.
+DEFAULT_ROLL_M = 450.0
+DEFAULT_GAP_IN = 0.125
+DEFAULT_WASTE_PCT = 2.0
+_ROLL_LEN = re.compile(r"x\s*(\d+(?:\.\d+)?)\s*m\b", re.I)
+
+
+_HANGTAG = re.compile(r"hang[\s_-]*tags?\b", re.I)
+
+
+def is_hangtag(*texts):
+    """Hang tags run butted together with no gap between them (Brett). Found from the item / part text."""
+    return any(_HANGTAG.search(str(t or "")) for t in texts)
+
+
+def label_length(label_size):
+    """Length along the roll in inches: the second number of the label size, or None."""
+    nums = _NUM.findall(str(label_size or ""))
+    if len(nums) < 2:
+        return None
+    v = float(nums[1])
+    return v if v > 0 else None
+
+
+def roll_length_m(ribbon, standard_m=DEFAULT_ROLL_M):
+    """Metres on one roll of this ribbon (a callout dict)."""
+    if ribbon and ribbon.get("colored"):
+        m = _ROLL_LEN.search(ribbon.get("code") or "")
+        if m:
+            return float(m.group(1))
+    return float(standard_m)
+
+
+def estimate(ribbon, label_size, labels, roll_m=DEFAULT_ROLL_M, gap_in=DEFAULT_GAP_IN, waste_pct=DEFAULT_WASTE_PCT):
+    """Ribbon a job will use, or None when there is no ribbon, no label count or no label length.
+    {labels, metres, roll_m, rolls (exact), pull (whole rolls to take from stock), text}"""
+    length = label_length(label_size)
+    labels = int(labels or 0)
+    if not ribbon or not length or labels <= 0:
+        return None
+    per_roll = roll_length_m(ribbon, roll_m)
+    metres = labels * (length + max(0.0, float(gap_in))) * 0.0254 * (1 + max(0.0, float(waste_pct)) / 100)
+    rolls = metres / per_roll if per_roll > 0 else 0
+    pull = max(1, -(-int(round(rolls * 1000)) // 1000))          # ceiling, ignoring float dust
+    return {"labels": labels, "metres": round(metres, 1), "roll_m": per_roll, "rolls": round(rolls, 2), "pull": pull,
+            "gap_in": max(0.0, float(gap_in)),
+            "text": f"{rolls:.2f} rolls ({round(metres):,} m of {per_roll:g} m rolls): pull {pull}"
+                    + (" (hang tags, no gap)" if float(gap_in) == 0 else "")}
+
+
 def with_ribbon(job):
     """The job dict with its ribbon callout added under "ribbon"."""
     if job is not None:

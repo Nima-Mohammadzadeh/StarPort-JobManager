@@ -199,7 +199,7 @@ table.jobs{width:100%;border-collapse:collapse}
 .ribbon-call{font-size:13px;min-height:18px;margin-top:-4px;grid-column:1/-1}
 .ribbon-box{border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;display:flex;flex-direction:column;gap:8px}
 .rb-ok{color:var(--green);font-weight:600} .ribbon-call a{color:var(--accent);cursor:pointer;text-decoration:underline}
-.rb-miss{color:var(--muted)} .rb-warn{color:var(--red);font-weight:600;margin-left:4px}
+.rb-miss{color:var(--muted)} #rb-needs a{color:var(--accent);cursor:pointer;text-decoration:underline} .rb-warn{color:var(--red);font-weight:600;margin-left:4px}
 .rb-color{display:inline-block;padding:1px 8px;border-radius:999px;border:1px solid var(--line-strong);font-size:12px;font-weight:600;margin-left:4px}
 .fieldmsg a{color:var(--accent);cursor:pointer;text-decoration:underline}
 .stockmsg .addstk{display:inline-block;margin-left:6px;padding:1px 10px;border-radius:999px;border:1px solid var(--accent);text-decoration:none;font-weight:600}
@@ -1477,6 +1477,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
       <button data-tool="roll" onclick="setToolsSection('roll')">Print roll sheet</button>
       <button data-tool="db" onclick="setToolsSection('db')">Encoding database</button>
       <button data-tool="serial" onclick="setToolsSection('serial')">Serial numbers</button>
+      <button data-tool="ribbon" onclick="setToolsSection('ribbon')">Ribbon needed</button>
     </nav>
     <div class="tools">
       <div class="panel tool" data-tool="roll">
@@ -1514,6 +1515,11 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
         <div id="db-job" hidden><label class="f">Job<input class="i" id="db-jobq" list="dl-upcjobs" placeholder="Ticket or job number"></label><datalist id="dl-upcjobs"></datalist></div>
         <div class="fieldmsg" id="db-msg"></div>
         <button class="btn primary" onclick="toolDatabase(this)">Download database</button>
+      </div>
+      <div class="panel tool" data-tool="ribbon">
+        <h2>Ribbon needed</h2>
+        <p class="d">Ribbon the open jobs still need, from the labels on rolls not done yet. Use it to check ribbon stock. Roll length, label gap and waste are in Settings.</p>
+        <div id="rb-needs"><button class="btn" onclick="loadRibbonNeeds()">Work it out</button></div>
       </div>
       <div class="panel tool" id="serial-tool" data-tool="serial">
         <h2>Serial numbers</h2>
@@ -1663,6 +1669,9 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
         <label class="f">Master Templates folder<input class="i" id="s-btw" placeholder="Z:\3 Encoding and Printing Files\Master Templates"></label>
         <div class="grid3"><label class="f">Default overage %<input class="i" id="s-ovg" type="number" min="0" max="100" step="0.5"></label>
           <label class="f">Archive completed jobs after (hours)<input class="i" id="s-autoarch" type="number" min="0" max="8760" step="1"><span class="hint">0 turns it off. Jobs marked Complete move to the Archive by themselves.</span></label></div>
+        <div class="grid3"><label class="f">Standard ribbon roll length (m)<input class="i" id="s-rroll" type="number" min="1" step="1"><span class="hint">AWXFH, AXR1, AWR1. Colored ribbons use the length in their name (300 m).</span></label>
+          <label class="f">Gap between labels (in)<input class="i" id="s-rgap" type="number" min="0" step="0.01"><span class="hint">Hang tags (item or part # says hang tag) use no gap.</span></label>
+          <label class="f">Ribbon setup and waste %<input class="i" id="s-rwaste" type="number" min="0" max="100" step="0.5"></label></div>
         <div><button class="btn primary" onclick="saveShared(this)">Save shared settings</button></div>
       </div>
     </div>
@@ -2322,7 +2331,7 @@ function renderDrawer(keepRoll) {
   $('#d-top').innerHTML = `
     <div class="d-title">
       <div class="dt-main"><h2 id="jm-title"><span class="tk data">${esc(j.job_ticket || '—')}</span> ${esc(j.customer)}</h2>
-      <div class="sub">${sub}</div>${j.ribbon ? `<div class="sub">Ribbon: ${ribbonHtml(j.ribbon)}</div>` : ''}</div>
+      <div class="sub">${sub}</div>${j.ribbon ? `<div class="sub">Ribbon: ${ribbonHtml(j.ribbon)}${j.ribbon_use ? ` \u00b7 <b>${j.ribbon_use.rolls}</b> rolls, pull ${j.ribbon_use.pull}` : ''}</div>` : ''}</div>
       <span class="pill ${stc(j.status)}">${esc(j.status)}</span>
       <span class="jp-nav">${(document.querySelector(`#jobs-body tr[data-id="${j.id}"]`) || {}).offsetParent ? `<button class="btn quiet" onclick="stepJob(-1)" title="Previous job (K)" aria-label="Previous job">‹</button><button class="btn quiet" onclick="stepJob(1)" title="Next job (J)" aria-label="Next job">›</button>` : ''}
       <button class="btn quiet x" onclick="closeDrawer()" aria-label="Close job details" title="Close (Esc)">✕</button></span>
@@ -2359,7 +2368,8 @@ function renderDrawer(keepRoll) {
     kv('UPC', esc(j.upc || ''), 'data'), kv('Base quantity', fmt(j.quantity), 'num'), kv('Overage', j.overage_pct ? '+' + j.overage_pct + '%' : 'None'), kv('Labels per roll', fmt(j.lpr), 'num'),
     kv('DB files', baseQty ? dbSplit(baseQty, j.qty_db).map(fmt).join(' + ') + adds.map(a => `; added #${a.seq}: ` + dbSplit(a.quantity, j.qty_db).map(fmt).join(' + ')).join('') : '', 'num wide')
   ];
-  info.push(kv('Material', esc(j.material || '')), kv('Ribbon', ribbonHtml(j.ribbon), 'wide'));
+  info.push(kv('Material', esc(j.material || '')), kv('Ribbon', ribbonHtml(j.ribbon), 'wide'),
+    kv('Ribbon use', j.ribbon_use ? esc(j.ribbon_use.text) : (j.ribbon ? '<span class="rb-miss">Needs a quantity and a label size like 4 x 2</span>' : ''), 'wide'));
   info.push(kv('PO #', esc(j.po_number || '')), kv('Part #', esc(j.part_number || '')),
     kv('Created', esc(j.created_at)), kv('Updated', esc(j.updated_at)), kv('Template', j.template_path ? esc(j.template_path.split(/[\\/]/).pop()) : '', 'wide'));
   const special = j.job_type === 'special' ? `<span class="chip-special">${j.data_sheet ? 'No UPC, ' + esc((sheetDef(j.data_sheet) || {customer: ''}).customer) + ' data sheet' : 'No UPC, no serials'}</span>` : '';
@@ -2699,6 +2709,17 @@ function ribbonFor(material, size, color) {
   const width = lw ? META.ribbon_widths[lw <= META.ribbon_narrow_max ? 0 : 1] : null;
   return {code: m.ribbon, width, color: null, colored: false, material: m.name};
 }
+// Same arithmetic as ribbon.estimate (ribbon.py), for the New Job preview.
+function ribbonUse(r, size, labels, hangtag) {
+  const n = String(size || '').match(/\d+(?:\.\d+)?|\.\d+/g) || [], len = n.length > 1 ? +n[1] : 0;
+  const st = META.settings || {};
+  if (!r || !len || !(labels > 0)) return null;
+  const m = r.colored && /x\s*(\d+(?:\.\d+)?)\s*m\b/i.exec(r.code || '');
+  const rollM = m ? +m[1] : +(st.ribbon_roll_m || 450);
+  const metres = labels * (len + (hangtag ? 0 : (+st.ribbon_gap_in || 0))) * 0.0254 * (1 + (+st.ribbon_waste_pct || 0) / 100);
+  const rolls = metres / rollM;
+  return {hangtag: !!hangtag, rolls: rolls.toFixed(2), pull: Math.max(1, Math.ceil(Math.round(rolls * 1000) / 1000)), metres: Math.round(metres), roll_m: rollM};
+}
 function ribbonHtml(r) {
   if (!r) return '';
   if (r.colored) return `<b class="data">${esc(r.code)}</b> <span class="rb-color">${esc(r.color && r.color !== r.code ? r.color : 'Colored')}</span>`
@@ -2741,7 +2762,9 @@ function ribbonPreview(p) {
   const size = p === 'n' ? N('size').value : $('#e-label_size').value;
   if (p === 'n') proofRibbonCheck();
   const r = ribbonFor($('#' + p + '-material').value, size, $('#' + p + '-colored').checked ? $('#' + p + '-rcolor').value : '');
-  $('#' + p + '-ribbon').innerHTML = r ? 'Ribbon for this job: ' + ribbonHtml(r) : '<span class="rb-miss">Pick the material to see which ribbon this job needs.</span>';
+  const use = p === 'n' && r ? ribbonUse(r, size, prodQty(N('qty').value, N('ov').value), /hang[\s_-]*tags?\b/i.test(N('title').value + ' ' + N('part').value)) : null;
+  $('#' + p + '-ribbon').innerHTML = r ? 'Ribbon for this job: ' + ribbonHtml(r)
+    + (use ? `<br>About <b>${use.rolls}</b> rolls (${fmt(use.metres)} m of ${use.roll_m} m rolls): pull <b>${use.pull}</b>${use.hangtag ? ' (hang tags, no gap)' : ''}` : '') : '<span class="rb-miss">Pick the material to see which ribbon this job needs.</span>';
 }
 function setRibbonFields(p, material, color) {
   $('#' + p + '-material').value = material || ''; $('#' + p + '-colored').checked = !!color;
@@ -2751,7 +2774,7 @@ function setRibbonFields(p, material, color) {
     sel.insertAdjacentHTML('beforeend', `<option data-old value="${esc(color)}">${esc(color)}</option>`);
   sel.value = color || ''; if (p !== 'n') sel.hidden = !color; ribbonPreview(p);
 }
-['n-size', 'n-material', 'n-rcolor'].forEach(id => ['input', 'change'].forEach(ev => $('#' + id).addEventListener(ev, () => ribbonPreview('n'))));
+['n-size', 'n-material', 'n-rcolor', 'n-title', 'n-part'].forEach(id => ['input', 'change'].forEach(ev => $('#' + id).addEventListener(ev, () => ribbonPreview('n'))));
 ['e-label_size', 'e-material', 'e-rcolor'].forEach(id => ['input', 'change'].forEach(ev => $('#' + id).addEventListener(ev, () => ribbonPreview('e'))));
 
 function openNewJob() {
@@ -2773,7 +2796,7 @@ function updateSummary() {   // the only total still shown is the warning about 
   sp.textContent = last && last < per * 0.1 ? `The last DB file only holds ${fmt(last)} rows because overage pushed past ${fmt(per)}. Leave Qty per DB file blank for a single file.` : '';
   sp.hidden = !sp.textContent;
 }
-['qty', 'ov', 'qtydb'].forEach(k => N(k).addEventListener('input', () => { updateSummary(); if (!$('#n-start-row').hidden) { startHint(); checkRange(); } }));
+['qty', 'ov', 'qtydb'].forEach(k => N(k).addEventListener('input', () => { updateSummary(); ribbonPreview('n'); if (!$('#n-start-row').hidden) { startHint(); checkRange(); } }));
 N('upc').addEventListener('input', debounce(checkNewUpc, 250));
 async function checkNewUpc() {
   const u = N('upc').value.trim(), msg = $('#n-upc-msg'); N_UPC_INFO = null; N('upc').classList.remove('bad');
@@ -3235,6 +3258,7 @@ async function syncTemplates(btn) {
 async function loadSettings() {
   await loadMeta(); const s = META.settings;
   $('#s-operator').value = operator(); $('#s-btw').value = s.btw_template_dir; $('#s-ovg').value = s.default_overage_pct; $('#s-autoarch').value = s.auto_archive_hours;
+  $('#s-rroll').value = s.ribbon_roll_m; $('#s-rgap').value = s.ribbon_gap_in; $('#s-rwaste').value = s.ribbon_waste_pct;
   $('#s-bdir').value = s.backup_dir; $('#s-bint').value = s.backup_interval_hours; $('#s-bkeep').value = s.backup_keep; $('#s-bauto').value = s.backup_auto ? '1' : '0';
   $('#s-printers').value = s.printers || ''; $('#s-encoders').value = s.encoders || '';
   loadDataPanel(); loadBackups(); showHelperState(); showPrintState(); loadRewind(); loadFloorLink();
@@ -3249,11 +3273,25 @@ function pickSection(saved, keys, fallback) {
 }
 /* sections-logic:end */
 const navKeys = (sel, attr) => [...document.querySelectorAll(sel + ' button[' + attr + ']')].map(b => b.getAttribute(attr));
+async function loadRibbonNeeds() {
+  const box = $('#rb-needs'); box.innerHTML = '<p class="d">Working it out…</p>';
+  try {
+    const d = await api('/api/ribbon/needs');
+    const rows = d.ribbons.map(g => `<tr><td><b class="data">${esc(g.code)}</b>${g.color ? ` <span class="rb-color">${esc(g.color)}</span>` : ''}</td>
+      <td>${esc(g.width || '')}</td><td class="num">${fmt(Math.round(g.metres))} m</td><td class="num"><b>${g.rolls}</b></td><td class="num"><b>${g.pull}</b></td>
+      <td>${g.jobs.map(x => `<a onclick="openJob(${x.id})">${esc(x.job)}</a> (${x.rolls})`).join(', ')}</td></tr>`).join('');
+    box.innerHTML = (rows ? `<table class="dtab"><thead><tr><th>Ribbon</th><th>Width</th><th class="num">Length</th><th class="num">Rolls</th><th class="num">Pull</th><th>Jobs (rolls each)</th></tr></thead><tbody>${rows}</tbody></table>`
+      : '<p class="d">No open job needs ribbon right now.</p>')
+      + (d.missing.length ? `<p class="d" style="margin-top:10px">${d.missing.length} open job${d.missing.length > 1 ? 's are' : ' is'} not counted: ${d.missing.map(x => `<a onclick="openJob(${x.id})">${esc(x.job)}</a> (${esc(x.why)})`).join(', ')}.</p>` : '')
+      + `<div style="margin-top:10px"><button class="btn sm" onclick="loadRibbonNeeds()">Refresh</button></div>`;
+  } catch (e) { box.innerHTML = `<p class="fieldmsg bad">${esc(e.message)}</p>`; }
+}
 function setToolsSection(k) {
   k = pickSection(k, navKeys('#tool-nav', 'data-tool'), 'roll');
   setPref('toolsec', k);
   document.querySelectorAll('#tool-nav button').forEach(b => { const on = b.dataset.tool === k; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
   document.querySelectorAll('#v-tools .panel[data-tool]').forEach(el => el.classList.toggle('show', el.dataset.tool === k));
+  if (k === 'ribbon' && META) loadRibbonNeeds();
 }
 setToolsSection(pref('toolsec', ''));
 function setSettingsSection(k) {
@@ -3265,7 +3303,8 @@ function setSettingsSection(k) {
 }
 async function saveShared(btn) {
   btn.disabled = true;
-  try { await api('/api/settings', {method: 'POST', body: {btw_template_dir: $('#s-btw').value.trim(), default_overage_pct: $('#s-ovg').value || 0, auto_archive_hours: $('#s-autoarch').value === '' ? 32 : $('#s-autoarch').value}}); await loadMeta(); toast('Shared settings saved'); }
+  try { await api('/api/settings', {method: 'POST', body: {btw_template_dir: $('#s-btw').value.trim(), default_overage_pct: $('#s-ovg').value || 0, auto_archive_hours: $('#s-autoarch').value === '' ? 32 : $('#s-autoarch').value,
+    ribbon_roll_m: $('#s-rroll').value, ribbon_gap_in: $('#s-rgap').value, ribbon_waste_pct: $('#s-rwaste').value}}); await loadMeta(); toast('Shared settings saved'); }
   catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
 }
 async function saveEncoders() {
@@ -3761,7 +3800,7 @@ function renderWork() {
     <div class="w-head">
       <span class="wh-dot ${stc(j.status)}" role="img" aria-label="Job status: ${esc(j.status)}" title="${esc(j.status)}"></span>
       <div class="wh-l1"><h2>${esc(j.customer)}</h2>
-        <span class="wh-tk">ticket <b>${esc(j.job_ticket || '\u2014')}</b> ${j.inlay_type ? ' \u00b7 ' + esc(j.inlay_type) : ''}${j.ribbon ? ' \u00b7 ribbon ' + ribbonHtml(j.ribbon) : ''}</span>
+        <span class="wh-tk">ticket <b>${esc(j.job_ticket || '\u2014')}</b> ${j.inlay_type ? ' \u00b7 ' + esc(j.inlay_type) : ''}${j.ribbon ? ' \u00b7 ribbon ' + ribbonHtml(j.ribbon) : ''}${j.ribbon_use ? ' \u00b7 pull ' + j.ribbon_use.pull + ' roll' + (j.ribbon_use.pull > 1 ? 's' : '') : ''}</span>
         ${qtyTxt}<span class="grow"></span>${statusBtns}
         <button class="btn" onclick="openFolder(${j.id}, ${esc(JSON.stringify(j.folder_path || ''))})" ${j.folder_path ? '' : 'disabled'}>Open folder</button>
         <button class="btn" onclick="window.open('/jobs/${j.id}/roll-sheet?print=1','_blank')" ${rolls.length ? '' : 'disabled'}>Print roll sheet</button>

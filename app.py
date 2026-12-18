@@ -192,7 +192,25 @@ def get_settings() -> dict:
         "printers":              s.get("printers", DEFAULT_PRINTERS),
         "encoders":              s.get("encoders", ""),
         "auto_archive_hours":    max(0, min(8760, int(s.get("auto_archive_hours", "32") or 0))),
+        "ribbon_roll_m":         _num_setting(s.get("ribbon_roll_m"), RIBBON.DEFAULT_ROLL_M, 1, 5000),
+        "ribbon_gap_in":         _num_setting(s.get("ribbon_gap_in"), RIBBON.DEFAULT_GAP_IN, 0, 5),
+        "ribbon_waste_pct":      _num_setting(s.get("ribbon_waste_pct"), RIBBON.DEFAULT_WASTE_PCT, 0, 100),
     }
+
+
+def _num_setting(v, default, lo, hi):
+    try:
+        return max(lo, min(hi, float(v)))
+    except (TypeError, ValueError):
+        return default
+
+
+def ribbon_estimate(job, labels, settings=None):
+    """How much ribbon this job uses (ribbon.estimate with the shared settings)."""
+    st = settings or get_settings()
+    gap = 0 if RIBBON.is_hangtag(job.get("title"), job.get("part_number")) else st["ribbon_gap_in"]
+    return RIBBON.estimate(job.get("ribbon"), job.get("label_size"), labels,
+                           st["ribbon_roll_m"], gap, st["ribbon_waste_pct"])
 
 
 def next_job_number(cur):
@@ -1197,6 +1215,7 @@ def api_job_detail(job_id):
         ranges = job_serial_ranges(conn, job)
         total = job_total_qty(conn, job) if job["quantity"] else None
     RIBBON.with_ribbon(job)
+    job["ribbon_use"] = ribbon_estimate(job, total)
     return jsonify({"job": job, "rolls": rolls, "notes": notes, "files": _list_files(job["folder_path"]),
                     "total_qty": total, "additions": additions, "serial_ranges": ranges,
                     "end_serial": ranges[-1]["end"] if ranges else None,
@@ -1788,6 +1807,7 @@ def api_rewind_job(job_id):
             return err("Job not found", 404)
         job = RIBBON.with_ribbon(dict(row))
         full = _load_job(conn, job_id)
+        job["ribbon_use"] = ribbon_estimate(job, job_total_qty(conn, full) if full and full.get("quantity") else None)
         rolls = ensure_rolls(conn, full)
         notes = _notes(conn, job_id)
     keep = ("roll_number", "quantity", "serial_start", "serial_end", "epc_start", "epc_end", "status",
@@ -3261,12 +3281,51 @@ def api_arcade_add():
     return jsonify({"success": True, "scores": board, "rank": board.index(entry) + 1})
 
 
+@app.route("/api/ribbon/needs")
+def api_ribbon_needs():
+    """Ribbon the open jobs still need, by ribbon, for keeping ribbon stock.
+    Open = not archived and not Complete or Cancelled. A job counts its labels on rolls not yet done."""
+    st = get_settings()
+    out, missing = {}, []
+    with DB.connect() as conn:
+        jobs = [dict(r) for r in conn.execute(
+            "SELECT * FROM jobs WHERE archived_at IS NULL AND status NOT IN ('Complete','Cancelled') ORDER BY id")]
+        for j in jobs:
+            RIBBON.with_ribbon(j)
+            total = job_total_qty(conn, j) if j.get("quantity") else 0
+            done = conn.execute("""SELECT COALESCE(SUM(quantity),0) FROM job_rolls WHERE job_id=?
+                                   AND status IN ('complete','verified')""", (j["id"],)).fetchone()[0]
+            left = max(0, total - int(done or 0))
+            if not left:
+                continue
+            est = ribbon_estimate(j, left, st)
+            label = job_label(j)
+            if not est:
+                missing.append({"id": j["id"], "job": label, "why": "no material set" if not j["ribbon"] else "no label size"})
+                continue
+            r = j["ribbon"]
+            key = (r["code"], r["width"] or "")
+            g = out.setdefault(key, {"code": r["code"], "width": r["width"], "color": r["color"] if r.get("colored") else None,
+                                     "roll_m": est["roll_m"], "metres": 0.0, "jobs": []})
+            g["metres"] += est["metres"]
+            g["jobs"].append({"id": j["id"], "job": label, "labels_left": left, "rolls": est["rolls"]})
+    groups = []
+    for g in out.values():
+        g["rolls"] = round(g["metres"] / g["roll_m"], 2)
+        g["metres"] = round(g["metres"], 1)
+        g["pull"] = -(-int(round(g["rolls"] * 1000)) // 1000)
+        groups.append(g)
+    groups.sort(key=lambda g: (-g["rolls"], g["code"]))
+    return jsonify({"ribbons": groups, "missing": missing,
+                    "settings": {k: st[k] for k in ("ribbon_roll_m", "ribbon_gap_in", "ribbon_waste_pct")}})
+
+
 @app.route("/api/settings", methods=["POST"])
 def api_settings_save():
     data = request.get_json(silent=True) or {}
     allowed = {"btw_template_dir", "default_overage_pct", "backup_dir",
                "backup_interval_hours", "backup_auto", "backup_keep", "rewind_base_url", "printers",
-               "encoders", "auto_archive_hours"}
+               "encoders", "auto_archive_hours", "ribbon_roll_m", "ribbon_gap_in", "ribbon_waste_pct"}
     with DB.connect() as conn:
         for k, v in data.items():
             if k in allowed:
@@ -3276,6 +3335,13 @@ def api_settings_save():
                     v = clean_printers(v)
                 if k == "encoders":
                     v = clean_encoders(v)
+                if k in ("ribbon_roll_m", "ribbon_gap_in", "ribbon_waste_pct"):
+                    try:
+                        v = float(v)
+                    except (TypeError, ValueError):
+                        continue
+                    if not (0 <= v <= 5000) or (k == "ribbon_roll_m" and v <= 0):
+                        continue
                 if k == "auto_archive_hours":
                     try:
                         v = max(0, min(8760, int(float(v))))
