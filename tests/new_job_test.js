@@ -7,7 +7,7 @@ const path = require('node:path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'templates', 'index.html'), 'utf8');
 const m = html.match(/\/\* new-job-logic:start \*\/([\s\S]*?)\/\* new-job-logic:end \*\//);
 assert.ok(m, 'new-job-logic markers not found in templates/index.html');
-const {njProblems, njAttention, tplWhere, njNames, stockFor} = new Function(m[1] + '; return {njProblems, njAttention, tplWhere, njNames, stockFor};')();
+const {njProblems, njAttention, tplWhere, njNames, stockFor, comboMatches} = new Function(m[1] + '; return {njProblems, njAttention, tplWhere, njNames, stockFor, comboMatches};')();
 
 test('required fields in screen order', () => {
   const p = njProblems({type: 'standard', customer: '', title: ' ', by: '', upc: '', qty: '', sheet: ''});
@@ -47,4 +47,14 @@ test('a stock part number is found whatever the case or spacing', () => {
   assert.deepStrictEqual(stockFor(' 106-stk006e ', STOCK), STOCK[0]);
   assert.strictEqual(stockFor('106-STK006', STOCK), null);
   assert.strictEqual(stockFor('', STOCK), null);
+});
+
+test('in-app dropdown: starts-with first, then contains, then the hint text; blank shows all', () => {
+  const o = ['Acme Apparel', 'Tops Products', 'Macme', 'Contoso'].map(value => ({value, label: ''}));
+  assert.deepStrictEqual(comboMatches(o, 'acme').map(x => x.value), ['Acme Apparel', 'Macme']);
+  assert.deepStrictEqual(comboMatches(o, '  ').length, 4);
+  assert.deepStrictEqual(comboMatches(o, 'zzz'), []);
+  const parts = [{value: '106-STK006E', label: '2 x 1 · EOS-300-M730'}, {value: '106-STK007E', label: ''}];
+  assert.deepStrictEqual(comboMatches(parts, 'm730').map(x => x.value), ['106-STK006E']);
+  assert.strictEqual(comboMatches(o, '', 2).length, 2);
 });
