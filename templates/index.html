@@ -2514,6 +2514,37 @@ N('sheet').addEventListener('change', sheetChanged);
 N('customer').addEventListener('input', syncSheet);
 N('customer').addEventListener('change', syncSheet);
 document.querySelectorAll('#n-type button').forEach(b => b.onclick = () => { N_AUTO_SPECIAL = false; setJobType(b.dataset.t); });
+/* new-job-logic:start */
+/* New job window: the totals strip, the required fields and the template folder (tests/new_job_test.js). */
+function njSummary(s) {
+  const n = v => Number(v).toLocaleString('en-US'), dash = {main: '—', sub: ''};
+  const total = s.qty ? {main: n(s.total), sub: s.ov ? `${n(s.qty)} + ${s.ov}%` : ''} : dash;
+  let serials = dash;
+  if (s.serials) serials = {main: `${n(s.serials.from)} – ${n(s.serials.to)}`, sub: s.serials.note || ''};
+  else if (s.sheetRandom && s.qty) serials = {main: `${n(s.total)} random EPCs`, sub: ''};
+  else if (s.type === 'special' && s.qty) serials = {main: 'None', sub: 'special job'};
+  const subs = [];
+  let main = '—';
+  if (s.qty && s.lpr) { const rest = s.total % s.lpr; main = String(Math.ceil(s.total / s.lpr)); if (rest) subs.push(`last ${n(rest)}`); }
+  if (s.files && s.files.length) subs.push(`${s.files.length} file${s.files.length > 1 ? 's' : ''}`);
+  return {total, serials, rolls: {main, sub: subs.join(' · ')}, folder: s.folder || '—'};
+}
+const NJ_LABELS = {customer: 'Customer', title: 'Item / description', upc: 'UPC', qty: 'Quantity', by: 'Your name'};
+function njProblems(v) {
+  const p = [], add = (field, msg) => p.push({field, label: NJ_LABELS[field], msg}), has = x => !!String(x || '').trim();
+  if (!has(v.customer)) add('customer', 'Customer is required');
+  if (!has(v.title)) add('title', 'Item / description is required');
+  if (v.type === 'standard' && !has(v.upc)) add('upc', 'A standard job needs a UPC. Choose Special for jobs without one.');
+  if (has(v.upc) && !has(v.qty)) add('qty', 'Quantity is required when there is a UPC');
+  else if (has(v.sheet) && !has(v.qty)) add('qty', 'Quantity is required for a data sheet');
+  if (!has(v.by)) add('by', 'Enter your name');
+  return p;
+}
+function njAttention(p) {
+  return p.length ? `${p.length} field${p.length > 1 ? 's need' : ' needs'} attention: ${p.map(x => x.label).join(', ')}` : '';
+}
+function tplFolder(path) { const i = Math.max(path.lastIndexOf('\\'), path.lastIndexOf('/')); return i < 0 ? '' : path.slice(0, i + 1); }
+/* new-job-logic:end */
 function openNewJob() {
   ['ticket', 'due', 'customer', 'title', 'size', 'inlay', 'part', 'po', 'notes', 'upc', 'qty', 'lpr', 'qtydb', 'tq', 'start'].forEach(k => N(k).value = '');
   fillSheetOptions(); N('sheet').value = ''; N_SHEET_AUTO = ''; N_AUTO_SPECIAL = false;
