@@ -13,6 +13,7 @@ async function page(b, {width = 1920, height = 1080, theme = 'light', route} = {
   const p = await ctx.newPage();
   p.on('pageerror', e => errs.push('pageerror: ' + e.message));
   p.on('console', m => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
+  p.on('response', r => { if (r.status() >= 400) errs.push('http ' + r.status() + ' ' + r.request().method() + ' ' + r.url()); });
   if (route) await route(p);
   await p.addInitScript(t => { localStorage.setItem('jm_operator', 'Sam'); localStorage.setItem('jm-theme', t); localStorage.setItem('jm_setsec', 'data'); }, theme);
   await p.goto(BASE);
@@ -26,7 +27,7 @@ const shot = (p, name, full = false) => p.screenshot({path: path.join(OUT, `${PR
 const vis = (p, sel) => p.evaluate(s => { const e = document.querySelector(s); return !!(e && e.checkVisibility({visibilityProperty: true})); }, sel);
 // Fake responses so empty and many-backups states are the same on every run.
 const fakeList = n => ({reachable: true, dir: '/sandbox/backups', backups: Array.from({length: n}, (_, i) =>
-  ({file: `backup_2026-12-${String(10 + i).padStart(2, '0')}_0400.zip`, modified: `2026-12-${String(10 + i).padStart(2, '0')} 04:00`, size_kb: 1200 + i}))});
+  ({file: `backup_2026-12-${String(17 - i).padStart(2, '0')}_0400.zip`, modified: `2026-12-${String(17 - i).padStart(2, '0')} 04:00`, size_kb: 1200 + i}))});  // newest first, like the API
 const routeEmpty = async p => {
   await p.route('**/api/backups', r => r.request().method() === 'GET' ? r.fulfill({json: fakeList(0)}) : r.continue());
   await p.route('**/api/data/status', async r => { const res = await r.fetch(); const j = await res.json(); j.backups.newest = null; j.backups.count = 0; j.backups.verify = null; r.fulfill({json: j}); });
@@ -60,9 +61,12 @@ const routeMany = async p => {
 
   if (check) {
     p = await page(b);
+    await p.click('#bk-card button:has-text("Back up now")');
+    await p.waitForFunction(() => /Last backup/.test(document.querySelector('#dp-bk').textContent), null, {timeout: 30000});
+    ok('back up now updates the card', /Last backup/.test(await p.textContent('#dp-bk')) && (await p.$$eval('#blist .bk-row', r => r.length)) >= 1);
     await p.click('#bk-card button:has-text("Check the latest backup")');
     await p.waitForFunction(() => (document.querySelector('#dp-verify').textContent || '').length > 0, null, {timeout: 20000}).catch(() => {});
-    ok('check result', await p.evaluate(() => { const m = document.querySelector('#dp-verify'); return !!m.textContent && document.querySelector('#bk-card').contains(m); }));
+    ok('check result', await p.evaluate(() => { const m = document.querySelector('#dp-verify'); return /^✓/.test(m.textContent) && document.querySelector('#bk-card').contains(m) && /Last check passed/.test(document.querySelector('#dp-bk').textContent); }));
     await p.context().close();
 
     p = await page(b, {route: routeMany});

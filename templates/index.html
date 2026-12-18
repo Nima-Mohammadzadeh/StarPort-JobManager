@@ -318,6 +318,24 @@ details.more p.d{margin:6px 0 0}
 .panel h2{font-size:16px;margin:0 0 4px;font-weight:650}
 .panel p.d{margin:0 0 14px;color:var(--muted);font-size:13px}
 .blist{font-size:13px;margin-top:12px;max-height:200px;overflow:auto}
+.bk-card{border:1px solid var(--line);border-left:5px solid var(--amber);border-radius:10px;background:var(--field,var(--surface));padding:14px 16px;margin:10px 0 14px}
+.bk-card[data-level=ok]{border-left-color:var(--green)}.bk-card[data-level=bad]{border-left-color:var(--red)}
+.bk-title{font-size:17px;margin:0 0 6px}
+.bk-card[data-level=ok] .bk-title{color:var(--green-ink,var(--green))}.bk-card[data-level=warn] .bk-title{color:var(--amber-ink,var(--amber))}.bk-card[data-level=bad] .bk-title{color:var(--red-ink,var(--red))}
+.bk-lines{margin:0 0 8px;padding:0;list-style:none;font-size:13.5px;line-height:1.7}
+.bk-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+#dp-verify{margin-top:8px}#dp-verify:empty{display:none}
+.bk-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-bottom:14px}
+.bk-col{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--field,var(--surface))}
+.bk-col h3{font-size:14px;margin:0 0 10px}
+.bk-col .blist{margin-top:0;max-height:none}
+.bk-more{margin-top:6px}
+.bk-bad{color:var(--red)}
+.dp-where{border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:var(--field,var(--surface))}
+.dp-where>summary{cursor:pointer;font-weight:650;font-size:14px}
+.dp-where[open]>summary{margin-bottom:8px}
+@container app (max-width:900px){.bk-cols{grid-template-columns:minmax(0,1fr)}}
+html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dark] .dp-where{background:var(--surface)}
 .blist div{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #EEF1F1}
 
 /* Toast */
@@ -1265,7 +1283,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
   <div class="hdr-right">
     <span class="conn" id="conn">Connecting…</span>
     <span class="conn" id="serial-status" role="button" tabindex="0" title="Serial records" onclick="openSerialTool()"></span>
-    <span class="conn" id="backup-status" role="button" tabindex="0" title="Backups: open Settings" onclick="showView('settings')" hidden></span>
+    <span class="conn" id="backup-status" role="button" tabindex="0" title="Backups: open Settings" onclick="showView('settings'); setSettingsSection('data')" hidden></span>
     {% include '_theme_picker.html' %}
     <button class="btn hide-sm" onclick="openBatch()">Batch add</button>
     <button class="btn primary" onclick="openNewJob()">New job</button>
@@ -1477,26 +1495,36 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
     <div class="set-body">
     <div class="panel show" data-sec="data" id="data-panel">
       <h2>Backups</h2>
-      <details class="more"><summary>About this</summary><p class="d">There is no single database. Each kind of data has one place that is its source of truth, listed below with whether it can be reached and whether the backups cover it. The app database, serial registry, template previews and config.ini are backed up together; files on the share are not, so the share needs its own backup.</p></details>
-      <div id="dp-warn"></div>
-      <div style="overflow:auto"><table class="dtab"><thead><tr><th>Data</th><th>Source of truth for</th><th>Location</th><th>Status</th><th>In backups?</th></tr></thead><tbody id="dp-rows"></tbody></table></div>
-      <div id="dp-bk" class="dp-bk"></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn primary" onclick="backupNow(this)">Back up now</button><button class="btn" onclick="verifyBackup(this)">Check the latest backup</button></div>
-      <div class="fieldmsg" id="dp-verify" style="margin-top:8px"></div>
-    </div>
-    <div class="panel" data-sec="data" id="backup-schedule-panel">
-      <h2>Backup schedule</h2>
       <details class="more"><summary>About this</summary><p class="d">Each backup zips the database, serial registry, serial journal, template previews and config.ini, then checks that the serial history in the zip is complete. With no folder set, backups go to a <b>backups</b> folder next to the app: that is this PC only, so set a folder on the share. A folder here also switches on the serial journal. To restore in an emergency, close the app and drag a backup zip onto <b>restore_backup.bat</b> (see RESTORE.md). A restore never moves serial numbers backwards.</p></details>
-      <div class="stack">
-        <label class="f">Backup folder<input class="i" id="s-bdir" placeholder="Z:\3 Encoding and Printing Files\Operations\Backups"></label>
-        <div class="grid3">
-          <label class="f">Every (hours)<input class="i" id="s-bint" type="number" min="1"></label>
-          <label class="f">Keep newest<input class="i" id="s-bkeep" type="number" min="5"></label>
-          <label class="f">Automatic<select class="i" id="s-bauto"><option value="1">On</option><option value="0">Off</option></select></label>
-        </div>
-        <div style="display:flex;gap:8px"><button class="btn primary" onclick="saveBackup(this)">Save backup settings</button></div>
+      <section class="bk-card" id="bk-card" data-level="" aria-labelledby="bk-title">
+        <h3 class="bk-title" id="bk-title">Checking backups…</h3>
+        <ul class="bk-lines" id="dp-bk"></ul>
+        <div id="dp-warn"></div>
+        <div class="bk-actions"><button class="btn primary" onclick="backupNow(this)">Back up now</button><button class="btn" onclick="verifyBackup(this)">Check the latest backup</button></div>
+        <div class="fieldmsg" id="dp-verify" aria-live="polite"></div>
+      </section>
+      <div class="bk-cols">
+        <section class="bk-col" aria-labelledby="bk-sched-h">
+          <h3 id="bk-sched-h">Schedule</h3>
+          <div class="stack">
+            <label class="f">Backup folder<input class="i" id="s-bdir" placeholder="Z:\3 Encoding and Printing Files\Operations\Backups"></label>
+            <div class="grid3">
+              <label class="f">Every (hours)<input class="i" id="s-bint" type="number" min="1"></label>
+              <label class="f">Keep newest<input class="i" id="s-bkeep" type="number" min="5"></label>
+              <label class="f">Automatic<select class="i" id="s-bauto"><option value="1">On</option><option value="0">Off</option></select></label>
+            </div>
+            <div><button class="btn primary" onclick="saveBackup(this)">Save backup settings</button></div>
+          </div>
+        </section>
+        <section class="bk-col" aria-labelledby="bk-list-h">
+          <h3 id="bk-list-h">Recent backups</h3>
+          <div class="blist" id="blist"></div>
+        </section>
       </div>
-      <div class="blist" id="blist"></div>
+      <details class="dp-where" id="dp-where"><summary>Where your data lives (<span id="dp-count">7</span> places)</summary>
+        <p class="d">There is no single database. Each kind of data has one place that is its source of truth, listed below with whether it can be reached and whether the backups cover it. The app database, serial registry, template previews and config.ini are backed up together; files on the share are not, so the share needs its own backup.</p>
+        <div style="overflow:auto"><table class="dtab"><thead><tr><th>Data</th><th>Source of truth for</th><th>Location</th><th>Status</th><th>In backups?</th></tr></thead><tbody id="dp-rows"></tbody></table></div>
+      </details>
     </div>
     <div class="panel" data-sec="pc">
       <h2>This computer</h2>
@@ -3029,20 +3057,32 @@ async function savePrinters() {
   catch (e) { toast(e.message, true); }
 }
 function copyPlain(btn) { copyText(btn.dataset.path); toast('Path copied'); }
+/* backups-logic:start */
+/* The Backups health card: level, title and plain lines from /api/data/status (tests/backups_test.js). */
+const BK_TITLES = {ok: '✓ Backups are healthy', warn: '⚠ Backups need attention', bad: '✗ Backups are not safe'};
+function bkSummary(b, health, warnings) {
+  const level = (health && BK_TITLES[health.level]) ? health.level : 'warn';
+  const v = b.verify, lines = [];
+  lines.push(b.newest ? `Last backup ${b.age_text}: ${b.newest.file} (${b.newest.size})` : 'No backups yet');
+  if (v) lines.push(v.ok ? `Last check passed: ${v.file}` : `Last check failed: ${v.error || v.integrity || 'the zip is damaged'}`);
+  lines.push(`Going to ${b.dir}, ${b.explicit ? 'on the share' : 'on this PC only'}`);
+  lines.push(b.auto ? `Automatic every ${b.interval_hours} h, keeping the newest ${b.keep}` : 'Automatic backups are off');
+  return {level, title: BK_TITLES[level], lines, warnings: (warnings || []).map(w => w.text)};
+}
+/* backups-logic:end */
 async function loadDataPanel() {
   let d;
   try { d = await api('/api/data/status'); } catch (e) { $('#dp-warn').innerHTML = `<div class="dwarn bad">${esc(e.message)}</div>`; return; }
-  $('#dp-warn').innerHTML = d.warnings.length ? d.warnings.map(w => `<div class="dwarn ${w.level}">${esc(w.text)}</div>`).join('')
-    : `<div class="dwarn ok">No problems found. ${esc(d.health.text)}.</div>`;
+  const sum = bkSummary(d.backups, d.health, d.warnings);
+  $('#bk-card').dataset.level = sum.level;
+  $('#bk-title').textContent = sum.title;
+  $('#dp-bk').innerHTML = sum.lines.map(l => `<li>${esc(l)}</li>`).join('');
+  $('#dp-warn').innerHTML = d.warnings.map(w => `<div class="dwarn ${w.level}">${esc(w.text)}</div>`).join('');
+  $('#dp-count').textContent = d.stores.length;
   $('#dp-rows').innerHTML = d.stores.map(x => `<tr><td><b>${esc(x.name)}</b></td>
     <td>${esc(x.holds)}${x.detail ? `<div class="sub2">${esc(x.detail)}</div>` : ''}</td>
     <td><div class="pth">${esc(x.path)}</div>${x.path.includes(':') || x.path.includes('/') || x.path.includes('\\') ? `<button class="btn sm quiet" data-path="${esc(x.path)}" onclick="copyPlain(this)">Copy path</button>` : ''}</td>
     <td><span class="st ${x.level}">${esc(x.status)}</span></td><td>${esc(x.backup)}</td></tr>`).join('');
-  const b = d.backups, v = b.verify;
-  $('#dp-bk').innerHTML = `<div><b>Backups</b> go to <span class="data">${esc(b.dir)}</span> ${b.explicit ? '(set in Settings)' : '<span style="color:var(--amber);font-weight:600">(on this PC only)</span>'}.
-    Automatic: ${b.auto ? `every ${b.interval_hours} h, keeping the newest ${b.keep}` : '<b style="color:var(--amber)">off</b>'}. ${b.count} on hand${b.newest ? `, newest ${esc(b.newest.file)}, made ${esc(b.age_text)} (${esc(b.newest.size)})` : ''}.</div>
-    <div>${v ? (v.ok ? `<span style="color:var(--green);font-weight:650">✓ Last check passed</span>: ${esc(v.file)}, serial history complete for ${fmt(v.upcs_checked)} UPCs; ${fmt(v.jobs)} jobs, ${fmt(v.serial_ranges)} serial ranges, ${fmt(v.registry_files)} registry files${v.has_journal ? ', journal' : ''}${v.has_config ? ', config.ini' : ''}.`
-        : `<span style="color:var(--red);font-weight:650">✗ Last check failed</span>: ${esc(v.error || v.integrity || 'the zip is damaged')}.`) : 'Not checked since the app started. Every backup is checked as it is made; use the button below to check the newest one again.'}</div>`;
 }
 async function verifyBackup(btn) {
   const m = $('#dp-verify'); m.className = 'fieldmsg'; m.textContent = ''; btn.disabled = true;
@@ -3070,9 +3110,11 @@ async function backupNow(btn) {
   catch (e) { toast(e.message, true); } finally { btn.disabled = false; btn.textContent = 'Back up now'; }
 }
 async function loadBackups() {
-  const d = await api('/api/backups');
-  $('#blist').innerHTML = !d.reachable ? `<div style="color:var(--red)">Backup folder not reachable: ${esc(d.dir)}</div>`
-    : d.backups.length ? d.backups.map(b => `<div><span class="data">${esc(b.file)}</span><span>${esc(b.modified || '')} · ${fmt(b.size_kb)} KB</span></div>`).join('') : '<div>No backups yet.</div>';
+  const d = await api('/api/backups'), BK_SHOW = 5;
+  $('#blist').innerHTML = !d.reachable ? `<div class="bk-bad">Backup folder not reachable: ${esc(d.dir)}</div>`
+    : d.backups.length ? d.backups.map((b, i) => `<div class="bk-row"${i >= BK_SHOW ? ' hidden' : ''}><span class="data">${esc(b.file)}</span><span>${esc(b.modified || '')} · ${fmt(b.size_kb)} KB</span></div>`).join('')
+      + (d.backups.length > BK_SHOW ? `<button class="btn sm quiet bk-more" onclick="this.parentNode.querySelectorAll('.bk-row[hidden]').forEach(r => r.hidden = false); this.remove()">Show all (${d.backups.length})</button>` : '')
+    : '<div class="bk-empty">No backups yet.</div>';
 }
 
 /* ───────────────────────── notes (shared by drawer + roll tracking) ───────────────────────── */
