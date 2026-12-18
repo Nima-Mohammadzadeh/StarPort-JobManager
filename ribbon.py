@@ -127,6 +127,18 @@ def callout(material, label_size, color=None):
             "material": mat, "text": text, "too_narrow": too_narrow}
 
 
+def catalog():
+    """Every ribbon the shop stocks, in the order the inventory lists them: each standard ribbon in both
+    widths, then the colored ribbons at their own width. [{code, width, color}]"""
+    out, seen = [], set()
+    for code in RIBBONS.values():
+        if code not in seen:
+            seen.add(code)
+            out += [{"code": code, "width": w, "color": None} for w in (NARROW, WIDE)]
+    out += [{"code": c["name"], "width": c["width"], "color": c["color"]} for c in COLORED]
+    return out
+
+
 # ── how much ribbon a job uses ───────────────────────────────────────────────
 # Ribbon runs the length of the label plus the gap to the next one, for every label printed.
 # The standard ribbons' roll length, the gap and a setup/waste allowance are shared settings;

@@ -3283,6 +3283,10 @@ def api_arcade_add():
 
 @app.route("/api/ribbon/needs")
 def api_ribbon_needs():
+    return jsonify(ribbon_needs())
+
+
+def ribbon_needs():
     """Ribbon the open jobs still need, by ribbon, for keeping ribbon stock.
     Open = not archived and not Complete or Cancelled. A job counts its labels on rolls not yet done."""
     st = get_settings()
@@ -3316,8 +3320,86 @@ def api_ribbon_needs():
         g["pull"] = -(-int(round(g["rolls"] * 1000)) // 1000)
         groups.append(g)
     groups.sort(key=lambda g: (-g["rolls"], g["code"]))
-    return jsonify({"ribbons": groups, "missing": missing,
-                    "settings": {k: st[k] for k in ("ribbon_roll_m", "ribbon_gap_in", "ribbon_waste_pct")}})
+    return {"ribbons": groups, "missing": missing,
+            "settings": {k: st[k] for k in ("ribbon_roll_m", "ribbon_gap_in", "ribbon_waste_pct")}}
+
+
+@app.route("/api/ribbon/inventory")
+def api_ribbon_inventory():
+    """Rolls on hand for every stocked ribbon, what open jobs still need, and what is left after them."""
+    needs = ribbon_needs()
+    need = {(g["code"], g["width"] or ""): g for g in needs["ribbons"]}
+    with DB.connect() as conn:
+        stock = {(r["code"], r["width"]): dict(r) for r in conn.execute("SELECT * FROM ribbon_stock")}
+        log = [dict(r) for r in conn.execute("SELECT * FROM ribbon_stock_log ORDER BY id DESC LIMIT 30")]
+    rows = []
+    keys = [(c["code"], c["width"]) for c in RIBBON.catalog()]
+    colors = {c["code"]: c["color"] for c in RIBBON.catalog()}
+    keys += [k for k in list(stock) + list(need) if k not in keys]       # anything else on hand or needed
+    for k in keys:
+        s, n = stock.get(k, {}), need.get(k)
+        on_hand = s.get("on_hand") or 0
+        needed = n["rolls"] if n else 0
+        after = round(on_hand - needed, 2)
+        reorder = s.get("reorder_at")
+        rows.append({"code": k[0], "width": k[1], "color": colors.get(k[0]) or (n or {}).get("color"),
+                     "on_hand": on_hand, "reorder_at": reorder, "needed": needed, "jobs": n["jobs"] if n else [],
+                     "after": after, "updated_at": s.get("updated_at"), "updated_by": s.get("updated_by"),
+                     "state": "short" if after < 0 else "low" if reorder is not None and after <= reorder else "ok"})
+    return jsonify({"ribbons": rows, "missing": needs["missing"], "log": log, "settings": needs["settings"]})
+
+
+@app.route("/api/ribbon/inventory", methods=["POST"])
+def api_ribbon_inventory_save():
+    """Set the rolls on hand (a count) or add to it (received: +n, used: -n), and/or the reorder point.
+    Every change to on hand is logged with who and why."""
+    d = request.get_json(silent=True) or {}
+    code = str(d.get("code") or "").strip()[:80]
+    width = str(d.get("width") or "").strip()[:12]
+    if not code:
+        return err("Which ribbon?")
+    who = (str(d.get("operator") or "").strip()[:40]) or actor()
+    note = str(d.get("note") or "").strip()[:200] or None
+
+    def num(k):
+        v = d.get(k)
+        if v in (None, ""):
+            return None
+        try:
+            f = float(v)
+        except (TypeError, ValueError):
+            raise ValueError(k)
+        if not (-100000 <= f <= 100000):
+            raise ValueError(k)
+        return round(f, 2)
+    try:
+        set_to, add, reorder = num("on_hand"), num("add"), num("reorder_at")
+    except ValueError as e:
+        return err(f"{str(e).replace('_', ' ').capitalize()} must be a number of rolls")
+    if set_to is not None and set_to < 0 or reorder is not None and reorder < 0:
+        return err("Rolls can't be below 0")
+    if set_to is None and add is None and "reorder_at" not in d:
+        return err("Nothing to change")
+    ts = now_str()
+    with DB.connect() as conn:
+        row = conn.execute("SELECT * FROM ribbon_stock WHERE code=? AND width=?", (code, width)).fetchone()
+        before = row["on_hand"] if row else 0
+        after = set_to if set_to is not None else before
+        if add is not None:
+            after = round(after + add, 2)
+        if after < 0:
+            return err(f"That would leave {after:g} rolls. On hand is {before:g}.")
+        new_reorder = reorder if "reorder_at" in d else (row["reorder_at"] if row else None)
+        conn.execute("""INSERT INTO ribbon_stock (code, width, on_hand, reorder_at, updated_at, updated_by) VALUES (?,?,?,?,?,?)
+            ON CONFLICT(code, width) DO UPDATE SET on_hand=excluded.on_hand, reorder_at=excluded.reorder_at,
+            updated_at=excluded.updated_at, updated_by=excluded.updated_by""", (code, width, after, new_reorder, ts, who))
+        if after != before:
+            why = note or ("count" if set_to is not None and add is None else "received" if (add or 0) > 0 else "used")
+            conn.execute("INSERT INTO ribbon_stock_log (ts, code, width, change, on_hand, who, note) VALUES (?,?,?,?,?,?,?)",
+                         (ts, code, width, round(after - before, 2), after, who, why))
+            log_activity(conn, "ribbon", None, f"Ribbon {code} {width}: {before:g} -> {after:g} rolls ({why})", who)
+        conn.commit()
+    return jsonify({"success": True, "on_hand": after, "reorder_at": new_reorder})
 
 
 @app.route("/api/settings", methods=["POST"])

@@ -208,3 +208,28 @@ def test_hang_tags_have_no_gap(jm):
     e = jm.app.ribbon_estimate(job, 1000, st)
     assert e["gap_in"] == 0 and e["metres"] == round(1000 * 3 * 0.0254, 1) and "no gap" in e["text"]
     assert jm.app.ribbon_estimate({**job, "title": "Care label"}, 1000, st)["gap_in"] == 0.125
+
+
+def test_catalog_lists_standard_ribbons_in_both_widths_then_colored():
+    cat = [(c["code"], c["width"]) for c in R.catalog()]
+    assert cat[:6] == [("AWXFH", '2.56"'), ("AWXFH", '4.33"'), ("AXR1", '2.56"'), ("AXR1", '4.33"'), ("AWR1", '2.56"'), ("AWR1", '4.33"')]
+    assert len(cat) == 11
+
+
+def test_ribbon_inventory_counts_receives_uses_and_flags_short_and_reorder(jm):
+    cl = jm.app.app.test_client()
+    cl.post("/api/settings", json={"ribbon_roll_m": 450, "ribbon_gap_in": 0.125, "ribbon_waste_pct": 0})
+    jm.app.create_job({**STD, "upc": jm.upc(9), "material": "Paper", "label_size": "4 x 2", "quantity": 20000, "lpr": 5000})
+    post = lambda **b: cl.post("/api/ribbon/inventory", json={"code": "AWXFH", "width": '4.33"', "operator": "Dana", **b})
+    row = lambda: next(r for r in cl.get("/api/ribbon/inventory").get_json()["ribbons"] if r["code"] == "AWXFH" and r["width"] == '4.33"')
+    assert row()["on_hand"] == 0 and row()["needed"] == 2.4 and row()["state"] == "short"
+    assert post(on_hand=2).status_code == 200
+    assert post(add=3).get_json()["on_hand"] == 5
+    assert post(add=-1).get_json()["on_hand"] == 4
+    assert post(add=-10).status_code == 400                                 # can't go below 0
+    assert post(reorder_at=2).status_code == 200
+    r = row()
+    assert r["on_hand"] == 4 and r["after"] == 1.6 and r["state"] == "low" and r["reorder_at"] == 2
+    log = cl.get("/api/ribbon/inventory").get_json()["log"]
+    assert [l["change"] for l in log] == [-1, 3, 2] and log[0]["who"] == "Dana"
+    assert post(on_hand="lots").status_code == 400

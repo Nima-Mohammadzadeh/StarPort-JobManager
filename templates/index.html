@@ -199,6 +199,9 @@ table.jobs{width:100%;border-collapse:collapse}
 .ribbon-call{font-size:13px;min-height:18px;margin-top:-4px;grid-column:1/-1}
 .ribbon-box{border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;display:flex;flex-direction:column;gap:8px}
 .rb-ok{color:var(--green);font-weight:600} .ribbon-call a{color:var(--accent);cursor:pointer;text-decoration:underline}
+.rb-inv .rb-num{width:84px;padding:4px 6px} .rb-inv td{vertical-align:middle} .rb-acts{display:flex;gap:4px;white-space:nowrap}
+.rb-inv tr.rbrow-short td{background:#fdecec} .rb-inv tr.rbrow-low td{background:#fff8e6}
+.rb-st{font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px} .rb-st.ok{color:var(--green)} .rb-st.warn{color:#9a6700;background:#fff4d6} .rb-st.bad{color:#fff;background:var(--red)}
 .rb-miss{color:var(--muted)} #rb-needs a{color:var(--accent);cursor:pointer;text-decoration:underline} .rb-warn{color:var(--red);font-weight:600;margin-left:4px}
 .rb-color{display:inline-block;padding:1px 8px;border-radius:999px;border:1px solid var(--line-strong);font-size:12px;font-weight:600;margin-left:4px}
 .fieldmsg a{color:var(--accent);cursor:pointer;text-decoration:underline}
@@ -1477,7 +1480,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
       <button data-tool="roll" onclick="setToolsSection('roll')">Print roll sheet</button>
       <button data-tool="db" onclick="setToolsSection('db')">Encoding database</button>
       <button data-tool="serial" onclick="setToolsSection('serial')">Serial numbers</button>
-      <button data-tool="ribbon" onclick="setToolsSection('ribbon')">Ribbon needed</button>
+      <button data-tool="ribbon" onclick="setToolsSection('ribbon')">Ribbon inventory</button>
     </nav>
     <div class="tools">
       <div class="panel tool" data-tool="roll">
@@ -1517,9 +1520,10 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
         <button class="btn primary" onclick="toolDatabase(this)">Download database</button>
       </div>
       <div class="panel tool" data-tool="ribbon">
-        <h2>Ribbon needed</h2>
-        <p class="d">Ribbon the open jobs still need, from the labels on rolls not done yet. Use it to check ribbon stock. Roll length, label gap and waste are in Settings.</p>
-        <div id="rb-needs"><button class="btn" onclick="loadRibbonNeeds()">Work it out</button></div>
+        <h2>Ribbon inventory</h2>
+        <p class="d">Rolls on hand for each ribbon, what the open jobs still need (labels on rolls not done yet) and what is left after them.
+          Type a count in On hand, or use Received / Used. Roll length, label gap and waste for the estimate are in Settings.</p>
+        <div id="rb-needs"><p class="d">Loading…</p></div>
       </div>
       <div class="panel tool" id="serial-tool" data-tool="serial">
         <h2>Serial numbers</h2>
@@ -3273,18 +3277,45 @@ function pickSection(saved, keys, fallback) {
 }
 /* sections-logic:end */
 const navKeys = (sel, attr) => [...document.querySelectorAll(sel + ' button[' + attr + ']')].map(b => b.getAttribute(attr));
+let RB_INV = null;
 async function loadRibbonNeeds() {
-  const box = $('#rb-needs'); box.innerHTML = '<p class="d">Working it out…</p>';
-  try {
-    const d = await api('/api/ribbon/needs');
-    const rows = d.ribbons.map(g => `<tr><td><b class="data">${esc(g.code)}</b>${g.color ? ` <span class="rb-color">${esc(g.color)}</span>` : ''}</td>
-      <td>${esc(g.width || '')}</td><td class="num">${fmt(Math.round(g.metres))} m</td><td class="num"><b>${g.rolls}</b></td><td class="num"><b>${g.pull}</b></td>
-      <td>${g.jobs.map(x => `<a onclick="openJob(${x.id})">${esc(x.job)}</a> (${x.rolls})`).join(', ')}</td></tr>`).join('');
-    box.innerHTML = (rows ? `<table class="dtab"><thead><tr><th>Ribbon</th><th>Width</th><th class="num">Length</th><th class="num">Rolls</th><th class="num">Pull</th><th>Jobs (rolls each)</th></tr></thead><tbody>${rows}</tbody></table>`
-      : '<p class="d">No open job needs ribbon right now.</p>')
-      + (d.missing.length ? `<p class="d" style="margin-top:10px">${d.missing.length} open job${d.missing.length > 1 ? 's are' : ' is'} not counted: ${d.missing.map(x => `<a onclick="openJob(${x.id})">${esc(x.job)}</a> (${esc(x.why)})`).join(', ')}.</p>` : '')
-      + `<div style="margin-top:10px"><button class="btn sm" onclick="loadRibbonNeeds()">Refresh</button></div>`;
-  } catch (e) { box.innerHTML = `<p class="fieldmsg bad">${esc(e.message)}</p>`; }
+  const box = $('#rb-needs');
+  try { RB_INV = await api('/api/ribbon/inventory'); } catch (e) { box.innerHTML = `<p class="fieldmsg bad">${esc(e.message)}</p>`; return; }
+  const d = RB_INV, n = v => (Math.round(v * 100) / 100).toLocaleString();
+  const ST = {short: ['bad', 'Short'], low: ['warn', 'Reorder'], ok: ['ok', 'OK']};
+  const rows = d.ribbons.map((g, i) => `<tr class="rbrow-${g.state}">
+      <td><b class="data">${esc(g.code)}</b>${g.color ? ` <span class="rb-color">${esc(g.color)}</span>` : ''}</td><td>${esc(g.width || '')}</td>
+      <td><input class="i rb-num" id="rb-oh-${i}" type="number" min="0" step="0.5" value="${g.on_hand}" aria-label="Rolls on hand of ${esc(g.code)} ${esc(g.width)}"
+        onkeydown="if(event.key==='Enter')rbSave(${i},'count')"></td>
+      <td><span class="rb-acts"><button class="btn sm quiet" onclick="rbAdjust(${i}, 1)">Received…</button><button class="btn sm quiet" onclick="rbAdjust(${i}, -1)">Used…</button></span></td>
+      <td class="num" title="${esc(g.jobs.map(x => x.job + ': ' + x.rolls).join(', '))}">${g.needed ? n(g.needed) : '—'}${g.jobs.length ? ` <small>(${g.jobs.length} job${g.jobs.length > 1 ? 's' : ''})</small>` : ''}</td>
+      <td class="num"><b>${n(g.after)}</b></td>
+      <td><input class="i rb-num" id="rb-ro-${i}" type="number" min="0" step="0.5" value="${g.reorder_at ?? ''}" placeholder="—" aria-label="Reorder at"
+        onkeydown="if(event.key==='Enter')rbSave(${i},'reorder')"></td>
+      <td><span class="rb-st ${ST[g.state][0]}">${ST[g.state][1]}</span></td>
+      <td><button class="btn sm" onclick="rbSave(${i})">Save</button></td></tr>`).join('');
+  box.innerHTML = `<div style="overflow:auto"><table class="dtab rb-inv"><thead><tr><th>Ribbon</th><th>Width</th><th>On hand (rolls)</th><th></th>
+      <th class="num">Open jobs need</th><th class="num">Left after</th><th>Reorder at</th><th>Status</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+    + (d.missing.length ? `<details style="margin-top:10px"><summary>${d.missing.length} open job${d.missing.length > 1 ? 's are' : ' is'} not counted (no material or label size)</summary><p class="d">${d.missing.map(x => `<a onclick="openJob(${x.id})">${esc(x.job)}</a> (${esc(x.why)})`).join(', ')}.</p></details>` : '')
+    + (d.log.length ? `<details style="margin-top:10px"><summary>Recent changes</summary><table class="dtab"><tbody>${d.log.map(l =>
+        `<tr><td class="nw">${esc(l.ts)}</td><td><span class="data">${esc(l.code)}</span> ${esc(l.width)}</td><td class="num">${l.change > 0 ? '+' : ''}${n(l.change)}</td><td class="num">${n(l.on_hand)} on hand</td><td>${esc(l.note || '')}</td><td>${esc(l.who || '')}</td></tr>`).join('')}</tbody></table></details>` : '')
+    + `<div style="margin-top:10px"><button class="btn sm" onclick="loadRibbonNeeds()">Refresh</button></div>`;
+}
+async function rbPost(body) {
+  try { await api('/api/ribbon/inventory', {method: 'POST', body: {...body, operator: operator()}}); toast('Ribbon inventory saved'); }
+  catch (e) { toast(e.message, true); }
+  loadRibbonNeeds();
+}
+function rbSave(i) {
+  const g = RB_INV.ribbons[i], oh = $('#rb-oh-' + i).value, ro = $('#rb-ro-' + i).value;
+  const body = {code: g.code, width: g.width, reorder_at: ro};
+  if (oh !== '' && +oh !== g.on_hand) body.on_hand = oh;
+  rbPost(body);
+}
+function rbAdjust(i, sign) {
+  const g = RB_INV.ribbons[i], v = prompt(`${sign > 0 ? 'Rolls received' : 'Rolls used'}: ${g.code} ${g.width}`, '1');
+  if (v == null || !(+v > 0)) return;
+  rbPost({code: g.code, width: g.width, add: sign * +v, note: sign > 0 ? 'received' : 'used'});
 }
 function setToolsSection(k) {
   k = pickSection(k, navKeys('#tool-nav', 'data-tool'), 'roll');
