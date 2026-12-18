@@ -543,6 +543,18 @@ details.more p.d{margin:6px 0 0}
 .pc-head{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line)}
 .pc-head h2{font-size:14px;margin:0;font-weight:650}
 .pc-count{font-size:12px;color:var(--muted)}
+.bar-right{margin-left:auto}
+.view-menu .menu{right:0;left:auto;min-width:260px;gap:8px;padding:10px 12px}
+.view-menu .vm-row{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px;color:var(--muted);font-weight:500;padding:0}
+.view-menu .vm-row select{width:auto;margin:0}
+.side-tabs{display:flex;gap:2px;margin:0;padding:0 4px;border-bottom:1px solid var(--line);flex:none}
+.side-tabs button{padding:8px 12px;font-size:13px}
+.side-tabs .pc-count{margin-left:4px}
+.side{gap:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg,8px);box-shadow:var(--sh-2,none);overflow:hidden}
+.side-tabs{background:var(--sunk)}
+.side .pcard,.side .feed{flex:1;min-height:240px;max-height:none;border:0;border-radius:0;box-shadow:none;background:none}
+.side .pcard[hidden],.side .feed[hidden]{display:none}
+.side .pc-head{border-radius:0;background:none}
 .pc-add{margin-left:auto;width:140px;padding:4px 8px;font-size:12.5px}
 .pc-list{list-style:none;margin:0;padding:4px 0;overflow:auto}
 .pc-list li{display:grid;grid-template-columns:22px 1fr auto;align-items:center;gap:6px;padding:5px 8px 5px 10px;border-bottom:1px solid #EEF1F1;cursor:grab;font-size:13px}
@@ -1253,17 +1265,18 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
       </div>
       <label class="inline-sel">Status <select class="i" id="status-sel" onchange="STATUS_FILTER=this.value;renderJobs()"></select></label>
       <div class="bar-right">
-        <label class="inline-sel">Group by
-          <select class="i" id="group-by" onchange="setGroupBy(this.value)">
+        <details class="jm-more view-menu" id="view-menu"><summary class="btn sm" aria-label="View options">View ▾</summary><div class="menu">
+          <label class="vm-row">Group by <select class="i" id="group-by" onchange="setGroupBy(this.value)">
             <option value="status">Status</option><option value="customer">Customer</option>
             <option value="due">Due date</option><option value="none">No grouping</option></select></label>
-        <div class="seg sm icons" id="density-seg" role="group" aria-label="Row density">
+          <div class="vm-row"><span>Rows</span><div class="seg sm icons" id="density-seg" role="group" aria-label="Row density">
           <button data-d="compact" onclick="setDensity('compact')" title="Compact rows" aria-label="Compact rows">
             <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 4.5h14M3 8h14M3 11.5h14M3 15h14"/></svg></button>
           <button data-d="comfy" onclick="setDensity('comfy')" title="Roomy rows" aria-label="Roomy rows">
-            <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 4h14M3 10h14M3 16h14"/></svg></button></div>
-        <button class="btn sm icon-btn" id="grp-toggle-all" onclick="toggleAllGroups()" title="Collapse all groups" aria-label="Collapse all groups">
-          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 7 5 5 5-5"/></svg></button>
+            <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 4h14M3 10h14M3 16h14"/></svg></button></div></div>
+          <div class="vm-row"><span>Groups</span><button class="btn sm icon-btn" id="grp-toggle-all" onclick="toggleAllGroups()" title="Collapse all groups" aria-label="Collapse all groups">
+          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 7 5 5 5-5"/></svg></button></div>
+        </div></details>
       </div>
     </div>
     <div class="with-feed">
@@ -1272,14 +1285,16 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
         <tbody id="jobs-body"></tbody>
       </table></div>
       <div class="side">
-      <section class="pcard" aria-label="Priority list">
-        <div class="pc-head"><h2>Priority</h2><span class="pc-count" id="pc-count"></span>
+      <div class="side-tabs stabs" id="side-tabs" role="tablist" aria-label="Side panel">
+        <button role="tab" id="st-priority" data-tab="priority" aria-controls="sp-priority" onclick="setSideTab('priority')">Priority <span class="pc-count" id="pc-count"></span></button><button role="tab" id="st-activity" data-tab="activity" aria-controls="sp-activity" onclick="setSideTab('activity')">Activity</button>
+      </div>
+      <section class="pcard" id="sp-priority" role="tabpanel" aria-labelledby="st-priority">
+        <div class="pc-head">
           <input class="i pc-add" id="pc-add" list="dl-openjobs" placeholder="Add a ticket…" autocomplete="off"
             onkeydown="if(event.key==='Enter'){event.preventDefault();priorityAddFromInput()}" onchange="priorityAddFromInput()"></div>
         <ol class="pc-list" id="pc-list"></ol>
       </section>
-      <aside class="feed" aria-label="Recent activity">
-        <div class="feed-head"><h2>Recent activity</h2></div>
+      <aside class="feed" id="sp-activity" role="tabpanel" aria-labelledby="st-activity">
         <div class="stabs" id="feed-seg" role="tablist" aria-label="Activity filter">
           <button class="on" data-f="main" title="Jobs, rolls, status changes and notes">Main</button><button data-f="notes">Notes</button><button data-f="rolls">Rolls</button><button data-f="all" title="Everything, including template copies, priority moves and edits">All</button>
         </div>
@@ -1871,6 +1886,25 @@ let COLLAPSED = new Set(JSON.parse(pref('collapsed', '[]')));
 function saveCollapsed() { setPref('collapsed', JSON.stringify([...COLLAPSED])); }
 function setGroupBy(v) { GROUP_BY = v; setPref('group', v); renderJobs(); }
 function setDensity(v) { DENSITY = v; setPref('density', v); renderJobs(); }
+/* jobs-screen-logic:start */
+/* Which side tab (Priority or Activity) to show from the saved choice (tests/jobs_screen_test.js). */
+function jsSideTab(saved) { return saved === 'activity' ? 'activity' : 'priority'; }
+/* jobs-screen-logic:end */
+function setSideTab(name, focus) {
+  document.querySelectorAll('#side-tabs [role=tab]').forEach(t => {
+    const on = t.dataset.tab === name;
+    t.classList.toggle('on', on); t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1;
+    if (on && focus) t.focus();
+  });
+  $('#sp-priority').hidden = name !== 'priority'; $('#sp-activity').hidden = name !== 'activity';
+  setPref('sidetab', name);
+}
+$('#side-tabs').addEventListener('keydown', e => {
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  e.preventDefault();
+  setSideTab($('#st-priority').getAttribute('aria-selected') === 'true' ? 'activity' : 'priority', true);
+});
+setSideTab(jsSideTab(pref('sidetab', '')));
 function toggleGroup(key) { const k = GROUP_BY + ':' + key; COLLAPSED.has(k) ? COLLAPSED.delete(k) : COLLAPSED.add(k); saveCollapsed(); renderJobs(); }
 function toggleAllGroups() {
   const rows = JOBS.filter(filterFn(STATUS_FILTER)), keys = groupJobs(rows, localIso()).map(g => GROUP_BY + ':' + g.key);
@@ -2000,6 +2034,7 @@ $('#q-archive').oninput = debounce(archiveFilter, 300);
 let OPEN_SEQ = 0, NAV_ID = null;
 const FOLD = {notes: true, info: true, files: false};   // which drawer sections are open (kept between jobs)
 async function openJob(id, keepRoll) {
+  const vm = $('#view-menu'); if (vm) vm.open = false;
   const seq = ++OPEN_SEQ;                              // quick J/K presses: only the last request renders
   NAV_ID = id;
   let d;
@@ -2088,6 +2123,7 @@ function saveNoteDraft() {
   if (b && b.dataset.job && ta) NOTE_DRAFTS[b.dataset.job] = ta.value;
 }
 document.addEventListener('click', e => { const m = $('#jm-more'); if (m && m.open && (!m.contains(e.target) || e.target.closest('.menu button'))) m.open = false; });
+document.addEventListener('click', e => { const m = $('#view-menu'); if (m && m.open && !m.contains(e.target)) m.open = false; });
 /* job-pane-actions:start */
 /* Which job pane actions sit out front and which go in the ⋯ menu (tests/job_pane_test.js). */
 const JP_NEXT_STATUS = {'Pending': ['Start job', 'In Progress'], 'In Progress': ['Mark complete', 'Complete'],
@@ -2316,8 +2352,10 @@ document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   const open = [...document.querySelectorAll('.ov.on')].pop();
   if (open) { open.classList.remove('on'); return; }
-  const more = $('#jm-more');
-  if (more && more.open) { more.open = false; more.querySelector('summary').focus(); return; }
+  for (const id of ['#jm-more', '#view-menu']) {
+    const m = $(id);
+    if (m && m.open) { m.open = false; m.querySelector('summary').focus(); return; }
+  }
   if (jobOpen()) closeDrawer();
 });
 

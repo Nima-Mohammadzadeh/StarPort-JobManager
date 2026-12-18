@@ -26,7 +26,7 @@ async function page(b, {width = 1920, height = 1080, theme = 'light'} = {}) {
   return p;
 }
 const shot = (p, name, full = false) => p.screenshot({path: path.join(OUT, `${PREFIX}-${name}.png`), fullPage: full});
-const vis = (p, sel) => p.evaluate(s => { const e = document.querySelector(s); return !!(e && e.offsetParent); }, sel);
+const vis = (p, sel) => p.evaluate(s => { const e = document.querySelector(s); return !!(e && e.checkVisibility({visibilityProperty: true})); }, sel);
 const isOpen = (p, sel) => p.evaluate(s => !!(document.querySelector(s) || {}).open, sel);
 
 (async () => {
@@ -49,7 +49,7 @@ const isOpen = (p, sel) => p.evaluate(s => !!(document.querySelector(s) || {}).o
     await p.keyboard.press('Escape'); await p.waitForTimeout(150);
     ok('esc closes view menu', !(await isOpen(p, '#view-menu')));
     await p.click('#view-menu summary'); await p.waitForTimeout(150);
-    await p.click('#v-jobs .bar h1'); await p.waitForTimeout(150);
+    await p.click('#jobs-table thead th:first-child'); await p.waitForTimeout(150);
     ok('click outside closes', !(await isOpen(p, '#view-menu')));
     const tabs = await p.$$eval('#side-tabs [role=tab]', t => t.map(x => x.textContent.trim()));
     await p.click('#side-tabs [role=tab]:nth-child(2)'); await p.waitForTimeout(400);
