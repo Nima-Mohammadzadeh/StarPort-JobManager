@@ -1837,7 +1837,8 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
 <div class="ov" id="ov-batch"><div class="modal batch">
   <div class="m-head"><h2>Batch add</h2><button class="btn quiet x" onclick="closeOv('ov-batch')" aria-label="Close">✕</button></div>
   <div class="m-body">
-    <p style="margin:0 0 10px;color:var(--muted);font-size:13px">Paste rows from Excel into any cell (with a header row, columns can be in any order). <b style="color:var(--red)">Red</b> must be fixed, <b style="color:var(--amber)">amber</b> is blank and should be filled, grey text is filled in for you. Type: pick UPC item or a customer database, or leave it on Auto (a UPC makes a UPC item; no UPC makes a special job, with the customer's database if it has one).</p>
+    <p style="margin:0 0 10px;color:var(--muted);font-size:13px">Paste rows from Excel into any cell (with a header row, columns can be in any order). <b style="color:var(--red)">Red</b> must be fixed, <b style="color:var(--amber)">amber</b> is blank and should be filled, grey text is filled in for you. Stock # brings in the label size and inlay from the stock list (and Clear Wet / White Wet from its letters). Type: pick UPC item or a customer database, or leave it on Auto (a UPC makes a UPC item; no UPC makes a special job, with the customer's database if it has one).</p>
+    <datalist id="dl-bmaterials"></datalist>
     <div><table class="bgrid"><colgroup id="b-cols"></colgroup><thead><tr id="b-head"></tr></thead><tbody id="b-body"></tbody></table></div>
     <div style="margin-top:10px;display:flex;gap:8px"><button class="btn sm" onclick="addBatchRows(5)">Add 5 rows</button><button class="btn sm quiet" onclick="clearBatch()">Clear all</button></div>
   </div>
@@ -2946,16 +2947,16 @@ async function submitNewJob(allowDup = false, offline = null) {
 /* ───────────────────────── batch ───────────────────────── */
 /* batch-logic:start */
 /* Batch add: the columns, reading a pasted header row, and the words shown for each row (tests/batch_add_test.js). */
-const BCOLS = [['kind', 'Type', 130], ['job_ticket', 'Ticket', 70], ['customer', 'Customer', 125], ['title', 'Item', 150], ['label_size', 'Label size', 75], ['inlay_type', 'Inlay', 95],
-  ['part_number', 'Part #', 85], ['po_number', 'PO #', 80], ['upc', 'UPC', 115], ['quantity', 'Qty', 70], ['lpr', 'LPR', 55], ['qty_db', 'Qty/DB', 65], ['overage_pct', 'Over %', 55],
+const BCOLS = [['kind', 'Type', 130], ['job_ticket', 'Ticket', 70], ['customer', 'Customer', 120], ['title', 'Item', 145],
+  ['part_number', 'Stock #', 125], ['material', 'Material', 95], ['po_number', 'PO #', 80], ['upc', 'UPC', 115], ['quantity', 'Qty', 70], ['lpr', 'LPR', 55], ['qty_db', 'Qty/DB', 65], ['overage_pct', 'Over %', 55],
   ['due_date', 'Due', 80], ['start_serial', 'Start serial', 100], ['notes', 'Notes', 95]];   // widths are shares of the row: it always fits, no sideways scrolling
 const BALIASES = {
   kind: ['type', 'job type', 'database', 'kind'],
   job_ticket: ['ticket', 'job ticket', 'job ticket #', 'ticket #', 'ticket no', 'job #', 'job'],
   customer: ['customer', 'customer name', 'cust'],
   title: ['item', 'item / description', 'description', 'title', 'product', 'item description'],
-  label_size: ['label size', 'size', 'label'], inlay_type: ['inlay', 'inlay type', 'chip'],
-  part_number: ['part #', 'part', 'part number', 'part no', 'stock', 'stock #'],
+  part_number: ['stock #', 'stock', 'stock number', 'stock no', 'stk', 'part #', 'part', 'part number', 'part no'],
+  material: ['material', 'stock material', 'face stock'],
   po_number: ['po #', 'po', 'po number', 'purchase order'], upc: ['upc', 'upc code', 'gtin'],
   quantity: ['qty', 'quantity', 'order qty', 'labels'], lpr: ['lpr', 'labels per roll', 'per roll'],
   qty_db: ['qty/db', 'qty per db', 'qty per db file', 'db size'], overage_pct: ['over %', 'overage', 'overage %', 'over'],
@@ -2994,6 +2995,7 @@ let B_SEQ = 0, B_CHECK = null, B_CONFIRM = '';
 function openBatch() {
   const total = BCOLS.reduce((t, c) => t + c[2], 0);
   $('#b-cols').innerHTML = BCOLS.map(c => `<col style="width:${(100 * c[2] / total).toFixed(2)}%">`).join('');
+  $('#dl-bmaterials').innerHTML = ((META && META.materials) || []).map(m => `<option value="${esc(m.name)}">`).join('');
   $('#b-head').innerHTML = BCOLS.map(c => `<th title="${c[1]}">${c[1]}</th>`).join('');
   if (!bRows().length) addBatchRows(8);
   $('#b-msg').textContent = ''; bFillNames(); openOv('ov-batch'); checkBatch();
@@ -3013,7 +3015,7 @@ function addBatchRows(n) {
   for (let i = 0; i < n; i++) {
     const tr = document.createElement('tr'), note = document.createElement('tr');
     tr.className = 'brow'; note.className = 'bnote'; note.innerHTML = `<td class="res" colspan="${BCOLS.length}"></td>`;
-    tr.innerHTML = BCOLS.map(([k]) => k === 'kind' ? `<td><select data-k="kind" title="Auto: a UPC makes a UPC item; no UPC makes a special job, with the customer's database if it has one">${bKindOptions(sheetDefs()).map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}</select></td>` : `<td><input data-k="${k}" ${k === 'customer' ? 'list="dl-customers"' : k === 'label_size' ? 'list="dl-sizes"' : k === 'inlay_type' ? 'list="dl-inlays"' : ''} ${k === 'upc' ? 'class="data" maxlength="12"' : ''}></td>`).join('');
+    tr.innerHTML = BCOLS.map(([k]) => k === 'kind' ? `<td><select data-k="kind" title="Auto: a UPC makes a UPC item; no UPC makes a special job, with the customer's database if it has one">${bKindOptions(sheetDefs()).map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}</select></td>` : `<td><input data-k="${k}" ${k === 'customer' ? 'list="dl-customers"' : k === 'material' ? 'list="dl-bmaterials"' : k === 'part_number' ? 'list="dl-stock"' : ''} ${k === 'upc' ? 'class="data" maxlength="12"' : ''}></td>`).join('');
     $('#b-body').append(tr, note);
   }
 }
@@ -3063,9 +3065,9 @@ async function checkBatch() {
   return B_CHECK;
 }
 const checkBatchSoon = debounce(checkBatch, 400);
-const B_FIELD_ERR = {kind: /^Type|^This type|database is only|^A UPC item/, customer: /^Customer/, title: /^Item/, upc: /^UPC|needs a UPC/, quantity: /^Quantity/, lpr: /^Labels per roll/,
+const B_FIELD_ERR = {part_number: /^Stock #/, material: /^Material/, kind: /^Type|^This type|database is only|^A UPC item/, customer: /^Customer/, title: /^Item/, upc: /^UPC|needs a UPC/, quantity: /^Quantity/, lpr: /^Labels per roll/,
   qty_db: /^Qty per DB/, overage_pct: /^Over/, due_date: /^Due/, start_serial: /^Start serial|start serial/, job_ticket: /^Ticket|^Same ticket/};
-const B_FIELD_MISS = {job_ticket: 'Ticket', label_size: 'Label size', inlay_type: 'Inlay', lpr: 'LPR', due_date: 'Due date'};
+const B_FIELD_MISS = {job_ticket: 'Ticket', part_number: 'Stock #', material: 'Material', lpr: 'LPR', due_date: 'Due date'};
 function bShowRow(tr, r) {
   tr.querySelectorAll('input,select').forEach(inp => {
     const k = inp.dataset.k, f = r && r.filled[k];

@@ -29,7 +29,7 @@ def _set(jm, key, value):
 
 def _full(n, **kw):
     r = {"job_ticket": f"B{n}", "customer": "Acme", "title": f"Item {n}", "label_size": "2 x 1",
-         "inlay_type": "M830", "upc": "", "quantity": "100", "lpr": "50", "due_date": "2027-01-15"}
+         "inlay_type": "M830", "material": "Paper", "upc": "", "quantity": "100", "lpr": "50", "due_date": "2027-01-15"}
     r.update(kw)
     return r
 
@@ -75,28 +75,29 @@ def test_blank_recommended_fields_are_listed(jm):
     row = {"customer": "Acme", "title": "Thing", "quantity": "100"}
     r = _check(jm, [row])["rows"][0]
     assert r["errors"] == []
-    assert r["missing"][:5] == ["Ticket", "Label size", "Inlay", "LPR", "Due date"]
+    assert r["missing"][:5] == ["Stock #", "Ticket", "Material", "LPR", "Due date"]
     assert _check(jm, [{"customer": "Acme", "title": "Thing"}])["rows"][0]["missing"][:4] == \
-        ["Ticket", "Label size", "Inlay", "Due date"]          # no quantity: no rolls, so LPR isn't asked for
+        ["Stock #", "Ticket", "Material", "Due date"]          # no quantity: no rolls, so LPR isn't asked for
     assert _check(jm, [_full(1)])["rows"][0]["missing"] == ["Template"]
 
 
 def test_blanks_filled_from_the_last_job_for_the_upc(jm):
     upc = jm.upc(5)
     first = _create(jm, [_full(1, upc=upc, customer="Tops", title="Shirt", label_size="4 x 2", inlay_type="M781",
-                                part_number="STK-9", lpr="250")])
+                                part_number="106-STK007E", lpr="250")])
     assert first["created"] == 1
     row = {"job_ticket": "B2", "upc": upc, "quantity": "1000", "due_date": "1/15/2027"}
     r = _check(jm, [row])["rows"][0]
     assert r["errors"] == []
     assert {k: v["value"] for k, v in r["filled"].items()} == {
-        "customer": "Tops", "title": "Shirt", "label_size": "4 x 2", "inlay_type": "M781", "part_number": "STK-9", "lpr": "250"}
+        "customer": "Tops", "title": "Shirt", "label_size": "4 x 2", "inlay_type": "M781", "part_number": "106-STK007E", "lpr": "250",
+        "material": "Paper"}
     assert "JOB-" in r["filled"]["customer"]["from"]
     out = _create(jm, [row])
     assert out["created"] == 1
     j = _job(jm, out["results"][0]["job_id"])
     assert (j["customer"], j["title"], j["label_size"], j["inlay_type"], j["part_number"], j["lpr"], j["due_date"]) == \
-        ("Tops", "Shirt", "4 x 2", "M781", "STK-9", 250, "2027-01-15")
+        ("Tops", "Shirt", "4 x 2", "M781", "106-STK007E", 250, "2027-01-15")
     assert out["results"][0]["rolls"] >= 4
 
 
@@ -199,3 +200,38 @@ def test_type_auto_still_decides_from_upc_and_customer(jm):
     a, b = _check(jm, [_full(1, kind="", upc=jm.upc(22)), _full(2, kind="Auto", customer="GO2")])["rows"]
     assert a["errors"] == [] and a["data_sheet"] is None
     assert b["data_sheet"].startswith("GO2")
+
+
+def test_stock_number_fills_size_inlay_and_material(jm):
+    row = {"job_ticket": "S1", "customer": "Acme", "title": "Tag", "part_number": "stk018cwe", "upc": jm.upc(30),
+           "quantity": "100", "lpr": "50", "due_date": "1/15/27"}
+    r = _check(jm, [row])["rows"][0]
+    assert r["errors"] == [], r
+    assert {k: v["value"] for k, v in r["filled"].items()} == \
+        {"label_size": "2.126 x 1.339", "inlay_type": "EOS-300-M730", "material": "Clear Wet"}
+    assert "stock list" in r["filled"]["label_size"]["from"]
+    out = _create(jm, [row])
+    assert out["created"] == 1, out
+    j = _job(jm, out["results"][0]["job_id"])
+    assert (j["label_size"], j["inlay_type"], j["material"]) == ("2.126 x 1.339", "EOS-300-M730", "Clear Wet")
+
+
+def test_typed_values_beat_the_stock_list(jm):
+    r = _check(jm, [_full(1, part_number="106-STK006E", label_size="9 x 9", inlay_type="", material="BOPP")])["rows"][0]
+    assert r["errors"] == []
+    assert set(r["filled"]) == {"inlay_type"} and r["filled"]["inlay_type"]["value"] == "EOS-241-M730"
+
+
+def test_unknown_stock_number_and_material_are_errors(jm):
+    r = _check(jm, [_full(1, part_number="106-STK999E")])["rows"][0]
+    assert r["errors"] == ["Stock # 106-STK999E isn't on the stock list. Add it in Settings → Stock list, or fix the number"]
+    assert _check(jm, [_full(2, material="Cardboard")])["rows"][0]["errors"][0].startswith("Material must be one of")
+
+
+def test_stock_number_from_the_last_job_also_fills(jm):
+    upc = jm.upc(31)
+    assert _create(jm, [{"job_ticket": "S2", "customer": "Acme", "title": "Tag", "part_number": "106-STK012E",
+                         "upc": upc, "quantity": "100", "lpr": "50"}])["created"] == 1
+    r = _check(jm, [{"job_ticket": "S3", "upc": upc, "quantity": "100"}])["rows"][0]
+    assert r["filled"]["part_number"]["value"] == "106-STK012E"
+    assert r["filled"]["label_size"]["value"] == "3.81 x 0.5"

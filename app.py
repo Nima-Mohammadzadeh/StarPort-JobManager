@@ -1135,9 +1135,30 @@ def api_create_job():
 #   - due dates typed as 12/20/2026, 12/20/26, 12/20 or 2026-12-20 are stored as 2026-12-20.
 # Errors stop a row. "missing" lists fields that are blank and that a complete job should have; the window
 # asks once before it creates rows that still have them.
-BATCH_FILL_FROM_LAST = ("customer", "title", "label_size", "inlay_type", "part_number", "lpr")
-BATCH_RECOMMENDED = (("job_ticket", "Ticket"), ("label_size", "Label size"), ("inlay_type", "Inlay"),
-                     ("lpr", "LPR"), ("due_date", "Due date"))
+BATCH_FILL_FROM_LAST = ("customer", "title", "part_number", "label_size", "inlay_type", "material", "lpr")
+BATCH_RECOMMENDED = (("job_ticket", "Ticket"), ("material", "Material"), ("lpr", "LPR"), ("due_date", "Due date"))
+# Label size and inlay are not columns in the window: they come from the stock list by Stock # (stock_parts.py),
+# else from the last job for the UPC. Material comes from the stock # letters (CW / WW) when they say.
+
+
+def _batch_stock(conn, job, filled, errors):
+    """Fill blank label size, inlay and material from the stock list. Never overwrites what was given."""
+    part = job.get("part_number")
+    if not part or "stock" in filled:
+        return
+    row = STOCK.get(conn, part)
+    if row is None:
+        if filled.get("part_number"):
+            return                              # an old part # from the last job: no complaint about the row
+        filled["stock"] = False
+        errors.append(f"Stock # {part} isn't on the stock list. Add it in Settings → Stock list, or fix the number")
+        return
+    filled["stock"] = True
+    src = f"stock list ({row['part_number']})"
+    for k, v in (("label_size", row.get("label_size")), ("inlay_type", row.get("inlay")),
+                 ("material", row.get("ribbon_material"))):
+        if job.get(k) in (None, "") and v:
+            job[k] = v; filled[k] = {"value": v, "from": src}
 _BATCH_NUMBERS = ("quantity", "lpr", "qty_db", "overage_pct", "start_serial")
 
 
@@ -1230,6 +1251,7 @@ def prepare_batch(rows):
                 upc_ok = v["valid"]
                 if not upc_ok:
                     errors.append(f"UPC: {v['error']}")
+            _batch_stock(conn, job, filled, errors)
             if upc_ok and any(blank(k) for k in BATCH_FILL_FROM_LAST):
                 prev = conn.execute(f"SELECT job_number, {', '.join(BATCH_FILL_FROM_LAST)} FROM jobs WHERE upc=? "
                                     "AND status!='Cancelled' ORDER BY id DESC LIMIT 1", (upc,)).fetchone()
@@ -1237,6 +1259,7 @@ def prepare_batch(rows):
                     for k in BATCH_FILL_FROM_LAST:
                         if blank(k) and prev[k] not in (None, ""):
                             job[k] = str(prev[k]); filled[k] = {"value": job[k], "from": f"last job for this UPC ({prev['job_number']})"}
+                    _batch_stock(conn, job, filled, errors)
             if blank("overage_pct") and default_ov:
                 job["overage_pct"] = default_ov; filled["overage_pct"] = {"value": default_ov, "from": "the default in Settings"}
             job["job_type"] = (job.get("job_type") or ("standard" if upc else "special")).lower()
@@ -1278,6 +1301,13 @@ def prepare_batch(rows):
                 elif t in seen_tickets:
                     errors.append(f"Same ticket as row {seen_tickets[t] + 1}")
                 seen_tickets.setdefault(t, i)
+            if blank("material"):
+                pass
+            elif RIBBON.material_name(job["material"]) == "":
+                errors.append(f"Material must be one of {', '.join(RIBBON.MATERIALS)}")
+            if blank("label_size") or blank("inlay_type"):
+                missing.append("Stock #" if blank("part_number") else "Label size / inlay (stock # is waiting for details)"
+                               if filled.get("stock") else "Label size / inlay")
             for k, label in BATCH_RECOMMENDED:
                 if blank(k) and not (k == "lpr" and blank("quantity")):
                     missing.append(label)
@@ -1318,6 +1348,8 @@ def api_batch_check():
     except ValueError as e:
         return err(str(e))
     prep = prepare_batch(rows)
+    for p in prep:
+        p["filled"].pop("stock", None)
     return jsonify({"rows": [{k: v for k, v in p.items() if k != "job"} for p in prep],
                     "errors": sum(bool(p["errors"]) for p in prep),
                     "missing": sum(bool(p["missing"]) and not p["errors"] for p in prep)})
@@ -1345,7 +1377,8 @@ def api_batch_create():
                         "job_id": (res.get("job") or {}).get("id") if made else None,
                         "rolls": res.get("rolls", 0) if made else 0,
                         "template": (p["template"] or {}).get("name") if made and (res.get("job") or {}).get("template_path") else None,
-                        "data_sheet": p["data_sheet"] if made else None, "filled": p["filled"] if made else {},
+                        "data_sheet": p["data_sheet"] if made else None,
+                        "filled": {k: v for k, v in p["filled"].items() if k != "stock"} if made else {},
                         "missing": p["missing"] if made else [],
                         "error": res.get("error"), "duplicate_of": res.get("duplicate_of"),
                         "warnings": res.get("warnings", [])})
