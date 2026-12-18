@@ -227,6 +227,9 @@ def test_ribbon_inventory_counts_receives_uses_and_flags_short_and_reorder(jm):
     assert post(add=3).get_json()["on_hand"] == 5
     assert post(add=-1).get_json()["on_hand"] == 4
     assert post(add=-10).status_code == 400                                 # can't go below 0
+    assert row()["reorder_at"] == 12 and row()["state"] == "low"            # default: fewer than 12 rolls = reorder
+    assert post(reorder_at=1.6).status_code == 200
+    assert row()["state"] == "ok"                                            # 1.6 left is not fewer than 1.6
     assert post(reorder_at=2).status_code == 200
     r = row()
     assert r["on_hand"] == 4 and r["after"] == 1.6 and r["state"] == "low" and r["reorder_at"] == 2

@@ -3342,10 +3342,12 @@ def api_ribbon_inventory():
         needed = n["rolls"] if n else 0
         after = round(on_hand - needed, 2)
         reorder = s.get("reorder_at")
+        if reorder is None:
+            reorder = RIBBON.DEFAULT_REORDER_AT
         rows.append({"code": k[0], "width": k[1], "color": colors.get(k[0]) or (n or {}).get("color"),
                      "on_hand": on_hand, "reorder_at": reorder, "needed": needed, "jobs": n["jobs"] if n else [],
                      "after": after, "updated_at": s.get("updated_at"), "updated_by": s.get("updated_by"),
-                     "state": "short" if after < 0 else "low" if reorder is not None and after <= reorder else "ok"})
+                     "state": "short" if after < 0 else "low" if after < reorder else "ok"})
     return jsonify({"ribbons": rows, "missing": needs["missing"], "log": log, "settings": needs["settings"]})
 
 

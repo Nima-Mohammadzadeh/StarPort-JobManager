@@ -143,7 +143,8 @@ def catalog():
 # Ribbon runs the length of the label plus the gap to the next one, for every label printed.
 # The standard ribbons' roll length, the gap and a setup/waste allowance are shared settings;
 # a colored ribbon's roll length comes from its name ("...80mmx300m" = 300 m) when it has one.
-DEFAULT_ROLL_M = 450.0
+DEFAULT_ROLL_M = 450.0          # Brett confirmed 450 m for AWXFH / AXR1 / AWR1
+DEFAULT_REORDER_AT = 12.0       # Brett: fewer than 12 rolls left = reorder
 DEFAULT_GAP_IN = 0.125
 DEFAULT_WASTE_PCT = 2.0
 _ROLL_LEN = re.compile(r"x\s*(\d+(?:\.\d+)?)\s*m\b", re.I)
