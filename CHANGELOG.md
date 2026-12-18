@@ -15,7 +15,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ### Added
 - Ribbon is saved with each job: a new field on the New job and Edit windows, shown in the job details. Pick AWR1, AWXFH, AXR1 or AXR7+ from the list or type another; anything typed is offered again on later jobs.
-- Part # now offers the encoding stock list (23 part numbers, each shown with its size and inlay) plus any part number used on an earlier job, on the New job, Edit and Batch add windows. On a new job, choosing a stock part fills in its label size and inlay; anything typed by hand is left alone. Typing a part number that is not on the list still works and adds it to the list.
+- Part # is now labelled "Item code" on every window, the checklist and the QC sheet. It now offers the encoding stock list (23 part numbers, each shown with its size and inlay) plus any part number used on an earlier job, on the New job, Edit and Batch add windows. On a new job, choosing a stock part fills in its label size and inlay; anything typed by hand is left alone. Typing an item code that is not on the list still works and adds it to the list.
 
 ### Changed
 - New job window: redesigned to be compact and centred on the screen. Ticket, due date and PO share one row, template rows are one line (name, tags, folder), hints are shorter, and missing fields are marked in red where they are (the footer says how many need attention). The running totals box is gone. Fits a 1920×1080 screen without scrolling.

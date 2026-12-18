@@ -1338,7 +1338,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
       <h1>Jobs</h1>
       <div class="search">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input class="i" id="q-jobs" placeholder="Ticket, customer, UPC, PO, part…" autocomplete="off">
+        <input class="i" id="q-jobs" placeholder="Ticket, customer, UPC, PO, item code…" autocomplete="off">
       </div>
       <label class="inline-sel">Status <select class="i" id="status-sel" onchange="STATUS_FILTER=this.value;renderJobs()"></select></label>
       <div class="bar-right">
@@ -1486,7 +1486,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
           <label class="f">Labels per roll<input class="i" id="t-lpr" type="number" min="1"></label>
           <label class="f">Inlay<input class="i" id="t-inlay_type" list="dl-inlays"></label>
           <label class="f">PO #<input class="i" id="t-po_number"></label>
-          <label class="f">Part #<input class="i" id="t-part_number"></label>
+          <label class="f">Item code<input class="i" id="t-part_number"></label>
         </div>
         <div class="fieldmsg" id="t-check"></div>
         <div style="display:flex;gap:8px;margin-top:4px"><button class="btn primary" onclick="toolPrint('roll-sheet')">Print roll tracker</button>
@@ -1694,7 +1694,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
       <label class="f">Customer<input class="i" id="n-customer" list="dl-customers" autocomplete="off"></label>
       <label class="f">Item / description<input class="i" id="n-title" autocomplete="off"></label>
       <div class="grid3">
-        <label class="f">Part #<input class="i" id="n-part" list="dl-parts" autocomplete="off"></label>
+        <label class="f">Item code<input class="i" id="n-part" list="dl-parts" autocomplete="off"></label>
         <label class="f">Label size<input class="i" id="n-size" list="dl-sizes" autocomplete="off"></label>
         <label class="f">Inlay type<input class="i" id="n-inlay" list="dl-inlays" autocomplete="off"></label>
       </div>
@@ -1763,7 +1763,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
       <label class="f" style="grid-column:span 2">Item / description<input class="i" id="e-title_"></label>
       <label class="f">Label size<input class="i" id="e-label_size" list="dl-sizes"></label>
       <label class="f">Inlay type<input class="i" id="e-inlay_type" list="dl-inlays"></label>
-      <label class="f">Part #<input class="i" id="e-part_number" list="dl-parts"></label>
+      <label class="f">Item code<input class="i" id="e-part_number" list="dl-parts"></label>
       <label class="f">Ribbon<input class="i" id="e-ribbon" list="dl-ribbons" maxlength="40"></label>
       <label class="f">PO #<input class="i" id="e-po_number"></label>
       <label class="f" style="grid-column:1/-1">Notes<textarea class="i" id="e-notes" rows="3"></textarea></label>
@@ -2302,7 +2302,7 @@ function renderDrawer(keepRoll) {
     kv('UPC', esc(j.upc || ''), 'data'), kv('Base quantity', fmt(j.quantity), 'num'), kv('Overage', j.overage_pct ? '+' + j.overage_pct + '%' : 'None'), kv('Labels per roll', fmt(j.lpr), 'num'),
     kv('DB files', baseQty ? dbSplit(baseQty, j.qty_db).map(fmt).join(' + ') + adds.map(a => `; added #${a.seq}: ` + dbSplit(a.quantity, j.qty_db).map(fmt).join(' + ')).join('') : '', 'num wide')
   ];
-  info.push(kv('PO #', esc(j.po_number || '')), kv('Part #', esc(j.part_number || '')), kv('Ribbon', esc(j.ribbon || '')),
+  info.push(kv('PO #', esc(j.po_number || '')), kv('Item code', esc(j.part_number || '')), kv('Ribbon', esc(j.ribbon || '')),
     kv('Created', esc(j.created_at)), kv('Updated', esc(j.updated_at)), kv('Template', j.template_path ? esc(j.template_path.split(/[\\/]/).pop()) : '', 'wide'));
   const special = j.job_type === 'special' ? `<span class="chip-special">${j.data_sheet ? 'No UPC, ' + esc((sheetDef(j.data_sheet) || {customer: ''}).customer) + ' data sheet' : 'No UPC, no serials'}</span>` : '';
   h += fold('info', 'Job info', special, `<dl class="kv">${info.join('')}</dl>`);
@@ -2823,7 +2823,7 @@ async function submitNewJob(allowDup = false, offline = null) {
 
 /* ───────────────────────── batch ───────────────────────── */
 const BCOLS = [['job_ticket', 'Ticket', 90], ['customer', 'Customer', 150], ['title', 'Item', 170], ['label_size', 'Label size', 100], ['inlay_type', 'Inlay', 130],
-  ['part_number', 'Part #', 100], ['po_number', 'PO #', 100], ['upc', 'UPC', 120], ['quantity', 'Qty', 80], ['lpr', 'LPR', 70], ['qty_db', 'Qty/DB', 80], ['overage_pct', 'Over %', 60]];
+  ['part_number', 'Item code', 100], ['po_number', 'PO #', 100], ['upc', 'UPC', 120], ['quantity', 'Qty', 80], ['lpr', 'LPR', 70], ['qty_db', 'Qty/DB', 80], ['overage_pct', 'Over %', 60]];
 function openBatch() {
   $('#b-head').innerHTML = BCOLS.map(c => `<th style="min-width:${c[2]}px">${c[1]}</th>`).join('') + '<th>Result</th>';
   if (!$('#b-body').children.length) addBatchRows(8);

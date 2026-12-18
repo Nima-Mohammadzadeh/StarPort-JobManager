@@ -2457,7 +2457,7 @@ def match_templates(upc="", customer="", label_size="", part_number="", limit=8)
                          for a in sizes for b in _sizes(stem)):
             score += 30; why.append("Label size")
         if len(part_number) >= 4 and _norm(part_number) in _norm(stem):
-            score += 60; why.append("Part #")
+            score += 60; why.append("Item code")
         if "customer" in " ".join(why).lower():
             if used_cust.get(fname.lower()):
                 score += 15; why.append("Used before for this customer")
