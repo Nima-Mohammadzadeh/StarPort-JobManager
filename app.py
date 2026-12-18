@@ -3207,7 +3207,8 @@ def make_backup(label=""):
             backup.write_snapshot(part, db_path=DB_PATH, registry_dir=SERIAL_REGISTRY_DIR,
                                   thumbnail_dir=THUMBNAIL_DIR, config_ini=CONFIG_INI,
                                   journal_path=SS.journal_path(), job_folder_base=Z_DRIVE_BASE,
-                                  app_version=APP_VERSION, serial_lock=SS._lock)
+                                  app_version=APP_VERSION, serial_lock=SS._lock,
+                                  sheet_lock=SHEETS_SEQ._lock, sheet_journal_path=SHEETS_SEQ._journal_file())
             check = backup.verify_backup(part)
             check["file"] = name
             if check["ok"]:
