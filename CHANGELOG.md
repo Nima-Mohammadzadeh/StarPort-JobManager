@@ -13,6 +13,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Tools > Suggestions box: anyone can send an idea or problem, name optional; the box clears once it is recorded. The Suggestions hub lists open suggestions. Complete records who worked on it (operator list) and the date it was taken care of, and keeps it under Completed. Clear drops one without work; cleared ones can be put back for 30 days.
+
 ### Changed
 - New job window: redesigned to be compact and centred on the screen. Ticket, due date and PO share one row, template rows are one line (name, tags, folder), hints are shorter, and missing fields are marked in red where they are (the footer says how many need attention). The running totals box is gone. Fits a 1920×1080 screen without scrolling.
 - New job window: "Your name" is a dropdown of the saved names (this PC's name, the Encoder names from Settings and recently used names), with an "Add name" button for someone new.
