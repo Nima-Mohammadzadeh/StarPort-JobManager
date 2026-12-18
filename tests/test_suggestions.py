@@ -53,3 +53,42 @@ def test_cleared_suggestions_are_removed_after_the_keep_period(jm):
         conn.commit()
     d = cl.get("/api/suggestions").get_json()
     assert d["cleared"] == [] and [s["id"] for s in d["open"]] == [keep]
+
+
+def _names(jm, names):
+    with jm.db.connect() as conn:
+        conn.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('encoders', ?)", ("\n".join(names),))
+        conn.commit()
+
+
+def test_complete_records_who_and_when_and_moves_to_completed(jm):
+    cl = jm.app.app.test_client()
+    _names(jm, ["Brett", "Nima", "Lan"])
+    sid = cl.post("/api/suggestions", json={"text": "Bigger print button"}).get_json()["id"]
+    other = cl.post("/api/suggestions", json={"text": "still open"}).get_json()["id"]
+    assert cl.post(f"/api/suggestions/{sid}/complete", json={"on": "2026-12-10"}).status_code == 400   # no name
+    r = cl.post(f"/api/suggestions/{sid}/complete", json={"by": "Sam", "on": "2026-12-10"})
+    assert r.status_code == 400 and r.get_json()["names"] == ["Brett", "Nima", "Lan"]          # not on the list
+    assert cl.post(f"/api/suggestions/{sid}/complete", json={"by": "Nima", "on": "2999-01-01"}).status_code == 400
+    assert cl.post(f"/api/suggestions/{sid}/complete", json={"by": "Nima", "on": "12/10/2026"}).status_code == 400
+    d = cl.post(f"/api/suggestions/{sid}/complete", json={"by": "nima", "on": "2026-12-10"}).get_json()
+    assert [s["id"] for s in d["open"]] == [other]
+    done = d["completed"][0]
+    assert (done["id"], done["completed_by"], done["completed_on"]) == (sid, "Nima", "2026-12-10")
+    # done once: a second complete is refused; Clear all leaves completed ones alone
+    assert cl.post(f"/api/suggestions/{sid}/complete", json={"by": "Lan"}).status_code == 409
+    d = cl.post("/api/suggestions/clear", json={"all": True}).get_json()
+    assert d["changed"] == 1 and [s["id"] for s in d["completed"]] == [sid]
+    # reopen puts it back in the open list
+    d = cl.post(f"/api/suggestions/{sid}/complete", json={"reopen": True}).get_json()
+    assert [s["id"] for s in d["open"]] == [sid] and d["completed"] == []
+
+
+def test_complete_defaults_to_today_and_takes_any_name_without_a_list(jm):
+    from datetime import date
+    cl = jm.app.app.test_client()
+    _names(jm, [])
+    sid = cl.post("/api/suggestions", json={"text": "x"}).get_json()["id"]
+    d = cl.post(f"/api/suggestions/{sid}/complete", json={"by": "Sam"}).get_json()
+    assert d["completed"][0]["completed_on"] == date.today().isoformat()
+    assert cl.post("/api/suggestions/9999/complete", json={"by": "Sam"}).status_code == 404

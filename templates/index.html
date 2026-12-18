@@ -642,6 +642,11 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 .sgh-item p{margin:0 0 6px;white-space:pre-wrap;word-break:break-word}
 .sgh-meta{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--muted)}
 .sgh-meta .btn{margin-left:auto}
+.sgh-acts{margin-left:auto;display:flex;gap:6px}.sgh-acts .btn{margin-left:0}
+.sgh-item.doing{border-color:var(--accent,var(--line))}
+.sgh-complete{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.sgh-complete .f{min-width:200px;margin:0}
+.sgh-done{color:var(--green)}
 /* Tools: side by side on wide screens; on narrow ones a left menu shows one tool at a time. */
 .tools-layout{grid-template-columns:minmax(0,1fr)}
 .tools-layout #tool-nav{display:none}
@@ -1832,7 +1837,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
 <div class="ov" id="ov-suggest"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="sgh-title">
   <div class="m-head"><h2 id="sgh-title">Suggestions hub</h2><button class="btn quiet x" onclick="closeOv('ov-suggest')" aria-label="Close">✕</button></div>
   <div class="m-body">
-    <div class="seg sm" id="sgh-tabs" style="width:max-content;margin-bottom:12px"><button class="on" data-t="open">Open <span id="sgh-n-open">0</span></button><button data-t="cleared">Cleared <span id="sgh-n-cleared">0</span></button></div>
+    <div class="seg sm" id="sgh-tabs" style="width:max-content;margin-bottom:12px"><button class="on" data-t="open">Open <span id="sgh-n-open">0</span></button><button data-t="completed">Completed <span id="sgh-n-completed">0</span></button><button data-t="cleared">Cleared <span id="sgh-n-cleared">0</span></button></div>
     <p class="d" id="sgh-note" style="margin:0 0 10px;color:var(--muted);font-size:13px"></p>
     <div id="sgh-list" class="sgh-list"></div>
   </div>
@@ -4137,7 +4142,7 @@ async function resolveConflict(id, job) {
   catch (e) { toast(e.message, true); }
 }
 /* Suggestions box + hub. Name is optional: a pick list when Settings has operator names, else free typing. */
-let SUGGEST = {open: [], cleared: [], keep_days: 30}, SUGGEST_TAB = 'open';
+let SUGGEST = {open: [], completed: [], cleared: [], keep_days: 30}, SUGGEST_TAB = 'open', SUGGEST_DOING = null;
 async function loadSuggestBox() {
   await loadEncoders();
   const box = $('#sg-name-box'), cur = ($('#sg-name') || {}).value || '';
@@ -4162,27 +4167,68 @@ async function suggestSubmit() {
   finally { $('#sg-go').disabled = false; }
 }
 async function openSuggestHub() {
-  SUGGEST_TAB = 'open'; $('#sgh-msg').textContent = '';
+  SUGGEST_TAB = 'open'; SUGGEST_DOING = null; $('#sgh-msg').textContent = ''; loadEncoders();
   try { SUGGEST = await api('/api/suggestions'); } catch (e) { return toast(e.message, true); }
   renderSuggestHub(); openOv('ov-suggest');
 }
+const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const SUGGEST_EMPTY = {open: 'No open suggestions.', completed: 'Nothing completed yet.', cleared: 'Nothing cleared.'};
 function renderSuggestHub() {
   document.querySelectorAll('#sgh-tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === SUGGEST_TAB));
-  $('#sgh-n-open').textContent = SUGGEST.open.length; $('#sgh-n-cleared').textContent = SUGGEST.cleared.length;
+  ['open', 'completed', 'cleared'].forEach(t => { $('#sgh-n-' + t).textContent = (SUGGEST[t] || []).length; });
   $('#sg-count').textContent = SUGGEST.open.length;
-  const cleared = SUGGEST_TAB === 'cleared', rows = cleared ? SUGGEST.cleared : SUGGEST.open;
-  $('#sgh-note').textContent = cleared
-    ? `Cleared suggestions stay here for ${SUGGEST.keep_days} days in case one was cleared by mistake, then they are removed.`
-    : 'Newest first. Clear a suggestion once it has been dealt with.';
-  $('#sgh-all').textContent = cleared ? 'Put all back' : 'Clear all';
+  const tab = SUGGEST_TAB, rows = SUGGEST[tab] || [];
+  $('#sgh-note').textContent = {
+    open: 'Newest first. Press Complete once a suggestion has been taken care of, or Clear to drop it without doing it.',
+    completed: 'The record of what was taken care of, who worked on it and when. Most recent first.',
+    cleared: `Cleared suggestions stay here for ${SUGGEST.keep_days} days in case one was cleared by mistake, then they are removed.`}[tab];
+  $('#sgh-all').hidden = tab === 'completed';
+  $('#sgh-all').textContent = tab === 'cleared' ? 'Put all back' : 'Clear all';
   $('#sgh-all').disabled = !rows.length;
-  $('#sgh-list').innerHTML = rows.length ? rows.map(r => `<div class="sgh-item"><p>${esc(r.text)}</p>
-    <div class="sgh-meta"><span>${esc(r.name || 'Anonymous')}</span><span>${esc(r.created_at.slice(0, 16))}</span>
-      ${cleared ? `<span>Cleared ${esc(r.cleared_at.slice(0, 16))}${r.cleared_by ? ' by ' + esc(r.cleared_by) : ''}</span>` : ''}
-      <button class="btn sm${cleared ? '' : ' quiet'}" onclick="suggestClear([${r.id}], ${cleared})">${cleared ? 'Put back' : 'Clear'}</button></div></div>`).join('')
-    : `<div class="empty">${cleared ? 'Nothing cleared.' : 'No suggestions yet.'}</div>`;
+  const who = r => `<span>${esc(r.name || 'Anonymous')}</span><span>${esc(r.created_at.slice(0, 16))}</span>`;
+  const item = r => {
+    if (tab === 'completed') return `<div class="sgh-item done"><p>${esc(r.text)}</p>
+      <div class="sgh-meta">${who(r)}<span class="sgh-done">✓ Taken care of by <b>${esc(r.completed_by)}</b> on <b>${esc(r.completed_on)}</b></span>
+        <button class="btn sm quiet" onclick="suggestReopen(${r.id})">Reopen</button></div></div>`;
+    if (tab === 'cleared') return `<div class="sgh-item"><p>${esc(r.text)}</p>
+      <div class="sgh-meta">${who(r)}<span>Cleared ${esc(r.cleared_at.slice(0, 16))}${r.cleared_by ? ' by ' + esc(r.cleared_by) : ''}</span>
+        <button class="btn sm" onclick="suggestClear([${r.id}], true)">Put back</button></div></div>`;
+    const doing = SUGGEST_DOING === r.id;
+    const nameField = ENCODERS.length
+      ? `<select class="i" id="sgc-by"><option value="">Pick a name</option>${ENCODERS.map(n => `<option>${esc(n)}</option>`).join('')}</select>`
+      : `<input class="i" id="sgc-by" maxlength="40" autocomplete="off" list="dl-names">`;
+    return `<div class="sgh-item${doing ? ' doing' : ''}"><p>${esc(r.text)}</p>
+      <div class="sgh-meta">${who(r)}${doing ? '' : `<span class="sgh-acts"><button class="btn sm quiet" onclick="suggestClear([${r.id}])">Clear</button>
+        <button class="btn sm primary" onclick="suggestStartComplete(${r.id})">Complete</button></span>`}</div>
+      ${doing ? `<div class="sgh-complete">
+        <label class="f">Worked on by${nameField}</label>
+        <label class="f">Date taken care of<input class="i" id="sgc-on" type="date" value="${localDay()}" max="${localDay()}"></label>
+        <span class="sgh-acts"><button class="btn sm" onclick="suggestStartComplete(null)">Cancel</button>
+          <button class="btn sm primary" onclick="suggestComplete(${r.id})">Mark complete</button></span></div>` : ''}</div>`;
+  };
+  $('#sgh-list').innerHTML = rows.length ? rows.map(item).join('')
+    : `<div class="empty">${SUGGEST_EMPTY[tab]}</div>`;
 }
-document.querySelectorAll('#sgh-tabs button').forEach(b => b.onclick = () => { SUGGEST_TAB = b.dataset.t; $('#sgh-msg').textContent = ''; renderSuggestHub(); });
+async function suggestStartComplete(id) {
+  if (id !== null) await loadEncoders();
+  SUGGEST_DOING = id; $('#sgh-msg').textContent = ''; renderSuggestHub();
+  if (id !== null) $('#sgc-by').focus();
+}
+async function suggestComplete(id) {
+  const by = $('#sgc-by').value.trim(), on = $('#sgc-on').value;
+  if (!by) { $('#sgh-msg').textContent = 'Pick who worked on it.'; $('#sgc-by').focus(); return; }
+  if (!on) { $('#sgh-msg').textContent = 'Pick the date it was taken care of.'; $('#sgc-on').focus(); return; }
+  try {
+    SUGGEST = await api(`/api/suggestions/${id}/complete`, {method: 'POST', body: {by, on}});
+    SUGGEST_DOING = null; renderSuggestHub();
+    $('#sgh-msg').textContent = `Marked complete by ${by}. It is in the Completed list.`;
+  } catch (e) { if (e.data && e.data.open) { SUGGEST = e.data; SUGGEST_DOING = null; renderSuggestHub(); } $('#sgh-msg').textContent = e.message; }
+}
+async function suggestReopen(id) {
+  try { SUGGEST = await api(`/api/suggestions/${id}/complete`, {method: 'POST', body: {reopen: true}}); renderSuggestHub(); $('#sgh-msg').textContent = 'Moved back to Open.'; }
+  catch (e) { toast(e.message, true); }
+}
+document.querySelectorAll('#sgh-tabs button').forEach(b => b.onclick = () => { SUGGEST_TAB = b.dataset.t; SUGGEST_DOING = null; $('#sgh-msg').textContent = ''; renderSuggestHub(); });
 async function suggestClear(ids, restore = false, all = false) {
   try {
     const d = await api('/api/suggestions/clear', {method: 'POST', body: {ids, all, restore}});
