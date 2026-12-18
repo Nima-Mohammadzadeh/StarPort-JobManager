@@ -13,6 +13,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Tools > Suggestions box: anyone can send an idea or problem, name optional; the box clears once it is recorded. The Suggestions hub lists open suggestions. Complete records who worked on it (operator list) and the date it was taken care of, and keeps it under Completed. Clear drops one without work; cleared ones can be put back for 30 days.
+
 ## [3.7.0] - 2026-12-18
 
 ### Added
