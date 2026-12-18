@@ -850,8 +850,8 @@ body.pane-over .job-pane{box-shadow:-14px 0 36px rgba(16,37,42,.22)}
 .job-pane .jm-tiles .tile:nth-child(n+3){border-top:1px solid var(--line)}
 .job-pane .jm-body{grid-template-columns:minmax(0,1fr);padding:2px 18px 24px}
 .job-pane .jm-body .jm-col:last-child .d-sec:first-child{padding-top:12px;border-top:1px solid var(--row-line)}
-.job-pane .jm-more{margin-left:0}
-.job-pane .jm-more .menu{left:0;right:auto;max-width:calc(var(--pw) - 36px)}
+.job-pane .jm-more{margin-left:auto}
+.job-pane .jm-more .menu{left:auto;right:0;max-width:calc(var(--pw) - 36px)}
 .job-pane #d-notes{max-height:none}
 .jp-nav{display:flex;gap:2px;flex:none}
 .jp-nav .btn{padding:4px 8px}
@@ -2087,17 +2087,48 @@ function saveNoteDraft() {
   const b = $('#d-body'), ta = $('#d-note-body');
   if (b && b.dataset.job && ta) NOTE_DRAFTS[b.dataset.job] = ta.value;
 }
-document.addEventListener('click', e => { const m = $('#jm-more'); if (m && m.open && !m.contains(e.target)) m.open = false; });
+document.addEventListener('click', e => { const m = $('#jm-more'); if (m && m.open && (!m.contains(e.target) || e.target.closest('.menu button'))) m.open = false; });
+/* job-pane-actions:start */
+/* Which job pane actions sit out front and which go in the ⋯ menu (tests/job_pane_test.js). */
+const JP_NEXT_STATUS = {'Pending': ['Start job', 'In Progress'], 'In Progress': ['Mark complete', 'Complete'],
+  'On Hold': ['Resume job', 'In Progress'], 'Complete': ['Reopen job', 'In Progress'], 'Cancelled': ['Reopen job', 'Pending']};
+function jpActions(job, rollCount) {
+  const archived = !!job.archived_at, next = JP_NEXT_STATUS[job.status];
+  const primary = archived || !next ? null : {label: next[0], status: next[1]};
+  const front = [rollCount ? 'roll_tracking' : null, 'open_folder', 'edit'].filter(Boolean);
+  const menu = [
+    job.status === 'In Progress' && !archived ? 'hold' : null,
+    'roll_sheet',
+    !archived && (job.upc || job.data_sheet) ? 'add_data' : null,
+    archived ? null : job.priority_rank ? 'priority_remove' : 'priority_add',
+    archived ? 'unarchive' : 'archive',
+    'set_status', 'delete'].filter(Boolean);
+  return {primary, front, menu};
+}
+/* job-pane-actions:end */
 function renderDrawer(keepRoll) {
   const {job: j, rolls, files, total_qty, end_serial, folder_exists} = CURRENT;
   const adds = CURRENT.additions || [], ranges = CURRENT.serial_ranges || [];
   const addedQty = adds.reduce((a, x) => a + x.quantity, 0), baseQty = (total_qty || 0) - addedQty;
-  const canAdd = !j.archived_at && (j.upc || j.data_sheet);
   const rangeHtml = ranges.map(r => `${ranges.length > 1 ? `<small>${esc(r.label)}</small> ` : ''}${fmt(r.start)} – ${fmt(r.end)}`).join('<br>');
   const done = rolls.filter(r => r.status === 'complete' || r.status === 'verified').length;
   const archived = !!j.archived_at;
-  const next = {'Pending': ['Start job', 'In Progress'], 'In Progress': ['Mark complete', 'Complete'],
-                'On Hold': ['Resume job', 'In Progress'], 'Complete': ['Reopen job', 'In Progress'], 'Cancelled': ['Reopen job', 'Pending']}[j.status];
+  const acts = jpActions(j, rolls.length);
+  const actHtml = {
+    roll_tracking: `<button class="btn" onclick="trackJob(${j.id})">Roll tracking</button>`,
+    open_folder: `<button class="btn" onclick="openFolder()" ${j.folder_path ? '' : 'disabled'}>Open folder</button>`,
+    edit: `<button class="btn" onclick="openEdit()" title="Edit details" aria-label="Edit details">Edit</button>`,
+    hold: `<button class="btn sm" onclick="setStatus('On Hold')">Put on hold</button>`,
+    roll_sheet: `<button class="btn sm" onclick="window.open('/jobs/${j.id}/roll-sheet?print=1','_blank')" ${rolls.length ? '' : 'disabled'}>Print roll sheet</button>`,
+    add_data: `<button class="btn sm" onclick="openAddData()">Add data</button>`,
+    priority_add: `<button class="btn sm" onclick="priorityChange('add', ${j.id})">Add to priority</button>`,
+    priority_remove: `<button class="btn sm" onclick="priorityChange('remove', ${j.id})">Remove from priority (#${j.priority_rank})</button>`,
+    archive: `<button class="btn sm" onclick="archiveJob(false)">Archive</button>`,
+    unarchive: `<button class="btn sm" onclick="archiveJob(true)">Move back to jobs</button>`,
+    set_status: `<label for="jm-status">Set status</label>
+        <select class="i" id="jm-status" onchange="setStatus(this.value)">${META.statuses.map(x => `<option ${x === j.status ? 'selected' : ''}>${x}</option>`).join('')}</select>`,
+    delete: `<div class="sep"></div><button class="btn sm danger" onclick="deleteJob()">Delete job record…</button>`,
+  };
   const tile = (k, v, extra = '') => `<div class="tile"><dt>${k}</dt><dd>${v}${extra}</dd></div>`;
   const sub = [j.title, j.job_number, j.inlay_type, j.label_size].filter(Boolean).map(esc).join(' \u00b7 ') + (archived ? ', archived ' + day(j.archived_at) : '');
   const running = rolls.filter(isRunning).length;
@@ -2118,22 +2149,10 @@ function renderDrawer(keepRoll) {
     </dl>
     ${ranges.length ? `<div class="jm-serial"><span class="k">Serials</span><span class="data v">${rangeHtml}</span></div>` : ''}
     <div class="d-actions">
-      ${archived || !next ? '' : `<button class="btn primary" onclick="setStatus('${next[1]}', this)">${next[0]}</button>`}
-      ${j.status === 'In Progress' && !archived ? `<button class="btn" onclick="setStatus('On Hold')">Put on hold</button>` : ''}
-      ${rolls.length ? `<button class="btn" onclick="trackJob(${j.id})">Roll tracking</button>` : ''}
-      <button class="btn" onclick="openFolder()" ${j.folder_path ? '' : 'disabled'}>Open folder</button>
-      <button class="btn" onclick="window.open('/jobs/${j.id}/roll-sheet?print=1','_blank')" ${rolls.length ? '' : 'disabled'}>Roll sheet</button>
-      <button class="btn" onclick="openEdit()">Edit</button>
-      <details class="jm-more" id="jm-more"><summary class="btn" aria-label="More actions">More ▾</summary><div class="menu">
-        ${canAdd ? `<button class="btn sm" onclick="openAddData()">Add data</button>` : ''}
-        ${archived ? '' : j.priority_rank ? `<button class="btn sm" onclick="priorityChange('remove', ${j.id})">Remove from priority (#${j.priority_rank})</button>`
-                                           : `<button class="btn sm" onclick="priorityChange('add', ${j.id})">Add to priority</button>`}
-        ${archived ? `<button class="btn sm" onclick="archiveJob(true)">Move back to jobs</button>`
-                   : `<button class="btn sm" onclick="archiveJob(false)">Archive</button>`}
-        <label for="jm-status">Set status</label>
-        <select class="i" id="jm-status" onchange="setStatus(this.value)">${META.statuses.map(x => `<option ${x === j.status ? 'selected' : ''}>${x}</option>`).join('')}</select>
-        <div class="sep"></div>
-        <button class="btn sm danger" onclick="deleteJob()">Delete job record…</button>
+      ${acts.primary ? `<button class="btn primary" onclick="setStatus('${acts.primary.status}', this)">${acts.primary.label}</button>` : ''}
+      ${acts.front.map(k => actHtml[k]).join('')}
+      <details class="jm-more" id="jm-more"><summary class="btn" aria-label="More actions" title="More actions">⋯</summary><div class="menu">
+        ${acts.menu.map(k => actHtml[k]).join('')}
       </div></details>
     </div>`;
 
@@ -2295,6 +2314,8 @@ const isRunning = r => r.status === 'running';
 function closeOv(id) { $('#' + id).classList.remove('on'); }
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
+  const more = $('#jm-more');
+  if (more && more.open) { more.open = false; more.querySelector('summary').focus(); return; }
   const open = [...document.querySelectorAll('.ov.on')].pop();
   if (open) open.classList.remove('on');
   else if (jobOpen()) closeDrawer();

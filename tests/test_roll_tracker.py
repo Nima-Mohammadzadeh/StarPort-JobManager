@@ -15,3 +15,12 @@ def test_roll_tracker_node_tests():
     r = subprocess.run([node, "--test", os.path.join(HERE, "roll_tracker_test.js")],
                        capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_job_pane_node_tests():
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed")
+    r = subprocess.run([node, "--test", os.path.join(HERE, "job_pane_test.js")],
+                       capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stdout + r.stderr
