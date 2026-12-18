@@ -15,7 +15,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ### Changed
 - Job pane: status button plus Roll tracking, Open folder and Edit out front; everything else moved into the ⋯ menu. Esc closes the menu without closing the job, and the menu stays inside the pane.
-- Jobs screen: Group by, row density and collapse-all moved into one View menu; Priority and Recent activity share the side column as tabs (the last one used is remembered).
+- Jobs screen: Priority and Recent activity share the side column as tabs in one card (the last one used is remembered).
 
 ## [3.4.0] - 2026-12-18
 

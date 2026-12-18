@@ -543,10 +543,6 @@ details.more p.d{margin:6px 0 0}
 .pc-head{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line)}
 .pc-head h2{font-size:14px;margin:0;font-weight:650}
 .pc-count{font-size:12px;color:var(--muted)}
-.bar-right{margin-left:auto}
-.view-menu .menu{right:0;left:auto;min-width:260px;gap:8px;padding:10px 12px}
-.view-menu .vm-row{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px;color:var(--muted);font-weight:500;padding:0}
-.view-menu .vm-row select{width:auto;margin:0}
 .side-tabs{display:flex;gap:2px;margin:0;padding:0 4px;border-bottom:1px solid var(--line);flex:none}
 .side-tabs button{padding:8px 12px;font-size:13px}
 .side-tabs .pc-count{margin-left:4px}
@@ -1265,18 +1261,17 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
       </div>
       <label class="inline-sel">Status <select class="i" id="status-sel" onchange="STATUS_FILTER=this.value;renderJobs()"></select></label>
       <div class="bar-right">
-        <details class="jm-more view-menu" id="view-menu"><summary class="btn sm" aria-label="View options">View ▾</summary><div class="menu">
-          <label class="vm-row">Group by <select class="i" id="group-by" onchange="setGroupBy(this.value)">
+        <label class="inline-sel">Group by
+          <select class="i" id="group-by" onchange="setGroupBy(this.value)">
             <option value="status">Status</option><option value="customer">Customer</option>
             <option value="due">Due date</option><option value="none">No grouping</option></select></label>
-          <div class="vm-row"><span>Rows</span><div class="seg sm icons" id="density-seg" role="group" aria-label="Row density">
+        <div class="seg sm icons" id="density-seg" role="group" aria-label="Row density">
           <button data-d="compact" onclick="setDensity('compact')" title="Compact rows" aria-label="Compact rows">
             <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 4.5h14M3 8h14M3 11.5h14M3 15h14"/></svg></button>
           <button data-d="comfy" onclick="setDensity('comfy')" title="Roomy rows" aria-label="Roomy rows">
-            <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 4h14M3 10h14M3 16h14"/></svg></button></div></div>
-          <div class="vm-row"><span>Groups</span><button class="btn sm icon-btn" id="grp-toggle-all" onclick="toggleAllGroups()" title="Collapse all groups" aria-label="Collapse all groups">
-          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 7 5 5 5-5"/></svg></button></div>
-        </div></details>
+            <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 4h14M3 10h14M3 16h14"/></svg></button></div>
+        <button class="btn sm icon-btn" id="grp-toggle-all" onclick="toggleAllGroups()" title="Collapse all groups" aria-label="Collapse all groups">
+          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 7 5 5 5-5"/></svg></button>
       </div>
     </div>
     <div class="with-feed">
@@ -2034,7 +2029,6 @@ $('#q-archive').oninput = debounce(archiveFilter, 300);
 let OPEN_SEQ = 0, NAV_ID = null;
 const FOLD = {notes: true, info: true, files: false};   // which drawer sections are open (kept between jobs)
 async function openJob(id, keepRoll) {
-  const vm = $('#view-menu'); if (vm) vm.open = false;
   const seq = ++OPEN_SEQ;                              // quick J/K presses: only the last request renders
   NAV_ID = id;
   let d;
@@ -2123,7 +2117,6 @@ function saveNoteDraft() {
   if (b && b.dataset.job && ta) NOTE_DRAFTS[b.dataset.job] = ta.value;
 }
 document.addEventListener('click', e => { const m = $('#jm-more'); if (m && m.open && (!m.contains(e.target) || e.target.closest('.menu button'))) m.open = false; });
-document.addEventListener('click', e => { const m = $('#view-menu'); if (m && m.open && !m.contains(e.target)) m.open = false; });
 /* job-pane-actions:start */
 /* Which job pane actions sit out front and which go in the ⋯ menu (tests/job_pane_test.js). */
 const JP_NEXT_STATUS = {'Pending': ['Start job', 'In Progress'], 'In Progress': ['Mark complete', 'Complete'],
@@ -2352,10 +2345,8 @@ document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   const open = [...document.querySelectorAll('.ov.on')].pop();
   if (open) { open.classList.remove('on'); return; }
-  for (const id of ['#jm-more', '#view-menu']) {
-    const m = $(id);
-    if (m && m.open) { m.open = false; m.querySelector('summary').focus(); return; }
-  }
+  const more = $('#jm-more');
+  if (more && more.open) { more.open = false; more.querySelector('summary').focus(); return; }
   if (jobOpen()) closeDrawer();
 });
 

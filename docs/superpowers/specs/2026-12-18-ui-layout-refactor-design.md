@@ -55,6 +55,10 @@ The goal is less clutter and fewer clicks. Nothing operators use is removed.
 
 ### 2. Jobs screen
 
+> **Update 2026-12-18 (user decision):** the View menu was built, reviewed in screenshots and dropped. Group by, row density
+> and collapse-all stay in the bar where they were. Only the Priority/Activity tabs ship. The job pane is left as it is
+> (it floats over the page), so the "covers the side column" line below no longer applies.
+
 ```
 Jobs  [search………………]  Status ▾   View ▾
 ┌──────────────── table ────────────────┬─ Priority | Activity ─┐

@@ -36,21 +36,7 @@ const isOpen = (p, sel) => p.evaluate(s => !!(document.querySelector(s) || {}).o
   let p = await page(b);
   await shot(p, '1-jobs');
   if (check) {
-    ok('bar controls', (await vis(p, '#q-jobs')) && (await vis(p, '#status-sel')) && (await vis(p, '#view-menu summary')) && !(await vis(p, '#group-by')));
-    await p.click('#view-menu summary'); await p.waitForTimeout(150);
-    ok('view menu opens', (await isOpen(p, '#view-menu')) && (await vis(p, '#group-by')) && (await vis(p, '#density-seg')) && (await vis(p, '#grp-toggle-all')));
-    await shot(p, '2-view-menu');
-    await p.selectOption('#group-by', 'status'); await p.waitForTimeout(150);
-    ok('change keeps menu open', (await isOpen(p, '#view-menu')) && (await p.$eval('#jobs-table', t => t.className)).includes('g-status'));
-    await p.selectOption('#group-by', 'none'); await p.waitForTimeout(150);
-    const hidNone = !(await vis(p, '#grp-toggle-all'));
-    await p.selectOption('#group-by', 'customer'); await p.waitForTimeout(150);
-    ok('groups row follows group by', hidNone && (await vis(p, '#grp-toggle-all')));
-    await p.keyboard.press('Escape'); await p.waitForTimeout(150);
-    ok('esc closes view menu', !(await isOpen(p, '#view-menu')));
-    await p.click('#view-menu summary'); await p.waitForTimeout(150);
-    await p.click('#jobs-table thead th:first-child'); await p.waitForTimeout(150);
-    ok('click outside closes', !(await isOpen(p, '#view-menu')));
+    ok('bar controls in place', (await vis(p, '#q-jobs')) && (await vis(p, '#status-sel')) && (await vis(p, '#group-by')) && (await vis(p, '#density-seg')) && (await vis(p, '#grp-toggle-all')));
     const tabs = await p.$$eval('#side-tabs [role=tab]', t => t.map(x => x.textContent.trim()));
     await p.click('#side-tabs [role=tab]:nth-child(2)'); await p.waitForTimeout(400);
     ok('tabs', tabs[0].startsWith('Priority') && tabs[1].startsWith('Activity') && (await vis(p, '#feed-list')) && !(await vis(p, '#pc-list')) &&
@@ -61,7 +47,6 @@ const isOpen = (p, sel) => p.evaluate(s => !!(document.querySelector(s) || {}).o
     await p.focus('#side-tabs [role=tab]:nth-child(2)'); await p.keyboard.press('ArrowLeft'); await p.waitForTimeout(200);
     ok('arrow keys switch tabs', (await p.$eval('#side-tabs [role=tab]:nth-child(1)', t => t.getAttribute('aria-selected'))) === 'true');
   } else {
-    await shot(p, '2-view-menu');
     await p.evaluate(() => document.querySelector('#feed-list').scrollIntoView({block: 'center'}));
     await p.waitForTimeout(200);
     await shot(p, '3-activity');
