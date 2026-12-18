@@ -37,6 +37,14 @@ const frontTexts = p => p.$$eval('#job-pane .d-actions > .btn', bs => bs.filter(
   let p = await page(b);
   await openTicket(p, '40121');
   await shot(p, '1-in-progress');
+  if (check) {
+    const c = await p.evaluate(() => {
+      const bg = e => getComputedStyle(e).backgroundColor;
+      const pane = document.querySelector('#job-pane'), secs = [...document.querySelectorAll('#job-pane .d-sec')];
+      return {pane: bg(pane), secs: secs.map(bg), radius: secs.map(e => parseFloat(getComputedStyle(e).borderTopLeftRadius)), head: bg(document.querySelector('#job-pane .d-head'))};
+    });
+    ok('sections are cards on a darker background', c.secs.length >= 2 && c.secs.every(b => b !== c.pane && b !== 'rgba(0, 0, 0, 0)') && c.radius.every(r => r >= 8) && c.head !== c.pane, JSON.stringify(c));
+  }
   if (check) ok('front buttons', JSON.stringify(await frontTexts(p)) === JSON.stringify(['Mark complete', 'Roll tracking', 'Open folder', 'Edit']), JSON.stringify(await frontTexts(p)));
   await p.click('#jm-more summary');
   await p.waitForTimeout(150);
