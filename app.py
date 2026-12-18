@@ -1113,6 +1113,22 @@ BATCH_RECOMMENDED = (("job_ticket", "Ticket"), ("label_size", "Label size"), ("i
 _BATCH_NUMBERS = ("quantity", "lpr", "qty_db", "overage_pct", "start_serial")
 
 
+def batch_kind(v):
+    """The row's Type column: "" (decide from the UPC and customer), "upc", "special" or a data sheet key.
+    Pasted text is matched too: "UPC item", "Special", a sheet key, its customer or its label. None if unknown."""
+    n = re.sub(r"\s+", " ", str(v or "")).strip().lower()
+    if n in ("", "auto"):
+        return ""
+    if n in ("upc", "upc item", "standard", "normal", "normal upc item"):
+        return "upc"
+    if n in ("special", "special (no upc)", "no upc", "none"):
+        return "special"
+    for k, c in DATA_SHEETS.items():
+        if n in (k, c["customer"].lower(), c["label"].lower(), f"{c['customer'].lower()} database"):
+            return k
+    return None
+
+
 def _batch_due(v, today=None):
     """A due date as YYYY-MM-DD, from the ways people type or paste one. ValueError if it can't be read."""
     v = (v or "").strip()
@@ -1160,6 +1176,26 @@ def prepare_batch(rows):
             filled, errors, missing = {}, [], []
             blank = lambda k: job.get(k) in (None, "")
             upc = str(job.get("upc") or "")
+            kind = batch_kind(job.pop("kind", ""))
+            if kind is None:
+                errors.append("Type isn't one of the choices")
+            elif kind == "upc":
+                job["job_type"] = "standard"
+                if not upc:
+                    errors.append("A UPC item needs a UPC")
+            elif kind:
+                job["job_type"] = "special"
+                if upc:
+                    errors.append("This type has no UPC. Clear the UPC, or choose UPC item")
+                if kind == "special":
+                    job["no_data_sheet"] = True; job["data_sheet"] = ""
+                else:
+                    job["data_sheet"] = kind
+                    want = DATA_SHEETS[kind]["customer"]
+                    if blank("customer"):
+                        job["customer"] = want; filled["customer"] = {"value": want, "from": f"the {want} database"}
+                    elif sheet_customer(job["customer"]) != want:
+                        errors.append(f"The {want} database is only for customer {want}")
             upc_ok = False
             if upc:
                 v = validate_upc(upc)

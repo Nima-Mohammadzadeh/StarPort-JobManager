@@ -166,3 +166,36 @@ def test_check_limits(jm):
     assert c.post("/api/jobs/batch/check", json={"jobs": []}).status_code == 400
     assert c.post("/api/jobs/batch/check", json={"jobs": [{}] * 101}).status_code == 400
     assert _check(jm, ["junk"])["rows"][0]["errors"] == ["This row isn't a job"]
+
+
+def test_type_column_upc_item_needs_a_upc(jm):
+    r = _check(jm, [_full(1, kind="UPC item")])["rows"][0]
+    assert "A UPC item needs a UPC" in r["errors"]
+    out = _create(jm, [_full(2, kind="upc", upc=jm.upc(20))])
+    assert out["created"] == 1 and _job(jm, out["results"][0]["job_id"])["job_type"] == "standard"
+
+
+def test_type_column_picks_a_customer_database(jm):
+    r = _check(jm, [{"kind": "cdo_seq", "title": "Asset tags", "quantity": "10"}])["rows"][0]
+    assert r["errors"] == [] and r["filled"]["customer"]["value"] == "CDO" and r["data_sheet"].startswith("CDO")
+    assert _check(jm, [_full(1, kind="CDO database", customer="Acme")])["rows"][0]["errors"] == \
+        ["The CDO database is only for customer CDO"]
+    assert "This type has no UPC. Clear the UPC, or choose UPC item" in \
+        _check(jm, [_full(2, kind="go2_rand", customer="GO2", upc=jm.upc(21))])["rows"][0]["errors"]
+    out = _create(jm, [{"kind": "Venture Research", "title": "Tags", "quantity": "10", "job_ticket": "V1"}])
+    assert out["created"] == 1, out
+    j = _job(jm, out["results"][0]["job_id"])
+    assert (j["customer"], j["data_sheet"]) == ("Venture Research", "venture_seq")
+
+
+def test_type_column_special_skips_the_customer_database(jm):
+    out = _create(jm, [_full(1, kind="special", customer="CDO")])
+    assert out["created"] == 1, out
+    assert _job(jm, out["results"][0]["job_id"])["data_sheet"] is None
+    assert _check(jm, [_full(2, kind="banana")])["rows"][0]["errors"] == ["Type isn't one of the choices"]
+
+
+def test_type_auto_still_decides_from_upc_and_customer(jm):
+    a, b = _check(jm, [_full(1, kind="", upc=jm.upc(22)), _full(2, kind="Auto", customer="GO2")])["rows"]
+    assert a["errors"] == [] and a["data_sheet"] is None
+    assert b["data_sheet"].startswith("GO2")
