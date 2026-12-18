@@ -13,6 +13,7 @@ from datetime import datetime
 from pathlib import Path
 
 from branding import ASSETS
+from safe_path import inside
 
 APP_NAME = 'Label Spec Builder'
 WEB = Path(__file__).resolve().parent / 'web' / 'label-spec'
@@ -23,9 +24,21 @@ DELETED = '_Deleted'
 MAX_SPEC = 1024 * 1024
 MAX_LIST = 2000
 NAME_RE = re.compile(r'[\w][\w .()\-]{0,150}\.json', re.ASCII)
-SCRIPT_RE = re.compile(r'<script>(.*?)</script>', re.S)
 
 _page_cache = {}
+
+
+def _inline_scripts(text):
+    """The builder page's own inline <script> blocks, so the CSP can allow exactly those (not an HTML filter)."""
+    out, i = [], 0
+    while True:
+        a = text.find('<script>', i)
+        if a < 0:
+            return out
+        b = text.find('</script>', a)
+        if b < 0:
+            return out
+        out.append(text[a + 8:b]); i = b + 9
 
 
 def builder_page():
@@ -40,7 +53,7 @@ def builder_page():
     if _page_cache.get('key') != key:
         text = BUILDER.read_text(encoding='utf-8')
         hashes = ' '.join("'sha256-" + base64.b64encode(hashlib.sha256(s.encode('utf-8')).digest()).decode() + "'"
-                          for s in SCRIPT_RE.findall(text))
+                          for s in _inline_scripts(text))
         csp = ("default-src 'none'; script-src 'self' " + hashes + "; style-src 'unsafe-inline'; "
                "img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'self'")
         _page_cache.update(key=key, body=text.encode('utf-8'), csp=csp)
@@ -97,7 +110,7 @@ def list_specs(root):
 
 
 def read_spec(root, name):
-    path = folder(root) / safe_name(name)
+    path = inside(folder(root), safe_name(name))
     raw = path.read_bytes()
     return raw.decode('utf-8-sig'), _mod_ms(path)
 
@@ -107,8 +120,8 @@ def save_spec(root, name, body):
     validate(body)
     base = folder(root)
     base.mkdir(parents=True, exist_ok=True)
-    path = base / safe_name(name)
-    tmp = base / f'.{path.name}.{os.getpid()}.tmp'
+    path = inside(base, safe_name(name))
+    tmp = inside(base, f'.{path.name}.{os.getpid()}.tmp')
     tmp.write_bytes(body)
     os.replace(tmp, path)
     return _mod_ms(path)
@@ -116,12 +129,12 @@ def save_spec(root, name, body):
 
 def delete_spec(root, name):
     """Move the spec to _Label_Specs/_Deleted so it can be recovered."""
-    path = folder(root) / safe_name(name)
+    path = inside(folder(root), safe_name(name))
     if not path.is_file():
         raise FileNotFoundError(name)
     bin_ = folder(root) / DELETED
     bin_.mkdir(exist_ok=True)
-    target = bin_ / f"{datetime.now().strftime('%Y%m%d-%H%M%S')}_{path.name}"
+    target = inside(bin_, f"{datetime.now().strftime('%Y%m%d-%H%M%S')}_{path.name}")
     shutil.move(str(path), str(target))
     return target
 

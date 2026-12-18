@@ -1,6 +1,7 @@
 """
 Encoding Checklist Generator — single-page printable checklist saved in the job folder.
 """
+from safe_paths import contained
 import os, math, json
 from html import escape as _esc
 from datetime import datetime
@@ -396,7 +397,7 @@ header{{
 </html>"""
 
         os.makedirs(job_dir, exist_ok=True)
-        out_path = os.path.join(job_dir, f"Encoding Checklist - {job_number}.html")
+        out_path = contained(job_dir, os.path.join(job_dir, f"Encoding Checklist - {job_number}.html"))
         with open(out_path, "w", encoding="utf-8") as f:
             f.write(html)
         result["success"] = True

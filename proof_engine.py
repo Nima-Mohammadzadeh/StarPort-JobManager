@@ -212,4 +212,5 @@ def job_status(job_number, ticket=None, upc=None, customer=None, size=None, desc
             out["build"] = f"{PREFIX}/?" + urlencode({"build": urlencode({k: v for k, v in prefill.items() if v})})
         return out
     except Exception as e:                                     # noqa: BLE001
-        return {"state": "error", "message": f"The Proof Library could not be read: {e}"}
+        print(f"[PROOFS] job proof lookup failed: {e!r}")             # details stay in the host window
+        return {"state": "error", "message": "The Proof Library could not be read. See the Job Manager window on the host."}

@@ -2906,7 +2906,7 @@ function barcode(cx,y,h,upc,ds,m=MOD,gp){
     if(bits[i]==="1"){let j=i;while(j<bits.length&&bits[j]==="1"&&isG(j)===isG(i))j++;
       o+=`<rect x="${(x+i*m).toFixed(3)}" y="${y}" width="${((j-i)*m).toFixed(3)}" height="${(h+(isG(i)?ext:0)).toFixed(2)}" fill="${INK}"/>`;i=j}else i++}
   const by=(y+h+gap+cap).toFixed(2);
-  const t=(px,s)=>`<text x="${px.toFixed(2)}" y="${by}" font-size="${ds}" text-anchor="middle" fill="${INK}">${s}</text>`;
+  const t=(px,s)=>`<text x="${px.toFixed(2)}" y="${by}" font-size="${ds}" text-anchor="middle" fill="${INK}">${esc(s)}</text>`;
   let d=t(x-6.9*m,upc[0])+t(x+101.3*m,upc[11]);
   for(let k=0;k<5;k++){d+=t(x+(13.4+7.2*k)*m,upc[1+k])+t(x+(52.8+7.3*k)*m,upc[6+k])}
   return o+d;
@@ -3034,7 +3034,7 @@ function barcodeEAN(cx,y,h,ean,ds,m=MOD,gp){
   const ext=gap+0.5*cap,isG=k=>k<3||(k>=45&&k<50)||k>=92;
   while(i<bits.length){if(bits[i]==="1"){let j=i;while(j<bits.length&&bits[j]==="1"&&isG(j)===isG(i))j++;
       o+=`<rect x="${(x+i*m).toFixed(3)}" y="${y}" width="${((j-i)*m).toFixed(3)}" height="${(h+(isG(i)?ext:0)).toFixed(2)}" fill="${INK}"/>`;i=j}else i++}
-  const by=(y+h+gap+cap).toFixed(2),t=(px,s)=>`<text x="${px.toFixed(2)}" y="${by}" font-size="${ds}" text-anchor="middle" fill="${INK}">${s}</text>`;
+  const by=(y+h+gap+cap).toFixed(2),t=(px,s)=>`<text x="${px.toFixed(2)}" y="${by}" font-size="${ds}" text-anchor="middle" fill="${INK}">${esc(s)}</text>`;
   let d=t(x-6.9*m,ean[0]);for(let k=0;k<6;k++)d+=t(x+(6.5+7*k)*m,ean[1+k])+t(x+(53.5+7*k)*m,ean[7+k]);
   return o+d}
 /* Code 128: set B for text, set C for runs of digits (two digits per symbol) */
@@ -3197,11 +3197,11 @@ function extraArt(list,off,W,H,c){
     else if(x.k==="epc"){const mk=$("epcmark").value==="none"?"tm":$("epcmark").value,sz=26-PT;
       body=`<svg x="${(W/2-sz/2).toFixed(1)}" y="${(H/2-sz/2).toFixed(1)}" width="${sz}" height="${sz}" viewBox="${EPC_VEC[mk].vb.join(" ")}">${EPC_VEC[mk].inner}</svg>`}
     else{const fs=Math.min(7.2,H*0.22);body=`<text x="${(W/2).toFixed(1)}" y="${(H/2+fs*0.35).toFixed(2)}" font-size="${fs.toFixed(2)}" text-anchor="middle" fill="${INK}">${esc(x.t||"Text")}</text>`}
-    return body?`<g data-obj="${x.id}"${tf}>${body}</g>`:""}).join("")}
+    return body?`<g data-obj="${esc(x.id)}"${tf}>${body}</g>`:""}).join("")}
 const XNAME={desc:"Text",item:"Text",upc:"Text",bc:"Barcode",epc:"EPC mark",img:"Image"};
 function syncX(){const a=getXtra(),sig=JSON.stringify(a.map(x=>[x.id,x.k,x.ty||""]));$("xbox").hidden=!a.length;
   if($("xlist").dataset.sig===sig)return;$("xlist").dataset.sig=sig;
-  $("xlist").innerHTML=a.map(x=>`<div class="xrow" data-id="${x.id}"><span class="xk">${XNAME[x.k]||"Item"}</span>${x.k==="bc"?`<select class="xty" aria-label="Barcode type">${Object.entries(BC_NAMES).map(([v,l])=>`<option value="${v}"${v===x.ty?" selected":""}>${l}</option>`).join("")}</select>`:""}${x.k==="epc"||x.k==="img"?"":`<input type="text" class="xt" aria-label="Text" value="${esc(x.t||"")}" placeholder="${x.k==="bc"?"Barcode text":"Text on the label"}"${x.k==="bc"&&(x.ty==="upca"||x.ty==="ean13")?" hidden":""}>`}<button type="button" class="btn danger xdel">Remove</button></div>`).join("")}
+  $("xlist").innerHTML=a.map(x=>`<div class="xrow" data-id="${esc(x.id)}"><span class="xk">${XNAME[x.k]||"Item"}</span>${x.k==="bc"?`<select class="xty" aria-label="Barcode type">${Object.entries(BC_NAMES).map(([v,l])=>`<option value="${v}"${v===x.ty?" selected":""}>${l}</option>`).join("")}</select>`:""}${x.k==="epc"||x.k==="img"?"":`<input type="text" class="xt" aria-label="Text" value="${esc(x.t||"")}" placeholder="${x.k==="bc"?"Barcode text":"Text on the label"}"${x.k==="bc"&&(x.ty==="upca"||x.ty==="ean13")?" hidden":""}>`}<button type="button" class="btn danger xdel">Remove</button></div>`).join("")}
 $("xlist").addEventListener("input",e=>{const row=e.target.closest(".xrow");if(!row)return;const a=getXtra(),x=a.find(y=>y.id===row.dataset.id);if(!x)return;
   if(e.target.classList.contains("xt"))x.t=e.target.value;else if(e.target.classList.contains("xty")){x.ty=e.target.value;const t=row.querySelector(".xt");if(t)t.hidden=x.ty==="upca"||x.ty==="ean13";$("xlist").dataset.sig=""}
   setXtra(a);render()});
@@ -3477,7 +3477,7 @@ function removeEl(key){if(/^x\d+$/.test(key)){setXtra(getXtra().filter(x=>x.id!=
   if(key==="epc")$("epcmark").value="none";else if(EL_BOX[key])$(EL_BOX[key]).checked=false;else return;
   if(typeof SEL!=="undefined"&&SEL)SEL.delete(key);render()}
 /* an offset is [dx,dy] or [dx,dy,scale,originX,originY]: scale about the origin, then move */
-function offTf(o){return o.length>2?`translate(${o[0]} ${o[1]}) translate(${o[3]} ${o[4]}) scale(${o[2]}) translate(${-o[3]} ${-o[4]})`:`translate(${o[0]} ${o[1]})`}
+function offTf(o){o=Array.from(o,(v,i)=>Number.isFinite(+v)?+v:(i===2?1:0));/* numbers only: offsets come from the saved spec */return o.length>2?`translate(${o[0]} ${o[1]}) translate(${o[3]} ${o[4]}) scale(${o[2]}) translate(${-o[3]} ${-o[4]})`:`translate(${o[0]} ${o[1]})`}
 /* item box in label units before the move: hit rect less its padding, scaled about the origin */
 function geo(hit,o){const lx=+hit.getAttribute("x")+2,ly=+hit.getAttribute("y")+2,lw=+hit.getAttribute("width")-4,lh=+hit.getAttribute("height")-4;
   const sc=(o&&o[2])||1,ox=o&&o.length>2?o[3]:lx,oy=o&&o.length>2?o[4]:ly;
