@@ -13,6 +13,7 @@ Nothing here can stop a job being made: the registry is only ever read (never wr
 problem comes back as a plain message for the job's warnings. No registry file, no proof, no message.
 """
 import os
+import re
 import shutil
 import hashlib
 import threading
@@ -23,7 +24,9 @@ from config import PROOF_REGISTRY, PROOF_AUTO_PRINT, PROOF_PRINT_COMMAND, SYSTEM
 SHEET = "Proof Registry"
 HEADER = {"id": "Proof ID", "customer": "Customer", "kind": "UPC / Non-UPC", "item": "UPC / Item Number",
           "size": "Label Size", "date": "Date Last Modified", "pdf": "PDF Path", "src": "Source Path",
-          "sha": "PDF SHA-256", "desc": "Item Description"}
+          "sha": "PDF SHA-256", "desc": "Item Description", "color": "Print Color"}   # Print Color: optional column
+COLOR_FIELDS = ("printcolor", "ribboncolor", "coloredribbon")   # proof form field names, compared without case/spaces
+_color_cache = {}
 
 _lock = threading.Lock()
 _cache = {"key": None, "by_upc": {}}
@@ -89,6 +92,35 @@ def find(upc, customer=None):
         note = (f"The proof registry has {len(hits)} proofs for UPC {upc}; used the newest "
                 f"({pick['id']}, {pick['date']}). Check it is the right one.")
     return {"proof": pick, "others": len(hits) - 1, "note": note}
+
+
+def print_color(proof):
+    """The colored ribbon / print color the proof calls for: the registry's Print Color column if it has one,
+    else the "Print Color" field of the proof PDF (the fillable proof template). "" when it says nothing
+    or can't be read. Never raises."""
+    if proof.get("color"):
+        return proof["color"]
+    path = next((p for p in (proof.get("pdf"), proof.get("src")) if p and str(p).lower().endswith(".pdf") and os.path.isfile(p)), None)
+    if not path:
+        return ""
+    try:
+        st = os.stat(path)
+        sig = (path, st.st_mtime_ns, st.st_size)
+        if sig not in _color_cache:
+            from pypdf import PdfReader
+            fields = PdfReader(path, strict=False).get_fields() or {}
+            val = ""
+            for name, f in fields.items():
+                if re.sub(r"[^a-z0-9]", "", str(name).lower()) in COLOR_FIELDS:
+                    val = str((f or {}).get("/V") or "").lstrip("/").strip()
+                    if val:
+                        break
+            if len(_color_cache) > 500:
+                _color_cache.clear()
+            _color_cache[sig] = val
+        return _color_cache[sig]
+    except Exception:
+        return ""
 
 
 def _sha256(path):
@@ -176,7 +208,7 @@ def print_pdf(path):
 
 def attach(upc, customer, job_dir, print_it=None, printer=None):
     """Everything above for one new job. Returns {"found", "proof_id", "file", "printed", "warnings"} and never raises."""
-    out = {"found": False, "proof_id": None, "file": None, "printed": False, "warnings": []}
+    out = {"found": False, "proof_id": None, "color": "", "file": None, "printed": False, "warnings": []}
     try:
         r = find(upc, customer)
         if r["note"]:
@@ -184,7 +216,7 @@ def attach(upc, customer, job_dir, print_it=None, printer=None):
         p = r["proof"]
         if not p:
             return out
-        out.update(found=True, proof_id=p["id"])
+        out.update(found=True, proof_id=p["id"], color=print_color(p))
         dest, warn = copy_into(p, job_dir)
         if warn:
             out["warnings"].append(warn)

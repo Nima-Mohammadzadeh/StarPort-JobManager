@@ -407,7 +407,7 @@ function who(r, st) { return st === 'done' ? r.completed_by : st === 'running' ?
 function drawJob() {
   if (!S.d || S.d.job.id !== route().job) { $('#jhead').innerHTML = '<div class="empty">Loading job...</div>'; $('#rolls').innerHTML = ''; return; }
   const {job: j, rolls} = S.d;
-  $('#jhead').innerHTML = `<div class="hit"><div class="tk">${esc(j.job_ticket || j.job_number)}</div><div class="cu">${esc(j.customer)}</div><div class="it">${esc(j.title)}</div></div>
+  $('#jhead').innerHTML = `<div class="hit"><div class="tk">${esc(j.job_ticket || j.job_number)}</div><div class="cu">${esc(j.customer)}</div><div class="it">${esc(j.title)}</div>${j.ribbon ? `<div class="it rb">Ribbon: <b>${esc(j.ribbon.code)}</b>${j.ribbon.colored ? (j.ribbon.color && j.ribbon.color !== j.ribbon.code ? ' · <b>' + esc(j.ribbon.color) + '</b>' : ' · colored') : j.ribbon.width ? ' <b>' + esc(j.ribbon.width) + '</b>' : ''}${j.ribbon.too_narrow ? ' · label is wider than this ribbon' : ''}</div>` : ''}</div>
     <div class="jhint">Scan a tag or tap a roll</div>`;
   $('#rolls').innerHTML = rolls.length ? rolls.map(r => { const st = rstate(r);
     return `<button class="roll s-${st}" onclick="showCard(${j.id}, ${r.roll_number}, null)"><span class="n">${r.roll_number}</span><span class="body">

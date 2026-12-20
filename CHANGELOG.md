@@ -13,6 +13,46 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Changed
+- Roll tracking: the Name box on a roll starts on this PC's name when it is one of the encoder names, and picking a name makes it this PC's name, so the same person isn't picked again for every roll. The name is still shown on each roll and can be changed before Start or Complete.
+- Job details: Set status in the ⋯ menu changes nothing until Apply is pressed.
+- Jobs screen: a roll left unfinished reads "left in progress", the same words Roll tracking uses, instead of "paused".
+- The serial and backup notes at the top are buttons that work from the keyboard, and a warning there stays visible on narrow screens.
+
+### Fixed
+- Settings, This PC: "Default name on this PC" is now saved when you leave the box. It was never saved before.
+- Roll tracking on tablets and narrow windows no longer scrolls sideways, and opening a job brings it into view below the job list.
+- When the job list can't be loaded, the Jobs and Roll tracking screens say so with a Retry button instead of quietly showing old rows. Both show "Loading jobs…" until the first list arrives.
+- Warnings from creating a job (a file that wasn't written, the serial registry offline) stay at the top of the job's details until dismissed, not only in a message that disappears.
+- Messages at the bottom of the screen and six dialogs are announced by screen readers.
+- Stock list help text: "an item code".
+
+## [3.8.0] - 2026-12-18
+
+### Added
+- Batch add has Due date and Notes columns, after Ribbon so spreadsheets already laid out for pasting still line up. Dates like 1/15/2027, 1/15/27 and 2027-01-15 are understood.
+
+### Changed
+- New job: Customer, Item code, Label size, Inlay type and Ribbon now open the app's own dropdown instead of the browser's suggestion list. Click to see every choice, type to narrow it (matches at the start come first), pick with the mouse or the arrow keys and Enter. Item codes show their size and inlay beside them. Anything typed that isn't on the list is still kept.
+- New job: the Item code label is shorter so its box lines up with Label size and Inlay type.
+- New job and Batch add: the Item code list offers only the stock list. Codes typed on earlier jobs are no longer suggested, though any code can still be typed.
+- New job and Batch add: Your name lists the names in Settings → Encoder names, plus this PC's name. Names picked up from the activity log (anything once typed in a "who" box) are only offered while that list is empty.
+- Batch add, reworked:
+  - Columns have fixed widths, so results are no longer cut off at the right edge. Each row has a number and a remove button, and the header stays in view while scrolling.
+  - Problems show under the row they belong to, before anything is created: a missing customer or item, a bad UPC, numbers that aren't whole numbers, a ticket used twice in the paste, and a ticket that already has a job.
+  - A stock item code fills in its label size and inlay, and a typed size or inlay that differs from the stock list is pointed out.
+  - Created rows link to their job and keep their warnings. "Remove created rows" clears them, and "Clear all" asks first.
+  - Pasting skips a header row, keeps quoted cells together, accepts 5,000 and 2%, and says when columns were left out. Enter moves down a row.
+  - Customer, Label size, Inlay, Item code and Ribbon use the in-app dropdown.
+
+## [3.7.0] - 2026-12-18
+
+### Added
+- Ribbon: each job says which ribbon to load. Material picks the type (Paper AWXFH, BOPP and HDPE AXR1, Clear Wet AWR1) and the label width picks the size (up to 2.56" wide takes the 2.56" ribbon, wider takes 4.33"). A job can use one of the 5 stocked colored ribbons instead, and a label wider than that ribbon is flagged. A ribbon typed or picked by hand in the Ribbon box (AWR1, AWXFH, AXR1, AXR7+ or anything else; typed ones are offered again) replaces the automatic one. When the UPC's approved proof has a Print Color, it sets the colored ribbon and a mismatch is warned about. The ribbon shows in the job pane, roll tracking, the floor tablet and the rewind page.
+- Stock list: on a new job, a stock item code fills in its label size and inlay (anything typed by hand is left alone), and the letters after the number show Clear Wet (CW), White Wet (WW) and Removable (R); Clear Wet sets Material to Clear Wet and White Wet sets Paper. Starts from the team's Encoding Stock Radius sheet (23 parts). A number that isn't on the list can be added right from the form, with or without its size and inlay; without them it waits as "waiting for details". Settings → Stock list has search, add, edit, remove and spreadsheet import (an import never overwrites a part already on the list).
+- Ribbon is printed on the encoding checklist when the job has one (the line stays blank to write on when it does not).
+- Batch add has a Ribbon column. It is the last column, so spreadsheets already laid out for pasting still line up.
+
 ## [3.6.0] - 2026-12-18
 
 ### Added

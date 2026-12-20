@@ -24,6 +24,7 @@ from datetime import datetime
 
 import serial_store as SS
 import sheet_serials as SHEETS_SEQ
+import stock_parts as STOCK
 
 
 class SchemaError(Exception):
@@ -105,10 +106,25 @@ def _v2_ribbon(conn):
     _add_col(conn, "jobs", "ribbon", "ribbon TEXT")
 
 
+def _v3_stock_parts(conn):
+    """The stock list (stock_parts.py): each STK part number's label size and inlay, starting
+    from the team's stock spreadsheet."""
+    STOCK.init_schema(conn)
+    STOCK.seed(conn)
+
+
+def _v4_material(conn):
+    """Label material and ribbon color, so a job can say which ribbon it needs (ribbon.py)."""
+    _add_col(conn, "jobs", "material", "material TEXT")
+    _add_col(conn, "jobs", "ribbon_color", "ribbon_color TEXT")
+
+
 # (version, what it does, function). Add new steps at the end; never change one that has shipped.
 MIGRATIONS = [
     (1, "tables and columns as of Job Manager 3.3", _v1_baseline),
     (2, "ribbon saved with each job", _v2_ribbon),
+    (3, "stock list: label size and inlay for each stock part number", _v3_stock_parts),
+    (4, "label material and ribbon color on jobs", _v4_material),
 ]
 LATEST = MIGRATIONS[-1][0]
 
