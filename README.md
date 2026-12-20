@@ -88,6 +88,15 @@ is no longer needed. After this version is running and the Proofs tab shows the 
 - **BarTender**: the template is copied into `Print\`. **Copy path** buttons on each job give the template and encoding
   database paths for BarTender's file box.
 - **Templates**: Master Templates index, picked automatically by UPC.
+  The Templates page lists customers on the left (taken from the "Customer - UPC" file names),
+  shows each template's preview and last-modified date (read from the file on disk), and flags an
+  older file when a newer one exists for the same customer and UPC or description. The preview is
+  taken from the **Template pictures folder** (Settings, default
+  `Z:\3 Encoding and Printing Files\Template Pictures`) when a picture there has the template's name;
+  otherwise the picture saved inside the .btw when one can be found (`template_preview.py`). A picture
+  added on the page (upload or Ctrl+V paste) overrides both. **Import pictures (zip)** adds many at once: each
+  picture goes to the template with the same name (extension and case ignored); it shows what
+  matched first and only replaces existing pictures if asked.
 
 ## Serial numbers, in short
 

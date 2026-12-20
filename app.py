@@ -48,6 +48,7 @@ import proofs as PROOFS
 import proof_engine as PROOF_ENGINE
 from safe_paths import contained
 import rollprint as ROLLPRINT
+import template_preview as TPV
 from generators import decode_epc
 from checklist_generator import generate_checklist_html
 from lists import CUSTOMERS, LABEL_SIZES, RIBBONS
@@ -56,6 +57,7 @@ import ribbon as RIBBON
 
 APP_VERSION = "3.7.0"
 DEFAULT_TEMPLATE_DIR = r"Z:\3 Encoding and Printing Files\Master Templates"
+DEFAULT_PICTURES_DIR = r"Z:\3 Encoding and Printing Files\Template Pictures"
 STATUSES    = ["Pending", "In Progress", "On Hold", "Complete", "Cancelled"]
 JUNK_PO     = {"0", "00", "000", "na", "n/a", "none", "-", "--", "tbd", "x"}
 EDITABLE    = ["title", "job_ticket", "customer", "status", "due_date", "notes",
@@ -185,6 +187,7 @@ def get_settings() -> dict:
         s = {r["key"]: r["value"] for r in conn.execute("SELECT key, value FROM app_settings")}
     return {
         "btw_template_dir":      s.get("btw_template_dir") or DEFAULT_TEMPLATE_DIR,
+        "template_pictures_dir": s.get("template_pictures_dir", DEFAULT_PICTURES_DIR),   # "" turns it off
         "default_overage_pct":   s.get("default_overage_pct", "0"),
         "backup_dir":            s.get("backup_dir", ""),
         "backup_interval_hours": int(s.get("backup_interval_hours", "6") or 6),
@@ -2862,15 +2865,13 @@ def match_templates(upc="", customer="", label_size="", part_number="", limit=8)
                 seen[k].update(id=r["id"], file_path=r["file_path"], name=r["name"])
             continue
         seen[k] = r; uniq.append(r)
-    out = uniq[:limit]
+    out = _prefer_newest(uniq)[:limit]
 
-    thumbs = set()
-    try:
-        thumbs = {os.path.splitext(f)[0] for f in os.listdir(THUMBNAIL_DIR)}
-    except OSError:
-        pass
+    thumbs, pics = _thumb_ids(), _pic_index()
     for r in out:
-        r["has_thumb"] = str(r["id"]) in thumbs
+        st = thumbs.get(str(r["id"]))
+        r["has_thumb"] = st is True or st == "uploaded" or bool(_folder_pic(r, pics))
+        r.setdefault("newer", None)
 
     auto, confidence, ambiguous = None, None, False
     if out:
@@ -2883,6 +2884,38 @@ def match_templates(upc="", customer="", label_size="", part_number="", limit=8)
         elif top["score"] >= 70 and not tied:
             confidence, auto = "guess", top["id"]
     return {"candidates": out, "auto_id": auto, "confidence": confidence, "ambiguous": ambiguous}
+
+
+def _prefer_newest(cands):
+    """An older file for the same label (same customer and UPC or description) never wins over
+    the newest one: it drops below it with a note, and the newest one is added if it wasn't listed."""
+    if not cands:
+        return cands
+    root = _tpl_root()
+    with DB.connect() as conn:
+        every = [dict(r) for r in conn.execute("SELECT id, name, file_path, file_mtime FROM btw_templates WHERE active=1")]
+    newer = _tpl_newer_map(every, root)
+    by_id = {r["id"]: r for r in every}
+    listed = {c["id"]: c for c in cands}
+    for c in list(cands):
+        n = newer.get(c["id"])
+        if not n:
+            continue
+        c["newer"] = n
+        if n["id"] not in listed:
+            row = by_id[n["id"]]
+            listed[n["id"]] = dict(c, id=n["id"], name=row["name"], file_path=row["file_path"],
+                                   file_name=os.path.basename(row["file_path"]), newer=None,
+                                   reasons=["Newest file"] + [r for r in c["reasons"] if not r.startswith("Used before")])
+            cands.append(listed[n["id"]])
+        top = listed[n["id"]]
+        if "Newest file" not in top["reasons"]:
+            top["reasons"] = top["reasons"] + ["Newest file"]
+        top["score"] = max(top["score"], c["score"])
+        c["score"] = top["score"] - 1
+        c["reasons"] = ["Older version"] + c["reasons"]
+    cands.sort(key=lambda r: (-r["score"], r.get("newer") is not None, r["file_name"].lower()))
+    return cands
 
 
 _last_sync = {"t": 0.0}
@@ -3003,19 +3036,179 @@ def _tpl_used_counts(conn):
     return used
 
 
-def _tpl_public(r, root, thumbs, used):
+def _tpl_public(r, root, thumbs, used, pics=None):
     base = os.path.basename(r["file_path"])
+    folder = _tpl_rel_dir(root, r["file_path"])
+    tid = str(r["id"])
+    if thumbs.get(tid) != "uploaded" and _folder_pic(r, pics if pics is not None else {}):
+        thumbs = {**thumbs, tid: "folder"}
     return {"id": r["id"], "name": r["name"], "file_name": base, "file_path": r["file_path"],
-            "folder": _tpl_rel_dir(root, r["file_path"]), "size": r.get("file_size"),
-            "modified": r.get("file_mtime"), "has_thumb": str(r["id"]) in thumbs,
+            "folder": folder, "customer": _tpl_customer(r["name"], folder), "size": r.get("file_size"),
+            "modified": r.get("file_mtime"), "has_thumb": thumbs.get(tid) is True or thumbs.get(tid) in ("uploaded", "folder"),
+            "preview": thumbs.get(tid) if thumbs.get(tid) in ("uploaded", "folder") else "auto" if thumbs.get(tid) is True
+                       else "none" if thumbs.get(tid) is False else "unknown",
             "used": used.get(base.lower(), 0)}
 
 
-def _thumb_ids():
+# ── customers and "is this the newest file?" ──────────────────────────────────
+# Master Templates are named "<Customer> - <UPC or description>". The customer is the part
+# before the first " - "; a file without one goes under its top folder, or "Other".
+TPL_OTHER = "Other"
+
+
+def _tpl_customer(name, folder=""):
+    if " - " in (name or ""):
+        c = name.split(" - ", 1)[0].strip()
+        if c:
+            return c
+    top = (folder or "").split("/")[0].strip()
+    return top or TPL_OTHER
+
+
+def _ckey(c):
+    return re.sub(r"\s+", " ", (c or "").strip()).casefold()
+
+
+_TPL_NOISE = re.compile(r"\(.*?\)|\[.*?\]|\b(copy|old|new|latest|final|layout|rev\s*\d*|v\d+|version\s*\d*|"
+                        r"\d{4}-\d{2}-\d{2}|\d{1,2}-\d{1,2}-\d{2,4})\b", re.I)
+
+
+def _tpl_family(name, folder=""):
+    """Templates that are versions of the same label share a family: same customer and the same
+    UPC, or else the same description once '(old layout)', 'copy', 'v2', dates and so on are
+    dropped. Returns None when there's nothing to go on."""
+    cust = _ckey(_tpl_customer(name, folder))
+    rest = name.split(" - ", 1)[1] if " - " in name else name
+    m = re.search(r"(?<!\d)(\d{12,14})(?!\d)", rest)
+    if m:
+        return f"{cust}|upc:{m.group(1).lstrip('0')}"
+    words = re.sub(r"[^a-z0-9]+", " ", _TPL_NOISE.sub(" ", rest.lower())).split()
+    return f"{cust}|{' '.join(words)}" if words else None
+
+
+def _tpl_newer_map(rows, root):
+    """{template id: the newest template of its family} for every template that has a newer one."""
+    fam = {}
+    for r in rows:
+        k = _tpl_family(r["name"], _tpl_rel_dir(root, r["file_path"]))
+        if k:
+            fam.setdefault(k, []).append(r)
+    out = {}
+    for group in fam.values():
+        if len(group) < 2:
+            continue
+        group.sort(key=lambda r: (r.get("file_mtime") or "", r["id"]), reverse=True)
+        top = group[0]
+        for r in group[1:]:
+            if (r.get("file_mtime") or "") < (top.get("file_mtime") or ""):
+                out[r["id"]] = {"id": top["id"], "name": top["name"], "modified": top.get("file_mtime"),
+                                "folder": _tpl_rel_dir(root, top["file_path"])}
+    return out
+
+
+def _tpl_restat(conn, t):
+    """Refresh one listed template's size and date from disk, so 'Modified' is never stale."""
     try:
-        return {os.path.splitext(f)[0] for f in os.listdir(THUMBNAIL_DIR)}
+        st = os.stat(t["file_path"])
     except OSError:
-        return set()
+        t["missing"] = True
+        return
+    t["missing"] = False
+    mt = datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%d %H:%M")
+    if mt != t.get("modified") or st.st_size != t.get("size"):
+        t["modified"], t["size"] = mt, st.st_size
+        conn.execute("UPDATE btw_templates SET file_size=?, file_mtime=? WHERE id=?", (st.st_size, mt, t["id"]))
+
+
+def _thumb_ids():
+    """{template id (str): 'uploaded' | True (picture found in the .btw) | False (none in it)}.
+    Ids that were never looked at are left out."""
+    out = {}
+    try:
+        for f in os.listdir(PREVIEW_CACHE_DIR):
+            tid, _, rest = f.partition("-")
+            if tid.isdigit():
+                out[tid] = not rest.endswith(".none")
+    except OSError:
+        pass
+    try:
+        for f in os.listdir(THUMBNAIL_DIR):
+            out[os.path.splitext(f)[0]] = "uploaded"
+    except OSError:
+        pass
+    return out
+
+
+# The team's own pictures: a folder of images named like the templates
+# ("Acme - 012345678905.png" for "Acme - 012345678905.btw"), subfolders included. Read in place,
+# never copied or changed. The name index is rebuilt at most once a minute.
+_PICS = {"at": 0.0, "dir": None, "index": {}}
+_PICS_LOCK = threading.Lock()
+
+
+def _pic_key(stem):
+    return re.sub(r"\.btw$", "", (stem or "").strip(), flags=re.I).casefold()
+
+
+def _pic_index(force=False):
+    d = (get_settings().get("template_pictures_dir") or "").strip()
+    with _PICS_LOCK:
+        if not force and _PICS["dir"] == d and time.time() - _PICS["at"] < 60:
+            return _PICS["index"]
+    idx = {}
+    if d and os.path.isdir(d):
+        for base, dirs, files in os.walk(d):
+            dirs[:] = [x for x in dirs if not x.startswith((".", "_"))]
+            if base[len(d):].count(os.sep) > 4:
+                dirs[:] = []
+            for f in files:
+                stem, ext = os.path.splitext(f)
+                if ext.lower() in PIC_EXTS:
+                    k = _pic_key(stem)
+                    p = os.path.join(base, f)
+                    if k not in idx or os.path.getmtime(p) > os.path.getmtime(idx[k]):   # newest wins
+                        idx[k] = p
+    with _PICS_LOCK:
+        _PICS.update(at=time.time(), dir=d, index=idx)
+    return idx
+
+
+def _folder_pic(row, idx=None):
+    idx = _pic_index() if idx is None else idx
+    stem = os.path.splitext(os.path.basename(row["file_path"]))[0]
+    return idx.get(_pic_key(stem)) or idx.get(_pic_key(row["name"]))
+
+
+# Pictures found inside .btw files are cached here as "<id>-<mtime>-<size>.<ext>" (or ".none"
+# when the file holds none), so a changed file is looked at again. It's a cache: not backed up.
+PREVIEW_CACHE_DIR = THUMBNAIL_DIR + "_auto"
+
+
+def _auto_preview(tid, path):
+    """(path of the cached picture, or None) for a template file, reading the .btw only when it changed."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    key = f"{tid}-{int(st.st_mtime)}-{st.st_size}"
+    try:
+        have = [f for f in os.listdir(PREVIEW_CACHE_DIR) if f.startswith(f"{tid}-")]
+    except OSError:
+        have = []
+    for f in have:
+        if os.path.splitext(f)[0] == key:
+            return None if f.endswith(".none") else os.path.join(PREVIEW_CACHE_DIR, f)
+    found = TPV.find_preview(path)
+    try:
+        os.makedirs(PREVIEW_CACHE_DIR, exist_ok=True)
+        for f in have:
+            os.remove(os.path.join(PREVIEW_CACHE_DIR, f))
+        dest = _in_dir(PREVIEW_CACHE_DIR, f"{int(tid)}-{int(st.st_mtime)}-{int(st.st_size)}" + (TPV.EXT[found[1]] if found else ".none"))
+        with open(dest, "wb") as fh:
+            fh.write(found[0] if found else b"")
+    except (OSError, ValueError):
+        return None
+    return dest if found else None
 
 
 @app.route("/api/templates")
@@ -3025,6 +3218,7 @@ def api_templates():
     a = request.args
     q = a.get("q", "").strip()
     folder = a.get("folder")
+    customer = a.get("customer")
     sort = a.get("sort") if a.get("sort") in ("name", "modified", "size", "used") else "name"
     desc = a.get("dir") == "desc"
     sql, params = "SELECT * FROM btw_templates WHERE active=1", []
@@ -3034,10 +3228,16 @@ def api_templates():
     root = _tpl_root()
     with DB.connect() as conn:
         rows = [dict(r) for r in conn.execute(sql, params)]
-        total = conn.execute("SELECT COUNT(*) FROM btw_templates WHERE active=1").fetchone()[0]
+        every = [dict(r) for r in conn.execute("SELECT id, name, file_path, file_mtime FROM btw_templates WHERE active=1")]
+        total = len(every)
         used = _tpl_used_counts(conn)
     thumbs = _thumb_ids()
-    items = [_tpl_public(r, root, thumbs, used) for r in rows]
+    newer = _tpl_newer_map(every, root)
+    pics = _pic_index()
+    items = [_tpl_public(r, root, thumbs, used, pics) for r in rows]
+    if customer is not None and customer != "":
+        ck = _ckey(customer)
+        items = [t for t in items if _ckey(t["customer"]) == ck]
     if folder is not None:
         if folder == ".":
             items = [t for t in items if t["folder"] == ""]
@@ -3058,9 +3258,40 @@ def api_templates():
     pages = max(1, -(-matched // per))
     page = min(page, pages)
     items = items[(page - 1) * per: page * per]
-    for t in items:
-        t["missing"] = not os.path.isfile(t["file_path"])
+    with DB.connect() as conn:
+        for t in items:
+            _tpl_restat(conn, t)
+            t["newer"] = newer.get(t["id"])
+        conn.commit()
     return jsonify({"templates": items, "total": total, "matched": matched, "page": page, "pages": pages, "per": per})
+
+
+@app.route("/api/templates/customers")
+def api_template_customers():
+    """The customer list for the Templates page: name, how many templates, newest file date,
+    and how many of them have a newer version under the same customer."""
+    root = _tpl_root()
+    with DB.connect() as conn:
+        rows = [dict(r) for r in conn.execute("SELECT id, name, file_path, file_mtime FROM btw_templates WHERE active=1")]
+    newer = _tpl_newer_map(rows, root)
+    by, names = {}, {}
+    for r in rows:
+        c = _tpl_customer(r["name"], _tpl_rel_dir(root, r["file_path"]))
+        k = _ckey(c)
+        names.setdefault(k, {}).setdefault(c, 0)
+        names[k][c] += 1
+        b = by.setdefault(k, {"count": 0, "latest": "", "older": 0, "folders": {}})
+        b["count"] += 1
+        f = _tpl_rel_dir(root, r["file_path"])
+        b["folders"][f] = b["folders"].get(f, 0) + 1
+        b["latest"] = max(b["latest"], r.get("file_mtime") or "")
+        b["older"] += r["id"] in newer
+    out = [{"name": max(names[k].items(), key=lambda kv: (kv[1], kv[0]))[0], "count": b["count"],
+            "latest": b["latest"] or None, "older": b["older"],
+            "folder": max(b["folders"].items(), key=lambda kv: (kv[1], kv[0] == ""))[0]}   # where "Add template" saves
+           for k, b in by.items()]
+    out.sort(key=lambda c: (c["name"] == TPL_OTHER, c["name"].casefold()))
+    return jsonify({"root": root, "root_ok": os.path.isdir(root), "total": len(rows), "customers": out})
 
 
 @app.route("/api/templates/folders")
@@ -3112,8 +3343,27 @@ def api_template_detail(tid):
             """SELECT id, job_number, job_ticket, customer, status FROM jobs
            WHERE template_path IS NOT NULL AND lower(template_path) LIKE ? ORDER BY id DESC LIMIT 8""",
             (f"%- {base.lower()}",))]
-    t = _tpl_public(row, root, _thumb_ids(), used)
-    t["missing"] = not os.path.isfile(row["file_path"])
+    pics = _pic_index()
+    if not _thumb_for(tid) and not _folder_pic(row, pics):
+        _auto_preview(tid, row["file_path"])                 # look inside the .btw once, then cached
+    t = _tpl_public(row, root, _thumb_ids(), used, pics)
+    with DB.connect() as conn:
+        _tpl_restat(conn, t)
+        every = [dict(r) for r in conn.execute("SELECT id, name, file_path, file_mtime FROM btw_templates WHERE active=1")]
+        conn.commit()
+    for r in every:                                          # compare with the fresh date of this one
+        if r["id"] == tid:
+            r["file_mtime"] = t["modified"]
+    t["newer"] = _tpl_newer_map(every, root).get(tid)
+    fam = _tpl_family(t["name"], t["folder"])
+    t["family"] = sorted(({"id": r["id"], "name": r["name"], "modified": r.get("file_mtime"),
+                           "folder": _tpl_rel_dir(root, r["file_path"])}
+                          for r in every if r["id"] != tid and fam and _tpl_family(r["name"], _tpl_rel_dir(root, r["file_path"])) == fam),
+                         key=lambda r: r["modified"] or "", reverse=True)
+    up = _thumb_for(tid) or _folder_pic(row, pics)
+    t["picture_file"] = os.path.basename(up) if up and t["preview"] == "folder" else None
+    t["preview_date"] = (datetime.fromtimestamp(os.path.getmtime(up)).strftime("%Y-%m-%d %H:%M")
+                         if up and os.path.exists(up) else None)
     t["jobs"] = jobs
     t["versions"] = _tpl_versions(root, os.path.splitext(base)[0])
     return jsonify(t)
@@ -3455,6 +3705,7 @@ def sync_templates() -> dict:
 
 @app.route("/api/templates/sync", methods=["POST"])
 def api_templates_sync():
+    _pic_index(force=True)
     r = sync_templates()
     return jsonify(r) if r["success"] else err(r["error"])
 
@@ -3474,7 +3725,41 @@ def start_template_sync():
 @app.route("/api/templates/<int:tid>/thumbnail")
 def api_thumb_get(tid):
     p = _thumb_for(tid)
+    row = None if p else _tpl_get(tid)
+    if not p and row:
+        p = _folder_pic(row)
+    if not p and row and request.args.get("auto") != "0":
+        p = _auto_preview(tid, row["file_path"])
     return send_file(p, max_age=0) if p else abort(404)
+
+
+PIC_EXTS = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp")
+_PIC_EXT_NAME = {e: e for e in PIC_EXTS}       # maps a checked extension to our own constant string
+PIC_MAX = 5 * 1024 * 1024
+
+
+def _in_dir(folder, name):
+    """folder/name, refusing anything that would land outside folder."""
+    base = os.path.realpath(folder)
+    path = os.path.realpath(os.path.join(base, name))
+    if not path.startswith(base + os.sep):
+        raise ValueError("bad file name")
+    return path
+
+
+def _thumb_save(conn, tid, data, ext):
+    """Store an uploaded preview picture for a template, replacing any earlier one."""
+    ext = _PIC_EXT_NAME.get((ext or "").lower())
+    if not ext:
+        raise ValueError("not a picture")
+    old = _thumb_for(tid)
+    if old:
+        os.remove(old)
+    os.makedirs(THUMBNAIL_DIR, exist_ok=True)
+    path = _in_dir(THUMBNAIL_DIR, f"{int(tid)}{ext}")
+    with open(path, "wb") as fh:
+        fh.write(data)
+    conn.execute("UPDATE btw_templates SET thumbnail_path=?, updated_at=? WHERE id=?", (path, now_str(), tid))
 
 
 @app.route("/api/templates/<int:tid>/thumbnail", methods=["POST"])
@@ -3483,20 +3768,98 @@ def api_thumb_put(tid):
     if not f or not f.filename:
         return err("Choose an image")
     ext = os.path.splitext(f.filename)[1].lower()
-    if ext not in (".png", ".jpg", ".jpeg", ".gif", ".webp"):
-        return err("Use a PNG, JPG, GIF or WEBP image")
+    if ext not in PIC_EXTS:
+        return err("Use a PNG, JPG, GIF, WEBP or BMP image")
     data = f.read()
-    if len(data) > 5 * 1024 * 1024:
+    if len(data) > PIC_MAX:
         return err("Image is larger than 5 MB")
+    with DB.connect() as conn:
+        _thumb_save(conn, tid, data, ext)
+        conn.commit()
+    return jsonify({"success": True})
+
+
+@app.route("/api/templates/thumbnails/import", methods=["POST"])
+def api_thumb_import():
+    """Preview pictures for many templates at once, from a zip. A picture belongs to the template
+    whose file name is the same once the extension is dropped ("Acme - 0123.png" -> "Acme - 0123.btw"),
+    ignoring upper/lower case and any folders inside the zip. With apply=0 nothing is written: it
+    only reports what would match. Templates that already have a picture are skipped unless
+    replace=1."""
+    f = request.files.get("file")
+    if not f or not f.filename:
+        return err("Choose a .zip file")
+    apply_ = request.form.get("apply") == "1"
+    replace = request.form.get("replace") == "1"
+    try:
+        z = zipfile.ZipFile(f.stream if hasattr(f.stream, "seek") else io.BytesIO(f.read()))
+    except (zipfile.BadZipFile, OSError):
+        return err("That isn't a zip file")
+    with DB.connect() as conn:
+        rows = [dict(r) for r in conn.execute("SELECT id, name, file_path FROM btw_templates WHERE active=1")]
+    by_name = {}
+    for r in rows:
+        stem = os.path.splitext(os.path.basename(r["file_path"]))[0]
+        by_name.setdefault(stem.casefold(), []).append(r)
+        if r["name"].casefold() != stem.casefold():
+            by_name.setdefault(r["name"].casefold(), []).append(r)
+    thumbs = _thumb_ids()
+    matched, unmatched, skipped, bad, seen = [], [], [], [], set()
+    for info in z.infolist():
+        if info.is_dir():
+            continue
+        base = re.split(r"[\\/]", info.filename)[-1]
+        if not base or base.startswith(".") or info.filename.startswith("__MACOSX/"):
+            continue
+        stem, ext = os.path.splitext(base)
+        ext = ext.lower()
+        if ext not in PIC_EXTS:
+            if base.lower() not in ("thumbs.db", "desktop.ini"):
+                bad.append({"file": info.filename, "why": "not a picture"})
+            continue
+        stem = re.sub(r"\.btw$", "", stem.strip(), flags=re.I)        # "Acme - 0123.btw.png" works too
+        hits = by_name.get(stem.casefold(), [])
+        if not hits:
+            unmatched.append(info.filename)
+            continue
+        if info.file_size > PIC_MAX:
+            bad.append({"file": info.filename, "why": "larger than 5 MB"})
+            continue
+        for r in hits:
+            if r["id"] in seen:
+                continue
+            seen.add(r["id"])
+            has = thumbs.get(str(r["id"])) == "uploaded"
+            item = {"file": info.filename, "id": r["id"], "template": r["name"], "had_picture": has}
+            if has and not replace:
+                skipped.append(item)
+                continue
+            matched.append(item)
+            if apply_:
+                with DB.connect() as conn:
+                    _thumb_save(conn, r["id"], z.read(info), ext)
+                    conn.commit()
+    if apply_ and matched:
+        with DB.connect() as conn:
+            _tpl_log(conn, f"Preview pictures imported from {f.filename}: {len(matched)} templates")
+            conn.commit()
+    without = sum(1 for r in rows if thumbs.get(str(r["id"])) != "uploaded" and r["id"] not in {m["id"] for m in matched})
+    return jsonify({"success": True, "applied": apply_, "matched": matched, "skipped": skipped,
+                    "unmatched": sorted(unmatched, key=str.lower), "bad": bad,
+                    "templates": len(rows), "no_uploaded_picture": without})
+
+
+@app.route("/api/templates/<int:tid>/thumbnail", methods=["DELETE"])
+def api_thumb_delete(tid):
+    """Drop an uploaded preview, so the picture saved inside the .btw is shown again."""
     old = _thumb_for(tid)
     if old:
-        os.remove(old)
-    os.makedirs(THUMBNAIL_DIR, exist_ok=True)
-    path = os.path.join(THUMBNAIL_DIR, f"{tid}{ext}")
-    with open(path, "wb") as fh:
-        fh.write(data)
+        try:
+            os.remove(old)
+        except OSError:
+            return err("The preview picture couldn't be removed. Try again.")
     with DB.connect() as conn:
-        conn.execute("UPDATE btw_templates SET thumbnail_path=?, updated_at=? WHERE id=?", (path, now_str(), tid))
+        conn.execute("UPDATE btw_templates SET thumbnail_path=NULL, updated_at=? WHERE id=?", (now_str(), tid))
         conn.commit()
     return jsonify({"success": True})
 
@@ -3679,7 +4042,7 @@ def api_ribbon_inventory_save():
 @app.route("/api/settings", methods=["POST"])
 def api_settings_save():
     data = request.get_json(silent=True) or {}
-    allowed = {"btw_template_dir", "default_overage_pct", "backup_dir",
+    allowed = {"btw_template_dir", "template_pictures_dir", "default_overage_pct", "backup_dir",
                "backup_interval_hours", "backup_auto", "backup_keep", "rewind_base_url", "printers",
                "encoders", "auto_archive_hours", "ribbon_roll_m", "ribbon_gap_in", "ribbon_waste_pct"}
     with DB.connect() as conn:

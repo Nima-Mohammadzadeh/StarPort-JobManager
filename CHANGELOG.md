@@ -21,6 +21,12 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - New job: proof status is checked as the UPC is entered and shown as one green or red check box; jobs whose proof is missing or waiting for approval start On hold and move to Pending once the proof is approved (#16).
 - Proofs: the RFID tag lock is on the proof. The proof template has Tag Lock (Locked or Unlocked, Permanent or Non-permanent), Kill Password and Access Password (8 hex digits); Build a proof fills them and carries them over from the proof being replaced; Proof details show them.
 - `[proofs]` settings in config.ini: `library` (builtin or off), `proof_root`, `admin_password`, `hold_jobs`, `job_links` (#16, #17).
+- Templates page: customers listed on the left, label pictures as cards (List view still there), each template's last-modified date read from the file, and an "Older version" flag when a newer file exists for the same customer and UPC. Click a picture to see it full size.
+- Template pictures are read from the Template Pictures folder (new shared setting, default `Z:\3 Encoding and Printing Files\Template Pictures`), matched by name. Pictures can also be pulled from inside the .btw, uploaded, pasted with Ctrl+V or imported in bulk from a zip.
+- New job window: a "Preview label" button next to the template search shows the picked template's picture and date, and offers "Use the newest" when an older file is picked.
+
+### Changed
+- Template matching in New job and Batch add never auto-picks an older file for the same label; the newest one is listed first.
 
 ### Fixed
 - File paths built from names typed in the app are checked to stay inside their folder (templates, serial registry, Tools downloads) (#29).
