@@ -1,0 +1,195 @@
+"""
+attention.py — the Needs attention list on the Jobs screen
+==========================================================
+Worked out fresh from the database on every request, so nothing here can go stale. Each rule is a function
+that returns the lines it finds; items() puts them in order. Later (hiding a line for a while) is stored in
+the attention_hidden table and applied by split().
+
+Only open jobs count: Pending, In Progress or On Hold, and not archived. "Today" is the host PC's local date.
+"""
+import json
+import re
+from datetime import datetime, timedelta
+
+HOLD_DAYS = 2                    # on hold longer than this with no note since
+KINDS = ["running", "complete", "hold", "due", "proof", "late"]
+OPEN = "j.status IN ('Pending','In Progress','On Hold') AND j.archived_at IS NULL"
+DONE = ("complete", "verified")
+
+
+def due_iso(s):
+    """YYYY-MM-DD from a due date typed either way (2026-12-21 or 12/21/26), like dueIso() in index.html."""
+    if not s:
+        return None
+    s = str(s).strip()
+    if re.match(r"^\d{4}-\d{2}-\d{2}", s):
+        iso = s[:10]
+    else:
+        m = re.match(r"^(\d{1,2})[/.](\d{1,2})[/.](\d{2,4})$", s)
+        if not m:
+            return None
+        y = "20" + m.group(3) if len(m.group(3)) == 2 else m.group(3)
+        iso = f"{y}-{int(m.group(1)):02d}-{int(m.group(2)):02d}"
+    try:
+        datetime.strptime(iso, "%Y-%m-%d")
+    except ValueError:
+        return None
+    return iso
+
+
+def next_working_day(day):
+    d = day + timedelta(days=1)
+    while d.weekday() >= 5:
+        d += timedelta(days=1)
+    return d
+
+
+def _ts(s):
+    return datetime.strptime(s[:19], "%Y-%m-%d %H:%M:%S")
+
+
+def _when(ts, now):
+    t = _ts(ts)
+    if t.date() == now.date():
+        return f"today {t:%H:%M}"
+    if t.date() == now.date() - timedelta(days=1):
+        return f"yesterday {t:%H:%M}"
+    return f"{t:%m/%d %H:%M}"
+
+
+def _facts(v):
+    return json.dumps(v, sort_keys=True)
+
+
+def _join(*parts):
+    return " · ".join(p for p in parts if p)
+
+
+def _item(kind, job, text, detail, action, facts):
+    return {"key": f"{kind}:{job['id']}", "kind": kind, "job_id": job["id"],
+            "ticket": job["job_ticket"] or job["job_number"], "customer": job["customer"],
+            "text": text, "detail": detail, "action": action, "facts": _facts(facts),
+            "due": due_iso(job["due_date"]), "folder_path": job["folder_path"]}
+
+
+def _open_jobs(conn):
+    return [dict(r) for r in conn.execute(f"SELECT j.* FROM jobs j WHERE {OPEN}")]
+
+
+def _rolls(conn):
+    by = {}
+    for r in conn.execute(f"""SELECT r.* FROM job_rolls r JOIN jobs j ON j.id=r.job_id WHERE {OPEN}
+                              ORDER BY r.roll_number"""):
+        by.setdefault(r["job_id"], []).append(dict(r))
+    return by
+
+
+def _numbers(ns):
+    ns = [str(n) for n in ns]
+    return ns[0] if len(ns) == 1 else ", ".join(ns[:-1]) + " and " + ns[-1]
+
+
+def _running(jobs, rolls, conn, now):
+    midnight = f"{now:%Y-%m-%d} 00:00:00"
+    out = []
+    for j in jobs:
+        left = [r for r in rolls.get(j["id"], [])
+                if r["status"] in ("running", "paused") and r["started_at"] and r["started_at"] < midnight]
+        if not left:
+            continue
+        first = left[0]
+        since = _when(min(r["started_at"] for r in left), now)
+        text = (f"Roll {first['roll_number']} has been in progress since {since}" if len(left) == 1 else
+                f"Rolls {_numbers(r['roll_number'] for r in left)} have been in progress since {since}")
+        out.append(_item("running", j, text, _join(j["customer"], first["started_by"], first["printer"]),
+                         {"type": "roll", "roll": first["roll_number"]},
+                         [[r["roll_number"], r["status"], r["started_at"]] for r in left]))
+    return out
+
+
+def _complete(jobs, rolls, conn, now):
+    out = []
+    for j in jobs:
+        rs = rolls.get(j["id"], [])
+        if not rs or any(r["status"] not in DONE for r in rs):
+            continue
+        n = len(rs)
+        text = (f"All {n} rolls are done but the job is still {j['status']}" if n > 1 else
+                f"All 1 roll is done but the job is still {j['status']}")
+        last = max((r["completed_at"] for r in rs if r["completed_at"]), default=None)
+        out.append(_item("complete", j, text, _join(j["customer"], last and f"last roll finished {_ts(last):%m/%d %H:%M}"),
+                         {"type": "complete"}, [j["status"], n]))
+    return out
+
+
+def _hold(jobs, rolls, conn, now):
+    out = []
+    for j in jobs:
+        if j["status"] != "On Hold":
+            continue
+        row = conn.execute("""SELECT ts, actor FROM activity WHERE job_id=? AND kind='status'
+                              AND message LIKE '%set to On Hold' ORDER BY ts DESC, id DESC LIMIT 1""", (j["id"],)).fetchone()
+        held_at, who = (row["ts"], row["actor"]) if row else (j["updated_at"], None)
+        if not held_at or now - _ts(held_at) <= timedelta(days=HOLD_DAYS):
+            continue
+        if conn.execute("SELECT 1 FROM job_notes WHERE job_id=? AND created_at >= ?", (j["id"], held_at)).fetchone():
+            continue
+        days = (now - _ts(held_at)).days
+        out.append(_item("hold", j, f"On hold for {days} days with no note saying why",
+                         _join(j["customer"], f"held by {who} {_ts(held_at):%m/%d}" if who else f"held {_ts(held_at):%m/%d}"),
+                         {"type": "note"}, [held_at]))
+    return out
+
+
+def _due(jobs, rolls, conn, now):
+    today = now.date()
+    nxt = next_working_day(today)
+    words = {today.isoformat(): "today", nxt.isoformat():
+             "tomorrow" if nxt == today + timedelta(days=1) else f"{nxt:%A}"}
+    out = []
+    for j in jobs:
+        due = due_iso(j["due_date"])
+        if j["status"] not in ("Pending", "In Progress") or due not in words:
+            continue
+        rs = rolls.get(j["id"], [])
+        if any(r["status"] != "pending" for r in rs):
+            continue
+        rank = j["priority_rank"]
+        detail = _join(j["customer"], f"{len(rs)} roll{'s' if len(rs) != 1 else ''}" if rs else "",
+                       f"#{rank} in Priority" if rank else "not in the Priority list")
+        out.append(_item("due", j, f"Due {words[due]} and no roll has started", detail,
+                         {"type": "open"} if rank else {"type": "priority"}, [due, rank]))
+    return out
+
+
+def _proof(jobs, rolls, conn, now):
+    return [_item("proof", j, "No approved proof was found when the job was made", j["customer"],
+                  {"type": "folder"}, ["missing"])
+            for j in jobs if j["proof_status"] == "missing"]
+
+
+def _late(jobs, rolls, conn, now):
+    today = now.date().isoformat()
+    late = sorted(((due_iso(j["due_date"]), j) for j in jobs if (due_iso(j["due_date"]) or "9") < today),
+                  key=lambda x: (x[0], x[1]["id"]))
+    if not late:
+        return []
+    n = len(late)
+    oldest_due, oldest = late[0]
+    days = (now.date() - datetime.strptime(oldest_due, "%Y-%m-%d").date()).days
+    return [{"key": "late", "kind": "late", "job_id": None, "ticket": None, "customer": None,
+             "text": f"{n} jobs are past their due date" if n > 1 else "1 job is past its due date",
+             "detail": f"Oldest: {oldest['job_ticket'] or oldest['job_number']}, {days} days",
+             "action": {"type": "late"}, "facts": _facts([n, oldest["id"]]), "due": oldest_due, "folder_path": None}]
+
+
+RULES = [_running, _complete, _hold, _due, _proof, _late]
+
+
+def items(conn, now):
+    """Every line that needs attention right now, in kind order, then by due date, then by ticket."""
+    jobs = _open_jobs(conn)
+    rolls = _rolls(conn)
+    out = [i for rule in RULES for i in rule(jobs, rolls, conn, now)]
+    out.sort(key=lambda i: (KINDS.index(i["kind"]), i["due"] or "9999", str(i["ticket"] or "")))
+    return out
