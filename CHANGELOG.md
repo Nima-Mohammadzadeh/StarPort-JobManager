@@ -13,6 +13,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Jobs: a Needs attention list at the top shows rolls left running overnight, jobs with every roll done but not completed, holds with no note after 2 days, jobs due soon that haven't started, jobs whose proof wasn't found, and how many jobs are late. Each line has one button to deal with it, and Later hides it for everyone until tomorrow, for 3 days, or until something changes. New jobs now record whether their proof was found.
+
 ## [3.8.0] - 2026-12-18
 
 ### Added
