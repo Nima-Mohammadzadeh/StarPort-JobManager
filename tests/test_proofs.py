@@ -165,3 +165,52 @@ def test_other_print_errors_are_reported_as_before(lib, monkeypatch):
     _win(monkeypatch, p, boom)
     monkeypatch.setattr(p, "_find_pdf_printer", lambda: None)
     assert "offline" in lib.real_print("a.pdf")
+
+
+def _proof_status(jm, job_id):
+    conn = jm.app.get_db()
+    try:
+        return conn.execute("SELECT proof_status FROM jobs WHERE id=?", (job_id,)).fetchone()[0]
+    finally:
+        conn.close()
+
+
+def test_proof_status_found(jm, lib):
+    upc = jm.upc(21); pdf = str(lib.dir / "f.pdf"); sha = _pdf(pdf)
+    _registry(lib.reg, [_row("PF-F", "Acme", upc, pdf, sha)])
+    res, code = _job(jm, 21, upc)
+    assert code == 201 and _proof_status(jm, res["job"]["id"]) == "found"
+
+
+def test_proof_status_missing_and_logged(jm, lib):
+    _registry(lib.reg, [_row("PF-X", "Acme", jm.upc(99), str(lib.dir / "x.pdf"))])
+    res, code = _job(jm, 22, jm.upc(22))
+    jid = res["job"]["id"]
+    assert code == 201 and _proof_status(jm, jid) == "missing"
+    conn = jm.app.get_db()
+    rows = conn.execute("SELECT message FROM activity WHERE job_id=? AND kind='proof_missing'", (jid,)).fetchall()
+    conn.close()
+    assert len(rows) == 1 and "No proof for UPC" in rows[0][0]
+
+
+def test_special_job_has_no_proof_status(jm, lib):
+    res, code = jm.app.create_job({"customer": "Acme", "title": "Special", "job_ticket": "S23", "job_type": "special",
+                                   "quantity": 100, "lpr": 50})
+    assert code == 201, res
+    assert _proof_status(jm, res["job"]["id"]) is None
+
+
+def test_upload_to_proof_marks_added(jm, lib):
+    import io
+    a, _ = _job(jm, 24, jm.upc(24))
+    b, _ = _job(jm, 25, jm.upc(25))
+    assert _proof_status(jm, a["job"]["id"]) == _proof_status(jm, b["job"]["id"]) == "missing"
+    c = jm.app.app.test_client()
+    r = c.post(f"/api/jobs/{a['job']['id']}/upload", data={"folder": "Proof", "files": (io.BytesIO(b"%PDF"), "p.pdf")},
+               content_type="multipart/form-data")
+    assert r.status_code == 200, r.get_json()
+    r = c.post(f"/api/jobs/{b['job']['id']}/upload", data={"folder": "Print", "files": (io.BytesIO(b"x"), "q.txt")},
+               content_type="multipart/form-data")
+    assert r.status_code == 200, r.get_json()
+    assert _proof_status(jm, a["job"]["id"]) == "added"
+    assert _proof_status(jm, b["job"]["id"]) == "missing"

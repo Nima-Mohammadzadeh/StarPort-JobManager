@@ -661,6 +661,14 @@ def _print_roll_sheet(s, result):
     body["roll_sheet_printing"] = "host"
 
 
+def _proof_status(s):
+    """What the Needs attention list knows about this job's proof: found, missing, or None (no UPC, Special job)."""
+    p = getattr(s, "proof", None)
+    if p is None:
+        return None
+    return "found" if p["found"] and p["file"] else "missing"
+
+
 def _save_new_job(build, s):
     # From here nothing is undone: the folder and files exist and any numbers are recorded under
     # this job number, so the reserved row has to stay even if filling it in fails.
@@ -670,10 +678,10 @@ def _save_new_job(build, s):
             conn.execute("""UPDATE jobs SET job_ticket=?, po_number=?, part_number=?, due_date=?,
                 notes=?, upc=?, quantity=?, lpr=?, qty_db=?, start_serial=?, overage_pct=?,
                 label_size=?, inlay_type=?, ribbon=?, folder_path=?, template_path=?, job_type=?, created_by=?,
-                material=?, ribbon_color=?, updated_at=? WHERE id=?""",
+                material=?, ribbon_color=?, proof_status=?, updated_at=? WHERE id=?""",
                 (s.ticket, s.po, s.part, s.due, s.notes, s.upc, s.quantity, s.lpr, s.qty_db, s.start_serial, s.overage,
                  s.label_size, s.inlay, s.ribbon, s.job_dir, s.template_path, s.job_type, s.created_by,
-                 s.material, s.ribbon_color, now_str(), s.job_id))
+                 s.material, s.ribbon_color, _proof_status(s), now_str(), s.job_id))
             _insert_rolls(conn, s.job_id, s.rolls)
             log_activity(conn, "created", s.job_id,
                          f"Created {s.job_number} for {s.customer}"
@@ -683,6 +691,9 @@ def _save_new_job(build, s):
                          + (f" — {s.total_qty:,} labels in {len(s.rolls)} rolls" if s.rolls else "")
                          + (f"; serials {s.alloc['start']:,}–{s.alloc['end']:,} ({'specified by user' if s.manual_start else 'automatic'})"
                             if s.alloc else ""), s.created_by)
+            if _proof_status(s) == "missing":
+                why = "; ".join(s.proof["warnings"]) or "the proof registry wasn't reachable"
+                log_activity(conn, "proof_missing", s.job_id, f"{s.ticket or s.job_number}: no proof found — {why}", s.created_by)
             conn.commit()
             saved = RIBBON.with_ribbon(dict(conn.execute("SELECT * FROM jobs WHERE id=?", (s.job_id,)).fetchone()))
         except Exception as e:
@@ -2083,6 +2094,8 @@ def api_job_upload(job_id):
             log_activity(conn, "upload", job_id,
                          f"{job_label(job)}: added {', '.join(saved[:3])}{' and more' if len(saved) > 3 else ''} to {sub or 'job folder'}")
             conn.execute("UPDATE jobs SET updated_at=? WHERE id=?", (now_str(), job_id))
+            if sub == "Proof":
+                conn.execute("UPDATE jobs SET proof_status='added' WHERE id=? AND proof_status='missing'", (job_id,))
             conn.commit()
     return jsonify({"success": True, "saved": saved})
 
