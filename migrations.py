@@ -119,12 +119,20 @@ def _v4_material(conn):
     _add_col(conn, "jobs", "ribbon_color", "ribbon_color TEXT")
 
 
+def _v5_attention(conn):
+    """Needs attention list (attention.py): whether a new job's proof was found, and lines hidden with Later."""
+    _add_col(conn, "jobs", "proof_status", "proof_status TEXT")
+    conn.execute("""CREATE TABLE IF NOT EXISTS attention_hidden (
+        key TEXT PRIMARY KEY, until TEXT, facts TEXT, hidden_by TEXT, hidden_at TEXT NOT NULL)""")
+
+
 # (version, what it does, function). Add new steps at the end; never change one that has shipped.
 MIGRATIONS = [
     (1, "tables and columns as of Job Manager 3.3", _v1_baseline),
     (2, "ribbon saved with each job", _v2_ribbon),
     (3, "stock list: label size and inlay for each stock part number", _v3_stock_parts),
     (4, "label material and ribbon color on jobs", _v4_material),
+    (5, "needs attention: proof result on jobs, hidden lines", _v5_attention),
 ]
 LATEST = MIGRATIONS[-1][0]
 
