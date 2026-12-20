@@ -50,6 +50,8 @@ header{display:flex;align-items:center;gap:16px;padding:0 18px;height:56px;backg
 .hdr-right{margin-left:auto;display:flex;gap:8px;align-items:center}
 .conn{font-size:12px;color:var(--muted);margin-right:8px}
 .conn.bad{color:var(--red);font-weight:600}
+button.conn{border:0;background:none;padding:6px 2px;cursor:pointer;border-radius:var(--r)}
+button.conn:hover{text-decoration:underline}
 
 /* ── Buttons & fields ── */
 .btn{border:1px solid var(--line-strong);background:var(--field,var(--surface));border-radius:var(--r);padding:7px 14px;cursor:pointer;font-weight:550;white-space:nowrap}
@@ -140,6 +142,10 @@ table.jobs{width:100%;border-collapse:collapse}
 .jm-more .menu .sep{border-top:1px solid var(--line);margin:4px 0}
 .jm-more .menu label{font-size:12px;color:var(--muted);padding:4px 10px 0}
 .jm-more .menu select{margin:2px 4px 4px;width:calc(100% - 8px)}
+.jm-more .menu .st-row{display:flex;gap:6px;align-items:center;padding:2px 4px 4px}
+.jm-more .menu .st-row select{margin:0;flex:1;min-width:0;width:auto}
+.jm-more .menu .st-row .st-go{flex:none;border:1px solid var(--accent);background:var(--accent);color:#fff}
+.jm-more .menu .st-row .st-go:hover{background:var(--accent-dark)}
 .jm-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:0 28px;padding:4px 24px 24px;align-items:start}
 .jm-col{min-width:0}
 .jm-col .kv{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -368,12 +374,20 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 #toasts{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:60;align-items:center}
 .toast{background:var(--ink);color:#fff;padding:9px 16px;border-radius:var(--r);font-size:13.5px;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:560px}
 .toast.bad{background:var(--red)}
+.loaderr{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px;padding:8px 12px;border:1px solid var(--red);border-radius:var(--r);background:var(--red-soft);color:var(--red-ink);font-size:13.5px;font-weight:550}
+.floor-list .loaderr{margin:8px}
+.jp-warn ul{margin:4px 0 8px;padding-left:18px}
+.toast.sticky{display:flex;align-items:center;gap:12px}
+.toast-x{flex:none;border:1px solid rgba(255,255,255,.6);background:transparent;color:inherit;border-radius:var(--r);padding:3px 10px;font-weight:600;cursor:pointer}
 
 @media (max-width:900px){
   .cols,.grid3{grid-template-columns:1fr}
   .kv{grid-template-columns:1fr 1fr}
   header{gap:12px;padding:0 12px}
   .conn{display:none}
+  /* Problems stay in sight on narrow screens; only the all-clear text is dropped. */
+  .conn.bad,.conn.warn{display:inline-block;max-width:32vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  @media (max-width:560px){.conn.bad,.conn.warn{display:none}}
   .hide-sm{display:none}
 }
 
@@ -421,7 +435,7 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 .who.need{background:var(--amber-soft);color:var(--amber-ink);padding:8px 12px;border-radius:var(--r)}
 .who input{max-width:220px}
 .floor{display:grid;grid-template-columns:210px minmax(0,1fr);gap:10px;align-items:start}
-.work{background:var(--surface);border:1px solid var(--line);border-radius:8px;min-height:420px}
+.work{background:var(--surface);border:1px solid var(--line);border-radius:8px;min-height:420px;scroll-margin-top:68px}
 .chip{background:var(--sunk);border:1px solid var(--line);border-radius:4px;padding:1px 7px;font-size:12.5px}
 .w-body{padding:16px 20px 24px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:22px}
 .w-body h3{font-size:14px;margin:0 0 10px;font-weight:650}
@@ -465,7 +479,7 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 @container app (max-width:1650px){.hide-lg{display:none}}
 @container app (max-width:1280px){.with-feed{grid-template-columns:1fr}.feed{position:static;max-height:420px}.hide-md{display:none}}
 @media (max-width:1100px){.w-body{grid-template-columns:1fr}}
-@container app (max-width:900px){.floor{grid-template-columns:1fr}}
+@container app (max-width:900px){.floor{grid-template-columns:minmax(0,1fr)}}
 
 /* roll tracking: one roll at a time */
 .strip i.r,.minibar i.r,.fc-bar i.r,.stack-bar i.r{background:var(--blue-bright)}
@@ -1141,6 +1155,14 @@ html[data-theme=dark]{--on-fill:#06161A; --amber-ink:#EBC98A; --red-ink:#F5B1AB;
 .rp-jobnotes .imp b,.rp-jobnotes .ticketnote b{display:inline;margin:0 6px 0 0;font-size:12px}
 .rp-jobnotes .imp p{margin:3px 0 0}
 .w-body2.closed .w-roll{width:40px}
+/* Narrow (tablet, small window): the job list sits above the job, so it is short and no longer sticks; the selected
+   roll's panel goes above the roll table, which gets the full width. */
+@container app (max-width:900px){
+  .floor .floor-list{position:static;max-height:min(38vh,320px)}
+  .floor .work{overflow-x:auto}
+  .w-body2,.w-body2.closed{flex-direction:column-reverse;align-items:stretch}
+  .w-body2 .w-roll,.w-body2.closed .w-roll{width:auto;position:static;align-self:stretch}
+}
 .rp{background:var(--surface);border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column;overflow:hidden;max-height:calc(100vh - 24px)}
 .rp-head{padding:8px;border-bottom:1px solid var(--row-line);display:flex;flex-direction:column;gap:6px}
 .rp-nav{display:flex;align-items:center;gap:2px;min-width:0}
@@ -1358,8 +1380,8 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
   <span class="crumb" id="crumb">Jobs</span>
   <div class="hdr-right">
     <span class="conn" id="conn">Connecting…</span>
-    <span class="conn" id="serial-status" role="button" tabindex="0" title="Serial records" onclick="openSerialTool()"></span>
-    <span class="conn" id="backup-status" role="button" tabindex="0" title="Backups: open Settings" onclick="showView('settings'); setSettingsSection('data')" hidden></span>
+    <button type="button" class="conn" id="serial-status" title="Serial records" onclick="openSerialTool()"></button>
+    <button type="button" class="conn" id="backup-status" title="Backups: open Settings" onclick="showView('settings'); setSettingsSection('data')" hidden></button>
     {% include '_theme_picker.html' %}
     <button class="btn hide-sm" onclick="openBatch()">Batch add</button>
     <button class="btn primary" onclick="openNewJob()">New job</button>
@@ -1390,10 +1412,11 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
           <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 7 5 5 5-5"/></svg></button>
       </div>
     </div>
+    <div class="loaderr" id="jobs-err" role="alert" hidden></div>
     <div class="with-feed">
       <div class="tablewrap jobs-wrap"><table class="jobs" id="jobs-table">
         <thead><tr><th class="c-tk">Ticket</th><th class="c-cust">Customer</th><th>Item</th><th class="hide-md">Label size</th><th class="num">Qty</th><th>Due</th><th>Rolls</th><th class="c-stat">Status</th><th class="hide-lg">Created</th></tr></thead>
-        <tbody id="jobs-body"></tbody>
+        <tbody id="jobs-body"><tr><td colspan="9"><div class="empty">Loading jobs…</div></td></tr></tbody>
       </table></div>
       <div class="side">
       <div class="side-tabs stabs" id="side-tabs" role="tablist" aria-label="Side panel">
@@ -1424,7 +1447,8 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
           <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
             <input class="i" id="q-floor" placeholder="Ticket, customer, UPC" autocomplete="off" aria-label="Search jobs"></div>
         </div>
-        <div id="floor-cards"></div>
+        <div class="loaderr" id="floor-err" role="alert" hidden></div>
+        <div id="floor-cards"><div class="empty" style="padding:24px 10px">Loading jobs…</div></div>
       </div>
       <div class="work" id="work"><div class="empty">Pick a job on the left to track its rolls.</div></div>
     </div>
@@ -1608,7 +1632,8 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
       <details class="more"><summary>About this</summary><p class="d">Nobody signs in. When the app needs to know who did something (completing a roll, leaving one in progress,
         adding a note, creating or completing a job) it asks, with this name filled in so you can just press Enter.
         It's stored in this browser only.</p></details>
-      <div class="grid2"><label class="f">Default name on this PC<input class="i" id="s-operator" maxlength="40" placeholder="e.g. Nima" list="dl-names"></label></div>
+      <div class="grid2"><label class="f">Default name on this PC<input class="i" id="s-operator" maxlength="40" placeholder="e.g. Nima" list="dl-names" onchange="saveOperator(this)"></label></div>
+      <div class="fieldmsg" id="s-operator-msg" aria-live="polite"></div>
     </div>
     <div class="panel" data-sec="pc" id="autoprint-panel">
       <h2>Print roll sheets when a job is created</h2>
@@ -1695,8 +1720,8 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
     </div>
     <div class="panel" data-sec="stock" id="stock-tool">
       <h2>Stock list</h2>
-      <p class="d">Each stock item code's label size and inlay. Typing a item code on a new job fills these in.
-        Save a item code without its size and inlay if they aren't known yet; it waits here until someone fills them in.</p>
+      <p class="d">Each stock item code's label size and inlay. Typing an item code on a new job fills these in.
+        Save an item code without its size and inlay if they aren't known yet; it waits here until someone fills them in.</p>
       <div id="stk-count" style="font-size:13px;color:var(--muted)"></div>
       <div class="stk-tools">
         <label class="f" style="flex:1 1 200px">Search<input class="i" id="stk-q" placeholder="Item code, size or inlay" oninput="stockSearch()"></label>
@@ -1808,7 +1833,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
 </div></div>
 
 <!-- Edit job -->
-<div class="ov" id="ov-edit"><div class="modal">
+<div class="ov" id="ov-edit"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="e-title">
   <div class="m-head"><h2 id="e-title">Edit job</h2><button class="btn quiet x" onclick="closeOv('ov-edit')" aria-label="Close">✕</button></div>
   <div class="m-body">
     <div class="warnbox">Changing customer, label size, PO or ticket updates the record only. The folder on Z: keeps its name. UPC and quantities can't change after creation because the serials are already allocated.</div>
@@ -1835,7 +1860,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
 </div></div>
 
 <!-- Add data to an existing job -->
-<div class="ov" id="ov-add"><div class="modal">
+<div class="ov" id="ov-add"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="ad-title">
   <div class="m-head"><h2 id="ad-title">Add data</h2><button class="btn quiet x" onclick="closeOv('ov-add')" aria-label="Close">✕</button></div>
   <div class="m-body">
     <p class="sub" style="margin:0 0 12px" id="ad-intro"></p>
@@ -1864,8 +1889,8 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
 </div></div>
 
 <!-- Template picker for existing job -->
-<div class="ov" id="ov-tpick"><div class="modal narrow">
-  <div class="m-head"><h2>Copy template into job</h2><button class="btn quiet x" onclick="closeOv('ov-tpick')" aria-label="Close">✕</button></div>
+<div class="ov" id="ov-tpick"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="tpk-title">
+  <div class="m-head"><h2 id="tpk-title">Copy template into job</h2><button class="btn quiet x" onclick="closeOv('ov-tpick')" aria-label="Close">✕</button></div>
   <div class="m-body stack">
     <input class="i" id="tp-q" placeholder="Search templates" autocomplete="off">
     <div class="tlist" id="tp-list" style="max-height:320px"></div>
@@ -1876,7 +1901,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
 <datalist id="dl-names"></datalist><datalist id="dl-openjobs"></datalist>
 
 <!-- Who did it? (asked at the moment it matters; no sign-in) -->
-<div class="ov" id="ov-name"><div class="modal narrow">
+<div class="ov" id="ov-name"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="nm-title">
   <div class="m-head"><h2 id="nm-title">Who did this?</h2></div>
   <div class="m-body stack"><p id="nm-sub" style="margin:0;color:var(--muted);font-size:13.5px"></p>
     <label class="f">Name<input class="i" id="nm-input" list="dl-names" maxlength="40" autocomplete="off"></label></div>
@@ -1893,8 +1918,8 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
 </div></div>
 
 <!-- Serial registry offline: confirm before creating -->
-<div class="ov" id="ov-offline"><div class="modal narrow">
-  <div class="m-head"><h2>Serial registry offline</h2></div>
+<div class="ov" id="ov-offline"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="off-title">
+  <div class="m-head"><h2 id="off-title">Serial registry offline</h2></div>
   <div class="m-body stack">
     <div class="warnbox" id="off-why"></div>
     <p style="margin:0;font-size:13.5px">Only continue if you are sure nobody created a job or file for this UPC anywhere else
@@ -1906,7 +1931,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
   </div>
   <div class="m-foot"><span class="msg" id="off-msg"></span><button class="btn" onclick="closeOv('ov-offline')">Cancel</button><button class="btn primary" onclick="confirmOffline()">Create with this start</button></div>
 </div></div>
-<div class="ov" id="ov-stock"><div class="modal narrow">
+<div class="ov" id="ov-stock"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="stk-title">
   <div class="m-head"><h2 id="stk-title">Add a stock item code</h2><button class="btn quiet x" onclick="closeOv('ov-stock')" aria-label="Close">✕</button></div>
   <div class="m-body stack">
     <label class="f">Item code (stock number)<input class="i data" id="stk-part" autocomplete="off" placeholder="e.g. 106-STK060E"></label>
@@ -1920,7 +1945,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
   <div class="m-foot"><span class="msg" id="stk-emsg"></span><button class="btn" onclick="closeOv('ov-stock')">Cancel</button><button class="btn primary" id="stk-save" onclick="saveStock(this)">Save to stock list</button></div>
 </div></div>
 <datalist id="dl-parts"></datalist><datalist id="dl-ribbons"></datalist><datalist id="dl-customers"></datalist><datalist id="dl-sizes"></datalist><datalist id="dl-inlays"></datalist>
-<div id="toasts"></div>
+<div id="toasts" role="status" aria-live="polite"></div>
 
 <script>
 /* ───────────────────────── helpers ───────────────────────── */
@@ -1939,9 +1964,16 @@ async function api(url, opts = {}) {
   if (!r.ok) { const e = new Error(d.error || `Request failed (${r.status})`); e.data = d; e.status = r.status; throw e; }
   return d;
 }
-function toast(msg, bad = false) {
-  const t = document.createElement('div'); t.className = 'toast' + (bad ? ' bad' : ''); t.textContent = msg;
-  $('#toasts').appendChild(t); setTimeout(() => t.remove(), bad ? 6000 : 3200);
+/* sticky: stays until its Dismiss button is pressed (warnings that must not be missed). */
+function toast(msg, bad = false, sticky = false) {
+  const t = document.createElement('div'); t.className = 'toast' + (bad ? ' bad' : '') + (sticky ? ' sticky' : '');
+  if (bad) t.setAttribute('role', 'alert');
+  const s = document.createElement('span'); s.textContent = msg; t.appendChild(s);
+  if (sticky) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'toast-x'; b.textContent = 'Dismiss';
+    b.onclick = () => t.remove(); t.appendChild(b);
+  } else setTimeout(() => t.remove(), bad ? 6000 : 3200);
+  $('#toasts').appendChild(t);
 }
 function copyText(text) {
   if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
@@ -2008,8 +2040,22 @@ function localIso(d = new Date()) {
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
 const FILTERS = [['all', 'All'], ['open', 'Open', j => j.status !== 'Complete' && j.status !== 'Cancelled'], ['Pending', 'Pending'], ['In Progress', 'In progress'], ['On Hold', 'On hold'], ['Complete', 'Complete']];
+/* A list that could not be loaded says so above itself, with a Retry button; the rows underneath may be out of date. */
+function loadErr(id, what, e, retry) {
+  const el = $('#' + id); if (!el) return;
+  if (!e) { el.hidden = true; el.textContent = ''; return; }
+  el.hidden = false; el.textContent = `Couldn't load ${what}: ${e.status ? e.message : 'no answer from the server'}. What you see may be out of date. `;
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm'; b.textContent = 'Retry'; b.onclick = retry; el.appendChild(b);
+}
 async function loadJobs() {
-  const d = await api('/api/jobs?view=active&q=' + encodeURIComponent($('#q-jobs').value));
+  let d;
+  try { d = await api('/api/jobs?view=active&q=' + encodeURIComponent($('#q-jobs').value)); }
+  catch (e) {
+    loadErr('jobs-err', 'jobs', e, loadJobs);
+    if (!JOBS.length) $('#jobs-body').innerHTML = '<tr><td colspan="9"><div class="empty">Jobs could not be loaded.</div></td></tr>';
+    return;
+  }
+  loadErr('jobs-err');
   JOBS = d.jobs; renderJobs(); if (typeof renderPriority === 'function' && PRIORITY) renderPriority();
 }
 function filterFn(key) { const f = FILTERS.find(x => x[0] === key); return f[2] || (key === 'all' ? () => true : j => j.status === key); }
@@ -2127,7 +2173,7 @@ function strip(done, total, running = 0, paused = 0) {
   if (total <= 12) {
     h = '<div class="strip">'; for (let i = 0; i < total; i++) h += `<i class="${i < done ? 'd' : i < done + running ? 'r' : i < done + running + paused ? 'p' : ''}"></i>`; h += '</div>';
   } else h = `<div class="minibar"><i style="width:${done / total * 100}%"></i><i class="r" style="width:${running / total * 100}%"></i><i class="p" style="width:${paused / total * 100}%"></i></div>`;
-  const extra = [running && `${running} running`, paused && `${paused} paused`].filter(Boolean).join(', ');
+  const extra = [running && `${running} running`, paused && `${paused} left in progress`].filter(Boolean).join(', ');
   return h + `<div class="strip-label">${done} of ${total}${extra ? ', ' + extra : ''}</div>`;
 }
 $('#q-jobs').oninput = debounce(loadJobs, 250);
@@ -2234,6 +2280,15 @@ async function openJob(id, keepRoll) {
   if (!wasOpen && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('#jobs-body'))) pane.focus({preventScroll: true});
 }
 let JOB_OPENER = null;
+/* Warnings from creating a job (a file that wasn't written, registry offline). Shown at the top of that job's pane
+   until dismissed or the page is reloaded; they are not stored. */
+const JOB_WARN = {};
+function dismissJobWarn(id) { delete JOB_WARN[id]; const el = $('#jp-warn'); if (el) el.remove(); }
+function jobWarnHtml(id) {
+  const w = JOB_WARN[id]; if (!w || !w.length) return '';
+  return `<div class="warnbox jp-warn" id="jp-warn" role="alert"><b>This job was created with ${w.length === 1 ? 'a warning' : w.length + ' warnings'}</b>
+    <ul>${w.map(x => `<li>${esc(x)}</li>`).join('')}</ul><button class="btn sm" onclick="dismissJobWarn(${+id})">Dismiss</button></div>`;
+}
 function jobOpen() { return $('#job-pane').classList.contains('on'); }
 /* The pane always floats over the page with a dim backdrop (click it to close), so the page behind never moves or reflows. */
 function syncPaneMode() {
@@ -2339,7 +2394,8 @@ function renderDrawer(keepRoll) {
     archive: `<button class="btn sm" onclick="archiveJob(false)">Archive</button>`,
     unarchive: `<button class="btn sm" onclick="archiveJob(true)">Move back to jobs</button>`,
     set_status: `<label for="jm-status">Set status</label>
-        <select class="i" id="jm-status" onchange="$('#jm-more').open = false; setStatus(this.value)">${META.statuses.map(x => `<option ${x === j.status ? 'selected' : ''}>${x}</option>`).join('')}</select>`,
+        <div class="st-row"><select class="i" id="jm-status" data-cur="${esc(j.status)}" onchange="$('#jm-status-go').disabled = this.value === this.dataset.cur">${META.statuses.map(x => `<option ${x === j.status ? 'selected' : ''}>${x}</option>`).join('')}</select>
+        <button class="btn sm st-go" id="jm-status-go" disabled onclick="setStatus($('#jm-status').value)">Apply</button></div>`,
     delete: `<div class="sep"></div><button class="btn sm danger" onclick="deleteJob()">Delete job record…</button>`,
   };
   const tile = (k, v, extra = '') => `<div class="tile"><dt>${k}</dt><dd>${v}${extra}</dd></div>`;
@@ -2371,7 +2427,7 @@ function renderDrawer(keepRoll) {
 
   const kv = (k, v, cls = '') => `<div><dt>${k}</dt><dd class="${cls}">${v === '' || v == null ? '—' : v}</dd></div>`;
   const fold = (key, title, right, body) => `<details class="d-sec d-fold" ${FOLD[key] ? 'open' : ''} ontoggle="FOLD.${key}=this.open"><summary><span>${title}</span>${right ? `<span class="r">${right}</span>` : ''}</summary><div class="d-fold-body">${body}</div></details>`;
-  let h = '<div class="jm-col">';
+  let h = '<div class="jm-col">' + jobWarnHtml(j.id);
   if (j.folder_path && !folder_exists) h += `<div class="warnbox">The job folder can't be reached from the server right now.</div>`;
   if (j.notes) h += `<div class="ticketnote"><b>Notes from the ticket</b>${esc(j.notes)}</div>`;
 
@@ -3043,7 +3099,9 @@ async function submitNewJob(allowDup = false, offline = null) {
       try { await api(`/api/jobs/${r.job.id}/upload`, {method: 'POST', body: fd}); } catch (e) { toast('Files not attached: ' + e.message, true); }
     }
     toast(`${r.job_number} created` + (r.serial_alloc ? ` — serials ${fmt(r.serial_alloc.start)}–${fmt(r.serial_alloc.end)}` : ''));
-    r.warnings.forEach(w => toast(w, true));
+    const onRolls = $('#v-rolls').classList.contains('on');
+    if (r.warnings.length) JOB_WARN[r.job.id] = r.warnings.slice();
+    r.warnings.forEach(w => toast(w, true, onRolls));   // on Roll tracking no job pane opens, so they wait to be dismissed
     if (r.rolls) printRollSheets([{id: r.job.id, number: r.job_number}]);
     STATUS_FILTER = 'all'; if (!$('#v-rolls').classList.contains('on')) { showView('jobs'); await loadJobs(); openJob(r.job.id); } else loadFloor();
     loadMeta();
@@ -3529,6 +3587,14 @@ async function loadSettings() {
   loadDataPanel(); loadBackups(); showHelperState(); showPrintState(); loadRewind(); loadFloorLink();
   setSettingsSection(pref('setsec', 'data'));
 }
+/* Default name on this PC: kept in this browser only, saved as soon as the box is left. */
+function saveOperator(inp) {
+  const v = inp.value.trim().slice(0, 40); inp.value = v;
+  const m = $('#s-operator-msg');
+  try { if (v) localStorage.setItem('jm_operator', v); else localStorage.removeItem('jm_operator'); }
+  catch (_) { m.className = 'fieldmsg bad'; m.textContent = 'This browser would not save the name.'; return; }
+  m.className = 'fieldmsg ok'; m.textContent = v ? `Saved. Actions on this PC are offered as ${v}.` : 'Cleared. The app will ask for a name each time.';
+}
 /* sections-logic:start */
 /* Which Tools / Settings section to show from the saved choice (tests/tools_settings_test.js). */
 const SECTION_ALIASES = {backup: 'data'};   // "Backup schedule" was merged into Backups
@@ -3744,6 +3810,17 @@ function rtNextOpen(rolls, n, isDoneFn) {
   const hit = after || open[0];
   return hit ? hit.roll_number : null;
 }
+/* The name offered on a roll: this PC's saved name, but only when it is one of the encoder names. It stays visible in
+   the Name box, so whoever is at the PC can see who an action will be signed as and change it. */
+function rtDefaultName(stored, encoders) {
+  const k = String(stored || '').trim().toLowerCase();
+  return (k && (encoders || []).find(x => String(x).trim().toLowerCase() === k)) || '';
+}
+function rtPick(pick, dflt) {
+  const p = {...(pick || {})};
+  if (p.name === undefined) p.name = dflt || '';
+  return p;
+}
 /* roll-tracker-logic:end */
 let FLOOR = [], FLOOR_FILTER = 'running', WORK = null, WORK_ROLL = null, ROLL_FILTER = 'all', RECS = {};
 let PRINTERS = {printers: [], busy: []};
@@ -3757,7 +3834,14 @@ async function loadEncoders() {
   try { ENCODERS = (await api('/api/floor/config')).encoders || []; ENCODERS_LOADED = true; } catch (_) { /* try again next load */ }
 }
 async function loadFloor(keepWork) {
-  const d = await api('/api/floor'); FLOOR = d.jobs;
+  let d;
+  try { d = await api('/api/floor'); }
+  catch (e) {
+    loadErr('floor-err', 'jobs', e, () => loadFloor(keepWork));
+    if (!FLOOR.length) $('#floor-cards').innerHTML = '<div class="empty" style="padding:24px 10px">Jobs could not be loaded.</div>';
+    return;
+  }
+  loadErr('floor-err'); FLOOR = d.jobs;
   await Promise.all([loadPrinters(), loadEncoders()]);
   renderFloor();
   if (WORK && !keepWork) openWork(WORK.job.id, true);
@@ -3807,12 +3891,16 @@ async function openWork(id, quiet) {
   const sameJob = WORK && WORK.job.id === id;
   if (quiet && sameJob && workBusy()) return;   // background refresh: don't wipe an open dropdown or a typed note
   if (!sameJob) {
-    WORK_ROLL = null; ROLL_FILTER = 'all'; ROW_NEED = null; PANEL_NAME = ''; PANEL_NEED = false;
+    WORK_ROLL = null; ROLL_FILTER = 'all'; ROW_NEED = null; PANEL_NAME = null; PANEL_NEED = false;
     Object.keys(ROW_PICK).forEach(k => { if (!k.startsWith(id + ':')) delete ROW_PICK[k]; });
   }
   WORK = d; renderWork();
   if (sameJob) noteDraftRestore(draft);
   renderFloor();
+  if (!quiet && !sameJob) {   // narrow screens stack the job list above the job: bring the job into view
+    const w = $('#work'), l = document.querySelector('.floor-list');
+    if (w && l && w.getBoundingClientRect().top >= l.getBoundingClientRect().bottom - 1) w.scrollIntoView({block: 'start', behavior: 'smooth'});
+  }
 }
 // "In progress" = started or left unfinished (older "paused" rolls count as in progress).
 const RSTATE = r => isDone(r) ? 'done' : (r.status === 'running' || r.status === 'paused') ? 'running' : 'pending';
@@ -3865,6 +3953,10 @@ const recCopy = sg => `${sg.from}-${sg.to}`;
 const ROW_PICK = {};
 let ROW_NEED = null;   // {n, missing:{printer, name}} after pressing a not-ready Start/Complete
 const rowKey = n => WORK.job.id + ':' + n;
+const defaultSigner = () => rtDefaultName(operator(), ENCODERS);
+const pickOf = k => rtPick(ROW_PICK[k], defaultSigner());
+/* Picking a name on a roll makes it this PC's name, so the next roll offers the same person. */
+function rememberSigner(v) { if (v) { try { localStorage.setItem('jm_operator', v); } catch (_) { /* not saved */ } } }
 const rollByNo = n => WORK.rolls.find(x => x.roll_number === n);
 const noteRollSet = () => new Set(WORK.notes.filter(n => n.roll_number).map(n => n.roll_number));
 function rowSelectHtml(kind, r, st, value, missing) {
@@ -3883,7 +3975,7 @@ function rowSelectHtml(kind, r, st, value, missing) {
 function rollRowHtml(r, noteRolls) {
   const st = RSTATE(r), who = st === 'done' ? r.completed_by : (r.paused_by || r.started_by);
   const on = r.roll_number === WORK_ROLL, rec = RECS[r.roll_number], sg = rec.segs[0], n = r.roll_number;
-  const pk = ROW_PICK[rowKey(n)] || {}, namesOn = ENCODERS.length > 0;
+  const pk = pickOf(rowKey(n)), namesOn = ENCODERS.length > 0;
   const rng = recText(sg) + (rec.segs.length > 1 ? ' +' : '');
   const fileTag = typeof sg.file === 'number' ? 'DB ' + sg.file : sg.file;
   const lbl = `Roll ${n}, records ${recText(sg)}${rec.multi ? ` in database file ${fileTag}` : ''}, ${RLABEL[st]}${r.printer ? ' on ' + r.printer : ''}${who ? ' by ' + who : ''}${noteRolls.has(n) ? ', has notes' : ''}`;
@@ -3918,7 +4010,7 @@ function rowFocus(n, key) { const s = document.querySelector(`.rrow[data-n="${n}
 const INFLIGHT = new Set();   // roll keys with a request on the way, so a double click sends one
 /* Who signs this action: the name picked on the row, else the popup when there are no encoder names to pick from. */
 async function rollWho(n, prompt, sub = '') {
-  const pk = ROW_PICK[rowKey(n)] || {};
+  const pk = pickOf(rowKey(n));
   if (pk.name) return pk.name;
   return ENCODERS.length ? null : askName(prompt, sub);
 }
@@ -3941,7 +4033,7 @@ async function rowPick(n, key, value) {
   if (!r || st === 'done' || INFLIGHT.has(k)) return;
   if (st === 'running' && key === 'printer') {
     if (value === (r.printer || '')) return rowRefresh(n, key);
-    if (ENCODERS.length && !(ROW_PICK[k] || {}).name) { rowNeed(n, {printer: false, name: true}); return; }
+    if (ENCODERS.length && !pickOf(k).name) { rowNeed(n, {printer: false, name: true}); return; }
     if (!busyOk(value, r)) return rowRefresh(n, key);
     const who = await rollWho(n, value ? `Who is loading roll ${n} on ${value}?` : `Who is taking roll ${n} off its printer?`); if (!who) return rowRefresh(n, key);
     INFLIGHT.add(k);
@@ -3954,19 +4046,21 @@ async function rowPick(n, key, value) {
     return;
   }
   ROW_PICK[k] = {...(ROW_PICK[k] || {}), [key]: value};
+  if (key === 'name') rememberSigner(value);
   if (ROW_NEED && ROW_NEED.n === n) {
     ROW_NEED.missing = {...ROW_NEED.missing, [key]: false};
     if (!ROW_NEED.missing.printer && !ROW_NEED.missing.name) ROW_NEED = null;
   }
-  rowRefresh(n, key);
+  if (key === 'name' && value) { renderWorkKeep(); rowFocus(n, key); }   // other rows now offer this name too
+  else rowRefresh(n, key);
 }
 async function rowAct(n) {
   const r = rollByNo(n), j = WORK.job, k = rowKey(n), st = RSTATE(r);
   if (INFLIGHT.has(k)) return;
-  const act = rtRowAction(st, ROW_PICK[k], ENCODERS.length > 0);
+  const act = rtRowAction(st, pickOf(k), ENCODERS.length > 0);
   if (!act.kind) return;
   if (!act.ready) return rowNeed(n, act.missing);
-  const pk = ROW_PICK[k] || {};
+  const pk = pickOf(k);
   INFLIGHT.add(k);
   try {
     if (act.kind === 'start') {
@@ -4092,7 +4186,8 @@ function refreshCard() {
 function copyRaw(btn) { copyText(btn.dataset.copy); toast('Copied'); }
 /* Roll panel (right of the table): header with roll nav + status + sign-off actions, BarTender records, notes/history tabs.
    Reset / Reopen / "Left in progress" are signed with the panel Name pick (PANEL_NAME, memory only); pending rolls get no panel actions. */
-let PANEL_OPEN = true, PANEL_NAME = '', PANEL_NEED = false;
+let PANEL_OPEN = true, PANEL_NAME = null, PANEL_NEED = false;   // PANEL_NAME null: nothing chosen yet, offer this PC's name
+const panelName = () => PANEL_NAME === null ? defaultSigner() : PANEL_NAME;
 try { PANEL_OPEN = localStorage.getItem('jm_rt_panel') !== '0'; } catch (_) { /* private mode: stay open */ }
 function togglePanel() {
   PANEL_OPEN = !PANEL_OPEN;
@@ -4106,20 +4201,21 @@ function panelNeed(on) {
   const a = $('#rp-need'); if (a) a.innerHTML = on ? '<div class="rp-alert" role="alert">Pick your name to sign this action.</div>' : '';
 }
 function setPanelName(v) {
-  PANEL_NAME = v;
+  PANEL_NAME = v; rememberSigner(v);
+  if (v) { renderWorkKeep(); const f = $('#rp-name'); if (f) f.focus(); }   // the roll rows offer this name too
   const s = $('#rp-name'); if (s) s.classList.toggle('set', !!v);
   panelNeed(false);
 }
 /* Who signs a panel action: the panel pick; with names configured and none picked, flag the select; with no names, ask by popup. */
 async function panelWho(prompt, sub = '') {
-  if (PANEL_NAME) return PANEL_NAME;
+  if (panelName()) return panelName();
   if (ENCODERS.length) { panelNeed(true); const s = $('#rp-name'); if (s) s.focus(); return null; }
   return askName(prompt, sub);
 }
 function panelNameHtml() {
-  const names = [...ENCODERS]; if (PANEL_NAME && !names.includes(PANEL_NAME)) names.push(PANEL_NAME);
-  return `<select class="rr-sel rp-name ${PANEL_NAME ? 'set' : ''} ${PANEL_NEED ? 'need' : ''}" id="rp-name" aria-label="Your name for roll actions" onchange="setPanelName(this.value)">
-    <option value="">Name\u2026</option>${names.map(x => `<option value="${esc(x)}" ${x === PANEL_NAME ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
+  const cur = panelName(), names = [...ENCODERS]; if (cur && !names.includes(cur)) names.push(cur);
+  return `<select class="rr-sel rp-name ${cur ? 'set' : ''} ${PANEL_NEED ? 'need' : ''}" id="rp-name" aria-label="Your name for roll actions" onchange="setPanelName(this.value)">
+    <option value="">Name\u2026</option>${names.map(x => `<option value="${esc(x)}" ${x === cur ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
 }
 /* Important notes + ticket notes live at the top of the side panel so the roll table gets the full width. */
 function importantNotesHtml() {
@@ -4172,7 +4268,7 @@ function rollPanelHtml() {
   </section>`;
 }
 function openRoll(n) {
-  if (n !== WORK_ROLL) { PANEL_NAME = ''; PANEL_NEED = false; }
+  if (n !== WORK_ROLL) { PANEL_NAME = null; PANEL_NEED = false; }
   WORK_ROLL = n;
   refreshCard();
   document.querySelectorAll('.rlist .rrow').forEach(b => { const on = +b.dataset.n === n; b.classList.toggle('on', on); const p = b.querySelector('.rr-pick'); if (on) p.setAttribute('aria-current', 'true'); else p.removeAttribute('aria-current'); });
@@ -4197,7 +4293,7 @@ async function rollActionRun(n, status, confirmText) {
     if (!note) { $('#pausebox').classList.remove('on'); return; }
     try {
       await api(`/api/jobs/${WORK.job.id}/notes`, {method: 'POST', body: {body: note, author: who, roll_number: n, important: false}});
-      toast(`Note added to roll ${n}`); PANEL_NAME = ''; PANEL_NEED = false;
+      toast(`Note added to roll ${n}`); PANEL_NAME = null; PANEL_NEED = false;
       await openWork(WORK.job.id); loadFloor(true);
     } catch (e) { toast(e.message, true); }
     return;
@@ -4205,7 +4301,7 @@ async function rollActionRun(n, status, confirmText) {
   try {
     await api(`/api/jobs/${WORK.job.id}/rolls/${n}`, {method: 'POST', body: {status, note, operator: who}});
     toast({paused: `Roll ${n} saved as in progress`, running: `Roll ${n} reopened`, pending: `Roll ${n} reset`}[status]);
-    PANEL_NAME = ''; PANEL_NEED = false;
+    PANEL_NAME = null; PANEL_NEED = false;
     await openWork(WORK.job.id); loadFloor(true);
   } catch (e) { toast(e.message, true); }
 }
