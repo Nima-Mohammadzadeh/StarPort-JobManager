@@ -60,5 +60,6 @@ node --test tests/<name>_test.js        # front-end logic tests; pytest also run
 
 - Follow the `write-pull-request` skill and `.github/pull_request_template.md`.
 - Keep commit messages, PR text and docs short and plain.
+- Commit and merge messages are a simple bullet list, like patch notes: one line per change a user would notice.
 - Say what changed and why, not what the diff already shows.
 - Name branches `type/short-topic` (see the skill).
