@@ -41,6 +41,7 @@
     "po_number": null,
     "priority": "Medium",
     "priority_rank": null,
+    "proof_status": null,
     "qty_db": 100,
     "quantity": 120,
     "ribbon": null,
@@ -127,6 +128,7 @@
      "po_number": null,
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": null,
      "qty_db": 100,
      "quantity": 120,
      "ribbon": null,
@@ -279,6 +281,7 @@
      "po_number": null,
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": null,
      "qty_db": 100,
      "quantity": 120,
      "ribbon": null,
@@ -399,6 +402,7 @@
      "po_number": null,
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": null,
      "qty_db": 100,
      "quantity": 120,
      "ribbon": null,
@@ -529,6 +533,7 @@
      "po_number": null,
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": null,
      "qty_db": null,
      "quantity": 120,
      "ribbon": null,
@@ -593,6 +598,12 @@
      "job_id": 1,
      "kind": "created",
      "message": "Created JOB-0001 for Acme, ticket T100 — 126 labels in 3 rolls; serials 26,000,000,001–26,000,000,126 (automatic)"
+    },
+    {
+     "actor": "Dana",
+     "job_id": 1,
+     "kind": "proof_missing",
+     "message": "T100: no proof found — the proof registry wasn't reachable"
     }
    ],
    "additions": [],
@@ -635,6 +646,7 @@
      "po_number": "PO7",
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": "missing",
      "qty_db": null,
      "quantity": 120,
      "ribbon": null,
@@ -767,6 +779,7 @@
      "po_number": null,
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": null,
      "qty_db": 100,
      "quantity": 120,
      "ribbon": null,
@@ -897,6 +910,7 @@
      "po_number": null,
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": null,
      "qty_db": null,
      "quantity": 120,
      "ribbon": null,
@@ -961,6 +975,12 @@
      "job_id": 1,
      "kind": "created",
      "message": "Created JOB-0001 for Acme, ticket T100 — 126 labels in 3 rolls; serials 26,000,000,001–26,000,000,126 (automatic)"
+    },
+    {
+     "actor": "Dana",
+     "job_id": 1,
+     "kind": "proof_missing",
+     "message": "T100: no proof found — the proof registry wasn't reachable"
     }
    ],
    "additions": [],
@@ -1003,6 +1023,7 @@
      "po_number": "PO7",
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": "missing",
      "qty_db": null,
      "quantity": 120,
      "ribbon": null,
@@ -1096,6 +1117,12 @@
      "job_id": 1,
      "kind": "created",
      "message": "Created JOB-0001 for Acme, ticket T100 — 126 labels in 3 rolls; serials 26,000,000,001–26,000,000,126 (automatic)"
+    },
+    {
+     "actor": "Dana",
+     "job_id": 1,
+     "kind": "proof_missing",
+     "message": "T100: no proof found — the proof registry wasn't reachable"
     }
    ],
    "additions": [],
@@ -1138,6 +1165,7 @@
      "po_number": "PO7",
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": "missing",
      "qty_db": null,
      "quantity": 120,
      "ribbon": null,
@@ -1217,6 +1245,12 @@
      "job_id": 1,
      "kind": "created",
      "message": "Created JOB-0001 for Acme, ticket T100 — 126 labels in 3 rolls; serials 26,000,000,001–26,000,000,126 (automatic)"
+    },
+    {
+     "actor": "Dana",
+     "job_id": 1,
+     "kind": "proof_missing",
+     "message": "T100: no proof found — the proof registry wasn't reachable"
     }
    ],
    "additions": [],
@@ -1259,6 +1293,7 @@
      "po_number": "PO7",
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": "missing",
      "qty_db": null,
      "quantity": 120,
      "ribbon": null,
@@ -1338,6 +1373,12 @@
      "job_id": 1,
      "kind": "created",
      "message": "Created JOB-0001 for Acme, ticket T100 — 126 labels in 3 rolls; serials 26,000,000,001–26,000,000,126 (automatic)"
+    },
+    {
+     "actor": "Dana",
+     "job_id": 1,
+     "kind": "proof_missing",
+     "message": "T100: no proof found — the proof registry wasn't reachable"
     }
    ],
    "additions": [],
@@ -1380,6 +1421,7 @@
      "po_number": "PO7",
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": "missing",
      "qty_db": null,
      "quantity": 120,
      "ribbon": null,
@@ -1490,6 +1532,7 @@
     "po_number": null,
     "priority": "Medium",
     "priority_rank": null,
+    "proof_status": null,
     "qty_db": null,
     "quantity": 120,
     "ribbon": null,
@@ -1575,6 +1618,7 @@
      "po_number": null,
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": null,
      "qty_db": null,
      "quantity": 120,
      "ribbon": null,
@@ -1692,6 +1736,7 @@
     "po_number": "PO7",
     "priority": "Medium",
     "priority_rank": null,
+    "proof_status": "missing",
     "qty_db": null,
     "quantity": 120,
     "ribbon": null,
@@ -1714,6 +1759,12 @@
      "job_id": 1,
      "kind": "created",
      "message": "Created JOB-0001 for Acme, ticket T100; serials 26,000,000,001–26,000,000,126 (automatic)"
+    },
+    {
+     "actor": "Dana",
+     "job_id": 1,
+     "kind": "proof_missing",
+     "message": "T100: no proof found — the proof registry wasn't reachable"
     },
     {
      "actor": "Lee",
@@ -1777,6 +1828,7 @@
      "po_number": "PO7",
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": "missing",
      "qty_db": null,
      "quantity": 120,
      "ribbon": null,
@@ -1886,6 +1938,7 @@
      "po_number": null,
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": null,
      "qty_db": 100,
      "quantity": 120,
      "ribbon": null,
@@ -2016,6 +2069,7 @@
      "po_number": null,
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": null,
      "qty_db": null,
      "quantity": 120,
      "ribbon": null,
@@ -2091,6 +2145,12 @@
      "job_id": 1,
      "kind": "created",
      "message": "Created JOB-0001 for Acme, ticket T100 — 126 labels in 3 rolls; serials 26,000,000,001–26,000,000,126 (automatic)"
+    },
+    {
+     "actor": "Dana",
+     "job_id": 1,
+     "kind": "proof_missing",
+     "message": "T100: no proof found — the proof registry wasn't reachable"
     }
    ],
    "additions": [],
@@ -2133,6 +2193,7 @@
      "po_number": "PO7",
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": "missing",
      "qty_db": null,
      "quantity": 120,
      "ribbon": null,
@@ -2212,6 +2273,12 @@
      "job_id": 1,
      "kind": "created",
      "message": "Created JOB-0001 for Acme, ticket T100 — 126 labels in 3 rolls; serials 26,000,000,001–26,000,000,126 (automatic)"
+    },
+    {
+     "actor": "Dana",
+     "job_id": 1,
+     "kind": "proof_missing",
+     "message": "T100: no proof found — the proof registry wasn't reachable"
     }
    ],
    "additions": [],
@@ -2254,6 +2321,7 @@
      "po_number": "PO7",
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": "missing",
      "qty_db": null,
      "quantity": 120,
      "ribbon": null,
@@ -2333,6 +2401,12 @@
      "job_id": 1,
      "kind": "created",
      "message": "Created JOB-0001 for Acme, ticket T100 — 126 labels in 3 rolls; serials 26,000,000,001–26,000,000,126 (automatic)"
+    },
+    {
+     "actor": "Dana",
+     "job_id": 1,
+     "kind": "proof_missing",
+     "message": "T100: no proof found — the proof registry wasn't reachable"
     }
    ],
    "additions": [],
@@ -2375,6 +2449,7 @@
      "po_number": "PO7",
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": "missing",
      "qty_db": null,
      "quantity": 120,
      "ribbon": null,
@@ -2454,6 +2529,12 @@
      "job_id": 1,
      "kind": "created",
      "message": "Created JOB-0001 for Acme, ticket T100 — 126 labels in 3 rolls; serials 26,000,000,001–26,000,000,126 (automatic)"
+    },
+    {
+     "actor": "Dana",
+     "job_id": 1,
+     "kind": "proof_missing",
+     "message": "T100: no proof found — the proof registry wasn't reachable"
     }
    ],
    "additions": [],
@@ -2496,6 +2577,7 @@
      "po_number": "PO7",
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": "missing",
      "qty_db": null,
      "quantity": 120,
      "ribbon": null,
@@ -2615,6 +2697,7 @@
      "po_number": null,
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": null,
      "qty_db": null,
      "quantity": 120,
      "ribbon": null,
@@ -2679,6 +2762,12 @@
      "job_id": 1,
      "kind": "created",
      "message": "Created JOB-0001 for Acme, ticket T100 — 126 labels in 3 rolls; serials 26,000,000,001–26,000,000,126 (automatic)"
+    },
+    {
+     "actor": "Dana",
+     "job_id": 1,
+     "kind": "proof_missing",
+     "message": "T100: no proof found — the proof registry wasn't reachable"
     }
    ],
    "additions": [],
@@ -2721,6 +2810,7 @@
      "po_number": "PO7",
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": "missing",
      "qty_db": null,
      "quantity": 120,
      "ribbon": null,
@@ -2850,6 +2940,7 @@
     "po_number": "PO7",
     "priority": "Medium",
     "priority_rank": null,
+    "proof_status": "missing",
     "qty_db": null,
     "quantity": 120,
     "ribbon": null,
@@ -2872,6 +2963,12 @@
      "job_id": 1,
      "kind": "created",
      "message": "Created JOB-0001 for Acme, ticket T100 — 126 labels in 3 rolls; serials 26,000,000,001–26,000,000,126 (automatic)"
+    },
+    {
+     "actor": "Dana",
+     "job_id": 1,
+     "kind": "proof_missing",
+     "message": "T100: no proof found — the proof registry wasn't reachable"
     },
     {
      "actor": "Lee",
@@ -2936,6 +3033,7 @@
      "po_number": "PO7",
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": "missing",
      "qty_db": null,
      "quantity": 120,
      "ribbon": null,
@@ -3079,6 +3177,7 @@
     "po_number": "PO7",
     "priority": "Medium",
     "priority_rank": null,
+    "proof_status": "missing",
     "qty_db": null,
     "quantity": 120,
     "ribbon": null,
@@ -3101,6 +3200,12 @@
      "job_id": 1,
      "kind": "created",
      "message": "Created JOB-0001 for Acme, ticket T100 — 126 labels in 3 rolls; serials 26,000,000,001–26,000,000,126 (automatic)"
+    },
+    {
+     "actor": "Dana",
+     "job_id": 1,
+     "kind": "proof_missing",
+     "message": "T100: no proof found — the proof registry wasn't reachable"
     },
     {
      "actor": "Lee",
@@ -3186,6 +3291,7 @@
      "po_number": "PO7",
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": "missing",
      "qty_db": null,
      "quantity": 120,
      "ribbon": null,
@@ -3351,6 +3457,7 @@
     "po_number": "PO7",
     "priority": "Medium",
     "priority_rank": null,
+    "proof_status": "missing",
     "qty_db": null,
     "quantity": 120,
     "ribbon": null,
@@ -3373,6 +3480,12 @@
      "job_id": 1,
      "kind": "created",
      "message": "Created JOB-0001 for Acme, ticket T100 — 126 labels in 3 rolls; serials 26,000,000,001–26,000,000,126 (automatic)"
+    },
+    {
+     "actor": "Dana",
+     "job_id": 1,
+     "kind": "proof_missing",
+     "message": "T100: no proof found — the proof registry wasn't reachable"
     },
     {
      "actor": "Lee",
@@ -3437,6 +3550,7 @@
      "po_number": "PO7",
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": "missing",
      "qty_db": null,
      "quantity": 120,
      "ribbon": null,
@@ -3581,6 +3695,7 @@
     "po_number": "PO7",
     "priority": "Medium",
     "priority_rank": null,
+    "proof_status": "missing",
     "qty_db": 50,
     "quantity": 120,
     "ribbon": null,
@@ -3603,6 +3718,12 @@
      "job_id": 1,
      "kind": "created",
      "message": "Created JOB-0001 for Acme, ticket T100 — 126 labels in 3 rolls; serials 26,000,000,001–26,000,000,126 (automatic)"
+    },
+    {
+     "actor": "Dana",
+     "job_id": 1,
+     "kind": "proof_missing",
+     "message": "T100: no proof found — the proof registry wasn't reachable"
     },
     {
      "actor": "Lee",
@@ -3670,6 +3791,7 @@
      "po_number": "PO7",
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": "missing",
      "qty_db": 50,
      "quantity": 120,
      "ribbon": null,
@@ -3813,6 +3935,7 @@
     "po_number": "PO7",
     "priority": "Medium",
     "priority_rank": null,
+    "proof_status": "missing",
     "qty_db": null,
     "quantity": 120,
     "ribbon": null,
@@ -3837,6 +3960,12 @@
      "job_id": 1,
      "kind": "created",
      "message": "Created JOB-0001 for Acme, ticket T100 — 126 labels in 3 rolls; serials 26,000,000,001–26,000,000,126 (automatic)"
+    },
+    {
+     "actor": "Dana",
+     "job_id": 1,
+     "kind": "proof_missing",
+     "message": "T100: no proof found — the proof registry wasn't reachable"
     },
     {
      "actor": "Lee",
@@ -3901,6 +4030,7 @@
      "po_number": "PO7",
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": "missing",
      "qty_db": null,
      "quantity": 120,
      "ribbon": null,
@@ -4044,6 +4174,7 @@
     "po_number": "PO7",
     "priority": "Medium",
     "priority_rank": null,
+    "proof_status": "missing",
     "qty_db": null,
     "quantity": 120,
     "ribbon": null,
@@ -4068,6 +4199,12 @@
      "job_id": 1,
      "kind": "created",
      "message": "Created JOB-0001 for Acme, ticket T100 — 126 labels in 3 rolls; serials 26,000,000,001–26,000,000,126 (automatic)"
+    },
+    {
+     "actor": "Dana",
+     "job_id": 1,
+     "kind": "proof_missing",
+     "message": "T100: no proof found — the proof registry wasn't reachable"
     },
     {
      "actor": "Lee",
@@ -4132,6 +4269,7 @@
      "po_number": "PO7",
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": "missing",
      "qty_db": null,
      "quantity": 120,
      "ribbon": null,
@@ -4275,6 +4413,7 @@
     "po_number": "PO7",
     "priority": "Medium",
     "priority_rank": null,
+    "proof_status": "missing",
     "qty_db": null,
     "quantity": 120,
     "ribbon": null,
@@ -4299,6 +4438,12 @@
      "job_id": 1,
      "kind": "created",
      "message": "Created JOB-0001 for Acme, ticket T100 — 126 labels in 3 rolls; serials 26,000,000,001–26,000,000,126 (automatic)"
+    },
+    {
+     "actor": "Dana",
+     "job_id": 1,
+     "kind": "proof_missing",
+     "message": "T100: no proof found — the proof registry wasn't reachable"
     },
     {
      "actor": "Lee",
@@ -4363,6 +4508,7 @@
      "po_number": "PO7",
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": "missing",
      "qty_db": null,
      "quantity": 120,
      "ribbon": null,
@@ -4491,6 +4637,7 @@
     "po_number": null,
     "priority": "Medium",
     "priority_rank": null,
+    "proof_status": null,
     "qty_db": 100,
     "quantity": 120,
     "ribbon": null,
@@ -4563,6 +4710,7 @@
      "po_number": null,
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": null,
      "qty_db": 100,
      "quantity": 120,
      "ribbon": null,
@@ -4670,6 +4818,7 @@
     "po_number": "PO7",
     "priority": "Medium",
     "priority_rank": null,
+    "proof_status": "missing",
     "qty_db": null,
     "quantity": 120,
     "ribbon": null,
@@ -4701,6 +4850,12 @@
      "job_id": 2,
      "kind": "created",
      "message": "Created JOB-0001 for Acme, ticket T100 — 126 labels in 3 rolls; serials 26,000,000,001–26,000,000,126 (automatic)"
+    },
+    {
+     "actor": "Dana",
+     "job_id": 2,
+     "kind": "proof_missing",
+     "message": "T100: no proof found — the proof registry wasn't reachable"
     }
    ],
    "additions": [],
@@ -4743,6 +4898,7 @@
      "po_number": "PO7",
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": "missing",
      "qty_db": null,
      "quantity": 120,
      "ribbon": null,
@@ -4838,6 +4994,7 @@
     "po_number": null,
     "priority": "Medium",
     "priority_rank": null,
+    "proof_status": null,
     "qty_db": 100,
     "quantity": 120,
     "ribbon": null,
@@ -4910,6 +5067,7 @@
      "po_number": null,
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": null,
      "qty_db": 100,
      "quantity": 120,
      "ribbon": null,
@@ -5104,6 +5262,7 @@
      "po_number": null,
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": null,
      "qty_db": null,
      "quantity": 120,
      "ribbon": null,
@@ -5183,6 +5342,7 @@
      "po_number": null,
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": null,
      "qty_db": null,
      "quantity": 120,
      "ribbon": null,
@@ -5359,6 +5519,7 @@
     "po_number": null,
     "priority": "Medium",
     "priority_rank": null,
+    "proof_status": null,
     "qty_db": null,
     "quantity": 120,
     "ribbon": null,
@@ -5424,6 +5585,7 @@
      "po_number": null,
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": null,
      "qty_db": null,
      "quantity": 120,
      "ribbon": null,
@@ -5514,6 +5676,12 @@
      "job_id": 1,
      "kind": "created",
      "message": "Created JOB-0001 for Acme, ticket T100 — 126 labels in 3 rolls; serials 26,000,000,001–26,000,000,126 (automatic)"
+    },
+    {
+     "actor": "Dana",
+     "job_id": 1,
+     "kind": "proof_missing",
+     "message": "T100: no proof found — the proof registry wasn't reachable"
     }
    ],
    "additions": [],
@@ -5556,6 +5724,7 @@
      "po_number": "PO7",
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": "missing",
      "qty_db": null,
      "quantity": 120,
      "ribbon": null,
@@ -5681,6 +5850,12 @@
      "job_id": 1,
      "kind": "created",
      "message": "Created JOB-0001 for Acme, ticket T100 — 126 labels in 3 rolls; serials 26,000,000,001–26,000,000,126 (automatic)"
+    },
+    {
+     "actor": "Dana",
+     "job_id": 1,
+     "kind": "proof_missing",
+     "message": "T100: no proof found — the proof registry wasn't reachable"
     }
    ],
    "additions": [],
@@ -5723,6 +5898,7 @@
      "po_number": "PO7",
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": "missing",
      "qty_db": null,
      "quantity": 120,
      "ribbon": null,
@@ -5820,6 +5996,7 @@
     "po_number": "PO7",
     "priority": "Medium",
     "priority_rank": null,
+    "proof_status": "missing",
     "qty_db": null,
     "quantity": 120,
     "ribbon": null,
@@ -5854,9 +6031,21 @@
     },
     {
      "actor": "Dana",
+     "job_id": 1,
+     "kind": "proof_missing",
+     "message": "JOB-0001: no proof found — the proof registry wasn't reachable"
+    },
+    {
+     "actor": "Dana",
      "job_id": 2,
      "kind": "created",
      "message": "Created JOB-0002 for Acme — 126 labels in 3 rolls; serials 26,000,000,001–26,000,000,126 (automatic)"
+    },
+    {
+     "actor": "Dana",
+     "job_id": 2,
+     "kind": "proof_missing",
+     "message": "JOB-0002: no proof found — the proof registry wasn't reachable"
     }
    ],
    "additions": [],
@@ -5906,6 +6095,7 @@
      "po_number": "PO7",
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": "missing",
      "qty_db": null,
      "quantity": 120,
      "ribbon": null,
@@ -5940,6 +6130,7 @@
      "po_number": "PO7",
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": "missing",
      "qty_db": null,
      "quantity": 120,
      "ribbon": null,
@@ -6081,6 +6272,7 @@
     "po_number": null,
     "priority": "Medium",
     "priority_rank": null,
+    "proof_status": null,
     "qty_db": null,
     "quantity": null,
     "ribbon": null,
@@ -6144,6 +6336,7 @@
      "po_number": null,
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": null,
      "qty_db": null,
      "quantity": null,
      "ribbon": null,
@@ -6190,6 +6383,7 @@
     "po_number": null,
     "priority": "Medium",
     "priority_rank": null,
+    "proof_status": null,
     "qty_db": null,
     "quantity": 120,
     "ribbon": null,
@@ -6254,6 +6448,7 @@
      "po_number": null,
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": null,
      "qty_db": null,
      "quantity": 120,
      "ribbon": null,
@@ -6336,6 +6531,7 @@
     "po_number": "PO7",
     "priority": "Medium",
     "priority_rank": null,
+    "proof_status": "missing",
     "qty_db": null,
     "quantity": 120,
     "ribbon": null,
@@ -6367,6 +6563,12 @@
      "job_id": 1,
      "kind": "created",
      "message": "Created JOB-0001 for Acme, ticket T100 — 126 labels in 3 rolls; serials 26,000,000,001–26,000,000,126 (automatic)"
+    },
+    {
+     "actor": "Dana",
+     "job_id": 1,
+     "kind": "proof_missing",
+     "message": "T100: no proof found — the proof registry wasn't reachable"
     }
    ],
    "additions": [],
@@ -6409,6 +6611,7 @@
      "po_number": "PO7",
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": "missing",
      "qty_db": null,
      "quantity": 120,
      "ribbon": null,
@@ -6506,6 +6709,7 @@
     "po_number": "PO7",
     "priority": "Medium",
     "priority_rank": null,
+    "proof_status": "missing",
     "qty_db": null,
     "quantity": 120,
     "ribbon": null,
@@ -6537,6 +6741,12 @@
      "job_id": 1,
      "kind": "created",
      "message": "Created JOB-0001 for Acme, ticket T100 — 126 labels in 3 rolls; serials 70,000–70,125 (specified by user)"
+    },
+    {
+     "actor": "Dana",
+     "job_id": 1,
+     "kind": "proof_missing",
+     "message": "T100: no proof found — the proof registry wasn't reachable"
     }
    ],
    "additions": [],
@@ -6579,6 +6789,7 @@
      "po_number": "PO7",
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": "missing",
      "qty_db": null,
      "quantity": 120,
      "ribbon": null,
@@ -6676,6 +6887,7 @@
     "po_number": "n/a",
     "priority": "Medium",
     "priority_rank": null,
+    "proof_status": "missing",
     "qty_db": null,
     "quantity": 120,
     "ribbon": null,
@@ -6707,6 +6919,12 @@
      "job_id": 1,
      "kind": "created",
      "message": "Created JOB-0001 for Acme — 126 labels in 3 rolls; serials 26,000,000,001–26,000,000,126 (automatic)"
+    },
+    {
+     "actor": "Dana",
+     "job_id": 1,
+     "kind": "proof_missing",
+     "message": "JOB-0001: no proof found — the proof registry wasn't reachable"
     }
    ],
    "additions": [],
@@ -6748,6 +6966,7 @@
      "po_number": "n/a",
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": "missing",
      "qty_db": null,
      "quantity": 120,
      "ribbon": null,
@@ -6847,6 +7066,7 @@
     "po_number": "PO7",
     "priority": "Medium",
     "priority_rank": null,
+    "proof_status": "missing",
     "qty_db": 50,
     "quantity": 120,
     "ribbon": null,
@@ -6878,6 +7098,12 @@
      "job_id": 1,
      "kind": "created",
      "message": "Created JOB-0001 for Acme, ticket T100 — 126 labels in 3 rolls; serials 26,000,000,001–26,000,000,126 (automatic)"
+    },
+    {
+     "actor": "Dana",
+     "job_id": 1,
+     "kind": "proof_missing",
+     "message": "T100: no proof found — the proof registry wasn't reachable"
     }
    ],
    "additions": [],
@@ -6922,6 +7148,7 @@
      "po_number": "PO7",
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": "missing",
      "qty_db": 50,
      "quantity": 120,
      "ribbon": null,
@@ -7019,6 +7246,7 @@
     "po_number": "PO7",
     "priority": "Medium",
     "priority_rank": null,
+    "proof_status": "missing",
     "qty_db": null,
     "quantity": 120,
     "ribbon": null,
@@ -7053,6 +7281,12 @@
      "job_id": 1,
      "kind": "created",
      "message": "Created JOB-0001 for Acme, ticket T100 — 126 labels in 3 rolls; serials 26,000,000,001–26,000,000,126 (automatic)"
+    },
+    {
+     "actor": "Dana",
+     "job_id": 1,
+     "kind": "proof_missing",
+     "message": "T100: no proof found — the proof registry wasn't reachable"
     }
    ],
    "additions": [],
@@ -7093,6 +7327,7 @@
      "po_number": "PO7",
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": "missing",
      "qty_db": null,
      "quantity": 120,
      "ribbon": null,
@@ -7190,6 +7425,7 @@
     "po_number": "PO7",
     "priority": "Medium",
     "priority_rank": null,
+    "proof_status": "missing",
     "qty_db": null,
     "quantity": 120,
     "ribbon": null,
@@ -7223,6 +7459,12 @@
      "job_id": 1,
      "kind": "created",
      "message": "Created JOB-0001 for Acme, ticket T100 — 126 labels in 3 rolls; serials 26,000,000,001–26,000,000,126 (automatic)"
+    },
+    {
+     "actor": "Dana",
+     "job_id": 1,
+     "kind": "proof_missing",
+     "message": "T100: no proof found — the proof registry wasn't reachable"
     }
    ],
    "additions": [],
@@ -7264,6 +7506,7 @@
      "po_number": "PO7",
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": "missing",
      "qty_db": null,
      "quantity": 120,
      "ribbon": null,
@@ -7361,6 +7604,7 @@
     "po_number": "PO7",
     "priority": "Medium",
     "priority_rank": null,
+    "proof_status": "missing",
     "qty_db": null,
     "quantity": 120,
     "ribbon": null,
@@ -7395,6 +7639,12 @@
      "job_id": 1,
      "kind": "created",
      "message": "Created JOB-0001 for Acme, ticket T100 — 126 labels in 3 rolls; serials 26,000,000,001–26,000,000,126 (automatic)"
+    },
+    {
+     "actor": "Dana",
+     "job_id": 1,
+     "kind": "proof_missing",
+     "message": "T100: no proof found — the proof registry wasn't reachable"
     }
    ],
    "additions": [],
@@ -7437,6 +7687,7 @@
      "po_number": "PO7",
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": "missing",
      "qty_db": null,
      "quantity": 120,
      "ribbon": null,
@@ -7534,6 +7785,7 @@
     "po_number": "PO7",
     "priority": "Medium",
     "priority_rank": null,
+    "proof_status": "missing",
     "qty_db": null,
     "quantity": 120,
     "ribbon": null,
@@ -7567,6 +7819,12 @@
      "job_id": 1,
      "kind": "created",
      "message": "Created JOB-0001 for Acme, ticket T100 — 126 labels in 3 rolls; serials 26,000,000,001–26,000,000,126 (automatic)"
+    },
+    {
+     "actor": "Dana",
+     "job_id": 1,
+     "kind": "proof_missing",
+     "message": "T100: no proof found — the proof registry wasn't reachable"
     }
    ],
    "additions": [],
@@ -7609,6 +7867,7 @@
      "po_number": "PO7",
      "priority": "Medium",
      "priority_rank": null,
+     "proof_status": "missing",
      "qty_db": null,
      "quantity": 120,
      "ribbon": null,
