@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>APP idea board</title>
+<!-- Template for the idea-board skill. Replace every APP / TODO, fill IDEAS, keep the pick and copy logic. -->
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#DCE2E5,#0B1619);--card:light-dark(#F4F6F7,#122126);--sunk:light-dark(#E9EDEF,#0F1D21);
+--ink:light-dark(#10252A,#E4EEEF);--muted:light-dark(#4F6569,#8FA6AB);--line:light-dark(#D1DDDF,#243A41);
+--accent:light-dark(#0F766E,#2DB3A6);--soft:light-dark(#DDF1EE,#12383A);
+--blue:light-dark(#2563A8,#6AAEEB);--bsoft:light-dark(#E3EEF9,#14293D);
+--green:light-dark(#2A7430,#6FCB77);--gsoft:light-dark(#E3F2E4,#14301B);
+--amber:light-dark(#9A5B00,#E8B04E);--asoft:light-dark(#FCEFD2,#35290F);
+--red:light-dark(#B3322B,#F08178);--rsoft:light-dark(#F9E2E0,#3A1B1A);
+--nav:#0E2A2E;--data:Consolas,"Cascadia Mono",Menlo,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk","Segoe UI",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--accent)}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--nav);color:#E4EEEF}
+header h1{font-size:clamp(32px,5vw,50px);line-height:1.05;margin:0 0 12px;font-weight:700}
+header p{margin:0;max-width:66ch;color:#B9CDD0;font-size:17px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:24px}
+.bar button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid #2F5559;background:transparent;color:#E4EEEF;cursor:pointer}
+.bar button[aria-pressed=true]{background:#2DB3A6;border-color:#2DB3A6;color:#06201F;font-weight:600}
+.bar .sp{flex:1}
+#copy{background:#E4EEEF;color:#0E2A2E;border-color:#E4EEEF;font-weight:600}
+#count{font-weight:700}
+button:focus-visible{outline:3px solid #8FE3D9;outline-offset:2px}
+.note{font-size:14px;color:var(--muted);margin:0 0 18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,370px),1fr));gap:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;overflow:hidden}
+.card.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.mock{background:var(--sunk);padding:16px;border-bottom:1px solid var(--line);min-height:210px;font-size:13.5px;display:flex;flex-direction:column;justify-content:center;gap:8px}
+.body{padding:16px 18px 18px;display:flex;flex-direction:column;gap:8px;flex:1}
+.from{font-size:14px;color:var(--muted);margin:0}
+.from b{color:var(--ink)}
+.card h3{margin:0;font-size:21px;line-height:1.2}
+.card p{margin:0;font-size:15.5px}
+.lbl{font-weight:600}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:8px}
+.tag{font-size:13px;padding:2px 9px;border-radius:10px;background:var(--sunk);color:var(--muted)}
+.tag.s{background:var(--gsoft);color:var(--green)}.tag.m{background:var(--bsoft);color:var(--blue)}.tag.l{background:var(--asoft);color:var(--amber)}
+.tag.r2{background:var(--soft);color:var(--accent)}
+.pick{font:inherit;font-size:15px;min-height:44px;border-radius:8px;border:1px solid var(--accent);background:transparent;color:var(--accent);font-weight:600;cursor:pointer;margin-top:10px}
+.card.on .pick{background:var(--accent);color:light-dark(#fff,#06201F)}
+.pick:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+/* mock pieces */
+.row{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:7px;padding:7px 10px}
+.row .g{flex:1}
+.d{font-family:var(--data);font-variant-numeric:tabular-nums}
+.mu{color:var(--muted)}
+.btn{font-size:12.5px;border:1px solid var(--line);border-radius:6px;padding:2px 8px;background:var(--card);white-space:nowrap}
+.btn.p{background:var(--accent);border-color:var(--accent);color:light-dark(#fff,#06201F)}
+.chip{font-size:12px;border-radius:9px;padding:1px 8px;white-space:nowrap}
+.cb{background:var(--bsoft);color:var(--blue)}.cg{background:var(--gsoft);color:var(--green)}.ca{background:var(--asoft);color:var(--amber)}.cr{background:var(--rsoft);color:var(--red)}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tile{background:#0E1B1E;color:#E4EEEF;border-radius:8px;padding:9px;border:2px solid #2E8B57}
+.tile.w{border-color:#E8B04E}.tile.x{border-color:#4A5A5E;color:#8FA6AB}
+.tile b{display:block;font-size:20px;line-height:1.1;font-family:var(--data)}
+.tile small{display:block;font-size:12px;opacity:.85}
+.meter{height:6px;border-radius:3px;background:#24383C;margin-top:6px;overflow:hidden}.meter i{display:block;height:100%;background:#6FCB77}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:7px;padding:7px 8px}
+.kpi b{display:block;font-size:20px;line-height:1.1}
+.kpi small{font-size:12px;color:var(--muted)}
+.spark{display:flex;align-items:flex-end;gap:3px;height:46px}
+.spark i{flex:1;background:var(--accent);opacity:.75;border-radius:2px 2px 0 0}
+.spark i:last-child{opacity:1}
+.cols{display:flex;align-items:flex-end;gap:6px;height:118px;position:relative;padding-top:4px}
+.col{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;height:100%;justify-content:flex-end;font-size:12px}
+.col i{width:100%;background:var(--blue);border-radius:3px 3px 0 0}.col.over i{background:var(--red)}
+.cap{position:absolute;left:0;right:0;border-top:2px dashed var(--muted)}
+.phone{width:min(230px,100%);margin:0 auto;background:var(--card);border:6px solid #1B2B2F;border-radius:20px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.big{font-size:26px;font-weight:700;line-height:1.05;font-family:var(--data)}
+.go{background:var(--accent);color:light-dark(#fff,#06201F);text-align:center;border-radius:8px;padding:9px;font-weight:700;font-size:16px}
+.lanes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.lane{background:var(--card);border:1px solid var(--line);border-radius:7px;padding:6px;display:flex;flex-direction:column;gap:4px}
+.lane h4{margin:0 0 2px;font-size:12.5px}
+.lane div{font-size:12px;background:var(--sunk);border-radius:5px;padding:3px 6px}
+.lane .now{background:var(--bsoft);color:var(--blue);font-weight:600}
+.dlg{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:12px;display:flex;flex-direction:column;gap:7px}
+.inp{display:inline-block;min-width:44px;border:1px solid var(--accent);border-radius:5px;padding:1px 8px;background:light-dark(#fff,#0B1619)}
+.steps{display:flex;align-items:flex-start}
+.st{flex:1;text-align:center;font-size:12px;position:relative}
+.st::before{content:"";position:absolute;top:9px;left:-50%;width:100%;height:3px;background:var(--line);z-index:0}
+.st:first-child::before{display:none}
+.st.done::before,.st.now::before{background:var(--accent)}
+.st i{position:relative;z-index:1;display:block;width:21px;height:21px;margin:0 auto 4px;border-radius:50%;background:var(--card);border:3px solid var(--line)}
+.st.done i{background:var(--accent);border-color:var(--accent)}.st.now i{border-color:var(--accent);background:var(--soft)}
+.pal{background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px -10px rgba(0,0,0,.35);overflow:hidden}
+.pal .q{padding:9px 12px;border-bottom:1px solid var(--line);font-size:15px}
+.pal .o{padding:6px 12px;display:flex;gap:8px}.pal .o.hi{background:var(--soft)}
+.kbd{font-family:var(--data);font-size:11.5px;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}
+.tabs span{font-size:12.5px;padding:3px 9px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+.tabs .on{background:var(--soft);border-color:var(--accent);color:var(--accent);font-weight:600}
+.sel{background:var(--nav);color:#E4EEEF;border-radius:7px;padding:7px 10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12.5px}
+.sel .btn{background:#17393D;border-color:#2F5559;color:#E4EEEF}
+.box{width:14px;height:14px;border:2px solid var(--muted);border-radius:3px;flex:none}.box.on{background:var(--accent);border-color:var(--accent)}
+.toast{background:#10252A;color:#E4EEEF;border-radius:8px;padding:10px 12px;display:flex;align-items:center;gap:10px;box-shadow:0 10px 26px -8px rgba(0,0,0,.45)}
+.toast u{color:#7FE0D4;text-decoration:none;font-weight:700}
+.ring{width:22px;height:22px;border-radius:50%;border:3px solid #7FE0D4;border-right-color:transparent;flex:none}
+.chk{display:flex;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:7px;padding:7px 10px}
+.chk i{width:20px;height:20px;border-radius:50%;flex:none;border:2px solid var(--line);font-style:normal;font-size:12px;display:grid;place-items:center}
+.chk.ok i{background:var(--green);border-color:var(--green);color:light-dark(#fff,#06201F)}
+.chk.cur{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:18px 36px}
+.how h2{font-size:26px;line-height:1.15;margin:0 0 10px}
+.how ol,.how ul{margin:0;padding-left:20px}
+.how li{margin-bottom:6px}
+#out{width:100%;min-height:120px;font:14px var(--data);margin-top:12px;display:none;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px}
+footer{border-top:1px solid var(--line)}
+@media(max-width:420px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.tiles,.lanes{grid-template-columns:minmax(0,1fr)}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600;700&display=swap">
+</head>
+<body>
+<header class="band">
+ <div class="wrap">
+  <h1>APP idea board</h1>
+  <p>TODO: N ideas borrowed from professional software, each drawn with APP's own data. Pick the ones you like, then copy your picks back into the chat and we'll plan from them.</p>
+  <div class="bar" role="toolbar" aria-label="Filter ideas">
+   <button type="button" data-f="all" aria-pressed="true">All</button>
+   <!-- One button per area the user named, e.g. Dashboard, Ease of use, Features. data-f must match idea.area. -->
+   <button type="button" data-f="Dashboard" aria-pressed="false">Dashboard</button>
+   <button type="button" data-f="Features" aria-pressed="false">Features</button>
+   <button type="button" data-f="picked" aria-pressed="false">My picks (<span id="count">0</span>)</button>
+   <span class="sp"></span>
+   <button type="button" id="copy">Copy my picks</button>
+  </div>
+  <textarea id="out" aria-label="Your picks as text" readonly></textarea>
+ </div>
+</header>
+
+<main class="band">
+ <div class="wrap">
+  <p class="note">TODO: where the sample data comes from. Size: Small is a day or two, Medium about a week, Large more than that.</p>
+  <div class="grid" id="grid"></div>
+ </div>
+</main>
+
+<section class="band" style="background:var(--card)">
+ <div class="wrap how">
+  <div><h2>What the app already records</h2><ul><li>TODO</li><li>Not recorded yet: TODO</li></ul></div>
+  <div><h2>Features it lacks today</h2><ul><li>TODO</li></ul></div>
+  <div><h2>Where these came from</h2><ul><li>TODO: a link to each product page you actually read</li></ul></div>
+ </div>
+</section>
+
+<script>
+{
+// One entry per idea. mock is HTML built from the CSS pieces above (.row .chip .tiles .kpis .steps .toast .tabs .sel .chk .pal ...),
+// filled with the app's real names, numbers and statuses, never lorem ipsum.
+const IDEAS = [
+{id:"attention",area:"Dashboard",from:"Linear",fromWhat:"a triage inbox: everything that needs a decision lands in one list, and each item is cleared with one action",
+ title:"Needs attention list",
+ idea:"The app spots the things that slip and lists them on top of the jobs list, each with the one button that clears it.",
+ size:"m",data:"Uses what's recorded now",seen:false,
+ mock:`<div class="row"><span class="chip ca">Roll</span><span class="g">40121 Roll 4 in progress since yesterday 16:40</span><span class="btn">Open</span></div>
+ <div class="row"><span class="chip cr">Due</span><span class="g">40133 due tomorrow, not started</span><span class="btn p">Priority</span></div>`},
+{id:"stepper",area:"Features",from:"Parcel tracking (UPS, FedEx)",fromWhat:"a line of steps showing where a package is, what's done and what's next",
+ title:"Job progress line",
+ idea:"The top of the job pane shows the job's journey, so \"where's 40133?\" is answered at a glance.",
+ size:"s",data:"Uses the activity log",seen:false,
+ mock:`<div class="steps">${[["Created","done"],["Proof","done"],["Encoding 8/12","now"],["Complete",""]].map(([t,c])=>`<div class="st ${c}"><i></i>${t}</div>`).join('')}</div>`},
+];
+const SIZE={s:"Small",m:"Medium",l:"Large"};
+const KEY="TODO-app-ideas-picks"; // unique per board, so two boards don't share picks
+let picks=[];try{picks=JSON.parse(localStorage.getItem(KEY)||"[]")}catch(e){}
+let filter="all";
+const grid=document.getElementById("grid"),count=document.getElementById("count"),out=document.getElementById("out");
+function save(){try{localStorage.setItem(KEY,JSON.stringify(picks))}catch(e){}}
+function draw(){
+ const shown=IDEAS.filter(i=>filter==="all"||(filter==="picked"?picks.includes(i.id):i.area===filter));
+ grid.innerHTML=shown.length?shown.map(i=>{const on=picks.includes(i.id);return `<article class="card${on?' on':''}">
+  <div class="mock" aria-hidden="true">${i.mock}</div>
+  <div class="body"><p class="from">From <b>${i.from}</b>: ${i.fromWhat}.</p><h3>${i.title}</h3><p>${i.idea}</p>
+  <div class="tags"><span class="tag">${i.area}</span><span class="tag ${i.size}">${SIZE[i.size]}</span><span class="tag">${i.data}</span>${i.seen?'<span class="tag r2">Seen before</span>':''}</div>
+  <button type="button" class="pick" data-id="${i.id}" aria-pressed="${on}">${on?'Picked':'Pick this'}</button></div></article>`}).join(''):'<p>No picks yet. Go back to All and pick the ideas you like.</p>';
+ count.textContent=picks.length;
+}
+grid.addEventListener("click",e=>{const b=e.target.closest(".pick");if(!b)return;const id=b.dataset.id;picks=picks.includes(id)?picks.filter(x=>x!==id):[...picks,id];save();draw();const nb=grid.querySelector(`.pick[data-id="${id}"]`);if(nb)nb.focus()});
+document.querySelectorAll(".bar [data-f]").forEach(b=>b.addEventListener("click",()=>{filter=b.dataset.f;document.querySelectorAll(".bar [data-f]").forEach(x=>x.setAttribute("aria-pressed",x===b));draw()}));
+document.getElementById("copy").addEventListener("click",async()=>{
+ const t=picks.length?"My picks:\n"+IDEAS.filter(i=>picks.includes(i.id)).map(i=>`- ${i.title} (from ${i.from}, ${SIZE[i.size]})`).join("\n"):"No picks yet.";
+ out.value=t;out.style.display="block";
+ try{await navigator.clipboard.writeText(t);document.getElementById("copy").textContent="Copied"}catch(e){out.select()}
+ setTimeout(()=>document.getElementById("copy").textContent="Copy my picks",2000);
+});
+addEventListener("claude:export",e=>e.detail.setRows("#grid",IDEAS.map(i=>({Idea:i.title,From:i.from,Area:i.area,Size:SIZE[i.size],Data:i.data,Picked:picks.includes(i.id)?"Yes":""}))));
+draw();
+}
+</script>
+</body>
+</html>
