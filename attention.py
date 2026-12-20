@@ -45,11 +45,17 @@ def next_working_day(day):
 
 
 def _ts(s):
-    return datetime.strptime(s[:19], "%Y-%m-%d %H:%M:%S")
+    """The app writes "YYYY-MM-DD HH:MM:SS"; imported rows may differ. None when it can't be read."""
+    try:
+        return datetime.fromisoformat(str(s).strip()[:19])
+    except ValueError:
+        return None
 
 
 def _when(ts, now):
     t = _ts(ts)
+    if t is None:
+        return str(ts)
     if t.date() == now.date():
         return f"today {t:%H:%M}"
     if t.date() == now.date() - timedelta(days=1):
@@ -90,15 +96,20 @@ def _numbers(ns):
 
 
 def _running(jobs, rolls, conn, now):
-    midnight = f"{now:%Y-%m-%d} 00:00:00"
+    midnight = now.replace(hour=0, minute=0, second=0, microsecond=0)
     out = []
     for j in jobs:
         left = [r for r in rolls.get(j["id"], [])
-                if r["status"] in ("running", "paused") and r["started_at"] and r["started_at"] < midnight]
+                if r["status"] in ("running", "paused") and (_ts(r["started_at"]) or midnight) < midnight]
+        if any(r["status"] == "running" for r in left) and conn.execute(
+                "SELECT 1 FROM activity WHERE job_id=? AND kind='roll_start' AND ts >= ?",
+                (j["id"], f"{midnight:%Y-%m-%d %H:%M:%S}")).fetchone():
+            # Resume keeps the first started_at: a roll started on this job today means someone is on it.
+            left = [r for r in left if r["status"] != "running"]
         if not left:
             continue
         first = left[0]
-        since = _when(min(r["started_at"] for r in left), now)
+        since = _when(min(left, key=lambda r: _ts(r["started_at"]))["started_at"], now)
         text = (f"Roll {first['roll_number']} has been in progress since {since}" if len(left) == 1 else
                 f"Rolls {_numbers(r['roll_number'] for r in left)} have been in progress since {since}")
         out.append(_item("running", j, text, _join(j["customer"], first["started_by"], first["printer"]),
@@ -116,8 +127,8 @@ def _complete(jobs, rolls, conn, now):
         n = len(rs)
         text = (f"All {n} rolls are done but the job is still {j['status']}" if n > 1 else
                 f"All 1 roll is done but the job is still {j['status']}")
-        last = max((r["completed_at"] for r in rs if r["completed_at"]), default=None)
-        out.append(_item("complete", j, text, _join(j["customer"], last and f"last roll finished {_ts(last):%m/%d %H:%M}"),
+        last = max((t for t in (_ts(r["completed_at"]) for r in rs if r["completed_at"]) if t), default=None)
+        out.append(_item("complete", j, text, _join(j["customer"], last and f"last roll finished {last:%m/%d %H:%M}"),
                          {"type": "complete"}, [j["status"], n]))
     return out
 
@@ -130,7 +141,7 @@ def _hold(jobs, rolls, conn, now):
         row = conn.execute("""SELECT ts, actor FROM activity WHERE job_id=? AND kind='status'
                               AND message LIKE '%set to On Hold' ORDER BY ts DESC, id DESC LIMIT 1""", (j["id"],)).fetchone()
         held_at, who = (row["ts"], row["actor"]) if row else (j["updated_at"], None)
-        if not held_at or now - _ts(held_at) <= timedelta(days=HOLD_DAYS):
+        if not _ts(held_at) or now - _ts(held_at) <= timedelta(days=HOLD_DAYS):
             continue
         if conn.execute("SELECT 1 FROM job_notes WHERE job_id=? AND created_at >= ?", (j["id"], held_at)).fetchone():
             continue
@@ -144,20 +155,21 @@ def _hold(jobs, rolls, conn, now):
 def _due(jobs, rolls, conn, now):
     today = now.date()
     nxt = next_working_day(today)
-    words = {today.isoformat(): "today", nxt.isoformat():
-             "tomorrow" if nxt == today + timedelta(days=1) else f"{nxt:%A}"}
     out = []
     for j in jobs:
         due = due_iso(j["due_date"])
-        if j["status"] not in ("Pending", "In Progress") or due not in words:
+        # A range, not a set: a job due on the weekend still shows on Friday.
+        if j["status"] not in ("Pending", "In Progress") or not due or not today.isoformat() <= due <= nxt.isoformat():
             continue
+        day = datetime.strptime(due, "%Y-%m-%d").date()
+        word = "today" if day == today else "tomorrow" if day == today + timedelta(days=1) else f"{day:%A}"
         rs = rolls.get(j["id"], [])
         if any(r["status"] != "pending" for r in rs):
             continue
         rank = j["priority_rank"]
         detail = _join(j["customer"], f"{len(rs)} roll{'s' if len(rs) != 1 else ''}" if rs else "",
                        f"#{rank} in Priority" if rank else "not in the Priority list")
-        out.append(_item("due", j, f"Due {words[due]} and no roll has started", detail,
+        out.append(_item("due", j, f"Due {word} and no roll has started", detail,
                          {"type": "open"} if rank else {"type": "priority"}, [due, rank]))
     return out
 

@@ -72,6 +72,29 @@ def test_running_groups_rolls_per_job(jm):
     assert got[0]["action"]["roll"] == 4
 
 
+def test_running_skips_roll_resumed_today(jm):
+    # Resume keeps the first started_at, so today's roll_start activity is what shows someone is on it.
+    a = _mk(jm, 1, [(4, "running", "2026-12-17 16:40:00", None)], status="In Progress")
+    b = _mk(jm, 2, [(1, "paused", "2026-12-17 16:40:00", None)], status="In Progress")
+    _sql(jm, "INSERT INTO activity (ts, job_id, kind, actor, message) VALUES (?,?,?,?,?)",
+         ("2026-12-18 08:00:00", a, "roll_start", "Priya", "roll 4 left in progress"))
+    _sql(jm, "INSERT INTO activity (ts, job_id, kind, actor, message) VALUES (?,?,?,?,?)",
+         ("2026-12-18 08:00:00", b, "roll_start", "Priya", "roll 2 on Printer 1"))
+    _sql(jm, "INSERT INTO activity (ts, job_id, kind, actor, message) VALUES (?,?,?,?,?)",
+         ("2026-12-17 23:59:59", a, "roll_start", "Priya", "roll 4 started"))
+    assert [i["job_id"] for i in _items(jm) if i["kind"] == "running"] == [b]
+
+
+def test_odd_timestamps_do_not_break_the_list(jm):
+    a = _mk(jm, 1, [(1, "running", "2026-12-17T16:40:00", None)], status="In Progress")
+    b = _mk(jm, 2, [(1, "complete", "17/12/2026", "17/12/2026 10:00")], status="In Progress")
+    c = _mk(jm, 3, [], status="Pending", due_date="2026-12-18")
+    got = {(i["kind"], i["job_id"]): i for i in _items(jm)}
+    assert got[("running", a)]["text"] == "Roll 1 has been in progress since yesterday 16:40"
+    assert ("due", c) in got
+    assert ("complete", b) in got and "last roll" not in got[("complete", b)]["detail"]
+
+
 def test_complete_counts_verified(jm):
     a = _mk(jm, 1, [(1, "complete", None, "2026-12-17 09:00:00"), (2, "verified", None, "2026-12-17 10:00:00")],
             status="In Progress")
@@ -140,6 +163,13 @@ def test_due_today_and_tomorrow_wording(jm):
     tue = datetime(2026, 12, 15, 9, 0)
     got = {i["job_id"]: i["text"] for i in _items(jm, tue) if i["kind"] == "due"}
     assert got == {a: "Due today and no roll has started", b: "Due tomorrow and no roll has started"}
+
+
+def test_due_on_weekend_shows_on_friday(jm):
+    sat = _mk(jm, 1, [], status="Pending", due_date="2026-12-19")
+    sun = _mk(jm, 2, [], status="Pending", due_date="12/20/26")
+    got = {i["job_id"]: i["text"] for i in _items(jm) if i["kind"] == "due"}
+    assert got == {sat: "Due tomorrow and no roll has started", sun: "Due Sunday and no roll has started"}
 
 
 def test_due_action_depends_on_priority(jm):
