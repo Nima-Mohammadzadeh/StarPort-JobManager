@@ -193,3 +193,38 @@ def items(conn, now):
     out = [i for rule in RULES for i in rule(jobs, rolls, conn, now)]
     out.sort(key=lambda i: (KINDS.index(i["kind"]), i["due"] or "9999", str(i["ticket"] or "")))
     return out
+
+
+# ---------------------------------------------------------------- Later
+MODES = ("tomorrow", "3days", "change")
+
+
+def hide(conn, item, mode, who, now):
+    """Hide a line for everyone: until the next midnight, for 3 days, or until its facts change."""
+    if mode not in MODES:
+        raise ValueError(mode)
+    until = {"tomorrow": (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0),
+             "3days": now + timedelta(days=3), "change": None}[mode]
+    conn.execute("INSERT OR REPLACE INTO attention_hidden (key, until, facts, hidden_by, hidden_at) VALUES (?,?,?,?,?)",
+                 (item["key"], until and f"{until:%Y-%m-%d %H:%M:%S}", item["facts"], who, f"{now:%Y-%m-%d %H:%M:%S}"))
+
+
+def unhide(conn, key):
+    conn.execute("DELETE FROM attention_hidden WHERE key=?", (key,))
+
+
+def split(conn, items, now):
+    """(shown, hidden). A hide that ran out, whose facts changed, or whose line has cleared is deleted."""
+    rows = {r["key"]: dict(r) for r in conn.execute("SELECT * FROM attention_hidden")}
+    stamp = f"{now:%Y-%m-%d %H:%M:%S}"
+    shown, hidden, live = [], [], set()
+    for i in items:
+        h = rows.get(i["key"])
+        if h and (h["until"] is None and h["facts"] == i["facts"] or h["until"] and h["until"] > stamp):
+            hidden.append({**i, "hidden_by": h["hidden_by"], "until": h["until"]})
+            live.add(i["key"])
+        else:
+            shown.append(i)
+    for key in rows.keys() - live:
+        unhide(conn, key)
+    return shown, hidden

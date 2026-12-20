@@ -225,3 +225,107 @@ def test_due_iso():
         assert attention.due_iso(s) == "2026-12-21", s
     for s in ("soon", "", None, "13/45/26"):
         assert attention.due_iso(s) is None, s
+
+
+# ---------------------------------------------------------------- Later and the API
+from datetime import timedelta
+
+
+def _split(jm, now):
+    import attention
+    conn = jm.app.get_db()
+    try:
+        shown, hidden = attention.split(conn, attention.items(conn, now), now)
+        conn.commit()
+        return shown, hidden
+    finally:
+        conn.close()
+
+
+def _hide(jm, key, mode, now=NOW, who="Dana"):
+    import attention
+    conn = jm.app.get_db()
+    item = [i for i in attention.items(conn, now) if i["key"] == key][0]
+    attention.hide(conn, item, mode, who, now)
+    conn.commit(); conn.close()
+
+
+def _keys(lst):
+    return [i["key"] for i in lst]
+
+
+def test_hide_tomorrow_comes_back_after_midnight(jm):
+    a = _mk(jm, 1, [], status="Pending", proof_status="missing")
+    _hide(jm, f"proof:{a}", "tomorrow")
+    shown, hidden = _split(jm, NOW + timedelta(hours=1))
+    assert _keys(shown) == [] and _keys(hidden) == [f"proof:{a}"]
+    assert hidden[0]["hidden_by"] == "Dana" and hidden[0]["until"] == "2026-12-19 00:00:00"
+    shown, hidden = _split(jm, datetime(2026, 12, 19, 0, 0, 1))
+    assert _keys(shown) == [f"proof:{a}"] and hidden == []
+    conn = jm.app.get_db()
+    assert conn.execute("SELECT COUNT(*) FROM attention_hidden").fetchone()[0] == 0
+    conn.close()
+
+
+def test_hide_3days(jm):
+    a = _mk(jm, 1, [], status="Pending", proof_status="missing")
+    _hide(jm, f"proof:{a}", "3days")
+    assert _keys(_split(jm, NOW + timedelta(days=2, hours=23))[1]) == [f"proof:{a}"]
+    assert _keys(_split(jm, NOW + timedelta(days=3))[0]) == [f"proof:{a}"]
+
+
+def test_hide_until_change(jm):
+    a = _mk(jm, 1, [], status="Pending", due_date="2026-12-18")
+    _hide(jm, f"due:{a}", "change")
+    shown, hidden = _split(jm, NOW + timedelta(hours=5))
+    assert _keys(hidden) == [f"due:{a}"] and hidden[0]["until"] is None
+    _sql(jm, "UPDATE jobs SET priority_rank=1 WHERE id=?", (a,))
+    shown, hidden = _split(jm, NOW + timedelta(hours=5))
+    assert _keys(shown) == [f"due:{a}"] and hidden == []
+
+
+def test_cleared_line_drops_its_hide(jm):
+    a = _mk(jm, 1, [(1, "complete", None, "2026-12-17 09:00:00")], status="In Progress")
+    _hide(jm, f"complete:{a}", "change")
+    _sql(jm, "UPDATE jobs SET status='Complete' WHERE id=?", (a,))
+    _split(jm, NOW)
+    conn = jm.app.get_db()
+    assert conn.execute("SELECT COUNT(*) FROM attention_hidden").fetchone()[0] == 0
+    conn.close()
+
+
+def test_api_hide_and_unhide(jm):
+    a = _mk(jm, 1, [], status="Pending", proof_status="missing")
+    c = jm.app.app.test_client()
+    assert f"proof:{a}" in _keys(c.get("/api/attention").get_json()["items"])
+    r = c.post("/api/attention/hide", json={"key": f"proof:{a}", "mode": "change", "who": "Dana"})
+    assert r.status_code == 200 and r.get_json() == {"success": True}
+    d = c.get("/api/attention").get_json()
+    assert f"proof:{a}" not in _keys(d["items"])
+    assert d["hidden"][0]["key"] == f"proof:{a}" and d["hidden"][0]["hidden_by"] == "Dana"
+    assert c.post("/api/attention/unhide", json={"key": f"proof:{a}"}).get_json() == {"success": True}
+    assert f"proof:{a}" in _keys(c.get("/api/attention").get_json()["items"])
+
+
+def test_hide_unknown_key_is_404(jm):
+    c = jm.app.app.test_client()
+    r = c.post("/api/attention/hide", json={"key": "complete:99999", "mode": "change", "who": "Dana"})
+    assert r.status_code == 404 and r.get_json()["error"] == "That line has already cleared."
+    conn = jm.app.get_db()
+    assert conn.execute("SELECT COUNT(*) FROM attention_hidden").fetchone()[0] == 0
+    conn.close()
+
+
+def test_hide_needs_name_and_mode(jm):
+    a = _mk(jm, 1, [], status="Pending", proof_status="missing")
+    c = jm.app.app.test_client()
+    assert c.post("/api/attention/hide", json={"key": f"proof:{a}", "mode": "change", "who": " "}).status_code == 400
+    assert c.post("/api/attention/hide", json={"key": f"proof:{a}", "mode": "forever", "who": "Dana"}).status_code == 400
+
+
+def test_stamp_changes_on_hide(jm):
+    a = _mk(jm, 1, [], status="Pending", proof_status="missing")
+    c = jm.app.app.test_client()
+    before = c.get("/api/stamp").get_json()["stamp"]
+    c.post("/api/attention/hide", json={"key": f"proof:{a}", "mode": "change", "who": "Dana"})
+    assert c.get("/api/stamp").get_json()["stamp"] != before

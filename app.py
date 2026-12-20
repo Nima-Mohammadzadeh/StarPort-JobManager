@@ -46,6 +46,7 @@ import sheet_serials as SHEETS_SEQ
 import backup
 import proofs as PROOFS
 import rollprint as ROLLPRINT
+import attention as ATTN
 from generators import decode_epc
 from checklist_generator import generate_checklist_html
 from lists import CUSTOMERS, LABEL_SIZES, RIBBONS
@@ -1038,15 +1039,53 @@ def _recent_names():
     return rows
 
 
+@app.route("/api/attention")
+def api_attention():
+    """The Needs attention list on the Jobs screen (attention.py): lines to show, and lines hidden with Later."""
+    now = datetime.now()
+    with DB.connect() as conn:
+        shown, hidden = ATTN.split(conn, ATTN.items(conn, now), now)
+        conn.commit()
+    return jsonify({"items": shown, "hidden": hidden})
+
+
+@app.route("/api/attention/hide", methods=["POST"])
+def api_attention_hide():
+    data = request.get_json(silent=True) or {}
+    who = (data.get("who") or "").strip()[:40]
+    if data.get("mode") not in ATTN.MODES:
+        return err("Choose how long to hide it")
+    if not who:
+        return err("Enter your name")
+    now = datetime.now()
+    with DB.connect() as conn:
+        item = next((i for i in ATTN.items(conn, now) if i["key"] == data.get("key")), None)
+        if not item:
+            return err("That line has already cleared.", 404)
+        ATTN.hide(conn, item, data["mode"], who, now)
+        conn.commit()
+    return jsonify({"success": True})
+
+
+@app.route("/api/attention/unhide", methods=["POST"])
+def api_attention_unhide():
+    data = request.get_json(silent=True) or {}
+    with DB.connect() as conn:
+        ATTN.unhide(conn, str(data.get("key") or ""))
+        conn.commit()
+    return jsonify({"success": True})
+
+
 @app.route("/api/stamp")
 def api_stamp():
     """Cheap change marker the browser polls to know when to refresh."""
     with DB.connect() as conn:
         r = conn.execute("""SELECT (SELECT COUNT(*) FROM jobs) c, (SELECT MAX(updated_at) FROM jobs) m,
                                (SELECT MAX(id) FROM activity) a,
-                               (SELECT value FROM app_settings WHERE key='priority_version') p""").fetchone()
+                               (SELECT value FROM app_settings WHERE key='priority_version') p,
+                               (SELECT COUNT(*) || ':' || IFNULL(MAX(hidden_at), '') FROM attention_hidden) h""").fetchone()
     h = {**SS.health(), "registry_gaps": _registry_gap_count["n"]}
-    return jsonify({"stamp": f"{r['c']}|{r['m']}|{r['a']}|{r['p']}",
+    return jsonify({"stamp": f"{r['c']}|{r['m']}|{r['a']}|{r['p']}|{r['h']}",
                     "serials_ok": h["registry_ok"] and not h["conflicts"], "serials": h,
                     "backup": backup_health()})
 
