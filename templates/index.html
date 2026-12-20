@@ -250,16 +250,34 @@ table.jobs{width:100%;border-collapse:collapse}
 .why i.k{background:var(--green-soft);border-color:#B9DCC5;color:var(--green)}
 .why i.old{background:var(--amber-soft);border-color:transparent;color:var(--amber-ink)}
 
-/* Batch grid */
-.bgrid{width:100%;border-collapse:collapse;font-size:13px}
-.bgrid th{font-weight:600;color:var(--muted);text-align:left;padding:4px 3px;font-size:12px;white-space:nowrap}
+/* Batch add: a paste-friendly grid, one <tbody> per row (inputs, then a note line for problems and results) */
+.bt .m-body{padding:12px 20px 14px}
+.b-intro{margin:0 0 10px;color:var(--muted);font-size:13px;max-width:980px}
+.bwrap{overflow:auto;max-height:min(58vh,560px);border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.bgrid{table-layout:fixed;min-width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+.bgrid thead th{position:sticky;top:0;z-index:2;background:var(--sunk);font-weight:600;color:var(--muted);text-align:left;padding:6px 3px;font-size:12px;white-space:nowrap;border-bottom:1px solid var(--line)}
+.bgrid thead th.req::after{content:" *";color:var(--red)}
 .bgrid td{padding:2px 3px}
-.bgrid input{width:100%;border:1px solid var(--line);border-radius:4px;padding:5px 6px;background:var(--surface)}
-.bgrid input:focus{border-color:var(--accent);outline:none}
-.bgrid input.bad{border-color:var(--red);background:#FFF7F7}
-.bgrid td.res{font-size:12px;min-width:150px}
-.bgrid td.res.ok{color:var(--green)} .bgrid td.res.bad{color:var(--red)}
-.bgrid tr.done input{background:var(--green-soft);border-color:transparent}
+.bgrid .bn{position:sticky;left:0;z-index:1;background:var(--surface);text-align:right;padding:2px 8px 2px 4px;font-size:12px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+.bgrid thead th.bn{z-index:3;background:var(--sunk)}
+.bgrid .bn.ok{color:var(--green)}.bgrid .bn.bad{color:var(--red)}
+.bgrid input{width:100%;min-width:0;border:1px solid var(--line);border-radius:4px;padding:5px 6px;background:var(--surface);color:var(--ink);font:inherit}
+.bgrid input.combo-in{padding-right:22px;background-position:right 7px center}
+.bgrid input:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 2px var(--accent-soft)}
+.bgrid input.bad{border-color:var(--red);background-color:var(--red-soft)}
+.bgrid input.warn{border-color:var(--amber)}
+.bgrid input.auto{background-color:var(--accent-soft)}
+.bgrid .bx button{border:0;background:none;color:var(--muted);cursor:pointer;width:26px;height:26px;border-radius:5px;font-size:13px}
+.bgrid .bx button:hover{background:var(--red-soft);color:var(--red)}
+.bgrid tr.note td{padding:0 3px 6px}
+.bgrid tr.note .nt{position:sticky;left:44px;max-width:min(1100px,80vw);display:flex;flex-direction:column;gap:2px;font-size:12.5px;line-height:1.35}
+.bgrid .nt .e{color:var(--red)}.bgrid .nt .w{color:var(--amber-ink)}.bgrid .nt .k{color:var(--green)}
+.bgrid .nt a{color:inherit;font-weight:650;text-decoration:underline;cursor:pointer}
+.bgrid tbody.done input{background:var(--green-soft);border-color:transparent}
+.bgrid tbody+tbody tr.in td,.bgrid tbody+tbody tr.in th{border-top:1px solid var(--line)}
+.b-tools{margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.b-paste{font-size:12.5px;color:var(--muted)}
+.bt .m-foot .msg{color:var(--muted)}
 
 /* Templates page */
 .tl{display:grid;grid-template-columns:250px minmax(0,1fr) 420px;gap:14px;align-items:start}
@@ -709,6 +727,15 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 .nj input.i.bad,.nj select.i.bad{background:var(--red-soft)}.nj select.i.bad{border-color:var(--red);box-shadow:0 0 0 3px var(--red-soft)}
 .nj .nj-err{min-height:0;font-weight:500}
 .nj #n-msg a{color:var(--red);text-decoration:underline;cursor:pointer}
+/* In-app dropdown for typed fields with suggestions (replaces the browser's datalist popup) */
+input.i.combo-in{padding-right:26px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%234F6569' stroke-width='1.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 9px center}
+.combo-pop{position:fixed;z-index:50;display:none;max-height:248px;overflow-y:auto;background:var(--surface);border:1px solid var(--line-strong);border-radius:8px;box-shadow:0 10px 28px rgba(27,42,46,.22);padding:4px;font-size:13px}
+.combo-pop.on{display:block}
+.combo-pop [role=option]{display:flex;align-items:baseline;gap:10px;padding:6px 9px;border-radius:5px;cursor:pointer;color:var(--ink)}
+.combo-pop [role=option] b{font-weight:650}
+.combo-pop [role=option] small{margin-left:auto;color:var(--muted);font-size:11.5px;white-space:nowrap}
+.combo-pop [role=option].act{background:var(--accent-soft)}
+.combo-pop [role=option][aria-selected=true]{box-shadow:inset 3px 0 0 var(--accent)}
 @media (max-width:900px){
   .nj .cols{grid-template-columns:1fr}
   .nj .cols>.stack:first-child{padding:0 0 18px;border-right:0;border-bottom:1px solid var(--line)}
@@ -1919,15 +1946,18 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
 </div></div>
 
 <!-- Batch -->
-<div class="ov" id="ov-batch"><div class="modal wide">
-  <div class="m-head"><h2>Batch add</h2><button class="btn quiet x" onclick="closeOv('ov-batch')" aria-label="Close">✕</button></div>
+<div class="ov" id="ov-batch"><div class="modal wide bt" role="dialog" aria-modal="true" aria-labelledby="b-title">
+  <div class="m-head"><h2 id="b-title">Batch add</h2><button class="btn quiet x" onclick="closeOv('ov-batch')" aria-label="Close">✕</button></div>
   <div class="m-body">
-    <p style="margin:0 0 12px;color:var(--muted);font-size:13px">Paste rows from Excel into any cell. Columns are read left to right in this order. When a row's UPC matches a template, it is copied into the job automatically. Rows without a UPC become special jobs (no serials). Rows that fail stay here so you can fix and retry them.</p>
-    <div style="overflow:auto"><table class="bgrid"><thead><tr id="b-head"></tr></thead><tbody id="b-body"></tbody></table></div>
-    <div style="margin-top:10px;display:flex;gap:8px"><button class="btn sm" onclick="addBatchRows(5)">Add 5 rows</button><button class="btn sm quiet" onclick="clearBatch()">Clear all</button></div>
+    <p class="b-intro">Copy rows from Excel and paste them into any cell: columns fill left to right from there, in the order shown, and a header row is skipped. Rows without a UPC become special jobs (no serials). A stock item code fills in its label size and inlay. Rows that aren't created stay here to fix and retry.</p>
+    <div class="bwrap"><table class="bgrid" id="b-table"><colgroup id="b-cols"></colgroup><thead><tr id="b-head"></tr></thead></table></div>
+    <div class="b-tools"><button class="btn sm" onclick="addBatchRows(5)">Add 5 rows</button>
+      <button class="btn sm" id="b-clear-done" onclick="clearDoneBatch()" hidden>Remove created rows</button>
+      <button class="btn sm quiet" onclick="clearBatch()">Clear all</button>
+      <span class="b-paste" id="b-paste" role="status"></span></div>
   </div>
   <div class="m-foot"><label class="foot-name">Your name <select class="i" id="b-by"></select></label><button type="button" class="btn sm" id="b-by-add" title="Add a name to the list">Add name</button>
-    <span class="msg" id="b-msg" style="color:var(--muted)"></span><button class="btn" onclick="closeOv('ov-batch')">Close</button><button class="btn primary" id="b-go" onclick="submitBatch()">Create jobs</button></div>
+    <span class="msg" id="b-msg" role="status"></span><button class="btn" onclick="closeOv('ov-batch')">Close</button><button class="btn primary" id="b-go" onclick="submitBatch()">Create jobs</button></div>
 </div></div>
 
 <!-- Template picker for existing job -->
@@ -2797,10 +2827,90 @@ function stockFor(part, stock) {   // the stock item with this part number, or n
   const k = String(part || '').trim().toLowerCase();
   return (k && stock.find(s => s.part.toLowerCase() === k)) || null;
 }
-function fillPartList(m) {   // Part # suggestions: the stock list (with its size and inlay) plus parts used on earlier jobs
-  $('#dl-parts').innerHTML = (m.parts || []).map(c => { const t = stockFor(c, m.stock || []); return `<option value="${esc(c)}"${t && t.size && t.inlay ? ` label="${esc(t.size + ' · ' + t.inlay)}"` : ''}>`; }).join('');
+function fillPartList(m) {   // Item code choices: the stock list only (codes typed on earlier jobs are not offered; any code can still be typed)
+  $('#dl-parts').innerHTML = (m.stock || []).map(t => `<option value="${esc(t.part)}"${t.size && t.inlay ? ` label="${esc(t.size + ' · ' + t.inlay)}"` : ''}>`).join('');
+}
+function comboMatches(opts, q, max = 200) {   // in-app dropdown: what starts with the typed text first, then what contains it
+  const k = String(q || '').trim().toLowerCase();
+  if (!k) return opts.slice(0, max);
+  const starts = [], has = [];
+  opts.forEach(o => { const v = o.value.toLowerCase(), i = v.indexOf(k);
+    if (i === 0) starts.push(o); else if (i > 0 || (o.label || '').toLowerCase().includes(k)) has.push(o); });
+  return starts.concat(has).slice(0, max);
 }
 /* new-job-logic:end */
+/* In-app dropdown for a typed field with suggestions. The <datalist> stays the source of the choices (the code that
+   fills it is unchanged); the input loses its list attribute so the browser's own popup never shows. */
+const COMBO = {pop: null, input: null, items: [], act: -1};
+function comboPop() {
+  if (COMBO.pop) return COMBO.pop;
+  const p = COMBO.pop = document.createElement('div');
+  p.className = 'combo-pop'; p.id = 'combo-pop'; p.setAttribute('role', 'listbox');
+  p.addEventListener('mousedown', e => e.preventDefault());   // keep focus in the input
+  p.addEventListener('click', e => { const o = e.target.closest('[role=option]'); if (o) comboPick(+o.dataset.i); });
+  document.body.appendChild(p);
+  window.addEventListener('resize', comboClose);
+  document.addEventListener('scroll', e => { if (COMBO.input && !p.contains(e.target)) comboPlace(); }, true);
+  return p;
+}
+function comboOpts(inp) { const dl = document.getElementById(inp.dataset.combo); return dl ? [...dl.options].map(o => ({value: o.value, label: o.label !== o.value ? o.label : ''})) : []; }
+function comboPlace() {
+  const r = COMBO.input.getBoundingClientRect(), p = COMBO.pop, below = innerHeight - r.bottom;
+  p.style.left = r.left + 'px'; p.style.minWidth = r.width + 'px'; p.style.maxWidth = Math.max(r.width, 360) + 'px';
+  if (below < 200 && r.top > below) { p.style.top = ''; p.style.bottom = (innerHeight - r.top + 3) + 'px'; }
+  else { p.style.bottom = ''; p.style.top = (r.bottom + 3) + 'px'; }
+}
+function comboOpen(inp, all) {
+  const p = comboPop(), q = inp.value, opts = comboOpts(inp);
+  COMBO.input = inp; COMBO.items = comboMatches(opts, all ? '' : q);
+  const cur = q.trim().toLowerCase(), k = all ? '' : cur;
+  const mark = v => { const i = k ? v.toLowerCase().indexOf(k) : -1;
+    return i < 0 ? esc(v) : esc(v.slice(0, i)) + '<b>' + esc(v.slice(i, i + k.length)) + '</b>' + esc(v.slice(i + k.length)); };
+  if (!COMBO.items.length) return comboClose();   // nothing matches: what was typed is kept, as before
+  p.innerHTML = COMBO.items.map((o, i) => `<div role="option" id="combo-o${i}" data-i="${i}" aria-selected="${o.value.toLowerCase() === cur}">`
+    + `<span>${mark(o.value)}</span>${o.label ? `<small>${esc(o.label)}</small>` : ''}</div>`).join('');
+  COMBO.act = -1; inp.setAttribute('aria-expanded', 'true');
+  p.classList.add('on'); comboPlace();
+  const sel = p.querySelector('[aria-selected=true]'); if (sel) { comboAct(+sel.dataset.i); }
+}
+function comboClose() {
+  if (!COMBO.pop) return;
+  COMBO.pop.classList.remove('on');
+  if (COMBO.input) { COMBO.input.setAttribute('aria-expanded', 'false'); COMBO.input.removeAttribute('aria-activedescendant'); }
+  COMBO.input = null; COMBO.act = -1;
+}
+function comboAct(i) {
+  const os = COMBO.pop.querySelectorAll('[role=option]'); if (!os.length) return;
+  COMBO.act = (i + os.length) % os.length;
+  os.forEach((o, j) => o.classList.toggle('act', j === COMBO.act));
+  os[COMBO.act].scrollIntoView({block: 'nearest'});
+  COMBO.input.setAttribute('aria-activedescendant', os[COMBO.act].id);
+}
+function comboPick(i) {
+  const inp = COMBO.input, o = COMBO.items[i]; if (!inp || !o) return;
+  inp.value = o.value; comboClose();
+  inp.dispatchEvent(new Event('input', {bubbles: true})); inp.dispatchEvent(new Event('change', {bubbles: true}));
+}
+function comboAttach(inp) {
+  const id = inp.getAttribute('list'); if (!id) return;
+  inp.dataset.combo = id; inp.removeAttribute('list'); inp.classList.add('combo-in');
+  inp.setAttribute('autocomplete', 'off'); inp.setAttribute('role', 'combobox');
+  inp.setAttribute('aria-autocomplete', 'list'); inp.setAttribute('aria-expanded', 'false'); inp.setAttribute('aria-controls', 'combo-pop');
+  inp.addEventListener('mousedown', () => { if (COMBO.input === inp) comboClose(); else comboOpen(inp, true); });
+  inp.addEventListener('input', e => { if (e.isTrusted) comboOpen(inp); });
+  inp.addEventListener('blur', () => { if (COMBO.input === inp) comboClose(); });
+  inp.addEventListener('keydown', e => {
+    const open = COMBO.input === inp;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!open) return comboOpen(inp, e.altKey || !inp.value.trim());
+      comboAct(COMBO.act < 0 && e.key === 'ArrowUp' ? -1 : COMBO.act + (e.key === 'ArrowDown' ? 1 : -1));
+    } else if (e.key === 'Enter' && open && COMBO.act >= 0) { e.preventDefault(); comboPick(COMBO.act); }
+    else if (e.key === 'Escape' && open) { e.stopPropagation(); comboClose(); }
+    else if (e.key === 'Tab' && open) comboClose();
+  });
+}
+document.querySelectorAll('#ov-new input[list]').forEach(comboAttach);
 /* Mark missing fields where they are; the footer counts them and each name jumps to its field. */
 let NJ_PROB = [];
 function njFooter() {
@@ -2826,7 +2936,10 @@ function njClear(f) {
 }
 /* Your name is picked from the saved names; "Add name" asks once and keeps it on this PC. */
 function njFillNames(sel = N('by')) {
-  const names = njNames(operator(), (META.settings.encoders || '').split('\n'), META.names || []), me = operator();
+  // Settings -> Encoder names is the team's list. Names from the activity log (anything typed in a "who" box) are only
+  // offered while that list is empty, so a typo or test entry never shows up here once the team's names are set.
+  const saved = (META.settings.encoders || '').split('\n').filter(x => x.trim());
+  const names = njNames(operator(), saved, saved.length ? [] : META.names || []), me = operator();
   sel.innerHTML = '<option value="" disabled hidden>Pick your name</option>' + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
   sel.value = names.includes(me) ? me : '';
 }
@@ -3160,75 +3273,240 @@ async function submitNewJob(allowDup = false, offline = null) {
 }
 
 /* ───────────────────────── batch ───────────────────────── */
-const BCOLS = [['job_ticket', 'Ticket', 90], ['customer', 'Customer', 150], ['title', 'Item', 170], ['label_size', 'Label size', 100], ['inlay_type', 'Inlay', 130],
-  ['part_number', 'Item code', 100], ['po_number', 'PO #', 100], ['upc', 'UPC', 120], ['quantity', 'Qty', 80], ['lpr', 'LPR', 70], ['qty_db', 'Qty/DB', 80], ['overage_pct', 'Over %', 60], ['ribbon', 'Ribbon', 90]];   // new columns go last so existing spreadsheets still paste in order
+/* batch-logic:start */
+/* Batch add: columns, paste parsing and row checks (tests/batch_test.js). New columns go last so existing spreadsheets still paste in order. */
+const BCOLS = [
+  {k: 'job_ticket', label: 'Ticket', w: 76},
+  {k: 'customer', label: 'Customer', w: 146, list: 'dl-customers', req: true},
+  {k: 'title', label: 'Item', w: 146, req: true},
+  {k: 'label_size', label: 'Label size', w: 116, list: 'dl-sizes'},
+  {k: 'inlay_type', label: 'Inlay', w: 124, list: 'dl-inlays'},
+  {k: 'part_number', label: 'Item code', w: 124, list: 'dl-parts', data: true},
+  {k: 'po_number', label: 'PO #', w: 76},
+  {k: 'upc', label: 'UPC', w: 122, data: true, max: 12},
+  {k: 'quantity', label: 'Qty', w: 66, num: true},
+  {k: 'lpr', label: 'LPR', w: 58, num: true},
+  {k: 'qty_db', label: 'Qty/DB', w: 64, num: true},
+  {k: 'overage_pct', label: 'Over %', w: 58, pct: true},
+  {k: 'ribbon', label: 'Ribbon', w: 96, list: 'dl-ribbons', max: 40},
+  {k: 'due_date', label: 'Due date', w: 100, date: true},
+  {k: 'notes', label: 'Notes', w: 170},
+];
+const BHEAD = new Set(['ticket', 'job ticket', 'job ticket #', 'ticket #', 'customer', 'item', 'description', 'item / description', 'title',
+  'label size', 'size', 'inlay', 'inlay type', 'item code', 'part', 'part #', 'part number', 'stock number', 'po', 'po #', 'po number', 'upc',
+  'qty', 'quantity', 'lpr', 'labels per roll', 'qty/db', 'qty per db file', 'over %', 'overage', 'overage %', 'ribbon', 'due', 'due date', 'notes']);
+function batchSplit(text) {   // Excel's tab-separated text: rows of cells; quoted cells may hold tabs, newlines and "" quotes
+  const rows = []; let row = [], cell = '', i = 0, q = false; const s = String(text || '').replace(/\r\n?/g, '\n');
+  for (; i < s.length; i++) {
+    const c = s[i];
+    if (q) { if (c === '"' && s[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') q = false; else cell += c; }
+    else if (c === '"' && cell === '') q = true;
+    else if (c === '\t') { row.push(cell); cell = ''; }
+    else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += c;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows.map(r => r.map(v => v.replace(/\s*\n\s*/g, ' ').trim())).filter(r => r.some(v => v));   // a cell's line breaks become spaces: each box is one line
+}
+function batchIsHeader(cells) {   // two or more cells that are column names, and nothing that looks like a UPC
+  return cells.filter(v => BHEAD.has(v.toLowerCase())).length >= 2 && !cells.some(v => /^\d{12}$/.test(v));
+}
+function batchDate(v) {   // '' -> '', 2026-12-31, 12/31/2026, 12/31/26, 12-31-2026 -> '2026-12-31', anything else -> null
+  const s = String(v || '').trim(); if (!s) return '';
+  let y, m, d, x;
+  if ((x = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) [, y, m, d] = x;
+  else if ((x = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2}|\d{4})$/))) { [, m, d, y] = x; if (y.length === 2) y = '20' + y; }
+  else return null;
+  const t = new Date(Date.UTC(+y, +m - 1, +d));
+  if (t.getUTCFullYear() !== +y || t.getUTCMonth() !== +m - 1 || t.getUTCDate() !== +d) return null;
+  return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+const batchNum = v => String(v || '').replace(/[,\s]/g, '').replace(/%$/, '');
+function batchValues(o) {   // what is sent for one row
+  const out = {};
+  BCOLS.forEach(c => { let v = o[c.k] || ''; if (c.num || c.pct) v = batchNum(v); if (c.date) v = batchDate(v) || ''; out[c.k] = v; });
+  return out;
+}
+/* rows: [{...values, _auto: {label_size, inlay_type}} or null for a blank row]. ctx: {upcProblem, existing: {ticket (lower case): ['JOB-0001']}, stock}.
+   Returns one entry per row: null for a blank row, else {errors: [{k, msg}], warns: [{k, msg}], fill: {k: value}}. */
+function batchCheck(rows, ctx) {
+  const seen = {}, stock = ctx.stock || [], existing = ctx.existing || {};
+  return rows.map((o, n) => {
+    if (!o) return null;
+    const errors = [], warns = [], fill = {}, auto = o._auto || {}, E = (k, msg) => errors.push({k, msg}), W = (k, msg) => warns.push({k, msg});
+    if (!o.customer) E('customer', 'Customer is required');
+    if (!o.title) E('title', 'Item is required');
+    const up = ctx.upcProblem ? ctx.upcProblem(o.upc) : null; if (up) E('upc', 'UPC: ' + up);
+    if (o.upc && !o.quantity) E('quantity', 'Qty is required when there is a UPC');
+    BCOLS.forEach(c => {
+      const v = o[c.k]; if (!v) return;
+      if (c.num && !/^[1-9]\d*$/.test(batchNum(v))) E(c.k, `${c.label} must be a whole number`);
+      if (c.pct) { const p = batchNum(v); if (!/^\d+(\.\d+)?$/.test(p) || +p > 100) E(c.k, 'Over % must be between 0 and 100'); }
+      if (c.date && batchDate(v) === null) E(c.k, `Due date "${v}" isn't a date (use 12/31/2026)`);
+    });
+    const t = (o.job_ticket || '').toLowerCase();
+    if (t) {
+      if (seen[t] !== undefined) E('job_ticket', `Ticket ${o.job_ticket} is also on row ${seen[t] + 1}`); else seen[t] = n;
+      if (existing[t] && existing[t].length) E('job_ticket', `Ticket ${o.job_ticket} already has ${existing[t].join(', ')}`);
+    }
+    // Stock list: fill a blank size or inlay (or one it filled earlier); never overwrite what was typed, but say when it differs.
+    const p = (o.part_number || '').toLowerCase(), s = p && stock.find(x => x.part.toLowerCase() === p && x.size && x.inlay);
+    [['label_size', 'size'], ['inlay_type', 'inlay']].forEach(([k, sk]) => {
+      const cur = o[k] || '', mine = !cur || (auto[k] && cur === auto[k]);
+      if (s && mine) { if (cur !== s[sk]) fill[k] = s[sk]; }
+      else if (!s && auto[k] && cur === auto[k]) fill[k] = '';
+      else if (s && cur.toLowerCase() !== s[sk].toLowerCase()) W(k, `Stock list says ${s.part} is ${s.size}, ${s.inlay}`);
+    });
+    return {errors, warns, fill};
+  });
+}
+function batchSummary(ready, bad) {
+  if (!ready && !bad) return '';
+  return `${ready + bad} row${ready + bad > 1 ? 's' : ''}` + (bad ? `, ${bad} need${bad > 1 ? '' : 's'} fixing` : ' ready');
+}
+/* batch-logic:end */
+const BT = {tickets: {}, asked: new Set()};
 function openBatch() {
-  $('#b-head').innerHTML = BCOLS.map(c => `<th style="min-width:${c[2]}px">${c[1]}</th>`).join('') + '<th>Result</th>';
-  if (!$('#b-body').children.length) addBatchRows(8);
+  $('#b-cols').innerHTML = '<col style="width:40px">' + BCOLS.map(c => `<col style="width:${c.w + 6}px">`).join('') + '<col style="width:34px">';
+  $('#b-table').style.width = (40 + 34 + BCOLS.reduce((t, c) => t + c.w + 6, 0)) + 'px';
+  $('#b-head').innerHTML = '<th class="bn" scope="col">#</th>' + BCOLS.map(c => `<th scope="col" class="${c.req ? 'req' : ''}">${c.label}</th>`).join('') + '<th class="bx" aria-label="Remove row"></th>';
+  if (!batchBodies().length) addBatchRows(8);
   $('#b-msg').textContent = ''; njFillNames($('#b-by')); validateBatch(); openOv('ov-batch');
 }
+const batchBodies = () => [...$('#b-table').tBodies];
 function addBatchRows(n) {
   for (let i = 0; i < n; i++) {
-    const tr = document.createElement('tr');
-    tr.innerHTML = BCOLS.map(([k]) => `<td><input data-k="${k}" ${['customer'].includes(k) ? 'list="dl-customers"' : k === 'label_size' ? 'list="dl-sizes"' : k === 'inlay_type' ? 'list="dl-inlays"' : k === 'part_number' ? 'list="dl-parts"' : k === 'ribbon' ? 'list="dl-ribbons" maxlength="40"' : ''} ${k === 'upc' ? 'class="data" maxlength="12"' : ''}></td>`).join('') + '<td class="res"></td>';
-    $('#b-body').appendChild(tr);
+    const tb = document.createElement('tbody'); tb.className = 'brow';
+    tb.innerHTML = `<tr class="in"><th class="bn" scope="row"></th>` + BCOLS.map(c => `<td><input data-k="${c.k}"${c.list ? ` list="${c.list}"` : ''}${c.max ? ` maxlength="${c.max}"` : ''}${c.data ? ' class="data"' : ''}${c.num ? ' inputmode="numeric"' : ''}${c.date ? ' placeholder="mm/dd/yyyy"' : ''} autocomplete="off"></td>`).join('')
+      + `<td class="bx"><button type="button" tabindex="-1">✕</button></td></tr><tr class="note" hidden><td colspan="${BCOLS.length + 2}"><div class="nt" aria-live="polite"></div></td></tr>`;
+    tb.querySelectorAll('input[list]').forEach(comboAttach);
+    $('#b-table').appendChild(tb);
   }
+  batchNumber();
 }
-function clearBatch() { $('#b-body').innerHTML = ''; addBatchRows(8); $('#b-msg').textContent = ''; }
-$('#b-body').addEventListener('paste', e => {
-  const t = e.target; if (t.tagName !== 'INPUT') return;
+function batchNumber() {
+  batchBodies().forEach((tb, i) => {
+    tb.querySelector('.bn').textContent = tb.classList.contains('done') ? '✓' : i + 1; tb.querySelector('.bx button').setAttribute('aria-label', `Remove row ${i + 1}`);
+    tb.querySelectorAll('input').forEach(inp => inp.setAttribute('aria-label', `${BCOLS.find(c => c.k === inp.dataset.k).label}, row ${i + 1}`));
+  });
+}
+function batchFilled() { return batchBodies().filter(tb => !tb.classList.contains('done') && [...tb.querySelectorAll('input')].some(i => i.value.trim())).length; }
+function clearBatch() {
+  const n = batchFilled();
+  if (n && !confirm(`Clear all ${n} row${n > 1 ? 's' : ''} that haven't been created?`)) return;
+  batchBodies().forEach(tb => tb.remove()); addBatchRows(8); $('#b-msg').textContent = $('#b-paste').textContent = ''; validateBatch();
+}
+function clearDoneBatch() {
+  batchBodies().filter(tb => tb.classList.contains('done')).forEach(tb => tb.remove());
+  if (!batchBodies().length) addBatchRows(8); else batchNumber();
+  validateBatch();
+}
+$('#b-table').addEventListener('click', e => {
+  const b = e.target.closest('.bx button'); if (!b) return;
+  b.closest('tbody').remove(); if (!batchBodies().length) addBatchRows(1); batchNumber(); validateBatch();
+});
+$('#b-table').addEventListener('keydown', e => {   // Enter moves down a row, like a spreadsheet (the dropdown takes Enter first when it is open)
+  if (e.key !== 'Enter' || e.defaultPrevented || e.target.tagName !== 'INPUT') return;
+  e.preventDefault();
+  const k = e.target.dataset.k, nxt = e.target.closest('tbody').nextElementSibling || (addBatchRows(1), $('#b-table').lastElementChild);
+  nxt.querySelector(`[data-k="${k}"]`).focus();
+});
+$('#b-table').addEventListener('paste', e => {
+  const t = e.target; if (t.tagName !== 'INPUT' || t.readOnly) return;
   const text = (e.clipboardData || window.clipboardData).getData('text');
   if (!text.includes('\t') && !text.includes('\n')) return;
   e.preventDefault();
-  const lines = text.replace(/\r/g, '').split('\n').filter(l => l.trim() !== '');
-  let tr = t.closest('tr'); const startCol = BCOLS.findIndex(c => c[0] === t.dataset.k);
+  let lines = batchSplit(text); const said = [];
+  if (lines.length && batchIsHeader(lines[0])) { lines = lines.slice(1); said.push('Skipped the header row.'); }
+  const startCol = BCOLS.findIndex(c => c.k === t.dataset.k), room = BCOLS.length - startCol;
+  const extra = Math.max(0, ...lines.map(l => l.length - room));
+  let tb = t.closest('tbody');
   lines.forEach(line => {
-    if (!tr) { addBatchRows(1); tr = $('#b-body').lastElementChild; }
-    const inputs = tr.querySelectorAll('input');
-    line.split('\t').forEach((v, i) => { if (inputs[startCol + i]) inputs[startCol + i].value = v.trim(); });
-    tr = tr.nextElementSibling;
+    while (tb && tb.classList.contains('done')) tb = tb.nextElementSibling;
+    if (!tb) { addBatchRows(1); tb = $('#b-table').lastElementChild; }
+    const inputs = tb.querySelectorAll('input');
+    line.forEach((v, i) => { const inp = inputs[startCol + i]; if (inp) { inp.value = v; delete inp.dataset.auto; } });
+    tb = tb.nextElementSibling;
   });
+  said.unshift(`Pasted ${lines.length} row${lines.length === 1 ? '' : 's'}.`);
+  if (extra) said.push(`${extra} column${extra > 1 ? 's' : ''} past ${BCOLS[BCOLS.length - 1].label} ${extra > 1 ? 'were' : 'was'} left out.`);
+  $('#b-paste').textContent = said.join(' ');
   validateBatch();
 });
-$('#b-body').addEventListener('input', debounce(() => validateBatch(), 200));
-function batchRows() {
-  return [...$('#b-body').children].map(tr => {
-    const o = {}; tr.querySelectorAll('input').forEach(i => o[i.dataset.k] = i.value.trim()); return {tr, o};
-  }).filter(r => !r.tr.classList.contains('done') && Object.values(r.o).some(v => v));
-}
-function validateBatch(quiet) {
-  let bad = 0;
-  batchRows().forEach(({tr, o}) => {
-    const set = (k, isBad) => tr.querySelector(`[data-k="${k}"]`).classList.toggle('bad', isBad);
-    const b1 = !o.customer, b2 = !o.title, b3 = !!upcProblem(o.upc), b4 = !!o.upc && !o.quantity;
-    set('customer', b1); set('title', b2); set('upc', b3); set('quantity', b4);
-    if (b1 || b2 || b3 || b4) bad++;
+$('#b-table').addEventListener('input', debounce(() => validateBatch(), 250));
+function batchRows() {   // every row in screen order; blank and already created ones are null
+  return batchBodies().map(tb => {
+    if (tb.classList.contains('done')) return {tb, o: null, done: true};
+    const o = {_auto: {}}; tb.querySelectorAll('input').forEach(i => { o[i.dataset.k] = i.value.trim(); if (i.dataset.auto) o._auto[i.dataset.k] = i.dataset.auto; });
+    return {tb, o: BCOLS.some(c => o[c.k]) ? o : null};
   });
-  const n = batchRows().length;
-  if (!quiet) $('#b-msg').textContent = n ? `${n} row${n > 1 ? 's' : ''} ready` + (bad ? `, ${bad} need fixing` : '') : '';
-  $('#b-go').disabled = !n || bad > 0;
-  return bad === 0;
+}
+function batchNote(tb, html) { const n = tb.querySelector('tr.note'); n.hidden = !html; n.querySelector('.nt').innerHTML = html || ''; }
+function validateBatch(quiet) {
+  const rows = batchRows(), res = batchCheck(rows.map(r => r.o), {upcProblem, existing: BT.tickets, stock: (META && META.stock) || []});
+  let ready = 0, bad = 0;
+  rows.forEach(({tb, done}, i) => {
+    if (done) return;
+    const r = res[i], inputs = tb.querySelectorAll('input'), bn = tb.querySelector('.bn');
+    if (r) Object.entries(r.fill).forEach(([k, v]) => { const inp = tb.querySelector(`[data-k="${k}"]`); inp.value = v; if (v) inp.dataset.auto = v; else delete inp.dataset.auto; });
+    inputs.forEach(inp => {
+      const k = inp.dataset.k, e = r && r.errors.some(x => x.k === k);
+      inp.classList.toggle('bad', !!e); inp.toggleAttribute('aria-invalid', !!e);
+      inp.classList.toggle('warn', !!(r && r.warns.some(x => x.k === k)));
+      inp.classList.toggle('auto', !!inp.dataset.auto && inp.value === inp.dataset.auto);
+      inp.title = inp.classList.contains('auto') ? 'Filled in from the stock list' : '';
+    });
+    bn.className = 'bn' + (r && r.errors.length ? ' bad' : '');
+    if (!r) { batchNote(tb, ''); return; }
+    if (r.errors.length) bad++; else ready++;
+    batchNote(tb, [...new Set(r.errors.map(x => x.msg))].map(m => `<span class="e">${esc(m)}</span>`).join('')
+      + [...new Set(r.warns.map(x => x.msg))].map(m => `<span class="w">${esc(m)}</span>`).join(''));
+  });
+  if (!quiet) $('#b-msg').textContent = batchSummary(ready, bad);
+  const go = $('#b-go'); go.disabled = !ready || bad > 0;
+  if (go.textContent !== 'Creating…') go.textContent = ready && !bad ? `Create ${ready} job${ready > 1 ? 's' : ''}` : 'Create jobs';
+  $('#b-clear-done').hidden = !batchBodies().some(tb => tb.classList.contains('done'));
+  batchAskTickets(rows);
+  return ready > 0 && bad === 0;
+}
+async function batchAskTickets(rows) {   // tickets that already have a job, looked up once each
+  const todo = [...new Set(rows.filter(r => r.o && r.o.job_ticket).map(r => r.o.job_ticket.toLowerCase()))].filter(t => !BT.asked.has(t));
+  if (!todo.length) return;
+  todo.forEach(t => BT.asked.add(t));
+  const got = await Promise.all(todo.map(t => api('/api/ticket-check?ticket=' + encodeURIComponent(t)).then(d => [t, d.jobs.map(j => j.job_number)], () => { BT.asked.delete(t); return [t, []]; })));
+  let hit = false; got.forEach(([t, jobs]) => { BT.tickets[t] = jobs; hit = hit || jobs.length > 0; });
+  if (hit && $('#ov-batch').classList.contains('on')) validateBatch();
 }
 async function submitBatch() {
   if (!validateBatch()) return;
-  const rows = batchRows(); const btn = $('#b-go'); btn.disabled = true; btn.textContent = 'Creating…';
   const by = $('#b-by').value.trim();
-  if (!by) { $('#b-msg').textContent = 'Pick your name'; $('#b-by').focus(); btn.disabled = false; btn.textContent = 'Create jobs'; return; }
+  if (!by) { $('#b-msg').textContent = 'Pick your name'; $('#b-by').focus(); return; }
+  const rows = batchRows().filter(r => r.o), btn = $('#b-go'); btn.disabled = true; btn.textContent = 'Creating…';
   localStorage.setItem('jm_operator', by);
-  const jobs = rows.map(({tr, o}) => ({...o, created_by: by, job_type: o.upc ? 'standard' : 'special'}));
+  const jobs = rows.map(({o}) => { const v = batchValues(o); return {...v, created_by: by, job_type: v.upc ? 'standard' : 'special'}; });
   try {
     const d = await api('/api/jobs/batch', {method: 'POST', body: {jobs}});
     d.results.forEach(res => {
-      const {tr} = rows[res.row]; const cell = tr.querySelector('.res');
-      if (res.ok) { tr.classList.add('done'); tr.querySelectorAll('input').forEach(i => i.readOnly = true); cell.className = 'res ok'; cell.textContent = res.job_number + (jobs[res.row].job_type === 'special' ? ', special (no serials)' : '') + (res.template ? ', template ' + res.template : ', no template') + (res.warnings.length ? ' (see warnings)' : ''); res.warnings.forEach(w => toast(`${res.job_number}: ${w}`, true)); }
-      else if (res.duplicate_of) { cell.className = 'res bad'; cell.textContent = `Not created: ticket already has ${res.duplicate_of.join(', ')}`; }
-      else { cell.className = 'res bad'; cell.textContent = res.error; }
+      const {tb} = rows[res.row], bn = tb.querySelector('.bn');
+      if (res.ok) {
+        tb.classList.add('done'); tb.querySelectorAll('input').forEach(i => { i.readOnly = true; i.classList.remove('bad', 'warn', 'auto'); });
+        bn.className = 'bn ok'; bn.textContent = '✓';
+        if (jobs[res.row].job_ticket) BT.tickets[jobs[res.row].job_ticket.toLowerCase()] = [res.job_number];
+        const what = [jobs[res.row].job_type === 'special' ? 'special, no serials' : '', res.template ? 'template ' + res.template : 'no template'].filter(Boolean).join(' · ');
+        batchNote(tb, `<span class="k">Created <a onclick="openJob(${+res.job_id})">${esc(res.job_number)}</a> · ${esc(what)}</span>` + res.warnings.map(w => `<span class="w">${esc(w)}</span>`).join(''));
+      } else {
+        if (res.duplicate_of && jobs[res.row].job_ticket) BT.tickets[jobs[res.row].job_ticket.toLowerCase()] = res.duplicate_of;
+        bn.className = 'bn bad';
+        batchNote(tb, `<span class="e">Not created: ${esc(res.error || 'unknown error')}</span>`);
+      }
     });
-    $('#b-msg').textContent = `${d.created} created` + (d.failed ? `, ${d.failed} not created` : '');
     if (d.created) { loadJobs(); loadMeta(); }
     printRollSheets(d.results.filter(res => res.ok && res.rolls && res.job_id).map(res => ({id: res.job_id, number: res.job_number})));
-  } catch (e) { $('#b-msg').textContent = e.message; }
-  finally { btn.textContent = 'Create jobs'; validateBatch(true); }
+    btn.textContent = 'Create jobs';
+    validateBatch(true);
+    $('#b-msg').textContent = `${d.created} created` + (d.failed ? `, ${d.failed} not created: see the red notes` : '');
+    batchNumber();
+  } catch (e) { btn.textContent = 'Create jobs'; validateBatch(true); $('#b-msg').textContent = e.message; }
 }
 
 /* ───────────────────────── template pick (existing job) ───────────────────────── */

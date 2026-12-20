@@ -55,7 +55,7 @@ from lists import CUSTOMERS, LABEL_SIZES, RIBBONS
 import stock_parts as STOCK
 import ribbon as RIBBON
 
-APP_VERSION = "3.7.0"
+APP_VERSION = "3.8.0"
 DEFAULT_TEMPLATE_DIR = r"Z:\3 Encoding and Printing Files\Master Templates"
 DEFAULT_PICTURES_DIR = r"Z:\3 Encoding and Printing Files\Template Pictures"
 STATUSES    = ["Pending", "In Progress", "On Hold", "Complete", "Cancelled"]
