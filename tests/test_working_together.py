@@ -174,6 +174,25 @@ def _defined(js):
         set(re.findall(r"(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)\s*=>|[A-Za-z_$][\w$]*\s*=>|debounce\()", js))
 
 
+def _inline_scripts(html):
+    """Text of every <script> block in a page, read with the standard HTML parser."""
+    from html.parser import HTMLParser
+
+    class P(HTMLParser):
+        def __init__(self):
+            super().__init__(); self.on = False; self.out = []
+        def handle_starttag(self, tag, attrs):
+            self.on = tag == "script"
+        def handle_endtag(self, tag):
+            if tag == "script":
+                self.on = False
+        def handle_data(self, data):
+            if self.on:
+                self.out.append(data)
+    p = P(); p.feed(html)
+    return "".join(p.out)
+
+
 def test_every_inline_handler_calls_a_function_that_exists(jm):
     """After the static file move and seven merges, no onclick/onchange in a page points at a missing function."""
     c = cl(jm)
@@ -183,7 +202,7 @@ def test_every_inline_handler_calls_a_function_that_exists(jm):
     for url in ("/", "/floor", "/rewind", "/help/m"):
         html = c.get(url).get_data(as_text=True)
         page_js = js if url == "/" else ""
-        page_js += "".join(re.findall(r"<script\b[^>]*>(.*?)</script\s*>", html, re.S | re.I))
+        page_js += _inline_scripts(html)
         known = _defined(page_js) | builtins
         missing = set()
         for h in re.findall(r'\son[a-z]+="([^"]*)"', html):
