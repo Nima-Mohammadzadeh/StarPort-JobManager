@@ -74,6 +74,14 @@ def _clean(fields):
     return out
 
 
+def size_label(width, height):
+    """"4.00 x 2.00", "1.764 x 0.7188": at least two decimals and no more than needed, as the old registry wrote it."""
+    def num(x):
+        whole, _, dec = f"{x:.6f}".rstrip("0").partition(".")
+        return f"{whole}.{dec.ljust(2, '0')}"
+    return f"{num(width)} x {num(height)}"
+
+
 def _check_pdf(pdf):
     if not isinstance(pdf, (bytes, bytearray)) or not bytes(pdf[:4]) == b"%PDF":
         raise ProofError("That file is not a PDF.")
@@ -163,6 +171,8 @@ def add_proof(conn, fields, pdf, who, now, note=""):
         raise ProofError(DUPLICATE, 409)
     if not f.get("kind"):
         f["kind"] = "upc" if re.fullmatch(r"\d{12,13}", f["item"]) else "item"
+    if f.get("width") is not None and f.get("height") is not None:
+        f["label_size"] = size_label(f["width"], f["height"])     # the server owns the size text
     f = {k: f.get(k) for k in FIELDS}
     ts = _ts(now)
     cur = conn.execute(f"INSERT INTO proofs ({', '.join(FIELDS)}, created_at, updated_at) "
@@ -254,6 +264,15 @@ def update_proof(conn, proof_id, fields, who, now):
     f = _clean(fields)
     if ("customer" in f and not f["customer"]) or ("item" in f and not f["item"]) or ("kind" in f and not f["kind"]):
         raise ProofError("Customer, kind and item can't be blank.")
+    f = {k: v for k, v in f.items() if v != p[k]}
+    w, h = f.get("width", p["width"]), f.get("height", p["height"])
+    if "width" in f or "height" in f:
+        if w is not None and h is not None:
+            f["label_size"] = size_label(w, h)
+        elif w is None and h is None:
+            f["label_size"] = None
+    elif w is not None and h is not None:
+        f.pop("label_size", None)          # unchanged numbers keep the stored text, e.g. an imported "1.764 x 0.7188"
     f = {k: v for k, v in f.items() if v != p[k]}
     if not f:
         return

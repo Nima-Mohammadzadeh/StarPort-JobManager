@@ -2413,6 +2413,8 @@ function proofUndoText(v, log) {
   return `Undo the approval of v${v.n}? ` + (sup.some(o => o && o.state === 'approved')
     ? 'The version it replaced becomes the approved one again.' : 'It goes back to awaiting approval.');
 }
+/* The Add/Edit dialog's size check: the server writes the size text from width and height, so both or neither. */
+function proofSizeProblem(w, h) { return !w !== !h ? 'Enter both width and height, or neither.' : ''; }
 /* proofs-logic:end */
 const PR_PILL = {ok: 'st-complete', wait: 'st-pending', draft: 'st-on-hold'};
 const PR_COLS = [['customer', 'Customer', ''], ['item', 'Item / UPC', ''], [null, 'Description', 'hide-sm'], ['size', 'Size', ''],
@@ -2592,11 +2594,10 @@ async function proofFormSave(btn) {
   const msg = $('#pf-msg'), val = id => $(id).value.trim(), w = val('#pf-w'), h = val('#pf-h'), mode = PF_MODE;
   const details = {customer: val('#pf-customer'), item: val('#pf-item'), description: val('#pf-desc'), client_item_code: val('#pf-code'),
     inlay: val('#pf-inlay'), width: w, height: h};
-  if (w && h) details.label_size = `${w} x ${h}`;
   msg.textContent = '';
+  if (mode !== 'version' && proofSizeProblem(w, h)) { msg.textContent = proofSizeProblem(w, h); return; }
   let url, opts;
   if (mode === 'edit') {
-    if (!w && !h && (PROOF.proof.width || PROOF.proof.height)) details.label_size = '';   // the size came from width and height
     url = '/api/proofs/' + PROOF.proof.id; opts = {method: 'PATCH', body: {...details, kind: $('#pf-kind').value}};
   } else {
     const f = $('#pf-file').files[0];

@@ -217,3 +217,51 @@ def test_approve_and_unapprove_lose_a_race_cleanly(lib, jm):
     assert e.value.code == 409
     assert [l["kind"] for l in lib.get(lib.conn, r["proof_id"])["log"]].count("unapproved") == 1
     other.close()
+
+
+@pytest.mark.parametrize("w, h, text", [(4, 2, "4.00 x 2.00"), (2.5, 1, "2.50 x 1.00"), (1.764, 0.7188, "1.764 x 0.7188"),
+                                        (0.7188, 12, "0.7188 x 12.00")])
+def test_size_label_matches_the_registry_style(lib, w, h, text):
+    assert lib.size_label(w, h) == text
+
+
+def _imported(L, tmp_path, item="719195001340", size="4.00 x 2.00", w=4, h=2):
+    from proof_books import book, row
+    p = book(tmp_path / f"r{item}.xlsx", [row("PF-" + item[-16:].rjust(16, "A"), item=item, size=size, w=w, h=h)])
+    L.import_registry(L.conn, p, "Dana", NOW); L.conn.commit()
+    return L.conn.execute("SELECT id FROM proofs WHERE item=?", (item,)).fetchone()[0]
+
+
+def _page_edit(L, pid, **change):
+    """Save the Edit dialog as the page does: every field, with width and height as typed."""
+    p = L.get(L.conn, pid)["proof"]
+    fields = {k: p[k] for k in ("customer", "kind", "item", "description", "client_item_code", "inlay")}
+    fields.update(width=f"{p['width']:g}" if p["width"] else "", height=f"{p['height']:g}" if p["height"] else "")
+    fields.update(change)
+    L.update_proof(L.conn, pid, fields, "Sam", NOW); L.conn.commit()
+    return L.get(L.conn, pid)
+
+
+def test_editing_an_imported_proof_keeps_its_size_text(lib, tmp_path):
+    pid = _imported(lib, tmp_path)
+    d = _page_edit(lib, pid, description="Finch 5LB", label_size="4 x 2")       # label_size as the old page sent it
+    assert d["proof"]["label_size"] == "4.00 x 2.00" and d["log"][0]["detail"] == "Changed description"
+    odd = _imported(lib, tmp_path, item="719195001357", size="1.764 x 0.7188", w=1.764, h=0.7188)
+    assert _page_edit(lib, odd, description="Tray")["proof"]["label_size"] == "1.764 x 0.7188"
+
+
+def test_changing_width_or_height_rewrites_the_size_text(lib, tmp_path):
+    pid = _imported(lib, tmp_path)
+    d = _page_edit(lib, pid, width="4.5")
+    assert d["proof"]["label_size"] == "4.50 x 2.00" and d["log"][0]["detail"] == "Changed width, label_size"
+    d = _page_edit(lib, pid, width="", height="")
+    assert (d["proof"]["width"], d["proof"]["height"], d["proof"]["label_size"]) == (None, None, None)
+
+
+def test_new_and_imported_proofs_of_one_size_share_a_size_entry(lib, tmp_path):
+    _imported(lib, tmp_path)
+    r = _add(lib, item="Bin tag", width="4", height="2", label_size="4 x 2")
+    assert lib.get(lib.conn, r["proof_id"])["proof"]["label_size"] == "4.00 x 2.00"
+    assert lib.search(lib.conn)["sizes"] == ["4.00 x 2.00"]
+    r = _add(lib, item="Text only", label_size="3 in round")                 # no numbers: the text is kept
+    assert lib.get(lib.conn, r["proof_id"])["proof"]["label_size"] == "3 in round"

@@ -7,8 +7,8 @@ const path = require('node:path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'templates', 'index.html'), 'utf8');
 const m = html.match(/\/\* proofs-logic:start \*\/([\s\S]*?)\/\* proofs-logic:end \*\//);
 assert.ok(m, 'proofs-logic markers not found in templates/index.html');
-const {proofStateText, proofStateClass, proofDay, proofPickVersion, proofVersionLine, proofApprovalLine, proofLogText, proofImportSummary, proofUndoText} =
-  new Function(m[1] + '; return {proofStateText, proofStateClass, proofDay, proofPickVersion, proofVersionLine, proofApprovalLine, proofLogText, proofImportSummary, proofUndoText};')();
+const {proofStateText, proofStateClass, proofDay, proofPickVersion, proofVersionLine, proofApprovalLine, proofLogText, proofImportSummary, proofUndoText, proofSizeProblem} =
+  new Function(m[1] + '; return {proofStateText, proofStateClass, proofDay, proofPickVersion, proofVersionLine, proofApprovalLine, proofLogText, proofImportSummary, proofUndoText, proofSizeProblem};')();
 
 const p = (approved_n, pending_n, pending_state, versions) => ({approved_n, pending_n, pending_state, versions});
 
@@ -86,4 +86,11 @@ test('proofUndoText says what undoing really does', () => {
   // the newest approved line for this version counts, not an older one or another version's
   assert.strictEqual(proofUndoText(v, [line([]), line([{id: 6, state: 'approved'}])]), back);
   assert.strictEqual(proofUndoText(v, [{...line([{id: 6, state: 'approved'}]), version_id: 9}]), back);
+});
+
+test('proofSizeProblem: width and height go together', () => {
+  assert.strictEqual(proofSizeProblem('4', '2'), '');
+  assert.strictEqual(proofSizeProblem('', ''), '');
+  assert.strictEqual(proofSizeProblem('4', ''), 'Enter both width and height, or neither.');
+  assert.strictEqual(proofSizeProblem('', '2'), 'Enter both width and height, or neither.');
 });
