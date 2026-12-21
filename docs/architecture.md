@@ -69,6 +69,40 @@ Rules (tests/test_architecture.py checks them):
 | `routes/stock.py`, `priority.py`, `templates.py`, `settings.py`, `serials.py`, `tools.py` | the API of that area |
 | `routes/common.py` | `err`, `reply`, and the gzip hook (pages, JSON and `/static` files) |
 
+## Main files
+
+| File | Purpose |
+|---|---|
+| `app.py` | Starts the server: registers the routes, updates the database, starts backups and syncs |
+| `services/` | What the app does: jobs, rolls, serials, templates, backups (see `docs/architecture.md`) |
+| `routes/` | The web API and pages, one file per area |
+| `db.py` | The one way to open the app database (connections close themselves) |
+| `job_build.py` | Remembers what a half-made job has taken so a failure is undone in one place |
+| `migrations.py` | Database version and the numbered steps that update it, each run once |
+| `serial_store.py` | Registry + database copy + journal, health, sync |
+| `serial_registry.py` | Per-UPC registry files with locks |
+| `generators.py` | EPC encoding, UPC checks, databases, roll plans, QC sheet |
+| `checklist_generator.py` | Encoding checklist |
+| `config.py`, `config.ini.example` | Paths and port |
+| `safe.py` | Keeps file names inside their folder; turns caught errors into plain words |
+| `lists.py` | Starter customer and label size lists |
+| `help_pages.py`, `help_store.py`, `help/` | Help pages, What's new, team tips and page feedback |
+| `templates/index.html` | The desktop interface (page layout) |
+| `static/css/app.css`, `static/js/app.js` | The desktop interface's styles and script |
+| `static/js/help_md.js` | The Help renderer, shared by the desktop and handheld Help |
+| `templates/rewind.html` | The rewind operators' page (tablets, phones) |
+| `templates/floor.html` | The encoders' page for Zebra RFID handhelds |
+| `proofs.py` | Copies and prints a new job's approved proof; adds jobs to the Proof Library's job list |
+| `proof_engine.py` | Runs the Proof Library inside Job Manager (the Proofs tab at `/proofs/`) and reports each job's proof |
+| `proof_library/` | The Proof Library itself (HTML app in `app/web`, its Python host and the proof template) |
+| `run.bat`, `run.sh` | Start the app |
+| `new_install.bat` | Make the empty database for a brand-new install (once) |
+| `import_old.py`, `.bat` | Bring data over from the old app |
+| `seed_serials.py`, `.bat` | Find serials used before the app and reserve them |
+| `backup.py` | Snapshot zips and their serial check |
+| `restore_backup.py`, `.bat` | Emergency restore (see RESTORE.md) |
+| `tests/` | Automated tests (`pip install pytest`, then `python -m pytest -q`) |
+
 ## Adding something
 
 - A new API call: add it to the blueprint for its area in `routes/`, with the work in a service.

@@ -1,6 +1,6 @@
 # Floor page (Zebra RFID handhelds)
 
-For encoders, at `http://<host-ip>:5050/floor`, opened from its own QR sign
+For encoders, at `http://<host-ip>:5050/floor`, opened from the QR sign
 (Settings, Tablets and handhelds, Print QR sign). Names come from the **Encoders** box in Settings; an encoder picks
 their name once and it is recorded on every roll action.
 
