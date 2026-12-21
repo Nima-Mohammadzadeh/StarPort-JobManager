@@ -18,7 +18,7 @@ def test_every_section_of_the_work_instructions_is_an_area(jm):
     assert [a["num"] for a in wi] == [str(n) for n in range(1, 12)]
     assert d["source"]["revision"] and d["source"]["pdf"]
     # the Job Manager guide and fixes come first, so they're easy to find
-    assert [(a["id"], a["kind"]) for a in d["areas"][:2]] == [("guide", "app"), ("jm", "app")]
+    assert [(a["id"], a["kind"]) for a in d["areas"][:3]] == [("guide", "app"), ("jm", "app"), ("news", "app")]
 
 
 def test_every_work_instruction_in_the_index_has_its_own_page_and_who(jm):
@@ -51,6 +51,7 @@ def test_app_links_to_help_pages_that_exist(jm):
     for ids in re.findall(r"helpLinkList\(\[([^\]]+)\]\)", html):
         used.update(re.findall(r"'([^']+)'", ids))
     assert used, "the app should link to some Help pages"
+    used -= {"team/removed", "team/overview"}  # team tips are made in the page from the database
     for pid in used:
         assert pid in pages, f"the app links to missing Help page {pid}"
 
@@ -83,3 +84,93 @@ def test_pages_are_reread_when_a_file_changes(jm):
     pages = _pages(_help(jm))
     assert pages["jm/new-one"]["title"] == "New problem"
     assert len(pages) == len(_pages(d1)) + 1
+
+
+# ── Handhelds, What's new, team tips, photos and feedback ──────────────────────
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+
+
+def test_handheld_and_rewind_pages_link_to_their_help(jm):
+    c = jm.app.app.test_client()
+    pages = _pages(_help(jm))
+    for url in ("/floor", "/rewind"):
+        html = c.get(url).get_data(as_text=True)
+        ids = re.findall(r'href="/help/m\?p=([^"]+)"', html)
+        assert ids, f"{url} has no Help button"
+        assert all(i in pages for i in ids)
+    m = c.get("/help/m")
+    assert m.status_code == 200 and b"help-md:start" in m.data and b"{%" not in m.data
+
+
+def test_every_screen_has_a_help_button(jm):
+    html = jm.app.app.test_client().get("/").get_data(as_text=True)
+    assert len(re.findall(r'class="help-q"', html)) >= 8
+
+
+def test_whats_new_comes_from_the_changelog(jm):
+    news = next(a for a in _help(jm)["areas"] if a["id"] == "news")
+    assert news["pages"], "no versions read from CHANGELOG.md"
+    assert all(p["id"].startswith("news/") for p in news["pages"])
+    assert any(re.match(r"news/\d+\.\d+\.\d+$", p["id"]) for p in news["pages"])
+
+
+def _post(c, url, **body):
+    return c.post(url, json=body)
+
+
+def test_team_tips_keep_every_version_and_can_be_put_back(jm):
+    c = jm.app.app.test_client()
+    assert _post(c, "/api/help/tips", title="x", body="y").status_code == 400  # name is required
+    assert _post(c, "/api/help/tips", title="", body="y", name="Lan").status_code == 400
+    r = _post(c, "/api/help/tips", title="Station 106-507", body="Feeds two labels after a ribbon change.",
+              page_id="5.3", name="Lan").get_json()
+    tid = r["id"]
+    tips = _help(jm)["tips"]
+    assert [(t["id"], t["page_id"], t["created_by"]) for t in tips] == [(tid, "5.3", "Lan")]
+
+    assert _post(c, f"/api/help/tips/{tid}", title="Station 106-507", body="Re-calibrate after a ribbon change.",
+                 page_id="5.3", name="Cash").status_code == 200
+    hist = c.get(f"/api/help/tips/{tid}/history").get_json()["versions"]
+    assert [h["body"] for h in hist] == ["Feeds two labels after a ribbon change."]
+
+    assert _post(c, f"/api/help/tips/{tid}/restore", history_id=hist[0]["id"], name="Lan").status_code == 200
+    assert _help(jm)["tips"][0]["body"] == "Feeds two labels after a ribbon change."
+    assert len(c.get(f"/api/help/tips/{tid}/history").get_json()["versions"]) == 2  # nothing lost
+
+    assert _post(c, f"/api/help/tips/{tid}/remove", name="Lan").status_code == 200
+    assert _help(jm)["tips"] == []
+    assert [t["id"] for t in c.get("/api/help/tips/removed").get_json()["tips"]] == [tid]
+    assert _post(c, f"/api/help/tips/{tid}", title="a", body="b", name="Lan").status_code == 400  # removed: no edits
+    assert _post(c, f"/api/help/tips/{tid}/put-back", name="Ram").status_code == 200
+    assert [t["id"] for t in _help(jm)["tips"]] == [tid]
+
+
+def test_photos_are_checked_and_served(jm):
+    c = jm.app.app.test_client()
+    def up(data, name="Lan", fn="a.png"):
+        import io
+        return c.post("/api/help/photos", data={"file": (io.BytesIO(data), fn), "name": name},
+                      content_type="multipart/form-data")
+    assert up(b"<svg onload=alert(1)>", fn="a.svg").status_code == 400  # only real pictures
+    assert up(PNG, name="").status_code == 400
+    assert up(b"\x89PNG\r\n\x1a\n" + b"0" * (5 * 1024 * 1024)).status_code == 400  # over 5 MB
+    r = up(PNG)
+    assert r.status_code == 200
+    img = c.get(f"/help/upload/{r.get_json()['id']}")
+    assert img.status_code == 200 and img.data == PNG and img.mimetype == "image/png"
+    assert img.headers["X-Content-Type-Options"] == "nosniff"
+    assert c.get("/help/upload/999").status_code == 404
+
+
+def test_page_feedback_lists_worst_pages_first_until_read(jm):
+    c = jm.app.app.test_client()
+    assert _post(c, "/api/help/feedback", page_id="", helpful=True).status_code == 400
+    _post(c, "/api/help/feedback", page_id="9.2", helpful=True)
+    _post(c, "/api/help/feedback", page_id="jm/server", helpful=False, note="Didn't say which PC", name="Sowmya")
+    _post(c, "/api/help/feedback", page_id="jm/server", helpful=False)
+    pages = c.get("/api/help/feedback").get_json()["pages"]
+    assert [(p["page_id"], p["yes"], p["no"]) for p in pages] == [("jm/server", 0, 2), ("9.2", 1, 0)]
+    assert pages[0]["notes"][0]["note"] == "Didn't say which PC"
+    assert _post(c, "/api/help/feedback/done", page_id="jm/server", name="").status_code == 400
+    assert _post(c, "/api/help/feedback/done", page_id="jm/server", name="Nima").status_code == 200
+    assert [p["page_id"] for p in c.get("/api/help/feedback").get_json()["pages"]] == ["9.2"]

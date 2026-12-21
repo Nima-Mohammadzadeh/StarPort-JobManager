@@ -21,7 +21,9 @@ HELP_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "help")
 WI_DIR = os.path.join(HELP_DIR, "work_instructions")
 APP_DIR = os.path.join(HELP_DIR, "app")
 IMG_DIR = os.path.join(HELP_DIR, "img")
+CHANGELOG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "CHANGELOG.md")
 PDF_NAME = "Starport_Encoding_Team_Master_Work_Instructions.pdf"
+NEWS_VERSIONS = 8          # What's new shows this many releases
 
 _cache = {"key": None, "data": None}
 _lock = threading.Lock()
@@ -88,6 +90,36 @@ def parse_file(path, kind):
     return {"id": area_id, "num": num, "title": name, "short": short, "kind": kind, "pages": out}
 
 
+_MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+
+
+def news_area():
+    """What's new: one page per release in CHANGELOG.md, newest first. Lines not yet in a
+    release show as "Not released yet" when there are any."""
+    try:
+        with open(CHANGELOG, encoding="utf-8") as fh:
+            text = fh.read()
+    except OSError:
+        return None
+    pages = []
+    for m in re.finditer(r"^## \[([^\]]+)\](?:\s*-\s*(\d{4})-(\d{2})-(\d{2}))?\s*$(.*?)(?=^## \[|\Z)", text, re.M | re.S):
+        version, body = m.group(1).strip(), m.group(5).strip()
+        if not body:
+            continue
+        body = re.sub(r"^### ", "#### ", body, flags=re.M)
+        if version.lower() == "unreleased":
+            pid, title = "news/unreleased", "Not released yet"
+        else:
+            date = f"{_MONTHS[int(m.group(3)) - 1]} {int(m.group(4))}, {m.group(2)}" if m.group(2) else ""
+            pid, title = "news/" + version, f"Version {version}" + (f" · {date}" if date else "")
+        pages.append({"id": pid, "num": "", "title": title, "wi": "", "md": body})
+        if len(pages) >= NEWS_VERSIONS:
+            break
+    if not pages:
+        return None
+    return {"id": "news", "num": "", "title": "What's new", "short": "What's new", "kind": "app", "pages": pages}
+
+
 def _source():
     try:
         with open(os.path.join(WI_DIR, "_source.json"), encoding="utf-8") as fh:
@@ -101,11 +133,14 @@ def _source():
 def load():
     """Every Help area and page. Re-read only when a file under help/ changed."""
     files = _md_files()
-    key = tuple((p, os.path.getmtime(p)) for p, _ in files)
+    key = tuple((p, os.path.getmtime(p)) for p, _ in files) + ((os.path.getmtime(CHANGELOG),) if os.path.isfile(CHANGELOG) else ())
     with _lock:
         if _cache["key"] == key:
             return _cache["data"]
         areas = [parse_file(p, kind) for p, kind in files]
+        news = news_area()
+        if news:
+            areas.insert(sum(1 for a in areas if a["kind"] == "app"), news)   # after the Job Manager pages
         who = {}
         for a in areas:
             for p in a["pages"]:

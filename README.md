@@ -91,6 +91,10 @@ The Job Manager pages are written by hand: `help/app/guide.md` (how each screen 
 (problems and fixes). Each `### ` heading is a page; end it with
 `{#short-id}` to give it a fixed address for links like `#help/jm/short-id`.
 
+What's new is read from `CHANGELOG.md` (the last 8 versions). Team tips, their photos and the "Did this page
+help?" answers are kept in the app database (tables `help_tips`, `help_tip_history`, `help_images`,
+`help_feedback`), so they are in every backup; restoring a backup brings back that backup's tips.
+
 ## Serial numbers, in short
 
 Every range is kept in three places: the **registry** (`serial_registry\<UPC>.txt`),
@@ -114,7 +118,7 @@ is flagged as a conflict.
 | `checklist_generator.py` | Encoding checklist |
 | `config.py`, `config.ini.example` | Paths and port |
 | `lists.py` | Starter customer and label size lists |
-| `help_pages.py`, `help/` | Help pages: the Master Work Instructions and Job Manager fixes |
+| `help_pages.py`, `help_store.py`, `help/` | Help pages: the Master Work Instructions, Job Manager guide and fixes, What's new, team tips and page feedback |
 | `templates/index.html` | The desktop interface |
 | `templates/rewind.html` | The rewind operators' page (tablets, phones) |
 | `templates/floor.html` | The encoders' page for Zebra RFID handhelds |

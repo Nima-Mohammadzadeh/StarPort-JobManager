@@ -1,12 +1,12 @@
-// Tests for the Help page renderer and search (templates/index.html, help-md markers).
+// Tests for the Help page renderer and search (templates/_help_md.html, shared by the desktop and handheld Help).
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const html = fs.readFileSync(path.join(__dirname, '..', 'templates', 'index.html'), 'utf8');
+const html = fs.readFileSync(path.join(__dirname, '..', 'templates', '_help_md.html'), 'utf8');
 const m = html.match(/\/\* help-md:start \*\/([\s\S]*?)\/\* help-md:end \*\//);
-assert.ok(m, 'help-md markers not found in templates/index.html');
+assert.ok(m, 'help-md markers not found in templates/_help_md.html');
 const {mdToHtml, mdPlain, helpSearch} = new Function(m[1] + '; return {mdToHtml, mdPlain, helpSearch};')();
 
 const pages = {'5.3': 1, '11.3': 1, '11.5': 1};
@@ -98,4 +98,10 @@ test('the whole phrase, as typed, ranks above pages that only have the words apa
   const r = helpSearch(pp, 'ribbon wrinkles');
   assert.strictEqual(r[0].page.id, '9.7');
   assert.match(r[0].snippet, /^Ribbon wrinkles/);
+});
+
+test('photos added in the app show from the app, and only by number', () => {
+  const h = mdToHtml('![Loading path](upload/12)\n\n![x](upload/../../etc)');
+  assert.match(h, /<figure><img src="\/help\/upload\/12" alt="Loading path"/);
+  assert.ok(!/src="\/help\/upload\/\.\./.test(h));
 });

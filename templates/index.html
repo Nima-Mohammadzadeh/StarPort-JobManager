@@ -1419,6 +1419,28 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
 .hs-hit:hover,.hs-hit.first{border-color:var(--line);background:var(--sunk)}
 .hs-t{font-weight:650;font-size:15px}.hs-a{color:var(--muted);font-size:12.5px;text-align:right}
 .hs-s{grid-column:1/-1;color:var(--muted);font-size:13.5px}
+.help-q{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;margin-left:8px;border-radius:50%;border:1.5px solid var(--line);color:var(--muted);font-size:13px;font-weight:700;text-decoration:none;vertical-align:middle;flex:0 0 auto}
+.help-q:hover,.help-q:focus-visible{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.m-head .help-q{margin-right:auto}
+.hp-by{color:var(--muted);font-size:13px;margin:-2px 0 12px}
+.hp-acts{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 4px}
+.hp-notes{margin-top:22px;border-top:1px dashed var(--line);padding-top:12px}
+.hp-notes h3,.hp-h3{font-size:15px;margin:4px 0 8px}
+.hp-note{border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;padding:10px 14px;margin:0 0 10px;background:var(--canvas,transparent)}
+.hp-note-h{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:4px}.hp-note-h span{color:var(--muted);font-size:12.5px;flex:1}
+.hp-note .md{font-size:14.5px}
+.hp-ver summary{cursor:pointer;color:var(--muted);font-size:13.5px;padding:4px 0}
+.hp-ask{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:18px;color:var(--muted);font-size:14px}
+.hp-ask-note{flex:1 1 100%;max-width:560px}
+.hn-fb{margin-top:2px}
+.fb-table td{vertical-align:top}.fb-note{margin-bottom:4px}.fb-note small{color:var(--muted)}
+.tip-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.tip-edit textarea{font-family:inherit;min-height:260px}
+.tip-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.tip-prev{border:1px solid var(--line);border-radius:8px;padding:10px 14px;max-height:520px;overflow:auto;background:var(--surface)}
+.tip-prev-h{font-size:12px;font-weight:650;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-bottom:6px}
+.tip-prev .md img,.hp-note .md img{max-width:100%}
+@container app (max-width:900px){.tip-body{grid-template-columns:1fr}}
 a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 @container app (max-width:900px){.help-layout{grid-template-columns:1fr}.help-page{order:-1}.help-nav{position:static;max-height:none}.md table.md-kv th{width:32%}.help-page{padding:16px}}
 :where(html[data-theme=dark]) .md mark,:where(html[data-theme=dark]) .hs-list mark{background:#7C5E10}
@@ -1485,6 +1507,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
             <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 4h14M3 10h14M3 16h14"/></svg></button></div>
         <button class="btn sm icon-btn" id="grp-toggle-all" onclick="toggleAllGroups()" title="Collapse all groups" aria-label="Collapse all groups">
           <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 7 5 5 5-5"/></svg></button>
+        <a class="help-q" href="#help/guide/jobs" title="Help for this screen" aria-label="Help for this screen">?</a>
       </div>
     </div>
     <div class="loaderr" id="jobs-err" role="alert" hidden></div>
@@ -1521,6 +1544,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
           <select class="i" id="floor-sel" aria-label="Show jobs" onchange="FLOOR_FILTER=this.value;renderFloor()"></select>
           <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
             <input class="i" id="q-floor" placeholder="Ticket, customer, UPC" autocomplete="off" aria-label="Search jobs"></div>
+          <a class="help-q" href="#help/guide/rolls" title="Help for this screen" aria-label="Help for this screen">?</a>
         </div>
         <div class="loaderr" id="floor-err" role="alert" hidden></div>
         <div id="floor-cards"><div class="empty" style="padding:24px 10px">Loading jobs…</div></div>
@@ -1532,7 +1556,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
   <!-- Archive -->
   <section class="view" id="v-archive">
     <div class="bar">
-      <h1>Archive</h1>
+      <h1>Archive</h1><a class="help-q" href="#help/guide/archive" title="Help for this screen" aria-label="Help for this screen">?</a>
       <div class="search">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input class="i" id="q-archive" placeholder="Ticket, customer, item, UPC, PO…" autocomplete="off" aria-label="Search archived jobs">
@@ -1558,7 +1582,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
   <!-- Templates -->
   <section class="view" id="v-templates">
     <div class="bar">
-      <h1>BarTender templates</h1>
+      <h1>BarTender templates</h1><a class="help-q" href="#help/guide/templates" title="Help for this screen" aria-label="Help for this screen">?</a>
       <div class="search">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input class="i" id="q-templates" type="search" placeholder="Customer, UPC or size" aria-label="Search templates" autocomplete="off">
@@ -1597,7 +1621,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 
   <!-- Tools -->
   <section class="view" id="v-tools">
-    <div class="bar"><h1>Tools</h1><span style="color:var(--muted);font-size:13px">Standalone helpers. Nothing here creates a job.</span></div>
+    <div class="bar"><h1>Tools</h1><a class="help-q" href="#help/guide/tools" title="Help for this screen" aria-label="Help for this screen">?</a><span style="color:var(--muted);font-size:13px">Standalone helpers. Nothing here creates a job.</span></div>
     <div class="set-layout tools-layout">
     <nav class="set-nav" id="tool-nav" aria-label="Tools">
       <button data-tool="roll" onclick="setToolsSection('roll')">Print roll sheet</button>
@@ -1671,7 +1695,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
   </section>
 
   <section class="view" id="v-settings">
-    <div class="bar"><h1>Settings</h1></div>
+    <div class="bar"><h1>Settings</h1><a class="help-q" href="#help/guide/settings" title="Help for this screen" aria-label="Help for this screen">?</a></div>
     <div class="set-layout">
     <nav class="set-nav" id="set-nav" aria-label="Settings sections">
       <button data-sec="data" onclick="setSettingsSection('data')">Backups</button>
@@ -1845,7 +1869,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 
 <!-- New job -->
 <div class="ov" id="ov-new"><div class="modal nj" role="dialog" aria-modal="true" aria-labelledby="nj-title">
-  <div class="m-head"><h2 id="nj-title">New job</h2>
+  <div class="m-head"><h2 id="nj-title">New job</h2><a class="help-q" href="#help/guide/new-job" title="Help for this screen" aria-label="Help for this screen">?</a>
     <button class="btn quiet x" onclick="closeOv('ov-new')" aria-label="Close">✕</button></div>
   <div class="nj-spill" id="n-spill" hidden></div>
   <div class="m-body"><div class="cols">
@@ -1951,7 +1975,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 
 <!-- Add data to an existing job -->
 <div class="ov" id="ov-add"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="ad-title">
-  <div class="m-head"><h2 id="ad-title">Add data</h2><button class="btn quiet x" onclick="closeOv('ov-add')" aria-label="Close">✕</button></div>
+  <div class="m-head"><h2 id="ad-title">Add data</h2><a class="help-q" href="#help/guide/add-data" title="Help for this screen" aria-label="Help for this screen">?</a><button class="btn quiet x" onclick="closeOv('ov-add')" aria-label="Close">✕</button></div>
   <div class="m-body">
     <p class="sub" style="margin:0 0 12px" id="ad-intro"></p>
     <div class="grid3">
@@ -1965,7 +1989,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 
 <!-- Batch -->
 <div class="ov" id="ov-batch"><div class="modal wide bt" role="dialog" aria-modal="true" aria-labelledby="b-title">
-  <div class="m-head"><h2 id="b-title">Batch add</h2><button class="btn quiet x" onclick="closeOv('ov-batch')" aria-label="Close">✕</button></div>
+  <div class="m-head"><h2 id="b-title">Batch add</h2><a class="help-q" href="#help/guide/batch-add" title="Help for this screen" aria-label="Help for this screen">?</a><button class="btn quiet x" onclick="closeOv('ov-batch')" aria-label="Close">✕</button></div>
   <div class="m-body">
     <p class="b-intro">Copy rows from Excel and paste them into any cell: columns fill left to right from there, in the order shown, and a header row is skipped. Rows without a UPC become special jobs (no serials). A stock item code fills in its label size and inlay. Rows that aren't created stay here to fix and retry.</p>
     <div class="bwrap"><table class="bgrid" id="b-table"><colgroup id="b-cols"></colgroup><thead><tr id="b-head"></tr></thead></table></div>
@@ -1991,6 +2015,24 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 <datalist id="dl-names"></datalist><datalist id="dl-openjobs"></datalist>
 
 <!-- Who did it? (asked at the moment it matters; no sign-in) -->
+<!-- Help: write or change a team tip -->
+<div class="ov" id="ov-tip"><div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="tip-title">
+  <div class="m-head"><h2 id="tip-title">Team tip</h2><button class="btn quiet x" onclick="closeOv('ov-tip')" aria-label="Close">✕</button></div>
+  <div class="m-body tip-body">
+    <div class="tip-edit">
+      <label class="f">Title<input class="i" id="tip-t" maxlength="120" autocomplete="off" placeholder="e.g. Station 106-507 feeds two labels after a ribbon change"></label>
+      <label class="f">Show it on<select class="i" id="tip-page"></select></label>
+      <label class="f">Text<textarea class="i" id="tip-b" rows="12" placeholder="Write it the way you'd explain it at the printer.&#10;&#10;1. Numbered steps start with 1.&#10;- Bullets start with -&#10;**Bold** text has two stars on each side."></textarea></label>
+      <div class="tip-tools">
+        <label class="btn sm">Add photo<input type="file" id="tip-photo" accept="image/png,image/jpeg,image/gif,image/webp" hidden></label>
+        <span class="sub" id="tip-msg" role="status">Photos up to 5 MB. They go where the cursor is.</span>
+      </div>
+    </div>
+    <div class="tip-prev"><div class="tip-prev-h">Preview</div><div class="md" id="tip-preview"></div></div>
+  </div>
+  <div class="m-foot"><button class="btn" onclick="closeOv('ov-tip')">Cancel</button><button class="btn primary" id="tip-save" onclick="tipSave(this)">Save tip</button></div>
+</div></div>
+
 <div class="ov" id="ov-name"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="nm-title">
   <div class="m-head"><h2 id="nm-title">Who did this?</h2></div>
   <div class="m-body stack"><p id="nm-sub" style="margin:0;color:var(--muted);font-size:13.5px"></p>
@@ -4917,158 +4959,7 @@ async function saveRewind(btn) {
 /* ───────────────────────── help ───────────────────────── */
 /* The Master Work Instructions and Job Manager fixes (help/ on the server). Pages are Markdown; the
    renderer below only knows what help/import_work_instructions.py and help/app/*.md write. */
-/* help-md:start */
-const HELP_REF_CARDS = {A: '11.2', B: '11.3', C: '11.4', D: '11.5'};
-function mdEsc(v) { return String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c])); }
-/* Cross references in the text become links: WI-ENC-503, section 11.3, Card B. ref(kind, key) gives a page id or ''. */
-function mdRefs(html, ref) {
-  if (!ref) return html;
-  const a = (id, text) => id ? `<a href="#help/${id}" class="xref">${text}</a>` : text;
-  return html
-    .replace(/\bWI-ENC-(\d{3})\b/g, (m, n) => a(ref('wi', n), m))
-    .replace(/\b(sections?) (\d{1,2}(?:\.\d{1,2})?)\b/g, (m, w, n) => w + ' ' + a(ref('page', n), n))
-    .replace(/\bCard ([A-D])\b/g, (m, c) => a(ref('page', HELP_REF_CARDS[c]), m));
-}
-function mdInline(src, ref) {
-  const keep = [];
-  const put = html => '\u0000' + (keep.push(html) - 1) + '\u0000';
-  let s = String(src);
-  s = s.replace(/`([^`]+)`/g, (m, c) => put(`<code>${mdEsc(c)}</code>`));
-  s = s.replace(/\\([\\`*_\[\]()#|!-])/g, (m, c) => put(mdEsc(c)));
-  s = s.replace(/!\[([^\]]*)\]\(img\/([\w.-]+)\)/g, (m, alt, f) => put(`<img src="/help/img/${f}" alt="${mdEsc(alt)}" loading="lazy">`));
-  s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, text, url) => {
-    const inner = mdEsc(text).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-    if (/^#help\//.test(url)) return put(`<a href="${mdEsc(url)}" class="xref">${inner}</a>`);
-    if (/^https?:\/\//i.test(url)) return put(`<a href="${mdEsc(url)}" target="_blank" rel="noopener noreferrer">${inner}</a>`);
-    return m;
-  });
-  s = mdEsc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-  s = mdRefs(s, ref);
-  for (let i = 0; i < 3 && s.includes('\u0000'); i++) s = s.replace(/\u0000(\d+)\u0000/g, (m, n) => keep[+n]);
-  return s;
-}
-function mdCells(line) {
-  const cells = []; let cur = '';
-  const t = line.trim().replace(/^\|/, '').replace(/\|$/, '');
-  for (let i = 0; i < t.length; i++) {
-    if (t[i] === '\\' && t[i + 1] === '|') { cur += '\\|'; i++; continue; }
-    if (t[i] === '|') { cells.push(cur.trim()); cur = ''; continue; }
-    cur += t[i];
-  }
-  cells.push(cur.trim());
-  return cells;
-}
-function mdToHtml(md, ref) {
-  const lines = String(md || '').replace(/\r/g, '').split('\n');
-  const out = []; let i = 0;
-  const isList = l => /^\s*(- |\d+\. )/.test(l);
-  const isBlockStart = l => /^(#{1,6} |\||```|!\[)/.test(l) || isList(l);
-  while (i < lines.length) {
-    const l = lines[i];
-    if (!l.trim()) { i++; continue; }
-    let m;
-    if ((m = l.match(/^(#{1,6}) (.*)$/))) {
-      const lvl = Math.min(6, Math.max(3, m[1].length - 1));
-      out.push(`<h${lvl}>${mdInline(m[2], ref)}</h${lvl}>`); i++; continue;
-    }
-    if (l.startsWith('```')) {
-      const code = []; i++;
-      while (i < lines.length && !lines[i].startsWith('```')) code.push(lines[i++]);
-      i++; out.push(`<pre><code>${mdEsc(code.join('\n'))}</code></pre>`); continue;
-    }
-    if (l.startsWith('|')) {
-      const rows = [];
-      while (i < lines.length && lines[i].startsWith('|')) rows.push(lines[i++]);
-      const sep = rows.length > 1 && /^\|[\s|:-]+\|?$/.test(rows[1]);
-      const head = sep ? mdCells(rows[0]) : null;
-      const body = (sep ? rows.slice(2) : rows).map(mdCells);
-      /* A work instruction's header table: Purpose / Who / When / Tools / Safety down the left. */
-      const kv = head && head.length === 2 && head[0] === 'Purpose';
-      let h = `<div class="md-table"><table class="${kv ? 'md-kv' : ''}">`;
-      if (kv) [head, ...body].forEach(r => { h += `<tr><th scope="row">${mdInline(r[0], ref)}</th><td>${mdInline(r[1] || '', ref)}</td></tr>`; });
-      else {
-        if (head) h += '<thead><tr>' + head.map(c => `<th>${mdInline(c, ref)}</th>`).join('') + '</tr></thead>';
-        h += '<tbody>' + body.map(r => '<tr>' + r.map(c => `<td>${mdInline(c, ref)}</td>`).join('') + '</tr>').join('') + '</tbody>';
-      }
-      out.push(h + '</table></div>'); continue;
-    }
-    if (isList(l)) {
-      /* Nested lists: three spaces per level. */
-      const items = [];
-      while (i < lines.length && (isList(lines[i]) || (lines[i].trim() && /^\s{2,}/.test(lines[i]) && items.length))) {
-        const lm = lines[i].match(/^(\s*)(- |(\d+)\. )(.*)$/);
-        if (lm) items.push({lvl: Math.floor(lm[1].length / 3), ol: !!lm[3], start: +lm[3] || 1, text: lm[4]});
-        else items[items.length - 1].text += ' ' + lines[i].trim();
-        i++;
-      }
-      let h = ''; const stack = [];
-      const open = it => { const tag = it.ol ? 'ol' : 'ul'; stack.push(tag); h += it.ol && it.start !== 1 ? `<ol start="${it.start}">` : `<${tag}>`; };
-      items.forEach((it, k) => {
-        if (!stack.length) open(it);
-        else if (it.lvl + 1 > stack.length) { h = h.replace(/<\/li>$/, ''); open(it); }
-        else {
-          while (stack.length > it.lvl + 1) h += `</${stack.pop()}></li>`;
-          const want = it.ol ? 'ol' : 'ul';
-          if (stack[stack.length - 1] !== want) { h += `</${stack.pop()}>`; open(it); }
-        }
-        h += `<li>${mdInline(it.text, ref)}</li>`;
-      });
-      while (stack.length) h += `</${stack.pop()}>` + (stack.length ? '</li>' : '');
-      out.push(h); continue;
-    }
-    if ((m = l.match(/^!\[([^\]]*)\]\(img\/([\w.-]+)\)\s*$/))) { out.push(`<figure>${mdInline(l, ref)}</figure>`); i++; continue; }
-    if ((m = l.match(/^\*([^*].*[^*])\*$/))) { out.push(`<p class="md-cap">${mdInline(m[1], ref)}</p>`); i++; continue; }
-    const para = [l.trim()]; i++;
-    while (i < lines.length && lines[i].trim() && !isBlockStart(lines[i])) para.push(lines[i++].trim());
-    out.push(`<p>${mdInline(para.join(' '), ref)}</p>`);
-  }
-  return out.join('\n');
-}
-/* Page text without markup, for search and snippets. */
-function mdPlain(md) {
-  return String(md || '')
-    .replace(/```[\s\S]*?```/g, m => m.replace(/```/g, ' '))
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/^\|[\s|:-]+\|$/gm, ' ')
-    .replace(/[*`#|]/g, ' ').replace(/\\(.)/g, '$1')
-    .replace(/\s+/g, ' ').trim();
-}
-/* Search every page. Each word must appear somewhere; title hits count most. A WI number, "WI-ENC-503",
-   "503" or a section number like "5.3" goes straight to that page. */
-function helpSearch(pages, q, max = 40) {
-  q = String(q || '').trim().toLowerCase();
-  if (!q) return [];
-  const wi = q.match(/^(?:wi[-\s]?enc[-\s]?)?(\d{3})$/);
-  const sec = q.match(/^(\d{1,2}(?:\.\d{1,2}){0,2})$/);
-  const exact = pages.filter(p => (wi && p.wi === wi[1]) || (sec && p.id === sec[1]));
-  const words = q.split(/[^a-z0-9.%"'-]+/).map(w => w.replace(/^["'.-]+|["'.-]+$/g, '')).filter(w => w.length > 1 || /\d/.test(w));
-  if (!words.length) return exact.map(p => ({page: p, score: 1000, snippet: ''}));
-  const hits = [];
-  for (const p of pages) {
-    const title = (p.num + ' ' + p.title + ' ' + (p.area ? p.area.title : '')).toLowerCase();
-    const text = (p.text || '').toLowerCase();
-    let score = exact.includes(p) ? 1000 : 0, ok = true;
-    for (const w of words) {
-      const t = title.split(w).length - 1, b = text.split(w).length - 1;
-      if (!t && !b) { ok = false; break; }
-      score += t * 8 + Math.min(b, 12);
-    }
-    if (!ok && !exact.includes(p)) continue;
-    if (words.length > 1 && text.includes(q)) score += 20;    // the whole phrase, as typed
-    hits.push({page: p, score, snippet: helpSnippet(p.text || '', words.length > 1 && text.includes(q) ? [q] : words)});
-  }
-  return hits.sort((a, b) => b.score - a.score).slice(0, max);
-}
-function helpSnippet(text, words, width = 160) {
-  const low = text.toLowerCase();
-  let at = -1;
-  for (const w of words) { const k = low.indexOf(w); if (k >= 0 && (at < 0 || k < at)) at = k; }
-  if (at < 0) return text.slice(0, width) + (text.length > width ? '…' : '');
-  const start = Math.max(0, at - 50);
-  return (start ? '…' : '') + text.slice(start, start + width) + (start + width < text.length ? '…' : '');
-}
-/* help-md:end */
+{% include '_help_md.html' %}
 
 let HELP = null, HELP_PAGES = [], HELP_BY_ID = {}, HELP_CUR = '', HELP_LOADING = null;
 function helpRef(kind, key) {
@@ -5079,10 +4970,28 @@ async function loadHelp(open) {
   if (!HELP) {
     try { HELP = await (HELP_LOADING ||= api('/api/help')); }
     catch (e) { HELP_LOADING = null; $('#help-page').innerHTML = `<div class="empty">Help couldn't be loaded: ${esc(e.message)}. <button class="btn sm" onclick="loadHelp()">Retry</button></div>`; return; }
-    HELP_PAGES = []; HELP_BY_ID = {};
-    HELP.areas.forEach(a => a.pages.forEach(p => { p.area = a; p.text = mdPlain(p.md); HELP_PAGES.push(p); HELP_BY_ID[p.id] = p; }));
+    helpIndex();
   }
   if ($('#q-help').value.trim()) helpSearchRender(); else helpOpen(open ?? HELP_CUR);
+}
+/* Team tips come from the app database; they form their own area and also show under the page they're tied to. */
+const TEAM_INTRO = 'Tips and photos written by the team: printer quirks at a station, a customer\'s special handling, a photo of a loading path. Anyone can add one; every change is kept, and a removed tip can be put back.\n\nTo put a note or photo on a work instruction or guide page, open that page and press **Add a team note or photo** at the bottom.';
+let HELP_NOTES = {};
+function helpIndex() {
+  HELP.areas = HELP.areas.filter(a => a.id !== 'team');
+  const tips = HELP.tips || [];
+  const team = {id: 'team', num: '', title: 'Team tips', short: 'Team tips', kind: 'team',
+    pages: [{id: 'team/overview', num: '', title: 'Team tips', wi: '', md: TEAM_INTRO},
+      ...tips.map(t => ({id: 'team/' + t.id, num: '', title: t.title, wi: '', md: t.body, tip: t}))]};
+  const at = HELP.areas.findIndex(a => a.kind === 'wi');
+  HELP.areas.splice(at < 0 ? HELP.areas.length : at, 0, team);
+  HELP_PAGES = []; HELP_BY_ID = {}; HELP_NOTES = {};
+  HELP.areas.forEach(a => a.pages.forEach(p => { p.area = a; p.text = mdPlain(p.md); HELP_PAGES.push(p); HELP_BY_ID[p.id] = p; }));
+  tips.forEach(t => { if (t.page_id) (HELP_NOTES[t.page_id] ||= []).push(t); });
+}
+async function helpReload(open) {
+  HELP = null; HELP_LOADING = null;
+  await loadHelp(open);
 }
 function helpPageLabel(p) { return p.title.replace(/^WI-ENC-\d{3}:\s*/, ''); }
 function helpNav() {
@@ -5091,7 +5000,7 @@ function helpNav() {
   let wiStarted = false;
   for (const a of HELP.areas) {
     const open = a === curArea;
-    if (a.kind === 'wi' && !wiStarted) { wiStarted = true; h += '<div class="hn-sep">Work instructions</div>'; }
+    if (a.kind === 'wi' && !wiStarted) { wiStarted = true; h += `<button type="button" class="hn-area hn-fb${HELP_CUR === 'feedback' ? ' open' : ''}" onclick="helpOpen('feedback')">Page feedback</button><div class="hn-sep">Work instructions</div>`; }
     else if (a.kind !== 'wi' && a === HELP.areas[0]) h += '<div class="hn-sep first">Job Manager</div>';
     h += `<button type="button" class="hn-area${open ? ' open' : ''}" aria-expanded="${open}" onclick="helpOpen('${esc(a.pages[0].id)}')">${esc(a.short)}</button>`;
     if (open && a.pages.length > 1) {
@@ -5106,8 +5015,9 @@ function helpHome() {
   const first = a => a && a.pages[0] ? a.pages[0].id : '';
   const area = id => HELP.areas.find(a => a.id === id);
   const tile = (id, title, sub) => HELP_BY_ID[id] ? `<a class="hh-tile" href="#help/${esc(id)}"><b>${esc(title)}</b><span>${esc(sub)}</span></a>` : '';
-  const chips = ['guide/shift', 'guide/stop', '9.1', '9.5', '9.8', '11.3', '11.4'].map(id => HELP_BY_ID[id]).filter(Boolean)
-    .map(p => `<a class="hh-chip" href="#help/${esc(p.id)}">${esc(helpPageLabel(p))}</a>`).join('');
+  const news = HELP.areas.find(a => a.id === 'news');
+  const chips = ['guide/shift', 'guide/stop', news ? (news.pages.find(p => p.id !== 'news/unreleased') || news.pages[0]).id : '', '9.1', '9.5', '9.8', '11.3', '11.4'].map(id => HELP_BY_ID[id]).filter(Boolean)
+    .map(p => `<a class="hh-chip" href="#help/${esc(p.id)}">${esc(p.area.id === 'news' ? 'What\'s new: ' + p.title : helpPageLabel(p))}</a>`).join('');
   return `<h2 class="hp-title">How can we help?</h2>
     <p class="hp-lede">Search above, or start with one of these.</p>
     <div class="hh-tiles">
@@ -5121,19 +5031,27 @@ function helpHome() {
 }
 function helpOpen(id) {
   if (!HELP) { loadHelp(id); return; }
-  id = id && HELP_BY_ID[id] ? id : (id && HELP.areas.find(a => a.id === id) ? HELP.areas.find(a => a.id === id).pages[0].id : '');
+  const special = id === 'feedback' || id === 'team/removed';
+  if (!special) id = id && HELP_BY_ID[id] ? id : (id && HELP.areas.find(a => a.id === id) ? HELP.areas.find(a => a.id === id).pages[0].id : '');
   HELP_CUR = id;
   if ($('#q-help').value) $('#q-help').value = '';
   helpNav();
   const el = $('#help-page');
   if (!id) el.innerHTML = helpHome();
+  else if (id === 'feedback') helpFeedbackPage(el);
+  else if (id === 'team/removed') helpRemovedPage(el);
   else {
     const p = HELP_BY_ID[id], a = p.area, i = HELP_PAGES.indexOf(p);
     const prev = HELP_PAGES[i - 1], next = HELP_PAGES[i + 1];
     const s = HELP.source || {};
     el.innerHTML = `<nav class="hp-crumb" aria-label="Breadcrumb"><a href="#help/">Help</a> › <a href="#help/${esc(a.pages[0].id)}">${a.num ? esc(a.num) + '. ' : ''}${esc(a.short)}</a></nav>
       <h2 class="hp-title">${p.num ? `<span class="hp-num">${esc(p.num)}</span>` : ''}${esc(p.title)}</h2>
+      ${p.tip ? `<p class="hp-by">Written by ${esc(p.tip.created_by || '')}${p.tip.updated_at !== p.tip.created_at ? ` · changed by ${esc(p.tip.updated_by || '')} ${esc(day(p.tip.updated_at))}` : ''}${p.tip.page_id && HELP_BY_ID[p.tip.page_id] ? ` · shows on <a class="xref" href="#help/${esc(p.tip.page_id)}">${esc(helpPageLabel(HELP_BY_ID[p.tip.page_id]))}</a>` : ''}</p>` : ''}
       <div class="md">${mdToHtml(p.md, helpRef)}</div>
+      ${p.id === 'team/overview' ? `<div class="hp-acts"><button class="btn primary sm" onclick="tipOpen()">+ New tip</button><a class="btn sm" href="#help/team/removed">Removed tips</a></div>` : ''}
+      ${p.tip ? `<div class="hp-acts"><button class="btn sm" onclick="tipOpen(${+p.tip.id})">Edit</button><button class="btn sm quiet" onclick="tipHistory(${+p.tip.id})">Earlier versions</button><button class="btn sm quiet" onclick="tipRemove(${+p.tip.id})">Remove</button></div><div id="tip-hist"></div>` : ''}
+      ${helpNotesHtml(p)}
+      ${helpAskHtml(p)}
       <div class="hp-foot">
         <div class="hp-pn">${prev ? `<a class="btn sm" href="#help/${esc(prev.id)}">‹ ${esc(prev.num || '')} ${esc(helpPageLabel(prev))}</a>` : ''}
           ${next ? `<a class="btn sm" href="#help/${esc(next.id)}">${esc(next.num || '')} ${esc(helpPageLabel(next))} ›</a>` : ''}</div>
@@ -5192,6 +5110,130 @@ document.addEventListener('click', e => {
 function closeAnyOverlay() { document.querySelectorAll('.ov.on').forEach(o => closeOv(o.id)); }
 /* A small "What to do" link to a Help page, for messages elsewhere in the app. */
 function helpLink(id, text = 'What to do') { return `<a class="help-link" href="#help/${id}">${text}</a>`; }
+
+/* ── Team notes, "Did this help?" and the tip editor ── */
+function helpNotesHtml(p) {
+  if (p.area.kind === 'team') return '';
+  const notes = HELP_NOTES[p.id] || [];
+  const list = notes.map(t => `<div class="hp-note"><div class="hp-note-h"><b>${esc(t.title)}</b><span>${esc(t.updated_by || t.created_by || '')} · ${esc(day(t.updated_at))}</span>
+      <button class="btn sm quiet" onclick="tipOpen(${+t.id})">Edit</button></div><div class="md">${mdToHtml(t.body, helpRef)}</div></div>`).join('');
+  return `<section class="hp-notes" aria-label="Team notes">${notes.length ? '<h3>Team notes</h3>' + list : ''}
+    <button type="button" class="btn sm quiet hp-addnote" onclick="tipOpen(null, '${esc(p.id)}')">+ Add a team note or photo</button></section>`;
+}
+const HELP_ASKED = {};
+function helpAskHtml(p) {
+  if (p.area.id === 'news' || p.id === 'team/overview') return '';
+  const done = HELP_ASKED[p.id];
+  return `<div class="hp-ask" id="hp-ask">${done ? `<span>Thanks. ${done === 'no' ? 'Your note went to the Encoding Leads.' : ''}</span>`
+    : `<span>Did this page help?</span><button class="btn sm" onclick="helpAnswer(true)">Yes</button><button class="btn sm" onclick="helpAnswer(false)">No</button>`}</div>`;
+}
+async function helpAnswer(yes, note) {
+  const id = HELP_CUR, box = $('#hp-ask');
+  if (!yes && note === undefined) {
+    box.innerHTML = `<label class="f hp-ask-note">What was missing or wrong? (optional)<textarea class="i" id="hp-ask-t" rows="3" maxlength="1000"></textarea></label>
+      <button class="btn sm primary" onclick="helpAnswer(false, $('#hp-ask-t').value)">Send</button>`;
+    $('#hp-ask-t').focus(); return;
+  }
+  try { await api('/api/help/feedback', {method: 'POST', body: {page_id: id, helpful: yes, note: note || '', name: operator()}}); }
+  catch (e) { toast(e.message, true); return; }
+  HELP_ASKED[id] = yes ? 'yes' : 'no';
+  box.innerHTML = `<span>Thanks. ${yes ? '' : 'Your note went to the Encoding Leads.'}</span>`;
+}
+async function helpFeedbackPage(el) {
+  el.innerHTML = '<h2 class="hp-title">Page feedback</h2><div class="empty">Loading…</div>';
+  let d; try { d = await api('/api/help/feedback'); } catch (e) { el.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  const title = id => HELP_BY_ID[id] ? `<a class="xref" href="#help/${esc(id)}">${esc((HELP_BY_ID[id].num ? HELP_BY_ID[id].num + ' ' : '') + helpPageLabel(HELP_BY_ID[id]))}</a>` : esc(id);
+  el.innerHTML = `<h2 class="hp-title">Page feedback</h2>
+    <p class="hp-lede">What operators answered to "Did this page help?". Pages with the most "No" answers come first. Fix the page or add a team note, then press <b>Mark read</b>.</p>
+    ${d.pages.length ? `<div class="md-table"><table class="fb-table"><thead><tr><th>Page</th><th>Yes</th><th>No</th><th>Notes</th><th></th></tr></thead><tbody>
+      ${d.pages.map(p => `<tr><td>${title(p.page_id)}</td><td class="num">${p.yes}</td><td class="num">${p.no}</td>
+        <td>${p.notes.map(n => `<div class="fb-note">${esc(n.note)} <small>${esc(n.name || 'someone')}, ${esc(day(n.at))}</small></div>`).join('') || '<span class="sub">—</span>'}</td>
+        <td><button class="btn sm" onclick="helpFeedbackDone('${esc(p.page_id)}')">Mark read</button></td></tr>`).join('')}
+      </tbody></table></div>` : '<p class="hp-lede">Nothing new. Answers show here as operators use Help.</p>'}`;
+}
+async function helpFeedbackDone(pageId) {
+  const who = operator() || await askName('Who read this feedback?'); if (!who) return;
+  try { await api('/api/help/feedback/done', {method: 'POST', body: {page_id: pageId, name: who}}); } catch (e) { toast(e.message, true); return; }
+  helpOpen('feedback');
+}
+async function helpRemovedPage(el) {
+  el.innerHTML = '<h2 class="hp-title">Removed tips</h2><div class="empty">Loading…</div>';
+  let d; try { d = await api('/api/help/tips/removed'); } catch (e) { el.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  el.innerHTML = `<nav class="hp-crumb"><a href="#help/">Help</a> › <a href="#help/team/overview">Team tips</a></nav><h2 class="hp-title">Removed tips</h2>
+    ${d.tips.length ? d.tips.map(t => `<div class="hp-note"><div class="hp-note-h"><b>${esc(t.title)}</b><span>removed by ${esc(t.removed_by || '')} ${esc(day(t.removed_at))}</span>
+      <button class="btn sm" onclick="tipPutBack(${+t.id})">Put back</button></div></div>`).join('') : '<p class="hp-lede">No removed tips.</p>'}`;
+}
+async function tipWho(what) { return askName(what, 'Shown on the tip so others know who to ask.'); }
+let TIP_EDIT = null;
+function tipPageOptions(sel) {
+  let h = `<option value="">Team tips only</option>`;
+  for (const a of HELP.areas) {
+    if (a.kind === 'team' || a.id === 'news') continue;
+    h += `<optgroup label="${esc(a.num ? a.num + '. ' + a.short : a.title)}">` + a.pages.map(p =>
+      `<option value="${esc(p.id)}" ${p.id === sel ? 'selected' : ''}>${esc((p.num && p.num !== a.num ? p.num + ' ' : '') + (p.num === a.num && a.kind === 'wi' ? 'Overview' : helpPageLabel(p)))}</option>`).join('') + '</optgroup>';
+  }
+  return h;
+}
+function tipOpen(id, pageId) {
+  const t = id ? (HELP.tips || []).find(x => x.id === id) : null;
+  TIP_EDIT = t ? t.id : null;
+  $('#tip-title').textContent = t ? 'Change team tip' : pageId ? 'Add a team note or photo' : 'New team tip';
+  $('#tip-t').value = t ? t.title : '';
+  $('#tip-b').value = t ? t.body : '';
+  $('#tip-page').innerHTML = tipPageOptions(t ? t.page_id : (pageId || ''));
+  $('#tip-msg').textContent = 'Photos up to 5 MB. They go where the cursor is.';
+  tipPreview(); openOv('ov-tip'); setTimeout(() => $('#tip-t').focus(), 30);
+}
+function tipPreview() { $('#tip-preview').innerHTML = mdToHtml($('#tip-b').value, helpRef) || '<p class="sub">Nothing yet.</p>'; }
+$('#tip-b').addEventListener('input', debounce(tipPreview, 150));
+$('#tip-photo').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const who = operator() || await tipWho('Who is adding this photo?'); if (!who) return;
+  const fd = new FormData(); fd.append('file', f); fd.append('name', who);
+  $('#tip-msg').textContent = 'Uploading…';
+  try {
+    const r = await fetch('/api/help/photos', {method: 'POST', body: fd}), d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'Upload failed');
+    const ta = $('#tip-b'), at = ta.selectionStart ?? ta.value.length, alt = f.name.replace(/\.[^.]+$/, '').replace(/[\[\]]/g, '');
+    const ins = (at && ta.value[at - 1] !== '\n' ? '\n\n' : '') + `![${alt}](upload/${+d.id})` + '\n\n';
+    ta.value = ta.value.slice(0, at) + ins + ta.value.slice(at); tipPreview();
+    $('#tip-msg').textContent = 'Photo added.';
+  } catch (err) { $('#tip-msg').textContent = err.message; }
+});
+async function tipSave(btn) {
+  const body = {title: $('#tip-t').value, body: $('#tip-b').value, page_id: $('#tip-page').value};
+  if (!body.title.trim()) { $('#tip-msg').textContent = 'Give the tip a title.'; return; }
+  if (!body.body.trim()) { $('#tip-msg').textContent = 'Write something in the tip.'; return; }
+  body.name = await tipWho('Who is writing this tip?'); if (!body.name) return;
+  btn.disabled = true;
+  try {
+    const r = await api(TIP_EDIT ? `/api/help/tips/${TIP_EDIT}` : '/api/help/tips', {method: 'POST', body});
+    closeOv('ov-tip'); toast('Tip saved');
+    await helpReload(body.page_id && !TIP_EDIT ? body.page_id : 'team/' + (TIP_EDIT || r.id));
+  } catch (e) { $('#tip-msg').textContent = e.message; } finally { btn.disabled = false; }
+}
+async function tipHistory(id) {
+  const box = $('#tip-hist'); if (!box) return;
+  let d; try { d = await api(`/api/help/tips/${id}/history`); } catch (e) { toast(e.message, true); return; }
+  box.innerHTML = d.versions.length ? `<h3 class="hp-h3">Earlier versions</h3>` + d.versions.map(v => `<details class="hp-ver"><summary>${esc(v.action === 'remove' ? 'Before it was removed' : 'Before a change')} by ${esc(v.changed_by || '')}, ${esc(v.changed_at || '')}</summary>
+      <div class="hp-note"><b>${esc(v.title)}</b><div class="md">${mdToHtml(v.body, helpRef)}</div><button class="btn sm" onclick="tipRestore(${+id}, ${+v.id})">Use this version</button></div></details>`).join('')
+    : '<p class="sub">No earlier versions: this tip hasn\'t been changed.</p>';
+}
+async function tipRestore(id, hid) {
+  const who = await tipWho('Who is putting this version back?'); if (!who) return;
+  try { await api(`/api/help/tips/${id}/restore`, {method: 'POST', body: {history_id: hid, name: who}}); } catch (e) { toast(e.message, true); return; }
+  toast('Earlier version is back'); helpReload('team/' + id);
+}
+async function tipRemove(id) {
+  const who = await tipWho('Who is removing this tip?'); if (!who) return;
+  try { await api(`/api/help/tips/${id}/remove`, {method: 'POST', body: {name: who}}); } catch (e) { toast(e.message, true); return; }
+  toast('Tip removed. It can be put back from Removed tips.'); helpReload('team/overview');
+}
+async function tipPutBack(id) {
+  const who = await tipWho('Who is putting this tip back?'); if (!who) return;
+  try { await api(`/api/help/tips/${id}/put-back`, {method: 'POST', body: {name: who}}); } catch (e) { toast(e.message, true); return; }
+  toast('Tip is back'); helpReload('team/' + id);
+}
 
 /* ───────────────────────── live refresh ───────────────────────── */
 async function poll() {
