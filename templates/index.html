@@ -1059,6 +1059,28 @@ html[data-theme=dark] .job-pane .d-sec,html[data-theme=dark] .job-pane .jp-top,h
   .job-pane{width:100%;border-left:0;z-index:35}
   .jp-resize{display:none}
 }
+/* ── Proof pane (a second .job-pane) and its dialogs ── */
+.modal.pform{width:min(640px,100%)}
+.pp-pdf{display:block;width:100%;height:420px;border:1px solid var(--line);border-radius:8px;background:var(--sunk)}
+.pp-h{display:flex;align-items:center;gap:8px;padding:10px 0 8px;margin:0 0 8px;border-bottom:1px solid var(--row-line);font-size:11.5px;font-weight:650;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.pp-h .r{margin-left:auto;text-transform:none;letter-spacing:0}
+.job-pane .pp-sec{padding:0 12px 10px}
+.job-pane .pp-pdfsec{padding:12px}
+.pv{display:block;width:100%;text-align:left;padding:6px 8px;margin:0 0 2px;border:1px solid transparent;border-radius:6px;background:none;color:var(--ink);font:inherit;font-size:13px;cursor:pointer;overflow-wrap:anywhere}
+.pv:hover{background:var(--hover)}
+.pv.on{background:var(--accent-soft);border-color:var(--accent)}
+.pv:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.pv small{display:block;color:var(--muted);font-size:12px;margin-top:1px}
+.pv .ok{color:var(--green)}
+.pl{display:grid;grid-template-columns:auto minmax(0,auto) minmax(0,1fr);gap:4px 10px;padding:4px 0;border-bottom:1px solid var(--row-line);font-size:12.5px}
+.pl:last-child{border-bottom:0}
+.pl .t{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pl .w{color:var(--ink-2);overflow-wrap:anywhere}
+.pl .s{overflow-wrap:anywhere}
+#proof-pane a.btn{color:inherit;text-decoration:none}
+.path.copy{cursor:pointer}
+#proof-pane .d-title .nw{white-space:nowrap}
+.pi-probs{margin:6px 0 0;padding-left:18px;font-size:12.5px;max-height:220px;overflow:auto;color:var(--ink-2)}
 
 /* ── Dark theme (picked from the theme menu in the header; see Color themes below) ── */
 html[data-theme=dark]{
@@ -1780,12 +1802,17 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
 </div>
 
 <!-- Job pane: docked on the right so the job list stays visible and clickable beside it -->
-<div class="jp-scrim" id="jp-scrim" onclick="closeDrawer()" aria-hidden="true"></div>
+<div class="jp-scrim" id="jp-scrim" onclick="closeDrawer(); closeProof()" aria-hidden="true"></div>
 <aside class="job-pane" id="job-pane" aria-labelledby="jm-title" tabindex="-1">
   <div class="jp-resize" id="jp-resize" role="separator" aria-orientation="vertical" aria-label="Resize job details" title="Drag to resize, double-click to reset"></div>
   <div class="jp-top" id="d-top"></div>
   <div class="d-head" id="d-head"></div>
   <div class="jm-body" id="d-body"></div>
+</aside>
+<aside class="job-pane" id="proof-pane" aria-labelledby="pp-title" tabindex="-1">
+  <div class="jp-top" id="pp-top"></div>
+  <div class="d-head" id="pp-head"></div>
+  <div class="jm-body" id="pp-body"></div>
 </aside>
 
 <!-- New job -->
@@ -1979,6 +2006,56 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
   </div>
   <div class="m-foot"><span class="msg" id="stk-emsg"></span><button class="btn" onclick="closeOv('ov-stock')">Cancel</button><button class="btn primary" id="stk-save" onclick="saveStock(this)">Save to stock list</button></div>
 </div></div>
+<!-- Proofs: add a proof, add a version or edit details (one dialog), approve, undo, import -->
+<div class="ov" id="ov-pform"><div class="modal pform" role="dialog" aria-modal="true" aria-labelledby="pf-title">
+  <div class="m-head"><h2 id="pf-title">Add proof</h2><button class="btn quiet x" onclick="closeOv('ov-pform')" aria-label="Close">✕</button></div>
+  <div class="m-body stack">
+    <p class="sub" id="pf-sub" style="margin:0;color:var(--muted);font-size:13.5px" hidden></p>
+    <div class="stack" id="pf-details">
+      <div class="grid2">
+        <label class="f">Customer<input class="i" id="pf-customer" list="dl-pr-customers" maxlength="120" autocomplete="off"></label>
+        <label class="f">UPC or item<input class="i data" id="pf-item" maxlength="80" autocomplete="off"></label>
+      </div>
+      <label class="f">Description<input class="i" id="pf-desc" maxlength="200" autocomplete="off"></label>
+      <div class="grid2">
+        <label class="f">Client item code<input class="i data" id="pf-code" maxlength="80" autocomplete="off"></label>
+        <label class="f">Inlay<input class="i" id="pf-inlay" list="dl-pr-inlays" maxlength="60" autocomplete="off"></label>
+      </div>
+      <div class="grid2">
+        <label class="f">Width (in)<input class="i data" id="pf-w" inputmode="decimal" autocomplete="off"></label>
+        <label class="f">Height (in)<input class="i data" id="pf-h" inputmode="decimal" autocomplete="off"></label>
+      </div>
+      <label class="f" id="pf-kind-f">Type<select class="i" id="pf-kind"><option value="upc">UPC</option><option value="item">Non-UPC</option><option value="review">To review</option></select></label>
+    </div>
+    <label class="f" id="pf-note-f">Note<span class="hint">Optional, shown with the version</span><input class="i" id="pf-note" maxlength="300" autocomplete="off"></label>
+    <label class="f" id="pf-file-f">PDF file<input class="i" id="pf-file" type="file" accept="application/pdf,.pdf"></label>
+  </div>
+  <div class="m-foot"><span class="msg" id="pf-msg" role="alert"></span><button class="btn" onclick="closeOv('ov-pform')">Cancel</button><button class="btn primary" id="pf-ok" onclick="proofFormSave(this)">Add proof</button></div>
+</div></div>
+<datalist id="dl-pr-customers"></datalist>
+<datalist id="dl-pr-inlays"><option value="EOS-241-M830"><option value="EOS-261-M830"><option value="EOS-261-M730"><option value="EOS-430"><option value="EOS-300-M730"><option value="EOS-450-M730"></datalist>
+<div class="ov" id="ov-papprove"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="pa-title">
+  <div class="m-head"><h2 id="pa-title">Mark approved</h2><button class="btn quiet x" onclick="closeOv('ov-papprove')" aria-label="Close">✕</button></div>
+  <div class="m-body stack"><p class="sub" id="pa-sub" style="margin:0;color:var(--muted);font-size:13.5px"></p>
+    <label class="f">Date<input class="i" id="pa-on" type="date"></label>
+    <label class="f">Approved by<input class="i" id="pa-by" maxlength="80" autocomplete="off"></label>
+    <label class="f">Reference<input class="i" id="pa-ref" maxlength="200" autocomplete="off" placeholder="Email subject or ticket number"></label></div>
+  <div class="m-foot"><span class="msg" id="pa-msg" role="alert"></span><button class="btn" onclick="closeOv('ov-papprove')">Cancel</button><button class="btn primary" id="pa-ok" onclick="proofApprove(this)">Mark approved</button></div>
+</div></div>
+<div class="ov" id="ov-pundo"><div class="modal narrow" role="alertdialog" aria-modal="true" aria-labelledby="pu-title" aria-describedby="pu-text">
+  <div class="m-head"><h2 id="pu-title">Undo approval</h2></div>
+  <div class="m-body"><p id="pu-text" style="margin:0;font-size:13.5px"></p></div>
+  <div class="m-foot"><span class="msg" id="pu-msg" role="alert"></span><button class="btn" onclick="closeOv('ov-pundo')">Cancel</button><button class="btn primary" id="pu-ok" onclick="proofUnapprove(this)">Undo</button></div>
+</div></div>
+<div class="ov" id="ov-pimport"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="pi-title">
+  <div class="m-head"><h2 id="pi-title">Import old registry</h2><button class="btn quiet x" onclick="closeOv('ov-pimport')" aria-label="Close">✕</button></div>
+  <div class="m-body stack">
+    <div class="path" id="pi-path"></div>
+    <p id="pi-text" style="margin:0;font-size:13.5px"></p>
+    <div id="pi-result" aria-live="polite"></div>
+  </div>
+  <div class="m-foot"><span class="msg" id="pi-msg" role="alert"></span><button class="btn" id="pi-close" onclick="closeOv('ov-pimport')">Cancel</button><button class="btn primary" id="pi-ok" onclick="proofImportRun(this)">Import</button></div>
+</div></div>
 <datalist id="dl-parts"></datalist><datalist id="dl-ribbons"></datalist><datalist id="dl-customers"></datalist><datalist id="dl-sizes"></datalist><datalist id="dl-inlays"></datalist>
 <div id="toasts"></div>
 
@@ -2052,7 +2129,7 @@ function showView(v) {
   $('#crumb').textContent = VIEW_TITLES[v] || '';
   document.querySelectorAll('.sidenav nav button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
   document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
-  closeDrawer();
+  closeDrawer(); closeProof(false);
   if (v === 'jobs') loadJobs();
   if (v === 'archive') loadArchive();
   if (v === 'proofs') loadProofs();
@@ -2298,6 +2375,35 @@ function proofStateClass(p) {
   if (p.pending_n && p.pending_state === 'awaiting') return 'wait';
   return p.pending_n && p.pending_state === 'draft' ? 'draft' : 'ok';
 }
+const PR_STATE = {draft: 'Draft', awaiting: 'Awaiting approval', approved: 'Approved', superseded: 'Superseded'};
+/* "12/21" for a YYYY-MM-DD[ hh:mm:ss] stamp in this year, "5/14/23" for another year. */
+function proofDay(s, today) {
+  const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(s || '');
+  if (!m) return '';
+  return `${+m[2]}/${+m[3]}` + (today && today.slice(0, 4) === m[1] ? '' : '/' + m[1].slice(2));
+}
+/* The version the pane shows: the one asked for if it is still there, else the newest that isn't superseded. */
+function proofPickVersion(versions, keepId) {
+  return versions.find(v => v.id === keepId) || versions.find(v => v.state !== 'superseded') || versions[0] || null;
+}
+function proofVersionLine(v, today) {
+  const who = v.source === 'registry' ? 'From the old registry' : v.made_by;
+  return [`v${v.n}`, v.pf_number, PR_STATE[v.state] || v.state, proofDay(v.proof_date || v.created_at, today), who].filter(Boolean).join(' · ');
+}
+function proofApprovalLine(v, today) {
+  if (v.state !== 'approved' && !v.approved_on) return '';
+  const on = proofDay(v.approved_on, today);
+  return 'Approved' + (on ? ' ' + on : '') + (v.approved_by ? ' by ' + v.approved_by : '') + (v.approval_ref ? ' · ' + v.approval_ref : '');
+}
+const PR_LOG = {created: 'Proof added', version: 'Version added', approved: 'Approved', unapproved: 'Approval undone',
+  superseded: 'Superseded', edited: 'Details changed', imported: 'Imported from the old registry'};
+function proofLogText(l) { return l.kind === 'file' ? (l.detail || '') : PR_LOG[l.kind] || l.kind; }
+function proofImportSummary(r) {
+  const s = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const probs = r.problems || [];
+  return {text: `Added ${s(r.added, 'proof')} and ${s(r.revisions, 'older version')}. Skipped ${r.skipped} already here.`,
+    problems: probs.slice(0, 20), more: Math.max(0, probs.length - 20)};
+}
 /* proofs-logic:end */
 const PR_PILL = {ok: 'st-complete', wait: 'st-pending', draft: 'st-on-hold'};
 const PR_COLS = [['customer', 'Customer', ''], ['item', 'Item / UPC', ''], [null, 'Description', 'hide-sm'], ['size', 'Size', ''],
@@ -2337,7 +2443,7 @@ async function loadProofs() {
   const filtered = [...proofsParams().entries()].some(([k, v]) => ['q', 'state', 'customer', 'label_size', 'kind'].includes(k) && v);
   $('#pr-clear').hidden = !filtered;
   $('#proofs-body').innerHTML = d.proofs.length ? d.proofs.map(p => `
-    <tr tabindex="0" onclick="openProof(${p.id})" onkeydown="if(event.key==='Enter')openProof(${p.id})">
+    <tr data-id="${p.id}" class="${PROOF && proofOpen() && PROOF.proof.id === p.id ? 'sel' : ''}" tabindex="0" onclick="openProof(${p.id})" onkeydown="if(event.key==='Enter')openProof(${p.id})">
       <td class="cust">${esc(p.customer)}</td>
       <td><div class="item data">${esc(p.item || '')}</div>${p.client_item_code ? `<div class="sub data">${esc(p.client_item_code)}</div>` : ''}</td>
       <td class="hide-sm"><div class="item" title="${esc(p.description || '')}">${esc(p.description || '')}</div></td>
@@ -2364,10 +2470,191 @@ function proofsPager(d) {
     </span>`;
 }
 $('#q-proofs').oninput = debounce(proofsFilter, 250);
-// Task 7 replaces these three.
-function openProof(id) {}
-function proofImport() {}
-function proofAdd() {}
+/* Proof pane: a second .job-pane. It and the job pane are never open together. */
+let PROOF = null, PROOF_VID = null, PROOF_SEQ = 0, PROOF_OPENER = null, PF_MODE = 'add', PA_VID = null;
+const PR_KIND = {upc: 'UPC', item: 'Non-UPC', review: 'To review'};
+function proofOpen() { return $('#proof-pane').classList.contains('on'); }
+const proofVersion = () => PROOF && PROOF.versions.find(v => v.id === PROOF_VID);
+const proofPdfUrl = v => `/api/proofs/versions/${v.id}/pdf`;
+async function proofWho() { return operator() || !!(await askName('Who is doing this?', 'Saved on this PC and shown in the proof log.')); }
+async function openProof(id, keep) {
+  const seq = ++PROOF_SEQ;
+  let d; try { d = await api('/api/proofs/' + id); } catch (e) { return toast(e.message, true); }
+  if (seq !== PROOF_SEQ) return;
+  if (jobOpen()) closeDrawer();
+  const pane = $('#proof-pane'), wasOpen = proofOpen(), same = wasOpen && PROOF && PROOF.proof.id === id;
+  const top = same ? pane.scrollTop : 0;
+  if (!wasOpen) PROOF_OPENER = document.activeElement;
+  PROOF = d; PROOF_VID = (proofPickVersion(d.versions, same && keep ? PROOF_VID : null) || {}).id;
+  renderProof();
+  document.querySelectorAll('#proofs-body tr').forEach(tr => tr.classList.toggle('sel', +tr.dataset.id === id));
+  pane.classList.add('on'); document.body.classList.add('pane-open'); syncPaneMode();
+  pane.scrollTop = top;
+  if (!wasOpen) pane.focus({preventScroll: true});
+}
+function closeProof(refocus = true) {
+  if (!proofOpen()) return;
+  PROOF_SEQ++;
+  const id = PROOF && PROOF.proof.id;
+  $('#proof-pane').classList.remove('on'); document.body.classList.remove('pane-open'); syncPaneMode();
+  PROOF = null; PROOF_VID = null;
+  document.querySelectorAll('#proofs-body tr.sel').forEach(t => t.classList.remove('sel'));
+  if (refocus) {   // the list may have been redrawn since the pane opened: find the row again by its id
+    const row = document.querySelector(`#proofs-body tr[data-id="${id}"]`), to = row && row.offsetParent ? row : PROOF_OPENER;
+    if (to && document.contains(to)) to.focus();
+  }
+  PROOF_OPENER = null;
+}
+function proofShow(vid) { PROOF_VID = vid; renderProof(); }
+function renderProof() {
+  const {proof: p, versions, log} = PROOF, v = proofVersion(), today = localIso();
+  $('#pp-top').innerHTML = `
+    <div class="d-title">
+      <div class="dt-main"><h2 id="pp-title">${esc(p.customer)} <span class="data">${esc(p.item)}</span></h2>
+        <div class="sub"><span class="pill ${PR_PILL[proofStateClass(p)]}">${esc(proofStateText(p))}</span> <span class="data nw">${esc(p.current_pf || '')}</span></div></div>
+      <span class="jp-nav"><button class="btn quiet x" onclick="closeProof()" aria-label="Close proof" title="Close (Esc)">✕</button></span>
+    </div>`;
+  const ok = v && v.file_ok;
+  $('#pp-head').innerHTML = !v ? '' : `
+    <div class="d-actions">
+      ${ok ? `<a class="btn" href="${proofPdfUrl(v)}" target="_blank" rel="noopener">Open PDF</a>` : '<button class="btn" disabled>Open PDF</button>'}
+      <button class="btn" onclick="proofPrint(this)" ${ok ? '' : 'disabled'}>Print</button>
+      <button class="btn" onclick="proofOpenFolder()" ${v.pdf_path ? '' : 'disabled'}>Open folder</button>
+      <button class="btn" onclick="proofFormOpen('version')">Add version</button>
+      ${v.state === 'awaiting' ? '<button class="btn primary" onclick="proofApproveOpen()">Mark approved</button>' : ''}
+      ${v.state === 'approved' ? '<button class="btn" onclick="proofUnapproveOpen()">Undo approval</button>' : ''}
+    </div>`;
+  if (!$('#pp-pdf')) $('#pp-body').innerHTML = `<section class="d-sec pp-pdfsec" id="pp-pdf"></section>
+    <section class="d-sec pp-sec" id="pp-details"></section><section class="d-sec pp-sec" id="pp-versions"></section><section class="d-sec pp-sec" id="pp-log"></section>`;
+  // Keep the PDF frame when it already shows this version, so a refresh doesn't reload it.
+  const frame = $('#pp-pdf iframe');
+  if (!(ok && frame && frame.getAttribute('src') === proofPdfUrl(v)))
+    $('#pp-pdf').innerHTML = !v ? '<div class="sub">This proof has no versions.</div>' : ok ? `<iframe class="pp-pdf" title="Proof PDF" src="${proofPdfUrl(v)}"></iframe>`
+      : `<div class="warnbox">This PDF can't be read right now.</div>${v.pdf_path ? `<div class="path copy" title="Click to copy" role="button" tabindex="0" onclick="proofCopyPath()" onkeydown="if(event.key==='Enter')proofCopyPath()">${esc(v.pdf_path)}</div>` : ''}`;
+  const kv = (k, val, cls = '') => `<div><dt>${k}</dt><dd class="${cls}">${val ? esc(val) : '—'}</dd></div>`;
+  const size = p.label_size || (p.width && p.height ? `${p.width} x ${p.height}` : '');
+  $('#pp-details').innerHTML = `<h3 class="pp-h">Details<span class="r"><button class="btn sm" onclick="proofFormOpen('edit')">Edit</button></span></h3>
+    <dl class="kv">${kv('Description', p.description)}${kv('Client item code', p.client_item_code, 'data')}${kv('Size', size)}${kv('Inlay', p.inlay, 'data')}${kv('Type', PR_KIND[p.kind] || p.kind)}</dl>`;
+  $('#pp-versions').innerHTML = `<h3 class="pp-h">Versions</h3>` + versions.map(x => {
+    const appr = proofApprovalLine(x, today);
+    return `<button class="pv ${x.id === PROOF_VID ? 'on' : ''}" aria-pressed="${x.id === PROOF_VID}" onclick="proofShow(${x.id})">${esc(proofVersionLine(x, today))}
+      ${x.notes ? `<small>${esc(x.notes)}</small>` : ''}${appr ? `<small class="ok">${esc(appr)}</small>` : ''}</button>`;
+  }).join('');
+  const vn = Object.fromEntries(versions.map(x => [x.id, x.n]));
+  $('#pp-log').innerHTML = `<h3 class="pp-h">Log</h3>` + (log.length ? log.map(l => `<div class="pl"><span class="t">${esc(proofDay(l.ts, today))} ${esc((l.ts || '').slice(11, 16))}</span>
+      <span class="w">${esc(l.actor || '—')}</span><span class="s">${esc(proofLogText(l))}${vn[l.version_id] ? ` <span class="sub">· v${vn[l.version_id]}</span>` : ''}</span></div>`).join('')
+    : '<div class="sub">Nothing logged yet.</div>');
+}
+async function proofPrint(btn) {
+  btn.disabled = true;
+  try { await api(`/api/proofs/versions/${PROOF_VID}/print`, {method: 'POST'}); toast('Sent to the printer'); }
+  catch (e) { toast(e.message, true); }
+  btn.disabled = false;
+}
+async function proofOpenFolder() {
+  const v = proofVersion(); if (!v) return;
+  try { await api(`/api/proofs/versions/${v.id}/open-folder`, {method: 'POST'}); return; }   // works on the host PC
+  catch (e) { if (e.status !== 403) return toast(e.message, true); }
+  openFolderElsewhere(v.pdf_path.replace(/[\\/][^\\/]*$/, ''));
+}
+async function proofCopyPath() { await copyText(proofVersion().pdf_path); toast('Path copied.'); }
+
+function proofAdd() { return proofFormOpen('add'); }
+/* One dialog for Add proof, Add version and Edit details. */
+async function proofFormOpen(mode) {
+  if (!(await proofWho())) return;
+  PF_MODE = mode;
+  const p = mode === 'edit' ? PROOF.proof : {}, set = (id, x) => $(id).value = x == null ? '' : x;
+  $('#pf-title').textContent = {add: 'Add proof', version: 'Add version', edit: 'Edit details'}[mode];
+  $('#pf-ok').textContent = {add: 'Add proof', version: 'Add version', edit: 'Save'}[mode];
+  $('#pf-sub').hidden = mode !== 'version';
+  if (mode === 'version') $('#pf-sub').textContent = `${PROOF.proof.customer} · ${PROOF.proof.item}`;
+  $('#pf-details').hidden = mode === 'version';
+  $('#pf-kind-f').hidden = mode !== 'edit';
+  $('#pf-note-f').hidden = $('#pf-file-f').hidden = mode === 'edit';
+  set('#pf-customer', p.customer); set('#pf-item', p.item); set('#pf-desc', p.description); set('#pf-code', p.client_item_code);
+  set('#pf-inlay', p.inlay); set('#pf-w', p.width); set('#pf-h', p.height); set('#pf-kind', p.kind || 'upc');
+  set('#pf-note', ''); $('#pf-file').value = ''; $('#pf-msg').textContent = ''; $('#pf-ok').disabled = false;
+  openOv('ov-pform');
+  setTimeout(() => (mode === 'version' ? $('#pf-note') : $('#pf-customer')).focus(), 30);
+  if (mode === 'add') api('/api/proofs?per=200').then(d => { $('#dl-pr-customers').innerHTML = (d.customers || []).map(c => `<option value="${esc(c)}">`).join(''); }).catch(() => {});
+}
+async function proofFormSave(btn) {
+  const msg = $('#pf-msg'), val = id => $(id).value.trim(), w = val('#pf-w'), h = val('#pf-h'), mode = PF_MODE;
+  const details = {customer: val('#pf-customer'), item: val('#pf-item'), description: val('#pf-desc'), client_item_code: val('#pf-code'),
+    inlay: val('#pf-inlay'), width: w, height: h};
+  if (w && h) details.label_size = `${w} x ${h}`;
+  msg.textContent = '';
+  let url, opts;
+  if (mode === 'edit') {
+    if (!w && !h && (PROOF.proof.width || PROOF.proof.height)) details.label_size = '';   // the size came from width and height
+    url = '/api/proofs/' + PROOF.proof.id; opts = {method: 'PATCH', body: {...details, kind: $('#pf-kind').value}};
+  } else {
+    const f = $('#pf-file').files[0];
+    if (mode === 'add' && (!details.customer || !details.item)) { msg.textContent = 'Enter the customer and the UPC or item'; return; }
+    if (!f) { msg.textContent = 'Choose the PDF file'; return; }
+    const fd = new FormData();
+    if (mode === 'add') Object.entries(details).forEach(([k, x]) => fd.append(k, x));
+    fd.append('note', val('#pf-note')); fd.append('file', f);
+    url = mode === 'add' ? '/api/proofs' : `/api/proofs/${PROOF.proof.id}/versions`; opts = {method: 'POST', body: fd};
+  }
+  btn.disabled = true;
+  let r; try { r = await api(url, opts); } catch (e) { msg.textContent = e.message; btn.disabled = false; return; }
+  btn.disabled = false; closeOv('ov-pform');
+  toast({add: `Proof ${r.pf_number} added`, version: `Version ${r.pf_number} added`, edit: 'Details saved'}[mode]);
+  loadProofs();
+  openProof(mode === 'add' ? r.proof_id : PROOF.proof.id, mode === 'edit');
+}
+async function proofApproveOpen() {
+  const v = proofVersion(); if (!v || !(await proofWho())) return;
+  PA_VID = v.id;
+  $('#pa-sub').textContent = `v${v.n} · ${v.pf_number}`;
+  $('#pa-on').value = localIso(); $('#pa-by').value = ''; $('#pa-ref').value = ''; $('#pa-msg').textContent = ''; $('#pa-ok').disabled = false;
+  openOv('ov-papprove'); setTimeout(() => $('#pa-by').focus(), 30);
+}
+async function proofApprove(btn) {
+  $('#pa-msg').textContent = ''; btn.disabled = true;
+  try { await api(`/api/proofs/versions/${PA_VID}/approve`, {method: 'POST', body: {on: $('#pa-on').value, by: $('#pa-by').value.trim(), reference: $('#pa-ref').value.trim()}}); }
+  catch (e) { $('#pa-msg').textContent = e.message; btn.disabled = false; return; }
+  btn.disabled = false; closeOv('ov-papprove'); toast('Marked approved');
+  loadProofs(); if (PROOF) openProof(PROOF.proof.id, true);
+}
+async function proofUnapproveOpen() {
+  const v = proofVersion(); if (!v || !(await proofWho())) return;
+  PA_VID = v.id;
+  $('#pu-text').textContent = PROOF.versions.some(o => o.n < v.n) ? `Undo the approval of v${v.n}? The version it replaced becomes the approved one again.`
+    : `Undo the approval of v${v.n}? It goes back to awaiting approval.`;
+  $('#pu-msg').textContent = ''; $('#pu-ok').disabled = false;
+  openOv('ov-pundo'); setTimeout(() => $('#pu-ok').focus(), 30);
+}
+async function proofUnapprove(btn) {
+  $('#pu-msg').textContent = ''; btn.disabled = true;
+  try { await api(`/api/proofs/versions/${PA_VID}/unapprove`, {method: 'POST'}); }
+  catch (e) { $('#pu-msg').textContent = e.message; btn.disabled = false; return; }
+  btn.disabled = false; closeOv('ov-pundo'); toast('Approval undone');
+  loadProofs(); if (PROOF) openProof(PROOF.proof.id, true);
+}
+['#ov-pform', '#ov-papprove'].forEach(id => $(id).addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.matches('input:not([type=file])')) { e.preventDefault(); $(id === '#ov-pform' ? '#pf-ok' : '#pa-ok').click(); }
+}));
+async function proofImport() {
+  let d; try { d = await api('/api/proofs/import'); } catch (e) { return toast(e.message, true); }
+  if (d.found && !(await proofWho())) return;
+  $('#pi-path').textContent = d.path || ''; $('#pi-result').innerHTML = ''; $('#pi-msg').textContent = '';
+  $('#pi-text').innerHTML = d.found ? "This reads the workbook and adds any proofs Job Manager doesn't have yet. It never changes the workbook or the PDFs."
+    : 'The registry workbook was not found at this path. Check the Z: drive, or set <code>[proofs] registry</code> in config.ini.';
+  const ok = $('#pi-ok'); ok.hidden = false; ok.disabled = !d.found; $('#pi-close').textContent = 'Cancel';
+  openOv('ov-pimport');
+}
+async function proofImportRun(btn) {
+  $('#pi-msg').textContent = ''; btn.disabled = true;
+  let r; try { r = await api('/api/proofs/import', {method: 'POST'}); } catch (e) { $('#pi-msg').textContent = e.message; btn.disabled = false; return; }
+  const s = proofImportSummary(r);
+  $('#pi-result').innerHTML = `<p style="margin:0;font-weight:600">${esc(s.text)}</p>` + (s.problems.length
+    ? `<ul class="pi-probs">${s.problems.map(x => `<li>${esc(x)}</li>`).join('')}${s.more ? `<li>and ${s.more} more</li>` : ''}</ul>` : '');
+  btn.hidden = true; $('#pi-close').textContent = 'Close';
+  loadProofs();
+}
 
 /* ───────────────────────── drawer ───────────────────────── */
 let OPEN_SEQ = 0, NAV_ID = null;
@@ -2378,6 +2665,7 @@ async function openJob(id, keepRoll) {
   let d;
   try { d = await api('/api/jobs/' + id); } catch (e) { return toast(e.message, true); }
   if (seq !== OPEN_SEQ) return;
+  if (proofOpen()) closeProof(false);
   const pane = $('#job-pane');
   const wasOpen = jobOpen(), sameJob = wasOpen && CURRENT && CURRENT.job.id === id;
   const top = sameJob ? pane.scrollTop : 0;
@@ -2397,7 +2685,7 @@ let JOB_OPENER = null;
 function jobOpen() { return $('#job-pane').classList.contains('on'); }
 /* The pane always floats over the page with a dim backdrop (click it to close), so the page behind never moves or reflows. */
 function syncPaneMode() {
-  document.body.classList.toggle('pane-over', jobOpen());
+  document.body.classList.toggle('pane-over', jobOpen() || proofOpen());
 }
 function closeDrawer() {
   if (!jobOpen()) { CURRENT = null; NAV_ID = null; return; }
@@ -2604,6 +2892,10 @@ async function openFolder(id, path) {
   id = id || CURRENT.job.id; path = path || CURRENT.job.folder_path;
   try { await api(`/api/jobs/${id}/open-folder`, {method: 'POST'}); return; }   // works on the host PC
   catch (e) { if (e.status !== 403) return toast(e.message, true); }
+  return openFolderElsewhere(path);
+}
+/* Not the host PC: open through the Open folder helper if this PC has it, else copy the path. */
+async function openFolderElsewhere(path) {
   if (localStorage.getItem('jm_helper') === '1') {
     const hex = [...path].map(c => c.charCodeAt(0).toString(16).padStart(4, '0')).join('');
     window.location.href = 'jobmanager://open/' + hex;
@@ -2696,6 +2988,7 @@ document.addEventListener('keydown', e => {
   const more = $('#jm-more');
   if (more && more.open) { more.open = false; more.querySelector('summary').focus(); return; }
   if (jobOpen()) closeDrawer();
+  else if (proofOpen()) closeProof();
 });
 
 /* ───────────────────────── new job ───────────────────────── */
@@ -4959,6 +5252,7 @@ async function poll() {
       refreshList(); if (!$('#v-jobs').classList.contains('on')) loadAttention();
       const a = document.activeElement, busy = (a && a.closest && a.closest('#job-pane') && a.matches('input,textarea,select')) || ($('#jm-more') && $('#jm-more').open);
       if (CURRENT && jobOpen() && !busy) openJob(CURRENT.job.id, true);
+      if (PROOF && proofOpen()) openProof(PROOF.proof.id, true);
     }
     STAMP = stamp;
     if ($('#conn').textContent === 'Server not responding') loadMeta();

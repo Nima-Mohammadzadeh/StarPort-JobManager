@@ -7,7 +7,8 @@ const path = require('node:path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'templates', 'index.html'), 'utf8');
 const m = html.match(/\/\* proofs-logic:start \*\/([\s\S]*?)\/\* proofs-logic:end \*\//);
 assert.ok(m, 'proofs-logic markers not found in templates/index.html');
-const {proofStateText, proofStateClass} = new Function(m[1] + '; return {proofStateText, proofStateClass};')();
+const {proofStateText, proofStateClass, proofDay, proofPickVersion, proofVersionLine, proofApprovalLine, proofLogText, proofImportSummary} =
+  new Function(m[1] + '; return {proofStateText, proofStateClass, proofDay, proofPickVersion, proofVersionLine, proofApprovalLine, proofLogText, proofImportSummary};')();
 
 const p = (approved_n, pending_n, pending_state, versions) => ({approved_n, pending_n, pending_state, versions});
 
@@ -26,4 +27,44 @@ test('proofStateClass', () => {
   assert.strictEqual(proofStateClass(p(2, 3, 'awaiting', 3)), 'wait');
   assert.strictEqual(proofStateClass(p(null, 1, 'draft', 1)), 'draft');
   assert.strictEqual(proofStateClass(p(1, null, null, 1)), 'ok');
+});
+
+test('proofDay', () => {
+  assert.strictEqual(proofDay('2026-12-21 14:03:22', '2026-12-21'), '12/21');
+  assert.strictEqual(proofDay('2026-05-04', '2026-12-21'), '5/4');
+  assert.strictEqual(proofDay('2023-05-14', '2026-12-21'), '5/14/23');
+  assert.strictEqual(proofDay(null, '2026-12-21'), '');
+});
+
+test('proofPickVersion opens on the newest live version, or keeps the one asked for', () => {
+  const vs = [{id: 3, state: 'superseded'}, {id: 2, state: 'awaiting'}, {id: 1, state: 'approved'}];
+  assert.strictEqual(proofPickVersion(vs).id, 2);
+  assert.strictEqual(proofPickVersion(vs, 1).id, 1);
+  assert.strictEqual(proofPickVersion(vs, 99).id, 2);
+  assert.strictEqual(proofPickVersion([{id: 5, state: 'superseded'}]).id, 5);
+  assert.strictEqual(proofPickVersion([]), null);
+});
+
+test('proofVersionLine and proofApprovalLine', () => {
+  const v = {n: 3, pf_number: 'PF-AB', state: 'awaiting', source: 'upload', proof_date: '2026-12-21', made_by: 'Dana'};
+  assert.strictEqual(proofVersionLine(v, '2026-12-21'), 'v3 · PF-AB · Awaiting approval · 12/21 · Dana');
+  assert.strictEqual(proofVersionLine({...v, source: 'registry', made_by: null}, '2026-12-21'), 'v3 · PF-AB · Awaiting approval · 12/21 · From the old registry');
+  assert.strictEqual(proofApprovalLine(v, '2026-12-21'), '');
+  const a = {...v, state: 'approved', approved_on: '2026-12-21', approved_by: 'Kim (CS)', approval_ref: 'RE: Finch proof'};
+  assert.strictEqual(proofApprovalLine(a, '2026-12-21'), 'Approved 12/21 by Kim (CS) · RE: Finch proof');
+});
+
+test('proofLogText', () => {
+  assert.strictEqual(proofLogText({kind: 'created'}), 'Proof added');
+  assert.strictEqual(proofLogText({kind: 'unapproved', detail: 'x'}), 'Approval undone');
+  assert.strictEqual(proofLogText({kind: 'imported'}), 'Imported from the old registry');
+  assert.strictEqual(proofLogText({kind: 'file', detail: 'Moved to _Superseded_Proofs'}), 'Moved to _Superseded_Proofs');
+});
+
+test('proofImportSummary', () => {
+  const r = proofImportSummary({added: 12, revisions: 1, skipped: 0, problems: Array.from({length: 23}, (_, i) => 'p' + i)});
+  assert.strictEqual(r.text, 'Added 12 proofs and 1 older version. Skipped 0 already here.');
+  assert.strictEqual(r.problems.length, 20);
+  assert.strictEqual(r.more, 3);
+  assert.strictEqual(proofImportSummary({added: 0, revisions: 0, skipped: 4, problems: []}).more, 0);
 });
