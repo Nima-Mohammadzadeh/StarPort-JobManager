@@ -83,9 +83,11 @@ def test_print_uses_the_host_printer_and_reports_errors(api, monkeypatch):
     sent = []
     monkeypatch.setattr(proofs, "print_pdf", lambda p: sent.append(p))
     assert api.post(f"/api/proofs/versions/{vid}/print", headers=api.H).status_code == 200 and len(sent) == 1
-    monkeypatch.setattr(proofs, "print_pdf", lambda p: "No PDF program is set up to print.")
+    job_worded = "The proof was copied but not printed. The proof is already in the job's Proof folder."
+    monkeypatch.setattr(proofs, "print_pdf", lambda p: job_worded)
     r = api.post(f"/api/proofs/versions/{vid}/print", headers=api.H)
-    assert r.status_code == 400 and "No PDF program" in r.get_json()["error"]
+    assert r.status_code == 400 and r.get_json() == {
+        "error": "This proof could not be printed. Open the PDF and print it from there.", "detail": job_worded}
 
 
 def test_import_and_export_routes(api, tmp_path, monkeypatch):

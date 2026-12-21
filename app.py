@@ -1198,7 +1198,9 @@ def api_proof_print(vid):
     if not v["pdf_path"] or not os.path.isfile(v["pdf_path"]):
         return err("This PDF can't be read right now.", 404, path=v["pdf_path"])
     msg = PROOFS.print_pdf(v["pdf_path"])
-    return err(msg) if msg else jsonify({"success": True})
+    # print_pdf's messages are worded for job creation (a copied proof, a job folder), so they aren't shown here.
+    return err("This proof could not be printed. Open the PDF and print it from there.", detail=msg) if msg \
+        else jsonify({"success": True})
 
 
 @app.route("/api/proofs/versions/<int:vid>/open-folder", methods=["POST"])
