@@ -20,6 +20,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Help on the handheld floor page and the rewind tablet: a "?" in the header opens large-text Help for that device, with search.
 - "Did this page help?" at the bottom of each Help page. A "No" can carry a note. Help > Page feedback lists the pages with the most "No" answers first, with Mark read.
 - What's new in Help, read from this changelog, so operators can see what changed in each version.
+- Help search includes team tips, on PCs and handhelds. Add a tip from the Help start page or when a search finds nothing.
 - Team tips in Help: anyone can write a tip or add a note with photos to any Help page (it shows at the bottom of that page and on the handheld Help). Every change is kept and an earlier version can be put back; removed tips can be put back too.
 
 ### Changed

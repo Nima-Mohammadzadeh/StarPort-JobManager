@@ -103,7 +103,12 @@ document.addEventListener('click', e => {
 window.addEventListener('popstate', render);
 fetch('/api/help').then(r => r.ok ? r.json() : Promise.reject(new Error('Server said ' + r.status))).then(d => {
   for (const a of d.areas) for (const p of a.pages) { p.area = a; p.text = mdPlain(p.md); PAGES.push(p); BY[p.id] = p; }
-  for (const t of d.tips || []) if (t.page_id) (NOTES[t.page_id] ||= []).push(t);
+  const team = {id: 'team', num: '', title: 'Team tips', short: 'Team tips'};
+  for (const t of d.tips || []) {
+    const p = {id: 'team/' + t.id, num: '', title: t.title, wi: '', md: t.body, area: team, text: mdPlain(t.body)};
+    PAGES.push(p); BY[p.id] = p;
+    if (t.page_id) (NOTES[t.page_id] ||= []).push(t);
+  }
   render();
 }).catch(e => { $('#main').innerHTML = `<div class="empty">Help couldn't be loaded (${mdEsc(e.message)}). Check the Wi-Fi, then pull down to refresh.</div>`; });
 </script>

@@ -2191,7 +2191,7 @@ function showView(v) {
   if (v === 'tools') loadTools();
   if (v === 'templates') loadTemplates();
   if (v === 'settings') loadSettings();
-  if (v === 'help') loadHelp();
+  if (v === 'help') { if (HELP) helpRefresh(); else loadHelp(); }
   else if (location.hash.startsWith('#help')) history.replaceState(null, '', location.pathname + location.search);
 }
 
@@ -5074,7 +5074,7 @@ async function loadHelp(open) {
   if ($('#q-help').value.trim()) helpSearchRender(); else helpOpen(open ?? HELP_CUR);
 }
 /* Team tips come from the app database; they form their own area and also show under the page they're tied to. */
-const TEAM_INTRO = 'Tips and photos written by the team: printer quirks at a station, a customer\'s special handling, a photo of a loading path. Anyone can add one; every change is kept, and a removed tip can be put back.\n\nTo put a note or photo on a work instruction or guide page, open that page and press **Add a team note or photo** at the bottom.';
+const TEAM_INTRO = 'Tips and photos written by the team: printer quirks at a station, a customer\'s special handling, a photo of a loading path. Anyone can add one; every change is kept, and a removed tip can be put back.\n\nTips show up when you search Help.\n\nTo put a note or photo on a Help page, open that page and press **Add a team note or photo** at the bottom.';
 let HELP_NOTES = {};
 function helpIndex() {
   HELP.areas = HELP.areas.filter(a => a.id !== 'team');
@@ -5088,6 +5088,15 @@ function helpIndex() {
   HELP.areas.forEach(a => a.pages.forEach(p => { p.area = a; p.text = mdPlain(p.md); HELP_PAGES.push(p); HELP_BY_ID[p.id] = p; }));
   tips.forEach(t => { if (t.page_id) (HELP_NOTES[t.page_id] ||= []).push(t); });
 }
+/* Picks up tips written on other PCs without reloading the page. */
+async function helpRefresh() {
+  let d; try { d = await api('/api/help'); } catch (e) { return; }
+  const same = HELP && JSON.stringify(d.tips) === JSON.stringify(HELP.tips);
+  if (same) { if (!$('#q-help').value.trim()) helpOpen(HELP_CUR); return; }
+  HELP = d; helpIndex();
+  if ($('#q-help').value.trim()) helpSearchRender(); else helpOpen(HELP_CUR);
+}
+$('#q-help').addEventListener('focus', () => { if (HELP && !$('#q-help').value.trim()) helpRefresh(); });
 async function helpReload(open) {
   HELP = null; HELP_LOADING = null;
   await loadHelp(open);
@@ -5120,7 +5129,8 @@ function helpHome() {
     <div class="hh-tiles">
       ${tile(first(area('jm')), 'Something went wrong', 'Common problems and what to do')}
       ${tile(first(area('guide')), 'Use Job Manager', 'How each screen works')}
-    </div>`;
+    </div>
+    <div class="hp-acts"><button class="btn primary sm" onclick="tipOpen()">+ Add a tip</button><span class="sub">Anyone can add one. Tips show up in search.</span></div>`;
 }
 function helpOpen(id) {
   if (!HELP) { loadHelp(id); return; }
@@ -5168,7 +5178,7 @@ function helpSearchRender() {
         <span class="hs-t">${r.page.num ? `<span class="hn-num">${esc(r.page.num)}</span>` : ''}${mark(helpPageLabel(r.page))}</span>
         <span class="hs-a">${esc(r.page.area.num ? r.page.area.num + '. ' + r.page.area.short : r.page.area.title)}</span>
         <span class="hs-s">${mark(r.snippet)}</span></a>`).join('') + '</div>'
-      : `<p class="hp-lede">Try fewer or different words: the message on the screen, or the name of a screen. If you're stuck, call your Encoding Lead.</p>`);
+      : `<p class="hp-lede">Try fewer or different words: the message on the screen, or the name of a screen. If you're stuck, call your Encoding Lead.</p><p class="hp-lede">Know the answer? <button class="btn sm" onclick="tipOpen()">+ Add a tip</button></p>`);
 }
 function helpPrint() {
   document.body.classList.add('print-help');
