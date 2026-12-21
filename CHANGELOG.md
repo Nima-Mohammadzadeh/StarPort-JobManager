@@ -13,6 +13,16 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Help at the bottom of the left menu: short how-tos and fixes, with search.
+- "?" buttons on each screen, the floor page and the rewind tablet open Help.
+- Team tips: anyone can add one, with photos. Tips show in search.
+- Help page feedback and What's new.
+- Tools > Roll tracker from data file: build a job's rolls from its Excel or CSV file, with a preview.
+
+### Changed
+- Removed the hidden Roll Runner game and its leaderboard.
+
 ## [3.9.0] - 2026-12-20
 
 ### Changed

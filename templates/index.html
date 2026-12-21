@@ -36,7 +36,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 .sidenav{position:fixed;left:0;top:0;bottom:0;width:var(--sw);background:var(--ink);color:#fff;z-index:30;display:flex;flex-direction:column;padding:10px 10px 11px;transition:width .18s ease;overflow:hidden}
 .brand{font-weight:650;font-size:17px;letter-spacing:.01em;display:flex;align-items:center;gap:11px;height:45px;padding:0 10px;margin-bottom:10px;white-space:nowrap}
 .brand svg{width:24px;height:24px;flex:none;color:#5ED0C2}
-.sidenav nav{display:flex;flex-direction:column;gap:2px}
+.sidenav nav{display:flex;flex-direction:column;gap:2px;flex:1}
+.sidenav nav .nav-help{margin-top:auto}
 .sidenav nav button{display:flex;align-items:center;gap:13px;width:100%;height:46px;padding:0 12px;background:none;border:0;border-radius:9px;color:#B4C9C8;cursor:pointer;font-weight:550;font-size:14.5px;white-space:nowrap;text-align:left;position:relative}
 .sidenav nav button svg{width:22px;height:22px;flex:none}
 .sidenav nav button:hover{background:#1D3C3E;color:#fff}
@@ -1356,6 +1357,102 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
 :where(html[data-palette]) .strip i{background:var(--line)}
 :where(html[data-palette][data-theme=dark]) .minibar,:where(html[data-palette][data-theme=dark]) .strip i,:where(html[data-palette][data-theme=dark]) .progress,:where(html[data-palette][data-theme=dark]) .fc-bar,
 :where(html[data-palette][data-theme=dark]) .stack-bar,:where(html[data-palette][data-theme=dark]) .rb-head .rb-bar,:where(html[data-palette][data-theme=dark]) .grp-btn .gbar{background:var(--line)}
+
+/* ── Help: Master Work Instructions + Job Manager fixes ── */
+.help-search{flex:1 1 460px;max-width:620px}
+.help-search input{width:100%;font-size:15px;padding-top:9px;padding-bottom:9px}
+.help-layout{display:grid;grid-template-columns:260px minmax(0,1fr);gap:18px;align-items:start}
+.help-nav{position:sticky;top:76px;max-height:calc(100vh - 96px);overflow:auto;display:flex;flex-direction:column;gap:2px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg,10px);padding:6px}
+.help-nav button{display:flex;gap:8px;align-items:baseline;text-align:left;border:0;background:none;padding:9px 10px;border-radius:7px;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;font:inherit;font-weight:600}
+.help-nav button:hover{background:var(--sunk);color:var(--ink)}
+.help-nav button.on,.help-nav button.open{background:var(--accent-soft);color:var(--accent-dark)}
+.hn-home{margin-bottom:2px}
+.hn-sep{font-size:11.5px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding:12px 10px 4px;border-top:1px solid var(--line);margin-top:6px}
+.help-nav .hn-area{font-weight:500;padding:7px 10px}
+.hn-sep.first{border-top:0;margin-top:0;padding-top:6px}
+.hn-pages .hn-num{color:var(--muted);font-weight:500}
+.hn-num{display:inline-block;min-width:2.1em;font-variant-numeric:tabular-nums;color:var(--accent);font-weight:700;font-size:.92em}
+.hn-pages{display:flex;flex-direction:column;margin:2px 0 6px 10px;border-left:2px solid var(--line);padding-left:4px}
+.hn-pages a{display:flex;gap:6px;align-items:baseline;padding:6px 8px;border-radius:6px;font-size:13px;color:var(--ink);text-decoration:none;line-height:1.3}
+.hn-pages a:hover{background:var(--sunk)}
+.hn-pages a.on{background:var(--accent-soft);color:var(--accent-dark);font-weight:600}
+.help-page{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg,10px);padding:22px 28px 26px;min-width:0;max-width:980px}
+.hp-crumb{font-size:12.5px;color:var(--muted);margin-bottom:6px}
+.hp-crumb a,.help-page a.xref,.hp-src a{color:var(--accent)}
+.hp-title{font-size:22px;line-height:1.25;margin:0 0 8px;font-weight:700}
+.hp-num{color:var(--accent);margin-right:10px;font-variant-numeric:tabular-nums}
+.hp-lede{color:var(--muted);font-size:15px;max-width:70ch;margin:0 0 18px}
+.hp-tags{margin:0 0 14px}
+.hp-who{display:inline-block;background:var(--accent-soft);color:var(--accent-dark);border-radius:999px;padding:3px 12px;font-size:13px;font-weight:600}
+.md{font-size:15px;line-height:1.55;max-width:80ch}
+.md h3{font-size:17px;margin:22px 0 8px}.md h4,.md h5{font-size:15.5px;margin:18px 0 6px}
+.md p{margin:0 0 12px}
+.md ul,.md ol{margin:0 0 14px;padding-left:26px}
+.md li{margin:4px 0}
+.md li>ul,.md li>ol{margin:4px 0 6px}
+.md code,.md pre{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:var(--sunk);border-radius:4px}
+.md code{padding:1px 5px;overflow-wrap:anywhere}
+.md pre{padding:10px 12px;overflow:auto}.md pre code{background:none;padding:0}
+.md-table{overflow:auto;margin:0 0 16px;max-width:100%}
+.md table{border-collapse:collapse;font-size:14px;line-height:1.45;min-width:50%}
+.md th,.md td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+.md thead th{background:var(--sunk);font-weight:650}
+.md table.md-kv{width:100%}
+.md table.md-kv th{width:170px;background:var(--sunk);font-weight:650}
+.md figure{margin:6px 0 4px}.md figure img{max-width:min(100%,640px);height:auto;border:1px solid var(--line);border-radius:6px;background:#fff}
+.md-cap{color:var(--muted);font-size:13px}
+.md mark,.hs-list mark{background:#FDE68A;color:inherit;border-radius:2px}
+.hp-foot{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:22px;padding-top:14px}
+.hp-pn{display:flex;gap:8px;flex-wrap:wrap}
+.hp-pn .btn{text-decoration:none;color:var(--ink);max-width:42ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hp-src{color:var(--muted);font-size:12.5px;margin:12px 0 0}
+.hh-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:14px;margin:6px 0 22px}
+.hh-tile{display:flex;flex-direction:column;gap:4px;padding:20px 20px;border:1px solid var(--line);border-radius:12px;color:var(--ink);text-decoration:none;background:var(--surface)}
+.hh-tile b{font-size:17px}.hh-tile span{color:var(--muted);font-size:14px}
+.hh-tile:hover{border-color:var(--accent);background:var(--accent-soft)}
+.hh-tile:first-child{border-color:#F59E0B;box-shadow:inset 4px 0 0 #F59E0B}
+.hh-also{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13.5px}
+.hh-also>span{color:var(--muted);margin-right:4px}
+.hh-chip{border:1px solid var(--line);border-radius:999px;padding:5px 12px;color:var(--ink);text-decoration:none}
+.hh-chip:hover{border-color:var(--accent);color:var(--accent-dark)}
+.hs-list{display:flex;flex-direction:column;gap:4px}
+.hs-hit{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:10px 12px;border-radius:8px;color:var(--ink);text-decoration:none;border:1px solid transparent}
+.hs-hit:hover,.hs-hit.first{border-color:var(--line);background:var(--sunk)}
+.hs-t{font-weight:650;font-size:15px}.hs-a{color:var(--muted);font-size:12.5px;text-align:right}
+.hs-s{grid-column:1/-1;color:var(--muted);font-size:13.5px}
+.help-q{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;margin-left:8px;border-radius:50%;border:1.5px solid var(--line);color:var(--muted);font-size:13px;font-weight:700;text-decoration:none;vertical-align:middle;flex:0 0 auto}
+.help-q:hover,.help-q:focus-visible{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.m-head .help-q{margin-right:auto}
+.hp-by{color:var(--muted);font-size:13px;margin:-2px 0 12px}
+.hp-acts{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 4px}
+.hp-notes{margin-top:22px;border-top:1px dashed var(--line);padding-top:12px}
+.hp-notes h3,.hp-h3{font-size:15px;margin:4px 0 8px}
+.hp-note{border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;padding:10px 14px;margin:0 0 10px;background:var(--canvas,transparent)}
+.hp-note-h{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:4px}.hp-note-h span{color:var(--muted);font-size:12.5px;flex:1}
+.hp-note .md{font-size:14.5px}
+.hp-ver summary{cursor:pointer;color:var(--muted);font-size:13.5px;padding:4px 0}
+.hp-ask{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:18px;color:var(--muted);font-size:14px}
+.hp-ask-note{flex:1 1 100%;max-width:560px}
+.hn-fb{margin-top:2px}
+.fb-table td{vertical-align:top}.fb-note{margin-bottom:4px}.fb-note small{color:var(--muted)}
+.tip-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.tip-edit textarea{font-family:inherit;min-height:260px}
+.tip-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.tip-prev{border:1px solid var(--line);border-radius:8px;padding:10px 14px;max-height:520px;overflow:auto;background:var(--surface)}
+.tip-prev-h{font-size:12px;font-weight:650;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-bottom:6px}
+.tip-prev .md img,.hp-note .md img{max-width:100%}
+@container app (max-width:900px){.tip-body{grid-template-columns:1fr}}
+a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
+@container app (max-width:900px){.help-layout{grid-template-columns:1fr}.help-page{order:-1}.help-nav{position:static;max-height:none}.md table.md-kv th{width:32%}.help-page{padding:16px}}
+:where(html[data-theme=dark]) .md mark,:where(html[data-theme=dark]) .hs-list mark{background:#7C5E10}
+:where(html[data-theme=dark]) .md figure img{background:#fff}
+@media print{
+  body.print-help .sidenav,body.print-help header,body.print-help main>.view:not(#v-help),body.print-help #v-help>.bar,body.print-help .help-nav,body.print-help .hp-foot,body.print-help .ov,body.print-help .toast{display:none!important}
+  body.print-help .app{margin:0}
+  body.print-help .help-layout{display:block}
+  body.print-help .help-page{border:0;padding:0;max-width:none;background:#fff;color:#000}
+  body.print-help .md{max-width:none}
+}
 </style>
 </head>
 <body>
@@ -1372,6 +1469,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
     <button data-view="templates" title="Templates" aria-label="Templates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 10v10"/></svg><span class="lbl">Templates</span></button>
     <button data-view="tools" title="Tools" aria-label="Tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6.2a4.2 4.2 0 0 0 5.3 5.3l-9 9a2.1 2.1 0 0 1-3-3z"/><path d="m15 4 5 5"/></svg><span class="lbl">Tools</span></button>
     <button data-view="settings" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span class="lbl">Settings</span></button>
+    <button class="nav-help" data-view="help" title="Help" aria-label="Help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5M10 8.2a2.2 2.2 0 1 1 3 2c-.6.3-1 .8-1 1.5v.3M12 14.6v.1"/></svg><span class="lbl">Help</span></button>
   </nav>
 </aside>
 
@@ -1410,6 +1508,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
             <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 4h14M3 10h14M3 16h14"/></svg></button></div>
         <button class="btn sm icon-btn" id="grp-toggle-all" onclick="toggleAllGroups()" title="Collapse all groups" aria-label="Collapse all groups">
           <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 7 5 5 5-5"/></svg></button>
+        <a class="help-q" href="#help/guide/jobs" title="Help for this screen" aria-label="Help for this screen">?</a>
       </div>
     </div>
     <div class="loaderr" id="jobs-err" role="alert" hidden></div>
@@ -1446,6 +1545,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
           <select class="i" id="floor-sel" aria-label="Show jobs" onchange="FLOOR_FILTER=this.value;renderFloor()"></select>
           <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
             <input class="i" id="q-floor" placeholder="Ticket, customer, UPC" autocomplete="off" aria-label="Search jobs"></div>
+          <a class="help-q" href="#help/guide/rolls" title="Help for this screen" aria-label="Help for this screen">?</a>
         </div>
         <div class="loaderr" id="floor-err" role="alert" hidden></div>
         <div id="floor-cards"><div class="empty" style="padding:24px 10px">Loading jobs…</div></div>
@@ -1457,7 +1557,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
   <!-- Archive -->
   <section class="view" id="v-archive">
     <div class="bar">
-      <h1>Archive</h1>
+      <h1>Archive</h1><a class="help-q" href="#help/guide/archive" title="Help for this screen" aria-label="Help for this screen">?</a>
       <div class="search">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input class="i" id="q-archive" placeholder="Ticket, customer, item, UPC, PO…" autocomplete="off" aria-label="Search archived jobs">
@@ -1483,7 +1583,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
   <!-- Templates -->
   <section class="view" id="v-templates">
     <div class="bar">
-      <h1>BarTender templates</h1>
+      <h1>BarTender templates</h1><a class="help-q" href="#help/guide/templates" title="Help for this screen" aria-label="Help for this screen">?</a>
       <div class="search">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input class="i" id="q-templates" type="search" placeholder="Customer, UPC or size" aria-label="Search templates" autocomplete="off">
@@ -1522,11 +1622,12 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
 
   <!-- Tools -->
   <section class="view" id="v-tools">
-    <div class="bar"><h1>Tools</h1><span style="color:var(--muted);font-size:13px">Standalone helpers. Nothing here creates a job.</span></div>
+    <div class="bar"><h1>Tools</h1><a class="help-q" href="#help/guide/tools" title="Help for this screen" aria-label="Help for this screen">?</a><span style="color:var(--muted);font-size:13px">Standalone helpers. Nothing here creates a job.</span></div>
     <div class="set-layout tools-layout">
     <nav class="set-nav" id="tool-nav" aria-label="Tools">
       <button data-tool="roll" onclick="setToolsSection('roll')">Print roll sheet</button>
       <button data-tool="db" onclick="setToolsSection('db')">Encoding database</button>
+      <button data-tool="rolls" onclick="setToolsSection('rolls')">Roll tracker from data file</button>
       <button data-tool="serial" onclick="setToolsSection('serial')">Serial numbers</button>
     </nav>
     <div class="tools">
@@ -1566,6 +1667,13 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
         <div class="fieldmsg" id="db-msg"></div>
         <button class="btn primary" onclick="toolDatabase(this)">Download database</button>
       </div>
+      <div class="panel tool" data-tool="rolls">
+        <h2>Roll tracker from data file</h2>
+        <p class="d">For a job whose data came from a file (sent by the customer or made by hand). Cuts the file into rolls and takes each roll's first and last EPC from it. You see a preview before anything changes.</p>
+        <label class="f">Job<input class="i" id="rfd-jobq" list="dl-rfdjobs" placeholder="Ticket or job number" onkeydown="if(event.key==='Enter')toolRollsFromData()"></label><datalist id="dl-rfdjobs"></datalist>
+        <div class="fieldmsg" id="rfd-jobmsg"></div>
+        <button class="btn primary" onclick="toolRollsFromData()">Choose data file…</button>
+      </div>
       <div class="panel tool" id="serial-tool" data-tool="serial">
         <h2>Serial numbers</h2>
         <p class="d">Look up every range used for a UPC, set a range aside, or record serials that were used outside this app. Nothing here ever lowers the next serial.</p>
@@ -1580,8 +1688,23 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
   </section>
 
   <!-- Settings -->
+  <!-- Help -->
+  <section class="view" id="v-help">
+    <div class="bar">
+      <h1>Help</h1>
+      <div class="search help-search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input class="i" id="q-help" type="search" placeholder="Search Help" autocomplete="off" aria-label="Search help">
+      </div>
+    </div>
+    <div class="help-layout">
+      <nav class="help-nav" id="help-nav" aria-label="Help areas"></nav>
+      <article class="help-page" id="help-page" aria-live="polite"><div class="empty">Loading…</div></article>
+    </div>
+  </section>
+
   <section class="view" id="v-settings">
-    <div class="bar"><h1>Settings</h1></div>
+    <div class="bar"><h1>Settings</h1><a class="help-q" href="#help/guide/settings" title="Help for this screen" aria-label="Help for this screen">?</a></div>
     <div class="set-layout">
     <nav class="set-nav" id="set-nav" aria-label="Settings sections">
       <button data-sec="data" onclick="setSettingsSection('data')">Backups</button>
@@ -1591,7 +1714,6 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
       <button data-sec="stock" onclick="setSettingsSection('stock')">Stock list</button>
       <button data-sec="shared" onclick="setSettingsSection('shared')">Shared settings</button>
       <button data-sec="import" onclick="setSettingsSection('import')">Import old app</button>
-      <button class="egg-btn" type="button" tabindex="-1" aria-hidden="true" onclick="arcadeKnock()"></button>
     </nav>
     <div class="set-body">
     <div class="panel show" data-sec="data" id="data-panel">
@@ -1753,9 +1875,27 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
   <div class="jm-body" id="d-body"></div>
 </aside>
 
+<!-- Roll tracker from data file -->
+<div class="ov" id="ov-rfd"><div class="modal wide">
+  <div class="m-head"><h2 id="rfd-title">Build roll tracker from data file</h2><button class="btn quiet x" onclick="closeOv('ov-rfd')" aria-label="Close">✕</button></div>
+  <div class="m-body">
+    <p class="sub" style="margin:0 0 10px">Reads the file(s) in this job's Data folder and makes one roll per <i>labels per roll</i> rows, with each roll's first and last EPC taken from the file. It replaces the current roll tracker.</p>
+    <div id="rfd-state"></div>
+    <div id="rfd-files" style="display:flex;flex-direction:column;gap:4px"></div>
+    <label class="f" style="margin-top:6px">Upload a data file to the job's Data folder<input class="i" type="file" id="rfd-up" accept=".xlsx,.xlsm,.csv,.txt" multiple onchange="rfdUpload(this)"></label>
+    <div class="grid3" style="margin-top:8px">
+      <label class="f">EPC column<select class="i" id="rfd-epc"></select></label>
+      <label class="f">Serial column<span class="hint">Optional</span><select class="i" id="rfd-ser"></select></label>
+      <label class="f">Labels per roll<input class="i" id="rfd-lpr" type="number" min="1"></label>
+    </div>
+    <div id="rfd-prev" class="ticketnote" style="margin-top:12px" aria-live="polite"></div>
+  </div>
+  <div class="m-foot"><span class="msg" id="rfd-msg" role="alert"></span><button class="btn" onclick="closeOv('ov-rfd')">Cancel</button><button class="btn primary" id="rfd-ok" onclick="rfdApply(this)" disabled>Replace roll tracker</button></div>
+</div></div>
+
 <!-- New job -->
 <div class="ov" id="ov-new"><div class="modal nj" role="dialog" aria-modal="true" aria-labelledby="nj-title">
-  <div class="m-head"><h2 id="nj-title">New job</h2>
+  <div class="m-head"><h2 id="nj-title">New job</h2><a class="help-q" href="#help/guide/new-job" title="Help for this screen" aria-label="Help for this screen">?</a>
     <button class="btn quiet x" onclick="closeOv('ov-new')" aria-label="Close">✕</button></div>
   <div class="nj-spill" id="n-spill" hidden></div>
   <div class="m-body"><div class="cols">
@@ -1861,7 +2001,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
 
 <!-- Add data to an existing job -->
 <div class="ov" id="ov-add"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="ad-title">
-  <div class="m-head"><h2 id="ad-title">Add data</h2><button class="btn quiet x" onclick="closeOv('ov-add')" aria-label="Close">✕</button></div>
+  <div class="m-head"><h2 id="ad-title">Add data</h2><a class="help-q" href="#help/guide/add-data" title="Help for this screen" aria-label="Help for this screen">?</a><button class="btn quiet x" onclick="closeOv('ov-add')" aria-label="Close">✕</button></div>
   <div class="m-body">
     <p class="sub" style="margin:0 0 12px" id="ad-intro"></p>
     <div class="grid3">
@@ -1875,7 +2015,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
 
 <!-- Batch -->
 <div class="ov" id="ov-batch"><div class="modal wide bt" role="dialog" aria-modal="true" aria-labelledby="b-title">
-  <div class="m-head"><h2 id="b-title">Batch add</h2><button class="btn quiet x" onclick="closeOv('ov-batch')" aria-label="Close">✕</button></div>
+  <div class="m-head"><h2 id="b-title">Batch add</h2><a class="help-q" href="#help/guide/batch-add" title="Help for this screen" aria-label="Help for this screen">?</a><button class="btn quiet x" onclick="closeOv('ov-batch')" aria-label="Close">✕</button></div>
   <div class="m-body">
     <p class="b-intro">Copy rows from Excel and paste them into any cell: columns fill left to right from there, in the order shown, and a header row is skipped. Rows without a UPC become special jobs (no serials). A stock item code fills in its label size and inlay. Rows that aren't created stay here to fix and retry.</p>
     <div class="bwrap"><table class="bgrid" id="b-table"><colgroup id="b-cols"></colgroup><thead><tr id="b-head"></tr></thead></table></div>
@@ -1901,6 +2041,24 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
 <datalist id="dl-names"></datalist><datalist id="dl-openjobs"></datalist>
 
 <!-- Who did it? (asked at the moment it matters; no sign-in) -->
+<!-- Help: write or change a team tip -->
+<div class="ov" id="ov-tip"><div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="tip-title">
+  <div class="m-head"><h2 id="tip-title">Team tip</h2><button class="btn quiet x" onclick="closeOv('ov-tip')" aria-label="Close">✕</button></div>
+  <div class="m-body tip-body">
+    <div class="tip-edit">
+      <label class="f">Title<input class="i" id="tip-t" maxlength="120" autocomplete="off" placeholder="e.g. Station 106-507 feeds two labels after a ribbon change"></label>
+      <label class="f">Show it on<select class="i" id="tip-page"></select></label>
+      <label class="f">Text<textarea class="i" id="tip-b" rows="12" placeholder="Write it the way you'd explain it at the printer.&#10;&#10;1. Numbered steps start with 1.&#10;- Bullets start with -&#10;**Bold** text has two stars on each side."></textarea></label>
+      <div class="tip-tools">
+        <label class="btn sm">Add photo<input type="file" id="tip-photo" accept="image/png,image/jpeg,image/gif,image/webp" hidden></label>
+        <span class="sub" id="tip-msg" role="status">Photos up to 5 MB. They go where the cursor is.</span>
+      </div>
+    </div>
+    <div class="tip-prev"><div class="tip-prev-h">Preview</div><div class="md" id="tip-preview"></div></div>
+  </div>
+  <div class="m-foot"><button class="btn" onclick="closeOv('ov-tip')">Cancel</button><button class="btn primary" id="tip-save" onclick="tipSave(this)">Save tip</button></div>
+</div></div>
+
 <div class="ov" id="ov-name"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="nm-title">
   <div class="m-head"><h2 id="nm-title">Who did this?</h2></div>
   <div class="m-body stack"><p id="nm-sub" style="margin:0;color:var(--muted);font-size:13.5px"></p>
@@ -1924,7 +2082,8 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
     <div class="warnbox" id="off-why"></div>
     <p style="margin:0;font-size:13.5px">Only continue if you are sure nobody created a job or file for this UPC anywhere else
       since the registry went offline. The range is saved in the app database and the journal, and written to the registry
-      when it comes back. If it overlaps something, it is flagged as a conflict.</p>
+      when it comes back. If it overlaps something, it is flagged as a conflict.
+      <a class="help-link" href="#help/jm/registry-offline">What to do</a></p>
     <label class="f">Start serial<input class="i data" id="off-start" inputmode="numeric" autocomplete="off">
       <span class="hint" id="off-hint"></span></label>
     <label class="ck" style="display:flex;gap:8px;font-size:13.5px"><input type="checkbox" id="off-ok"> I checked: no jobs were made for this UPC elsewhere while the registry was offline.</label>
@@ -2019,7 +2178,7 @@ async function loadMeta() {
 
 /* ───────────────────────── navigation ───────────────────────── */
 document.querySelectorAll('.sidenav nav button').forEach(b => b.onclick = () => showView(b.dataset.view));
-const VIEW_TITLES = {jobs: 'Jobs', rolls: 'Roll tracking', archive: 'Archive', templates: 'Templates', tools: 'Tools', settings: 'Settings'};
+const VIEW_TITLES = {jobs: 'Jobs', rolls: 'Roll tracking', archive: 'Archive', templates: 'Templates', tools: 'Tools', settings: 'Settings', help: 'Help'};
 function showView(v) {
   $('#crumb').textContent = VIEW_TITLES[v] || '';
   document.querySelectorAll('.sidenav nav button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
@@ -2032,6 +2191,8 @@ function showView(v) {
   if (v === 'tools') loadTools();
   if (v === 'templates') loadTemplates();
   if (v === 'settings') loadSettings();
+  if (v === 'help') { if (HELP) helpRefresh(); else loadHelp(); }
+  else if (location.hash.startsWith('#help')) history.replaceState(null, '', location.pathname + location.search);
 }
 
 /* ───────────────────────── jobs list ───────────────────────── */
@@ -2046,6 +2207,7 @@ function loadErr(id, what, e, retry) {
   if (!e) { el.hidden = true; el.textContent = ''; return; }
   el.hidden = false; el.textContent = `Couldn't load ${what}: ${e.status ? e.message : 'no answer from the server'}. What you see may be out of date. `;
   const b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm'; b.textContent = 'Retry'; b.onclick = retry; el.appendChild(b);
+  if (!e.status) el.insertAdjacentHTML('beforeend', ' ' + helpLink('jm/server'));
 }
 async function loadJobs() {
   let d;
@@ -2287,7 +2449,7 @@ function dismissJobWarn(id) { delete JOB_WARN[id]; const el = $('#jp-warn'); if 
 function jobWarnHtml(id) {
   const w = JOB_WARN[id]; if (!w || !w.length) return '';
   return `<div class="warnbox jp-warn" id="jp-warn" role="alert"><b>This job was created with ${w.length === 1 ? 'a warning' : w.length + ' warnings'}</b>
-    <ul>${w.map(x => `<li>${esc(x)}</li>`).join('')}</ul><button class="btn sm" onclick="dismissJobWarn(${+id})">Dismiss</button></div>`;
+    <ul>${w.map(x => `<li>${esc(x)}</li>`).join('')}</ul><button class="btn sm" onclick="dismissJobWarn(${+id})">Dismiss</button> ${helpLink('jm/job-warnings')}</div>`;
 }
 function jobOpen() { return $('#job-pane').classList.contains('on'); }
 /* The pane always floats over the page with a dim backdrop (click it to close), so the page behind never moves or reflows. */
@@ -3658,7 +3820,8 @@ async function loadDataPanel() {
   $('#bk-card').dataset.level = sum.level;
   $('#bk-title').textContent = sum.title;
   $('#dp-bk').innerHTML = sum.lines.map(l => `<li>${esc(l)}</li>`).join('');
-  $('#dp-warn').innerHTML = sum.warnings.map(w => `<div class="dwarn ${esc(w.level)}">${esc(w.text)}</div>`).join('');
+  $('#dp-warn').innerHTML = sum.warnings.map(w => `<div class="dwarn ${esc(w.level)}">${esc(w.text)}</div>`).join('')
+    + (sum.warnings.length ? `<div class="dwarn-help">${helpLink('jm/backups', 'What to do about these warnings')}</div>` : '');
   $('#dp-count').textContent = d.stores.length;
   $('#dp-rows').innerHTML = d.stores.map(x => `<tr><td><b>${esc(x.name)}</b></td>
     <td>${esc(x.holds)}${x.detail ? `<div class="sub2">${esc(x.detail)}</div>` : ''}</td>
@@ -4569,11 +4732,15 @@ const TF = ['customer', 'job_ticket', 'title', 'upc', 'start_serial', 'label_siz
 let DB_MODE = 'new';
 async function loadTools() {
   try { const h = await api('/api/serials/health'); renderSerialHealth(h); } catch (_) {}
-  const jobs = (await api('/api/jobs?view=active')).jobs.filter(j => j.upc && j.start_serial);
-  $('#dl-upcjobs').innerHTML = jobs.map(j => `<option value="${esc((j.job_ticket || j.job_number) + ' — ' + j.customer + ' — ' + j.job_number)}">`).join('');
+  const active = (await api('/api/jobs?view=active')).jobs;
+  RFD_JOBS = active.filter(j => j.folder_path);
+  $('#dl-rfdjobs').innerHTML = RFD_JOBS.map(j => `<option value="${esc(toolJobLabel(j))}">`).join('');
+  const jobs = active.filter(j => j.upc && j.start_serial);
+  $('#dl-upcjobs').innerHTML = jobs.map(j => `<option value="${esc(toolJobLabel(j))}">`).join('');
   TOOL_JOBS = jobs;
 }
-let TOOL_JOBS = [];
+let TOOL_JOBS = [], RFD_JOBS = [];
+const toolJobLabel = j => (j.job_ticket || j.job_number) + ' — ' + j.customer + ' — ' + j.job_number;
 
 /* ───────────────────────── stock list: part # -> label size + inlay (stock_parts.py) ───────────────────────── */
 let N_STOCK = null, N_STOCK_FILLED = {size: '', inlay: ''}, STK_EDIT = null, STK_FROM_FORM = false, STK_FILTER = '', STK_ROWS = [];
@@ -4736,6 +4903,75 @@ async function toolDatabase(btn) {
   } catch (e) { msg.className = 'fieldmsg bad'; msg.textContent = e.message; }
   finally { btn.disabled = false; }
 }
+/* ───────────── roll tracker from the job's data file ───────────── */
+let RFD = null, RFD_JOB = null;
+async function toolRollsFromData() {
+  const msg = $('#rfd-jobmsg'); msg.className = 'fieldmsg'; msg.textContent = '';
+  const v = $('#rfd-jobq').value.trim();
+  const hits = RFD_JOBS.filter(j => v === toolJobLabel(j) || v === j.job_number || v === j.job_ticket);
+  if (hits.length !== 1) { msg.className = 'fieldmsg bad'; msg.textContent = hits.length ? 'More than one job has that ticket: pick it from the list' : 'Pick a job from the list'; return; }
+  RFD_JOB = hits[0]; RFD = null;
+  $('#rfd-title').textContent = 'Build roll tracker: ' + toolJobLabel(RFD_JOB);
+  $('#rfd-state').innerHTML = ''; $('#rfd-files').innerHTML = '';
+  $('#rfd-msg').textContent = ''; $('#rfd-prev').innerHTML = ''; $('#rfd-ok').disabled = true; $('#rfd-up').value = '';
+  openOv('ov-rfd'); await rfdLoad();
+}
+async function rfdLoad() {
+  try { RFD = await api(`/api/jobs/${RFD_JOB.id}/data-files`); } catch (e) { $('#rfd-state').innerHTML = `<div class="warnbox">${esc(e.message)}</div>`; return; }
+  $('#rfd-state').innerHTML = RFD.rolls_started ? `<div class="warnbox">${RFD.rolls_started} roll(s) have been started, so the roll tracker can't be replaced. You can still preview.</div>` : '';
+  $('#rfd-files').innerHTML = RFD.files.length ? RFD.files.map((f, i) => `<label><input type="checkbox" value="${esc(f.name)}" ${f.error ? 'disabled' : 'checked'} onchange="rfdPreview()">
+      <span class="data">${esc(f.name)}</span>${f.error ? ` <span class="bad">${esc(f.error)}</span>` : ''}</label>`).join('')
+    : '<div class="sub">No data files in the Data folder yet. Upload one below.</div>';
+  $('#rfd-lpr').value = RFD.lpr || '';
+  rfdColumns();
+}
+// The column lists follow the first ticked file.
+function rfdColumns() {
+  const picked = [...document.querySelectorAll('#rfd-files input:checked')].map(x => x.value);
+  const first = RFD.files.find(f => !f.error && picked.includes(f.name));
+  const opts = first ? first.header.map((h, i) => `<option value="${i}">${esc(h || 'Column ' + (i + 1))}${first.sample[0] && first.sample[0][i] ? ' (e.g. ' + esc(String(first.sample[0][i]).slice(0, 28)) + ')' : ''}</option>`).join('') : '';
+  $('#rfd-epc').innerHTML = opts; $('#rfd-ser').innerHTML = '<option value="">None</option>' + opts;
+  if (first && first.epc != null) $('#rfd-epc').value = first.epc;
+  $('#rfd-ser').value = first && first.serial != null ? first.serial : '';
+  rfdPreview();
+}
+const rfdBody = () => ({files: [...document.querySelectorAll('#rfd-files input:checked')].map(x => x.value), epc_column: $('#rfd-epc').value,
+                        serial_column: $('#rfd-ser').value, lpr: $('#rfd-lpr').value});
+const rfdPreview = debounce(async () => {
+  const box = $('#rfd-prev'), b = rfdBody(); $('#rfd-ok').disabled = true;
+  if (!b.files.length || b.epc_column === '' || !b.lpr) { box.innerHTML = '<span class="sub">Choose file(s), the EPC column and labels per roll.</span>'; return; }
+  try {
+    const p = await api(`/api/jobs/${RFD_JOB.id}/rolls/from-data`, {method: 'POST', body: b});
+    const r = p.rolls, gap = p.roll_count > r.length;
+    box.innerHTML = `<b>${fmt(p.rows)} labels → ${p.roll_count} roll(s)</b> <span class="sub">(${p.files.map(f => esc(f.file) + ': ' + fmt(f.rows)).join(', ')})</span>
+      <table class="sertable"><thead><tr><th>Roll</th><th class="num">Labels</th><th>First EPC</th><th>Last EPC</th>${p.serials ? '<th>Serials</th>' : ''}</tr></thead><tbody>
+      ${r.map((x, i) => `${gap && i === 3 ? '<tr><td colspan="5" class="sub">…</td></tr>' : ''}<tr><td>${x.roll_number}</td><td class="num">${fmt(x.quantity)}</td><td class="data">${esc(x.epc_start)}</td><td class="data">${esc(x.epc_end)}</td>${p.serials ? `<td class="data">${fmt(x.serial_start)} – ${fmt(x.serial_end)}</td>` : ''}</tr>`).join('')}</tbody></table>
+      ${p.warnings.map(w => `<div class="fieldmsg bad">${esc(w)}</div>`).join('')}`;
+    $('#rfd-ok').disabled = !!RFD.rolls_started;
+  } catch (e) { box.innerHTML = `<div class="fieldmsg bad">${esc(e.message)}</div>`; }
+}, 250);
+['rfd-epc', 'rfd-ser', 'rfd-lpr'].forEach(id => $('#' + id).addEventListener('input', rfdPreview));
+async function rfdUpload(input) {
+  if (!input.files.length) return;
+  const fd = new FormData(); fd.append('folder', 'Data'); [...input.files].forEach(f => fd.append('files', f));
+  try { await api(`/api/jobs/${RFD_JOB.id}/upload`, {method: 'POST', body: fd}); const added = [...fd.getAll('files')].map(f => f.name); input.value = ''; toast('Uploaded to Data'); await rfdLoad();
+    // Tick only what was just uploaded, so it isn't mixed with the job's other data files.
+    const boxes = [...document.querySelectorAll('#rfd-files input:not(:disabled)')];
+    if (boxes.some(x => added.includes(x.value))) { boxes.forEach(x => x.checked = added.includes(x.value)); rfdColumns(); } }
+  catch (e) { $('#rfd-msg').textContent = e.message; }
+}
+async function rfdApply(btn) {
+  const b = rfdBody(), msg = $('#rfd-msg'); msg.textContent = '';
+  const n = RFD.rolls;
+  if (n && !confirm(`Replace the ${n} roll(s) on this job's roll tracker with rolls from the data file?`)) return;
+  const who = await askName('Who is rebuilding the roll tracker?', 'Kept in the activity log.'); if (!who) return;
+  btn.disabled = true;
+  try {
+    const r = await api(`/api/jobs/${RFD_JOB.id}/rolls/from-data`, {method: 'POST', body: {...b, apply: true, operator: who}});
+    closeOv('ov-rfd'); toast(`Roll tracker rebuilt: ${r.roll_count} rolls` + (r.warnings.length ? ' (see warnings in the activity log)' : ''));
+    loadJobs();
+  } catch (e) { msg.textContent = e.message; btn.disabled = false; }
+}
 function renderSerialHealth(h) {
   $('#ser-health').innerHTML = `
     <div>Registry: <span class="${h.registry_ok ? 'ok' : 'bad'}">${h.registry_ok ? 'reachable' : 'NOT reachable'}</span> <span class="data" style="color:var(--muted)">${esc(h.registry_dir)}</span>${h.registry_ok ? '' : ` — ${esc(h.registry_message)}`}</div>
@@ -4819,6 +5055,289 @@ async function saveRewind(btn) {
   catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
 }
 
+/* ───────────────────────── help ───────────────────────── */
+/* The Master Work Instructions and Job Manager fixes (help/ on the server). Pages are Markdown; the
+   renderer below only knows what help/app/*.md writes. */
+{% include '_help_md.html' %}
+
+let HELP = null, HELP_PAGES = [], HELP_BY_ID = {}, HELP_CUR = '', HELP_LOADING = null;
+function helpRef(kind, key) {
+  if (kind === 'wi') { const p = HELP_PAGES.find(x => x.wi === key); return p ? p.id : ''; }
+  return HELP_BY_ID[key] ? key : '';
+}
+async function loadHelp(open) {
+  if (!HELP) {
+    try { HELP = await (HELP_LOADING ||= api('/api/help')); }
+    catch (e) { HELP_LOADING = null; $('#help-page').innerHTML = `<div class="empty">Help couldn't be loaded: ${esc(e.message)}. <button class="btn sm" onclick="loadHelp()">Retry</button></div>`; return; }
+    helpIndex();
+  }
+  if ($('#q-help').value.trim()) helpSearchRender(); else helpOpen(open ?? HELP_CUR);
+}
+/* Team tips come from the app database; they form their own area and also show under the page they're tied to. */
+const TEAM_INTRO = 'Tips and photos written by the team: printer quirks at a station, a customer\'s special handling, a photo of a loading path. Anyone can add one; every change is kept, and a removed tip can be put back.\n\nTips show up when you search Help.\n\nTo put a note or photo on a Help page, open that page and press **Add a team note or photo** at the bottom.';
+let HELP_NOTES = {};
+function helpIndex() {
+  HELP.areas = HELP.areas.filter(a => a.id !== 'team');
+  const tips = HELP.tips || [];
+  const team = {id: 'team', num: '', title: 'Team tips', short: 'Team tips', kind: 'team',
+    pages: [{id: 'team/overview', num: '', title: 'Team tips', wi: '', md: TEAM_INTRO},
+      ...tips.map(t => ({id: 'team/' + t.id, num: '', title: t.title, wi: '', md: t.body, tip: t}))]};
+  const at = HELP.areas.findIndex(a => a.kind === 'wi');
+  HELP.areas.splice(at < 0 ? HELP.areas.length : at, 0, team);
+  HELP_PAGES = []; HELP_BY_ID = {}; HELP_NOTES = {};
+  HELP.areas.forEach(a => a.pages.forEach(p => { p.area = a; p.text = mdPlain(p.md); HELP_PAGES.push(p); HELP_BY_ID[p.id] = p; }));
+  tips.forEach(t => { if (t.page_id) (HELP_NOTES[t.page_id] ||= []).push(t); });
+}
+/* Picks up tips written on other PCs without reloading the page. */
+async function helpRefresh() {
+  let d; try { d = await api('/api/help'); } catch (e) { return; }
+  const same = HELP && JSON.stringify(d.tips) === JSON.stringify(HELP.tips);
+  if (same) { if (!$('#q-help').value.trim()) helpOpen(HELP_CUR); return; }
+  HELP = d; helpIndex();
+  if ($('#q-help').value.trim()) helpSearchRender(); else helpOpen(HELP_CUR);
+}
+$('#q-help').addEventListener('focus', () => { if (HELP && !$('#q-help').value.trim()) helpRefresh(); });
+async function helpReload(open) {
+  HELP = null; HELP_LOADING = null;
+  await loadHelp(open);
+}
+function helpPageLabel(p) { return p.title.replace(/^WI-ENC-\d{3}:\s*/, ''); }
+function helpNav() {
+  const cur = HELP_BY_ID[HELP_CUR], curArea = cur ? cur.area : null;
+  let h = `<button type="button" class="hn-home${HELP_CUR ? '' : ' on'}" onclick="helpOpen('')">Start here</button>`;
+  let wiStarted = false;
+  for (const a of HELP.areas) {
+    const open = a === curArea;
+    if (a.kind === 'wi' && !wiStarted) { wiStarted = true; h += `<button type="button" class="hn-area hn-fb${HELP_CUR === 'feedback' ? ' open' : ''}" onclick="helpOpen('feedback')">Page feedback</button><div class="hn-sep">Work instructions</div>`; }
+    else if (a.kind !== 'wi' && a === HELP.areas[0]) h += '<div class="hn-sep first">Job Manager</div>';
+    h += `<button type="button" class="hn-area${open ? ' open' : ''}" aria-expanded="${open}" onclick="helpOpen('${esc(a.pages[0].id)}')">${esc(a.short)}</button>`;
+    if (open && a.pages.length > 1) {
+      const overview = p => a.kind === 'wi' ? p.num === a.num : /\/overview$/.test(p.id);
+      h += '<div class="hn-pages">' + a.pages.map(p => `<a href="#help/${esc(p.id)}" class="${p.id === HELP_CUR ? 'on' : ''}"${p.id === HELP_CUR ? ' aria-current="page"' : ''}>`
+        + (p.num && !overview(p) ? `<span class="hn-num">${esc(p.num)}</span>` : '') + `<span>${esc(overview(p) ? 'Overview' : helpPageLabel(p))}</span></a>`).join('') + '</div>';
+    }
+  }
+  if (!wiStarted) h += `<button type="button" class="hn-area hn-fb${HELP_CUR === 'feedback' ? ' open' : ''}" onclick="helpOpen('feedback')">Page feedback</button>`;
+  $('#help-nav').innerHTML = h;
+}
+function helpHome() {
+  const first = a => a && a.pages[0] ? a.pages[0].id : '';
+  const area = id => HELP.areas.find(a => a.id === id);
+  const tile = (id, title, sub) => HELP_BY_ID[id] ? `<a class="hh-tile" href="#help/${esc(id)}"><b>${esc(title)}</b><span>${esc(sub)}</span></a>` : '';
+  return `<h2 class="hp-title">Need Help?</h2>
+    <p class="hp-lede">Search above, or start with one of these.</p>
+    <div class="hh-tiles">
+      ${tile(first(area('jm')), 'Something went wrong', 'Common problems and what to do')}
+      ${tile(first(area('guide')), 'Use Job Manager', 'How each screen works')}
+    </div>
+    <div class="hp-acts"><button class="btn primary sm" onclick="tipOpen()">+ Add a tip</button><span class="sub">Anyone can add one. Tips show up in search.</span></div>`;
+}
+function helpOpen(id) {
+  if (!HELP) { loadHelp(id); return; }
+  const special = id === 'feedback' || id === 'team/removed';
+  if (!special) id = id && HELP_BY_ID[id] ? id : (id && HELP.areas.find(a => a.id === id) ? HELP.areas.find(a => a.id === id).pages[0].id : '');
+  HELP_CUR = id;
+  if ($('#q-help').value) $('#q-help').value = '';
+  helpNav();
+  const el = $('#help-page');
+  if (!id) el.innerHTML = helpHome();
+  else if (id === 'feedback') helpFeedbackPage(el);
+  else if (id === 'team/removed') helpRemovedPage(el);
+  else {
+    const p = HELP_BY_ID[id], a = p.area, i = HELP_PAGES.indexOf(p);
+    const prev = HELP_PAGES[i - 1], next = HELP_PAGES[i + 1];
+    const s = HELP.source || {};
+    el.innerHTML = `<nav class="hp-crumb" aria-label="Breadcrumb"><a href="#help/">Help</a> › <a href="#help/${esc(a.pages[0].id)}">${a.num ? esc(a.num) + '. ' : ''}${esc(a.short)}</a></nav>
+      <h2 class="hp-title">${p.num ? `<span class="hp-num">${esc(p.num)}</span>` : ''}${esc(p.title)}</h2>
+      ${p.tip ? `<p class="hp-by">Written by ${esc(p.tip.created_by || '')}${p.tip.updated_at !== p.tip.created_at ? ` · changed by ${esc(p.tip.updated_by || '')} ${esc(day(p.tip.updated_at))}` : ''}${p.tip.page_id && HELP_BY_ID[p.tip.page_id] ? ` · shows on <a class="xref" href="#help/${esc(p.tip.page_id)}">${esc(helpPageLabel(HELP_BY_ID[p.tip.page_id]))}</a>` : ''}</p>` : ''}
+      <div class="md">${mdToHtml(p.md, helpRef)}</div>
+      ${p.id === 'team/overview' ? `<div class="hp-acts"><button class="btn primary sm" onclick="tipOpen()">+ New tip</button><a class="btn sm" href="#help/team/removed">Removed tips</a></div>` : ''}
+      ${p.tip ? `<div class="hp-acts"><button class="btn sm" onclick="tipOpen(${+p.tip.id})">Edit</button><button class="btn sm quiet" onclick="tipHistory(${+p.tip.id})">Earlier versions</button><button class="btn sm quiet" onclick="tipRemove(${+p.tip.id})">Remove</button></div><div id="tip-hist"></div>` : ''}
+      ${helpNotesHtml(p)}
+      ${helpAskHtml(p)}
+      <div class="hp-foot">
+        <div class="hp-pn">${prev ? `<a class="btn sm" href="#help/${esc(prev.id)}">‹ ${esc(prev.num || '')} ${esc(helpPageLabel(prev))}</a>` : ''}
+          ${next ? `<a class="btn sm" href="#help/${esc(next.id)}">${esc(next.num || '')} ${esc(helpPageLabel(next))} ›</a>` : ''}</div>
+        <button type="button" class="btn sm quiet" onclick="helpPrint()">Print this page</button>
+      </div>
+      ${a.kind === 'wi' && s.revision ? `<p class="hp-src">Master Work Instructions, revision ${esc(s.revision)}${s.date ? ', ' + esc(s.date) : ''}${s.pdf ? ' · <a href="/help/work-instructions.pdf" target="_blank" rel="noopener">PDF</a>' : ''}. If a step can't be done as written, stop and call your Encoding Lead.</p>` : ''}`;
+  }
+  const want = '#help/' + id;
+  if (location.hash !== want && $('#v-help').classList.contains('on')) history.replaceState(null, '', location.pathname + location.search + want);
+  window.scrollTo(0, 0);
+}
+function helpSearchRender() {
+  const q = $('#q-help').value.trim();
+  if (!q) { helpOpen(HELP_CUR); return; }
+  if (!HELP) return;
+  const hits = helpSearch(HELP_PAGES, q);
+  const words = q.toLowerCase().split(/\s+/).filter(w => w.length > 1).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const mark = t => words.length ? esc(t).replace(new RegExp('(' + words.join('|') + ')', 'gi'), '<mark>$1</mark>') : esc(t);
+  $('#help-page').innerHTML = `<h2 class="hp-title">${hits.length ? hits.length + (hits.length === 1 ? ' page' : ' pages') : 'Nothing found'} for “${esc(q)}”</h2>`
+    + (hits.length ? '<div class="hs-list">' + hits.map((r, k) => `<a class="hs-hit${k ? '' : ' first'}" href="#help/${esc(r.page.id)}">
+        <span class="hs-t">${r.page.num ? `<span class="hn-num">${esc(r.page.num)}</span>` : ''}${mark(helpPageLabel(r.page))}</span>
+        <span class="hs-a">${esc(r.page.area.num ? r.page.area.num + '. ' + r.page.area.short : r.page.area.title)}</span>
+        <span class="hs-s">${mark(r.snippet)}</span></a>`).join('') + '</div>'
+      : `<p class="hp-lede">Try fewer or different words: the message on the screen, or the name of a screen. If you're stuck, call your Encoding Lead.</p><p class="hp-lede">Know the answer? <button class="btn sm" onclick="tipOpen()">+ Add a tip</button></p>`);
+}
+function helpPrint() {
+  document.body.classList.add('print-help');
+  const done = () => { document.body.classList.remove('print-help'); window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  window.print();
+  setTimeout(done, 1000);
+}
+$('#q-help').addEventListener('input', debounce(helpSearchRender, 150));
+$('#q-help').addEventListener('keydown', e => {
+  if (e.key === 'Escape') { e.target.value = ''; helpOpen(HELP_CUR); }
+  if (e.key === 'Enter') { const f = $('#help-page .hs-hit.first'); if (f) { e.preventDefault(); helpOpen(f.getAttribute('href').slice(6)); } }
+});
+/* Links to Help pages anywhere in the app: <a href="#help/jm/backups">. */
+function helpFromHash() {
+  const m = location.hash.match(/^#help\/?(.*)$/);
+  if (!m) return false;
+  if (!$('#v-help').classList.contains('on')) showView('help');
+  loadHelp(decodeURIComponent(m[1]));
+  return true;
+}
+window.addEventListener('hashchange', helpFromHash);
+document.addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('a[href^="#help/"]');
+  if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  const id = a.getAttribute('href').slice(6);
+  closeAnyOverlay();
+  if (!$('#v-help').classList.contains('on')) showView('help');
+  loadHelp(id);
+});
+function closeAnyOverlay() { document.querySelectorAll('.ov.on').forEach(o => closeOv(o.id)); }
+/* A small "What to do" link to a Help page, for messages elsewhere in the app. */
+function helpLink(id, text = 'What to do') { return `<a class="help-link" href="#help/${id}">${text}</a>`; }
+
+/* ── Team notes, "Did this help?" and the tip editor ── */
+function helpNotesHtml(p) {
+  if (p.area.kind === 'team') return '';
+  const notes = HELP_NOTES[p.id] || [];
+  const list = notes.map(t => `<div class="hp-note"><div class="hp-note-h"><b>${esc(t.title)}</b><span>${esc(t.updated_by || t.created_by || '')} · ${esc(day(t.updated_at))}</span>
+      <button class="btn sm quiet" onclick="tipOpen(${+t.id})">Edit</button></div><div class="md">${mdToHtml(t.body, helpRef)}</div></div>`).join('');
+  return `<section class="hp-notes" aria-label="Team notes">${notes.length ? '<h3>Team notes</h3>' + list : ''}
+    <button type="button" class="btn sm quiet hp-addnote" onclick="tipOpen(null, '${esc(p.id)}')">+ Add a team note or photo</button></section>`;
+}
+const HELP_ASKED = {};
+function helpAskHtml(p) {
+  if (p.area.id === 'news' || p.id === 'team/overview') return '';
+  const done = HELP_ASKED[p.id];
+  return `<div class="hp-ask" id="hp-ask">${done ? `<span>Thanks. ${done === 'no' ? 'Your note went to the Encoding Leads.' : ''}</span>`
+    : `<span>Did this page help?</span><button class="btn sm" onclick="helpAnswer(true)">Yes</button><button class="btn sm" onclick="helpAnswer(false)">No</button>`}</div>`;
+}
+async function helpAnswer(yes, note) {
+  const id = HELP_CUR, box = $('#hp-ask');
+  if (!yes && note === undefined) {
+    box.innerHTML = `<label class="f hp-ask-note">What was missing or wrong? (optional)<textarea class="i" id="hp-ask-t" rows="3" maxlength="1000"></textarea></label>
+      <button class="btn sm primary" onclick="helpAnswer(false, $('#hp-ask-t').value)">Send</button>`;
+    $('#hp-ask-t').focus(); return;
+  }
+  try { await api('/api/help/feedback', {method: 'POST', body: {page_id: id, helpful: yes, note: note || '', name: operator()}}); }
+  catch (e) { toast(e.message, true); return; }
+  HELP_ASKED[id] = yes ? 'yes' : 'no';
+  box.innerHTML = `<span>Thanks. ${yes ? '' : 'Your note went to the Encoding Leads.'}</span>`;
+}
+async function helpFeedbackPage(el) {
+  el.innerHTML = '<h2 class="hp-title">Page feedback</h2><div class="empty">Loading…</div>';
+  let d; try { d = await api('/api/help/feedback'); } catch (e) { el.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  const title = id => HELP_BY_ID[id] ? `<a class="xref" href="#help/${esc(id)}">${esc((HELP_BY_ID[id].num ? HELP_BY_ID[id].num + ' ' : '') + helpPageLabel(HELP_BY_ID[id]))}</a>` : esc(id);
+  el.innerHTML = `<h2 class="hp-title">Page feedback</h2>
+    <p class="hp-lede">What operators answered to "Did this page help?". Pages with the most "No" answers come first. Fix the page or add a team note, then press <b>Mark read</b>.</p>
+    ${d.pages.length ? `<div class="md-table"><table class="fb-table"><thead><tr><th>Page</th><th>Yes</th><th>No</th><th>Notes</th><th></th></tr></thead><tbody>
+      ${d.pages.map(p => `<tr><td>${title(p.page_id)}</td><td class="num">${p.yes}</td><td class="num">${p.no}</td>
+        <td>${p.notes.map(n => `<div class="fb-note">${esc(n.note)} <small>${esc(n.name || 'someone')}, ${esc(day(n.at))}</small></div>`).join('') || '<span class="sub">—</span>'}</td>
+        <td><button class="btn sm" onclick="helpFeedbackDone('${esc(p.page_id)}')">Mark read</button></td></tr>`).join('')}
+      </tbody></table></div>` : '<p class="hp-lede">Nothing new. Answers show here as operators use Help.</p>'}`;
+}
+async function helpFeedbackDone(pageId) {
+  const who = operator() || await askName('Who read this feedback?'); if (!who) return;
+  try { await api('/api/help/feedback/done', {method: 'POST', body: {page_id: pageId, name: who}}); } catch (e) { toast(e.message, true); return; }
+  helpOpen('feedback');
+}
+async function helpRemovedPage(el) {
+  el.innerHTML = '<h2 class="hp-title">Removed tips</h2><div class="empty">Loading…</div>';
+  let d; try { d = await api('/api/help/tips/removed'); } catch (e) { el.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  el.innerHTML = `<nav class="hp-crumb"><a href="#help/">Help</a> › <a href="#help/team/overview">Team tips</a></nav><h2 class="hp-title">Removed tips</h2>
+    ${d.tips.length ? d.tips.map(t => `<div class="hp-note"><div class="hp-note-h"><b>${esc(t.title)}</b><span>removed by ${esc(t.removed_by || '')} ${esc(day(t.removed_at))}</span>
+      <button class="btn sm" onclick="tipPutBack(${+t.id})">Put back</button></div></div>`).join('') : '<p class="hp-lede">No removed tips.</p>'}`;
+}
+async function tipWho(what) { return askName(what, 'Shown on the tip so others know who to ask.'); }
+let TIP_EDIT = null;
+function tipPageOptions(sel) {
+  let h = `<option value="">Team tips only</option>`;
+  for (const a of HELP.areas) {
+    if (a.kind === 'team' || a.id === 'news') continue;
+    h += `<optgroup label="${esc(a.num ? a.num + '. ' + a.short : a.title)}">` + a.pages.map(p =>
+      `<option value="${esc(p.id)}" ${p.id === sel ? 'selected' : ''}>${esc((p.num && p.num !== a.num ? p.num + ' ' : '') + (p.num === a.num && a.kind === 'wi' ? 'Overview' : helpPageLabel(p)))}</option>`).join('') + '</optgroup>';
+  }
+  return h;
+}
+function tipOpen(id, pageId) {
+  const t = id ? (HELP.tips || []).find(x => x.id === id) : null;
+  TIP_EDIT = t ? t.id : null;
+  $('#tip-title').textContent = t ? 'Change team tip' : pageId ? 'Add a team note or photo' : 'New team tip';
+  $('#tip-t').value = t ? t.title : '';
+  $('#tip-b').value = t ? t.body : '';
+  $('#tip-page').innerHTML = tipPageOptions(t ? t.page_id : (pageId || ''));
+  $('#tip-msg').textContent = 'Photos up to 5 MB. They go where the cursor is.';
+  tipPreview(); openOv('ov-tip'); setTimeout(() => $('#tip-t').focus(), 30);
+}
+function tipPreview() { $('#tip-preview').innerHTML = mdToHtml($('#tip-b').value, helpRef) || '<p class="sub">Nothing yet.</p>'; }
+$('#tip-b').addEventListener('input', debounce(tipPreview, 150));
+$('#tip-photo').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const who = operator() || await tipWho('Who is adding this photo?'); if (!who) return;
+  const fd = new FormData(); fd.append('file', f); fd.append('name', who);
+  $('#tip-msg').textContent = 'Uploading…';
+  try {
+    const r = await fetch('/api/help/photos', {method: 'POST', body: fd}), d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'Upload failed');
+    const ta = $('#tip-b'), at = ta.selectionStart ?? ta.value.length, alt = f.name.replace(/\.[^.]+$/, '').replace(/[\[\]]/g, '');
+    const ins = (at && ta.value[at - 1] !== '\n' ? '\n\n' : '') + `![${alt}](upload/${+d.id})` + '\n\n';
+    ta.value = ta.value.slice(0, at) + ins + ta.value.slice(at); tipPreview();
+    $('#tip-msg').textContent = 'Photo added.';
+  } catch (err) { $('#tip-msg').textContent = err.message; }
+});
+async function tipSave(btn) {
+  const body = {title: $('#tip-t').value, body: $('#tip-b').value, page_id: $('#tip-page').value};
+  if (!body.title.trim()) { $('#tip-msg').textContent = 'Give the tip a title.'; return; }
+  if (!body.body.trim()) { $('#tip-msg').textContent = 'Write something in the tip.'; return; }
+  body.name = await tipWho('Who is writing this tip?'); if (!body.name) return;
+  btn.disabled = true;
+  try {
+    const r = await api(TIP_EDIT ? `/api/help/tips/${TIP_EDIT}` : '/api/help/tips', {method: 'POST', body});
+    closeOv('ov-tip'); toast('Tip saved');
+    await helpReload(body.page_id && !TIP_EDIT ? body.page_id : 'team/' + (TIP_EDIT || r.id));
+  } catch (e) { $('#tip-msg').textContent = e.message; } finally { btn.disabled = false; }
+}
+async function tipHistory(id) {
+  const box = $('#tip-hist'); if (!box) return;
+  let d; try { d = await api(`/api/help/tips/${id}/history`); } catch (e) { toast(e.message, true); return; }
+  box.innerHTML = d.versions.length ? `<h3 class="hp-h3">Earlier versions</h3>` + d.versions.map(v => `<details class="hp-ver"><summary>${esc(v.action === 'remove' ? 'Before it was removed' : 'Before a change')} by ${esc(v.changed_by || '')}, ${esc(v.changed_at || '')}</summary>
+      <div class="hp-note"><b>${esc(v.title)}</b><div class="md">${mdToHtml(v.body, helpRef)}</div><button class="btn sm" onclick="tipRestore(${+id}, ${+v.id})">Use this version</button></div></details>`).join('')
+    : '<p class="sub">No earlier versions: this tip hasn\'t been changed.</p>';
+}
+async function tipRestore(id, hid) {
+  const who = await tipWho('Who is putting this version back?'); if (!who) return;
+  try { await api(`/api/help/tips/${id}/restore`, {method: 'POST', body: {history_id: hid, name: who}}); } catch (e) { toast(e.message, true); return; }
+  toast('Earlier version is back'); helpReload('team/' + id);
+}
+async function tipRemove(id) {
+  const who = await tipWho('Who is removing this tip?'); if (!who) return;
+  try { await api(`/api/help/tips/${id}/remove`, {method: 'POST', body: {name: who}}); } catch (e) { toast(e.message, true); return; }
+  toast('Tip removed. It can be put back from Removed tips.'); helpReload('team/overview');
+}
+async function tipPutBack(id) {
+  const who = await tipWho('Who is putting this tip back?'); if (!who) return;
+  try { await api(`/api/help/tips/${id}/put-back`, {method: 'POST', body: {name: who}}); } catch (e) { toast(e.message, true); return; }
+  toast('Tip is back'); helpReload('team/' + id);
+}
+
 /* ───────────────────────── live refresh ───────────────────────── */
 async function poll() {
   try {
@@ -4835,10 +5354,10 @@ async function poll() {
 }
 
 (async function start() {
+  helpFromHash();
   try { await loadMeta(); await loadJobs(); loadFeed(); loadPriority(); } catch (e) { toast('Could not reach the server: ' + e.message, true); }
   setInterval(poll, 15000); poll();
 })();
 </script>
-{% include "_arcade.html" %}
 </body>
 </html>

@@ -71,10 +71,20 @@ a second, empty one. A database newer than the app is refused the same way.
   (Settings, Tablets and handhelds, Print QR sign). Pull the trigger on a tag to open its roll with one big button
   for the next step; names come from the **Encoders** box in Settings. DataWedge setup and tuning:
   [docs/floor-page.md](docs/floor-page.md).
-- **Tools**: roll tracker sheet, checklist, encoding database, serial lookup.
+- **Tools**: roll tracker sheet, checklist, encoding database, roll tracker from a job's data file, serial lookup.
 - **BarTender**: the template is copied into `Print\`. **Copy path** buttons on each job give the template and encoding
   database paths for BarTender's file box.
 - **Templates**: Master Templates index, picked automatically by UPC.
+- **Help**: short how-tos for each screen and fixes for common problems, searchable. See [Updating the Help pages](#updating-the-help-pages).
+
+## Updating the Help pages
+
+The pages are `help/app/guide.md` (how each screen works) and `help/app/jm.md` (problems and fixes). Each `### `
+heading is a page; end it with `{#short-id}` to give it a fixed address like `#help/jm/short-id`. The app picks up
+changes without a restart.
+
+What's new is read from `CHANGELOG.md` (the last 8 versions). Team tips, their photos and the "Did this page
+help?" answers are kept in the app database, so they are in every backup.
 
 ## Serial numbers, in short
 
@@ -99,6 +109,7 @@ is flagged as a conflict.
 | `checklist_generator.py` | Encoding checklist |
 | `config.py`, `config.ini.example` | Paths and port |
 | `lists.py` | Starter customer and label size lists |
+| `help_pages.py`, `help_store.py`, `help/` | Help pages, What's new, team tips and page feedback |
 | `templates/index.html` | The desktop interface |
 | `templates/rewind.html` | The rewind operators' page (tablets, phones) |
 | `templates/floor.html` | The encoders' page for Zebra RFID handhelds |

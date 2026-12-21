@@ -10,8 +10,8 @@ import importlib
 import pytest
 
 SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-APP_MODULES = ("config", "db", "migrations", "job_build", "serial_registry", "serial_store", "sheet_serials", "generators", "checklist_generator",
-               "lists", "stock_parts", "proofs", "rollprint", "app", "backup", "restore_backup", "import_old")
+APP_MODULES = ("config", "db", "migrations", "job_build", "serial_registry", "serial_store", "sheet_serials", "generators", "checklist_generator", "data_rolls",
+               "lists", "stock_parts", "proofs", "rollprint", "help_pages", "help_store", "app", "backup", "restore_backup", "import_old")
 
 
 def _upc(n):

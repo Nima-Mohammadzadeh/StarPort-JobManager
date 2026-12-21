@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1B2A2E">
+<title>Help</title>
+<style>
+:root{
+  --canvas:#EEF1F0; --surface:#FFFFFF; --sunk:#F6F8F7; --ink:#1B2A2E; --muted:#5E6E72;
+  --line:#D3DADB; --blue:#1F4E79; --blue-soft:#E3ECF4; --green:#2F7D4F; --amber:#A8670F; --amber-soft:#FBEFD9; --red:#A23B3B;
+  --sans:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
+  --data:Consolas,"Cascadia Mono",Menlo,"Roboto Mono",monospace;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%}
+body{font:16px/1.45 var(--sans);color:var(--ink);background:var(--canvas)}
+button,input{font:inherit;color:inherit}
+header{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:6px;background:var(--hdr,var(--ink));color:#fff;padding:4px 8px;min-height:52px}
+.ib{display:flex;align-items:center;justify-content:center;background:none;border:0;color:#fff;font-size:24px;min-width:44px;height:44px;border-radius:12px;cursor:pointer;text-decoration:none;flex:0 0 auto}
+.ib:active{background:var(--hdr-press,#2c4046)}
+header b{flex:1;font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+main{max-width:760px;margin:0 auto;padding:10px 14px 60px}
+.sb{width:100%;font-size:17px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);margin:4px 0 12px}
+.card{display:block;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px;color:inherit;text-decoration:none}
+.card b{display:block;font-size:17px}.card span{display:block;color:var(--muted);font-size:14px;margin-top:2px}
+.card:active{background:var(--blue-soft)}
+h1{font-size:22px;line-height:1.25;margin:6px 0 10px}
+.crumb{font-size:14px;color:var(--muted);margin:4px 0 0}
+.empty{padding:30px 10px;text-align:center;color:var(--muted)}
+.md{font-size:16px}.md p,.md ul,.md ol{margin:0 0 10px}.md li{margin:3px 0}
+.md h3,.md h4{font-size:17px;margin:16px 0 6px}
+.md a,.crumb a{color:var(--blue)}
+.md img{max-width:100%;height:auto;border-radius:8px;border:1px solid var(--line)}
+.md code{font-family:var(--data);background:var(--sunk);padding:1px 4px;border-radius:4px}
+.md pre{background:var(--sunk);padding:10px;border-radius:8px;overflow:auto}
+.md table{border-collapse:collapse;width:100%;font-size:14.5px;margin:0 0 10px}
+.md th,.md td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+.md-table{overflow-x:auto}
+.md .note,.md blockquote{margin:0 0 10px;padding:8px 12px;border-left:4px solid var(--amber);background:var(--amber-soft);border-radius:6px}
+.note-t{border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:10px;padding:10px 12px;margin:10px 0;background:var(--surface)}
+.note-t small{color:var(--muted)}
+.foot{margin-top:22px;color:var(--muted);font-size:14px}
+html[data-theme=dark] header{border-bottom:1px solid var(--line)}
+</style>
+{% include '_theme_init.html' %}
+{% include '_theme_mobile.html' %}
+</head>
+<body>
+<header>
+  <a class="ib" id="back" href="javascript:history.back()" aria-label="Back">&#8592;</a>
+  <b id="ttl">Help</b>
+  <a class="ib" href="/help/m" aria-label="Help start">&#8962;</a>
+</header>
+<main id="main"><div class="empty">Loading…</div></main>
+<script>
+{% include '_help_md.html' %}
+/* Help for the handhelds and rewind tablets: one page at a time, big text, ?p=<page id>. */
+const HANDY = ['jm/handheld-scan', 'jm/rewind-scan', 'jm/roll-needs-name', 'jm/lost-page', 'jm/server', 'guide/floor', 'guide/rewind'];
+let PAGES = [], BY = {}, NOTES = {};
+const $ = s => document.querySelector(s);
+const label = p => p.title.replace(/^WI-ENC-\d{3}:\s*/, '');
+const ref = (kind, key) => kind === 'wi' ? ((PAGES.find(x => x.wi === key) || {}).id || '') : (BY[key] ? key : '');
+const link = p => `<a class="card" href="?p=${encodeURIComponent(p.id)}"><b>${mdEsc((p.num ? p.num + ' ' : '') + label(p))}</b><span>${mdEsc(p.area.num ? p.area.num + '. ' + p.area.short : p.area.title)}</span></a>`;
+function render() {
+  const id = new URLSearchParams(location.search).get('p') || '';
+  const p = BY[id], el = $('#main');
+  $('#back').hidden = !id;
+  if (!p) {
+    $('#ttl').textContent = 'Help';
+    el.innerHTML = `<input class="sb" id="q" type="search" placeholder="Search Help" aria-label="Search Help" autocomplete="off">
+      <div id="list">${HANDY.map(i => BY[i]).filter(Boolean).map(link).join('')}</div>
+      <p class="foot">Still stuck? Pause and call your Encoding Lead. The full Help is on the encoding PC under <b>Help</b>.</p>`;
+    $('#q').addEventListener('input', e => {
+      const q = e.target.value.trim();
+      $('#list').innerHTML = q ? (helpSearch(PAGES, q, 25).map(r => link(r.page)).join('') || '<div class="empty">Nothing found. Try fewer words.</div>')
+        : HANDY.map(i => BY[i]).filter(Boolean).map(link).join('');
+    });
+    return;
+  }
+  $('#ttl').textContent = label(p);
+  const notes = (NOTES[p.id] || []).map(t => `<div class="note-t"><b>${mdEsc(t.title)}</b> <small>${mdEsc(t.updated_by || t.created_by || '')}</small><div class="md">${mdToHtml(t.body, ref)}</div></div>`).join('');
+  el.innerHTML = `<p class="crumb"><a href="?">Help</a> › ${mdEsc(p.area.num ? p.area.num + '. ' + p.area.short : p.area.title)}</p>
+    <h1>${mdEsc((p.num ? p.num + ' ' : '') + p.title)}</h1><div class="md">${mdToHtml(p.md, ref)}</div>
+    ${notes ? '<h3>Team notes</h3>' + notes : ''}
+    <p class="foot">If a step can't be done as written, stop and call your Encoding Lead.</p>`;
+  window.scrollTo(0, 0);
+}
+/* Links inside pages point at #help/<id>; on this page they open ?p=<id>. */
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[href^="#help/"]');
+  if (!a) return;
+  e.preventDefault();
+  const id = decodeURIComponent(a.getAttribute('href').slice(6));
+  history.pushState(null, '', id ? '?p=' + encodeURIComponent(id) : '?');
+  render();
+});
+document.addEventListener('click', e => {
+  const a = e.target.closest('a.card, .crumb a');
+  if (!a || e.ctrlKey || e.metaKey) return;
+  e.preventDefault(); history.pushState(null, '', a.getAttribute('href')); render();
+});
+window.addEventListener('popstate', render);
+fetch('/api/help').then(r => r.ok ? r.json() : Promise.reject(new Error('Server said ' + r.status))).then(d => {
+  for (const a of d.areas) for (const p of a.pages) { p.area = a; p.text = mdPlain(p.md); PAGES.push(p); BY[p.id] = p; }
+  const team = {id: 'team', num: '', title: 'Team tips', short: 'Team tips'};
+  for (const t of d.tips || []) {
+    const p = {id: 'team/' + t.id, num: '', title: t.title, wi: '', md: t.body, area: team, text: mdPlain(t.body)};
+    PAGES.push(p); BY[p.id] = p;
+    if (t.page_id) (NOTES[t.page_id] ||= []).push(t);
+  }
+  render();
+}).catch(e => { $('#main').innerHTML = `<div class="empty">Help couldn't be loaded (${mdEsc(e.message)}). Check the Wi-Fi, then pull down to refresh.</div>`; });
+</script>
+</body>
+</html>
