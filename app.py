@@ -45,6 +45,7 @@ import serial_store as SS
 import sheet_serials as SHEETS_SEQ
 import backup
 import proofs as PROOFS
+import proof_library as PLIB
 import rollprint as ROLLPRINT
 import attention as ATTN
 from generators import decode_epc
@@ -1083,11 +1084,153 @@ def api_stamp():
         r = conn.execute("""SELECT (SELECT COUNT(*) FROM jobs) c, (SELECT MAX(updated_at) FROM jobs) m,
                                (SELECT MAX(id) FROM activity) a,
                                (SELECT value FROM app_settings WHERE key='priority_version') p,
-                               (SELECT COUNT(*) || ':' || IFNULL(MAX(hidden_at), '') FROM attention_hidden) h""").fetchone()
+                               (SELECT COUNT(*) || ':' || IFNULL(MAX(hidden_at), '') FROM attention_hidden) h,
+                               (SELECT IFNULL(MAX(id), 0) FROM proof_log) pl""").fetchone()
+        proofs_open = PLIB.open_count(conn)
     h = {**SS.health(), "registry_gaps": _registry_gap_count["n"]}
-    return jsonify({"stamp": f"{r['c']}|{r['m']}|{r['a']}|{r['p']}|{r['h']}",
+    return jsonify({"stamp": f"{r['c']}|{r['m']}|{r['a']}|{r['p']}|{r['h']}|{r['pl']}",
+                    "proofs_open": proofs_open,
                     "serials_ok": h["registry_ok"] and not h["conflicts"], "serials": h,
                     "backup": backup_health()})
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# Proofs library
+# ══════════════════════════════════════════════════════════════════════════════
+def _proof_write(fn):
+    """Run fn(conn, now, who) and commit. A ProofError leaves the `with` block, so the write rolls back and
+    no lock is held while the error is answered."""
+    try:
+        with DB.connect() as conn:
+            out = fn(conn, datetime.now(), actor())
+            conn.commit()
+    except PLIB.ProofError as e:
+        return err(str(e), e.code)
+    return out
+
+
+def _proof_upload():
+    f = request.files.get("file")
+    return f.read() if f else b""
+
+
+def _proof_version(vid):
+    with DB.connect() as conn:
+        return conn.execute("SELECT * FROM proof_versions WHERE id=?", (vid,)).fetchone()
+
+
+@app.route("/api/proofs")
+def api_proofs():
+    a = request.args
+    try:
+        page, per = int(a.get("page", 1)), int(a.get("per", 50))
+    except ValueError:
+        return err("Bad page or size")
+    with DB.connect() as conn:
+        out = PLIB.search(conn, a.get("q", ""), a.get("state", ""), a.get("customer", ""), a.get("label_size", ""),
+                          a.get("kind", ""), a.get("sort", "customer"), a.get("dir") == "desc", page, per)
+        out["open"] = PLIB.open_count(conn)
+    return jsonify(out)
+
+
+@app.route("/api/proofs/<int:pid>")
+def api_proof(pid):
+    with DB.connect() as conn:
+        out = PLIB.get(conn, pid)
+    return jsonify(out) if out else err("Proof not found", 404)
+
+
+@app.route("/api/proofs", methods=["POST"])
+def api_proof_add():
+    out = _proof_write(lambda c, now, who: PLIB.add_proof(
+        c, {k: request.form.get(k) for k in PLIB.FIELDS}, _proof_upload(), who, now, request.form.get("note", "")))
+    return out if isinstance(out, tuple) else (jsonify(out), 201)
+
+
+@app.route("/api/proofs/<int:pid>/versions", methods=["POST"])
+def api_proof_add_version(pid):
+    out = _proof_write(lambda c, now, who: PLIB.add_version(
+        c, pid, _proof_upload(), who, now, request.form.get("note", "")))
+    return out if isinstance(out, tuple) else (jsonify(out), 201)
+
+
+@app.route("/api/proofs/<int:pid>", methods=["PATCH"])
+def api_proof_update(pid):
+    data = request.get_json(silent=True) or {}
+    out = _proof_write(lambda c, now, who: PLIB.update_proof(
+        c, pid, {k: data[k] for k in PLIB.FIELDS if k in data}, who, now))
+    return out if isinstance(out, tuple) else jsonify({"success": True})
+
+
+@app.route("/api/proofs/versions/<int:vid>/approve", methods=["POST"])
+def api_proof_approve(vid):
+    d = request.get_json(silent=True) or {}
+    out = _proof_write(lambda c, now, who: PLIB.approve(
+        c, vid, d.get("on"), d.get("by"), d.get("reference"), who, now))
+    return out if isinstance(out, tuple) else jsonify({"success": True})
+
+
+@app.route("/api/proofs/versions/<int:vid>/unapprove", methods=["POST"])
+def api_proof_unapprove(vid):
+    out = _proof_write(lambda c, now, who: PLIB.unapprove(c, vid, who, now))
+    return out if isinstance(out, tuple) else jsonify({"success": True})
+
+
+@app.route("/api/proofs/versions/<int:vid>/pdf")
+def api_proof_pdf(vid):
+    v = _proof_version(vid)
+    if not v:
+        return err("Proof version not found", 404)
+    path = v["pdf_path"]
+    if not path or not os.path.isfile(path):
+        return err("This PDF can't be read right now.", 404, path=path)
+    return send_file(path, mimetype="application/pdf", max_age=0)
+
+
+@app.route("/api/proofs/versions/<int:vid>/print", methods=["POST"])
+def api_proof_print(vid):
+    v = _proof_version(vid)
+    if not v:
+        return err("Proof version not found", 404)
+    if not v["pdf_path"] or not os.path.isfile(v["pdf_path"]):
+        return err("This PDF can't be read right now.", 404, path=v["pdf_path"])
+    msg = PROOFS.print_pdf(v["pdf_path"])
+    return err(msg) if msg else jsonify({"success": True})
+
+
+@app.route("/api/proofs/versions/<int:vid>/open-folder", methods=["POST"])
+def api_proof_open_folder(vid):
+    if request.remote_addr not in ("127.0.0.1", "::1"):
+        return err("Open folder only works on the host PC", 403)
+    v = _proof_version(vid)
+    folder = os.path.dirname(v["pdf_path"]) if v and v["pdf_path"] else ""
+    if not folder or not os.path.isdir(folder):
+        return err("Folder not found")
+    cmd = {"Windows": ["explorer", folder], "Darwin": ["open", folder]}.get(SYSTEM, ["xdg-open", folder])
+    subprocess.Popen(cmd)
+    return jsonify({"success": True})
+
+
+@app.route("/api/proofs/import")
+def api_proof_import_info():
+    path = PLIB.PROOF_REGISTRY
+    return jsonify({"path": path, "found": os.path.isfile(path)})
+
+
+@app.route("/api/proofs/import", methods=["POST"])
+def api_proof_import():
+    out = _proof_write(lambda c, now, who: PLIB.import_registry(c, PLIB.PROOF_REGISTRY, who, now))
+    return out if isinstance(out, tuple) else jsonify(out)
+
+
+@app.route("/api/proofs/export")
+def api_proof_export():
+    out = _proof_write(lambda c, now, who: (PLIB.export_workbook(c, who, now), now))
+    if not isinstance(out[0], bytes):
+        return out
+    data, now = out
+    return send_file(io.BytesIO(data), as_attachment=True, download_name=f"Proof Registry {now:%Y-%m-%d}.xlsx",
+                     mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 
 # ══════════════════════════════════════════════════════════════════════════════
