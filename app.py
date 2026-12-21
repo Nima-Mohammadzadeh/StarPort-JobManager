@@ -52,7 +52,7 @@ from lists import CUSTOMERS, LABEL_SIZES, RIBBONS
 import stock_parts as STOCK
 import ribbon as RIBBON
 
-APP_VERSION = "3.7.0"
+APP_VERSION = "3.9.0"
 DEFAULT_TEMPLATE_DIR = r"Z:\3 Encoding and Printing Files\Master Templates"
 STATUSES    = ["Pending", "In Progress", "On Hold", "Complete", "Cancelled"]
 JUNK_PO     = {"0", "00", "000", "na", "n/a", "none", "-", "--", "tbd", "x"}

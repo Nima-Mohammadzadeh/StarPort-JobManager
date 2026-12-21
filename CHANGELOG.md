@@ -16,6 +16,40 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ### Added
 - Tools > Suggestions box: anyone can send an idea or problem, name optional; the box clears once it is recorded. The Suggestions hub lists open suggestions. Complete records who worked on it (operator list) and the date it was taken care of, and keeps it under Completed. Clear drops one without work; cleared ones can be put back for 30 days.
 
+## [3.9.0] - 2026-12-20
+
+### Changed
+- Roll tracking: the Name box on a roll starts on this PC's name when it is one of the encoder names, and picking a name makes it this PC's name, so the same person isn't picked again for every roll. The name is still shown on each roll and can be changed before Start or Complete.
+- Job details: Set status in the ⋯ menu changes nothing until Apply is pressed.
+- Jobs screen: a roll left unfinished reads "left in progress", the same words Roll tracking uses, instead of "paused".
+- The serial and backup notes at the top are buttons that work from the keyboard, and a warning there stays visible on narrow screens.
+
+### Fixed
+- Settings, This PC: "Default name on this PC" is now saved when you leave the box. It was never saved before.
+- Roll tracking on tablets and narrow windows no longer scrolls sideways, and opening a job brings it into view below the job list.
+- When the job list can't be loaded, the Jobs and Roll tracking screens say so with a Retry button instead of quietly showing old rows. Both show "Loading jobs…" until the first list arrives.
+- Warnings from creating a job (a file that wasn't written, the serial registry offline) stay at the top of the job's details until dismissed, not only in a message that disappears.
+- Messages at the bottom of the screen and six dialogs are announced by screen readers.
+- Stock list help text: "an item code".
+
+## [3.8.0] - 2026-12-18
+
+### Added
+- Batch add has Due date and Notes columns, after Ribbon so spreadsheets already laid out for pasting still line up. Dates like 1/15/2027, 1/15/27 and 2027-01-15 are understood.
+
+### Changed
+- New job: Customer, Item code, Label size, Inlay type and Ribbon now open the app's own dropdown instead of the browser's suggestion list. Click to see every choice, type to narrow it (matches at the start come first), pick with the mouse or the arrow keys and Enter. Item codes show their size and inlay beside them. Anything typed that isn't on the list is still kept.
+- New job: the Item code label is shorter so its box lines up with Label size and Inlay type.
+- New job and Batch add: the Item code list offers only the stock list. Codes typed on earlier jobs are no longer suggested, though any code can still be typed.
+- New job and Batch add: Your name lists the names in Settings → Encoder names, plus this PC's name. Names picked up from the activity log (anything once typed in a "who" box) are only offered while that list is empty.
+- Batch add, reworked:
+  - Columns have fixed widths, so results are no longer cut off at the right edge. Each row has a number and a remove button, and the header stays in view while scrolling.
+  - Problems show under the row they belong to, before anything is created: a missing customer or item, a bad UPC, numbers that aren't whole numbers, a ticket used twice in the paste, and a ticket that already has a job.
+  - A stock item code fills in its label size and inlay, and a typed size or inlay that differs from the stock list is pointed out.
+  - Created rows link to their job and keep their warnings. "Remove created rows" clears them, and "Clear all" asks first.
+  - Pasting skips a header row, keeps quoted cells together, accepts 5,000 and 2%, and says when columns were left out. Enter moves down a row.
+  - Customer, Label size, Inlay, Item code and Ribbon use the in-app dropdown.
+
 ## [3.7.0] - 2026-12-18
 
 ### Added

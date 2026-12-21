@@ -70,3 +70,12 @@ def test_name_list_leaves_out_the_app_itself(jm):
         conn.commit()
     names = jm.app.app.test_client().get("/api/meta").get_json()["names"]
     assert set(names) == {"Priya", "Sam"}
+
+
+def test_batch_add_node_tests():
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed")
+    r = subprocess.run([node, "--test", os.path.join(HERE, "batch_test.js")],
+                       capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stdout + r.stderr
