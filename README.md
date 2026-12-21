@@ -19,7 +19,8 @@ app, and a test checklist) is the separate **Job Manager 3.0 documentation**.
 
 ## Updating the app
 
-Close the app, copy the new files over the existing Job Manager folder, and start `run.bat`.
+Close the app, copy the new files over the existing Job Manager folder (including the `services`,
+`routes` and `static` folders), and start `run.bat`.
 `local.db`, `serial_registry`, `config.ini` and `backups` are yours and are not part of the app files,
 so they stay as they are. The first start after an update brings the database up to date by itself
 (it prints `updated to version N`).
@@ -111,7 +112,9 @@ is flagged as a conflict.
 
 | File | Purpose |
 |---|---|
-| `app.py` | Server and API |
+| `app.py` | Starts the server: registers the routes, updates the database, starts backups and syncs |
+| `services/` | What the app does: jobs, rolls, serials, templates, backups (see `docs/architecture.md`) |
+| `routes/` | The web API and pages, one file per area |
 | `db.py` | The one way to open the app database (connections close themselves) |
 | `job_build.py` | Remembers what a half-made job has taken so a failure is undone in one place |
 | `migrations.py` | Database version and the numbered steps that update it, each run once |

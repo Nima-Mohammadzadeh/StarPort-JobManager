@@ -1,6 +1,7 @@
 # Job Manager
 
-Flask app (`app.py`, templates in `templates/`) that tracks RFID label jobs, serial ranges and rolls for the
+Flask app (`app.py` starts it; logic in `services/`, HTTP routes in `routes/`, templates in `templates/`;
+see `docs/architecture.md`) that tracks RFID label jobs, serial ranges and rolls for the
 encoding team. One host PC runs it on port 5050; everyone else uses a browser.
 
 # Never touch production data or serials

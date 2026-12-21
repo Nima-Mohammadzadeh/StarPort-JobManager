@@ -24,7 +24,7 @@ os.makedirs(SITE, exist_ok=True)
 for f in os.listdir(ROOT):
     if f.endswith(".py"):
         shutil.copy2(os.path.join(ROOT, f), SITE)
-for d in ("templates", "static"):
+for d in ("templates", "static", "services", "routes"):
     shutil.rmtree(os.path.join(SITE, d), ignore_errors=True)
     shutil.copytree(os.path.join(ROOT, d), os.path.join(SITE, d))
 shutil.copy2(os.path.join(ROOT, "CHANGELOG.md"), SITE)          # Help > What's new

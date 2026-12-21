@@ -52,9 +52,13 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Completing a job now rains confetti over the whole screen after the burst from the button.
 - Removed the hidden Roll Runner game in Settings and its shared top 5 leaderboard.
 - Archive: sorting by ticket, customer or item is much faster on a large archive.
+- Main page: its script and styles files are sent compressed too (the script drops from 275 KB to about 80 KB), and the browser still reuses its copy when they haven't changed.
+- Behind the scenes: app.py is split into `services/` (what the app does) and `routes/` (one file of web calls per area), with the layout in docs/architecture.md. When updating, copy the `services`, `routes` and `static` folders too.
 
 ### Fixed
 - Editing a job no longer logs "changed notes" (or another field) when only spaces differ.
+- A bad number stored in Settings (backup hours, backups kept, auto-archive hours) no longer stops pages from loading; it falls back to its default and saved values are kept in range.
+- Template sync and backup timer restarts can no longer run twice at the same time (two Settings saves close together could start a second sync).
 - Tools, Encoding database: a bad Overage % now says so instead of a server error. No serials are taken.
 - Tools, Print roll sheet and Print checklist: a bad Overage % is read as 0 instead of a server error.
 - The activity list answers a bad number with a message instead of a server error.
