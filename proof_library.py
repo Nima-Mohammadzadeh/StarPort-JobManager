@@ -187,6 +187,11 @@ def _stale(v):
     return ProofError(f"This version is {STATE_LABEL[v['state']]} now. Reload the proof.", 409)
 
 
+def _lost_race(conn, version_id):
+    v = conn.execute("SELECT * FROM proof_versions WHERE id=?", (version_id,)).fetchone()
+    return _stale(v) if v else ProofError("That version no longer exists.", 404)
+
+
 def approve(conn, version_id, on, by, reference, who, now):
     on, by, reference = (on or "").strip(), (by or "").strip(), (reference or "").strip()
     try:
@@ -203,8 +208,10 @@ def approve(conn, version_id, on, by, reference, who, now):
         raise ProofError("That version no longer exists.", 404)
     if v["state"] != "awaiting":
         raise _stale(v)
-    conn.execute("UPDATE proof_versions SET state='approved', approved_on=?, approved_by=?, approval_ref=? WHERE id=?",
-                 (on, by, reference, version_id))
+    # The state is checked again in the UPDATE: another PC may have acted since the read above.
+    if not conn.execute("UPDATE proof_versions SET state='approved', approved_on=?, approved_by=?, approval_ref=? "
+                        "WHERE id=? AND state='awaiting'", (on, by, reference, version_id)).rowcount:
+        raise _lost_race(conn, version_id)
     replaced = _supersede_older(conn, v["proof_id"], version_id, who, now, ("draft", "awaiting", "approved"), v["n"])
     conn.execute("UPDATE proofs SET updated_at=? WHERE id=?", (_ts(now), v["proof_id"]))
     log(conn, "approved", now, v["proof_id"], version_id, who,
@@ -217,8 +224,9 @@ def unapprove(conn, version_id, who, now):
         raise ProofError("That version no longer exists.", 404)
     if v["state"] != "approved":
         raise _stale(v)
-    conn.execute("""UPDATE proof_versions SET state='awaiting', approved_on=NULL, approved_by=NULL, approval_ref=NULL
-                    WHERE id=?""", (version_id,))
+    if not conn.execute("""UPDATE proof_versions SET state='awaiting', approved_on=NULL, approved_by=NULL,
+                           approval_ref=NULL WHERE id=? AND state='approved'""", (version_id,)).rowcount:
+        raise _lost_race(conn, version_id)
     row = conn.execute("SELECT detail FROM proof_log WHERE version_id=? AND kind='approved' ORDER BY id DESC LIMIT 1",
                        (version_id,)).fetchone()
     try:

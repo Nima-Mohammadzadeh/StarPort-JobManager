@@ -182,3 +182,38 @@ def test_approve_stale_version(lib):
     with pytest.raises(lib.ProofError) as e:
         _approve(lib, 99999)
     assert e.value.code == 404
+
+
+class _RaceConn:
+    """Wraps a connection; after the first version read, runs `hook` (another PC acting) before the caller goes on."""
+    def __init__(self, conn, hook):
+        self.c, self.hook = conn, hook
+
+    def execute(self, sql, *a):
+        cur = self.c.execute(sql, *a)
+        if self.hook and sql.startswith("SELECT * FROM proof_versions WHERE id"):
+            row, hook, self.hook = cur.fetchone(), self.hook, None
+            hook()
+            return type("R", (), {"fetchone": lambda s: row})()
+        return cur
+
+
+def test_approve_and_unapprove_lose_a_race_cleanly(lib, jm):
+    other = jm.app.get_db()
+    r = _add(lib)
+    def other_approves():
+        lib.approve(other, r["version_id"], "2026-12-21", "First PC", "ref1", "Sam", NOW); other.commit()
+    with pytest.raises(lib.ProofError) as e:
+        lib.approve(_RaceConn(lib.conn, other_approves), r["version_id"], "2026-12-21", "Second PC", "ref2", "Dana", NOW)
+    assert e.value.code == 409
+    lib.conn.rollback()                                       # as a route does on an error
+    d = lib.get(lib.conn, r["proof_id"])
+    assert d["versions"][0]["approved_by"] == "First PC" and [l["kind"] for l in d["log"]].count("approved") == 1
+
+    def other_unapproves():
+        lib.unapprove(other, r["version_id"], "Sam", NOW); other.commit()
+    with pytest.raises(lib.ProofError) as e:
+        lib.unapprove(_RaceConn(lib.conn, other_unapproves), r["version_id"], "Dana", NOW)
+    assert e.value.code == 409
+    assert [l["kind"] for l in lib.get(lib.conn, r["proof_id"])["log"]].count("unapproved") == 1
+    other.close()
