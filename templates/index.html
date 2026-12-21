@@ -5115,7 +5115,7 @@ function helpHome() {
   const first = a => a && a.pages[0] ? a.pages[0].id : '';
   const area = id => HELP.areas.find(a => a.id === id);
   const tile = (id, title, sub) => HELP_BY_ID[id] ? `<a class="hh-tile" href="#help/${esc(id)}"><b>${esc(title)}</b><span>${esc(sub)}</span></a>` : '';
-  return `<h2 class="hp-title">How can we help?</h2>
+  return `<h2 class="hp-title">Need Help?</h2>
     <p class="hp-lede">Search above, or start with one of these.</p>
     <div class="hh-tiles">
       ${tile(first(area('jm')), 'Something went wrong', 'Common problems and what to do')}
