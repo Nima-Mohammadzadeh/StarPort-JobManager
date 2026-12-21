@@ -119,3 +119,21 @@ def test_stamp_moves_when_a_proof_changes(api):
     add(api)
     s2 = api.get("/api/stamp").get_json()
     assert s1["stamp"] != s2["stamp"] and (s1["proofs_open"], s2["proofs_open"]) == (0, 1)
+
+
+def test_a_database_conflict_is_a_plain_409(api, monkeypatch):
+    import sqlite3
+    import proof_library as L
+    pid = add(api).get_json()["proof_id"]
+    real = L.add_version
+    def clash(*a, **k):
+        real(*a, **k)                                      # writes, then another PC wins the race
+        raise sqlite3.IntegrityError("UNIQUE constraint failed: proof_versions.proof_id, proof_versions.n")
+    monkeypatch.setattr(L, "add_version", clash)
+    up = lambda: api.post(f"/api/proofs/{pid}/versions", headers=api.H, content_type="multipart/form-data",
+                          data={"file": (io.BytesIO(PDF + b"2"), "v2.pdf")})
+    r = up()
+    assert r.status_code == 409 and r.get_json() == {"error": "Someone else changed this proof just now. Reload it and try again."}
+    assert api.get(f"/api/proofs/{pid}").get_json()["proof"]["versions"] == 1      # rolled back
+    monkeypatch.setattr(L, "add_version", real)
+    assert up().status_code == 201

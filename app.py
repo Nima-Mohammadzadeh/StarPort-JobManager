@@ -24,6 +24,7 @@ import threading
 import subprocess
 import io
 import base64
+import sqlite3
 from html import escape
 from datetime import datetime, timedelta
 from types import SimpleNamespace
@@ -1098,14 +1099,16 @@ def api_stamp():
 # Proofs library
 # ══════════════════════════════════════════════════════════════════════════════
 def _proof_write(fn):
-    """Run fn(conn, now, who) and commit. A ProofError leaves the `with` block, so the write rolls back and
-    no lock is held while the error is answered."""
+    """Run fn(conn, now, who) and commit. A ProofError or a constraint clash leaves the `with` block, so the
+    write rolls back and no lock is held while the error is answered."""
     try:
         with DB.connect() as conn:
             out = fn(conn, datetime.now(), actor())
             conn.commit()
     except PLIB.ProofError as e:
         return err(str(e), e.code)
+    except sqlite3.IntegrityError:          # e.g. two PCs adding a version to one proof at once
+        return err("Someone else changed this proof just now. Reload it and try again.", 409)
     return out
 
 
