@@ -7,15 +7,16 @@ const path = require('node:path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'templates', 'index.html'), 'utf8');
 const m = html.match(/\/\* batch-logic:start \*\/([\s\S]*?)\/\* batch-logic:end \*\//);
 assert.ok(m, 'batch-logic markers not found in templates/index.html');
-const L = new Function(m[1] + '; return {BCOLS, batchSplit, batchIsHeader, batchDate, batchValues, batchCheck, batchSummary};')();
+const L = new Function(m[1] + '; return {BCOLS, BPASTE, batchSplit, batchIsHeader, batchDate, batchValues, batchCheck, batchSummary};')();
 const upcProblem = u => (!u || /^\d{12}$/.test(u) ? null : 'Digits only');
 const row = o => ({customer: 'Acme', title: 'Tag', ...o});
 const check = (rows, ctx = {}) => L.batchCheck(rows, {upcProblem, ...ctx});
 
-test('columns keep the order spreadsheets are laid out in; new ones are last', () => {
-  assert.deepStrictEqual(L.BCOLS.map(c => c.k).slice(0, 13), ['job_ticket', 'customer', 'title', 'label_size', 'inlay_type', 'part_number',
+test('pasted columns keep the order spreadsheets are laid out in; new ones are last', () => {
+  assert.deepStrictEqual(L.BPASTE.map(c => c.k).slice(0, 13), ['job_ticket', 'customer', 'title', 'label_size', 'inlay_type', 'part_number',
     'po_number', 'upc', 'quantity', 'lpr', 'qty_db', 'overage_pct', 'ribbon']);
-  assert.deepStrictEqual(L.BCOLS.map(c => c.k).slice(13), ['due_date', 'notes']);
+  assert.deepStrictEqual(L.BPASTE.map(c => c.k).slice(13), ['due_date', 'notes', 'material', 'start_serial']);
+  assert.deepStrictEqual(L.BCOLS.filter(c => c.select).map(c => c.k), ['kind']);   // Type is a drop-down, never filled by a plain paste
 });
 test('paste: tabs, Windows line ends, blank lines and quoted cells', () => {
   assert.deepStrictEqual(L.batchSplit('a\tb\r\n\r\nc\t d \r\n'), [['a', 'b'], ['c', 'd']]);
@@ -70,4 +71,5 @@ test('summary line', () => {
   assert.strictEqual(L.batchSummary(3, 1), '4 rows, 1 needs fixing');
   assert.strictEqual(L.batchSummary(0, 2), '2 rows, 2 need fixing');
   assert.strictEqual(L.batchSummary(1, 0), '1 row ready');
+  assert.strictEqual(L.batchSummary(3, 0, 2), '3 rows, 2 with blank fields');
 });

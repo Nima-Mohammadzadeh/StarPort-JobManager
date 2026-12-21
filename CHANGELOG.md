@@ -47,6 +47,15 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ### Added
 - Tools > Customer data sheets: set up a new customer's data sheet in the app (fixed text, serial and combined columns, EPC column, first serial) with a live preview. It follows the same rules as CDO, Venture and Excelta (24 hex characters, counts up, never repeats, scan lookup works) and is checked by the same shared tests.
 - Job > ⋯ > Build roll tracker from data file: reads the job's Data file(s) (Excel or CSV, upload from the window), cuts the rows into rolls and takes each roll's first and last EPC from the file. Preview first; refused once a roll has started.
+### Added
+- Batch add: a Type drop-down on each row: Auto (decides from the UPC and customer as before), UPC item, one of the customer databases (GO2, CDO, Venture Research, Excelta) or Special (no UPC). A database fills in its customer and refuses a UPC or another customer's name.
+- Batch add: Material and Start serial columns, after Notes so spreadsheets already laid out for pasting still line up. A start serial means "I'll specify the start", as in the New job window. A stock item code also fills in Material (Clear Wet / White Wet from its letters).
+- Batch add: paste with a header row (Ticket, Customer, UPC, Qty, ...) and the columns can be in any order.
+- Batch add: each row is also checked the way Create will make it. Blank customer, item, item code, label size, inlay, material and LPR are filled from the last job with the same UPC and shown in grey. Amber marks a blank ticket, item code, material, LPR, due date or template, and Create asks once before making rows that still have them. The note under each row says when it gets a customer data sheet and which template it picks.
+
+### Fixed
+- Batch add: a blank Over % now takes the default overage from Settings (it used to make the job with 0%).
+- Batch add: a row without a UPC for a customer with a data sheet (GO2, CDO, ...) now gets that data sheet, as the New job window does. It used to become a plain special job with no data file.
 
 ## [3.9.0] - 2026-12-20
 

@@ -251,6 +251,12 @@ table.jobs{width:100%;border-collapse:collapse}
 .bgrid input.bad{border-color:var(--red);background-color:var(--red-soft)}
 .bgrid input.warn{border-color:var(--amber)}
 .bgrid input.auto{background-color:var(--accent-soft)}
+.bgrid input.blank{border-color:var(--amber);background-color:var(--amber-soft)}
+.bgrid input::placeholder{color:var(--muted);font-style:italic}
+.bgrid select{width:100%;min-width:0;border:1px solid var(--line);border-radius:4px;padding:4px 3px;background:var(--surface);color:var(--ink);font:inherit}
+.bgrid select:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 2px var(--accent-soft)}
+.bgrid select.bad{border-color:var(--red);background-color:var(--red-soft)}
+.bgrid .nt .i{color:var(--muted)}
 .bgrid .bx button{border:0;background:none;color:var(--muted);cursor:pointer;width:26px;height:26px;border-radius:5px;font-size:13px}
 .bgrid .bx button:hover{background:var(--red-soft);color:var(--red)}
 .bgrid tr.note td{padding:0 3px 6px}
@@ -1994,7 +2000,8 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
 <div class="ov" id="ov-batch"><div class="modal wide bt" role="dialog" aria-modal="true" aria-labelledby="b-title">
   <div class="m-head"><h2 id="b-title">Batch add</h2><button class="btn quiet x" onclick="closeOv('ov-batch')" aria-label="Close">✕</button></div>
   <div class="m-body">
-    <p class="b-intro">Copy rows from Excel and paste them into any cell: columns fill left to right from there, in the order shown, and a header row is skipped. Rows without a UPC become special jobs (no serials). A stock item code fills in its label size and inlay. Rows that aren't created stay here to fix and retry.</p>
+    <p class="b-intro">Copy rows from Excel and paste them into any cell: columns fill left to right from there, in the order shown. With a header row (Ticket, Customer, UPC, ...) the columns can be in any order. Type: leave it on Auto (a UPC makes a UPC item; no UPC makes a special job, with the customer's database if it has one) or pick one. A stock item code fills in its label size, inlay and material. <b style="color:var(--red)">Red</b> must be fixed, <b style="color:var(--amber-ink)">amber</b> is blank and should be filled, grey text is filled in for you. Rows that aren't created stay here to fix and retry.</p>
+    <datalist id="dl-bmaterials"></datalist>
     <div class="bwrap"><table class="bgrid" id="b-table"><colgroup id="b-cols"></colgroup><thead><tr id="b-head"></tr></thead></table></div>
     <div class="b-tools"><button class="btn sm" onclick="addBatchRows(5)">Add 5 rows</button>
       <button class="btn sm" id="b-clear-done" onclick="clearDoneBatch()" hidden>Remove created rows</button>
@@ -3318,6 +3325,7 @@ async function submitNewJob(allowDup = false, offline = null) {
 /* batch-logic:start */
 /* Batch add: columns, paste parsing and row checks (tests/batch_test.js). New columns go last so existing spreadsheets still paste in order. */
 const BCOLS = [
+  {k: 'kind', label: 'Type', w: 128, select: true},   // a drop-down, not pasted into by position
   {k: 'job_ticket', label: 'Ticket', w: 76},
   {k: 'customer', label: 'Customer', w: 146, list: 'dl-customers', req: true},
   {k: 'title', label: 'Item', w: 146, req: true},
@@ -3333,10 +3341,42 @@ const BCOLS = [
   {k: 'ribbon', label: 'Ribbon', w: 96, list: 'dl-ribbons', max: 40},
   {k: 'due_date', label: 'Due date', w: 100, date: true},
   {k: 'notes', label: 'Notes', w: 170},
+  {k: 'material', label: 'Material', w: 96, list: 'dl-bmaterials'},
+  {k: 'start_serial', label: 'Start serial', w: 100, num: true},
 ];
+const BPASTE = BCOLS.filter(c => !c.select);   // the columns a plain paste fills, left to right
 const BHEAD = new Set(['ticket', 'job ticket', 'job ticket #', 'ticket #', 'customer', 'item', 'description', 'item / description', 'title',
   'label size', 'size', 'inlay', 'inlay type', 'item code', 'part', 'part #', 'part number', 'stock number', 'po', 'po #', 'po number', 'upc',
-  'qty', 'quantity', 'lpr', 'labels per roll', 'qty/db', 'qty per db file', 'over %', 'overage', 'overage %', 'ribbon', 'due', 'due date', 'notes']);
+  'qty', 'quantity', 'lpr', 'labels per roll', 'qty/db', 'qty per db file', 'over %', 'overage', 'overage %', 'ribbon', 'due', 'due date', 'notes',
+  'type', 'material', 'start serial']);
+const BALIASES = {   // header names a pasted header row may use, per column (lower case)
+  kind: ['type', 'job type', 'database', 'kind'],
+  job_ticket: ['ticket', 'job ticket', 'job ticket #', 'ticket #', 'ticket no', 'job #'],
+  customer: ['customer', 'customer name', 'cust'],
+  title: ['item', 'item / description', 'description', 'title', 'product', 'item description'],
+  label_size: ['label size', 'size'], inlay_type: ['inlay', 'inlay type'],
+  part_number: ['item code', 'stock #', 'stock', 'stock number', 'stock no', 'part #', 'part', 'part number', 'part no'],
+  po_number: ['po #', 'po', 'po number', 'purchase order'], upc: ['upc', 'upc code', 'gtin'],
+  quantity: ['qty', 'quantity', 'order qty', 'labels'], lpr: ['lpr', 'labels per roll', 'per roll'],
+  qty_db: ['qty/db', 'qty per db', 'qty per db file', 'db size'], overage_pct: ['over %', 'overage', 'overage %', 'over'],
+  ribbon: ['ribbon', 'ribbon code'], due_date: ['due date', 'due', 'ship date', 'date due'], notes: ['notes', 'note', 'comments', 'instructions'],
+  material: ['material', 'stock material', 'face stock'], start_serial: ['start serial', 'first serial', 'serial start'],
+};
+function bHeaderKeys(cells) {   // the column key for each cell of a pasted header row, or null when it isn't one
+  const norm = v => String(v || '').trim().toLowerCase().replace(/\s+/g, ' ').replace(/[:.]$/, '');
+  const keys = cells.map(c => { const n = norm(c); return Object.keys(BALIASES).find(k => BALIASES[k].includes(n)) || null; });
+  return keys.filter(Boolean).length >= 2 && !cells.some(c => /^\d{6,}$/.test(String(c).trim())) ? keys : null;
+}
+function bKindOptions(sheets) {   // the Type drop-down: Auto, UPC item, each customer database, Special
+  return [['', 'Auto'], ['upc', 'UPC item'], ...sheets.map(d => [d.key, d.customer + ' database']), ['special', 'Special (no UPC)']];
+}
+function bKindValue(text, sheets) {   // a pasted Type cell -> the option value ('' when it can't be matched: Auto)
+  const n = String(text || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  if (['upc', 'upc item', 'standard', 'normal'].includes(n)) return 'upc';
+  if (['special', 'special (no upc)', 'no upc', 'none'].includes(n)) return 'special';
+  const d = sheets.find(x => [x.key, x.customer.toLowerCase(), x.customer.toLowerCase() + ' database'].includes(n));
+  return d ? d.key : '';
+}
 function batchSplit(text) {   // Excel's tab-separated text: rows of cells; quoted cells may hold tabs, newlines and "" quotes
   const rows = []; let row = [], cell = '', i = 0, q = false; const s = String(text || '').replace(/\r\n?/g, '\n');
   for (; i < s.length; i++) {
@@ -3402,24 +3442,51 @@ function batchCheck(rows, ctx) {
     return {errors, warns, fill};
   });
 }
-function batchSummary(ready, bad) {
+/* The server check (POST /api/jobs/batch/check) runs the same steps as Create: Type, data sheet, fills from the last
+   job for the UPC, template, and fields a complete job should have. Its messages say which box they are about. */
+const B_SRV_ERR = [[/^Type/, 'kind'], [/^A UPC item|^This type has no UPC/, 'upc'], [/database is only/, 'customer'], [/^UPC/, 'upc'],
+  [/^Due date/, 'due_date'], [/^Customer/, 'customer'], [/^Item is/, 'title'], [/start serial/i, 'start_serial'], [/^Quantity/, 'quantity'],
+  [/^Labels per roll/, 'lpr'], [/^Qty per DB/, 'qty_db'], [/^Over/, 'overage_pct'], [/^Ticket|^Same ticket/, 'job_ticket'], [/^Material/, 'material'],
+  [/^Item code/, 'part_number']];
+const B_SRV_MISS = {'Ticket': ['job_ticket'], 'Item code': ['part_number'], 'Material': ['material'], 'LPR': ['lpr'], 'Due date': ['due_date'],
+  'Label size / inlay': ['label_size', 'inlay_type']};
+const bSrvKey = msg => (B_SRV_ERR.find(([re]) => re.test(msg)) || [null, ''])[1];
+/* c: batchCheck's entry for a row, s: the server's (null while it hasn't answered for these values).
+   Returns {errors: [{k, msg}], warns: [{k, msg}], blanks: [k], missing: [label], info: [text], filled: {k: {value, from}}}. */
+function batchMerge(c, s) {
+  if (!c) return null;
+  if (!s) return {errors: c.errors, warns: c.warns, blanks: [], missing: [], info: [], filled: {}};
+  const errors = s.errors.map(msg => ({k: bSrvKey(msg), msg}));   // the server checks everything batchCheck does, and knows what it fills in
+  const warns = [...c.warns, ...(s.warns || []).map(msg => ({k: bSrvKey(msg), msg}))];
+  const missing = errors.length ? [] : s.missing, blanks = missing.flatMap(m => B_SRV_MISS[m.replace(/ \(.*\)$/, '')] || []);
+  const info = errors.length ? [] : [s.data_sheet ? 'Special, ' + s.data_sheet.split(':')[0] + ' data sheet' : '',
+    s.template ? 'Template ' + (s.template.name || 'picked') : '', missing.length ? 'Blank: ' + missing.join(', ') : 'Ready'].filter(Boolean);
+  return {errors, warns, blanks, missing, info, filled: s.filled || {}};
+}
+function batchSummary(ready, bad, blank) {
   if (!ready && !bad) return '';
-  return `${ready + bad} row${ready + bad > 1 ? 's' : ''}` + (bad ? `, ${bad} need${bad > 1 ? '' : 's'} fixing` : ' ready');
+  return `${ready + bad} row${ready + bad > 1 ? 's' : ''}` + (bad ? `, ${bad} need${bad > 1 ? '' : 's'} fixing` : '')
+    + (blank ? `, ${blank} with blank fields` : '') + (!bad && !blank ? ' ready' : '');
 }
 /* batch-logic:end */
-const BT = {tickets: {}, asked: new Set()};
+const BT = {tickets: {}, asked: new Set(), srv: null, seq: 0, confirm: ''};   // srv: the last server check {key, rows}
 function openBatch() {
   $('#b-cols').innerHTML = '<col style="width:40px">' + BCOLS.map(c => `<col style="width:${c.w + 6}px">`).join('') + '<col style="width:34px">';
   $('#b-table').style.width = (40 + 34 + BCOLS.reduce((t, c) => t + c.w + 6, 0)) + 'px';
   $('#b-head').innerHTML = '<th class="bn" scope="col">#</th>' + BCOLS.map(c => `<th scope="col" class="${c.req ? 'req' : ''}">${c.label}</th>`).join('') + '<th class="bx" aria-label="Remove row"></th>';
+  $('#dl-bmaterials').innerHTML = ((META && META.materials) || []).map(m => `<option value="${esc(m.name)}">`).join('');
   if (!batchBodies().length) addBatchRows(8);
   $('#b-msg').textContent = ''; njFillNames($('#b-by')); validateBatch(); openOv('ov-batch');
 }
 const batchBodies = () => [...$('#b-table').tBodies];
+const bInputs = tb => tb.querySelectorAll('input,select');
 function addBatchRows(n) {
+  const kinds = bKindOptions(sheetDefs()).map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('');
   for (let i = 0; i < n; i++) {
     const tb = document.createElement('tbody'); tb.className = 'brow';
-    tb.innerHTML = `<tr class="in"><th class="bn" scope="row"></th>` + BCOLS.map(c => `<td><input data-k="${c.k}"${c.list ? ` list="${c.list}"` : ''}${c.max ? ` maxlength="${c.max}"` : ''}${c.data ? ' class="data"' : ''}${c.num ? ' inputmode="numeric"' : ''}${c.date ? ' placeholder="mm/dd/yyyy"' : ''} autocomplete="off"></td>`).join('')
+    tb.innerHTML = `<tr class="in"><th class="bn" scope="row"></th>` + BCOLS.map(c => c.select
+        ? `<td><select data-k="${c.k}" title="Auto: a UPC makes a UPC item; no UPC makes a special job, with the customer's database if it has one">${kinds}</select></td>`
+        : `<td><input data-k="${c.k}"${c.list ? ` list="${c.list}"` : ''}${c.max ? ` maxlength="${c.max}"` : ''}${c.data ? ' class="data"' : ''}${c.num ? ' inputmode="numeric"' : ''}${c.date ? ' placeholder="mm/dd/yyyy"' : ''} autocomplete="off"></td>`).join('')
       + `<td class="bx"><button type="button" tabindex="-1">✕</button></td></tr><tr class="note" hidden><td colspan="${BCOLS.length + 2}"><div class="nt" aria-live="polite"></div></td></tr>`;
     tb.querySelectorAll('input[list]').forEach(comboAttach);
     $('#b-table').appendChild(tb);
@@ -3429,7 +3496,7 @@ function addBatchRows(n) {
 function batchNumber() {
   batchBodies().forEach((tb, i) => {
     tb.querySelector('.bn').textContent = tb.classList.contains('done') ? '✓' : i + 1; tb.querySelector('.bx button').setAttribute('aria-label', `Remove row ${i + 1}`);
-    tb.querySelectorAll('input').forEach(inp => inp.setAttribute('aria-label', `${BCOLS.find(c => c.k === inp.dataset.k).label}, row ${i + 1}`));
+    bInputs(tb).forEach(inp => inp.setAttribute('aria-label', `${BCOLS.find(c => c.k === inp.dataset.k).label}, row ${i + 1}`));
   });
 }
 function batchFilled() { return batchBodies().filter(tb => !tb.classList.contains('done') && [...tb.querySelectorAll('input')].some(i => i.value.trim())).length; }
@@ -3459,19 +3526,25 @@ $('#b-table').addEventListener('paste', e => {
   if (!text.includes('\t') && !text.includes('\n')) return;
   e.preventDefault();
   let lines = batchSplit(text); const said = [];
-  if (lines.length && batchIsHeader(lines[0])) { lines = lines.slice(1); said.push('Skipped the header row.'); }
-  const startCol = BCOLS.findIndex(c => c.k === t.dataset.k), room = BCOLS.length - startCol;
-  const extra = Math.max(0, ...lines.map(l => l.length - room));
+  let keys = lines.length ? bHeaderKeys(lines[0]) : null, extra = 0;
+  if (keys) { lines = lines.slice(1); said.push(`Columns read from the header row: ${keys.filter(Boolean).length} of ${keys.length} matched.`); }
+  else {
+    if (lines.length && batchIsHeader(lines[0])) { lines = lines.slice(1); said.push('Skipped the header row.'); }
+    keys = BPASTE.slice(Math.max(0, BPASTE.findIndex(c => c.k === t.dataset.k))).map(c => c.k);
+    extra = Math.max(0, ...lines.map(l => l.length - keys.length));
+  }
   let tb = t.closest('tbody');
   lines.forEach(line => {
     while (tb && tb.classList.contains('done')) tb = tb.nextElementSibling;
     if (!tb) { addBatchRows(1); tb = $('#b-table').lastElementChild; }
-    const inputs = tb.querySelectorAll('input');
-    line.forEach((v, i) => { const inp = inputs[startCol + i]; if (inp) { inp.value = v; delete inp.dataset.auto; } });
+    line.forEach((v, i) => {
+      const inp = keys[i] && tb.querySelector(`[data-k="${keys[i]}"]`); if (!inp) return;
+      inp.value = inp.tagName === 'SELECT' ? bKindValue(v, sheetDefs()) : v; delete inp.dataset.auto;
+    });
     tb = tb.nextElementSibling;
   });
   said.unshift(`Pasted ${lines.length} row${lines.length === 1 ? '' : 's'}.`);
-  if (extra) said.push(`${extra} column${extra > 1 ? 's' : ''} past ${BCOLS[BCOLS.length - 1].label} ${extra > 1 ? 'were' : 'was'} left out.`);
+  if (extra) said.push(`${extra} column${extra > 1 ? 's' : ''} past ${BPASTE[BPASTE.length - 1].label} ${extra > 1 ? 'were' : 'was'} left out.`);
   $('#b-paste').textContent = said.join(' ');
   validateBatch();
 });
@@ -3479,38 +3552,57 @@ $('#b-table').addEventListener('input', debounce(() => validateBatch(), 250));
 function batchRows() {   // every row in screen order; blank and already created ones are null
   return batchBodies().map(tb => {
     if (tb.classList.contains('done')) return {tb, o: null, done: true};
-    const o = {_auto: {}}; tb.querySelectorAll('input').forEach(i => { o[i.dataset.k] = i.value.trim(); if (i.dataset.auto) o._auto[i.dataset.k] = i.dataset.auto; });
-    return {tb, o: BCOLS.some(c => o[c.k]) ? o : null};
+    const o = {_auto: {}}; bInputs(tb).forEach(i => { o[i.dataset.k] = i.value.trim(); if (i.dataset.auto) o._auto[i.dataset.k] = i.dataset.auto; });
+    return {tb, o: BPASTE.some(c => o[c.k]) ? o : null};
   });
 }
+const batchKey = rows => JSON.stringify(rows.filter(r => r.o).map(r => batchValues(r.o)));
 function batchNote(tb, html) { const n = tb.querySelector('tr.note'); n.hidden = !html; n.querySelector('.nt').innerHTML = html || ''; }
 function validateBatch(quiet) {
   const rows = batchRows(), res = batchCheck(rows.map(r => r.o), {upcProblem, existing: BT.tickets, stock: (META && META.stock) || []});
-  let ready = 0, bad = 0;
-  rows.forEach(({tb, done}, i) => {
+  res.forEach((r, i) => { if (r) Object.entries(r.fill).forEach(([k, v]) => { const inp = rows[i].tb.querySelector(`[data-k="${k}"]`); inp.value = v; if (v) inp.dataset.auto = v; else delete inp.dataset.auto; rows[i].o[k] = v; }); });
+  const key = batchKey(rows), srv = BT.srv && BT.srv.key === key ? BT.srv.rows : null;
+  let ready = 0, bad = 0, blank = 0, n = 0;
+  rows.forEach(({tb, o, done}, i) => {
     if (done) return;
-    const r = res[i], inputs = tb.querySelectorAll('input'), bn = tb.querySelector('.bn');
-    if (r) Object.entries(r.fill).forEach(([k, v]) => { const inp = tb.querySelector(`[data-k="${k}"]`); inp.value = v; if (v) inp.dataset.auto = v; else delete inp.dataset.auto; });
-    inputs.forEach(inp => {
-      const k = inp.dataset.k, e = r && r.errors.some(x => x.k === k);
+    const r = batchMerge(res[i], o && srv ? srv[n++] : null), bn = tb.querySelector('.bn');
+    bInputs(tb).forEach(inp => {
+      const k = inp.dataset.k, e = r && r.errors.some(x => x.k === k), f = r && r.filled[k];
       inp.classList.toggle('bad', !!e); inp.toggleAttribute('aria-invalid', !!e);
+      if (inp.tagName === 'SELECT') return;
       inp.classList.toggle('warn', !!(r && r.warns.some(x => x.k === k)));
+      inp.classList.toggle('blank', !!(r && !e && r.blanks.includes(k) && !inp.value));
       inp.classList.toggle('auto', !!inp.dataset.auto && inp.value === inp.dataset.auto);
-      inp.title = inp.classList.contains('auto') ? 'Filled in from the stock list' : '';
+      inp.placeholder = f ? f.value : k === 'due_date' ? 'mm/dd/yyyy' : '';
+      inp.title = inp.classList.contains('auto') ? 'Filled in from the stock list' : f && !inp.value ? `Blank, so ${f.value} will be used (${f.from})` : '';
     });
     bn.className = 'bn' + (r && r.errors.length ? ' bad' : '');
     if (!r) { batchNote(tb, ''); return; }
-    if (r.errors.length) bad++; else ready++;
+    if (r.errors.length) bad++; else { ready++; if (r.missing.length) blank++; }
     batchNote(tb, [...new Set(r.errors.map(x => x.msg))].map(m => `<span class="e">${esc(m)}</span>`).join('')
-      + [...new Set(r.warns.map(x => x.msg))].map(m => `<span class="w">${esc(m)}</span>`).join(''));
+      + [...new Set(r.warns.map(x => x.msg))].map(m => `<span class="w">${esc(m)}</span>`).join('')
+      + (r.info.length ? `<span class="${r.missing.length ? 'w' : 'i'}">${esc(r.info.join('. '))}</span>` : ''));
   });
-  if (!quiet) $('#b-msg').textContent = batchSummary(ready, bad);
+  if (!quiet) $('#b-msg').textContent = batchSummary(ready, bad, blank);
   const go = $('#b-go'); go.disabled = !ready || bad > 0;
-  if (go.textContent !== 'Creating…') go.textContent = ready && !bad ? `Create ${ready} job${ready > 1 ? 's' : ''}` : 'Create jobs';
+  if (go.textContent !== 'Creating…') go.textContent = BT.confirm === key && blank ? 'Create anyway' : ready && !bad ? `Create ${ready} job${ready > 1 ? 's' : ''}` : 'Create jobs';
   $('#b-clear-done').hidden = !batchBodies().some(tb => tb.classList.contains('done'));
   batchAskTickets(rows);
-  return ready > 0 && bad === 0;
+  if (!srv) batchCheckServerSoon();
+  return {ok: ready > 0 && bad === 0, blank, key, checked: !!srv};
 }
+/* Ask the server what Create would do with each row. Answers for values that have since changed are dropped. */
+async function batchCheckServer() {
+  const rows = batchRows(), key = batchKey(rows), seq = ++BT.seq;
+  if (key === '[]' || (BT.srv && BT.srv.key === key)) return;
+  let d;
+  try { d = await api('/api/jobs/batch/check', {method: 'POST', body: {jobs: JSON.parse(key)}}); }
+  catch (e) { if (seq === BT.seq) $('#b-msg').textContent = e.message; return; }
+  if (seq !== BT.seq) return;
+  BT.srv = {key, rows: d.rows};
+  if ($('#ov-batch').classList.contains('on')) validateBatch();
+}
+const batchCheckServerSoon = debounce(batchCheckServer, 300);
 async function batchAskTickets(rows) {   // tickets that already have a job, looked up once each
   const todo = [...new Set(rows.filter(r => r.o && r.o.job_ticket).map(r => r.o.job_ticket.toLowerCase()))].filter(t => !BT.asked.has(t));
   if (!todo.length) return;
@@ -3520,21 +3612,30 @@ async function batchAskTickets(rows) {   // tickets that already have a job, loo
   if (hit && $('#ov-batch').classList.contains('on')) validateBatch();
 }
 async function submitBatch() {
-  if (!validateBatch()) return;
+  let v = validateBatch();
+  if (v.ok && !v.checked) { await batchCheckServer(); v = validateBatch(); }
+  if (!v.ok || !v.checked) return;
   const by = $('#b-by').value.trim();
   if (!by) { $('#b-msg').textContent = 'Pick your name'; $('#b-by').focus(); return; }
+  if (v.blank && BT.confirm !== v.key) {
+    BT.confirm = v.key; $('#b-go').textContent = 'Create anyway';
+    $('#b-msg').textContent = `${v.blank} row${v.blank > 1 ? 's have' : ' has'} blank fields (amber). Fill them in, or click Create anyway.`;
+    return;
+  }
   const rows = batchRows().filter(r => r.o), btn = $('#b-go'); btn.disabled = true; btn.textContent = 'Creating…';
   localStorage.setItem('jm_operator', by);
-  const jobs = rows.map(({o}) => { const v = batchValues(o); return {...v, created_by: by, job_type: v.upc ? 'standard' : 'special'}; });
+  const jobs = rows.map(({o}) => ({...batchValues(o), created_by: by}));
   try {
     const d = await api('/api/jobs/batch', {method: 'POST', body: {jobs}});
     d.results.forEach(res => {
       const {tb} = rows[res.row], bn = tb.querySelector('.bn');
       if (res.ok) {
-        tb.classList.add('done'); tb.querySelectorAll('input').forEach(i => { i.readOnly = true; i.classList.remove('bad', 'warn', 'auto'); });
+        tb.classList.add('done');
+        bInputs(tb).forEach(i => { if (i.tagName === 'SELECT') i.disabled = true; else { if (!i.value && res.filled && res.filled[i.dataset.k]) i.value = res.filled[i.dataset.k].value; i.readOnly = true; i.classList.remove('bad', 'warn', 'auto', 'blank'); } });
         bn.className = 'bn ok'; bn.textContent = '✓';
         if (jobs[res.row].job_ticket) BT.tickets[jobs[res.row].job_ticket.toLowerCase()] = [res.job_number];
-        const what = [jobs[res.row].job_type === 'special' ? 'special, no serials' : '', res.template ? 'template ' + res.template : 'no template'].filter(Boolean).join(' · ');
+        const what = [res.data_sheet ? res.data_sheet.split(':')[0] + ' data sheet' : !jobs[res.row].upc ? 'special, no serials' : '',
+          res.template ? 'template ' + res.template : 'no template', res.missing && res.missing.length ? 'blank: ' + res.missing.join(', ') : ''].filter(Boolean).join(' · ');
         batchNote(tb, `<span class="k">Created <a onclick="openJob(${+res.job_id})">${esc(res.job_number)}</a> · ${esc(what)}</span>` + res.warnings.map(w => `<span class="w">${esc(w)}</span>`).join(''));
       } else {
         if (res.duplicate_of && jobs[res.row].job_ticket) BT.tickets[jobs[res.row].job_ticket.toLowerCase()] = res.duplicate_of;
@@ -3544,7 +3645,7 @@ async function submitBatch() {
     });
     if (d.created) { loadJobs(); loadMeta(); }
     printRollSheets(d.results.filter(res => res.ok && res.rolls && res.job_id).map(res => ({id: res.job_id, number: res.job_number})));
-    btn.textContent = 'Create jobs';
+    btn.textContent = 'Create jobs'; BT.confirm = ''; BT.srv = null;
     validateBatch(true);
     $('#b-msg').textContent = `${d.created} created` + (d.failed ? `, ${d.failed} not created: see the red notes` : '');
     batchNumber();
