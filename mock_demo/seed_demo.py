@@ -88,6 +88,19 @@ printer(a, 4, "P1", "Priya")
 printer(b, 9, "P2", "Sam")
 printer(b, 10, "P3", "Priya")
 
+# Database changes: files of 2,000 records, rolls of 600, so roll 4 crosses from DB 1 into DB 2 at label 201.
+# Rolls 1-2 done and roll 3 running on P4, each with the database confirmed the way an encoder would.
+r = post("/api/jobs", {"customer": "Globex Sportswear", "title": "Jersey tag", "job_ticket": "40190",
+                       "upc": "070847811169", "quantity": 5000, "lpr": 600, "qty_db": 2000, "overage_pct": 0,
+                       "label_size": '2" x 1"', "inlay_type": "Monza R6", "due_date": "11/12/26"})
+g = (r.get("job") or {}).get("id")
+if g:
+    status(g, "In Progress")
+    for n in (1, 2):
+        post(f"/api/jobs/{g}/rolls/{n}/printer", {"printer": "P4", "operator": "Sam", "db_ack": "O:1"})
+        roll(g, n, "complete", "Sam")
+    post(f"/api/jobs/{g}/rolls/3/printer", {"printer": "P4", "operator": "Sam", "db_ack": "O:1"})
+
 # Job 3: on hold. Job 4: all rolls done (shows the Mark complete prompt). Job 5, 6: queued.
 status(ids[2], "In Progress"); roll(ids[2], 1, "complete", "Sam"); status(ids[2], "On Hold")
 note(ids[2], "Waiting on new artwork approval.", "Dana", imp=True)

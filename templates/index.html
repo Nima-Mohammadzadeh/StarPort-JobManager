@@ -1130,6 +1130,26 @@ html[data-theme=dark]{--on-fill:#06161A; --amber-ink:#EBC98A; --red-ink:#F5B1AB;
 :where(html[data-theme=dark]) .st-pending{border-color:#5A4720}:where(html[data-theme=dark]) .st-complete{border-color:#2A5A36}:where(html[data-theme=dark]) .st-cancelled{border-color:#6B3532}
 :where(html[data-theme=dark]) .note .m .acts button{color:#7E959B}
 /* roll tracker table (mock: 42px rows, 26px pickers, 84px action) */
+/* Database guide (db_guide.py): one status strip, file chips, next change. Colour is never the only signal: each state has a glyph and a word. */
+.dbg{border:1px solid var(--line);border-left:6px solid var(--dbc);border-radius:8px;background:var(--surface);margin-bottom:8px;padding:8px 10px;display:flex;flex-direction:column;gap:6px}
+.dbg.ok{--dbc:#15803D}.dbg.soon{--dbc:#D97706}.dbg.action{--dbc:#EA580C}.dbg.error{--dbc:#DC2626}
+.dbg-top{display:flex;align-items:flex-start;gap:10px}
+.dbg-badge{flex:none;display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px;border-radius:12px;background:var(--dbc);color:#fff;font-weight:700;font-size:12.5px;letter-spacing:.02em;text-transform:uppercase}
+.dbg-txt{flex:1;min-width:0}.dbg-txt b{display:block;font-size:15px}.dbg-txt p{margin:2px 0 0;font-size:14px}
+.dbg-acts{display:flex;gap:6px;flex:none;flex-wrap:wrap}.dbg-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.dbg-foot .grow{flex:1}
+.dbg-facts{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--muted)}.dbg-facts b{color:var(--text,inherit);font-weight:700}
+.dbg-files{display:flex;flex-wrap:wrap;gap:4px}
+.dbg-file{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:6px;padding:2px 7px;font-size:12.5px;background:var(--sunk);position:relative;overflow:hidden}
+.dbg-file i{position:absolute;left:0;bottom:0;height:3px;background:#15803D}
+.dbg-file.active{border-color:var(--dbc);box-shadow:0 0 0 1px var(--dbc);font-weight:700}.dbg-file.done{opacity:.7}.dbg-file.missing{border-color:#DC2626;color:#DC2626}
+.dbg-warn{font-size:13px;color:#B45309}.dbg-warn.bad{color:#DC2626;font-weight:600}
+.rr-sep{font-size:12.5px;font-weight:700;padding:3px 10px;background:#FEF3C7;color:#92400E;border-top:2px solid #F59E0B;border-bottom:1px solid var(--line)}
+.rr-sep::before{content:"\25BC  "}.rr-sep.x{background:#FFEDD5;color:#9A3412;border-top-color:#EA580C}.rr-sep.x::before{content:"\21C4  "}
+.rp-db{padding:6px 10px;border-bottom:1px solid var(--row-line,var(--line));font-size:14px;display:flex;flex-direction:column;gap:4px}
+.rp-db .sw{border:1px solid #EA580C;background:rgba(234,88,12,.08);border-radius:6px;padding:6px 8px}
+.dbh{max-height:340px;overflow:auto;font-size:13.5px}.dbh div{padding:5px 0;border-bottom:1px solid var(--line)}.dbh small{color:var(--muted)}
+.dbq-file{font-size:17px;font-weight:700;margin:4px 0}.dbq-big{border-left:6px solid #EA580C;padding:8px 12px;background:rgba(234,88,12,.08);border-radius:6px}
+html[data-theme=dark] .rr-sep{background:#422006;color:#FCD34D}html[data-theme=dark] .rr-sep.x{background:#431407;color:#FDBA74}
 .rt-card{background:var(--surface);border:1px solid var(--line);border-radius:8px;overflow:hidden;display:flex;flex-direction:column}
 .rt-card .rfilter{margin:0;border:0;border-radius:0;border-bottom:1px solid var(--line);background:var(--sunk);padding:4px;gap:2px}
 .rt-card .rfilter button{border:0;border-radius:5px;height:26px;padding:0 9px;color:#566B70;background:none}
@@ -2175,6 +2195,13 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
   <div class="m-foot"><span class="msg" id="sgh-msg"></span><button class="btn" id="sgh-all" onclick="suggestClearAll()">Clear all</button><button class="btn primary" onclick="closeOv('ov-suggest')">Done</button></div>
 </div></div>
 
+<!-- Database guide: confirm a database load or switch, report a problem, history -->
+<div class="ov" id="ov-db"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="dbq-title">
+  <div class="m-head"><h2 id="dbq-title">Database</h2></div>
+  <div class="m-body stack" id="dbq-body"></div>
+  <div class="m-foot"><span class="msg" id="dbq-msg"></span><button class="btn" id="dbq-cancel">Cancel</button><button class="btn primary" id="dbq-ok">OK</button></div>
+</div></div>
+
 <!-- Template library: one small dialog for rename, move, duplicate and new folder -->
 <div class="ov" id="ov-tpl"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="tp2-title">
   <div class="m-head"><h2 id="tp2-title"></h2></div>
@@ -2926,7 +2953,7 @@ function closeOv(id) { $('#' + id).classList.remove('on'); }
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   const open = [...document.querySelectorAll('.ov.on')].pop();
-  if (open) { if (open.id === 'ov-name') nmDone(false); else open.classList.remove('on'); return; }
+  if (open) { if (open.id === 'ov-name') nmDone(false); else if (open.id === 'ov-db') dbqDone(false); else open.classList.remove('on'); return; }
   const more = $('#jm-more');
   if (more && more.open) { more.open = false; more.querySelector('summary').focus(); return; }
   if (jobOpen()) closeDrawer();
@@ -4257,6 +4284,29 @@ function rtPick(pick, dflt) {
   return p;
 }
 /* roll-tracker-logic:end */
+/* db-guide-logic:start */
+/* Plain helpers for the database guide (tested in tests/db_guide_test.js). g is db_guide from /api/jobs/<id>. */
+const DB_STATE = {ok: ['\u2713', 'Normal'], soon: ['\u25B2', 'Change soon'], action: ['!', 'Action needed'], error: ['\u2715', 'Stop']};
+function dbState(status) { const s = DB_STATE[status] || DB_STATE.ok; return {glyph: s[0], word: s[1]}; }
+function dbFile(g, key) { return (g && g.files || []).find(f => f.key === key) || null; }
+function dbFileWords(f) { return f ? f.label + (f.name ? ' (' + f.name + ')' : '') : ''; }
+/* The badge on a roll row: where this roll changes database, or null. */
+function dbRowBadge(g, n) {
+  if (!g || !g.multi) return null;
+  const c = (g.changes || []).filter(x => x.roll_number === n);
+  if (!c.length) return null;
+  const f = dbFile(g, c[0].to_key), short = f ? f.short : '';
+  return c[0].inside ? {text: '\u21C4 ' + short + ' @' + c[0].at, cross: true, title: 'Switch to ' + dbFileWords(f) + ' at label ' + c[0].at + ' of this roll'}
+    : {text: '\u25B6 ' + short, cross: false, title: 'This roll starts ' + dbFileWords(f)};
+}
+/* What the roll prints, one line per database it uses. */
+function dbRollLines(g, n) {
+  const segs = g && g.rolls ? g.rolls[String(n)] || [] : [];
+  return segs.map((s, i) => ({key: s.key, file: dbFile(g, s.key), from: s.from, to: s.to, at: s.at, count: s.count, switchAt: i > 0 ? s.at : null}));
+}
+/* Running roll waiting on a switch confirmation, or null. */
+function dbRollSwitch(g, n) { return (g && g.switches || []).find(s => s.roll_number === n) || null; }
+/* db-guide-logic:end */
 let FLOOR = [], FLOOR_FILTER = 'running', WORK = null, WORK_ROLL = null, ROLL_FILTER = 'all', RECS = {};
 let PRINTERS = {printers: [], busy: []};
 function setRollFilter(k) { ROLL_FILTER = k; renderWorkKeep(); }
@@ -4477,7 +4527,7 @@ async function rowPick(n, key, value) {
     const who = await rollWho(n, value ? `Who is loading roll ${n} on ${value}?` : `Who is taking roll ${n} off its printer?`); if (!who) return rowRefresh(n, key);
     INFLIGHT.add(k);
     try {
-      await api(`/api/jobs/${j.id}/rolls/${n}/printer`, {method: 'POST', body: {printer: value, operator: who}});
+      if (!await dbSend(`/api/jobs/${j.id}/rolls/${n}/printer`, {printer: value, operator: who})) return rowRefresh(n, key);
       toast(value ? `Roll ${n} is on ${value}` : `Roll ${n} taken off its printer`);
       delete ROW_PICK[k]; ROW_NEED = null; await openWork(j.id); loadFloor(true); rowFocus(n, key);
     } catch (e) { toast(e.message, true); rowRefresh(n, key); }
@@ -4505,11 +4555,11 @@ async function rowAct(n) {
     if (act.kind === 'start') {
       if (!busyOk(pk.printer, r)) { ROW_PICK[k] = {...pk, printer: ''}; return rowRefresh(n); }
       const who = await rollWho(n, `Who is loading roll ${n} on ${pk.printer}?`); if (!who) return;
-      await api(`/api/jobs/${j.id}/rolls/${n}/printer`, {method: 'POST', body: {printer: pk.printer, operator: who}});
+      if (!await dbSend(`/api/jobs/${j.id}/rolls/${n}/printer`, {printer: pk.printer, operator: who})) return;
       toast(`Roll ${n} is on ${pk.printer}`);
     } else {
       const who = await rollWho(n, `Who completed roll ${n}?`, `${j.customer}, ticket ${j.job_ticket || j.job_number}`); if (!who) return;
-      await api(`/api/jobs/${j.id}/rolls/${n}`, {method: 'POST', body: {status: 'complete', operator: who}});
+      if (!await dbSend(`/api/jobs/${j.id}/rolls/${n}`, {status: 'complete', operator: who})) return;
       toast(`Roll ${n} done`);
       const next = rtNextOpen(WORK.rolls, n, isDone); if (next) WORK_ROLL = next;
     }
@@ -4519,10 +4569,16 @@ async function rowAct(n) {
   } catch (e) { toast(e.message, true); }
   finally { INFLIGHT.delete(k); }
 }
+/* A line above each roll where the database changes, so the change is seen before the roll is started. */
+function rollRowsHtml(list, noteRolls) {
+  return list.map(r => { const bd = dbRowBadge(WORK.db_guide, r.roll_number);
+    return (bd ? `<div class="rr-sep ${bd.cross ? 'x' : ''}" role="presentation">${esc(bd.cross ? `${bd.title.replace(' of this roll', ' of roll ' + r.roll_number)}` : `Roll ${r.roll_number} starts ${bd.title.replace('This roll starts ', '')}`)}</div>` : '')
+      + rollRowHtml(r, noteRolls); }).join('');
+}
 function rollBatchesHtml(rolls, noteRolls) {
   const shown = rolls.filter(r => ROLL_FILTER === 'all' || RSTATE(r) === ROLL_FILTER || r.roll_number === WORK_ROLL);
   if (!shown.length) return '<div class="empty" style="padding:18px 8px">No rolls here.</div>';
-  if (rolls.length <= BATCH) return `<div class="rb-body">${shown.map(r => rollRowHtml(r, noteRolls)).join('')}</div>`;
+  if (rolls.length <= BATCH) return `<div class="rb-body">${rollRowsHtml(shown, noteRolls)}</div>`;
   const blocks = {};
   shown.forEach(r => (blocks[Math.floor((r.roll_number - 1) / BATCH)] = blocks[Math.floor((r.roll_number - 1) / BATCH)] || []).push(r));
   return Object.keys(blocks).map(b => {
@@ -4534,7 +4590,7 @@ function rollBatchesHtml(rolls, noteRolls) {
       <button class="rb-head" aria-expanded="${open}" onclick="toggleBatch(${b})"><span class="caret" aria-hidden="true">${open ? '▾' : '▸'}</span>
         <b>Rolls ${lo}–${hi}</b><span class="rb-n">${n === all.length ? '✓ all done' : `${n} of ${all.length} done`}</span>
         <span class="rb-bar" aria-hidden="true"><i style="width:${n / all.length * 100}%"></i></span></button>
-      ${open ? `<div class="rb-body">${blocks[b].map(r => rollRowHtml(r, noteRolls)).join('')}</div>` : ''}</div>`;
+      ${open ? `<div class="rb-body">${rollRowsHtml(blocks[b], noteRolls)}</div>` : ''}</div>`;
   }).join('');
 }
 /* Keep a typed note across re-renders. The "Note is about" choice is kept only while the panel shows the same roll
@@ -4573,6 +4629,7 @@ function renderWork() {
   const listHtml = !rolls.length ? `<div class="ticketnote">This job has no rolls to track (no UPC or labels per roll).</div>` : `
     ${done === rolls.length ? `<div class="alldone"><b>All ${rolls.length} rolls done.</b>
       ${j.status !== 'Complete' ? `<button class="btn primary sm" onclick="workStatus('Complete', this)">Mark job complete</button>` : ''}</div>` : ''}
+    ${dbPanelHtml()}
     <div class="rt-card"><div class="seg sm rfilter" role="group" aria-label="Filter rolls">${[['all', 'All', rolls.length], ['pending', 'Not started', cnt('pending')], ['running', 'In progress', cnt('running')], ['done', 'Done', done]].map(([k, l, n]) =>
       `<button class="${k === ROLL_FILTER ? 'on' : ''}" aria-pressed="${k === ROLL_FILTER}" onclick="setRollFilter('${k}')">${l}<b>${n}</b></button>`).join('')}</div>
     <div id="rt-need">${rtAlertHtml()}</div>
@@ -4596,6 +4653,131 @@ function renderWork() {
     </div>`;
   if (keepTop && $('.rlist')) $('.rlist').scrollTop = keepTop;
   if (NOTE_TAB === 'hist') loadJobHistory(j.id);
+}
+
+
+/* ── Database guide (db_guide.py) ──
+   The strip above the rolls answers: which database now, labels done, records left, next change, next database,
+   cleared to continue, and what to do next. Starting a roll on a new database, or completing a roll that crosses into
+   the next one, asks the encoder to confirm the file first (the server refuses until they do). */
+function dbPanelHtml() {
+  const g = WORK.db_guide; if (!g) return '';
+  const st = dbState(g.status), c = g.current, nx = g.next;
+  const facts = [
+    `Labels done <b>${fmt(g.produced)}</b> of ${fmt(g.total)}`,
+    `Now <b>${esc(c.label)}</b>: ${fmt(c.left)} of ${fmt(c.records)} records left`,
+    nx ? `Next change <b>roll ${nx.roll_number}${nx.inside ? ', label ' + fmt(nx.at) : ''}</b> (in ${fmt(nx.labels_until)} labels)` : (g.multi ? 'No more changes' : 'One database for this job'),
+    nx ? `Next database <b>${esc(nx.to.label)}</b>` : '',
+    `Cleared to print <b>${g.clear ? 'Yes' : 'No'}</b>`,
+  ].filter(Boolean).map(x => `<span>${x}</span>`).join('');
+  const files = g.multi ? `<div class="dbg-files" aria-label="Databases">${g.files.map(f => `<span class="dbg-file ${f.state} ${f.missing ? 'missing' : ''}" title="${esc((f.name || 'File not found') + ' \u00b7 ' + fmt(f.records) + ' records' + (f.first_roll ? ' \u00b7 rolls ' + f.first_roll + '\u2013' + f.last_roll : ''))}">${f.state === 'done' ? '\u2713 ' : f.state === 'active' ? '\u25CF ' : ''}${esc(f.short)}${f.missing ? ' missing' : ''}<i style="width:${f.records ? Math.min(100, f.produced / f.records * 100) : 0}%"></i></span>`).join('')}</div>` : '';
+  const notes = [...g.problems.slice(1).map(p => `<div class="dbg-warn bad">\u2715 ${esc(p)}</div>`), ...g.warnings.map(w => `<div class="dbg-warn">\u25B2 ${esc(w)}</div>`)].join('');
+  return `<section class="dbg ${g.status}" aria-label="Database" aria-live="polite">
+    <div class="dbg-top"><span class="dbg-badge"><span aria-hidden="true">${st.glyph}</span>${st.word}</span>
+      <div class="dbg-txt"><b>${esc(g.headline)}</b><p>${esc(g.action)}</p></div></div>
+    <div class="dbg-facts">${facts}</div>${notes}
+    <div class="dbg-foot">${files}<span class="grow"></span><div class="dbg-acts"><button class="btn sm" onclick="dbReport()">Report a problem</button>
+        <button class="btn sm" onclick="dbHistory()">History${g.events.length ? ' (' + g.events.length + ')' : ''}</button>
+        <button class="btn sm" onclick="dbCheck(this)" title="Read each data file and compare it with the plan">Check files</button></div></div></section>`;
+}
+function rpDbHtml(r, st) {
+  const g = WORK.db_guide; if (!g) return '';
+  const lines = dbRollLines(g, r.roll_number); if (!lines.length) return '';
+  const sw = st === 'running' ? dbRollSwitch(g, r.roll_number) : null;
+  const unconf = st === 'running' && (g.unconfirmed || []).includes(r.roll_number);
+  const ln = l => `<div>${l.switchAt ? `From label <b>${fmt(l.switchAt)}</b>: ` : ''}<b>${esc(l.file ? l.file.label : '')}</b> records ${fmt(l.from)}\u2013${fmt(l.to)}${l.file && l.file.name ? ` <small style="color:var(--muted)">${esc(l.file.name)}</small>` : ''}</div>`;
+  return `<div class="rp-db" aria-label="Database for this roll">${lines.map(ln).join('')}
+    ${sw ? `<div class="sw"><b>Switch at label ${fmt(sw.at)}.</b> Load ${esc(dbFileWords(dbFile(g, sw.key)))} and print records ${fmt(sw.from_record)}\u2013${fmt(sw.to_record)}.
+      <div style="margin-top:4px"><button class="btn primary sm" onclick="dbConfirm(${r.roll_number}, '${esc(sw.key)}')">I switched to ${esc(dbFile(g, sw.key).label)}</button></div></div>` : ''}
+    ${unconf ? `<div class="sw">Started without a database confirmation. <button class="btn sm" onclick="dbConfirm(${r.roll_number}, '${esc(g.roll_now[String(r.roll_number)])}')">Confirm ${esc(dbFile(g, g.roll_now[String(r.roll_number)]).label)} is loaded</button></div>` : ''}
+    <div><button class="rp-link" onclick="dbReport(${r.roll_number})">Report a problem on this roll</button></div></div>`;
+}
+let DBQ_RESOLVE = null;
+function dbq(title, html, okText, cancelText = 'Cancel') {
+  return new Promise(resolve => {
+    $('#dbq-title').textContent = title; $('#dbq-body').innerHTML = html; $('#dbq-msg').textContent = '';
+    $('#dbq-ok').textContent = okText || 'OK'; $('#dbq-ok').hidden = !okText; $('#dbq-cancel').textContent = cancelText;
+    DBQ_RESOLVE = resolve; openOv('ov-db'); setTimeout(() => (okText ? $('#dbq-ok') : $('#dbq-cancel')).focus(), 30);
+  });
+}
+function dbqDone(ok) { closeOv('ov-db'); const r = DBQ_RESOLVE; DBQ_RESOLVE = null; if (r) r(ok); }
+$('#dbq-ok').onclick = () => { if (DBQ_CHECK && !DBQ_CHECK()) return; dbqDone(true); };
+$('#dbq-cancel').onclick = () => dbqDone(false);
+let DBQ_CHECK = null;
+/* Send a roll action; when the server asks for a database confirmation, show it big and resend with the answer. */
+async function dbSend(url, body) {
+  try { await api(url, {method: 'POST', body}); return true; }
+  catch (e) {
+    if (e.status !== 409 || !e.data || !['db_change', 'db_switch'].includes(e.data.problem)) throw e;
+    const need = e.data.need || [], f = need[0] || {}, seg = f.seg || {};
+    const start = e.data.problem === 'db_change';
+    const html = `<div class="dbq-big"><div>${start ? `Load this database on <b>${esc(body.printer || 'the printer')}</b>:` : `Roll ${f.roll_number} goes into the next database at label <b>${fmt(seg.at)}</b>. Did you switch to:`}</div>
+      <div class="dbq-file">${esc(f.label)}</div>${f.name ? `<div class="data" style="font-size:13px">${esc(f.name)}</div>` : ''}
+      <div style="margin-top:4px">Records ${fmt(seg.from)}\u2013${fmt(seg.to)}</div></div>
+      <p style="margin:8px 0 0;font-size:13.5px;color:var(--muted)">${esc(e.data.error)}</p>`;
+    DBQ_CHECK = null;
+    const ok = await dbq(start ? `Roll ${f.roll_number}: load ${f.label}` : `Roll ${f.roll_number}: switch to ${f.label}`, html,
+                         start ? `I loaded ${f.label}` : `I switched to ${f.label}`);
+    if (!ok) { toast('Nothing changed. The roll waits for the database.'); return false; }
+    await api(url, {method: 'POST', body: {...body, db_ack: start ? f.key : need.map(x => x.key)}});
+    return true;
+  }
+}
+async function dbSigner(q) { return panelName() || defaultSigner() || await askName(q); }
+async function dbConfirm(n, key) {
+  const who = await dbSigner(`Who is confirming the database on roll ${n}?`); if (!who) return;
+  try { await api(`/api/jobs/${WORK.job.id}/rolls/${n}/db-confirm`, {method: 'POST', body: {file_key: key, operator: who}});
+    toast('Database confirmed'); await openWork(WORK.job.id); loadFloor(true); }
+  catch (e) { toast(e.message, true); }
+}
+const DB_ISSUES = [['partial', 'Partial roll', 'The roll ended short. Write how many good labels it has.'],
+  ['damaged', 'Damaged labels', 'Labels or tags that are torn, void or failed. Write which ones (label numbers or serials).'],
+  ['reprint', 'Reprint', 'Records printed again. Write which records and why. Serials are never reused on another roll.'],
+  ['quantity', 'Quantity change', 'The roll or job needs more or fewer labels than planned. Your lead decides; this records it.'],
+  ['mismatch', 'Database does not match', 'The loaded file, records or EPCs don\u2019t match what this screen shows. Stop and tell your lead.'],
+  ['other', 'Other problem', 'Anything else about the database or records.']];
+async function dbReport(n) {
+  const rolls = WORK.rolls, cur = n || WORK_ROLL || '';
+  DBQ_CHECK = () => {
+    const k = $('#dbr-kind').value, note = $('#dbr-note').value.trim();
+    if (!k) { $('#dbq-msg').textContent = 'Pick what happened'; return false; }
+    if ((k === 'other' || k === 'mismatch') && !note) { $('#dbq-msg').textContent = 'Write what happened'; return false; }
+    return true;
+  };
+  const html = `<label class="f">What happened<select class="i" id="dbr-kind" onchange="$('#dbr-help').textContent=(DB_ISSUES.find(x=>x[0]===this.value)||['','',''])[2]">
+      <option value="">Pick one\u2026</option>${DB_ISSUES.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label>
+    <p id="dbr-help" style="margin:0;font-size:13px;color:var(--muted)"></p>
+    <label class="f">Roll<select class="i" id="dbr-roll"><option value="">Whole job</option>${rolls.map(r => `<option value="${r.roll_number}" ${r.roll_number === cur ? 'selected' : ''}>Roll ${r.roll_number}</option>`).join('')}</select></label>
+    <label class="f">Labels affected (optional)<input class="i" id="dbr-count" type="number" min="0" step="1" inputmode="numeric"></label>
+    <label class="f">What happened, in your words<textarea class="i" id="dbr-note" rows="3" maxlength="1000"></textarea></label>
+    <p style="margin:0;font-size:12.5px;color:var(--muted)">Saved in the database history and as a roll note. Serials, rolls and files are not changed.</p>`;
+  const ok = await dbq('Report a problem', html, 'Save report'); DBQ_CHECK = null;
+  if (!ok) return;
+  const body = {issue: $('#dbr-kind').value, roll_number: $('#dbr-roll').value, count: $('#dbr-count').value, note: $('#dbr-note').value.trim()};
+  const who = await dbSigner('Who is reporting this?'); if (!who) return;
+  try { await api(`/api/jobs/${WORK.job.id}/db-issues`, {method: 'POST', body: {...body, operator: who}});
+    toast('Problem saved'); await openWork(WORK.job.id); }
+  catch (e) { toast(e.message, true); }
+}
+const DB_EV = {loaded: 'Loaded', switch: 'Switched', issue: 'Problem', check: 'File check'};
+function dbHistory() {
+  const g = WORK.db_guide, ev = g.events || [];
+  const line = e => {
+    const f = dbFile(g, e.file_key), what = e.kind === 'issue' ? (DB_ISSUES.find(x => x[0] === e.issue) || ['', 'Problem'])[1]
+      : e.kind === 'check' ? (e.issue === 'ok' ? 'Files match the plan' : 'Files do NOT match') : (f ? f.label : e.file_key);
+    return `<div><b>${DB_EV[e.kind] || esc(e.kind)}</b> ${esc(what)}${e.roll_number ? ' \u00b7 roll ' + e.roll_number : ''}${e.printer ? ' \u00b7 ' + esc(e.printer) : ''}${e.count != null ? ' \u00b7 ' + fmt(e.count) + ' labels' : ''}
+      <br><small>${esc((e.ts || '').slice(5, 16).replace('-', '/'))} \u00b7 ${esc(e.actor || '')}${e.note ? ' \u00b7 ' + esc(e.note) : ''}</small></div>`;
+  };
+  dbq('Database history', `<div class="dbh">${ev.length ? ev.map(line).join('') : 'Nothing recorded yet.'}</div>`, '', 'Close');
+}
+async function dbCheck(btn) {
+  btn.disabled = true;
+  try {
+    const d = await api(`/api/jobs/${WORK.job.id}/db-check`, {method: 'POST', body: {}});
+    toast(d.ok ? 'Data files match the plan' : 'A data file does not match: ' + d.lines.filter(l => !l.endsWith('match')).join('; '), !d.ok, !d.ok);
+    await openWork(WORK.job.id);
+  } catch (e) { toast(e.message, true); }
+  finally { btn.disabled = false; }
 }
 
 /* Selected roll: notes/history tabs (the panel itself is rollPanelHtml, below). */
@@ -4702,6 +4884,7 @@ function rollPanelHtml() {
         onkeydown="if(event.key==='Enter')rollAction('paused')"><button class="rp-save" onclick="rollAction('paused')">Save as in progress</button>
         <button class="rp-link" onclick="$('#pausebox').classList.remove('on')">Cancel</button></div>` : ''}
     <div class="rp-data">${tags}</div>
+    ${rpDbHtml(r, st)}
     ${panelJobNotesHtml()}
     <div class="rc-notes rp-notes" id="rollnotes">${notesBlockHtml(r)}</div>
   </section>`;

@@ -59,6 +59,12 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - The activity list answers a bad number with a message instead of a server error.
 - Batch add: a blank Over % now takes the default overage from Settings (it used to make the job with 0%).
 - Batch add: a row without a UPC for a customer with a data sheet (GO2, CDO, ...) now gets that data sheet, as the New job window does. It used to become a plain special job with no data file.
+- Roll tracking: a Database panel above the rolls shows the database to print from now, labels done, records left, the next database change and the next file, whether you're cleared to print, and the one thing to do next, in green, amber, orange or red with a word and symbol
+- Roll tracking and handheld: a line in the roll list marks where each database change happens, including a switch part way through a roll
+- Roll tracking and handheld: starting a roll on a printer that doesn't have that roll's database loaded asks "I loaded DB 2" first, and a roll that crosses into the next database can't be completed until the switch is confirmed
+- Roll tracking: Report a problem (partial roll, damaged labels, reprint, quantity change, database mismatch) saves it in a database history and as a roll note without changing serials, rolls or files
+- Roll tracking: Check files reads every data file and compares its records and serials with the plan
+- Handheld: the roll card shows which database and records the roll uses, and which record a scanned label is
 
 ## [3.9.0] - 2026-12-20
 
