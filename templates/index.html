@@ -1360,14 +1360,15 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
 /* ── Help: Master Work Instructions + Job Manager fixes ── */
 .help-search{flex:1 1 460px;max-width:620px}
 .help-search input{width:100%;font-size:15px;padding-top:9px;padding-bottom:9px}
-.help-src{color:var(--muted);font-size:12.5px;margin-left:auto}
-.help-src a{color:var(--accent)}
 .help-layout{display:grid;grid-template-columns:260px minmax(0,1fr);gap:18px;align-items:start}
 .help-nav{position:sticky;top:76px;max-height:calc(100vh - 96px);overflow:auto;display:flex;flex-direction:column;gap:2px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg,10px);padding:6px}
 .help-nav button{display:flex;gap:8px;align-items:baseline;text-align:left;border:0;background:none;padding:9px 10px;border-radius:7px;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;font:inherit;font-weight:600}
 .help-nav button:hover{background:var(--sunk);color:var(--ink)}
 .help-nav button.on,.help-nav button.open{background:var(--accent-soft);color:var(--accent-dark)}
-.hn-home{margin-bottom:4px}
+.hn-home{margin-bottom:2px}
+.hn-sep{font-size:11.5px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding:12px 10px 4px;border-top:1px solid var(--line);margin-top:6px}
+.help-nav .hn-area{font-weight:500;padding:7px 10px}
+.hn-pages .hn-num{color:var(--muted);font-weight:500}
 .hn-num{display:inline-block;min-width:2.1em;font-variant-numeric:tabular-nums;color:var(--accent);font-weight:700;font-size:.92em}
 .hn-pages{display:flex;flex-direction:column;margin:2px 0 6px 10px;border-left:2px solid var(--line);padding-left:4px}
 .hn-pages a{display:flex;gap:6px;align-items:baseline;padding:6px 8px;border-radius:6px;font-size:13px;color:var(--ink);text-decoration:none;line-height:1.3}
@@ -1403,25 +1404,22 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
 .hp-pn{display:flex;gap:8px;flex-wrap:wrap}
 .hp-pn .btn{text-decoration:none;color:var(--ink);max-width:42ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hp-src{color:var(--muted);font-size:12.5px;margin:12px 0 0}
-.hh-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px;margin-bottom:22px}
-.hh-card{border:1px solid var(--line);border-radius:10px;padding:14px 16px;background:var(--canvas,transparent)}
-.hh-card h3{margin:0 0 4px;font-size:16px}.hh-card p{margin:0 0 8px;color:var(--muted);font-size:13.5px}
-.hh-fix{border-color:#F59E0B;box-shadow:inset 4px 0 0 #F59E0B}
-.hh-links{display:flex;flex-direction:column}
-.hh-link{display:flex;gap:6px;align-items:baseline;padding:6px 6px;border-radius:6px;color:var(--ink);text-decoration:none;font-size:14px;line-height:1.3}
-.hh-link:hover{background:var(--sunk);color:var(--accent-dark)}
-.hh-h{font-size:16px;margin:0 0 10px}
-.hh-areas{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
-.hh-area{display:flex;flex-direction:column;gap:2px;border:1px solid var(--line);border-radius:10px;padding:12px 14px;color:var(--ink);text-decoration:none}
-.hh-area:hover{border-color:var(--accent);background:var(--accent-soft)}
-.hh-area b{font-size:14.5px}.hh-area small{color:var(--muted)}
+.hh-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;margin:6px 0 22px}
+.hh-tile{display:flex;flex-direction:column;gap:4px;padding:20px 20px;border:1px solid var(--line);border-radius:12px;color:var(--ink);text-decoration:none;background:var(--surface)}
+.hh-tile b{font-size:17px}.hh-tile span{color:var(--muted);font-size:14px}
+.hh-tile:hover{border-color:var(--accent);background:var(--accent-soft)}
+.hh-tile:first-child{border-color:#F59E0B;box-shadow:inset 4px 0 0 #F59E0B}
+.hh-also{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13.5px}
+.hh-also>span{color:var(--muted);margin-right:4px}
+.hh-chip{border:1px solid var(--line);border-radius:999px;padding:5px 12px;color:var(--ink);text-decoration:none}
+.hh-chip:hover{border-color:var(--accent);color:var(--accent-dark)}
 .hs-list{display:flex;flex-direction:column;gap:4px}
 .hs-hit{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:10px 12px;border-radius:8px;color:var(--ink);text-decoration:none;border:1px solid transparent}
 .hs-hit:hover,.hs-hit.first{border-color:var(--line);background:var(--sunk)}
 .hs-t{font-weight:650;font-size:15px}.hs-a{color:var(--muted);font-size:12.5px;text-align:right}
 .hs-s{grid-column:1/-1;color:var(--muted);font-size:13.5px}
 a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
-@container app (max-width:900px){.help-layout{grid-template-columns:1fr}.help-page{order:-1}.help-nav{position:static;max-height:none}.md table.md-kv th{width:32%}.help-page{padding:16px}.help-src{margin-left:0}}
+@container app (max-width:900px){.help-layout{grid-template-columns:1fr}.help-page{order:-1}.help-nav{position:static;max-height:none}.md table.md-kv th{width:32%}.help-page{padding:16px}}
 :where(html[data-theme=dark]) .md mark,:where(html[data-theme=dark]) .hs-list mark{background:#7C5E10}
 :where(html[data-theme=dark]) .md figure img{background:#fff}
 @media print{
@@ -1664,7 +1662,6 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input class="i" id="q-help" type="search" placeholder="Search: a problem, a printer message, a WI number…" autocomplete="off" aria-label="Search help">
       </div>
-      <span class="help-src" id="help-src"></span>
     </div>
     <div class="help-layout">
       <nav class="help-nav" id="help-nav" aria-label="Help areas"></nav>
@@ -5083,9 +5080,6 @@ async function loadHelp(open) {
     catch (e) { HELP_LOADING = null; $('#help-page').innerHTML = `<div class="empty">Help couldn't be loaded: ${esc(e.message)}. <button class="btn sm" onclick="loadHelp()">Retry</button></div>`; return; }
     HELP_PAGES = []; HELP_BY_ID = {};
     HELP.areas.forEach(a => a.pages.forEach(p => { p.area = a; p.text = mdPlain(p.md); HELP_PAGES.push(p); HELP_BY_ID[p.id] = p; }));
-    const s = HELP.source || {};
-    $('#help-src').innerHTML = s.revision ? `${esc(s.title ? s.title.replace(/^.*—\s*/, '') : 'Work instructions')}, revision ${esc(s.revision)}${s.date ? ' · ' + esc(s.date) : ''}`
-      + (s.pdf ? ` · <a href="/help/work-instructions.pdf" target="_blank" rel="noopener">PDF</a>` : '') : '';
   }
   if ($('#q-help').value.trim()) helpSearchRender(); else helpOpen(open ?? HELP_CUR);
 }
@@ -5093,10 +5087,11 @@ function helpPageLabel(p) { return p.title.replace(/^WI-ENC-\d{3}:\s*/, ''); }
 function helpNav() {
   const cur = HELP_BY_ID[HELP_CUR], curArea = cur ? cur.area : null;
   let h = `<button type="button" class="hn-home${HELP_CUR ? '' : ' on'}" onclick="helpOpen('')">Start here</button>`;
+  let wiStarted = false;
   for (const a of HELP.areas) {
     const open = a === curArea;
-    h += `<button type="button" class="hn-area${open ? ' open' : ''}" aria-expanded="${open}" onclick="helpOpen('${esc(a.pages[0].id)}')">`
-      + `<span class="hn-num">${a.num ? esc(a.num) : '!'}</span><span>${esc(a.short)}</span></button>`;
+    if (a.kind === 'wi' && !wiStarted) { wiStarted = true; h += '<div class="hn-sep">Work instructions</div>'; }
+    h += `<button type="button" class="hn-area${open ? ' open' : ''}" aria-expanded="${open}" onclick="helpOpen('${esc(a.pages[0].id)}')">${esc(a.short)}</button>`;
     if (open && a.pages.length > 1) {
       const overview = p => a.kind === 'wi' ? p.num === a.num : /\/overview$/.test(p.id);
       h += '<div class="hn-pages">' + a.pages.map(p => `<a href="#help/${esc(p.id)}" class="${p.id === HELP_CUR ? 'on' : ''}"${p.id === HELP_CUR ? ' aria-current="page"' : ''}>`
@@ -5105,26 +5100,21 @@ function helpNav() {
   }
   $('#help-nav').innerHTML = h;
 }
-function helpLinkList(ids) {
-  return ids.map(id => HELP_BY_ID[id]).filter(Boolean).map(p =>
-    `<a class="hh-link" href="#help/${esc(p.id)}">${p.num && p.area.kind === 'wi' ? `<span class="hn-num">${esc(p.num)}</span>` : ''}<span>${esc(helpPageLabel(p))}</span></a>`).join('');
-}
 function helpHome() {
-  const fixes = HELP.areas.filter(a => a.kind !== 'wi');
-  const flow = HELP_PAGES.filter(p => /^7\.\d+$/.test(p.id));
-  let h = `<h2 class="hp-title">How can we help?</h2>
-    <p class="hp-lede">Type a problem, a printer message or a WI number in the search box, or pick an area. Every page comes from the team's Master Work Instructions, plus a section for Job Manager's own messages.</p>
-    <div class="hh-grid">
-      <section class="hh-card hh-fix"><h3>Something's wrong</h3>
-        <p>Pause first. Then follow the seven steps and the first checks for your symptom.</p>
-        <div class="hh-links">${helpLinkList(['9.1', '9.2', '9.4', '9.3', '9.5', '9.7', '9.8', '11.3'])}</div></section>
-      ${fixes.map(a => `<section class="hh-card"><h3>${esc(a.title)}</h3><div class="hh-links">${helpLinkList(a.pages.filter(p => !/\/overview$/.test(p.id)).map(p => p.id))}</div></section>`).join('')}
-      ${flow.length ? `<section class="hh-card"><h3>Daily job flow</h3><p>From job ticket to shipment, in order.</p><div class="hh-links">${helpLinkList(flow.map(p => p.id))}</div></section>` : ''}
-      <section class="hh-card"><h3>Workstation cards</h3><p>Short forms to print and post at each station.</p><div class="hh-links">${helpLinkList(['11.2', '11.3', '11.4', '11.5', '11.6'])}</div></section>
+  const first = a => a && a.pages[0] ? a.pages[0].id : '';
+  const fixes = HELP.areas.find(a => a.kind !== 'wi');
+  const tile = (id, title, sub) => HELP_BY_ID[id] ? `<a class="hh-tile" href="#help/${esc(id)}"><b>${esc(title)}</b><span>${esc(sub)}</span></a>` : '';
+  const chips = ['9.1', '9.5', '9.8', '11.3', '11.4'].map(id => HELP_BY_ID[id]).filter(Boolean)
+    .map(p => `<a class="hh-chip" href="#help/${esc(p.id)}">${esc(helpPageLabel(p))}</a>`).join('');
+  return `<h2 class="hp-title">How can we help?</h2>
+    <p class="hp-lede">Search above, or start with one of these.</p>
+    <div class="hh-tiles">
+      ${tile('9.2', 'Something went wrong', 'Pause, then check by symptom')}
+      ${tile(first(fixes), 'A Job Manager message', 'What the app is telling you')}
+      ${tile('7', 'Run a job', 'Ticket to shipment, step by step')}
+      ${tile('11.2', 'Workstation cards', 'Short forms to print and post')}
     </div>
-    <h3 class="hh-h">All areas</h3>
-    <div class="hh-areas">${HELP.areas.filter(a => a.kind === 'wi').map(a => `<a class="hh-area" href="#help/${esc(a.pages[0].id)}"><span class="hn-num">${esc(a.num)}</span><b>${esc(a.title)}</b><small>${a.pages.length > 1 ? a.pages.length - 1 + ' pages' : '1 page'}</small></a>`).join('')}</div>`;
-  return h;
+    ${chips ? `<div class="hh-also"><span>Also handy</span>${chips}</div>` : ''}`;
 }
 function helpOpen(id) {
   if (!HELP) { loadHelp(id); return; }
@@ -5140,14 +5130,13 @@ function helpOpen(id) {
     const s = HELP.source || {};
     el.innerHTML = `<nav class="hp-crumb" aria-label="Breadcrumb"><a href="#help/">Help</a> › <a href="#help/${esc(a.pages[0].id)}">${a.num ? esc(a.num) + '. ' : ''}${esc(a.short)}</a></nav>
       <h2 class="hp-title">${p.num ? `<span class="hp-num">${esc(p.num)}</span>` : ''}${esc(p.title)}</h2>
-      ${p.who ? `<div class="hp-tags"><span class="hp-who">Who: ${esc(p.who)}</span></div>` : ''}
       <div class="md">${mdToHtml(p.md, helpRef)}</div>
       <div class="hp-foot">
         <div class="hp-pn">${prev ? `<a class="btn sm" href="#help/${esc(prev.id)}">‹ ${esc(prev.num || '')} ${esc(helpPageLabel(prev))}</a>` : ''}
           ${next ? `<a class="btn sm" href="#help/${esc(next.id)}">${esc(next.num || '')} ${esc(helpPageLabel(next))} ›</a>` : ''}</div>
         <button type="button" class="btn sm quiet" onclick="helpPrint()">Print this page</button>
       </div>
-      ${a.kind === 'wi' && s.revision ? `<p class="hp-src">From the Master Work Instructions, revision ${esc(s.revision)}. If a step can't be done as written, stop and call your Encoding Lead.</p>` : ''}`;
+      ${a.kind === 'wi' && s.revision ? `<p class="hp-src">Master Work Instructions, revision ${esc(s.revision)}${s.date ? ', ' + esc(s.date) : ''}${s.pdf ? ' · <a href="/help/work-instructions.pdf" target="_blank" rel="noopener">PDF</a>' : ''}. If a step can't be done as written, stop and call your Encoding Lead.</p>` : ''}`;
   }
   const want = '#help/' + id;
   if (location.hash !== want && $('#v-help').classList.contains('on')) history.replaceState(null, '', location.pathname + location.search + want);

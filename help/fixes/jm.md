@@ -4,7 +4,7 @@ Fixes for messages and problems in Job Manager itself. For printer, RFID and Bar
 
 Three rules from the work instructions apply here too: never edit data files, registry files or serial numbers by hand; one job per ticket; and if Job Manager asks you to confirm a start serial or flags a conflict, stop and get your Encoding Lead (WI-ENC-605).
 
-### Jobs won't load or the screen says "no answer from the server" {#server}
+### Jobs won't load {#server}
 
 **What you see.** "Couldn't load jobs: no answer from the server" with a **Retry** button, or the header says **Connecting…** and never changes.
 
@@ -21,7 +21,7 @@ Three rules from the work instructions apply here too: never edit data files, re
 
 **Still not fixed?** The Encoding Lead restarts the app on the host PC with `run.bat` (WI-ENC-606). Never run `new_install.bat` to fix this: it is only for a brand new install.
 
-### Header says "Job folders not reachable" or "this PC only" {#job-folders}
+### Job folders not reachable {#job-folders}
 
 **What you see.** The header shows **Job folders not reachable** or **Job folders: this PC only, not shared** in red.
 
@@ -50,7 +50,7 @@ Three rules from the work instructions apply here too: never edit data files, re
 
 **Still not fixed?** The Encoding Lead checks **Tools > Serial numbers** for conflicts afterwards. Never edit a file in `serial_registry` by hand.
 
-### Serial conflict needs review {#serial-conflict}
+### Serial conflict {#serial-conflict}
 
 **What you see.** A red note says one or more serial conflicts need review on the Tools page.
 
@@ -64,7 +64,7 @@ Three rules from the work instructions apply here too: never edit data files, re
 
 **Still not fixed?** Follow WI-ENC-801 to contain any finished labels that could carry a duplicate serial.
 
-### Backup warning in the header {#backups}
+### Backup warning {#backups}
 
 **What you see.** A backup note in the header (for example backups on this PC only, overdue, or the last backup failed).
 
@@ -79,7 +79,7 @@ Three rules from the work instructions apply here too: never edit data files, re
 
 **Still not fixed?** Backups and restores belong to the Encoding Lead (WI-ENC-606 and `RESTORE.md`). A restore never moves serial numbers backwards.
 
-### "Ticket already has a job" {#ticket-taken}
+### Ticket already has a job {#ticket-taken}
 
 **What you see.** New job or Batch add says the ticket already has a job, or that this looks like the job that was just created.
 
@@ -91,7 +91,7 @@ Three rules from the work instructions apply here too: never edit data files, re
 2. If it needs more labels, use **Add data** on that job (Encoding Lead).
 3. To redo a job from scratch, the Encoding Lead cancels the old one first. Its serials are never reused.
 
-### Template not found, or Master Templates not reachable {#template-missing}
+### Template not found {#template-missing}
 
 **What you see.** "Template not found in Master Templates", "Master Templates folder not reachable", or the job was created with "Template not copied".
 
@@ -104,7 +104,7 @@ Three rules from the work instructions apply here too: never edit data files, re
 
 **Still not fixed?** New or changed templates go through WI-ENC-603.
 
-### A job was created with warnings {#job-warnings}
+### Job created with warnings {#job-warnings}
 
 **What you see.** Yellow notes at the top of the job's details, such as "Encoding database not written", "Checklist not written" or "Created while the serial registry was offline".
 
@@ -116,7 +116,7 @@ Three rules from the work instructions apply here too: never edit data files, re
 2. For the checklist or QC sheet, press **Rewrite checklist** in the job's files.
 3. For anything about the encoding database or serials, stop and get your Encoding Lead. Don't print from a data file that may be missing rows (WI-ENC-601).
 
-### Can't start, complete or change a roll {#roll-refused}
+### A roll button is refused {#roll-refused}
 
 **What you see.** One of these messages when you press a roll button:
 
@@ -130,7 +130,7 @@ Three rules from the work instructions apply here too: never edit data files, re
 
 **Remember.** At the end of a shift, mark unfinished rolls **Left in progress** with a note, and fill in Card C (WI-ENC-706 and section 11.4).
 
-### Open folder doesn't open File Explorer {#open-folder}
+### Open folder doesn't work {#open-folder}
 
 **What you see.** **Open folder** copies a path instead of opening the folder, or says it only works on the host PC.
 
@@ -145,7 +145,7 @@ Three rules from the work instructions apply here too: never edit data files, re
 
 Until then, paste the copied path into File Explorer's address bar.
 
-### Handheld scan shows red or nothing happens {#handheld-scan}
+### Handheld scan is red {#handheld-scan}
 
 **What you see.** On the Zebra handheld's floor page, a scan turns red, shows the wrong thing, or nothing happens.
 
