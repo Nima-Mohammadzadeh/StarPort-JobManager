@@ -65,11 +65,13 @@ The registry (picked: A)
   | Draft | Saved in the builder, no PDF yet. May have "waiting on customer" items |
   | Awaiting approval | The PDF is made and filed |
   | Approved | Encoding marked it approved, with a date, who, and a reference |
-  | Superseded | A newer version replaced it. Still viewable |
+  | Superseded | A newer version took its place. Still viewable |
 
 - The proof's own state is the state of its newest version. A proof with an approved version and a newer draft
   shows both: "Approved (v2), v3 in draft". Jobs use the newest approved version.
-- **Revise** copies the newest version's spec into a new draft. Making its PDF supersedes the older ones.
+- **Revise** copies the newest version's spec into a new draft.
+- **When a version is superseded:** an approved version stays in use until a newer version is approved. Only then
+  does it become Superseded. A version that was never approved is superseded as soon as a newer PDF is made.
 - **Mark approved** asks for the date, who approved and a reference (email subject, ticket number). All three are
   saved. Approval can be undone, and that is logged too.
 - **Numbers:** every version has its own `PF-` number, as in the old registry, where each revision got a new one.
@@ -130,8 +132,9 @@ Slimming, before any screen work:
 The screen, built with Job Manager's styling, sidebar and themes:
 - Opened by **New proof**, **Revise**, or from a job (stage 3). Three steps, as in the prototype: Label, Encoding,
   Review and proof.
-- Added to what the prototype asks for: client item code, Data Matrix number (default N/A), and **locking status**
-  (Permalock, Locked, Not locked; no default, so the encoder must choose).
+- Added to what the prototype asks for: client item code, Data Matrix number (default N/A), **locking status**
+  (Permalock, Locked, Not locked; no default, so the encoder must choose) and **print colour** (default Black).
+  Print colour is internal: it is saved with the spec for the ribbon check and never shown on the PDF.
 - "Waiting on customer" ticks stay. A proof with any tick can be saved as a draft but can't have its PDF made.
 - The spec is saved in the prototype's own format (`{v:1, size, fields, checks}` plus the new fields), so a spec
   file saved from the prototype can be opened with **Open spec file**.
@@ -155,8 +158,8 @@ The PDF, in the MCC layout (measured from `MCC Central Proof (UPC 719195001340)`
 - **Make PDF** writes the proof page to a temporary file and turns it into a PDF with `rollprint.to_pdf`. The file
   goes in the customer's folder under the proofs root as `<Customer> - <PF number> - <date>.pdf`, the old
   registry's file name. A customer who already has proofs keeps the folder their newest proof uses.
-- When a new version's PDF is made, the older version's PDF moves to `_Superseded_Proofs\<PF number>\`, as the old
-  registry did. This applies only to PDFs Job Manager made. If the move fails, the file stays and the log says so.
+- When a version becomes Superseded, its PDF moves to `_Superseded_Proofs\<PF number>\`, as the old registry
+  did. This applies only to PDFs Job Manager made. If the move fails, the file stays and the log says so.
 - If no browser is found or the PDF fails, the draft stays saved and the message says what to do. The uploaded-PDF
   route still works.
 - Fonts: the engine draws in Helvetica or Arial. The host PC must have the fonts the labels print in.
@@ -170,16 +173,20 @@ The PDF, in the MCC layout (measured from `MCC Central Proof (UPC 719195001340)`
   and part number, so the next job with the same customer and part number finds the proof by itself.
 - The New Job form shows the proof it found and its state.
 - The newest approved version's PDF is copied into the job's Proof folder and printed, as now.
-- `jobs.proof_status` gains `unapproved` (a proof exists but no version is approved). The job keeps the proof it
-  used, so the job pane links to it.
+- **A proof under revision:** if the proof has an approved version and a newer one awaiting approval, the job
+  uses the approved one. The New Job form warns that a newer version is waiting on approval.
+- `jobs.proof_status` gains `unapproved` (a proof exists but no version is approved) and `revising` (the job used
+  an approved version while a newer one waited). The job keeps the version it used, so the job pane links to it.
 - Needs attention: the No proof line's button becomes **Make proof**, which opens the builder filled in from the
   job (customer, UPC, description, size, inlay, first serial). A job whose proof is unapproved gets the line
-  "Proof not approved yet" with the button **Open proof**.
+  "Proof not approved yet" with the button **Open proof**. A `revising` job gets "A newer proof version is
+  waiting on approval" with **Open proof**; once that version is approved the button becomes **Get approved
+  proof**, and using it clears the line.
 - A job keeps the version it was made with. If a newer approved version appears later, or the job's proof is
   approved after the job was made, nothing is copied by itself. The job pane says so and offers **Get approved
   proof**, which copies that version into the job's Proof folder and prints it.
 - `proofs.find` and the workbook lookup are removed once this stage ships. The ribbon colour check
-  (`proofs.print_color`) keeps working: for proofs made in the builder it reads the saved spec.
+  (`proofs.print_color`) keeps working: for proofs made in the builder it reads the spec's print colour.
 
 ## Testing
 - pytest: import (master rows, revisions, run twice), search and filters, versions and states, approve and undo,
@@ -193,6 +200,13 @@ The PDF, in the MCC layout (measured from `MCC Central Proof (UPC 719195001340)`
 
 ## Build order
 Three stages, each its own plan, branch and pull request: library, then builder, then jobs.
+
+## Decided with the team
+- Job Manager owns the registry. The builder is slimmed first and built natively. The host browser makes the PDF.
+- A finished PDF is fine. No test-samples line. Size arrows and inlay drawings are in. Locking status is entered
+  by the encoder.
+- A job made while a proof is under revision uses the last approved version, with a warning.
+- Print colour is asked for in the builder and kept internal.
 
 ## Calls I made
 - Imported proofs count as Approved, marked "from the old registry".
