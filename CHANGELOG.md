@@ -78,14 +78,6 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - The activity list answers a bad number with a message instead of a server error.
 - Batch add: a blank Over % now takes the default overage from Settings (it used to make the job with 0%).
 - Batch add: a row without a UPC for a customer with a data sheet (GO2, CDO, ...) now gets that data sheet, as the New job window does. It used to become a plain special job with no data file.
-- Help at the bottom of the left menu: short how-tos and fixes, with search.
-- "?" buttons on each screen, the floor page and the rewind tablet open Help.
-- Team tips: anyone can add one, with photos. Tips show in search.
-- Help page feedback and What's new.
-- Tools > Roll tracker from data file: build a job's rolls from its Excel or CSV file, with a preview.
-
-### Changed
-- Removed the hidden Roll Runner game and its leaderboard.
 
 ## [3.9.0] - 2026-12-20
 
