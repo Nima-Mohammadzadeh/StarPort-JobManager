@@ -5,29 +5,29 @@
 .theme-btn{width:auto;min-width:32px;padding:0 6px;gap:2px;flex:none}
 .theme-btn svg{width:17px;height:17px}
 .theme-btn .caret{width:10px;height:10px;opacity:.7}
-.theme-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:45;width:min(404px,calc(100vw - 16px));max-height:calc(100vh - 80px);overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:var(--sh-3,0 12px 32px -6px rgba(0,0,0,.3));padding:8px 10px 10px}
+.theme-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:45;width:min(260px,calc(100vw - 16px));max-height:calc(100vh - 80px);overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:var(--sh-3,0 12px 32px -6px rgba(0,0,0,.3));padding:8px 10px 10px}
 .theme-menu[hidden]{display:none}
 .theme-menu .tm-h{font-size:11.5px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding:4px 2px 6px}
-.theme-menu .tm-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}
-/* each theme is a card: a small picture of the app in that theme's own colors, then its icon and name. Click the card to use it. */
-.theme-menu .tm-card{display:flex;flex-direction:column;gap:6px;width:100%;height:auto;padding:5px 5px 6px;margin:0;border:1px solid var(--tc-line);border-radius:9px;background:var(--tc-bg);color:var(--tc-ink);box-shadow:none;cursor:pointer;text-align:left;font-size:13px;min-width:0;transition:transform .12s ease}
-.theme-menu .tm-card:hover{transform:translateY(-1px);border-color:var(--tc-acc)}
+.theme-menu .tm-grid{display:flex;flex-direction:column;gap:4px;margin-bottom:8px}
+/* each theme is a row painted in that theme's own colors, with a tiny picture of the app on the right. Click it to use it. */
+.theme-menu .tm-card{display:flex;align-items:center;gap:8px;width:100%;height:40px;padding:0 6px 0 10px;margin:0;border:1px solid var(--tc-line);border-radius:7px;background:var(--tc-bg);color:var(--tc-ink);box-shadow:none;cursor:pointer;text-align:left;font-size:13.5px;min-width:0}
+.theme-menu .tm-card:hover{border-color:var(--tc-acc)}
 .theme-menu .tm-card.on{border-color:var(--tc-acc);box-shadow:0 0 0 2px var(--tc-acc)}
-.theme-menu .tm-name{display:flex;align-items:center;gap:6px;padding:0 2px;font-weight:550;white-space:nowrap;overflow:hidden}
+.theme-menu .tm-name{flex:1;min-width:0;display:flex;align-items:center;gap:8px;font-weight:550;white-space:nowrap;overflow:hidden}
 .theme-menu .tm-card.on .tm-name{font-weight:700}
-.theme-menu .tm-name svg{width:16px;height:16px;flex:none;color:var(--tc-acc)}
+.theme-menu .tm-name svg{width:18px;height:18px;flex:none;color:var(--tc-acc)}
 .theme-menu .tm-name .ck{margin-left:auto;color:var(--tc-acc)}
 /* the picture: side bar, a button and three job rows with status colors (in progress, waiting, done) */
-.theme-menu .pv{display:flex;height:58px;border-radius:6px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--tc-line)}
-.theme-menu .pv .nv{width:16px;flex:none;display:flex;flex-direction:column;gap:4px;padding:7px 4px}
-.theme-menu .pv .nv i{height:3px;border-radius:2px;opacity:.55}
+.theme-menu .pv{flex:none;display:flex;width:64px;height:28px;border-radius:5px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--tc-line)}
+.theme-menu .pv .nv{width:9px;flex:none;display:flex;flex-direction:column;gap:2px;padding:4px 2px}
+.theme-menu .pv .nv i{height:2px;border-radius:1px;opacity:.55}
 .theme-menu .pv .nv i.hi{opacity:1}
-.theme-menu .pv .mn{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;padding:5px}
+.theme-menu .pv .mn{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;padding:3px}
 .theme-menu .pv .tb{display:flex;justify-content:flex-end}
-.theme-menu .pv .bt{width:22px;height:7px;border-radius:3px}
-.theme-menu .pv .rw{flex:1;display:flex;align-items:center;gap:4px;border-radius:3px;padding:0 4px}
-.theme-menu .pv .ln{flex:1;height:3px;border-radius:2px;opacity:.35}
-.theme-menu .pv .pl{width:12px;height:5px;border-radius:3px}
+.theme-menu .pv .bt{width:14px;height:4px;border-radius:2px}
+.theme-menu .pv .rw{flex:1;display:flex;align-items:center;gap:3px;border-radius:2px;padding:0 3px}
+.theme-menu .pv .ln{flex:1;height:2px;border-radius:1px;opacity:.35}
+.theme-menu .pv .pl{width:8px;height:3px;border-radius:2px}
 @media (max-width:520px){.theme-menu{position:fixed;left:8px;right:8px;width:auto}}   /* phones: full width under the header */
 .theme-menu .tm-tip{font-size:11.5px;color:var(--muted);padding:6px 2px 0;border-top:1px solid var(--line)}
 </style>
@@ -93,6 +93,7 @@ function readThemeColors() {
   const h = document.documentElement, off = document.createElement('style'), nav = document.querySelector('.sidenav');
   off.textContent = '*,*::before,*::after{transition:none!important}';
   document.head.appendChild(off);
+  const keep = currentTheme();
   themeColors = {};
   THEMES.forEach(t => {
     applyThemeAttrs(t);
@@ -102,7 +103,7 @@ function readThemeColors() {
                          navHi: v('--nav-hi') || v('--accent') || v('--blue'), accent: v('--accent') || v('--blue'), ink: v('--ink'),
                          st: [v('--blue'), v('--pend') || v('--amber'), v('--green')]};
   });
-  applyThemeAttrs(currentTheme());
+  applyThemeAttrs(keep);
   getComputedStyle(h).getPropertyValue('--canvas');
   off.remove();
 }
@@ -127,10 +128,10 @@ function renderThemePicker() {
   const check = '<svg class="ck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
   const group = (label, mode) => '<div class="tm-h">' + label + '</div><div class="tm-grid">' + THEMES.filter(t => t.mode === mode).map(t =>
     '<button type="button" class="tm-card' + (t.id === cur.id ? ' on' : '') + '" role="menuitemradio" aria-checked="' + (t.id === cur.id) +
-    '" data-theme-id="' + t.id + '" title="' + t.name + '" style="' + themeCardStyle(t) + '" onclick="setTheme(\'' + t.id + '\');closeThemeMenu()">' + themePreview(t) +
-    '<span class="tm-name">' + themeSvg(t.icon) + '<span>' + t.name + '</span>' + (t.id === cur.id ? check : '') + '</span></button>').join('') + '</div>';
+    '" data-theme-id="' + t.id + '" title="' + t.name + '" style="' + themeCardStyle(t) + '" onclick="setTheme(\'' + t.id + '\');closeThemeMenu()">' +
+    '<span class="tm-name">' + themeSvg(t.icon) + '<span>' + t.name + '</span>' + (t.id === cur.id ? check : '') + '</span>' + themePreview(t) + '</button>').join('') + '</div>';
   document.getElementById('theme-menu').innerHTML = group('Light', 'light') + group('Dark', 'dark') +
-    '<div class="tm-tip">Each button shows that theme\'s colors. Click one to use it.</div>';
+    '<div class="tm-tip">Each theme is shown in its own colors. Click one to use it.</div>';
 }
 function toggleThemeMenu() {
   const m = document.getElementById('theme-menu');
