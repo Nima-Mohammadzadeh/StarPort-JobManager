@@ -126,6 +126,26 @@ def _v5_attention(conn):
         key TEXT PRIMARY KEY, until TEXT, facts TEXT, hidden_by TEXT, hidden_at TEXT NOT NULL)""")
 
 
+def _v6_proofs(conn):
+    """Proofs library (proof_library.py): proofs, their versions, and the log other PCs refresh from."""
+    conn.execute("""CREATE TABLE IF NOT EXISTS proofs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, customer TEXT NOT NULL, kind TEXT NOT NULL, item TEXT NOT NULL,
+        description TEXT, client_item_code TEXT, label_size TEXT, width REAL, height REAL, inlay TEXT,
+        created_at TEXT NOT NULL, updated_at TEXT NOT NULL)""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS proof_versions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        proof_id INTEGER NOT NULL REFERENCES proofs(id) ON DELETE CASCADE,
+        n INTEGER NOT NULL, pf_number TEXT NOT NULL UNIQUE, state TEXT NOT NULL, source TEXT NOT NULL,
+        pdf_path TEXT, sha256 TEXT, spec TEXT, proof_date TEXT, notes TEXT,
+        approved_by TEXT, approved_on TEXT, approval_ref TEXT,
+        made_by TEXT, created_at TEXT NOT NULL, superseded_at TEXT, UNIQUE(proof_id, n))""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS proof_log (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, proof_id INTEGER, version_id INTEGER,
+        kind TEXT NOT NULL, actor TEXT, detail TEXT)""")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_proofs_customer ON proofs(customer)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_proof_versions_proof ON proof_versions(proof_id)")
+
+
 # (version, what it does, function). Add new steps at the end; never change one that has shipped.
 MIGRATIONS = [
     (1, "tables and columns as of Job Manager 3.3", _v1_baseline),
@@ -133,6 +153,7 @@ MIGRATIONS = [
     (3, "stock list: label size and inlay for each stock part number", _v3_stock_parts),
     (4, "label material and ribbon color on jobs", _v4_material),
     (5, "needs attention: proof result on jobs, hidden lines", _v5_attention),
+    (6, "proofs library: proofs, versions, log", _v6_proofs),
 ]
 LATEST = MIGRATIONS[-1][0]
 

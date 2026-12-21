@@ -45,6 +45,8 @@ THUMBNAIL_DIR       = os.path.join(HERE, "template_thumbnails")
 
 # Proof library: new jobs with a UPC copy their approved proof into the job's Proof folder and print it.
 PROOF_REGISTRY      = _norm(_get("proofs", "registry", r"Z:\Proofs\_Proof_Registry\Proof_Registry.xlsx"))
+# Where Job Manager files proof PDFs; blank = the folder two levels above the registry (Z:\Proofs).
+PROOF_ROOT          = _norm(_get("proofs", "folder", "")) or os.path.dirname(os.path.dirname(PROOF_REGISTRY))
 PROOF_AUTO_PRINT    = _get("proofs", "auto_print", "1").lower() not in ("0", "no", "false", "off")
 # Roll tracking sheets: "host" = printed silently by this PC when a job is created (needs Edge or Chrome here);
 # "browser" = each operator's own browser prints it (needs the per-PC shortcut for no dialog).
