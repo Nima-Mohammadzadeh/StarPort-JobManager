@@ -1,3 +1,53 @@
+# Job Manager
+
+Flask app (`app.py`, templates in `templates/`) that tracks RFID label jobs, serial ranges and rolls for the
+encoding team. One host PC runs it on port 5050; everyone else uses a browser.
+
+# Never touch production data or serials
+
+- Never run the real `app.py`, `run.bat`, `run.sh`, `new_install.bat`, `seed_serials.py`, `import_old.py` or
+  `restore_backup.py` against a real install. Starting the real app can create folders on the share, start
+  backups and write to the real serial registry.
+- Never read from or write to `local.db`, `serial_registry/`, `backups/`, a real `config.ini`, or any `Z:` /
+  `\\10.44.4.15` path. These hold live customer jobs and the serial history.
+- Serial numbers must never be reused. Treat any change to serials, the registry, the journal, backups or
+  restore as high risk and cover it with tests.
+- Never stop the process on port 5050 (the real app). The sandbox is on 5051.
+
+# Running it: the mock_demo sandbox
+
+```bash
+python mock_demo/run_mock.py            # http://127.0.0.1:5051, seeds demo data on first run
+python mock_demo/run_mock.py --reset    # throw the demo data away and re-seed
+```
+
+- Everything lives under `mock_demo/site/` (git-ignored): its own `config.ini`, `demo.db`, serial registry,
+  job folders, backups and mock BarTender templates.
+- Code and `templates/` are re-copied on every start, so restart after any edit.
+- Add demo scenarios in `mock_demo/seed_demo.py` (it goes through the app's own API), not by editing the db.
+- Launch config: `.claude/launch.json` (`mock-demo`). For UI checks follow the `encoding-floor-sandbox` skill.
+
+# Testing
+
+```bash
+pip install -r requirements.txt pytest
+python -m pytest -q -o tmp_path_retention_policy=none --basetemp=<scratch dir>
+node --test tests/<name>_test.js        # front-end logic tests; pytest also runs them when node is installed
+```
+
+- Every test copies the app into a temp folder with its own database, registry, job folders and backups
+  (`tests/conftest.py`), so nothing real is touched. Use the `jm` fixture for new tests.
+- Keep `-o tmp_path_retention_policy=none --basetemp=...`: without it pytest keeps old copies and can fill the disk.
+- The full suite takes under two minutes. `tests/test_go2.py` is the slowest (about 15 s): it writes a
+  100,050-row GO2 sheet on purpose to prove the E2004 prefix never drifts. Do not shrink that number.
+- Run the tests that cover what you changed while iterating, then the full suite before opening a PR.
+
+# Answering questions
+
+- Lead with the direct answer, then only the detail needed to act on it.
+- Say what you actually ran (sandbox, tests) and what you did not. Never claim something was checked
+  against live data.
+
 # Release rules
 
 - Every user-visible change adds a line to `CHANGELOG.md` under **Unreleased** (Added / Changed / Fixed),
@@ -5,3 +55,11 @@
 - A release is its own small PR: move the Unreleased lines under `## [X.Y.Z] - date`, set `APP_VERSION`
   in `app.py`, `VERSION` and the README title to the same number, then tag the merge commit `vX.Y.Z`.
 - Features = MINOR, fixes only = PATCH, breaking = MAJOR.
+
+# Commits and pull requests
+
+- Follow the `write-pull-request` skill and `.github/pull_request_template.md`.
+- Keep commit messages, PR text and docs short and plain.
+- Commit and merge messages are a simple bullet list, like patch notes: one line per change a user would notice.
+- Say what changed and why, not what the diff already shows.
+- Name branches `type/short-topic` (see the skill).

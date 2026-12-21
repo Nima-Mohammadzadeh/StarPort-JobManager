@@ -7,7 +7,7 @@ const path = require('node:path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'templates', 'index.html'), 'utf8');
 const m = html.match(/\/\* new-job-logic:start \*\/([\s\S]*?)\/\* new-job-logic:end \*\//);
 assert.ok(m, 'new-job-logic markers not found in templates/index.html');
-const {njProblems, njAttention, tplWhere, njNames, stockFor, stockFill} = new Function(m[1] + '; return {njProblems, njAttention, tplWhere, njNames, stockFor, stockFill};')();
+const {njProblems, njAttention, tplWhere, njNames, stockFor, comboMatches} = new Function(m[1] + '; return {njProblems, njAttention, tplWhere, njNames, stockFor, comboMatches};')();
 
 test('required fields in screen order', () => {
   const p = njProblems({type: 'standard', customer: '', title: ' ', by: '', upc: '', qty: '', sheet: ''});
@@ -49,13 +49,12 @@ test('a stock part number is found whatever the case or spacing', () => {
   assert.strictEqual(stockFor('', STOCK), null);
 });
 
-test('stock fills size and inlay, but never over something typed by hand', () => {
-  // empty fields are filled
-  assert.deepStrictEqual(stockFill(STOCK[0], {size: '', inlay: ''}, null), {size: '1.764 x 0.7188', inlay: 'EOS-241-M730'});
-  // values the last stock item put there are replaced when the part changes
-  assert.deepStrictEqual(stockFill(STOCK[1], {size: '1.764 x 0.7188', inlay: 'EOS-241-M730'}, STOCK[0]), {size: '1.85 x 0.91', inlay: 'EOS-261-M830'});
-  // a hand-typed size stays; the empty inlay is still filled
-  assert.deepStrictEqual(stockFill(STOCK[0], {size: '2 x 1', inlay: ''}, null), {size: '2 x 1', inlay: 'EOS-241-M730'});
-  // a part that is not stock changes nothing
-  assert.deepStrictEqual(stockFill(null, {size: '2 x 1', inlay: 'Dogbone'}, STOCK[0]), {size: '2 x 1', inlay: 'Dogbone'});
+test('in-app dropdown: starts-with first, then contains, then the hint text; blank shows all', () => {
+  const o = ['Acme Apparel', 'Tops Products', 'Macme', 'Contoso'].map(value => ({value, label: ''}));
+  assert.deepStrictEqual(comboMatches(o, 'acme').map(x => x.value), ['Acme Apparel', 'Macme']);
+  assert.deepStrictEqual(comboMatches(o, '  ').length, 4);
+  assert.deepStrictEqual(comboMatches(o, 'zzz'), []);
+  const parts = [{value: '106-STK006E', label: '2 x 1 · EOS-300-M730'}, {value: '106-STK007E', label: ''}];
+  assert.deepStrictEqual(comboMatches(parts, 'm730').map(x => x.value), ['106-STK006E']);
+  assert.strictEqual(comboMatches(o, '', 2).length, 2);
 });

@@ -50,6 +50,8 @@ header{display:flex;align-items:center;gap:16px;padding:0 18px;height:56px;backg
 .hdr-right{margin-left:auto;display:flex;gap:8px;align-items:center}
 .conn{font-size:12px;color:var(--muted);margin-right:8px}
 .conn.bad{color:var(--red);font-weight:600}
+button.conn{border:0;background:none;padding:6px 2px;cursor:pointer;border-radius:var(--r)}
+button.conn:hover{text-decoration:underline}
 
 /* ── Buttons & fields ── */
 .btn{border:1px solid var(--line-strong);background:var(--field,var(--surface));border-radius:var(--r);padding:7px 14px;cursor:pointer;font-weight:550;white-space:nowrap}
@@ -140,6 +142,10 @@ table.jobs{width:100%;border-collapse:collapse}
 .jm-more .menu .sep{border-top:1px solid var(--line);margin:4px 0}
 .jm-more .menu label{font-size:12px;color:var(--muted);padding:4px 10px 0}
 .jm-more .menu select{margin:2px 4px 4px;width:calc(100% - 8px)}
+.jm-more .menu .st-row{display:flex;gap:6px;align-items:center;padding:2px 4px 4px}
+.jm-more .menu .st-row select{margin:0;flex:1;min-width:0;width:auto}
+.jm-more .menu .st-row .st-go{flex:none;border:1px solid var(--accent);background:var(--accent);color:#fff}
+.jm-more .menu .st-row .st-go:hover{background:var(--accent-dark)}
 .jm-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:0 28px;padding:4px 24px 24px;align-items:start}
 .jm-col{min-width:0}
 .jm-col .kv{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -196,7 +202,15 @@ table.jobs{width:100%;border-collapse:collapse}
 .col-title{font-size:14px;font-weight:650;margin:0 0 2px}
 .fieldmsg{font-size:12.5px;min-height:18px}
 .fieldmsg.ok{color:var(--green)} .fieldmsg.bad{color:var(--red)}
+.ribbon-call{font-size:13px;margin-top:-4px;grid-column:1/-1}.ribbon-call:empty{display:none}
+.ribbon-box{border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.rb-ok{color:var(--green);font-weight:600} .ribbon-call a{color:var(--accent);cursor:pointer;text-decoration:underline}
+.rb-miss{color:var(--muted)} .rb-warn{color:var(--red);font-weight:600;margin-left:4px}
+.rb-color{display:inline-block;padding:1px 8px;border-radius:999px;border:1px solid var(--line-strong);font-size:12px;font-weight:600;margin-left:4px}
 .fieldmsg a{color:var(--accent);cursor:pointer;text-decoration:underline}
+.stockmsg .addstk{display:inline-block;margin-left:6px;padding:1px 10px;border-radius:999px;border:1px solid var(--accent);text-decoration:none;font-weight:600}
+.stk-pending td{background:var(--amber-soft)}
+.stk-tools{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin:10px 0}
 .summary{background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:12px 14px;font-size:13.5px}
 .summary .row{display:flex;justify-content:space-between;gap:12px;padding:3px 0}
 .summary .row span:first-child{color:var(--muted)}
@@ -217,16 +231,34 @@ table.jobs{width:100%;border-collapse:collapse}
 .why i{font-style:normal;font-size:11px;padding:0 6px;border-radius:3px;background:var(--sunk);border:1px solid var(--line);color:var(--muted)}
 .why i.k{background:var(--green-soft);border-color:#B9DCC5;color:var(--green)}
 
-/* Batch grid */
-.bgrid{width:100%;border-collapse:collapse;font-size:13px}
-.bgrid th{font-weight:600;color:var(--muted);text-align:left;padding:4px 3px;font-size:12px;white-space:nowrap}
+/* Batch add: a paste-friendly grid, one <tbody> per row (inputs, then a note line for problems and results) */
+.bt .m-body{padding:12px 20px 14px}
+.b-intro{margin:0 0 10px;color:var(--muted);font-size:13px;max-width:980px}
+.bwrap{overflow:auto;max-height:min(58vh,560px);border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.bgrid{table-layout:fixed;min-width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+.bgrid thead th{position:sticky;top:0;z-index:2;background:var(--sunk);font-weight:600;color:var(--muted);text-align:left;padding:6px 3px;font-size:12px;white-space:nowrap;border-bottom:1px solid var(--line)}
+.bgrid thead th.req::after{content:" *";color:var(--red)}
 .bgrid td{padding:2px 3px}
-.bgrid input{width:100%;border:1px solid var(--line);border-radius:4px;padding:5px 6px;background:var(--surface)}
-.bgrid input:focus{border-color:var(--accent);outline:none}
-.bgrid input.bad{border-color:var(--red);background:#FFF7F7}
-.bgrid td.res{font-size:12px;min-width:150px}
-.bgrid td.res.ok{color:var(--green)} .bgrid td.res.bad{color:var(--red)}
-.bgrid tr.done input{background:var(--green-soft);border-color:transparent}
+.bgrid .bn{position:sticky;left:0;z-index:1;background:var(--surface);text-align:right;padding:2px 8px 2px 4px;font-size:12px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+.bgrid thead th.bn{z-index:3;background:var(--sunk)}
+.bgrid .bn.ok{color:var(--green)}.bgrid .bn.bad{color:var(--red)}
+.bgrid input{width:100%;min-width:0;border:1px solid var(--line);border-radius:4px;padding:5px 6px;background:var(--surface);color:var(--ink);font:inherit}
+.bgrid input.combo-in{padding-right:22px;background-position:right 7px center}
+.bgrid input:focus{border-color:var(--accent);outline:none;box-shadow:0 0 0 2px var(--accent-soft)}
+.bgrid input.bad{border-color:var(--red);background-color:var(--red-soft)}
+.bgrid input.warn{border-color:var(--amber)}
+.bgrid input.auto{background-color:var(--accent-soft)}
+.bgrid .bx button{border:0;background:none;color:var(--muted);cursor:pointer;width:26px;height:26px;border-radius:5px;font-size:13px}
+.bgrid .bx button:hover{background:var(--red-soft);color:var(--red)}
+.bgrid tr.note td{padding:0 3px 6px}
+.bgrid tr.note .nt{position:sticky;left:44px;max-width:min(1100px,80vw);display:flex;flex-direction:column;gap:2px;font-size:12.5px;line-height:1.35}
+.bgrid .nt .e{color:var(--red)}.bgrid .nt .w{color:var(--amber-ink)}.bgrid .nt .k{color:var(--green)}
+.bgrid .nt a{color:inherit;font-weight:650;text-decoration:underline;cursor:pointer}
+.bgrid tbody.done input{background:var(--green-soft);border-color:transparent}
+.bgrid tbody+tbody tr.in td,.bgrid tbody+tbody tr.in th{border-top:1px solid var(--line)}
+.b-tools{margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.b-paste{font-size:12.5px;color:var(--muted)}
+.bt .m-foot .msg{color:var(--muted)}
 
 /* Templates page */
 .tl{display:grid;grid-template-columns:220px minmax(0,1fr) 370px;gap:14px;align-items:start}
@@ -342,12 +374,20 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 #toasts{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:60;align-items:center}
 .toast{background:var(--ink);color:#fff;padding:9px 16px;border-radius:var(--r);font-size:13.5px;box-shadow:0 6px 20px rgba(0,0,0,.25);max-width:560px}
 .toast.bad{background:var(--red)}
+.loaderr{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px;padding:8px 12px;border:1px solid var(--red);border-radius:var(--r);background:var(--red-soft);color:var(--red-ink);font-size:13.5px;font-weight:550}
+.floor-list .loaderr{margin:8px}
+.jp-warn ul{margin:4px 0 8px;padding-left:18px}
+.toast.sticky{display:flex;align-items:center;gap:12px}
+.toast-x{flex:none;border:1px solid rgba(255,255,255,.6);background:transparent;color:inherit;border-radius:var(--r);padding:3px 10px;font-weight:600;cursor:pointer}
 
 @media (max-width:900px){
   .cols,.grid3{grid-template-columns:1fr}
   .kv{grid-template-columns:1fr 1fr}
   header{gap:12px;padding:0 12px}
   .conn{display:none}
+  /* Problems stay in sight on narrow screens; only the all-clear text is dropped. */
+  .conn.bad,.conn.warn{display:inline-block;max-width:32vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  @media (max-width:560px){.conn.bad,.conn.warn{display:none}}
   .hide-sm{display:none}
 }
 
@@ -395,7 +435,7 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 .who.need{background:var(--amber-soft);color:var(--amber-ink);padding:8px 12px;border-radius:var(--r)}
 .who input{max-width:220px}
 .floor{display:grid;grid-template-columns:210px minmax(0,1fr);gap:10px;align-items:start}
-.work{background:var(--surface);border:1px solid var(--line);border-radius:8px;min-height:420px}
+.work{background:var(--surface);border:1px solid var(--line);border-radius:8px;min-height:420px;scroll-margin-top:68px}
 .chip{background:var(--sunk);border:1px solid var(--line);border-radius:4px;padding:1px 7px;font-size:12.5px}
 .w-body{padding:16px 20px 24px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:22px}
 .w-body h3{font-size:14px;margin:0 0 10px;font-weight:650}
@@ -439,7 +479,7 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 @container app (max-width:1650px){.hide-lg{display:none}}
 @container app (max-width:1280px){.with-feed{grid-template-columns:1fr}.feed{position:static;max-height:420px}.hide-md{display:none}}
 @media (max-width:1100px){.w-body{grid-template-columns:1fr}}
-@container app (max-width:900px){.floor{grid-template-columns:1fr}}
+@container app (max-width:900px){.floor{grid-template-columns:minmax(0,1fr)}}
 
 /* roll tracking: one roll at a time */
 .strip i.r,.minibar i.r,.fc-bar i.r,.stack-bar i.r{background:var(--blue-bright)}
@@ -623,10 +663,19 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 .nj .tlist small{display:block;flex:0 1000 auto;min-width:0;margin-left:auto;overflow:hidden;text-overflow:ellipsis;word-break:normal;font-size:11px}
 .nj #n-tq{margin-top:6px!important}
 .foot-name:has(select){margin-right:0}.foot-name select{width:180px;height:30px;padding:4px 8px}
-.nj #n-ticket-msg:empty{display:none}.nj #n-stock-msg{grid-column:span 2;align-self:end;min-height:0;padding-bottom:6px}
+.nj #n-ticket-msg:empty{display:none}
 .nj input.i.bad,.nj select.i.bad{background:var(--red-soft)}.nj select.i.bad{border-color:var(--red);box-shadow:0 0 0 3px var(--red-soft)}
 .nj .nj-err{min-height:0;font-weight:500}
 .nj #n-msg a{color:var(--red);text-decoration:underline;cursor:pointer}
+/* In-app dropdown for typed fields with suggestions (replaces the browser's datalist popup) */
+input.i.combo-in{padding-right:26px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%234F6569' stroke-width='1.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 9px center}
+.combo-pop{position:fixed;z-index:50;display:none;max-height:248px;overflow-y:auto;background:var(--surface);border:1px solid var(--line-strong);border-radius:8px;box-shadow:0 10px 28px rgba(27,42,46,.22);padding:4px;font-size:13px}
+.combo-pop.on{display:block}
+.combo-pop [role=option]{display:flex;align-items:baseline;gap:10px;padding:6px 9px;border-radius:5px;cursor:pointer;color:var(--ink)}
+.combo-pop [role=option] b{font-weight:650}
+.combo-pop [role=option] small{margin-left:auto;color:var(--muted);font-size:11.5px;white-space:nowrap}
+.combo-pop [role=option].act{background:var(--accent-soft)}
+.combo-pop [role=option][aria-selected=true]{box-shadow:inset 3px 0 0 var(--accent)}
 @media (max-width:900px){
   .nj .cols{grid-template-columns:1fr}
   .nj .cols>.stack:first-child{padding:0 0 18px;border-right:0;border-bottom:1px solid var(--line)}
@@ -1114,6 +1163,14 @@ html[data-theme=dark]{--on-fill:#06161A; --amber-ink:#EBC98A; --red-ink:#F5B1AB;
 .rp-jobnotes .imp b,.rp-jobnotes .ticketnote b{display:inline;margin:0 6px 0 0;font-size:12px}
 .rp-jobnotes .imp p{margin:3px 0 0}
 .w-body2.closed .w-roll{width:40px}
+/* Narrow (tablet, small window): the job list sits above the job, so it is short and no longer sticks; the selected
+   roll's panel goes above the roll table, which gets the full width. */
+@container app (max-width:900px){
+  .floor .floor-list{position:static;max-height:min(38vh,320px)}
+  .floor .work{overflow-x:auto}
+  .w-body2,.w-body2.closed{flex-direction:column-reverse;align-items:stretch}
+  .w-body2 .w-roll,.w-body2.closed .w-roll{width:auto;position:static;align-self:stretch}
+}
 .rp{background:var(--surface);border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column;overflow:hidden;max-height:calc(100vh - 24px)}
 .rp-head{padding:8px;border-bottom:1px solid var(--row-line);display:flex;flex-direction:column;gap:6px}
 .rp-nav{display:flex;align-items:center;gap:2px;min-width:0}
@@ -1331,8 +1388,8 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
   <span class="crumb" id="crumb">Jobs</span>
   <div class="hdr-right">
     <span class="conn" id="conn">Connecting…</span>
-    <span class="conn" id="serial-status" role="button" tabindex="0" title="Serial records" onclick="openSerialTool()"></span>
-    <span class="conn" id="backup-status" role="button" tabindex="0" title="Backups: open Settings" onclick="showView('settings'); setSettingsSection('data')" hidden></span>
+    <button type="button" class="conn" id="serial-status" title="Serial records" onclick="openSerialTool()"></button>
+    <button type="button" class="conn" id="backup-status" title="Backups: open Settings" onclick="showView('settings'); setSettingsSection('data')" hidden></button>
     {% include '_theme_picker.html' %}
     <button class="btn hide-sm" onclick="openBatch()">Batch add</button>
     <button class="btn primary" onclick="openNewJob()">New job</button>
@@ -1346,7 +1403,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
       <h1>Jobs</h1>
       <div class="search">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input class="i" id="q-jobs" placeholder="Ticket, customer, UPC, PO, part…" autocomplete="off">
+        <input class="i" id="q-jobs" placeholder="Ticket, customer, UPC, PO, item code…" autocomplete="off">
       </div>
       <label class="inline-sel">Status <select class="i" id="status-sel" onchange="STATUS_FILTER=this.value;renderJobs()"></select></label>
       <div class="bar-right">
@@ -1363,10 +1420,11 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
           <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 7 5 5 5-5"/></svg></button>
       </div>
     </div>
+    <div class="loaderr" id="jobs-err" role="alert" hidden></div>
     <div class="with-feed">
       <div class="tablewrap jobs-wrap"><table class="jobs" id="jobs-table">
         <thead><tr><th class="c-tk">Ticket</th><th class="c-cust">Customer</th><th>Item</th><th class="hide-md">Label size</th><th class="num">Qty</th><th>Due</th><th>Rolls</th><th class="c-stat">Status</th><th class="hide-lg">Created</th></tr></thead>
-        <tbody id="jobs-body"></tbody>
+        <tbody id="jobs-body"><tr><td colspan="9"><div class="empty">Loading jobs…</div></td></tr></tbody>
       </table></div>
       <div class="side">
       <div class="side-tabs stabs" id="side-tabs" role="tablist" aria-label="Side panel">
@@ -1397,7 +1455,8 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
           <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
             <input class="i" id="q-floor" placeholder="Ticket, customer, UPC" autocomplete="off" aria-label="Search jobs"></div>
         </div>
-        <div id="floor-cards"></div>
+        <div class="loaderr" id="floor-err" role="alert" hidden></div>
+        <div id="floor-cards"><div class="empty" style="padding:24px 10px">Loading jobs…</div></div>
       </div>
       <div class="work" id="work"><div class="empty">Pick a job on the left to track its rolls.</div></div>
     </div>
@@ -1494,7 +1553,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
           <label class="f">Labels per roll<input class="i" id="t-lpr" type="number" min="1"></label>
           <label class="f">Inlay<input class="i" id="t-inlay_type" list="dl-inlays"></label>
           <label class="f">PO #<input class="i" id="t-po_number"></label>
-          <label class="f">Part #<input class="i" id="t-part_number"></label>
+          <label class="f">Item code<input class="i" id="t-part_number"></label>
         </div>
         <div class="fieldmsg" id="t-check"></div>
         <div style="display:flex;gap:8px;margin-top:4px"><button class="btn primary" onclick="toolPrint('roll-sheet')">Print roll tracker</button>
@@ -1537,6 +1596,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
       <button data-sec="printers" onclick="setSettingsSection('printers')">Printers</button>
       <button data-sec="pc" onclick="setSettingsSection('pc')">This PC</button>
       <button data-sec="tablets" onclick="setSettingsSection('tablets')">Tablets and handhelds</button>
+      <button data-sec="stock" onclick="setSettingsSection('stock')">Stock list</button>
       <button data-sec="shared" onclick="setSettingsSection('shared')">Shared settings</button>
       <button data-sec="import" onclick="setSettingsSection('import')">Import old app</button>
       <button class="egg-btn" type="button" tabindex="-1" aria-hidden="true" onclick="arcadeKnock()"></button>
@@ -1580,7 +1640,8 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
       <details class="more"><summary>About this</summary><p class="d">Nobody signs in. When the app needs to know who did something (completing a roll, leaving one in progress,
         adding a note, creating or completing a job) it asks, with this name filled in so you can just press Enter.
         It's stored in this browser only.</p></details>
-      <div class="grid2"><label class="f">Default name on this PC<input class="i" id="s-operator" maxlength="40" placeholder="e.g. Nima" list="dl-names"></label></div>
+      <div class="grid2"><label class="f">Default name on this PC<input class="i" id="s-operator" maxlength="40" placeholder="e.g. Nima" list="dl-names" onchange="saveOperator(this)"></label></div>
+      <div class="fieldmsg" id="s-operator-msg" aria-live="polite"></div>
     </div>
     <div class="panel" data-sec="pc" id="autoprint-panel">
       <h2>Print roll sheets when a job is created</h2>
@@ -1665,6 +1726,21 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
         <div><button class="btn primary" onclick="saveShared(this)">Save shared settings</button></div>
       </div>
     </div>
+    <div class="panel" data-sec="stock" id="stock-tool">
+      <h2>Stock list</h2>
+      <p class="d">Each stock item code's label size and inlay. Typing an item code on a new job fills these in.
+        Save an item code without its size and inlay if they aren't known yet; it waits here until someone fills them in.</p>
+      <div id="stk-count" style="font-size:13px;color:var(--muted)"></div>
+      <div class="stk-tools">
+        <label class="f" style="flex:1 1 200px">Search<input class="i" id="stk-q" placeholder="Item code, size or inlay" oninput="stockSearch()"></label>
+        <div class="seg sm" id="stk-filter"><button class="on" data-s="">All</button><button data-s="pending">Waiting for details</button></div>
+        <button class="btn primary" onclick="openStock()">+ Add item code</button>
+        <label class="btn" title="An .xlsx or .csv with Item code, Size and Inlay columns, like the Encoding Stock Radius sheet">Import spreadsheet
+          <input type="file" id="stk-file" accept=".xlsx,.xlsm,.csv" hidden onchange="stockImport(this)"></label>
+      </div>
+      <div class="fieldmsg" id="stk-msg"></div>
+      <div id="stk-out" style="overflow:auto;max-height:420px"></div>
+    </div>
     <div class="panel" data-sec="import">
       <h2>Bring data over from the old app</h2>
       <details class="more"><summary>About this</summary><p class="d">On the host PC, stop Job Manager and drag the old app's folder onto <b>import_old.bat</b> in this app's folder.
@@ -1702,14 +1778,19 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
       <label class="f">Customer<input class="i" id="n-customer" list="dl-customers" autocomplete="off"></label>
       <label class="f">Item / description<input class="i" id="n-title" autocomplete="off"></label>
       <div class="grid3">
-        <label class="f">Part #<input class="i" id="n-part" list="dl-parts" autocomplete="off"></label>
+        <label class="f">Item code<input class="i data" id="n-part" list="dl-parts" autocomplete="off" placeholder="e.g. 106-STK006E"></label>
         <label class="f">Label size<input class="i" id="n-size" list="dl-sizes" autocomplete="off"></label>
         <label class="f">Inlay type<input class="i" id="n-inlay" list="dl-inlays" autocomplete="off"></label>
       </div>
+      <div class="fieldmsg stockmsg" id="n-part-msg" aria-live="polite" style="margin-top:-6px"></div>
       <div class="grid3">
-        <label class="f">Ribbon<input class="i" id="n-ribbon" list="dl-ribbons" maxlength="40" autocomplete="off"></label>
-        <div class="fieldmsg ok" id="n-stock-msg"></div>
+        <label class="f">Material<select class="i" id="n-material" data-material></select></label>
+        <label class="f">Ribbon<input class="i" id="n-ribbon" list="dl-ribbons" maxlength="40" autocomplete="off" placeholder="Automatic"></label>
+        <label class="f" id="n-rcolor-wrap">Colored ribbon<select class="i" id="n-rcolor" data-colored></select></label>
       </div>
+      <div class="ribbon-call" id="n-rcall" aria-live="polite"></div>
+      <div class="ribbon-call" id="n-ribbon-proof" aria-live="polite"></div>
+      <input type="checkbox" id="n-colored" hidden>
       <label class="f">Notes<textarea class="i" id="n-notes" rows="2"></textarea></label>
     </div>
     <div class="stack">
@@ -1760,7 +1841,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
 </div></div>
 
 <!-- Edit job -->
-<div class="ov" id="ov-edit"><div class="modal">
+<div class="ov" id="ov-edit"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="e-title">
   <div class="m-head"><h2 id="e-title">Edit job</h2><button class="btn quiet x" onclick="closeOv('ov-edit')" aria-label="Close">✕</button></div>
   <div class="m-body">
     <div class="warnbox">Changing customer, label size, PO or ticket updates the record only. The folder on Z: keeps its name. UPC and quantities can't change after creation because the serials are already allocated.</div>
@@ -1771,8 +1852,14 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
       <label class="f" style="grid-column:span 2">Item / description<input class="i" id="e-title_"></label>
       <label class="f">Label size<input class="i" id="e-label_size" list="dl-sizes"></label>
       <label class="f">Inlay type<input class="i" id="e-inlay_type" list="dl-inlays"></label>
-      <label class="f">Part #<input class="i" id="e-part_number" list="dl-parts"></label>
-      <label class="f">Ribbon<input class="i" id="e-ribbon" list="dl-ribbons" maxlength="40"></label>
+      <label class="f">Material<select class="i" id="e-material" data-material></select></label>
+      <div class="f">Ribbon
+        <label class="ck" style="display:flex;gap:8px;font-weight:400"><input type="checkbox" id="e-colored" onchange="colorToggle('e')"> Colored ribbon</label>
+        <select class="i" id="e-rcolor" data-colored hidden></select>
+      </div>
+      <label class="f">Ribbon (typed or picked)<input class="i" id="e-ribbon" list="dl-ribbons" maxlength="40" placeholder="Automatic"></label>
+      <div class="ribbon-call" id="e-rcall" aria-live="polite"></div>
+      <label class="f">Item code<input class="i data" id="e-part_number" list="dl-parts"></label>
       <label class="f">PO #<input class="i" id="e-po_number"></label>
       <label class="f" style="grid-column:1/-1">Notes<textarea class="i" id="e-notes" rows="3"></textarea></label>
     </div>
@@ -1781,7 +1868,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
 </div></div>
 
 <!-- Add data to an existing job -->
-<div class="ov" id="ov-add"><div class="modal">
+<div class="ov" id="ov-add"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="ad-title">
   <div class="m-head"><h2 id="ad-title">Add data</h2><button class="btn quiet x" onclick="closeOv('ov-add')" aria-label="Close">✕</button></div>
   <div class="m-body">
     <p class="sub" style="margin:0 0 12px" id="ad-intro"></p>
@@ -1795,20 +1882,23 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
 </div></div>
 
 <!-- Batch -->
-<div class="ov" id="ov-batch"><div class="modal wide">
-  <div class="m-head"><h2>Batch add</h2><button class="btn quiet x" onclick="closeOv('ov-batch')" aria-label="Close">✕</button></div>
+<div class="ov" id="ov-batch"><div class="modal wide bt" role="dialog" aria-modal="true" aria-labelledby="b-title">
+  <div class="m-head"><h2 id="b-title">Batch add</h2><button class="btn quiet x" onclick="closeOv('ov-batch')" aria-label="Close">✕</button></div>
   <div class="m-body">
-    <p style="margin:0 0 12px;color:var(--muted);font-size:13px">Paste rows from Excel into any cell. Columns are read left to right in this order. When a row's UPC matches a template, it is copied into the job automatically. Rows without a UPC become special jobs (no serials). Rows that fail stay here so you can fix and retry them.</p>
-    <div style="overflow:auto"><table class="bgrid"><thead><tr id="b-head"></tr></thead><tbody id="b-body"></tbody></table></div>
-    <div style="margin-top:10px;display:flex;gap:8px"><button class="btn sm" onclick="addBatchRows(5)">Add 5 rows</button><button class="btn sm quiet" onclick="clearBatch()">Clear all</button></div>
+    <p class="b-intro">Copy rows from Excel and paste them into any cell: columns fill left to right from there, in the order shown, and a header row is skipped. Rows without a UPC become special jobs (no serials). A stock item code fills in its label size and inlay. Rows that aren't created stay here to fix and retry.</p>
+    <div class="bwrap"><table class="bgrid" id="b-table"><colgroup id="b-cols"></colgroup><thead><tr id="b-head"></tr></thead></table></div>
+    <div class="b-tools"><button class="btn sm" onclick="addBatchRows(5)">Add 5 rows</button>
+      <button class="btn sm" id="b-clear-done" onclick="clearDoneBatch()" hidden>Remove created rows</button>
+      <button class="btn sm quiet" onclick="clearBatch()">Clear all</button>
+      <span class="b-paste" id="b-paste" role="status"></span></div>
   </div>
   <div class="m-foot"><label class="foot-name">Your name <select class="i" id="b-by"></select></label><button type="button" class="btn sm" id="b-by-add" title="Add a name to the list">Add name</button>
-    <span class="msg" id="b-msg" style="color:var(--muted)"></span><button class="btn" onclick="closeOv('ov-batch')">Close</button><button class="btn primary" id="b-go" onclick="submitBatch()">Create jobs</button></div>
+    <span class="msg" id="b-msg" role="status"></span><button class="btn" onclick="closeOv('ov-batch')">Close</button><button class="btn primary" id="b-go" onclick="submitBatch()">Create jobs</button></div>
 </div></div>
 
 <!-- Template picker for existing job -->
-<div class="ov" id="ov-tpick"><div class="modal narrow">
-  <div class="m-head"><h2>Copy template into job</h2><button class="btn quiet x" onclick="closeOv('ov-tpick')" aria-label="Close">✕</button></div>
+<div class="ov" id="ov-tpick"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="tpk-title">
+  <div class="m-head"><h2 id="tpk-title">Copy template into job</h2><button class="btn quiet x" onclick="closeOv('ov-tpick')" aria-label="Close">✕</button></div>
   <div class="m-body stack">
     <input class="i" id="tp-q" placeholder="Search templates" autocomplete="off">
     <div class="tlist" id="tp-list" style="max-height:320px"></div>
@@ -1819,7 +1909,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
 <datalist id="dl-names"></datalist><datalist id="dl-openjobs"></datalist>
 
 <!-- Who did it? (asked at the moment it matters; no sign-in) -->
-<div class="ov" id="ov-name"><div class="modal narrow">
+<div class="ov" id="ov-name"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="nm-title">
   <div class="m-head"><h2 id="nm-title">Who did this?</h2></div>
   <div class="m-body stack"><p id="nm-sub" style="margin:0;color:var(--muted);font-size:13.5px"></p>
     <label class="f">Name<input class="i" id="nm-input" list="dl-names" maxlength="40" autocomplete="off"></label></div>
@@ -1836,8 +1926,8 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
 </div></div>
 
 <!-- Serial registry offline: confirm before creating -->
-<div class="ov" id="ov-offline"><div class="modal narrow">
-  <div class="m-head"><h2>Serial registry offline</h2></div>
+<div class="ov" id="ov-offline"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="off-title">
+  <div class="m-head"><h2 id="off-title">Serial registry offline</h2></div>
   <div class="m-body stack">
     <div class="warnbox" id="off-why"></div>
     <p style="margin:0;font-size:13.5px">Only continue if you are sure nobody created a job or file for this UPC anywhere else
@@ -1849,8 +1939,21 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
   </div>
   <div class="m-foot"><span class="msg" id="off-msg"></span><button class="btn" onclick="closeOv('ov-offline')">Cancel</button><button class="btn primary" onclick="confirmOffline()">Create with this start</button></div>
 </div></div>
-<datalist id="dl-customers"></datalist><datalist id="dl-sizes"></datalist><datalist id="dl-inlays"></datalist><datalist id="dl-parts"></datalist><datalist id="dl-ribbons"></datalist>
-<div id="toasts"></div>
+<div class="ov" id="ov-stock"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="stk-title">
+  <div class="m-head"><h2 id="stk-title">Add a stock item code</h2><button class="btn quiet x" onclick="closeOv('ov-stock')" aria-label="Close">✕</button></div>
+  <div class="m-body stack">
+    <label class="f">Item code (stock number)<input class="i data" id="stk-part" autocomplete="off" placeholder="e.g. 106-STK060E"></label>
+    <div class="grid2">
+      <label class="f">Label size<input class="i" id="stk-size" list="dl-sizes" autocomplete="off" placeholder="e.g. 2.126 x 1.339"></label>
+      <label class="f">Inlay<input class="i" id="stk-inlay" list="dl-inlays" autocomplete="off" placeholder="e.g. EOS-300-M730"></label>
+    </div>
+    <label class="f">Notes<input class="i" id="stk-notes" maxlength="300" autocomplete="off"></label>
+    <p class="hint" id="stk-hint" style="margin:0">Don't know the size or inlay yet? Leave them blank. The item code is saved and shows as waiting for details under Settings, Stock list.</p>
+  </div>
+  <div class="m-foot"><span class="msg" id="stk-emsg"></span><button class="btn" onclick="closeOv('ov-stock')">Cancel</button><button class="btn primary" id="stk-save" onclick="saveStock(this)">Save to stock list</button></div>
+</div></div>
+<datalist id="dl-parts"></datalist><datalist id="dl-ribbons"></datalist><datalist id="dl-customers"></datalist><datalist id="dl-sizes"></datalist><datalist id="dl-inlays"></datalist>
+<div id="toasts" role="status" aria-live="polite"></div>
 
 <script>
 /* ───────────────────────── helpers ───────────────────────── */
@@ -1869,9 +1972,16 @@ async function api(url, opts = {}) {
   if (!r.ok) { const e = new Error(d.error || `Request failed (${r.status})`); e.data = d; e.status = r.status; throw e; }
   return d;
 }
-function toast(msg, bad = false) {
-  const t = document.createElement('div'); t.className = 'toast' + (bad ? ' bad' : ''); t.textContent = msg;
-  $('#toasts').appendChild(t); setTimeout(() => t.remove(), bad ? 6000 : 3200);
+/* sticky: stays until its Dismiss button is pressed (warnings that must not be missed). */
+function toast(msg, bad = false, sticky = false) {
+  const t = document.createElement('div'); t.className = 'toast' + (bad ? ' bad' : '') + (sticky ? ' sticky' : '');
+  if (bad) t.setAttribute('role', 'alert');
+  const s = document.createElement('span'); s.textContent = msg; t.appendChild(s);
+  if (sticky) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'toast-x'; b.textContent = 'Dismiss';
+    b.onclick = () => t.remove(); t.appendChild(b);
+  } else setTimeout(() => t.remove(), bad ? 6000 : 3200);
+  $('#toasts').appendChild(t);
 }
 function copyText(text) {
   if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
@@ -1899,8 +2009,13 @@ async function loadMeta() {
   $('#dl-customers').innerHTML = META.customers.map(c => `<option value="${esc(c)}">`).join('');
   $('#dl-sizes').innerHTML = META.label_sizes.map(c => `<option value="${esc(c)}">`).join('');
   $('#dl-inlays').innerHTML = META.inlays.map(c => `<option value="${esc(c)}">`).join('');
-  $('#dl-parts').innerHTML = META.parts.map(c => { const s = stockFor(c, META.stock); return `<option value="${esc(c)}"${s ? ` label="${esc(s.size + ' · ' + s.inlay)}"` : ''}>`; }).join('');
+  fillPartList(META);
   $('#dl-ribbons').innerHTML = META.ribbons.map(c => `<option value="${esc(c)}">`).join('');
+  document.querySelectorAll('select[data-colored]').forEach(sel => sel.innerHTML = '<option value="">Pick the colored ribbon</option>'
+    + (META.colored_ribbons || []).map(c => `<option value="${esc(c.name)}">${esc(c.color)}: ${esc(c.name)}</option>`).join(''));
+  $('#n-rcolor').options[0].textContent = 'None (standard)';
+  document.querySelectorAll('select[data-material]').forEach(sel => sel.innerHTML = '<option value="">Not set</option>'
+    + (META.materials || []).map(m => `<option value="${esc(m.name)}">${esc(m.name)}</option>`).join(''));
   const names = [...new Set([operator(), ...(META.names || [])].filter(Boolean))];
   $('#dl-names').innerHTML = names.map(n => `<option value="${esc(n)}">`).join('');
   showSerialStatus(META.serials); showBackupStatus(META.backup);
@@ -1933,8 +2048,22 @@ function localIso(d = new Date()) {
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
 const FILTERS = [['all', 'All'], ['open', 'Open', j => j.status !== 'Complete' && j.status !== 'Cancelled'], ['Pending', 'Pending'], ['In Progress', 'In progress'], ['On Hold', 'On hold'], ['Complete', 'Complete']];
+/* A list that could not be loaded says so above itself, with a Retry button; the rows underneath may be out of date. */
+function loadErr(id, what, e, retry) {
+  const el = $('#' + id); if (!el) return;
+  if (!e) { el.hidden = true; el.textContent = ''; return; }
+  el.hidden = false; el.textContent = `Couldn't load ${what}: ${e.status ? e.message : 'no answer from the server'}. What you see may be out of date. `;
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm'; b.textContent = 'Retry'; b.onclick = retry; el.appendChild(b);
+}
 async function loadJobs() {
-  const d = await api('/api/jobs?view=active&q=' + encodeURIComponent($('#q-jobs').value));
+  let d;
+  try { d = await api('/api/jobs?view=active&q=' + encodeURIComponent($('#q-jobs').value)); }
+  catch (e) {
+    loadErr('jobs-err', 'jobs', e, loadJobs);
+    if (!JOBS.length) $('#jobs-body').innerHTML = '<tr><td colspan="9"><div class="empty">Jobs could not be loaded.</div></td></tr>';
+    return;
+  }
+  loadErr('jobs-err');
   JOBS = d.jobs; renderJobs(); if (typeof renderPriority === 'function' && PRIORITY) renderPriority();
 }
 function filterFn(key) { const f = FILTERS.find(x => x[0] === key); return f[2] || (key === 'all' ? () => true : j => j.status === key); }
@@ -2052,7 +2181,7 @@ function strip(done, total, running = 0, paused = 0) {
   if (total <= 12) {
     h = '<div class="strip">'; for (let i = 0; i < total; i++) h += `<i class="${i < done ? 'd' : i < done + running ? 'r' : i < done + running + paused ? 'p' : ''}"></i>`; h += '</div>';
   } else h = `<div class="minibar"><i style="width:${done / total * 100}%"></i><i class="r" style="width:${running / total * 100}%"></i><i class="p" style="width:${paused / total * 100}%"></i></div>`;
-  const extra = [running && `${running} running`, paused && `${paused} paused`].filter(Boolean).join(', ');
+  const extra = [running && `${running} running`, paused && `${paused} left in progress`].filter(Boolean).join(', ');
   return h + `<div class="strip-label">${done} of ${total}${extra ? ', ' + extra : ''}</div>`;
 }
 $('#q-jobs').oninput = debounce(loadJobs, 250);
@@ -2159,6 +2288,15 @@ async function openJob(id, keepRoll) {
   if (!wasOpen && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('#jobs-body'))) pane.focus({preventScroll: true});
 }
 let JOB_OPENER = null;
+/* Warnings from creating a job (a file that wasn't written, registry offline). Shown at the top of that job's pane
+   until dismissed or the page is reloaded; they are not stored. */
+const JOB_WARN = {};
+function dismissJobWarn(id) { delete JOB_WARN[id]; const el = $('#jp-warn'); if (el) el.remove(); }
+function jobWarnHtml(id) {
+  const w = JOB_WARN[id]; if (!w || !w.length) return '';
+  return `<div class="warnbox jp-warn" id="jp-warn" role="alert"><b>This job was created with ${w.length === 1 ? 'a warning' : w.length + ' warnings'}</b>
+    <ul>${w.map(x => `<li>${esc(x)}</li>`).join('')}</ul><button class="btn sm" onclick="dismissJobWarn(${+id})">Dismiss</button></div>`;
+}
 function jobOpen() { return $('#job-pane').classList.contains('on'); }
 /* The pane always floats over the page with a dim backdrop (click it to close), so the page behind never moves or reflows. */
 function syncPaneMode() {
@@ -2279,7 +2417,8 @@ function renderDrawer(keepRoll) {
     archive: `<button class="btn sm" onclick="archiveJob(false)">Archive</button>`,
     unarchive: `<button class="btn sm" onclick="archiveJob(true)">Move back to jobs</button>`,
     set_status: `<label for="jm-status">Set status</label>
-        <select class="i" id="jm-status" onchange="$('#jm-more').open = false; setStatus(this.value)">${META.statuses.map(x => `<option ${x === j.status ? 'selected' : ''}>${x}</option>`).join('')}</select>`,
+        <div class="st-row"><select class="i" id="jm-status" data-cur="${esc(j.status)}" onchange="$('#jm-status-go').disabled = this.value === this.dataset.cur">${META.statuses.map(x => `<option ${x === j.status ? 'selected' : ''}>${x}</option>`).join('')}</select>
+        <button class="btn sm st-go" id="jm-status-go" disabled onclick="setStatus($('#jm-status').value)">Apply</button></div>`,
     delete: `<div class="sep"></div><button class="btn sm danger" onclick="deleteJob()">Delete job record…</button>`,
   };
   const tile = (k, v, extra = '') => `<div class="tile"><dt>${k}</dt><dd>${v}${extra}</dd></div>`;
@@ -2288,7 +2427,7 @@ function renderDrawer(keepRoll) {
   $('#d-top').innerHTML = `
     <div class="d-title">
       <div class="dt-main"><h2 id="jm-title"><span class="tk data">${esc(j.job_ticket || '—')}</span> ${esc(j.customer)}</h2>
-      <div class="sub">${sub}</div></div>
+      <div class="sub">${sub}</div>${j.ribbon ? `<div class="sub">Ribbon: ${ribbonHtml(j.ribbon)}</div>` : ''}</div>
       <span class="pill ${stc(j.status)}">${esc(j.status)}</span>
       <span class="jp-nav">${(document.querySelector(`#jobs-body tr[data-id="${j.id}"]`) || {}).offsetParent ? `<button class="btn quiet" onclick="stepJob(-1)" title="Previous job (K)" aria-label="Previous job">‹</button><button class="btn quiet" onclick="stepJob(1)" title="Next job (J)" aria-label="Next job">›</button>` : ''}
       <button class="btn quiet x" onclick="closeDrawer()" aria-label="Close job details" title="Close (Esc)">✕</button></span>
@@ -2312,7 +2451,7 @@ function renderDrawer(keepRoll) {
 
   const kv = (k, v, cls = '') => `<div><dt>${k}</dt><dd class="${cls}">${v === '' || v == null ? '—' : v}</dd></div>`;
   const fold = (key, title, right, body) => `<details class="d-sec d-fold" ${FOLD[key] ? 'open' : ''} ontoggle="FOLD.${key}=this.open"><summary><span>${title}</span>${right ? `<span class="r">${right}</span>` : ''}</summary><div class="d-fold-body">${body}</div></details>`;
-  let h = '<div class="jm-col">';
+  let h = '<div class="jm-col">' + jobWarnHtml(j.id);
   if (j.folder_path && !folder_exists) h += `<div class="warnbox">The job folder can't be reached from the server right now.</div>`;
   if (j.notes) h += `<div class="ticketnote"><b>Notes from the ticket</b>${esc(j.notes)}</div>`;
 
@@ -2326,7 +2465,8 @@ function renderDrawer(keepRoll) {
     kv('UPC', esc(j.upc || ''), 'data'), kv('Base quantity', fmt(j.quantity), 'num'), kv('Overage', j.overage_pct ? '+' + j.overage_pct + '%' : 'None'), kv('Labels per roll', fmt(j.lpr), 'num'),
     kv('DB files', baseQty ? dbSplit(baseQty, j.qty_db).map(fmt).join(' + ') + adds.map(a => `; added #${a.seq}: ` + dbSplit(a.quantity, j.qty_db).map(fmt).join(' + ')).join('') : '', 'num wide')
   ];
-  info.push(kv('PO #', esc(j.po_number || '')), kv('Part #', esc(j.part_number || '')), kv('Ribbon', esc(j.ribbon || '')),
+  info.push(kv('Material', esc(j.material || '')), kv('Ribbon', ribbonHtml(j.ribbon), 'wide'));
+  info.push(kv('PO #', esc(j.po_number || '')), kv('Item code', esc(j.part_number || '')),
     kv('Created', esc(j.created_at)), kv('Updated', esc(j.updated_at)), kv('Template', j.template_path ? esc(j.template_path.split(/[\\/]/).pop()) : '', 'wide'));
   const special = j.job_type === 'special' ? `<span class="chip-special">${j.data_sheet ? 'No UPC, ' + esc((sheetDef(j.data_sheet) || {customer: ''}).customer) + ' data sheet' : 'No UPC, no serials'}</span>` : '';
   h += fold('info', 'Job info', special, `<dl class="kv">${info.join('')}</dl>`);
@@ -2434,11 +2574,14 @@ function refreshList() {
 const EDIT_FIELDS = ['job_ticket', 'customer', 'due_date', 'label_size', 'inlay_type', 'part_number', 'ribbon', 'po_number', 'notes'];
 function openEdit() {
   const j = CURRENT.job; $('#e-title').textContent = 'Edit ' + j.job_number;
-  EDIT_FIELDS.forEach(f => $('#e-' + f).value = j[f] || ''); $('#e-title_').value = j.title || ''; $('#e-msg').textContent = '';
+  EDIT_FIELDS.forEach(f => $('#e-' + f).value = (f === 'ribbon' ? j.ribbon_text : j[f]) || ''); $('#e-title_').value = j.title || ''; $('#e-msg').textContent = '';
+  setRibbonFields('e', j.material, j.ribbon_color);
   openOv('ov-edit');
 }
 async function saveEdit(btn) {
   const body = {title: $('#e-title_').value}; EDIT_FIELDS.forEach(f => body[f] = $('#e-' + f).value);
+  body.material = $('#e-material').value; body.ribbon_color = $('#e-colored').checked ? $('#e-rcolor').value.trim() : '';
+  if ($('#e-colored').checked && !body.ribbon_color) return $('#e-msg').textContent = 'Pick the colored ribbon, or untick Colored ribbon';
   btn.disabled = true;
   try { await api('/api/jobs/' + CURRENT.job.id, {method: 'PATCH', body}); closeOv('ov-edit'); toast('Changes saved'); openJob(CURRENT.job.id); refreshList(); }
   catch (e) { $('#e-msg').textContent = e.message; } finally { btn.disabled = false; }
@@ -2643,11 +2786,90 @@ function stockFor(part, stock) {   // the stock item with this part number, or n
   const k = String(part || '').trim().toLowerCase();
   return (k && stock.find(s => s.part.toLowerCase() === k)) || null;
 }
-function stockFill(item, now, last) {   // size and inlay to show: stock fills a field that is empty or still holds what stock put there
-  const pick = f => item && (!now[f].trim() || (last && now[f] === last[f])) ? item[f] : now[f];
-  return {size: pick('size'), inlay: pick('inlay')};
+function fillPartList(m) {   // Item code choices: the stock list only (codes typed on earlier jobs are not offered; any code can still be typed)
+  $('#dl-parts').innerHTML = (m.stock || []).map(t => `<option value="${esc(t.part)}"${t.size && t.inlay ? ` label="${esc(t.size + ' · ' + t.inlay)}"` : ''}>`).join('');
+}
+function comboMatches(opts, q, max = 200) {   // in-app dropdown: what starts with the typed text first, then what contains it
+  const k = String(q || '').trim().toLowerCase();
+  if (!k) return opts.slice(0, max);
+  const starts = [], has = [];
+  opts.forEach(o => { const v = o.value.toLowerCase(), i = v.indexOf(k);
+    if (i === 0) starts.push(o); else if (i > 0 || (o.label || '').toLowerCase().includes(k)) has.push(o); });
+  return starts.concat(has).slice(0, max);
 }
 /* new-job-logic:end */
+/* In-app dropdown for a typed field with suggestions. The <datalist> stays the source of the choices (the code that
+   fills it is unchanged); the input loses its list attribute so the browser's own popup never shows. */
+const COMBO = {pop: null, input: null, items: [], act: -1};
+function comboPop() {
+  if (COMBO.pop) return COMBO.pop;
+  const p = COMBO.pop = document.createElement('div');
+  p.className = 'combo-pop'; p.id = 'combo-pop'; p.setAttribute('role', 'listbox');
+  p.addEventListener('mousedown', e => e.preventDefault());   // keep focus in the input
+  p.addEventListener('click', e => { const o = e.target.closest('[role=option]'); if (o) comboPick(+o.dataset.i); });
+  document.body.appendChild(p);
+  window.addEventListener('resize', comboClose);
+  document.addEventListener('scroll', e => { if (COMBO.input && !p.contains(e.target)) comboPlace(); }, true);
+  return p;
+}
+function comboOpts(inp) { const dl = document.getElementById(inp.dataset.combo); return dl ? [...dl.options].map(o => ({value: o.value, label: o.label !== o.value ? o.label : ''})) : []; }
+function comboPlace() {
+  const r = COMBO.input.getBoundingClientRect(), p = COMBO.pop, below = innerHeight - r.bottom;
+  p.style.left = r.left + 'px'; p.style.minWidth = r.width + 'px'; p.style.maxWidth = Math.max(r.width, 360) + 'px';
+  if (below < 200 && r.top > below) { p.style.top = ''; p.style.bottom = (innerHeight - r.top + 3) + 'px'; }
+  else { p.style.bottom = ''; p.style.top = (r.bottom + 3) + 'px'; }
+}
+function comboOpen(inp, all) {
+  const p = comboPop(), q = inp.value, opts = comboOpts(inp);
+  COMBO.input = inp; COMBO.items = comboMatches(opts, all ? '' : q);
+  const cur = q.trim().toLowerCase(), k = all ? '' : cur;
+  const mark = v => { const i = k ? v.toLowerCase().indexOf(k) : -1;
+    return i < 0 ? esc(v) : esc(v.slice(0, i)) + '<b>' + esc(v.slice(i, i + k.length)) + '</b>' + esc(v.slice(i + k.length)); };
+  if (!COMBO.items.length) return comboClose();   // nothing matches: what was typed is kept, as before
+  p.innerHTML = COMBO.items.map((o, i) => `<div role="option" id="combo-o${i}" data-i="${i}" aria-selected="${o.value.toLowerCase() === cur}">`
+    + `<span>${mark(o.value)}</span>${o.label ? `<small>${esc(o.label)}</small>` : ''}</div>`).join('');
+  COMBO.act = -1; inp.setAttribute('aria-expanded', 'true');
+  p.classList.add('on'); comboPlace();
+  const sel = p.querySelector('[aria-selected=true]'); if (sel) { comboAct(+sel.dataset.i); }
+}
+function comboClose() {
+  if (!COMBO.pop) return;
+  COMBO.pop.classList.remove('on');
+  if (COMBO.input) { COMBO.input.setAttribute('aria-expanded', 'false'); COMBO.input.removeAttribute('aria-activedescendant'); }
+  COMBO.input = null; COMBO.act = -1;
+}
+function comboAct(i) {
+  const os = COMBO.pop.querySelectorAll('[role=option]'); if (!os.length) return;
+  COMBO.act = (i + os.length) % os.length;
+  os.forEach((o, j) => o.classList.toggle('act', j === COMBO.act));
+  os[COMBO.act].scrollIntoView({block: 'nearest'});
+  COMBO.input.setAttribute('aria-activedescendant', os[COMBO.act].id);
+}
+function comboPick(i) {
+  const inp = COMBO.input, o = COMBO.items[i]; if (!inp || !o) return;
+  inp.value = o.value; comboClose();
+  inp.dispatchEvent(new Event('input', {bubbles: true})); inp.dispatchEvent(new Event('change', {bubbles: true}));
+}
+function comboAttach(inp) {
+  const id = inp.getAttribute('list'); if (!id) return;
+  inp.dataset.combo = id; inp.removeAttribute('list'); inp.classList.add('combo-in');
+  inp.setAttribute('autocomplete', 'off'); inp.setAttribute('role', 'combobox');
+  inp.setAttribute('aria-autocomplete', 'list'); inp.setAttribute('aria-expanded', 'false'); inp.setAttribute('aria-controls', 'combo-pop');
+  inp.addEventListener('mousedown', () => { if (COMBO.input === inp) comboClose(); else comboOpen(inp, true); });
+  inp.addEventListener('input', e => { if (e.isTrusted) comboOpen(inp); });
+  inp.addEventListener('blur', () => { if (COMBO.input === inp) comboClose(); });
+  inp.addEventListener('keydown', e => {
+    const open = COMBO.input === inp;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!open) return comboOpen(inp, e.altKey || !inp.value.trim());
+      comboAct(COMBO.act < 0 && e.key === 'ArrowUp' ? -1 : COMBO.act + (e.key === 'ArrowDown' ? 1 : -1));
+    } else if (e.key === 'Enter' && open && COMBO.act >= 0) { e.preventDefault(); comboPick(COMBO.act); }
+    else if (e.key === 'Escape' && open) { e.stopPropagation(); comboClose(); }
+    else if (e.key === 'Tab' && open) comboClose();
+  });
+}
+document.querySelectorAll('#ov-new input[list]').forEach(comboAttach);
 /* Mark missing fields where they are; the footer counts them and each name jumps to its field. */
 let NJ_PROB = [];
 function njFooter() {
@@ -2673,7 +2895,10 @@ function njClear(f) {
 }
 /* Your name is picked from the saved names; "Add name" asks once and keeps it on this PC. */
 function njFillNames(sel = N('by')) {
-  const names = njNames(operator(), (META.settings.encoders || '').split('\n'), META.names || []), me = operator();
+  // Settings -> Encoder names is the team's list. Names from the activity log (anything typed in a "who" box) are only
+  // offered while that list is empty, so a typo or test entry never shows up here once the team's names are set.
+  const saved = (META.settings.encoders || '').split('\n').filter(x => x.trim());
+  const names = njNames(operator(), saved, saved.length ? [] : META.names || []), me = operator();
   sel.innerHTML = '<option value="" disabled hidden>Pick your name</option>' + names.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
   sel.value = names.includes(me) ? me : '';
 }
@@ -2684,21 +2909,87 @@ async function njAddName(sel) {
 }
 $('#n-by-add').onclick = async () => { await njAddName(N('by')); if (N('by').value) njClear('by'); };
 $('#b-by-add').onclick = async () => { await njAddName($('#b-by')); if ($('#b-by').value) $('#b-msg').textContent = ''; };
-/* A stock part number fills in its label size and inlay. */
-let N_STOCK = null;
-function njStock() {
-  const item = stockFor(N('part').value, META.stock || []);
-  const f = stockFill(item, {size: N('size').value, inlay: N('inlay').value}, N_STOCK);
-  const changed = f.size !== N('size').value || f.inlay !== N('inlay').value;
-  N('size').value = f.size; N('inlay').value = f.inlay; N_STOCK = item || N_STOCK;
-  $('#n-stock-msg').textContent = item && f.size === item.size && f.inlay === item.inlay ? 'Size and inlay filled from the stock list.' : '';
-  if (changed) { updateSummary(); runMatch(); }
+/* ───────────────────────── ribbon (rules live in ribbon.py; the server sends job.ribbon) ───────────────────────── */
+// Same rule as ribbon.py, only for the live preview while a form is being filled in.
+function ribbonFor(material, size, color) {
+  const m = (META.materials || []).find(x => x.name === material);
+  color = (color || '').trim();
+  if (!m && !color) return null;
+  const n = (String(size || '').match(/\d+(?:\.\d+)?|\.\d+/) || [])[0], lw = n && +n > 0 ? +n : null;
+  if (color) {
+    const c = (META.colored_ribbons || []).find(x => x.name.toLowerCase() === color.toLowerCase());
+    return {code: c ? c.name : color, width: c ? c.width : null, color: c ? c.color : color, colored: true, material: m ? m.name : null,
+            too_narrow: !!(c && lw && lw > c.inches)};
+  }
+  const width = lw ? META.ribbon_widths[lw <= META.ribbon_narrow_max ? 0 : 1] : null;
+  return {code: m.ribbon, width, color: null, colored: false, material: m.name};
 }
-N('part').addEventListener('input', njStock);
-['size', 'inlay'].forEach(k => N(k).addEventListener('input', () => { $('#n-stock-msg').textContent = ''; }));
+function ribbonHtml(r) {
+  if (!r) return '';
+  if (typeof r === 'string') return `<b class="data">${esc(r)}</b>`;
+  if (r.colored) return `<b class="data">${esc(r.code)}</b> <span class="rb-color">${esc(r.color && r.color !== r.code ? r.color : 'Colored')}</span>`
+    + (r.too_narrow ? ` <span class="rb-warn">Label is wider than this ${esc(r.width)} ribbon</span>` : '');
+  return `<b class="data">${esc(r.code)}</b> ${r.width ? `<b>${esc(r.width)}</b> ribbon` : 'ribbon <span class="rb-miss">(add the label size for the width)</span>'}`;
+}
+function colorToggle(p) {
+  const on = $('#' + p + '-colored').checked, inp = $('#' + p + '-rcolor');
+  if (p !== 'n') inp.hidden = !on;
+  if (on) inp.focus(); else inp.value = '';
+  ribbonPreview(p);
+}
+// New Job: Standard / Colored ribbon choice (the hidden n-colored box keeps the shared code working)
+function setRibbonKind(p, colored, quiet) {   // New job has no toggle: picking a colored ribbon is what makes it colored
+  $('#' + p + '-colored').checked = colored;
+  if (!colored) $('#' + p + '-rcolor').value = ''; else if (!quiet) $('#' + p + '-rcolor').focus();
+  ribbonPreview(p);
+}
+$('#n-rcolor').addEventListener('change', () => { $('#n-colored').checked = !!$('#n-rcolor').value; });
+// What the job's approved proof says (from /api/upc), and whether the ribbon picked matches it.
+let N_PROOF = null;
+function proofRibbonCheck() {
+  const out = $('#n-ribbon-proof'), pr = N_PROOF;
+  if (!out) return;
+  if (!pr) { out.innerHTML = ''; return; }
+  const picked = N('colored').checked ? N('rcolor').value : '';
+  const wantCol = !!pr.ribbon_color, src = `Proof ${esc(pr.id)}`;
+  if (!wantCol) out.innerHTML = picked ? `<span class="rb-warn">${src} prints with the standard ribbon, not a colored one.</span>` : `<span class="rb-ok">✓ ${src}: standard ribbon.</span>`;
+  else if (!pr.ribbon) out.innerHTML = `<span class="rb-warn">${src} calls for ${esc(pr.ribbon_color)}, which isn't a stocked colored ribbon.</span>`;
+  else if (picked === pr.ribbon) out.innerHTML = `<span class="rb-ok">✓ Matches ${src}: ${esc(pr.ribbon_color)}.</span>`;
+  else out.innerHTML = `<span class="rb-warn">${src} calls for the ${esc(pr.ribbon_color)} colored ribbon.</span> <a onclick="useProofRibbon()">Use ${esc(pr.ribbon_color)}</a>`;
+}
+function useProofRibbon() {
+  if (!N_PROOF) return;
+  if (N_PROOF.ribbon) { setRibbonKind('n', true, true); N('rcolor').value = N_PROOF.ribbon; } else setRibbonKind('n', false);
+  ribbonPreview('n');
+}
+function ribbonPreview(p) {
+  const size = p === 'n' ? N('size').value : $('#e-label_size').value;
+  if (p === 'n') proofRibbonCheck();
+  let r = ribbonFor($('#' + p + '-material').value, size, $('#' + p + '-colored').checked ? $('#' + p + '-rcolor').value : '');
+  const typed = $('#' + p + '-ribbon').value.trim();
+  $('#' + p + '-ribbon').placeholder = r ? 'Automatic: ' + r.code : 'Automatic';
+  if (typed) {
+    const n = (String(size || '').match(/\d+(?:\.\d+)?|\.\d+/) || [])[0], lw = n && +n > 0 ? +n : null;
+    r = {code: typed, width: r ? r.width : (lw ? META.ribbon_widths[lw <= META.ribbon_narrow_max ? 0 : 1] : null),
+         colored: !!(r && r.colored), color: r && r.color, too_narrow: !!(r && r.too_narrow)};
+  }
+  $('#' + p + '-rcall').innerHTML = r ? 'Ribbon for this job: ' + ribbonHtml(r) : '<span class="rb-miss">Pick the material to see which ribbon this job needs.</span>';
+}
+function setRibbonFields(p, material, color) {
+  $('#' + p + '-material').value = material || ''; $('#' + p + '-colored').checked = !!color;
+  const sel = $('#' + p + '-rcolor');
+  sel.querySelectorAll('option[data-old]').forEach(o => o.remove());
+  if (color && ![...sel.options].some(o => o.value === color))           // a name saved before the pick list existed
+    sel.insertAdjacentHTML('beforeend', `<option data-old value="${esc(color)}">${esc(color)}</option>`);
+  sel.value = color || ''; if (p !== 'n') sel.hidden = !color; ribbonPreview(p);
+}
+['n-size', 'n-material', 'n-rcolor', 'n-ribbon'].forEach(id => ['input', 'change'].forEach(ev => $('#' + id).addEventListener(ev, () => ribbonPreview('n'))));
+['e-label_size', 'e-material', 'e-rcolor', 'e-ribbon'].forEach(id => ['input', 'change'].forEach(ev => $('#' + id).addEventListener(ev, () => ribbonPreview('e'))));
+
 function openNewJob() {
-  N_STOCK = null; $('#n-stock-msg').textContent = '';
   ['ticket', 'due', 'customer', 'title', 'size', 'inlay', 'part', 'ribbon', 'po', 'notes', 'upc', 'qty', 'lpr', 'qtydb', 'tq', 'start'].forEach(k => N(k).value = '');
+  N_STOCK = null; N_STOCK_FILLED = {size: '', inlay: ''}; $('#n-part-msg').textContent = ''; $('#n-part-msg').className = 'fieldmsg stockmsg';
+  N_PROOF = null; setRibbonFields('n', '', ''); setRibbonKind('n', false, true);
   fillSheetOptions(); N('sheet').value = ''; N_SHEET_AUTO = ''; N_AUTO_SPECIAL = false;
   N('ov').value = META.settings.default_overage_pct && +META.settings.default_overage_pct ? META.settings.default_overage_pct : '';
   N_TEMPLATE = null; N_UPC_INFO = null; N_TMANUAL = false; N_MATCH = null; N_LAST_UPC = ''; N_START_UPC = ''; setSerialMode(''); $('#n-msg').textContent = ''; $('#n-upc-msg').textContent = ''; N('upc').classList.remove('bad');
@@ -2718,7 +3009,7 @@ function updateSummary() {   // the only total still shown is the warning about 
 N('upc').addEventListener('input', debounce(checkNewUpc, 250));
 async function checkNewUpc() {
   const u = N('upc').value.trim(), msg = $('#n-upc-msg'); N_UPC_INFO = null; N('upc').classList.remove('bad');
-  if (u !== N_START_UPC) { N_START_UPC = u; setSerialMode(''); }   // a serial choice belongs to one UPC: ask again
+  if (u !== N_START_UPC) { N_START_UPC = u; setSerialMode(''); N_PROOF = null; proofRibbonCheck(); }   // a serial choice belongs to one UPC: ask again
   if (!u) { msg.textContent = ''; msg.className = 'fieldmsg'; updateSummary(); return; }
   const p = upcProblem(u);
   if (p) {
@@ -2729,7 +3020,10 @@ async function checkNewUpc() {
     updateSummary(); return;
   }
   try {
-    const d = await api('/api/upc/' + u); N_UPC_INFO = d;
+    const d = await api('/api/upc/' + u + '?customer=' + encodeURIComponent(N('customer').value.trim())); N_UPC_INFO = d;
+    const hadProof = N_PROOF; N_PROOF = d.proof || null;
+    if (N_PROOF && (!hadProof || hadProof.id !== N_PROOF.id)) useProofRibbon();   // the proof sets the ribbon; the operator can still change it
+    proofRibbonCheck();
     msg.className = 'fieldmsg ok';
     const la = d.last_alloc;
     msg.innerHTML = d.is_new ? `New UPC. Serials start at ${fmt(d.next_start)}. <a onclick="toggleStart()">Ran before this app? Set the start</a>`
@@ -2750,7 +3044,7 @@ function fillFromLast() {
   const l = N_UPC_INFO.last_job;
   const map = {customer: 'customer', size: 'label_size', inlay: 'inlay_type', lpr: 'lpr', title: 'title', part: 'part_number', ribbon: 'ribbon'};
   Object.entries(map).forEach(([k, f]) => { if (!N(k).value && l[f]) N(k).value = l[f]; });
-  updateSummary(); runMatch();
+  updateSummary(); runMatch(); if (N('part').value) checkStock();
 }
 async function searchTemplates(q, listEl, selectedId, name) {
   if (!q.trim()) { listEl.innerHTML = '<div class="none">Type to search templates.</div>'; return; }
@@ -2831,6 +3125,7 @@ async function submitNewJob(allowDup = false, offline = null) {
     offline_confirm: !!offline, offline_start: offline || '',
     job_ticket: N('ticket').value, due_date: N('due').value, customer: N('customer').value, title: N('title').value,
     label_size: N('size').value, inlay_type: N('inlay').value, part_number: N('part').value, ribbon: N('ribbon').value, po_number: N('po').value,
+    material: N('material').value, ribbon_color: N('colored').checked ? N('rcolor').value.trim() : '',
     notes: N('notes').value, upc: N('upc').value.trim(), quantity: N('qty').value, overage_pct: N('ov').value,
     lpr: N('lpr').value, qty_db: N('qtydb').value, template_id: N_TEMPLATE,
     start_serial: startValue() || '', serial_mode: body_mode(),
@@ -2840,6 +3135,7 @@ async function submitNewJob(allowDup = false, offline = null) {
   if (N_TICKET_DUP) return msg.textContent = `Ticket ${body.job_ticket.trim()} already has ${N_TICKET_DUP[0].job_number}. A ticket can only have one job.`, N('ticket').focus();
   const missing = njProblems({type: N_TYPE, customer: body.customer, title: body.title, by: body.created_by, upc: body.upc, qty: body.quantity, sheet: body.data_sheet});
   if (missing.length) return njMark(missing), N(missing[0].field).focus();
+  if (N('colored').checked && !body.ribbon_color) return msg.textContent = 'Pick the colored ribbon, or untick Colored ribbon', N('rcolor').focus();
   if (body.upc && upcProblem(body.upc)) return msg.textContent = 'Fix the UPC first', N('upc').focus();
   if (body.upc && !N_SMODE) { $('#n-smode-hint').style.color = 'var(--red)'; return msg.textContent = 'Choose Automatic or specify the start serial.', $('#n-smode button').focus(); }
   if (startProblem()) return msg.textContent = 'Start serial: ' + startProblem(), N('start').focus();
@@ -2855,7 +3151,9 @@ async function submitNewJob(allowDup = false, offline = null) {
       try { await api(`/api/jobs/${r.job.id}/upload`, {method: 'POST', body: fd}); } catch (e) { toast('Files not attached: ' + e.message, true); }
     }
     toast(`${r.job_number} created` + (r.serial_alloc ? ` — serials ${fmt(r.serial_alloc.start)}–${fmt(r.serial_alloc.end)}` : ''));
-    r.warnings.forEach(w => toast(w, true));
+    const onRolls = $('#v-rolls').classList.contains('on');
+    if (r.warnings.length) JOB_WARN[r.job.id] = r.warnings.slice();
+    r.warnings.forEach(w => toast(w, true, onRolls));   // on Roll tracking no job pane opens, so they wait to be dismissed
     if (r.rolls) printRollSheets([{id: r.job.id, number: r.job_number}]);
     STATUS_FILTER = 'all';
     if (!$('#v-rolls').classList.contains('on')) {
@@ -2882,75 +3180,240 @@ async function submitNewJob(allowDup = false, offline = null) {
 }
 
 /* ───────────────────────── batch ───────────────────────── */
-const BCOLS = [['job_ticket', 'Ticket', 90], ['customer', 'Customer', 150], ['title', 'Item', 170], ['label_size', 'Label size', 100], ['inlay_type', 'Inlay', 130],
-  ['part_number', 'Part #', 100], ['po_number', 'PO #', 100], ['upc', 'UPC', 120], ['quantity', 'Qty', 80], ['lpr', 'LPR', 70], ['qty_db', 'Qty/DB', 80], ['overage_pct', 'Over %', 60]];
+/* batch-logic:start */
+/* Batch add: columns, paste parsing and row checks (tests/batch_test.js). New columns go last so existing spreadsheets still paste in order. */
+const BCOLS = [
+  {k: 'job_ticket', label: 'Ticket', w: 76},
+  {k: 'customer', label: 'Customer', w: 146, list: 'dl-customers', req: true},
+  {k: 'title', label: 'Item', w: 146, req: true},
+  {k: 'label_size', label: 'Label size', w: 116, list: 'dl-sizes'},
+  {k: 'inlay_type', label: 'Inlay', w: 124, list: 'dl-inlays'},
+  {k: 'part_number', label: 'Item code', w: 124, list: 'dl-parts', data: true},
+  {k: 'po_number', label: 'PO #', w: 76},
+  {k: 'upc', label: 'UPC', w: 122, data: true, max: 12},
+  {k: 'quantity', label: 'Qty', w: 66, num: true},
+  {k: 'lpr', label: 'LPR', w: 58, num: true},
+  {k: 'qty_db', label: 'Qty/DB', w: 64, num: true},
+  {k: 'overage_pct', label: 'Over %', w: 58, pct: true},
+  {k: 'ribbon', label: 'Ribbon', w: 96, list: 'dl-ribbons', max: 40},
+  {k: 'due_date', label: 'Due date', w: 100, date: true},
+  {k: 'notes', label: 'Notes', w: 170},
+];
+const BHEAD = new Set(['ticket', 'job ticket', 'job ticket #', 'ticket #', 'customer', 'item', 'description', 'item / description', 'title',
+  'label size', 'size', 'inlay', 'inlay type', 'item code', 'part', 'part #', 'part number', 'stock number', 'po', 'po #', 'po number', 'upc',
+  'qty', 'quantity', 'lpr', 'labels per roll', 'qty/db', 'qty per db file', 'over %', 'overage', 'overage %', 'ribbon', 'due', 'due date', 'notes']);
+function batchSplit(text) {   // Excel's tab-separated text: rows of cells; quoted cells may hold tabs, newlines and "" quotes
+  const rows = []; let row = [], cell = '', i = 0, q = false; const s = String(text || '').replace(/\r\n?/g, '\n');
+  for (; i < s.length; i++) {
+    const c = s[i];
+    if (q) { if (c === '"' && s[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') q = false; else cell += c; }
+    else if (c === '"' && cell === '') q = true;
+    else if (c === '\t') { row.push(cell); cell = ''; }
+    else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += c;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows.map(r => r.map(v => v.replace(/\s*\n\s*/g, ' ').trim())).filter(r => r.some(v => v));   // a cell's line breaks become spaces: each box is one line
+}
+function batchIsHeader(cells) {   // two or more cells that are column names, and nothing that looks like a UPC
+  return cells.filter(v => BHEAD.has(v.toLowerCase())).length >= 2 && !cells.some(v => /^\d{12}$/.test(v));
+}
+function batchDate(v) {   // '' -> '', 2026-12-31, 12/31/2026, 12/31/26, 12-31-2026 -> '2026-12-31', anything else -> null
+  const s = String(v || '').trim(); if (!s) return '';
+  let y, m, d, x;
+  if ((x = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) [, y, m, d] = x;
+  else if ((x = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2}|\d{4})$/))) { [, m, d, y] = x; if (y.length === 2) y = '20' + y; }
+  else return null;
+  const t = new Date(Date.UTC(+y, +m - 1, +d));
+  if (t.getUTCFullYear() !== +y || t.getUTCMonth() !== +m - 1 || t.getUTCDate() !== +d) return null;
+  return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+const batchNum = v => String(v || '').replace(/[,\s]/g, '').replace(/%$/, '');
+function batchValues(o) {   // what is sent for one row
+  const out = {};
+  BCOLS.forEach(c => { let v = o[c.k] || ''; if (c.num || c.pct) v = batchNum(v); if (c.date) v = batchDate(v) || ''; out[c.k] = v; });
+  return out;
+}
+/* rows: [{...values, _auto: {label_size, inlay_type}} or null for a blank row]. ctx: {upcProblem, existing: {ticket (lower case): ['JOB-0001']}, stock}.
+   Returns one entry per row: null for a blank row, else {errors: [{k, msg}], warns: [{k, msg}], fill: {k: value}}. */
+function batchCheck(rows, ctx) {
+  const seen = {}, stock = ctx.stock || [], existing = ctx.existing || {};
+  return rows.map((o, n) => {
+    if (!o) return null;
+    const errors = [], warns = [], fill = {}, auto = o._auto || {}, E = (k, msg) => errors.push({k, msg}), W = (k, msg) => warns.push({k, msg});
+    if (!o.customer) E('customer', 'Customer is required');
+    if (!o.title) E('title', 'Item is required');
+    const up = ctx.upcProblem ? ctx.upcProblem(o.upc) : null; if (up) E('upc', 'UPC: ' + up);
+    if (o.upc && !o.quantity) E('quantity', 'Qty is required when there is a UPC');
+    BCOLS.forEach(c => {
+      const v = o[c.k]; if (!v) return;
+      if (c.num && !/^[1-9]\d*$/.test(batchNum(v))) E(c.k, `${c.label} must be a whole number`);
+      if (c.pct) { const p = batchNum(v); if (!/^\d+(\.\d+)?$/.test(p) || +p > 100) E(c.k, 'Over % must be between 0 and 100'); }
+      if (c.date && batchDate(v) === null) E(c.k, `Due date "${v}" isn't a date (use 12/31/2026)`);
+    });
+    const t = (o.job_ticket || '').toLowerCase();
+    if (t) {
+      if (seen[t] !== undefined) E('job_ticket', `Ticket ${o.job_ticket} is also on row ${seen[t] + 1}`); else seen[t] = n;
+      if (existing[t] && existing[t].length) E('job_ticket', `Ticket ${o.job_ticket} already has ${existing[t].join(', ')}`);
+    }
+    // Stock list: fill a blank size or inlay (or one it filled earlier); never overwrite what was typed, but say when it differs.
+    const p = (o.part_number || '').toLowerCase(), s = p && stock.find(x => x.part.toLowerCase() === p && x.size && x.inlay);
+    [['label_size', 'size'], ['inlay_type', 'inlay']].forEach(([k, sk]) => {
+      const cur = o[k] || '', mine = !cur || (auto[k] && cur === auto[k]);
+      if (s && mine) { if (cur !== s[sk]) fill[k] = s[sk]; }
+      else if (!s && auto[k] && cur === auto[k]) fill[k] = '';
+      else if (s && cur.toLowerCase() !== s[sk].toLowerCase()) W(k, `Stock list says ${s.part} is ${s.size}, ${s.inlay}`);
+    });
+    return {errors, warns, fill};
+  });
+}
+function batchSummary(ready, bad) {
+  if (!ready && !bad) return '';
+  return `${ready + bad} row${ready + bad > 1 ? 's' : ''}` + (bad ? `, ${bad} need${bad > 1 ? '' : 's'} fixing` : ' ready');
+}
+/* batch-logic:end */
+const BT = {tickets: {}, asked: new Set()};
 function openBatch() {
-  $('#b-head').innerHTML = BCOLS.map(c => `<th style="min-width:${c[2]}px">${c[1]}</th>`).join('') + '<th>Result</th>';
-  if (!$('#b-body').children.length) addBatchRows(8);
+  $('#b-cols').innerHTML = '<col style="width:40px">' + BCOLS.map(c => `<col style="width:${c.w + 6}px">`).join('') + '<col style="width:34px">';
+  $('#b-table').style.width = (40 + 34 + BCOLS.reduce((t, c) => t + c.w + 6, 0)) + 'px';
+  $('#b-head').innerHTML = '<th class="bn" scope="col">#</th>' + BCOLS.map(c => `<th scope="col" class="${c.req ? 'req' : ''}">${c.label}</th>`).join('') + '<th class="bx" aria-label="Remove row"></th>';
+  if (!batchBodies().length) addBatchRows(8);
   $('#b-msg').textContent = ''; njFillNames($('#b-by')); validateBatch(); openOv('ov-batch');
 }
+const batchBodies = () => [...$('#b-table').tBodies];
 function addBatchRows(n) {
   for (let i = 0; i < n; i++) {
-    const tr = document.createElement('tr');
-    tr.innerHTML = BCOLS.map(([k]) => `<td><input data-k="${k}" ${['customer'].includes(k) ? 'list="dl-customers"' : k === 'label_size' ? 'list="dl-sizes"' : k === 'inlay_type' ? 'list="dl-inlays"' : k === 'part_number' ? 'list="dl-parts"' : ''} ${k === 'upc' ? 'class="data" maxlength="12"' : ''}></td>`).join('') + '<td class="res"></td>';
-    $('#b-body').appendChild(tr);
+    const tb = document.createElement('tbody'); tb.className = 'brow';
+    tb.innerHTML = `<tr class="in"><th class="bn" scope="row"></th>` + BCOLS.map(c => `<td><input data-k="${c.k}"${c.list ? ` list="${c.list}"` : ''}${c.max ? ` maxlength="${c.max}"` : ''}${c.data ? ' class="data"' : ''}${c.num ? ' inputmode="numeric"' : ''}${c.date ? ' placeholder="mm/dd/yyyy"' : ''} autocomplete="off"></td>`).join('')
+      + `<td class="bx"><button type="button" tabindex="-1">✕</button></td></tr><tr class="note" hidden><td colspan="${BCOLS.length + 2}"><div class="nt" aria-live="polite"></div></td></tr>`;
+    tb.querySelectorAll('input[list]').forEach(comboAttach);
+    $('#b-table').appendChild(tb);
   }
+  batchNumber();
 }
-function clearBatch() { $('#b-body').innerHTML = ''; addBatchRows(8); $('#b-msg').textContent = ''; }
-$('#b-body').addEventListener('paste', e => {
-  const t = e.target; if (t.tagName !== 'INPUT') return;
+function batchNumber() {
+  batchBodies().forEach((tb, i) => {
+    tb.querySelector('.bn').textContent = tb.classList.contains('done') ? '✓' : i + 1; tb.querySelector('.bx button').setAttribute('aria-label', `Remove row ${i + 1}`);
+    tb.querySelectorAll('input').forEach(inp => inp.setAttribute('aria-label', `${BCOLS.find(c => c.k === inp.dataset.k).label}, row ${i + 1}`));
+  });
+}
+function batchFilled() { return batchBodies().filter(tb => !tb.classList.contains('done') && [...tb.querySelectorAll('input')].some(i => i.value.trim())).length; }
+function clearBatch() {
+  const n = batchFilled();
+  if (n && !confirm(`Clear all ${n} row${n > 1 ? 's' : ''} that haven't been created?`)) return;
+  batchBodies().forEach(tb => tb.remove()); addBatchRows(8); $('#b-msg').textContent = $('#b-paste').textContent = ''; validateBatch();
+}
+function clearDoneBatch() {
+  batchBodies().filter(tb => tb.classList.contains('done')).forEach(tb => tb.remove());
+  if (!batchBodies().length) addBatchRows(8); else batchNumber();
+  validateBatch();
+}
+$('#b-table').addEventListener('click', e => {
+  const b = e.target.closest('.bx button'); if (!b) return;
+  b.closest('tbody').remove(); if (!batchBodies().length) addBatchRows(1); batchNumber(); validateBatch();
+});
+$('#b-table').addEventListener('keydown', e => {   // Enter moves down a row, like a spreadsheet (the dropdown takes Enter first when it is open)
+  if (e.key !== 'Enter' || e.defaultPrevented || e.target.tagName !== 'INPUT') return;
+  e.preventDefault();
+  const k = e.target.dataset.k, nxt = e.target.closest('tbody').nextElementSibling || (addBatchRows(1), $('#b-table').lastElementChild);
+  nxt.querySelector(`[data-k="${k}"]`).focus();
+});
+$('#b-table').addEventListener('paste', e => {
+  const t = e.target; if (t.tagName !== 'INPUT' || t.readOnly) return;
   const text = (e.clipboardData || window.clipboardData).getData('text');
   if (!text.includes('\t') && !text.includes('\n')) return;
   e.preventDefault();
-  const lines = text.replace(/\r/g, '').split('\n').filter(l => l.trim() !== '');
-  let tr = t.closest('tr'); const startCol = BCOLS.findIndex(c => c[0] === t.dataset.k);
+  let lines = batchSplit(text); const said = [];
+  if (lines.length && batchIsHeader(lines[0])) { lines = lines.slice(1); said.push('Skipped the header row.'); }
+  const startCol = BCOLS.findIndex(c => c.k === t.dataset.k), room = BCOLS.length - startCol;
+  const extra = Math.max(0, ...lines.map(l => l.length - room));
+  let tb = t.closest('tbody');
   lines.forEach(line => {
-    if (!tr) { addBatchRows(1); tr = $('#b-body').lastElementChild; }
-    const inputs = tr.querySelectorAll('input');
-    line.split('\t').forEach((v, i) => { if (inputs[startCol + i]) inputs[startCol + i].value = v.trim(); });
-    tr = tr.nextElementSibling;
+    while (tb && tb.classList.contains('done')) tb = tb.nextElementSibling;
+    if (!tb) { addBatchRows(1); tb = $('#b-table').lastElementChild; }
+    const inputs = tb.querySelectorAll('input');
+    line.forEach((v, i) => { const inp = inputs[startCol + i]; if (inp) { inp.value = v; delete inp.dataset.auto; } });
+    tb = tb.nextElementSibling;
   });
+  said.unshift(`Pasted ${lines.length} row${lines.length === 1 ? '' : 's'}.`);
+  if (extra) said.push(`${extra} column${extra > 1 ? 's' : ''} past ${BCOLS[BCOLS.length - 1].label} ${extra > 1 ? 'were' : 'was'} left out.`);
+  $('#b-paste').textContent = said.join(' ');
   validateBatch();
 });
-$('#b-body').addEventListener('input', debounce(() => validateBatch(), 200));
-function batchRows() {
-  return [...$('#b-body').children].map(tr => {
-    const o = {}; tr.querySelectorAll('input').forEach(i => o[i.dataset.k] = i.value.trim()); return {tr, o};
-  }).filter(r => !r.tr.classList.contains('done') && Object.values(r.o).some(v => v));
-}
-function validateBatch(quiet) {
-  let bad = 0;
-  batchRows().forEach(({tr, o}) => {
-    const set = (k, isBad) => tr.querySelector(`[data-k="${k}"]`).classList.toggle('bad', isBad);
-    const b1 = !o.customer, b2 = !o.title, b3 = !!upcProblem(o.upc), b4 = !!o.upc && !o.quantity;
-    set('customer', b1); set('title', b2); set('upc', b3); set('quantity', b4);
-    if (b1 || b2 || b3 || b4) bad++;
+$('#b-table').addEventListener('input', debounce(() => validateBatch(), 250));
+function batchRows() {   // every row in screen order; blank and already created ones are null
+  return batchBodies().map(tb => {
+    if (tb.classList.contains('done')) return {tb, o: null, done: true};
+    const o = {_auto: {}}; tb.querySelectorAll('input').forEach(i => { o[i.dataset.k] = i.value.trim(); if (i.dataset.auto) o._auto[i.dataset.k] = i.dataset.auto; });
+    return {tb, o: BCOLS.some(c => o[c.k]) ? o : null};
   });
-  const n = batchRows().length;
-  if (!quiet) $('#b-msg').textContent = n ? `${n} row${n > 1 ? 's' : ''} ready` + (bad ? `, ${bad} need fixing` : '') : '';
-  $('#b-go').disabled = !n || bad > 0;
-  return bad === 0;
+}
+function batchNote(tb, html) { const n = tb.querySelector('tr.note'); n.hidden = !html; n.querySelector('.nt').innerHTML = html || ''; }
+function validateBatch(quiet) {
+  const rows = batchRows(), res = batchCheck(rows.map(r => r.o), {upcProblem, existing: BT.tickets, stock: (META && META.stock) || []});
+  let ready = 0, bad = 0;
+  rows.forEach(({tb, done}, i) => {
+    if (done) return;
+    const r = res[i], inputs = tb.querySelectorAll('input'), bn = tb.querySelector('.bn');
+    if (r) Object.entries(r.fill).forEach(([k, v]) => { const inp = tb.querySelector(`[data-k="${k}"]`); inp.value = v; if (v) inp.dataset.auto = v; else delete inp.dataset.auto; });
+    inputs.forEach(inp => {
+      const k = inp.dataset.k, e = r && r.errors.some(x => x.k === k);
+      inp.classList.toggle('bad', !!e); inp.toggleAttribute('aria-invalid', !!e);
+      inp.classList.toggle('warn', !!(r && r.warns.some(x => x.k === k)));
+      inp.classList.toggle('auto', !!inp.dataset.auto && inp.value === inp.dataset.auto);
+      inp.title = inp.classList.contains('auto') ? 'Filled in from the stock list' : '';
+    });
+    bn.className = 'bn' + (r && r.errors.length ? ' bad' : '');
+    if (!r) { batchNote(tb, ''); return; }
+    if (r.errors.length) bad++; else ready++;
+    batchNote(tb, [...new Set(r.errors.map(x => x.msg))].map(m => `<span class="e">${esc(m)}</span>`).join('')
+      + [...new Set(r.warns.map(x => x.msg))].map(m => `<span class="w">${esc(m)}</span>`).join(''));
+  });
+  if (!quiet) $('#b-msg').textContent = batchSummary(ready, bad);
+  const go = $('#b-go'); go.disabled = !ready || bad > 0;
+  if (go.textContent !== 'Creating…') go.textContent = ready && !bad ? `Create ${ready} job${ready > 1 ? 's' : ''}` : 'Create jobs';
+  $('#b-clear-done').hidden = !batchBodies().some(tb => tb.classList.contains('done'));
+  batchAskTickets(rows);
+  return ready > 0 && bad === 0;
+}
+async function batchAskTickets(rows) {   // tickets that already have a job, looked up once each
+  const todo = [...new Set(rows.filter(r => r.o && r.o.job_ticket).map(r => r.o.job_ticket.toLowerCase()))].filter(t => !BT.asked.has(t));
+  if (!todo.length) return;
+  todo.forEach(t => BT.asked.add(t));
+  const got = await Promise.all(todo.map(t => api('/api/ticket-check?ticket=' + encodeURIComponent(t)).then(d => [t, d.jobs.map(j => j.job_number)], () => { BT.asked.delete(t); return [t, []]; })));
+  let hit = false; got.forEach(([t, jobs]) => { BT.tickets[t] = jobs; hit = hit || jobs.length > 0; });
+  if (hit && $('#ov-batch').classList.contains('on')) validateBatch();
 }
 async function submitBatch() {
   if (!validateBatch()) return;
-  const rows = batchRows(); const btn = $('#b-go'); btn.disabled = true; btn.textContent = 'Creating…';
   const by = $('#b-by').value.trim();
-  if (!by) { $('#b-msg').textContent = 'Pick your name'; $('#b-by').focus(); btn.disabled = false; btn.textContent = 'Create jobs'; return; }
+  if (!by) { $('#b-msg').textContent = 'Pick your name'; $('#b-by').focus(); return; }
+  const rows = batchRows().filter(r => r.o), btn = $('#b-go'); btn.disabled = true; btn.textContent = 'Creating…';
   localStorage.setItem('jm_operator', by);
-  const jobs = rows.map(({tr, o}) => ({...o, created_by: by, job_type: o.upc ? 'standard' : 'special'}));
+  const jobs = rows.map(({o}) => { const v = batchValues(o); return {...v, created_by: by, job_type: v.upc ? 'standard' : 'special'}; });
   try {
     const d = await api('/api/jobs/batch', {method: 'POST', body: {jobs}});
     d.results.forEach(res => {
-      const {tr} = rows[res.row]; const cell = tr.querySelector('.res');
-      if (res.ok) { tr.classList.add('done'); tr.querySelectorAll('input').forEach(i => i.readOnly = true); cell.className = 'res ok'; cell.textContent = res.job_number + (jobs[res.row].job_type === 'special' ? ', special (no serials)' : '') + (res.template ? ', template ' + res.template : ', no template') + (res.warnings.length ? ' (see warnings)' : ''); res.warnings.forEach(w => toast(`${res.job_number}: ${w}`, true)); }
-      else if (res.duplicate_of) { cell.className = 'res bad'; cell.textContent = `Not created: ticket already has ${res.duplicate_of.join(', ')}`; }
-      else { cell.className = 'res bad'; cell.textContent = res.error; }
+      const {tb} = rows[res.row], bn = tb.querySelector('.bn');
+      if (res.ok) {
+        tb.classList.add('done'); tb.querySelectorAll('input').forEach(i => { i.readOnly = true; i.classList.remove('bad', 'warn', 'auto'); });
+        bn.className = 'bn ok'; bn.textContent = '✓';
+        if (jobs[res.row].job_ticket) BT.tickets[jobs[res.row].job_ticket.toLowerCase()] = [res.job_number];
+        const what = [jobs[res.row].job_type === 'special' ? 'special, no serials' : '', res.template ? 'template ' + res.template : 'no template'].filter(Boolean).join(' · ');
+        batchNote(tb, `<span class="k">Created <a onclick="openJob(${+res.job_id})">${esc(res.job_number)}</a> · ${esc(what)}</span>` + res.warnings.map(w => `<span class="w">${esc(w)}</span>`).join(''));
+      } else {
+        if (res.duplicate_of && jobs[res.row].job_ticket) BT.tickets[jobs[res.row].job_ticket.toLowerCase()] = res.duplicate_of;
+        bn.className = 'bn bad';
+        batchNote(tb, `<span class="e">Not created: ${esc(res.error || 'unknown error')}</span>`);
+      }
     });
-    $('#b-msg').textContent = `${d.created} created` + (d.failed ? `, ${d.failed} not created` : '');
     if (d.created) { loadJobs(); loadMeta(); }
     printRollSheets(d.results.filter(res => res.ok && res.rolls && res.job_id).map(res => ({id: res.job_id, number: res.job_number})));
-  } catch (e) { $('#b-msg').textContent = e.message; }
-  finally { btn.textContent = 'Create jobs'; validateBatch(true); }
+    btn.textContent = 'Create jobs';
+    validateBatch(true);
+    $('#b-msg').textContent = `${d.created} created` + (d.failed ? `, ${d.failed} not created: see the red notes` : '');
+    batchNumber();
+  } catch (e) { btn.textContent = 'Create jobs'; validateBatch(true); $('#b-msg').textContent = e.message; }
 }
 
 /* ───────────────────────── template pick (existing job) ───────────────────────── */
@@ -3184,6 +3647,14 @@ async function loadSettings() {
   loadDataPanel(); loadBackups(); showHelperState(); showPrintState(); loadRewind(); loadFloorLink();
   setSettingsSection(pref('setsec', 'data'));
 }
+/* Default name on this PC: kept in this browser only, saved as soon as the box is left. */
+function saveOperator(inp) {
+  const v = inp.value.trim().slice(0, 40); inp.value = v;
+  const m = $('#s-operator-msg');
+  try { if (v) localStorage.setItem('jm_operator', v); else localStorage.removeItem('jm_operator'); }
+  catch (_) { m.className = 'fieldmsg bad'; m.textContent = 'This browser would not save the name.'; return; }
+  m.className = 'fieldmsg ok'; m.textContent = v ? `Saved. Actions on this PC are offered as ${v}.` : 'Cleared. The app will ask for a name each time.';
+}
 /* sections-logic:start */
 /* Which Tools / Settings section to show from the saved choice (tests/tools_settings_test.js). */
 const SECTION_ALIASES = {backup: 'data'};   // "Backup schedule" was merged into Backups
@@ -3205,6 +3676,7 @@ function setSettingsSection(k) {
   setPref('setsec', k);
   document.querySelectorAll('#set-nav button').forEach(b => { const on = b.dataset.sec === k; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
   document.querySelectorAll('#v-settings .panel[data-sec]').forEach(el => el.classList.toggle('show', el.dataset.sec === k));
+  if (k === 'stock') stockSearch();
 }
 async function saveShared(btn) {
   btn.disabled = true;
@@ -3403,6 +3875,17 @@ function rtNextOpen(rolls, n, isDoneFn) {
   const hit = after || open[0];
   return hit ? hit.roll_number : null;
 }
+/* The name offered on a roll: this PC's saved name, but only when it is one of the encoder names. It stays visible in
+   the Name box, so whoever is at the PC can see who an action will be signed as and change it. */
+function rtDefaultName(stored, encoders) {
+  const k = String(stored || '').trim().toLowerCase();
+  return (k && (encoders || []).find(x => String(x).trim().toLowerCase() === k)) || '';
+}
+function rtPick(pick, dflt) {
+  const p = {...(pick || {})};
+  if (p.name === undefined) p.name = dflt || '';
+  return p;
+}
 /* roll-tracker-logic:end */
 let FLOOR = [], FLOOR_FILTER = 'running', WORK = null, WORK_ROLL = null, ROLL_FILTER = 'all', RECS = {};
 let PRINTERS = {printers: [], busy: []};
@@ -3416,7 +3899,14 @@ async function loadEncoders() {
   try { ENCODERS = (await api('/api/floor/config')).encoders || []; ENCODERS_LOADED = true; } catch (_) { /* try again next load */ }
 }
 async function loadFloor(keepWork) {
-  const d = await api('/api/floor'); FLOOR = d.jobs;
+  let d;
+  try { d = await api('/api/floor'); }
+  catch (e) {
+    loadErr('floor-err', 'jobs', e, () => loadFloor(keepWork));
+    if (!FLOOR.length) $('#floor-cards').innerHTML = '<div class="empty" style="padding:24px 10px">Jobs could not be loaded.</div>';
+    return;
+  }
+  loadErr('floor-err'); FLOOR = d.jobs;
   await Promise.all([loadPrinters(), loadEncoders()]);
   renderFloor();
   if (WORK && !keepWork) openWork(WORK.job.id, true);
@@ -3468,12 +3958,16 @@ async function openWork(id, quiet) {
   const sameJob = WORK && WORK.job.id === id;
   if (quiet && sameJob && workBusy()) return;   // background refresh: don't wipe an open dropdown or a typed note
   if (!sameJob) {
-    WORK_ROLL = null; ROLL_FILTER = 'all'; ROW_NEED = null; PANEL_NAME = ''; PANEL_NEED = false;
+    WORK_ROLL = null; ROLL_FILTER = 'all'; ROW_NEED = null; PANEL_NAME = null; PANEL_NEED = false;
     Object.keys(ROW_PICK).forEach(k => { if (!k.startsWith(id + ':')) delete ROW_PICK[k]; });
   }
   WORK = d; renderWork();
   if (sameJob) noteDraftRestore(draft);
   renderFloor();
+  if (!quiet && !sameJob) {   // narrow screens stack the job list above the job: bring the job into view
+    const w = $('#work'), l = document.querySelector('.floor-list');
+    if (w && l && w.getBoundingClientRect().top >= l.getBoundingClientRect().bottom - 1) w.scrollIntoView({block: 'start', behavior: 'smooth'});
+  }
 }
 // "In progress" = started or left unfinished (older "paused" rolls count as in progress).
 const RSTATE = r => isDone(r) ? 'done' : (r.status === 'running' || r.status === 'paused') ? 'running' : 'pending';
@@ -3526,6 +4020,10 @@ const recCopy = sg => `${sg.from}-${sg.to}`;
 const ROW_PICK = {};
 let ROW_NEED = null;   // {n, missing:{printer, name}} after pressing a not-ready Start/Complete
 const rowKey = n => WORK.job.id + ':' + n;
+const defaultSigner = () => rtDefaultName(operator(), ENCODERS);
+const pickOf = k => rtPick(ROW_PICK[k], defaultSigner());
+/* Picking a name on a roll makes it this PC's name, so the next roll offers the same person. */
+function rememberSigner(v) { if (v) { try { localStorage.setItem('jm_operator', v); } catch (_) { /* not saved */ } } }
 const rollByNo = n => WORK.rolls.find(x => x.roll_number === n);
 const noteRollSet = () => new Set(WORK.notes.filter(n => n.roll_number).map(n => n.roll_number));
 function rowSelectHtml(kind, r, st, value, missing) {
@@ -3544,7 +4042,7 @@ function rowSelectHtml(kind, r, st, value, missing) {
 function rollRowHtml(r, noteRolls) {
   const st = RSTATE(r), who = st === 'done' ? r.completed_by : (r.paused_by || r.started_by);
   const on = r.roll_number === WORK_ROLL, rec = RECS[r.roll_number], sg = rec.segs[0], n = r.roll_number;
-  const pk = ROW_PICK[rowKey(n)] || {}, namesOn = ENCODERS.length > 0;
+  const pk = pickOf(rowKey(n)), namesOn = ENCODERS.length > 0;
   const rng = recText(sg) + (rec.segs.length > 1 ? ' +' : '');
   const fileTag = typeof sg.file === 'number' ? 'DB ' + sg.file : sg.file;
   const lbl = `Roll ${n}, records ${recText(sg)}${rec.multi ? ` in database file ${fileTag}` : ''}, ${RLABEL[st]}${r.printer ? ' on ' + r.printer : ''}${who ? ' by ' + who : ''}${noteRolls.has(n) ? ', has notes' : ''}`;
@@ -3579,7 +4077,7 @@ function rowFocus(n, key) { const s = document.querySelector(`.rrow[data-n="${n}
 const INFLIGHT = new Set();   // roll keys with a request on the way, so a double click sends one
 /* Who signs this action: the name picked on the row, else the popup when there are no encoder names to pick from. */
 async function rollWho(n, prompt, sub = '') {
-  const pk = ROW_PICK[rowKey(n)] || {};
+  const pk = pickOf(rowKey(n));
   if (pk.name) return pk.name;
   return ENCODERS.length ? null : askName(prompt, sub);
 }
@@ -3602,7 +4100,7 @@ async function rowPick(n, key, value) {
   if (!r || st === 'done' || INFLIGHT.has(k)) return;
   if (st === 'running' && key === 'printer') {
     if (value === (r.printer || '')) return rowRefresh(n, key);
-    if (ENCODERS.length && !(ROW_PICK[k] || {}).name) { rowNeed(n, {printer: false, name: true}); return; }
+    if (ENCODERS.length && !pickOf(k).name) { rowNeed(n, {printer: false, name: true}); return; }
     if (!busyOk(value, r)) return rowRefresh(n, key);
     const who = await rollWho(n, value ? `Who is loading roll ${n} on ${value}?` : `Who is taking roll ${n} off its printer?`); if (!who) return rowRefresh(n, key);
     INFLIGHT.add(k);
@@ -3615,19 +4113,21 @@ async function rowPick(n, key, value) {
     return;
   }
   ROW_PICK[k] = {...(ROW_PICK[k] || {}), [key]: value};
+  if (key === 'name') rememberSigner(value);
   if (ROW_NEED && ROW_NEED.n === n) {
     ROW_NEED.missing = {...ROW_NEED.missing, [key]: false};
     if (!ROW_NEED.missing.printer && !ROW_NEED.missing.name) ROW_NEED = null;
   }
-  rowRefresh(n, key);
+  if (key === 'name' && value) { renderWorkKeep(); rowFocus(n, key); }   // other rows now offer this name too
+  else rowRefresh(n, key);
 }
 async function rowAct(n) {
   const r = rollByNo(n), j = WORK.job, k = rowKey(n), st = RSTATE(r);
   if (INFLIGHT.has(k)) return;
-  const act = rtRowAction(st, ROW_PICK[k], ENCODERS.length > 0);
+  const act = rtRowAction(st, pickOf(k), ENCODERS.length > 0);
   if (!act.kind) return;
   if (!act.ready) return rowNeed(n, act.missing);
-  const pk = ROW_PICK[k] || {};
+  const pk = pickOf(k);
   INFLIGHT.add(k);
   try {
     if (act.kind === 'start') {
@@ -3713,7 +4213,7 @@ function renderWork() {
     <div class="w-head">
       <span class="wh-dot ${stc(j.status)}" role="img" aria-label="Job status: ${esc(j.status)}" title="${esc(j.status)}"></span>
       <div class="wh-l1"><h2>${esc(j.customer)}</h2>
-        <span class="wh-tk">ticket <b>${esc(j.job_ticket || '\u2014')}</b> ${j.inlay_type ? ' \u00b7 ' + esc(j.inlay_type) : ''}</span>
+        <span class="wh-tk">ticket <b>${esc(j.job_ticket || '\u2014')}</b> ${j.inlay_type ? ' \u00b7 ' + esc(j.inlay_type) : ''}${j.ribbon ? ' \u00b7 ribbon ' + ribbonHtml(j.ribbon) : ''}</span>
         ${qtyTxt}<span class="grow"></span>${statusBtns}
         <button class="btn" onclick="openFolder(${j.id}, ${esc(JSON.stringify(j.folder_path || ''))})" ${j.folder_path ? '' : 'disabled'}>Open folder</button>
         <button class="btn" onclick="window.open('/jobs/${j.id}/roll-sheet?print=1','_blank')" ${rolls.length ? '' : 'disabled'}>Print roll sheet</button>
@@ -3755,7 +4255,8 @@ function refreshCard() {
 function copyRaw(btn) { copyText(btn.dataset.copy); toast('Copied'); }
 /* Roll panel (right of the table): header with roll nav + status + sign-off actions, BarTender records, notes/history tabs.
    Reset / Reopen / "Left in progress" are signed with the panel Name pick (PANEL_NAME, memory only); pending rolls get no panel actions. */
-let PANEL_OPEN = true, PANEL_NAME = '', PANEL_NEED = false;
+let PANEL_OPEN = true, PANEL_NAME = null, PANEL_NEED = false;   // PANEL_NAME null: nothing chosen yet, offer this PC's name
+const panelName = () => PANEL_NAME === null ? defaultSigner() : PANEL_NAME;
 try { PANEL_OPEN = localStorage.getItem('jm_rt_panel') !== '0'; } catch (_) { /* private mode: stay open */ }
 function togglePanel() {
   PANEL_OPEN = !PANEL_OPEN;
@@ -3769,20 +4270,21 @@ function panelNeed(on) {
   const a = $('#rp-need'); if (a) a.innerHTML = on ? '<div class="rp-alert" role="alert">Pick your name to sign this action.</div>' : '';
 }
 function setPanelName(v) {
-  PANEL_NAME = v;
+  PANEL_NAME = v; rememberSigner(v);
+  if (v) { renderWorkKeep(); const f = $('#rp-name'); if (f) f.focus(); }   // the roll rows offer this name too
   const s = $('#rp-name'); if (s) s.classList.toggle('set', !!v);
   panelNeed(false);
 }
 /* Who signs a panel action: the panel pick; with names configured and none picked, flag the select; with no names, ask by popup. */
 async function panelWho(prompt, sub = '') {
-  if (PANEL_NAME) return PANEL_NAME;
+  if (panelName()) return panelName();
   if (ENCODERS.length) { panelNeed(true); const s = $('#rp-name'); if (s) s.focus(); return null; }
   return askName(prompt, sub);
 }
 function panelNameHtml() {
-  const names = [...ENCODERS]; if (PANEL_NAME && !names.includes(PANEL_NAME)) names.push(PANEL_NAME);
-  return `<select class="rr-sel rp-name ${PANEL_NAME ? 'set' : ''} ${PANEL_NEED ? 'need' : ''}" id="rp-name" aria-label="Your name for roll actions" onchange="setPanelName(this.value)">
-    <option value="">Name\u2026</option>${names.map(x => `<option value="${esc(x)}" ${x === PANEL_NAME ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
+  const cur = panelName(), names = [...ENCODERS]; if (cur && !names.includes(cur)) names.push(cur);
+  return `<select class="rr-sel rp-name ${cur ? 'set' : ''} ${PANEL_NEED ? 'need' : ''}" id="rp-name" aria-label="Your name for roll actions" onchange="setPanelName(this.value)">
+    <option value="">Name\u2026</option>${names.map(x => `<option value="${esc(x)}" ${x === cur ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`;
 }
 /* Important notes + ticket notes live at the top of the side panel so the roll table gets the full width. */
 function importantNotesHtml() {
@@ -3835,7 +4337,7 @@ function rollPanelHtml() {
   </section>`;
 }
 function openRoll(n) {
-  if (n !== WORK_ROLL) { PANEL_NAME = ''; PANEL_NEED = false; }
+  if (n !== WORK_ROLL) { PANEL_NAME = null; PANEL_NEED = false; }
   WORK_ROLL = n;
   refreshCard();
   document.querySelectorAll('.rlist .rrow').forEach(b => { const on = +b.dataset.n === n; b.classList.toggle('on', on); const p = b.querySelector('.rr-pick'); if (on) p.setAttribute('aria-current', 'true'); else p.removeAttribute('aria-current'); });
@@ -3860,7 +4362,7 @@ async function rollActionRun(n, status, confirmText) {
     if (!note) { $('#pausebox').classList.remove('on'); return; }
     try {
       await api(`/api/jobs/${WORK.job.id}/notes`, {method: 'POST', body: {body: note, author: who, roll_number: n, important: false}});
-      toast(`Note added to roll ${n}`); PANEL_NAME = ''; PANEL_NEED = false;
+      toast(`Note added to roll ${n}`); PANEL_NAME = null; PANEL_NEED = false;
       await openWork(WORK.job.id); loadFloor(true);
     } catch (e) { toast(e.message, true); }
     return;
@@ -3868,7 +4370,7 @@ async function rollActionRun(n, status, confirmText) {
   try {
     await api(`/api/jobs/${WORK.job.id}/rolls/${n}`, {method: 'POST', body: {status, note, operator: who}});
     toast({paused: `Roll ${n} saved as in progress`, running: `Roll ${n} reopened`, pending: `Roll ${n} reset`}[status]);
-    PANEL_NAME = ''; PANEL_NEED = false;
+    PANEL_NAME = null; PANEL_NEED = false;
     await openWork(WORK.job.id); loadFloor(true);
   } catch (e) { toast(e.message, true); }
 }
@@ -4141,6 +4643,119 @@ async function loadTools() {
   TOOL_JOBS = jobs;
 }
 let TOOL_JOBS = [];
+
+/* ───────────────────────── stock list: part # -> label size + inlay (stock_parts.py) ───────────────────────── */
+let N_STOCK = null, N_STOCK_FILLED = {size: '', inlay: ''}, STK_EDIT = null, STK_FROM_FORM = false, STK_FILTER = '', STK_ROWS = [];
+const stockRibbon = () => { if (typeof ribbonPreview === 'function') ribbonPreview('n'); };   // ribbon call-out, where that feature is in
+const stockTags = s => [s.material, s.removable && 'Removable'].filter(Boolean);
+const stockSay = s => [s.label_size, s.inlay, ...stockTags(s)].map(esc).join(', ');
+// Clear Wet -> Clear Wet, White Wet -> Paper (Brett) go into the Material picker where the form has one (ribbon feature).
+function stockMaterial(s) {
+  const sel = $('#n-material');
+  const m = s.ribbon_material;
+  if (sel && m && !sel.value && [...sel.options].some(o => o.value === m)) { sel.value = m; sel.dispatchEvent(new Event('change')); }
+}
+async function checkStock() {
+  const p = N('part').value.trim(), msg = $('#n-part-msg'); N_STOCK = null;
+  msg.className = 'fieldmsg stockmsg';
+  if (!p) { msg.textContent = ''; return; }
+  let d;
+  try { d = await api('/api/stock/lookup?part=' + encodeURIComponent(p)); } catch (_) { msg.textContent = ''; return; }
+  if (N('part').value.trim() !== p) return;            // typed on since; a newer lookup is coming
+  const s = d.part; N_STOCK = s;
+  if (!s || s.status !== 'registered') {              // don't leave an earlier part's size and inlay behind
+    ['size', 'inlay'].forEach(k => { if (N_STOCK_FILLED[k] && N(k).value.trim() === N_STOCK_FILLED[k]) N(k).value = ''; N_STOCK_FILLED[k] = ''; });
+    updateSummary(); stockRibbon();
+  }
+  if (s && s.status === 'registered') {
+    // Fill a field when it is blank or still holds what the stock list put there; never overwrite what someone typed.
+    const fill = (k, v) => { const cur = N(k).value.trim();
+      if (!cur || cur === N_STOCK_FILLED[k]) { N(k).value = v; N_STOCK_FILLED[k] = v; return true; }
+      return cur.toLowerCase() === String(v).toLowerCase(); };
+    const same = fill('size', s.label_size) & fill('inlay', s.inlay);
+    msg.className = 'fieldmsg stockmsg ok';
+    msg.innerHTML = `Stock list: <b class="data">${esc(s.part_number)}</b> is ${stockSay(s)}.`
+      + (same ? ' Label size and inlay filled in.' : ` <span style="color:var(--red)">That differs from what's typed.</span> <a onclick="useStock()">Use the stock list's</a>`);
+    stockMaterial(s); updateSummary(); stockRibbon(); runMatch();
+  } else if (s) {
+    msg.className = 'fieldmsg stockmsg';
+    msg.innerHTML = `<b class="data">${esc(s.part_number)}</b> is saved on the stock list but its size and inlay aren't known yet. <a onclick="openStock(N_STOCK)">Fill them in</a>`;
+  } else {
+    msg.className = 'fieldmsg stockmsg bad';
+    const sug = d.suggestions.length ? ` Did you mean ${d.suggestions.map(x => `<a data-p="${esc(x.part_number)}" onclick="pickStock(this.dataset.p)">${esc(x.part_number)}</a>`).join(', ')}?` : '';
+    msg.innerHTML = `Not on the stock list.${sug} <a class="addstk" onclick="openStock(null, true)">+ Add to stock list</a>`;
+  }
+}
+N('part').addEventListener('input', debounce(checkStock, 300));
+function pickStock(p) { N('part').value = p; checkStock(); runMatch(); }
+function useStock() {
+  if (!N_STOCK) return;
+  N('size').value = N_STOCK_FILLED.size = N_STOCK.label_size; N('inlay').value = N_STOCK_FILLED.inlay = N_STOCK.inlay;
+  checkStock();
+}
+function openStock(row, fromForm) {
+  STK_EDIT = row && row.id ? row : null; STK_FROM_FORM = !!fromForm || $('#ov-new').classList.contains('on');
+  const src = STK_EDIT || (fromForm ? {part_number: N('part').value.trim(), label_size: N('size').value.trim(), inlay: N('inlay').value.trim()} : {});
+  $('#stk-title').textContent = STK_EDIT ? 'Edit ' + STK_EDIT.part_number : 'Add a stock item code';
+  $('#stk-part').value = src.part_number || ''; $('#stk-size').value = src.label_size || '';
+  $('#stk-inlay').value = src.inlay || ''; $('#stk-notes').value = src.notes || ''; $('#stk-emsg').textContent = '';
+  openOv('ov-stock');
+  setTimeout(() => (src.part_number ? (src.label_size ? $('#stk-inlay') : $('#stk-size')) : $('#stk-part')).focus(), 30);
+}
+async function saveStock(btn) {
+  const body = {part_number: $('#stk-part').value, label_size: $('#stk-size').value, inlay: $('#stk-inlay').value, notes: $('#stk-notes').value};
+  if (!body.part_number.trim()) return $('#stk-emsg').textContent = 'Enter the item code';
+  btn.disabled = true;
+  try {
+    const d = STK_EDIT ? await api('/api/stock/' + STK_EDIT.id, {method: 'PATCH', body}) : await api('/api/stock', {method: 'POST', body});
+    closeOv('ov-stock');
+    toast(d.part.status === 'registered' ? `${d.part.part_number} saved: ${d.part.label_size}, ${d.part.inlay}` : `${d.part.part_number} saved; it's waiting for its size and inlay`);
+    await refreshStockMeta();
+    if (STK_FROM_FORM && $('#ov-new').classList.contains('on')) { N('part').value = d.part.part_number; checkStock(); }
+    if ($('#v-settings').classList.contains('on')) stockSearch();
+  } catch (e) { $('#stk-emsg').textContent = e.message; } finally { btn.disabled = false; }
+}
+async function refreshStockMeta() {
+  try { const m = await api('/api/meta'); META.stock = m.stock; META.parts = m.parts; META.inlays = m.inlays; META.label_sizes = m.label_sizes;
+    fillPartList(m);
+    $('#dl-inlays').innerHTML = m.inlays.map(c => `<option value="${esc(c)}">`).join('');
+    $('#dl-sizes').innerHTML = m.label_sizes.map(c => `<option value="${esc(c)}">`).join(''); } catch (_) {}
+}
+const stockSearch = debounce(async () => {
+  let d;
+  try { d = await api('/api/stock?' + new URLSearchParams({q: $('#stk-q').value.trim(), status: STK_FILTER})); } catch (e) { $('#stk-out').textContent = e.message; return; }
+  STK_ROWS = d.parts;
+  $('#stk-count').textContent = `${d.counts.registered} item codes with size and inlay` + (d.counts.pending ? `, ${d.counts.pending} waiting for details` : '');
+  $('#stk-out').innerHTML = d.parts.length ? `<table class="sertable"><thead><tr><th>Item code</th><th>Label size</th><th>Inlay</th><th>Material</th><th>Notes</th><th></th></tr></thead><tbody>
+    ${d.parts.map((r, i) => `<tr class="${r.status === 'pending' ? 'stk-pending' : ''}"><td class="data nw">${esc(r.part_number)}</td>
+      <td>${r.label_size ? esc(r.label_size) : '<i style="color:var(--muted)">not known yet</i>'}</td><td>${r.inlay ? esc(r.inlay) : '<i style="color:var(--muted)">not known yet</i>'}</td>
+      <td>${esc(stockTags(r).join(', '))}</td><td>${esc(r.notes || '')}</td><td class="nw"><a class="lnk" style="cursor:pointer;color:var(--accent)" onclick="openStock(STK_ROWS[${i}])">${r.status === 'pending' ? 'Fill in' : 'Edit'}</a>
+      · <a style="cursor:pointer;color:var(--muted)" onclick="removeStock(${i})">Remove</a></td></tr>`).join('')}</tbody></table>`
+    : '<div class="none" style="color:var(--muted);font-size:13px;padding:8px 0">No item codes match.</div>';
+}, 200);
+document.querySelectorAll('#stk-filter button').forEach(b => b.onclick = () => {
+  STK_FILTER = b.dataset.s; document.querySelectorAll('#stk-filter button').forEach(x => x.classList.toggle('on', x === b)); stockSearch();
+});
+async function removeStock(i) {
+  const r = STK_ROWS[i];
+  if (!confirm(`Remove ${r.part_number} from the stock list?\n\nJobs that already used it keep their label size and inlay.`)) return;
+  try { await api('/api/stock/' + r.id, {method: 'DELETE'}); toast(r.part_number + ' removed'); stockSearch(); refreshStockMeta(); }
+  catch (e) { toast(e.message, true); }
+}
+async function stockImport(inp) {
+  const f = inp.files[0]; if (!f) return;
+  const fd = new FormData(); fd.append('file', f); const msg = $('#stk-msg');
+  msg.className = 'fieldmsg'; msg.textContent = 'Reading ' + f.name + '…';
+  try {
+    const d = await api('/api/stock/import', {method: 'POST', body: fd});
+    msg.className = 'fieldmsg ok';
+    msg.innerHTML = `${d.added.length} added, ${d.filled.length} filled in, ${d.unchanged} already on the list.`
+      + (d.different.length ? ` <span style="color:var(--red)">${d.different.length} differ from the list and were left as they are: `
+        + d.different.map(x => `${esc(x.part_number)} (list ${esc(x.list.join(', '))}; sheet ${esc(x.sheet.join(', '))})`).join('; ') + '.</span>' : '');
+    stockSearch(); refreshStockMeta();
+  } catch (e) { msg.className = 'fieldmsg bad'; msg.textContent = e.message; }
+  inp.value = '';
+}
 document.querySelectorAll('#db-mode button').forEach(b => b.onclick = () => {
   DB_MODE = b.dataset.m; document.querySelectorAll('#db-mode button').forEach(x => x.classList.toggle('on', x === b));
   $('#db-new').hidden = DB_MODE !== 'new'; $('#db-job').hidden = DB_MODE !== 'job'; $('#db-msg').textContent = '';
