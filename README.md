@@ -23,7 +23,8 @@ Close the app, copy the new files over the existing Job Manager folder (includin
 `routes`, `static` and `proof_library` folders), and start `run.bat`.
 `local.db`, `serial_registry`, `config.ini` and `backups` are yours and are not part of the app files,
 so they stay as they are. The first start after an update brings the database up to date by itself
-(it prints `updated to version N`).
+(it prints `updated to version N`) and first saves a copy beside it, `local.db.before-vN-<date>`. To go back to
+an older release, put its files back and rename that copy to `local.db`; anything entered since the update is not in it.
 
 Job Manager never creates a database by itself. If it is started from a folder that has no database
 (for example a new copy unzipped somewhere else), it stops and says so instead of quietly starting

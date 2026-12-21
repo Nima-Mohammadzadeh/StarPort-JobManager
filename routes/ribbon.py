@@ -34,21 +34,20 @@ def api_ribbon_inventory_save():
     who = (str(d.get("operator") or "").strip()[:40]) or actor()
     note = str(d.get("note") or "").strip()[:200] or None
 
-    def num(k):
+    counts, labels = {}, {"on_hand": "On hand", "add": "Add", "reorder_at": "Reorder at"}
+    for k, label in labels.items():
         v = d.get(k)
         if v in (None, ""):
-            return None
+            counts[k] = None
+            continue
         try:
-            f = float(v)
+            n = float(v)
         except (TypeError, ValueError):
-            raise ValueError(k)
-        if not (-100000 <= f <= 100000):
-            raise ValueError(k)
-        return round(f, 2)
-    try:
-        set_to, add, reorder = num("on_hand"), num("add"), num("reorder_at")
-    except ValueError as e:
-        return err(f"{str(e).replace('_', ' ').capitalize()} must be a number of rolls")
+            n = None
+        if n is None or not -100000 <= n <= 100000:
+            return err(f"{label} must be a number of rolls")
+        counts[k] = round(n, 2)
+    set_to, add, reorder = counts["on_hand"], counts["add"], counts["reorder_at"]
     if set_to is not None and set_to < 0 or reorder is not None and reorder < 0:
         return err("Rolls can't be below 0")
     if set_to is None and add is None and "reorder_at" not in d:

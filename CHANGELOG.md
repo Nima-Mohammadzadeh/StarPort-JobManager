@@ -37,6 +37,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Handheld: the roll card shows which database and records the roll uses, and which record a scanned label is.
 
 ### Changed
+- The first start after this update upgrades the database for the ribbon inventory and saves a copy of it first. 3.9.0 can't open the upgraded database; the README says how to go back.
 - Pages and job lists load faster: the app sends them compressed (the main page drops from about 380 KB to about 100 KB).
 - Handheld Floor page: reloads its jobs only when something changed, instead of every 8 seconds, and stops checking while the screen is off.
 - Main page: a tab in the background stops checking for changes and catches up as soon as it is shown again.
