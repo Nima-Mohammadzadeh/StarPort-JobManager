@@ -2351,6 +2351,27 @@ function saveNoteDraft() {
   if (b && b.dataset.job && ta) NOTE_DRAFTS[b.dataset.job] = ta.value;
 }
 document.addEventListener('click', e => { const m = $('#jm-more'); if (m && m.open && (!m.contains(e.target) || e.target.closest('.menu button'))) m.open = false; });
+/* job-next-action:start */
+/* The job's main button follows where the job is (tests/job_next_test.js):
+   not started -> Start job; rolls still to do -> Roll tracking; every roll done -> Mark complete;
+   Complete -> View completed job. A job with no roll tracker goes Start job -> Mark complete.
+   guide is the job's database-change check (db_guide) when the server sends one: clear === false keeps
+   Complete off and the operator in roll tracking. Returns {label, kind, status?, why?} or null. */
+function jpNext(job, rolls, guide) {
+  if (!job || job.archived_at) return null;
+  rolls = rolls || [];
+  const done = rolls.filter(r => r.status === 'complete' || r.status === 'verified').length;
+  const started = rolls.some(r => r.status !== 'pending');
+  const left = rolls.length - done;
+  if (job.status === 'Cancelled') return {label: 'Reopen job', kind: 'status', status: 'Pending'};
+  if (job.status === 'Complete') return {label: 'View completed job', kind: 'track', why: 'Rolls, who ran them, notes and history'};
+  if (job.status === 'On Hold') return {label: 'Resume job', kind: 'status', status: 'In Progress'};
+  if (job.status === 'Pending' && !started) return {label: 'Start job', kind: 'status', status: 'In Progress'};
+  if (rolls.length && left) return {label: 'Roll tracking', kind: 'track', why: `${left} of ${rolls.length} roll${rolls.length > 1 ? 's' : ''} to do`};
+  if (guide && guide.clear === false) return {label: 'Roll tracking', kind: 'track', why: guide.action || 'A database change needs checking first'};
+  return {label: 'Mark complete', kind: 'status', status: 'Complete'};
+}
+/* job-next-action:end */
 /* job-pane-actions:start */
 /* Which job pane actions sit out front and which go in the ⋯ menu (tests/job_pane_test.js). */
 const JP_NEXT_STATUS = {'Pending': ['Start job', 'In Progress'], 'In Progress': ['Mark complete', 'Complete'],
@@ -2369,6 +2390,11 @@ function jpActions(job, rollCount) {
   return {primary, front, menu};
 }
 /* job-pane-actions:end */
+function jpNextHtml(n) {
+  if (!n) return '';
+  const click = n.kind === 'status' ? `setStatus('${n.status}', this)` : `trackJob(CURRENT.job.id)`;
+  return `<button class="btn primary" onclick="${click}"${n.why ? ` title="${esc(n.why)}"` : ''}>${esc(n.label)}</button>`;
+}
 function renderDrawer(keepRoll) {
   const {job: j, rolls, files, total_qty, end_serial, folder_exists} = CURRENT;
   const adds = CURRENT.additions || [], ranges = CURRENT.serial_ranges || [];
@@ -2413,8 +2439,8 @@ function renderDrawer(keepRoll) {
     </dl>
     ${ranges.length ? `<div class="jm-serial"><span class="k">Serials</span><span class="data v">${rangeHtml}</span></div>` : ''}
     <div class="d-actions">
-      ${acts.primary ? `<button class="btn primary" onclick="setStatus('${acts.primary.status}', this)">${acts.primary.label}</button>` : ''}
-      ${acts.front.map(k => actHtml[k]).join('')}
+      ${jpNextHtml(jpNext(j, rolls, CURRENT.db_guide))}
+      ${acts.front.filter(k => !(k === 'roll_tracking' && (jpNext(j, rolls, CURRENT.db_guide) || {}).kind === 'track')).map(k => actHtml[k]).join('')}
       <details class="jm-more" id="jm-more"><summary class="btn" aria-label="More actions" title="More actions">⋯</summary><div class="menu">
         ${acts.menu.map(k => actHtml[k]).join('')}
       </div></details>
