@@ -2404,6 +2404,15 @@ function proofImportSummary(r) {
   return {text: `Added ${s(r.added, 'proof')} and ${s(r.revisions, 'older version')}. Skipped ${r.skipped} already here.`,
     problems: probs.slice(0, 20), more: Math.max(0, probs.length - 20)};
 }
+/* The Undo approval question. Undo restores only what this approval superseded (saved in its log line), so the
+   "replaced" sentence is used only when that list holds an approved version. `log` is newest first. */
+function proofUndoText(v, log) {
+  const l = (log || []).find(x => x.kind === 'approved' && x.version_id === v.id);
+  let sup = [];
+  try { sup = (l && JSON.parse(l.detail).superseded) || []; } catch (_) {}
+  return `Undo the approval of v${v.n}? ` + (sup.some(o => o && o.state === 'approved')
+    ? 'The version it replaced becomes the approved one again.' : 'It goes back to awaiting approval.');
+}
 /* proofs-logic:end */
 const PR_PILL = {ok: 'st-complete', wait: 'st-pending', draft: 'st-on-hold'};
 const PR_COLS = [['customer', 'Customer', ''], ['item', 'Item / UPC', ''], [null, 'Description', 'hide-sm'], ['size', 'Size', ''],
@@ -2622,8 +2631,7 @@ async function proofApprove(btn) {
 async function proofUnapproveOpen() {
   const v = proofVersion(); if (!v || !(await proofWho())) return;
   PA_VID = v.id;
-  $('#pu-text').textContent = PROOF.versions.some(o => o.n < v.n) ? `Undo the approval of v${v.n}? The version it replaced becomes the approved one again.`
-    : `Undo the approval of v${v.n}? It goes back to awaiting approval.`;
+  $('#pu-text').textContent = proofUndoText(v, PROOF.log);
   $('#pu-msg').textContent = ''; $('#pu-ok').disabled = false;
   openOv('ov-pundo'); setTimeout(() => $('#pu-ok').focus(), 30);
 }

@@ -7,8 +7,8 @@ const path = require('node:path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'templates', 'index.html'), 'utf8');
 const m = html.match(/\/\* proofs-logic:start \*\/([\s\S]*?)\/\* proofs-logic:end \*\//);
 assert.ok(m, 'proofs-logic markers not found in templates/index.html');
-const {proofStateText, proofStateClass, proofDay, proofPickVersion, proofVersionLine, proofApprovalLine, proofLogText, proofImportSummary} =
-  new Function(m[1] + '; return {proofStateText, proofStateClass, proofDay, proofPickVersion, proofVersionLine, proofApprovalLine, proofLogText, proofImportSummary};')();
+const {proofStateText, proofStateClass, proofDay, proofPickVersion, proofVersionLine, proofApprovalLine, proofLogText, proofImportSummary, proofUndoText} =
+  new Function(m[1] + '; return {proofStateText, proofStateClass, proofDay, proofPickVersion, proofVersionLine, proofApprovalLine, proofLogText, proofImportSummary, proofUndoText};')();
 
 const p = (approved_n, pending_n, pending_state, versions) => ({approved_n, pending_n, pending_state, versions});
 
@@ -67,4 +67,23 @@ test('proofImportSummary', () => {
   assert.strictEqual(r.problems.length, 20);
   assert.strictEqual(r.more, 3);
   assert.strictEqual(proofImportSummary({added: 0, revisions: 0, skipped: 4, problems: []}).more, 0);
+});
+
+test('proofUndoText says what undoing really does', () => {
+  const v = {id: 7, n: 2};
+  const line = sup => ({kind: 'approved', version_id: 7, detail: JSON.stringify({on: '2026-12-21', by: 'Kim', reference: 'x', superseded: sup})});
+  const back = 'Undo the approval of v2? It goes back to awaiting approval.';
+  // (a) the approval replaced an approved version
+  assert.strictEqual(proofUndoText(v, [line([{id: 6, state: 'approved', pdf_path: 'a.pdf'}])]),
+    'Undo the approval of v2? The version it replaced becomes the approved one again.');
+  // (b) it replaced nothing, though an older superseded version exists
+  assert.strictEqual(proofUndoText(v, [line([]), {kind: 'superseded', version_id: 6}]), back);
+  // (c) no approved line, or a detail that isn't JSON
+  assert.strictEqual(proofUndoText(v, []), back);
+  assert.strictEqual(proofUndoText(v, [{kind: 'approved', version_id: 7, detail: 'not json'}]), back);
+  // (d) it replaced only an awaiting or draft version
+  assert.strictEqual(proofUndoText(v, [line([{id: 6, state: 'awaiting'}, {id: 5, state: 'draft'}])]), back);
+  // the newest approved line for this version counts, not an older one or another version's
+  assert.strictEqual(proofUndoText(v, [line([]), line([{id: 6, state: 'approved'}])]), back);
+  assert.strictEqual(proofUndoText(v, [{...line([{id: 6, state: 'approved'}]), version_id: 9}]), back);
 });
