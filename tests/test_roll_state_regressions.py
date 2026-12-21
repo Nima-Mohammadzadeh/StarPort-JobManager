@@ -145,12 +145,18 @@ def test_auto_archive_leaves_recent_complete_job_alone(jm):
     assert _archived_at(jm, jid) is None
 
 
+def _force_complete(jm, jid):
+    with jm.db.connect() as conn:
+        conn.execute("UPDATE jobs SET status='Complete', completed_at=datetime('now') WHERE id=?", (jid,))
+        conn.commit()
+
+
 def test_auto_archive_skips_complete_job_with_non_complete_roll(jm):
     """Job still says Complete (status forced), but a roll is running: must not be archived."""
     _enable_auto_archive(jm)
     jid, _ = complete_job_with_rolls(jm)
     set_roll(jm, jid, 1, "running")
-    set_job(jm, jid, "Complete")             # force the inconsistent state
+    _force_complete(jm, jid)                 # the app no longer allows this; older data can still hold it
     _age_completion(jm, jid)
     jm.app.auto_archive_completed()
     assert _archived_at(jm, jid) is None
@@ -160,7 +166,7 @@ def test_auto_archive_skips_complete_job_with_pending_roll(jm):
     _enable_auto_archive(jm)
     jid, _ = complete_job_with_rolls(jm)
     set_roll(jm, jid, 2, "pending")
-    set_job(jm, jid, "Complete")
+    _force_complete(jm, jid)                 # the app no longer allows this; older data can still hold it
     _age_completion(jm, jid)
     jm.app.auto_archive_completed()
     assert _archived_at(jm, jid) is None

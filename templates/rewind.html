@@ -55,6 +55,7 @@ section[hidden]{display:none}
 .bar i{display:block;height:100%}
 .bar .d{background:var(--green)}.bar .r{background:var(--run-line,#4F8FCB)}
 .flag{margin-top:8px;font-size:14px;font-weight:700;color:var(--amber)}
+.mode{text-align:center;color:var(--muted);font-size:14px;margin:-2px 0 10px}.mode a{color:var(--blue);font-weight:700}
 .empty{padding:40px 14px;text-align:center;color:var(--muted)}
 .jh{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
 .jh .cu{font-size:22px}
@@ -139,6 +140,7 @@ header .theme-btn .caret{width:12px;height:12px}
   </div>
   <section id="v-list">
     <div class="sb"><input id="q" type="search" placeholder="Search ticket or customer, or scan a tag" autocomplete="off" autocapitalize="off" enterkeyhint="search"></div>
+    <p class="mode">Encoding with a Zebra handheld? <a href="/floor">Open Floor</a></p>
     <div id="lmsg"></div>
     <div class="chips" id="tabs"></div>
     <div id="cards"></div>
@@ -153,9 +155,7 @@ header .theme-btn .caret{width:12px;height:12px}
 <div id="toast" role="status"></div>
 
 <script>
-const $ = s => document.querySelector(s);
-const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
-const fmt = n => (n === null || n === undefined || n === '') ? '—' : Number(n).toLocaleString();
+{% include '_handheld_common.html' %}
 const when = ts => ts ? ts.slice(5, 10).replace('-', '/') + ' ' + ts.slice(11, 16) : '';
 const stc = s => 'st-' + String(s || '').toLowerCase().replace(/\s+/g, '-');
 const rstate = r => (r.status === 'complete' || r.status === 'verified') ? 'done' : (r.status === 'running' || r.status === 'paused') ? 'running' : 'pending';
@@ -170,7 +170,6 @@ async function api(url) {
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.json();
 }
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', 2600); }
 
 async function post(url, body) {
   const r = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body), cache: 'no-store'});

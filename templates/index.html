@@ -55,6 +55,7 @@ button.conn:hover{text-decoration:underline}
 
 /* ── Buttons & fields ── */
 .btn{border:1px solid var(--line-strong);background:var(--field,var(--surface));border-radius:var(--r);padding:7px 14px;cursor:pointer;font-weight:550;white-space:nowrap}
+a.btn{color:inherit;text-decoration:none;display:inline-flex;align-items:center}
 .btn:hover{background:var(--sunk)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 .btn.primary:hover{background:var(--accent-dark)}
@@ -1655,21 +1656,22 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
       <label class="f">Printer names<textarea class="i" id="s-printers" rows="5" placeholder="Printer 1&#10;Printer 2"></textarea></label>
       <div style="display:flex;gap:8px;margin-top:10px"><button class="btn primary" onclick="savePrinters()">Save printers</button></div>
     </div>
-    <div class="panel" data-sec="tablets" id="rewind-panel">
-      <h2>Rewind page for tablets and phones</h2>
-      <details class="more"><summary>About this</summary><p class="d">A page just for the rewind operators. They scan this QR code with the tablet camera, pick a job that is running in encoding, and skim its rolls.
-        It isn't in this menu, and it updates by itself as jobs are created or change.</p></details>
+    <div class="panel" data-sec="tablets" id="floor-panel">
+      <h2>Handheld page: encoding and rewind</h2>
+      <details class="more"><summary>About this</summary><p class="d">One page and one QR sign for the floor. Encoders with a Zebra RFID handheld pick their name, then pull the trigger on a tag to start, pause or complete its roll.
+        Rewind operators tap Open Rewind on the same page to pick a running job and skim its rolls. Neither page is in this menu, and both update by themselves.</p></details>
       <div class="rw-box">
-        <div class="rw-qr" id="rw-qr"></div>
+        <div class="rw-qr" id="fl-qr"></div>
         <div class="rw-info">
-          <div class="data" id="rw-url" style="font-size:15px;word-break:break-all"></div>
-          <div class="fieldmsg" id="rw-note"></div>
-          <label class="f" style="margin-top:8px">Address the tablets use<span class="hint">Only if the address above is wrong. Use the host PC's fixed IP, e.g. http://10.44.4.20:5050</span>
+          <div class="data" id="fl-url" style="font-size:15px;word-break:break-all"></div>
+          <div class="fieldmsg" id="fl-note"></div>
+          <label class="f" style="margin-top:8px">Address the handhelds and tablets use<span class="hint">Only if the address above is wrong. Use the host PC's fixed IP, e.g. http://10.44.4.20:5050</span>
             <input class="i" id="rw-base" placeholder="http://10.44.4.20:5050"></label>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
             <button class="btn primary" onclick="saveRewind(this)">Save address</button>
-            <a class="btn" href="/rewind/qr" target="_blank">Print QR sign</a>
-            <a class="btn" href="/rewind" target="_blank">Open the page</a></div>
+            <a class="btn" href="/floor/qr" target="_blank">Print QR sign</a>
+            <a class="btn" href="/floor" target="_blank">Open the page</a>
+            <a class="btn" href="/rewind" target="_blank">Open Rewind</a></div>
         </div>
       </div>
     </div>
@@ -1678,21 +1680,6 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
       <p class="d">One name per line. On the floor page, an encoder picks their name from this list, and it is recorded against every roll action they take.</p>
       <label class="f">Encoder names<textarea class="i" id="s-encoders" rows="5" placeholder="Sam&#10;Ann"></textarea></label>
       <div style="display:flex;gap:8px;margin-top:10px"><button class="btn primary" onclick="saveEncoders()">Save names</button></div>
-    </div>
-    <div class="panel" data-sec="tablets" id="floor-panel">
-      <h2>Floor page for Zebra handhelds</h2>
-      <details class="more"><summary>About this</summary><p class="d">A page for encoders carrying a Zebra RFID handheld. They scan this QR code with the handheld's camera, pick their name, then pull the trigger on a tag to open its roll and start, pause or complete it.
-        It uses the same address as the rewind page above. It isn't in this menu.</p></details>
-      <div class="rw-box">
-        <div class="rw-qr" id="fl-qr"></div>
-        <div class="rw-info">
-          <div class="data" id="fl-url" style="font-size:15px;word-break:break-all"></div>
-          <div class="fieldmsg" id="fl-note"></div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-            <a class="btn" href="/floor/qr" target="_blank">Print QR sign</a>
-            <a class="btn" href="/floor" target="_blank">Open the page</a></div>
-        </div>
-      </div>
     </div>
     <div class="panel" data-sec="pc">
       <h2>Open folder on this PC</h2>
@@ -2478,10 +2465,23 @@ function groupFiles(files, id, folder) {
   });
   return h;
 }
+/* Status change. Completing a job whose rolls aren't all done asks first: OK marks the rest done with the job,
+   Cancel changes nothing. Returns the answer, or null when the person said no. */
+async function patchStatus(id, s, who) {
+  try { return await api('/api/jobs/' + id, {method: 'PATCH', body: {status: s, operator: who}}); }
+  catch (e) {
+    if (e.status !== 409 || !e.data || e.data.problem !== 'open_rolls') throw e;
+    const r = e.data.open_rolls, n = r.length, list = rangesText(r);
+    if (!confirm(`${n === 1 ? 'Roll ' + list + ' is' : n + ' rolls (' + list + ') are'} not done yet.\n\n`
+      + `OK: mark ${n === 1 ? 'it' : 'them'} done and complete the job.\nCancel: leave the job as it is.`)) return null;
+    return api('/api/jobs/' + id, {method: 'PATCH', body: {status: s, operator: who, finish_rolls: true}});
+  }
+}
 async function setStatus(s, btn) {
   let who = ''; const at = btn && btn.getBoundingClientRect();
   if (s === 'Complete') { who = await askName('Who is completing this job?', `${CURRENT.job.customer}, ticket ${CURRENT.job.job_ticket || CURRENT.job.job_number}`); if (!who) { openJob(CURRENT.job.id); return; } }
-  try { await api('/api/jobs/' + CURRENT.job.id, {method: 'PATCH', body: {status: s, operator: who}}); toast(`Status set to ${s}`); if (s === 'Complete') jmConfetti(at); openJob(CURRENT.job.id); refreshList(); }
+  try { if (!await patchStatus(CURRENT.job.id, s, who)) { openJob(CURRENT.job.id); return; }
+    toast(`Status set to ${s}`); if (s === 'Complete') jmConfetti(at); openJob(CURRENT.job.id); refreshList(); }
   catch (e) { toast(e.message, true); }
 }
 async function archiveJob(undo) {
@@ -4314,7 +4314,8 @@ function rangesText(nums) {
 async function workStatus(s, btn) {
   let who = ''; const at = btn && btn.getBoundingClientRect();
   if (s === 'Complete') { who = await askName('Who is completing this job?', `${WORK.job.customer}, ticket ${WORK.job.job_ticket || WORK.job.job_number}`); if (!who) return; }
-  try { await api('/api/jobs/' + WORK.job.id, {method: 'PATCH', body: {status: s, operator: who}}); toast(`Status set to ${s}`); if (s === 'Complete') jmConfetti(at);
+  try { if (!await patchStatus(WORK.job.id, s, who)) return;
+    toast(`Status set to ${s}`); if (s === 'Complete') jmConfetti(at);
     await openWork(WORK.job.id); loadFloor(true); }
   catch (e) { toast(e.message, true); }
 }
@@ -4794,23 +4795,14 @@ async function serialChange(kind) {
 
 
 /* Rewind page link + QR code */
-async function loadRewind() {
-  try {
-    const d = await api('/api/rewind/link');
-    $('#rw-url').textContent = d.url;
-    $('#rw-base').value = (META.settings.rewind_base_url || '');
-    $('#rw-qr').innerHTML = d.qr ? `<img alt="QR code for the rewind page" src="/rewind/qr.svg?t=${Date.now()}">` : 'QR needs one extra package. Run run.bat again.';
-    const n = $('#rw-note'); n.className = 'fieldmsg ' + (d.shareable ? 'ok' : 'bad');
-    n.textContent = d.shareable ? `Address taken from ${d.source}.` : 'This address only works on this PC. Open Settings from another PC, or type the host PC\'s address below.';
-  } catch (e) { $('#rw-note').textContent = e.message; }
-}
+async function loadRewind() { $('#rw-base').value = (META.settings.rewind_base_url || ''); }
 async function loadFloorLink() {
   try {
     const d = await api('/api/floor/link');
     $('#fl-url').textContent = d.url;
     $('#fl-qr').innerHTML = d.qr ? `<img alt="QR code for the floor page" src="/floor/qr.svg?t=${Date.now()}">` : 'QR needs one extra package. Run run.bat again.';
     const n = $('#fl-note'); n.className = 'fieldmsg ' + (d.shareable ? 'ok' : 'bad');
-    n.textContent = d.shareable ? `Address taken from ${d.source}.` : 'This address only works on this PC. Set the address the tablets use in the rewind panel above.';
+    n.textContent = d.shareable ? `Address taken from ${d.source}.` : 'This address only works on this PC. Open Settings from another PC, or type the host PC\'s address below.';
   } catch (e) { $('#fl-note').textContent = e.message; }
 }
 async function saveRewind(btn) {

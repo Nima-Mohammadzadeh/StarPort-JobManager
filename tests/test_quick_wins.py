@@ -67,3 +67,42 @@ def test_tools_print_pages_accept_a_bad_overage(jm):
     c = client(jm)
     assert c.get("/tools/roll-sheet?quantity=100&lpr=50&overage_pct=x").status_code == 200
     assert c.get("/tools/checklist?quantity=100&overage_pct=x").status_code == 200
+
+
+# ── Complete with rolls that are not done ─────────────────────────────────────
+def _rolls(jm, jid):
+    with jm.db.connect() as conn:
+        return {r["roll_number"]: dict(r) for r in conn.execute("SELECT * FROM job_rolls WHERE job_id=?", (jid,))}
+
+
+def test_complete_with_open_rolls_asks_first_and_changes_nothing(jm):
+    jid = jm.job(1, qty=200)["job"]["id"]                      # 204 labels at 50 per roll: 5 rolls
+    c = client(jm)
+    c.post(f"/api/jobs/{jid}/rolls/1", json={"status": "running", "operator": "Sam"})
+    c.post(f"/api/jobs/{jid}/rolls/1", json={"status": "complete", "operator": "Sam"})
+    r = c.patch(f"/api/jobs/{jid}", json={"status": "Complete", "operator": "Sam"})
+    assert r.status_code == 409
+    body = r.get_json()
+    assert body["problem"] == "open_rolls" and body["open_rolls"] == [2, 3, 4, 5]
+    assert c.get(f"/api/jobs/{jid}").get_json()["job"]["status"] != "Complete"
+    assert [x["status"] for x in _rolls(jm, jid).values()].count("complete") == 1
+
+
+def test_complete_with_finish_rolls_marks_the_rest_done(jm):
+    jid = jm.job(2, qty=200)["job"]["id"]
+    c = client(jm)
+    r = c.patch(f"/api/jobs/{jid}", json={"status": "Complete", "operator": "Priya", "finish_rolls": True})
+    assert r.status_code == 200 and r.get_json()["rolls_finished"] == 5
+    rolls = _rolls(jm, jid)
+    assert all(x["status"] == "complete" and x["completed_by"] == "Priya" for x in rolls.values())
+    acts = c.get(f"/api/activity?job_id={jid}").get_json()["items"]
+    assert any("1–5 marked done" in a["message"] for a in acts)
+
+
+def test_complete_with_all_rolls_done_needs_no_question(jm):
+    jid = jm.job(3, qty=40)["job"]["id"]                      # one roll
+    c = client(jm)
+    c.post(f"/api/jobs/{jid}/rolls/1", json={"status": "running", "operator": "Sam"})
+    c.post(f"/api/jobs/{jid}/rolls/1", json={"status": "complete", "operator": "Sam"})
+    r = c.patch(f"/api/jobs/{jid}", json={"status": "Complete", "operator": "Sam"})
+    assert r.status_code == 200 and r.get_json()["rolls_finished"] == 0

@@ -95,6 +95,7 @@ h2.pick{font-size:22px;margin:6px 2px 12px}
 .hit .it{font-size:16px;margin-top:4px}.hit .pos{font-size:16px;margin:0 0 0 6px;vertical-align:middle}
 .ser{margin-top:4px}.ser .kv{margin-top:4px}.ser .kv .k{font-size:12px}
 .emptyhome{text-align:center;padding:36px 14px}.emptyhome .big{font-size:34px;font-weight:800}.emptyhome p{color:var(--muted);margin:8px 0 20px}
+.mode{text-align:center;color:var(--muted);font-size:16px;margin:22px 0 0}.mode a{color:var(--blue);font-weight:700}
 .browse{font-size:19px;font-weight:700;padding:16px 24px;border-radius:14px;border:1px solid var(--line);background:var(--surface);min-height:60px;cursor:pointer}
 .smsg.ok{background:var(--ok,var(--green));color:var(--on-fill,#fff)}
 .smsg.float{position:fixed;left:12px;right:12px;bottom:12px;z-index:30;margin:0;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.25)}
@@ -162,10 +163,11 @@ header .theme-btn .caret{width:12px;height:12px}
     <div id="hint" aria-live="polite"></div>
     <div id="smsg" aria-live="assertive"></div>
   </div>
-  <section id="v-pick" hidden><h2 class="pick">Who is using this scanner?</h2><div id="names"></div></section>
+  <section id="v-pick" hidden><h2 class="pick">Who is using this scanner?</h2><div id="names"></div>
+    <p class="mode">Rewinding, not encoding? <a href="/rewind">Open Rewind</a></p></section>
   <section id="v-home" hidden>
     <div id="rview"></div>
-    <div id="empty" class="emptyhome" hidden><div class="big">Scan a tag</div><p>Pull the trigger on any tag to see its roll.</p><button id="browse-btn" class="browse">Browse jobs</button></div>
+    <div id="empty" class="emptyhome" hidden><div class="big">Scan a tag</div><p>Pull the trigger on any tag to see its roll.</p><button id="browse-btn" class="browse">Browse jobs</button><p class="mode">Rewinding? <a href="/rewind">Open Rewind</a></p></div>
   </section>
   <section id="v-browse" hidden><div class="sb"><input id="q" type="search" placeholder="Search ticket or customer" autocomplete="off" autocapitalize="off" aria-label="Search jobs"></div><div id="cards"></div></section>
   <section id="v-job" hidden><div id="jhead"></div><div id="rolls"></div></section>
@@ -231,15 +233,12 @@ function createAutoSubmit({idleMs = AUTO_MS, staleMs = STALE_MS} = {}) {
 }
 /* scan-collector:end */
 
-const $ = s => document.querySelector(s);
-const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
-const fmt = n => (n === null || n === undefined || n === '') ? '-' : Number(n).toLocaleString();
+{% include '_handheld_common.html' %}
 const OP_KEY = 'jm_floor_operator';
 /* S.cur is the roll on screen: {job, roll, scan}. S.seq numbers lookups so a slow, older one never replaces a newer scan. */
 const S = {jobs: [], d: null, q: '', busy: false, operator: '', cfg: null, picking: false, offline: false, cur: null, seq: 0, lastRaw: null, lastResult: '', lastScanAt: Date.now(), updated: null};
 try { S.operator = localStorage.getItem(OP_KEY) || ''; } catch (e) {}
 
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', 2600); }
 async function api(url, body) {
   const opt = body === undefined ? {cache: 'no-store'} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body), cache: 'no-store'};
   let r;

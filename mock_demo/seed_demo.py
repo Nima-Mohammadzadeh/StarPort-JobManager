@@ -55,7 +55,7 @@ def note(j, body, who, rn=None, imp=False):
 
 
 def status(j, s):
-    c.patch(f"/api/jobs/{j}", json={"status": s, "operator": "Dana"})
+    c.patch(f"/api/jobs/{j}", json={"status": s, "operator": "Dana", "finish_rolls": s == "Complete"})
 
 
 # Job 1: in progress, mixed roll states.

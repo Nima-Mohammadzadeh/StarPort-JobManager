@@ -1276,6 +1276,23 @@ def api_job_edit(job_id):
                 if same:
                     return err(f"Ticket {new_ticket.strip()} already belongs to {', '.join(j['job_number'] for j in same)}. "
                                "Two jobs can't share a ticket.", 409)
+        finished = 0
+        if before and data.get("status") == "Complete" and before["status"] != "Complete":
+            open_rolls = [r["roll_number"] for r in conn.execute(
+                "SELECT roll_number FROM job_rolls WHERE job_id=? AND status NOT IN ('complete','verified') "
+                "ORDER BY roll_number", (job_id,))]
+            if open_rolls and not data.get("finish_rolls"):
+                n = len(open_rolls)
+                return err(f"{n} roll{'s are' if n > 1 else ' is'} not done yet. Mark {'them' if n > 1 else 'it'} done "
+                           "to complete the job, or leave the job In progress.", 409,
+                           problem="open_rolls", open_rolls=open_rolls)
+            if open_rolls:       # the person said yes: the remaining rolls are done along with the job
+                ts = now_str()
+                conn.execute("UPDATE job_rolls SET status='complete', completed_at=?, completed_by=? "
+                             "WHERE job_id=? AND status NOT IN ('complete','verified')", (ts, who, job_id))
+                finished = len(open_rolls)
+                log_activity(conn, "roll", job_id, f"{job_label(before)}: roll{'s' if finished > 1 else ''} "
+                             f"{_ranges(open_rolls)} marked done when the job was completed", who)
         cur = conn.execute(f"UPDATE jobs SET {', '.join(sets)} WHERE id=?", vals)
         if before:
             if "status" in data and data["status"] != before["status"]:
@@ -1290,7 +1307,7 @@ def api_job_edit(job_id):
         job = RIBBON.with_ribbon(_load_job(conn, job_id))
     if not cur.rowcount:
         return err("Job not found", 404)
-    return jsonify({"success": True, "job": job})
+    return jsonify({"success": True, "job": job, "rolls_finished": finished})
 
 
 @app.route("/api/jobs/<int:job_id>/archive", methods=["POST"])
@@ -1775,7 +1792,8 @@ def floor_qr_svg():
 
 @app.route("/floor/qr")
 def floor_qr_sign():
-    return _qr_sign("/floor", "FLOOR", "Scan with the handheld camera, then pick your name", "Floor")
+    return _qr_sign("/floor", "FLOOR", "Scan with the handheld or tablet camera. Encoders pick their name; "
+                    "rewind operators tap Open Rewind.", "Floor")
 
 
 _REWIND_FIELDS = """j.id, j.job_number, j.job_ticket, j.customer, j.title, j.status, j.job_type, j.upc, j.label_size,
