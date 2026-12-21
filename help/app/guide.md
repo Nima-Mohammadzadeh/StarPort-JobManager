@@ -113,7 +113,8 @@ Job Manager makes the folder `Customer\Label size\MM.DD.YY - ticket`, writes the
 
 Click a job to open its details.
 
-- **The big button** moves the job to its next status: **Start job**, **Mark complete**, **Resume job** or **Reopen job**.
+- **The big button** follows the job: **Start job** before any roll starts, **Roll tracking** while rolls are left, **Mark complete** once every roll is done, **View completed job** after, and **Resume job** or **Reopen job** for jobs on hold or cancelled.
+- Marking a job complete while rolls are not done asks first. OK marks those rolls done with the job; Cancel leaves the job as it is.
 - **Roll tracking** opens the job's rolls. **Open folder** opens the job folder (see [Open folder doesn't work](#help/jm/open-folder)). **Edit** changes the ticket details; the folder keeps its name and the UPC and quantities can't change.
 - **⋯ (more)** holds **Put on hold**, **Print roll sheet**, **Add data**, **Add to priority**, **Archive**, **Set status** (changes nothing until you press **Apply**) and **Delete job record**.
 - **Notes:** add a note for the whole job or one roll. Tick important to pin it on Roll tracking.
@@ -145,10 +146,11 @@ The new serials are never reused, but they may not sit next to the original rang
 
 ### Archive {#archive}
 
-Completed jobs move to **Archive** by themselves after a set time (**Settings > Shared settings**), or press **⋯ > Archive** on a job.
+Completed and cancelled jobs move to **Archive** by themselves after a set time (**Settings > Shared settings**), or press **⋯ > Archive** on a job. A completed job with rolls still open is never archived by itself.
 
 - Filter by customer, status and when it was archived, or search.
 - Open a job to see everything it had. **Move back to jobs** brings it back to the Jobs screen.
+- Tick several jobs to move them all back with one button. **Export CSV** downloads every job that matches the search and filters, for Excel.
 
 ### Templates {#templates}
 
@@ -166,12 +168,15 @@ Helpers that never create a job.
 - **Print roll sheet:** print a roll tracker (QC sheet) or an encoding checklist from details you type in. For a real job, use its own **Print roll sheet**.
 - **Encoding database:** download Serial / UPC / EPC files for a new serial range, or again for an existing job. A new range is recorded in the registry like a job, so it is never reused.
 - **Serial numbers:** look up every range used for a UPC. An Encoding Lead can **Reserve** a range or **Record** serials used outside the app. Nothing here ever lowers the next serial.
+- **Fill from ticket #** (in Print roll sheet and Encoding database): type a job's ticket to copy its details in. Change any box you like; it never changes the job. In Encoding database it picks the job's recorded serials, never a new range.
+- **Customer data sheets:** set up a new customer's data sheet (text, serial and combined columns, EPC column, first serial).
+- **Suggestions box:** send an idea or problem, with or without your name. The Suggestions hub lists them until someone completes or clears them.
 
 ### Handheld floor page {#floor}
 
 Encoders with a Zebra RFID handheld use the floor page.
 
-1. Scan the floor page QR sign (printed from **Settings > Tablets and handhelds**) with the handheld camera.
+1. Scan the handheld QR sign (printed from **Settings > Tablets and handhelds**) with the handheld camera.
 2. Pick your name.
 3. Pull the trigger on a tag. Its roll appears with one big button for the next step: **Start**, **Complete**, **Resume** or **Reopen**.
 4. No tag? Use **Browse jobs**, or scan the traveler's barcode.
@@ -182,7 +187,7 @@ If a scan turns red, see [Handheld scan is red](#help/jm/handheld-scan). Handhel
 
 Rewind operators use a tablet page (WI-ENC-707).
 
-1. Scan the rewind QR sign (printed from **Settings > Tablets and handhelds**) and add the page to the tablet's home screen.
+1. Scan the handheld QR sign (the same sign the encoders use, printed from **Settings > Tablets and handhelds**), tap **Open Rewind**, and add the page to the tablet's home screen.
 2. Pick a job. Its rolls show as they do on the roll sheet.
 3. Scan a tag with the fob. The page jumps to that roll and shows which label it is, and calls out the FIRST and LAST tags.
 
@@ -197,7 +202,7 @@ Most settings are for the Encoding Lead.
 | Backups | Back up now, check the latest backup, the backup folder and schedule, and where each kind of data lives |
 | Printers | The printer names roll tracking offers |
 | This PC | Your default name, the Open folder setup and the roll sheet auto-print shortcut |
-| Tablets and handhelds | Encoder names and the QR signs for the rewind and floor pages |
+| Tablets and handhelds | Encoder names and the one QR sign for the floor and rewind pages |
 | Stock list | Item codes with their label size and inlay; import from a spreadsheet |
 | Shared settings | Master Templates folder, default overage, and when completed jobs archive |
 | Import old app | Bringing data over from the old app (host PC only) |
