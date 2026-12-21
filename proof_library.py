@@ -4,11 +4,13 @@ Plain functions taking `conn` and `now`; the caller commits. PROOF_ROOT is read 
 time so tests can point it elsewhere."""
 
 import hashlib
+import json
 import math
 import os
 import re
 import secrets
 import shutil
+from datetime import datetime
 
 from config import PROOF_ROOT, PROOF_REGISTRY
 from generators import safe_folder_name
@@ -124,20 +126,31 @@ def _insert_version(conn, proof_id, pdf, who, now, note, customer):
     return {"proof_id": proof_id, "version_id": cur.lastrowid, "pf_number": pf, "n": n}
 
 
-def _supersede_older(conn, proof_id, keep_id, who, now):
-    for v in conn.execute("""SELECT * FROM proof_versions WHERE proof_id=? AND id != ? AND state IN ('draft','awaiting')
-                             ORDER BY n""", (proof_id, keep_id)).fetchall():
+def _move_file(conn, v, dest, proof_id, who, now, why):
+    """Move a version's file and save the new path; a failure leaves the file and writes a `file` log line."""
+    try:
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        shutil.move(v["pdf_path"], dest)
+        conn.execute("UPDATE proof_versions SET pdf_path=? WHERE id=?", (dest, v["id"]))
+    except OSError as e:
+        log(conn, "file", now, proof_id, v["id"], who, f"Could not move {v['pdf_path']} {why}; it was left where it is. {e}")
+
+
+def _supersede_older(conn, proof_id, keep_id, who, now, states=("draft", "awaiting"), below=None):
+    """Supersede the proof's other versions in `states` (below version `below`, if given) and file their PDFs away.
+    Returns each one's id, state and path from before, for approve's log line."""
+    marks = ",".join("?" * len(states))
+    rows = conn.execute(f"SELECT * FROM proof_versions WHERE proof_id=? AND id != ? AND state IN ({marks}) AND n < ? ORDER BY n",
+                        (proof_id, keep_id, *states, below or 10 ** 9)).fetchall()
+    before = []
+    for v in rows:
+        before.append({"id": v["id"], "state": v["state"], "pdf_path": v["pdf_path"]})
         conn.execute("UPDATE proof_versions SET state='superseded', superseded_at=? WHERE id=?", (_ts(now), v["id"]))
         log(conn, "superseded", now, proof_id, v["id"], who, f"Version {v['n']} replaced by a newer one")
         if v["source"] != "registry" and v["pdf_path"]:
             dest = os.path.join(PROOF_ROOT, "_Superseded_Proofs", v["pf_number"], os.path.basename(v["pdf_path"]))
-            try:
-                os.makedirs(os.path.dirname(dest), exist_ok=True)
-                shutil.move(v["pdf_path"], dest)
-                conn.execute("UPDATE proof_versions SET pdf_path=? WHERE id=?", (dest, v["id"]))
-            except OSError as e:
-                log(conn, "file", now, proof_id, v["id"], who,
-                    f"Could not move {v['pdf_path']} to the superseded folder; it was left where it is. {e}")
+            _move_file(conn, v, dest, proof_id, who, now, "to the superseded folder")
+    return before
 
 
 def add_proof(conn, fields, pdf, who, now, note=""):
@@ -168,6 +181,61 @@ def add_version(conn, proof_id, pdf, who, now, note=""):
     log(conn, "version", now, proof_id, v["version_id"], who, f"Version {v['n']}")
     _supersede_older(conn, proof_id, v["version_id"], who, now)
     return {"proof_id": proof_id, "version_id": v["version_id"], "pf_number": v["pf_number"]}
+
+
+def _stale(v):
+    return ProofError(f"This version is {STATE_LABEL[v['state']]} now. Reload the proof.", 409)
+
+
+def approve(conn, version_id, on, by, reference, who, now):
+    on, by, reference = (on or "").strip(), (by or "").strip(), (reference or "").strip()
+    try:
+        if not on or datetime.strptime(on, "%Y-%m-%d").strftime("%Y-%m-%d") != on:
+            raise ValueError
+    except ValueError:
+        raise ProofError("Enter the approval date")
+    if not by:
+        raise ProofError("Enter who approved it")
+    if not reference:
+        raise ProofError("Enter a reference (email subject or ticket)")
+    v = conn.execute("SELECT * FROM proof_versions WHERE id=?", (version_id,)).fetchone()
+    if not v:
+        raise ProofError("That version no longer exists.", 404)
+    if v["state"] != "awaiting":
+        raise _stale(v)
+    conn.execute("UPDATE proof_versions SET state='approved', approved_on=?, approved_by=?, approval_ref=? WHERE id=?",
+                 (on, by, reference, version_id))
+    replaced = _supersede_older(conn, v["proof_id"], version_id, who, now, ("draft", "awaiting", "approved"), v["n"])
+    conn.execute("UPDATE proofs SET updated_at=? WHERE id=?", (_ts(now), v["proof_id"]))
+    log(conn, "approved", now, v["proof_id"], version_id, who,
+        json.dumps({"on": on, "by": by, "reference": reference, "superseded": replaced}))
+
+
+def unapprove(conn, version_id, who, now):
+    v = conn.execute("SELECT * FROM proof_versions WHERE id=?", (version_id,)).fetchone()
+    if not v:
+        raise ProofError("That version no longer exists.", 404)
+    if v["state"] != "approved":
+        raise _stale(v)
+    conn.execute("""UPDATE proof_versions SET state='awaiting', approved_on=NULL, approved_by=NULL, approval_ref=NULL
+                    WHERE id=?""", (version_id,))
+    row = conn.execute("SELECT detail FROM proof_log WHERE version_id=? AND kind='approved' ORDER BY id DESC LIMIT 1",
+                       (version_id,)).fetchone()
+    try:
+        replaced = json.loads(row["detail"])["superseded"] if row else []
+    except (ValueError, KeyError, TypeError):
+        replaced = []
+    for old in replaced:
+        o = conn.execute("SELECT * FROM proof_versions WHERE id=?", (old["id"],)).fetchone()
+        if not o or o["state"] != "superseded":
+            continue
+        conn.execute("UPDATE proof_versions SET state=?, superseded_at=NULL WHERE id=?", (old["state"], o["id"]))
+        # Only a file that approval moved goes back, and only to a free spot.
+        if (o["source"] != "registry" and old["pdf_path"] and o["pdf_path"] != old["pdf_path"]
+                and os.path.isfile(o["pdf_path"]) and not os.path.exists(old["pdf_path"])):
+            _move_file(conn, o, old["pdf_path"], v["proof_id"], who, now, "back to its proof folder")
+    conn.execute("UPDATE proofs SET updated_at=? WHERE id=?", (_ts(now), v["proof_id"]))
+    log(conn, "unapproved", now, v["proof_id"], version_id, who, f"Version {v['n']} is awaiting approval again")
 
 
 def update_proof(conn, proof_id, fields, who, now):

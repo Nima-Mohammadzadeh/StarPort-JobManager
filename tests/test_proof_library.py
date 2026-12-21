@@ -120,3 +120,65 @@ def test_update_proof_logs_what_changed(lib):
     lib.update_proof(lib.conn, r["proof_id"], {"inlay": "EOS-241", "description": "Finch 5LB"}, "Sam", NOW)
     d = lib.get(lib.conn, r["proof_id"])
     assert d["proof"]["inlay"] == "EOS-241" and d["log"][0]["kind"] == "edited" and "inlay" in d["log"][0]["detail"]
+
+
+def _approve(L, vid, on="2026-12-21", by="Kim (CS)", ref="RE: Finch proof"):
+    L.approve(L.conn, vid, on, by, ref, "Dana", NOW); L.conn.commit()
+
+
+def test_approve_saves_who_when_and_reference(lib):
+    r = _add(lib)
+    _approve(lib, r["version_id"])
+    d = lib.get(lib.conn, r["proof_id"]); v = d["versions"][0]
+    assert (v["state"], v["approved_on"], v["approved_by"], v["approval_ref"]) == ("approved", "2026-12-21", "Kim (CS)", "RE: Finch proof")
+    assert d["proof"]["approved_n"] == 1 and d["proof"]["pending_state"] is None and lib.open_count(lib.conn) == 0
+    assert d["log"][0]["kind"] == "approved" and d["log"][0]["actor"] == "Dana"
+
+
+def test_approve_needs_all_three(lib):
+    r = _add(lib)
+    for args, word in ((("", "Kim", "ref"), "date"), (("2026-12-21", " ", "ref"), "who"), (("2026-12-21", "Kim", ""), "reference")):
+        with pytest.raises(lib.ProofError) as e:
+            lib.approve(lib.conn, r["version_id"], *args, "Dana", NOW)
+        assert e.value.code == 400 and word in str(e.value)
+
+
+def test_approved_version_stays_until_the_next_is_approved(lib):
+    r1 = _add(lib); _approve(lib, r1["version_id"])
+    r2 = lib.add_version(lib.conn, r1["proof_id"], PDF + b" v2", "Sam", NOW); lib.conn.commit()
+    d = lib.get(lib.conn, r1["proof_id"])
+    assert [(v["n"], v["state"]) for v in d["versions"]] == [(2, "awaiting"), (1, "approved")]
+    assert (d["proof"]["approved_n"], d["proof"]["pending_n"], d["proof"]["pending_state"]) == (1, 2, "awaiting")
+    assert lib.search(lib.conn, state="approved")["total"] == 1 == lib.search(lib.conn, state="awaiting")["total"]
+    _approve(lib, r2["version_id"])
+    vs = lib.get(lib.conn, r1["proof_id"])["versions"]
+    assert [(v["n"], v["state"]) for v in vs] == [(2, "approved"), (1, "superseded")]
+    assert "_Superseded_Proofs" in vs[1]["pdf_path"] and vs[1]["file_ok"]
+
+
+def test_unapprove_brings_back_the_version_it_replaced(lib):
+    r1 = _add(lib); _approve(lib, r1["version_id"])
+    before = lib.get(lib.conn, r1["proof_id"])["versions"][0]["pdf_path"]
+    r2 = lib.add_version(lib.conn, r1["proof_id"], PDF + b" v2", "Sam", NOW); lib.conn.commit()
+    _approve(lib, r2["version_id"])
+    lib.unapprove(lib.conn, r2["version_id"], "Dana", NOW); lib.conn.commit()
+    d = lib.get(lib.conn, r1["proof_id"]); vs = d["versions"]
+    assert [(v["n"], v["state"]) for v in vs] == [(2, "awaiting"), (1, "approved")]
+    assert vs[1]["pdf_path"] == before and vs[1]["file_ok"] and vs[0]["approved_by"] is None
+    assert d["log"][0]["kind"] == "unapproved"
+
+
+def test_approve_stale_version(lib):
+    r1 = _add(lib)
+    lib.add_version(lib.conn, r1["proof_id"], PDF + b" v2", "Sam", NOW); lib.conn.commit()
+    with pytest.raises(lib.ProofError) as e:
+        _approve(lib, r1["version_id"])                       # v1 is superseded now
+    assert e.value.code == 409 and "Superseded" in str(e.value)
+    r = _add(lib, item="Other"); _approve(lib, r["version_id"])
+    with pytest.raises(lib.ProofError) as e:
+        _approve(lib, r["version_id"])                        # a second PC approving the same version
+    assert e.value.code == 409
+    assert [l["kind"] for l in lib.get(lib.conn, r["proof_id"])["log"]].count("approved") == 1
+    with pytest.raises(lib.ProofError) as e:
+        _approve(lib, 99999)
+    assert e.value.code == 404
