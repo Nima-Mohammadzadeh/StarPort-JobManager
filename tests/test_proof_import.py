@@ -98,3 +98,18 @@ def test_export_round_trips_through_the_importer(lib, tmp_path):
     assert lib.conn.execute("SELECT kind FROM proof_log ORDER BY id DESC").fetchone()[0] == "exported"
     out = tmp_path / "out.xlsx"; out.write_bytes(data)
     assert lib.import_registry(lib.conn, str(out), "Dana", NOW)["skipped"] == 2
+
+
+def test_imported_proofs_keep_their_registry_dates(lib, tmp_path):
+    from datetime import date
+    p = book(tmp_path / "r.xlsx", [row("PF-AAAAAAAAAAAAAAAA", date="2025-03-04"),
+                                   row("PF-BBBBBBBBBBBBBBBB", item="719195001357", date=date(2026, 5, 6)),
+                                   row("PF-CCCCCCCCCCCCCCCC", item="719195001364", date="last spring")])
+    lib.import_registry(lib.conn, p, "Dana", NOW); lib.conn.commit()
+    got = {r["item"]: (r["created_at"], r["updated_at"]) for r in lib.conn.execute("SELECT * FROM proofs")}
+    assert got == {"719195001340": ("2025-03-04 00:00:00",) * 2, "719195001357": ("2026-05-06 00:00:00",) * 2,
+                   "719195001364": ("2026-12-21 09:00:00",) * 2}
+    vs = dict(lib.conn.execute("SELECT pf_number, created_at FROM proof_versions").fetchall())
+    assert vs["PF-AAAAAAAAAAAAAAAA"] == "2025-03-04 00:00:00" and vs["PF-CCCCCCCCCCCCCCCC"] == "2026-12-21 09:00:00"
+    assert [x["item"] for x in lib.search(lib.conn, sort="updated")["proofs"]] == ["719195001340", "719195001357", "719195001364"]
+    assert [x["item"] for x in lib.search(lib.conn, sort="updated", desc=True)["proofs"]][:2] == ["719195001364", "719195001357"]

@@ -424,6 +424,15 @@ def _read_registry(path):
     return masters, revs
 
 
+def _modified(r, now):
+    """The row's "Date Last Modified" as a stamp at midnight, or now when it isn't a date."""
+    day = _stamp(r.get("Date Last Modified"), False) or ""
+    try:
+        return f"{datetime.strptime(day, '%Y-%m-%d'):%Y-%m-%d} 00:00:00"
+    except ValueError:
+        return _ts(now)
+
+
 def _pf(r):
     pf = _text(r.get("Proof ID"))
     return pf if pf and pf.startswith("PF-") else None
@@ -446,7 +455,7 @@ def _insert_registry_version(conn, proof_id, n, r, state, now, superseded_at=Non
                           notes, approved_on, approval_ref, created_at, superseded_at)
                           VALUES (?,?,?,?,'registry',?,?,?,?,?,?,?,?)""",
                        (proof_id, n, _pf(r), state, pdf_path, _text(r.get("PDF SHA-256")),
-                        _stamp(r.get("Date Last Modified"), False), notes, on, ref, _ts(now), superseded_at))
+                        _stamp(r.get("Date Last Modified"), False), notes, on, ref, _modified(r, now), superseded_at))
     return cur.lastrowid
 
 
@@ -480,7 +489,7 @@ def import_registry(conn, path, who, now):
             continue
         kind = _KIND_FROM_SHEET.get((_text(r.get("UPC / Non-UPC")) or "").lower()) \
             or ("upc" if re.fullmatch(r"\d{12,13}", item) else "item")
-        ts = _ts(now)
+        ts = _modified(r, now)
         cur = conn.execute("""INSERT INTO proofs (customer, kind, item, description, label_size, width, height,
                               created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)""",
                            (customer, kind, item, _text(r.get("Item Description")), _text(r.get("Label Size")),
