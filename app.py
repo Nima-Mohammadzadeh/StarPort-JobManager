@@ -1273,7 +1273,7 @@ def api_job_edit(job_id):
     data = request.get_json(silent=True) or {}
     if "status" in data and data["status"] not in STATUSES:
         return err("Unknown status")
-    sets, vals = [], []
+    sets, vals, saved = [], [], {}
     for f in EDITABLE:
         if f in data:
             v = data[f].strip() if isinstance(data[f], str) else data[f]
@@ -1286,7 +1286,7 @@ def api_job_edit(job_id):
                     return stop.answer
             if f == "ribbon_color" and v:
                 v = _ribbon_name(v)
-            sets.append(f"{f}=?"); vals.append(v or None)
+            sets.append(f"{f}=?"); vals.append(v or None); saved[f] = v or None
     if not sets:
         return err("Nothing to update")
     sets.append("updated_at=?"); vals += [now_str(), job_id]
@@ -1326,8 +1326,8 @@ def api_job_edit(job_id):
                 log_activity(conn, "status", job_id, f"{job_label(before)} set to {data['status']}", who)
                 conn.execute("UPDATE jobs SET completed_at=? WHERE id=?",
                              (now_str() if data["status"] == "Complete" else None, job_id))
-            changed = [f.replace("_", " ") for f in EDITABLE if f != "status" and f in data
-                       and (data[f] or None) != (before.get(f) or None)]
+            changed = [f.replace("_", " ") for f in EDITABLE if f != "status" and f in saved   # compare what was saved,
+                       and saved[f] != (before.get(f) or None)]                                    # not the raw text
             if changed:
                 log_activity(conn, "edited", job_id, f"{job_label(before)}: changed {', '.join(changed)}")
         conn.commit()

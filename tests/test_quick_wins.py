@@ -140,3 +140,15 @@ def test_fill_from_ticket_ignores_cancelled_jobs(jm):
     job = jm.job(7, ticket="40123")["job"]
     client(jm).patch(f"/api/jobs/{job['id']}", json={"status": "Cancelled"})
     assert client(jm).get("/api/tools/from-ticket?ticket=40123").status_code == 404
+
+
+def test_edit_logs_only_real_changes(jm):
+    jid = jm.job(9)["job"]["id"]
+    c = client(jm)
+    c.patch(f"/api/jobs/{jid}", json={"notes": "Keep lots separate"})
+    n = len(c.get(f"/api/activity?job_id={jid}").get_json()["items"])
+    c.patch(f"/api/jobs/{jid}", json={"notes": "  Keep lots separate  ", "customer": "Acme "})   # only spaces differ
+    assert len(c.get(f"/api/activity?job_id={jid}").get_json()["items"]) == n
+    c.patch(f"/api/jobs/{jid}", json={"notes": "Keep lots apart"})
+    items = c.get(f"/api/activity?job_id={jid}").get_json()["items"]
+    assert len(items) == n + 1 and items[0]["message"].endswith("changed notes")

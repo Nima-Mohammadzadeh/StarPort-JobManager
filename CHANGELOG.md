@@ -20,10 +20,13 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Marking a job Complete while some rolls are not done asks first: OK marks those rolls done with the job, Cancel leaves the job as it is. Auto-archive no longer meets Complete jobs with open rolls.
 - Handhelds: one QR sign. The Floor page links to Rewind (on the name screen and the scan screen) and Rewind links back. Settings, Tablets and handhelds shows one panel for both.
 - Empty values read the same on Floor and Rewind.
+- Roll tracking on a desktop: the job list is wider (names no longer cut off), and the screen opens the job at the top of the list instead of an empty panel.
+- Settings, Backups: the card title uses the same words as the note at the top of the screen (for example "Backups are on this PC only").
 - Job details: the main button follows the job. Start job before any roll starts, Roll tracking while rolls are left (hover shows how many), Mark complete only once every roll is done, and View completed job after. Reopen stays under Set status.
 - Tools: Fill from ticket # copies an existing job's details into Print roll sheet, or picks the job in Encoding database (its recorded serials, never a new range). Filled boxes are tinted until edited; editing them never changes the job. An unknown ticket, missing details or no connection each say so.
 
 ### Fixed
+- Editing a job no longer logs "changed notes" (or another field) when only spaces differ.
 - Tools, Encoding database: a bad Overage % now says so instead of a server error. No serials are taken.
 - Tools, Print roll sheet and Print checklist: a bad Overage % is read as 0 instead of a server error.
 - The activity list answers a bad number with a message instead of a server error.

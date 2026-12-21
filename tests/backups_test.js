@@ -17,6 +17,8 @@ test('title follows the level', () => {
   assert.strictEqual(bkSummary(base, ok, []).title, '✓ Backups are healthy');
   assert.strictEqual(bkSummary(base, {level: 'warn'}, []).title, '⚠ Backups need attention');
   assert.strictEqual(bkSummary(base, {level: 'bad'}, []).title, '✗ Backups are not safe');
+  assert.strictEqual(bkSummary(base, {level: 'warn', text: 'Backups are on this PC only'}, []).title, '⚠ Backups are on this PC only');
+  assert.strictEqual(bkSummary(base, {level: 'ok', text: 'Backed up 1 h ago'}, []).title, '✓ Backups are healthy');
   assert.strictEqual(bkSummary(base, {level: 'bad'}, []).level, 'bad');
 });
 test('last backup line', () => {
