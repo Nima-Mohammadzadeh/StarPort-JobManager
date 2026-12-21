@@ -50,7 +50,7 @@ from services.job_create import create_job                                      
 from services.job_add import add_data                                              # noqa: E402,F401
 from services.jobs import job_serial_ranges, job_total_qty                         # noqa: E402,F401
 from services.rolls import set_rolls                                              # noqa: E402,F401
-from services.backups import backup_state, list_backups, make_backup             # noqa: E402,F401
+from services.backups import backup_dir_effective, backup_state, list_backups, make_backup             # noqa: E402,F401
 from services.archive import auto_archive_completed                                # noqa: E402,F401
 from services.template_library import thumb_for                                   # noqa: E402,F401
 from services.tag_lookup import seq_serial                                        # noqa: E402,F401
