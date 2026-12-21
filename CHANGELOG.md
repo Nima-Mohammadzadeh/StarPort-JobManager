@@ -26,6 +26,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - New job window: a "Preview label" button next to the template search shows the picked template's picture and date, and offers "Use the newest" when an older file is picked.
 
 ### Changed
+- New job: one Ribbon list instead of the Ribbon box and the Colored ribbon list. It shows the automatic ribbon from the material and label size, each stocked colored ribbon, and Other to type one.
 - Template matching in New job and Batch add never auto-picks an older file for the same label; the newest one is listed first.
 
 ### Fixed

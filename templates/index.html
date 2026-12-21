@@ -1872,8 +1872,9 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
       <div class="fieldmsg stockmsg" id="n-part-msg" aria-live="polite" style="margin-top:-6px"></div>
       <div class="grid3">
         <label class="f">Material<select class="i" id="n-material" data-material></select></label>
-        <label class="f">Ribbon<input class="i" id="n-ribbon" list="dl-ribbons" maxlength="40" autocomplete="off" placeholder="Automatic"></label>
-        <label class="f" id="n-rcolor-wrap">Colored ribbon<select class="i" id="n-rcolor" data-colored></select></label>
+        <label class="f">Ribbon<select class="i" id="n-rpick" aria-describedby="n-rcall"></select></label>
+        <label class="f" id="n-ribbon-wrap" hidden>Ribbon name<input class="i" id="n-ribbon" list="dl-ribbons" maxlength="40" autocomplete="off" placeholder="Type the ribbon"></label>
+        <select id="n-rcolor" data-colored hidden aria-hidden="true" tabindex="-1"></select>
       </div>
       <div class="ribbon-call" id="n-rcall" aria-live="polite"></div>
       <div class="ribbon-call" id="n-ribbon-proof" aria-live="polite"></div>
@@ -3070,9 +3071,32 @@ function useProofRibbon() {
   if (N_PROOF.ribbon) { setRibbonKind('n', true, true); N('rcolor').value = N_PROOF.ribbon; } else setRibbonKind('n', false);
   ribbonPreview('n');
 }
+/* New job asks for the ribbon once: Automatic (from the material and label size), one of the stocked colored
+   ribbons, or Other (type it). The hidden colored-ribbon list and the name box behind it keep the shared code working. */
+let N_RIB_OTHER = false;
+function syncRibbonPick() {
+  const sel = $('#n-rpick'); if (!sel) return;
+  const auto = ribbonFor(N('material').value, N('size').value, '');
+  const colors = [...N('rcolor').options].filter(o => o.value);
+  sel.innerHTML = `<option value="">Automatic${auto ? ': ' + esc(auto.code) + (auto.width ? ' ' + esc(auto.width) : '') : ' (from material)'}</option>`
+    + colors.map(o => `<option value="c:${esc(o.value)}">${esc(o.textContent)}</option>`).join('')
+    + '<option value="other">Other (type it)</option>';
+  const typed = N('ribbon').value.trim();
+  N_RIB_OTHER = N_RIB_OTHER || !!typed;
+  sel.value = N('colored').checked && N('rcolor').value ? 'c:' + N('rcolor').value : N_RIB_OTHER ? 'other' : '';
+  $('#n-ribbon-wrap').hidden = sel.value !== 'other';
+}
+$('#n-rpick').addEventListener('change', () => {
+  const v = $('#n-rpick').value;
+  N_RIB_OTHER = v === 'other';
+  if (v !== 'other') N('ribbon').value = '';
+  N('rcolor').value = v.startsWith('c:') ? v.slice(2) : ''; N('colored').checked = v.startsWith('c:');
+  ribbonPreview('n');
+  if (v === 'other') N('ribbon').focus();
+});
 function ribbonPreview(p) {
   const size = p === 'n' ? N('size').value : $('#e-label_size').value;
-  if (p === 'n') proofRibbonCheck();
+  if (p === 'n') { proofRibbonCheck(); syncRibbonPick(); }
   let r = ribbonFor($('#' + p + '-material').value, size, $('#' + p + '-colored').checked ? $('#' + p + '-rcolor').value : '');
   const typed = $('#' + p + '-ribbon').value.trim();
   $('#' + p + '-ribbon').placeholder = r ? 'Automatic: ' + r.code : 'Automatic';
@@ -3098,6 +3122,7 @@ function setRibbonFields(p, material, color) {
 
 function openNewJob() {
   ['ticket', 'due', 'customer', 'title', 'size', 'inlay', 'part', 'ribbon', 'po', 'notes', 'upc', 'qty', 'lpr', 'qtydb', 'tq', 'start'].forEach(k => N(k).value = '');
+  N_RIB_OTHER = false;
   N_STOCK = null; N_STOCK_FILLED = {size: '', inlay: ''}; $('#n-part-msg').textContent = ''; $('#n-part-msg').className = 'fieldmsg stockmsg';
   N_PROOF = null; setRibbonFields('n', '', ''); setRibbonKind('n', false, true);
   fillSheetOptions(); N('sheet').value = ''; N_SHEET_AUTO = ''; N_AUTO_SPECIAL = false;
@@ -3293,7 +3318,7 @@ async function submitNewJob(allowDup = false, offline = null) {
   if (N_TICKET_DUP) return msg.textContent = `Ticket ${body.job_ticket.trim()} already has ${N_TICKET_DUP[0].job_number}. A ticket can only have one job.`, N('ticket').focus();
   const missing = njProblems({type: N_TYPE, customer: body.customer, title: body.title, by: body.created_by, upc: body.upc, qty: body.quantity, sheet: body.data_sheet});
   if (missing.length) return njMark(missing), N(missing[0].field).focus();
-  if (N('colored').checked && !body.ribbon_color) return msg.textContent = 'Pick the colored ribbon, or untick Colored ribbon', N('rcolor').focus();
+  if (N('colored').checked && !body.ribbon_color) return msg.textContent = 'Pick the ribbon', $('#n-rpick').focus();
   if (body.upc && upcProblem(body.upc)) return msg.textContent = 'Fix the UPC first', N('upc').focus();
   if (body.upc && !N_SMODE) { $('#n-smode-hint').style.color = 'var(--red)'; return msg.textContent = 'Choose Automatic or specify the start serial.', $('#n-smode button').focus(); }
   if (startProblem()) return msg.textContent = 'Start serial: ' + startProblem(), N('start').focus();
