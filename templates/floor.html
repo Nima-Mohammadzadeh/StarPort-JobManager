@@ -74,12 +74,12 @@ h2.pick{font-size:22px;margin:6px 2px 12px}
 .acts button.main{background:var(--blue);color:var(--on-fill,#fff);border-color:var(--blue);min-height:68px;font-size:22px}
 .acts button.wide{grid-column:1 / -1}
 .acts button:disabled{opacity:.4;cursor:not-allowed}
-.dbx{border-radius:12px;border:1px solid var(--line);border-left:8px solid var(--dbc,var(--green));background:var(--surface);padding:8px 10px;margin:0 0 10px;font-size:15px}
-.dbx.ok{--dbc:#15803D}.dbx.soon{--dbc:#D97706}.dbx.action{--dbc:#EA580C}.dbx.error{--dbc:#DC2626}
-.dbx .st{display:inline-block;font-size:12px;font-weight:800;text-transform:uppercase;color:#fff;background:var(--dbc);border-radius:9px;padding:1px 8px;margin-right:6px}
-.dbx .f{font-size:20px;font-weight:800;display:block;margin:2px 0}.dbx .sw{margin-top:6px;border-top:1px dashed var(--line);padding-top:6px;font-weight:700}
+.dbx{border-radius:12px;border:1px solid var(--line);border-left:4px solid var(--dbc);background:var(--surface);padding:10px 12px;margin:0 0 10px;font-size:15px}
+.dbx.ok{--dbc:var(--green);--dbs:var(--green-soft);--dbi:var(--green-ink,var(--green))}.dbx.soon,.dbx.action{--dbc:var(--amber);--dbs:var(--amber-soft);--dbi:var(--amber-ink,var(--amber))}.dbx.error{--dbc:var(--red);--dbs:var(--red-soft,#F9E2E0);--dbi:var(--red-ink,var(--red))}
+.dbx .st{display:inline-block;font-size:13px;font-weight:700;color:var(--dbi);background:var(--dbs);border-radius:999px;padding:2px 10px;margin-right:6px}
+.dbx .f{font-size:20px;font-weight:800;display:block;margin:4px 0 2px}.dbx .sw{margin-top:8px;background:var(--amber-soft);color:var(--amber-ink,var(--amber));border-radius:10px;padding:8px 10px;font-weight:700}
 .dbx small{color:var(--muted)}.dbbig{font-size:26px;font-weight:800;margin:6px 0}
-.roll .dbt{display:inline-block;font-size:12px;font-weight:800;border-radius:5px;padding:0 5px;background:#FEF3C7;color:#92400E;margin-left:4px}
+.roll .dbt{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:0 7px;background:var(--amber-soft);color:var(--amber-ink,var(--amber));margin-left:4px}
 .why{font-size:14px;color:var(--amber-ink,#6B4207);margin:-4px 0 8px}
 #dlg{position:fixed;inset:0;background:rgba(10,20,23,.55);z-index:40;display:flex;align-items:flex-end;justify-content:center;outline:none}
 #dlg[hidden]{display:none}
