@@ -30,6 +30,11 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Tools, Encoding database: a bad Overage % now says so instead of a server error. No serials are taken.
 - Tools, Print roll sheet and Print checklist: a bad Overage % is read as 0 instead of a server error.
 - The activity list answers a bad number with a message instead of a server error.
+- Vice theme: its icon is now a beach (palm tree, sun and waves) drawn in plain lines like the other theme icons, with no colors.
+- Theme menu: each theme is shown in its own colors, with a small picture of the app in those colors.
+- Four new themes: Lilac and Rose (light), Graphite and Pine (dark).
+- Completing a job now rains confetti over the whole screen after the burst from the button.
+- Removed the hidden Roll Runner game in Settings and its shared top 5 leaderboard.
 
 ## [3.9.0] - 2026-12-20
 
