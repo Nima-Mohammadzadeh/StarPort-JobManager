@@ -51,6 +51,7 @@ from checklist_generator import generate_checklist_html
 from lists import CUSTOMERS, LABEL_SIZES, RIBBONS
 import stock_parts as STOCK
 import ribbon as RIBBON
+import db_guide as DBG
 
 APP_VERSION = "3.9.0"
 DEFAULT_TEMPLATE_DIR = r"Z:\3 Encoding and Printing Files\Master Templates"
@@ -948,6 +949,13 @@ def ensure_rolls(conn, job: dict) -> list:
         "SELECT * FROM job_rolls WHERE job_id=? ORDER BY roll_number", (job["id"],))]
 
 
+def db_guide(conn, job, rolls=None):
+    """Which database each roll prints from and what the encoder has to load next (see db_guide.py)."""
+    rolls = rolls if rolls is not None else ensure_rolls(conn, job)
+    return DBG.build(job, rolls, job_additions(conn, job["id"]), DBG.data_files(job.get("folder_path")),
+                     DBG.events(conn, job["id"]))
+
+
 # ══════════════════════════════════════════════════════════════════════════════
 # Pages + lookups
 # ══════════════════════════════════════════════════════════════════════════════
@@ -1203,8 +1211,10 @@ def api_job_detail(job_id):
         additions = job_additions(conn, job_id)
         ranges = job_serial_ranges(conn, job)
         total = job_total_qty(conn, job) if job["quantity"] else None
+        guide = DBG.public(db_guide(conn, job, rolls))
     RIBBON.with_ribbon(job)
     return jsonify({"job": job, "rolls": rolls, "notes": notes, "files": _list_files(job["folder_path"]),
+                    "db_guide": guide,
                     "total_qty": total, "additions": additions, "serial_ranges": ranges,
                     "end_serial": ranges[-1]["end"] if ranges else None,
                     "folder_exists": bool(job["folder_path"] and os.path.isdir(job["folder_path"]))})
@@ -1303,7 +1313,7 @@ def api_job_delete(job_id):
         tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         if "shelf_transactions" in tables:
             conn.execute("UPDATE shelf_transactions SET job_id=NULL WHERE job_id=?", (job_id,))
-        for t in ("rewind_scans", "btw_job_assignments", "job_rolls"):
+        for t in ("rewind_scans", "btw_job_assignments", "job_rolls", "db_events"):
             if t in tables:
                 conn.execute(f"DELETE FROM {t} WHERE job_id=?", (job_id,))
         conn.execute("DELETE FROM jobs WHERE id=?", (job_id,))
@@ -1317,7 +1327,7 @@ def api_roll_update(job_id, roll_number):
     data = request.get_json(silent=True) or {}
     return _set_rolls(job_id, [roll_number], data.get("status", "complete"),
                       (data.get("operator") or "").strip()[:40] or actor(),
-                      (data.get("note") or "").strip()[:2000])
+                      (data.get("note") or "").strip()[:2000], db_ack=data.get("db_ack") or [])
 
 
 @app.route("/api/jobs/<int:job_id>/rolls/<int:roll_number>/printer", methods=["POST"])
@@ -1345,6 +1355,14 @@ def api_roll_printer(job_id, roll_number):
             return err("This roll is done. Reopen it before changing its printer.", 400)
         ts = now_str()
         if printer:
+            need = DBG.start_need(db_guide(conn, job), roll_number, printer)
+            if need and str(data.get("db_ack") or "") != need["key"]:
+                conn.rollback()
+                return _db_need_answer("db_change", [need], printer)
+            if need:
+                DBG.record(conn, job_id, "loaded", ts, who, roll_number, printer, need["key"], need["name"])
+                log_activity(conn, "db_load", job_id, f"{job_label(job)}: {need['label']} loaded on {printer} "
+                             f"for roll {roll_number}", who)
             if row["status"] == "pending":
                 conn.execute("""UPDATE job_rolls SET printer=?, status='running', started_at=?, started_by=?
                             WHERE job_id=? AND roll_number=?""", (printer, ts, who, job_id, roll_number))
@@ -1361,6 +1379,150 @@ def api_roll_printer(job_id, roll_number):
         log_activity(conn, "roll_start", job_id, msg + _roll_progress(conn, job_id), who)
         conn.commit()
     return jsonify({"success": True, "printer": printer or None})
+
+
+def _db_need_answer(problem, need, printer):
+    """409 asking the encoder to confirm a database before the roll action goes through."""
+    f = need[0]
+    seg = f.get("seg") or {}
+    recs = f"records {seg['from']:,}\u2013{seg['to']:,}" if seg else ""
+    if problem == "db_change":
+        msg = (f"Load {DBG.file_words(f)} on {printer or 'the printer'} before roll {f['roll_number']} starts"
+               + (f" ({recs})." if recs else "."))
+    else:
+        msg = (f"Roll {f['roll_number']} crosses into {DBG.file_words(f)} at label {seg.get('at', 1):,}. "
+               "Confirm you switched to it before completing the roll.")
+    return err(msg, 409, problem=problem, need=[{k: v for k, v in x.items() if k != "missing"} for x in need])
+
+
+def _db_job(conn, job_id):
+    job = _load_job(conn, job_id)
+    if not job:
+        return None, err("Job not found", 404)
+    return job, None
+
+
+@app.route("/api/jobs/<int:job_id>/db-guide")
+def api_db_guide(job_id):
+    with DB.connect() as conn:
+        job, bad = _db_job(conn, job_id)
+        if bad:
+            return bad
+        return jsonify({"db_guide": DBG.public(db_guide(conn, job))})
+
+
+@app.route("/api/jobs/<int:job_id>/rolls/<int:roll_number>/db-confirm", methods=["POST"])
+def api_db_confirm(job_id, roll_number):
+    """An encoder confirms which database is loaded for a roll: the roll's own file (a roll started without the
+    question, or after a printer swap) or the next file inside a roll that crosses two."""
+    data = request.get_json(silent=True) or {}
+    who = (data.get("operator") or "").strip()[:40] or actor()
+    key = str(data.get("file_key") or "")
+    with DB.connect() as conn:
+        job, bad = _db_job(conn, job_id)
+        if bad:
+            return bad
+        if (blocked := _roll_edit_blocked(job)):
+            return blocked
+        ensure_rolls(conn, job)
+        job = _lock_job(conn, job_id)
+        row = conn.execute("SELECT status, printer FROM job_rolls WHERE job_id=? AND roll_number=?",
+                           (job_id, roll_number)).fetchone()
+        if not row:
+            conn.rollback()
+            return err("Roll not found", 404)
+        guide = db_guide(conn, job)
+        segs = (guide or {}).get("rolls", {}).get(roll_number) or []
+        seg = next((x for x in segs if x["key"] == key), None)
+        if not seg:
+            conn.rollback()
+            return err("That database is not used by this roll.", 400)
+        if row["status"] in ("complete", "verified"):
+            conn.rollback()
+            return err("This roll is done. Reopen it first.", 400)
+        f = guide["file_by_key"][key]
+        kind = "switch" if seg is not segs[0] else "loaded"
+        DBG.record(conn, job_id, kind, now_str(), who, roll_number, row["printer"], key, f["name"])
+        log_activity(conn, "db_load", job_id, f"{job_label(job)}: roll {roll_number} "
+                     + (f"switched to {f['label']}" if kind == "switch" else f"confirmed on {f['label']}")
+                     + (f" on {row['printer']}" if row["printer"] else ""), who)
+        conn.execute("UPDATE jobs SET updated_at=? WHERE id=?", (now_str(), job_id))
+        conn.commit()
+        return jsonify({"success": True, "db_guide": DBG.public(db_guide(conn, job))})
+
+
+@app.route("/api/jobs/<int:job_id>/db-issues", methods=["POST"])
+def api_db_issue(job_id):
+    """Report a problem on a roll: partial roll, damaged labels, reprint, quantity change, database mismatch.
+    Recorded for traceability (database history, roll note, activity). Serials, rolls and files are not changed."""
+    data = request.get_json(silent=True) or {}
+    who = (data.get("operator") or "").strip()[:40] or actor()
+    kind = str(data.get("issue") or "")
+    if kind not in DBG.ISSUES:
+        return err("Pick what happened.")
+    note = (data.get("note") or "").strip()[:1000]
+    count = data.get("count")
+    try:
+        count = int(count) if str(count or "").strip() else None
+    except (TypeError, ValueError):
+        return err("Labels affected must be a whole number.")
+    if count is not None and count < 0:
+        return err("Labels affected can't be negative.")
+    if kind in ("other", "mismatch") and not note:
+        return err("Write what happened.")
+    roll = data.get("roll_number")
+    with DB.connect() as conn:
+        job, bad = _db_job(conn, job_id)
+        if bad:
+            return bad
+        rolls = ensure_rolls(conn, job)
+        r = None
+        if roll not in (None, ""):
+            try:
+                roll = int(roll)
+            except (TypeError, ValueError):
+                return err("Bad roll number")
+            r = next((x for x in rolls if x["roll_number"] == roll), None)
+            if not r:
+                return err("Roll not found", 404)
+            if count is not None and count > r["quantity"]:
+                return err(f"Roll {roll} has {r['quantity']:,} labels.")
+        guide = db_guide(conn, job, rolls)
+        key = (guide["roll_now"].get(roll) if guide and r else None)
+        fname = guide["file_by_key"][key]["name"] if key else None
+        ts = now_str()
+        DBG.record(conn, job_id, "issue", ts, who, roll if r else None, r["printer"] if r else None, key, fname,
+                   issue=kind, count=count, note=note)
+        text = DBG.ISSUES[kind] + (f": {count:,} labels" if count is not None else "") + (f". {note}" if note else "")
+        important = kind in ("mismatch", "quantity") or bool(data.get("important"))
+        conn.execute("INSERT INTO job_notes (job_id, roll_number, author, body, important, created_at) VALUES (?,?,?,?,?,?)",
+                     (job_id, roll if r else None, who, text[:2000], 1 if important else 0, ts))
+        log_activity(conn, "db_issue", job_id, f"{job_label(job)}{f' roll {roll}' if r else ''}: {text[:120]}", who)
+        conn.execute("UPDATE jobs SET updated_at=? WHERE id=?", (ts, job_id))
+        conn.commit()
+        return jsonify({"success": True, "db_guide": DBG.public(db_guide(conn, job))})
+
+
+@app.route("/api/jobs/<int:job_id>/db-check", methods=["POST"])
+def api_db_check(job_id):
+    """Read every data file and compare it with the plan (records, and serials for UPC jobs). Read only."""
+    data = request.get_json(silent=True) or {}
+    who = (data.get("operator") or "").strip()[:40] or actor()
+    with DB.connect() as conn:
+        job, bad = _db_job(conn, job_id)
+        if bad:
+            return bad
+        guide = db_guide(conn, job)
+        if not guide:
+            return err("This job has no data files to check.")
+    ok, lines = DBG.check_files(job.get("folder_path"), guide, serials=bool(job.get("upc")))
+    with DB.connect() as conn:
+        DBG.record(conn, job_id, "check", now_str(), who, issue="ok" if ok else "bad",
+                   note="; ".join(l for l in lines if ok or not l.endswith("match"))[:1000])
+        log_activity(conn, "db_check", job_id, f"{job_label(job)}: data files "
+                     + ("match the plan" if ok else "do NOT match the plan"), who)
+        conn.commit()
+        return jsonify({"success": True, "ok": ok, "lines": lines, "db_guide": DBG.public(db_guide(conn, job))})
 
 
 @app.route("/api/printers")
@@ -1452,10 +1614,14 @@ def _lock_job(conn, job_id):
     return _load_job(conn, job_id)
 
 
-def _set_rolls(job_id, nums, status, who, note=""):
+def _set_rolls(job_id, nums, status, who, note="", db_ack=None):
     """Roll states: pending (not started) → running (in progress) ⇄ paused → complete.
     Any state can be reset to pending. An optional note (e.g. why it was paused) is
-    saved on the roll."""
+    saved on the roll.
+
+    db_ack: set by the one-roll Complete. A roll that crosses into the next database file can only be completed once
+    the switch is confirmed, here (db_ack lists the file keys) or earlier with Confirm switch. The bulk and catch-up
+    tools are for the office and don't ask."""
     if status not in ("pending", "running", "paused", "complete"):
         return err("Unknown roll status")
     with DB.connect() as conn:
@@ -1469,6 +1635,19 @@ def _set_rolls(job_id, nums, status, who, note=""):
         if not job:
             return err("Job not found", 404)
         ts, changed, words = now_str(), [], []
+        if db_ack is not None and status == "complete" and len(nums) == 1:
+            row = conn.execute("SELECT status, printer FROM job_rolls WHERE job_id=? AND roll_number=?",
+                               (job_id, nums[0])).fetchone()
+            if row and row["status"] not in ("complete", "verified"):
+                need = DBG.complete_need(db_guide(conn, job), nums[0])
+                acked = {str(k) for k in (db_ack if isinstance(db_ack, list) else [db_ack])}
+                if any(f["key"] not in acked for f in need):
+                    conn.rollback()
+                    return _db_need_answer("db_switch", need, row["printer"])
+                for f in need:
+                    DBG.record(conn, job_id, "switch", ts, who, nums[0], row["printer"], f["key"], f["name"])
+                    log_activity(conn, "db_load", job_id, f"{job_label(job)}: roll {nums[0]} switched to {f['label']}"
+                                 + (f" on {row['printer']}" if row["printer"] else ""), who)
         for n in nums:
             row = conn.execute("SELECT status FROM job_rolls WHERE job_id=? AND roll_number=?", (job_id, n)).fetchone()
             if not row or row["status"] == status:
@@ -1797,9 +1976,10 @@ def api_rewind_job(job_id):
         full = _load_job(conn, job_id)
         rolls = ensure_rolls(conn, full)
         notes = _notes(conn, job_id)
+        guide = DBG.public(db_guide(conn, full, rolls))
     keep = ("roll_number", "quantity", "serial_start", "serial_end", "epc_start", "epc_end", "status",
             "started_at", "started_by", "paused_at", "paused_by", "completed_at", "completed_by", "printer")
-    return jsonify({"job": job, "rolls": [{k: r.get(k) for k in keep} for r in rolls], "notes": notes,
+    return jsonify({"job": job, "rolls": [{k: r.get(k) for k in keep} for r in rolls], "notes": notes, "db_guide": guide,
                     "total_qty": production_qty(job["quantity"] or 0, job["overage_pct"] or 0) if job["quantity"] else None})
 
 

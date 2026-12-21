@@ -74,6 +74,12 @@ h2.pick{font-size:22px;margin:6px 2px 12px}
 .acts button.main{background:var(--blue);color:var(--on-fill,#fff);border-color:var(--blue);min-height:68px;font-size:22px}
 .acts button.wide{grid-column:1 / -1}
 .acts button:disabled{opacity:.4;cursor:not-allowed}
+.dbx{border-radius:12px;border:1px solid var(--line);border-left:8px solid var(--dbc,var(--green));background:var(--surface);padding:8px 10px;margin:0 0 10px;font-size:15px}
+.dbx.ok{--dbc:#15803D}.dbx.soon{--dbc:#D97706}.dbx.action{--dbc:#EA580C}.dbx.error{--dbc:#DC2626}
+.dbx .st{display:inline-block;font-size:12px;font-weight:800;text-transform:uppercase;color:#fff;background:var(--dbc);border-radius:9px;padding:1px 8px;margin-right:6px}
+.dbx .f{font-size:20px;font-weight:800;display:block;margin:2px 0}.dbx .sw{margin-top:6px;border-top:1px dashed var(--line);padding-top:6px;font-weight:700}
+.dbx small{color:var(--muted)}.dbbig{font-size:26px;font-weight:800;margin:6px 0}
+.roll .dbt{display:inline-block;font-size:12px;font-weight:800;border-radius:5px;padding:0 5px;background:#FEF3C7;color:#92400E;margin-left:4px}
 .why{font-size:14px;color:var(--amber-ink,#6B4207);margin:-4px 0 8px}
 #dlg{position:fixed;inset:0;background:rgba(10,20,23,.55);z-index:40;display:flex;align-items:flex-end;justify-content:center;outline:none}
 #dlg[hidden]{display:none}
@@ -246,7 +252,7 @@ async function api(url, body) {
   try { r = await fetch(url, opt); } catch (e) { const was = S.offline; S.offline = true; setBar(); if (!was) draw(); throw new Error('No connection to the server'); }
   const was = S.offline; S.offline = false; S.updated = new Date(); setBar(); if (was) draw();
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+  if (!r.ok) { const e = new Error(j.error || ('HTTP ' + r.status)); e.status = r.status; e.data = j; throw e; }
   return j;
 }
 
@@ -416,7 +422,7 @@ function drawJob() {
     <div class="jhint">Scan a tag or tap a roll</div>`;
   $('#rolls').innerHTML = rolls.length ? rolls.map(r => { const st = rstate(r);
     return `<button class="roll s-${st}" onclick="showCard(${j.id}, ${r.roll_number}, null)"><span class="n">${r.roll_number}</span><span class="body">
-      <b>${RLAB[st]}${r.printer ? ' on ' + esc(r.printer) : ''}</b><span class="data">${r.serial_start ? fmt(r.serial_start) + ' - ' + fmt(r.serial_end) : ''}</span>
+      <b>${RLAB[st]}${r.printer ? ' on ' + esc(r.printer) : ''}${dbTag(r.roll_number)}</b><span class="data">${r.serial_start ? fmt(r.serial_start) + ' - ' + fmt(r.serial_end) : ''}</span>
       <span style="color:var(--muted)">${fmt(r.quantity)} labels${who(r, st) ? ' · ' + esc(who(r, st)) : ''}</span></span></button>`; }).join('')
     : '<div class="empty">No roll data for this job yet.</div>';
 }
@@ -440,6 +446,7 @@ function drawCard() {
     <div class="it">${S.d.rolls.length} rolls · ${r.printer ? 'On ' + esc(r.printer) : 'No printer'}${who(r, st) ? ' · ' + esc(who(r, st)) : ''}</div>
     <div class="ser"><div class="kv"><div class="k">First serial</div><div class="v">${fmt(r.serial_start)}</div></div>
       <div class="kv"><div class="k">Last serial</div><div class="v">${fmt(r.serial_end)}</div></div></div></div>
+    ${dbBox(r, st, sc)}
     ${off ? `<div class="why">${S.offline ? 'No connection to the server, so actions are off.' : 'Working...'}</div>` : ''}
     <div class="acts">${acts}</div>`;
 }
@@ -471,9 +478,59 @@ async function startRoll() {
   const busy = {}; pr.busy.forEach(b => busy[b.printer.toLowerCase()] = b);
   openDlg('<h3>Which printer for roll ' + t.roll + '?</h3><div class="opts">' + pr.printers.map(n => { const b = busy[n.toLowerCase()];
     return `<button data-printer="${esc(n)}">${esc(n)}${b ? `<small>Running ${esc(b.job_ticket || b.job_number)} roll ${b.roll_number}</small>` : ''}</button>`; }).join('') + '</div><div class="row">' + cancelBtn + '</div>', t);
-  document.querySelectorAll('#dlg [data-printer]').forEach(b => b.onclick = () => act(() => api(`/api/jobs/${t.job}/rolls/${t.roll}/printer`, {printer: b.dataset.printer, operator: S.operator}),
+  document.querySelectorAll('#dlg [data-printer]').forEach(b => b.onclick = () => act(() => dbPost(`/api/jobs/${t.job}/rolls/${t.roll}/printer`, {printer: b.dataset.printer, operator: S.operator}),
     (moving ? 'Moved roll ' + t.roll + ' to ' : 'Started roll ' + t.roll + ' on ') + b.dataset.printer + ' as ' + S.operator));
 }
+
+/* ── database guide (db_guide.py): which file this roll prints from, and the confirmations before a change ── */
+const DBW = {ok: 'Normal', soon: 'Change soon', action: 'Action needed', error: 'Stop'};
+const dbG = () => S.d && S.d.db_guide;
+const dbF = key => ((dbG() || {}).files || []).find(f => f.key === key);
+function dbTag(n) {
+  const g = dbG(); if (!g || !g.multi) return '';
+  const c = (g.changes || []).find(x => x.roll_number === n), f = c && dbF(c.to_key);
+  return c && f ? `<span class="dbt">${c.inside ? '\u21C4 ' + esc(f.short) + ' @' + fmt(c.at) : '\u25B6 ' + esc(f.short)}</span>` : '';
+}
+function dbBox(r, st, sc) {
+  const g = dbG(); if (!g) return '';
+  const segs = (g.rolls || {})[String(r.roll_number)] || []; if (!segs.length) return '';
+  const now = dbF((g.roll_now || {})[String(r.roll_number)] || segs[0].key);
+  const sw = st !== 'done' ? (g.switches || []).find(x => x.roll_number === r.roll_number) : null;
+  const unconf = (st === 'running' || st === 'paused') && (g.unconfirmed || []).includes(r.roll_number);
+  let where = '';
+  if (sc && sc.label_no) { const s = segs.find(x => sc.label_no >= x.at && sc.label_no < x.at + x.count), f = s && dbF(s.key);
+    if (f) where = `<div><small>This label is record ${fmt(s.from + sc.label_no - s.at)} of ${esc(f.label)}</small></div>`; }
+  const lines = segs.map((s, i) => `<div>${i ? 'From label ' + fmt(s.at) + ': ' : ''}<b>${esc(dbF(s.key).label)}</b> records ${fmt(s.from)}-${fmt(s.to)}</div>`).join('');
+  return `<div class="dbx ${g.status}"><span class="st">${DBW[g.status] || ''}</span><small>Job: ${esc(g.action)}</small>
+    <span class="f">${esc(now.label)}</span>${now.name ? `<small class="data">${esc(now.name)}</small>` : ''}${lines}${where}
+    ${sw ? `<div class="sw">Switch at label ${fmt(sw.at)}: load ${esc(dbF(sw.key).label)}, records ${fmt(sw.from_record)}-${fmt(sw.to_record)}.
+      <div class="acts" style="margin:6px 0 0"><button class="wide" onclick="dbSwitch(${r.roll_number}, '${esc(sw.key)}')">I switched to ${esc(dbF(sw.key).label)}</button></div></div>` : ''}
+    ${unconf ? `<div class="sw">Started without a database confirmation.<div class="acts" style="margin:6px 0 0"><button class="wide" onclick="dbSwitch(${r.roll_number}, '${esc(now.key)}')">${esc(now.label)} is loaded</button></div></div>` : ''}</div>`;
+}
+function dbAsk(e, printer) {
+  const need = (e.data && e.data.need) || [], f = need[0] || {}, seg = f.seg || {}, start = e.data.problem === 'db_change';
+  return new Promise(resolve => {
+    openDlg(`<h3>${start ? 'Load the database first' : 'Switch to the next database'}</h3>
+      <div>${start ? 'Roll ' + f.roll_number + ' on <b>' + esc(printer || 'the printer') + '</b> prints from:' : 'Roll ' + f.roll_number + ' goes into the next database at label <b>' + fmt(seg.at) + '</b>:'}</div>
+      <div class="dbbig">${esc(f.label)}</div>${f.name ? `<div class="data" style="font-size:13px">${esc(f.name)}</div>` : ''}<div>Records ${fmt(seg.from)}-${fmt(seg.to)}</div>
+      <div class="row">${'<button id="dbno">Cancel</button>'}<button class="main" id="dbyes">${start ? 'I loaded ' : 'I switched to '}${esc(f.label)}</button></div>`, DLG);
+    $('#dbno').onclick = () => { closeDlg(); resolve(null); };
+    $('#dbyes').onclick = () => { closeDlg(); resolve(start ? f.key : need.map(x => x.key)); };
+  });
+}
+/* A roll action that may first need the encoder to confirm a database (the server answers 409 until they do). */
+async function dbPost(url, body) {
+  try { return await api(url, body); }
+  catch (e) {
+    if (e.status !== 409 || !e.data || !['db_change', 'db_switch'].includes(e.data.problem)) throw e;
+    S.busy = false; draw();
+    const ack = await dbAsk(e, body.printer);
+    if (ack === null) throw new Error('Nothing changed: the database was not confirmed.');
+    S.busy = true; draw();
+    return api(url, {...body, db_ack: ack});
+  }
+}
+function dbSwitch(n, key) { const t = here(); if (t) act(() => api(`/api/jobs/${t.job}/rolls/${n}/db-confirm`, {file_key: key, operator: S.operator}), 'Database confirmed for roll ' + n); }
 function pauseRoll() {
   const t = here(); if (!t) return;
   openDlg('<h3>Leave roll ' + t.roll + ' in progress</h3><textarea id="pnote" rows="3" maxlength="500" placeholder="Why? (optional)"></textarea><div class="row">' + cancelBtn + '<button class="main" id="pgo">Pause</button></div>', t);
@@ -484,7 +541,7 @@ function confirmRoll(kind) {
   const t = here(); if (!t) return;
   const word = kind === 'complete' ? 'Complete' : 'Reopen';
   openDlg(`<h3>${word} roll ${t.roll} as ${esc(S.operator)}?</h3><div class="row">${cancelBtn}<button class="main" id="cgo">${word}</button></div>`, t);
-  $('#cgo').onclick = () => act(() => setStatus(t, kind === 'complete' ? 'complete' : 'running'), (kind === 'complete' ? 'Completed' : 'Reopened') + ' roll ' + t.roll + ' as ' + S.operator);
+  $('#cgo').onclick = () => act(() => kind === 'complete' ? dbPost(`/api/jobs/${t.job}/rolls/${t.roll}`, {status: 'complete', operator: S.operator}) : setStatus(t, 'running'), (kind === 'complete' ? 'Completed' : 'Reopened') + ' roll ' + t.roll + ' as ' + S.operator);
 }
 document.addEventListener('keydown', e => {   // a scan's Enter must never press a dialog button
   if (dialogOpen() && e.key === 'Enter' && e.target.tagName !== 'TEXTAREA') { e.preventDefault(); e.stopPropagation(); $('#scan').value = ''; }
