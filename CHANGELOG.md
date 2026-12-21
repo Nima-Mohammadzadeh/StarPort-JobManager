@@ -14,17 +14,14 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ## [Unreleased]
 
 ### Added
-- Tools > Roll tracker from data file: pick a job and it reads the job's Data file(s) (Excel or CSV, upload from the window), cuts the rows into rolls and takes each roll's first and last EPC from the file. Preview first; refused once a roll has started.
-- Help screen at the bottom of the left menu: short how-tos for each screen and fixes for common problems, with search.
-- A "?" beside each screen's title (Jobs, roll tracking, Archive, Templates, Tools, Settings, New job, Add data, Batch add) opens its Help page.
-- Help on the handheld floor page and the rewind tablet: a "?" in the header opens large-text Help for that device, with search.
-- "Did this page help?" at the bottom of each Help page. A "No" can carry a note. Help > Page feedback lists the pages with the most "No" answers first, with Mark read.
-- What's new in Help, read from this changelog, so operators can see what changed in each version.
-- Help search includes team tips, on PCs and handhelds. Add a tip from the Help start page or when a search finds nothing.
-- Team tips in Help: anyone can write a tip or add a note with photos to any Help page (it shows at the bottom of that page and on the handheld Help). Every change is kept and an earlier version can be put back; removed tips can be put back too.
+- Help at the bottom of the left menu: short how-tos and fixes, with search.
+- "?" buttons on each screen, the floor page and the rewind tablet open Help.
+- Team tips: anyone can add one, with photos. Tips show in search.
+- Help page feedback and What's new.
+- Tools > Roll tracker from data file: build a job's rolls from its Excel or CSV file, with a preview.
 
 ### Changed
-- Removed the hidden Roll Runner game in Settings and its shared top 5 leaderboard.
+- Removed the hidden Roll Runner game and its leaderboard.
 
 ## [3.9.0] - 2026-12-20
 
