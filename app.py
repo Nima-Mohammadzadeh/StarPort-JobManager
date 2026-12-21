@@ -3848,8 +3848,7 @@ def tool_checklist():
         r = generate_checklist_html(tmp, j)
         if not r.get("success"):
             return Response(f"Checklist error: {escape(str(r.get('error')))}", status=500)
-        with open(r["path"], encoding="utf-8") as fh:
-            html = fh.read()
+        html = open(r["path"], encoding="utf-8").read()
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     if request.args.get("print") == "1":
@@ -3912,8 +3911,7 @@ def tool_database():
         info = generate_db_files(tmp, upc, start, total, qty_db)
         files = info["files"]
         if len(files) == 1:
-            with open(files[0], "rb") as fh:
-                buf = io.BytesIO(fh.read())
+            buf = io.BytesIO(open(files[0], "rb").read())
             name = f"{label} - {os.path.basename(files[0])}"
         else:
             buf = io.BytesIO()
