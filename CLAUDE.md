@@ -23,7 +23,7 @@ python mock_demo/run_mock.py --reset    # throw the demo data away and re-seed
 
 - Everything lives under `mock_demo/site/` (git-ignored): its own `config.ini`, `demo.db`, serial registry,
   job folders, backups and mock BarTender templates.
-- Code and `templates/` are re-copied on every start, so restart after any edit.
+- Code, `templates/` and `help/` are re-copied on every start, so restart after any edit.
 - Add demo scenarios in `mock_demo/seed_demo.py` (it goes through the app's own API), not by editing the db.
 - Launch config: `.claude/launch.json` (`mock-demo`). For UI checks follow the `encoding-floor-sandbox` skill.
 

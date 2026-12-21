@@ -56,6 +56,16 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ### Fixed
 - Batch add: a blank Over % now takes the default overage from Settings (it used to make the job with 0%).
 - Batch add: a row without a UPC for a customer with a data sheet (GO2, CDO, ...) now gets that data sheet, as the New job window does. It used to become a plain special job with no data file.
+### Added
+- Help screen in the left menu: the team's Master Work Instructions (revision 2.2), split into its 11 sections with every work instruction on its own page. Search by problem, printer message or WI number (503, WI-ENC-503 or 5.3). WI numbers, sections and Cards A to D link to their pages, and any page can be printed.
+- Help start page with five big choices: something went wrong, a Job Manager message, use Job Manager, run a job, and the workstation cards.
+- Using Job Manager in Help: your shift in Job Manager, when to stop and call your Encoding Lead, what each status means, shortcuts, and a short how-to for each screen (jobs, new job, batch add, job details, roll tracking, add data, archive, templates, tools, handheld and rewind pages, settings).
+- Job Manager problems in Help: what to do about common messages (server not answering, job folders or serial registry offline, serial conflicts, backup warnings, duplicate tickets, missing templates, roll buttons refused or greyed out, a job that can't be found, wrong details, a job made by mistake, unknown item codes, roll sheets not printing, an out-of-date screen, a stop mid-roll, labels to replace, a tablet that lost the page, Open folder, handheld and rewind scans). The job-load error, the serial registry offline window, job creation warnings and the backup warnings link straight to the right page.
+- A "?" beside each screen's title (Jobs, roll tracking, Archive, Templates, Tools, Settings, New job, Add data, Batch add) opens its Help page.
+- Help on the handheld floor page and the rewind tablet: a "?" in the header opens large-text Help for that device, with search.
+- "Did this page help?" at the bottom of each Help page. A "No" can carry a note. Help > Page feedback lists the pages with the most "No" answers first, with Mark read.
+- What's new in Help, read from this changelog, so operators can see what changed in each version.
+- Team tips in Help: anyone can write a tip or add a note with photos to any Help page (it shows at the bottom of that page and on the handheld Help). Every change is kept and an earlier version can be put back; removed tips can be put back too.
 
 ## [3.9.0] - 2026-12-20
 
