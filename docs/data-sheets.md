@@ -15,3 +15,19 @@ to Special and selects it. Everything is written as values, never formulas. **No
 CDO, Venture and Excelta each keep one running series per customer, so a number is never reused. It is recorded in
 the database, `serial_registry/data_sheets/<name>_seq.txt` and `sheet_serial_journal.csv` in the backup folder; the next
 number is past the highest of the three. A job that fails after taking numbers leaves a marked gap, never a repeat.
+
+## Sheets set up in Tools
+
+Tools > Customer data sheets sets up a sheet without code. Columns are *fixed text*, *serial* (counts up; digits to pad
+to, decimal or hex) or *combine* (columns to its left joined, e.g. `{Prefix}{Serial}`, with `{Serial:first 4}` /
+`{Serial:last 4}` like Excel's LEFT/RIGHT). Pick which column is the EPC and the first serial; a live preview shows the
+first rows. Saved sheets behave like the built-in ones (own running series recorded in the same three places, never
+repeated, Add data, roll ranges). One active sheet per customer; a sheet jobs have used can't be deleted, only retired
+(hidden from New job). Stored in the `custom_sheets` table.
+
+## Roll tracker from a data file
+
+Job > More > Build roll tracker from data file reads the file(s) in the job's Data folder (xlsx or csv, upload from the
+dialog), cuts the rows into rolls of *labels per roll*, and takes each roll's first/last EPC (and serial, if the file has
+a numeric serial column) from the rows. Preview first; it warns when the row count differs from the job, or EPCs repeat
+or are blank. Refused once any roll has been started.

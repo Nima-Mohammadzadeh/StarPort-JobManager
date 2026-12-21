@@ -36,11 +36,13 @@ from config import (DB_PATH, Z_DRIVE_BASE, Z_IS_DEFAULT, SERIAL_REGISTRY_DIR, TH
 from serial_registry import (allocate_serials, peek_next_start, get_upc_history,
                              SERIAL_START_DEFAULT)
 from generators import (validate_upc, production_qty, roll_plan, roll_plan_plain, db_file_split,
-                        generate_db_files, generate_go2_files, generate_cdo_files, generate_seq_files, DATA_SHEETS, GO2_SHEET, CDO_SHEET, SEQ_SHEET_KEYS,
+                        generate_db_files, generate_go2_files, generate_cdo_files, generate_seq_files, DATA_SHEETS, GO2_SHEET, CDO_SHEET, SEQ_SHEET_KEYS, SEQ_FORMATS,
                         sheet_customer, qc_file_name, roll_plan_seq, read_go2_epcs, GO2_PREFIX, VENTURE_SHEET, VENTURE_PREFIX, CDO_EPC_LEN, go2_file_names, sheet_size_error, generate_qc_sheet, qc_html, _safe_name, safe_folder_name)
 import db as DB
 from job_build import Build, Stop, refuse
 import migrations as MIG
+import custom_sheets as CUSTOM
+import data_rolls as DATA_ROLLS
 import serial_registry as R
 import serial_store as SS
 import sheet_serials as SHEETS_SEQ
@@ -137,6 +139,7 @@ def init_db(create=False):
     with DB.connect() as conn:
         MIG.run(conn, DB_PATH, after={1: repair_data})
         v = MIG.version(conn)
+        CUSTOM.load_all(conn)                # customer data sheets set up in Tools
     print(f"  [DB]   ready (version {v}) → {DB_PATH}")
 
 
@@ -413,6 +416,8 @@ def _read_new_job(data) -> SimpleNamespace:
         cfg = DATA_SHEETS.get(s.data_sheet)
         if not cfg:
             raise refuse("Unknown data sheet.", 400)
+        if cfg.get("retired"):
+            raise refuse(f"The {cfg['customer']} data sheet has been retired. Turn it back on in Tools > Customer data sheets.", 400)
         if s.job_type != "special" or s.customer != cfg["customer"]:
             raise refuse(f"The {cfg['customer']} data sheet is only for special (no UPC) jobs for customer {cfg['customer']}.", 400)
     if s.job_type == "special":
@@ -1062,7 +1067,8 @@ def api_meta():
         "names": _recent_names(), "serials": {**SS.health(), "registry_gaps": _registry_gap_count["n"]},
         "settings": get_settings(), "backup": backup_health(),
         "data_sheets": [{"key": k, "customer": c["customer"], "label": c["label"], "detail": c["detail"],
-                         "sequential": c["sequential"], "epc_note": c["epc_note"]} for k, c in DATA_SHEETS.items()],
+                         "sequential": c["sequential"], "epc_note": c["epc_note"], "custom": bool(c.get("custom"))}
+                        for k, c in DATA_SHEETS.items() if not c.get("retired")],
         "cdo_next": SHEETS_SEQ.next_start(CDO_SHEET),
         "roll_print_host": ROLLPRINT.host_prints(),
         "seq_next": {k: SHEETS_SEQ.next_start(k) for k in SEQ_SHEET_KEYS},
@@ -1960,6 +1966,9 @@ def _roll_detail(conn, o, serial=None):
 
 def _seq_serial(sheet, epc):
     """The serial number inside a sequential-sheet EPC (CDO / Venture / Excelta), or None if it doesn't parse."""
+    custom = SEQ_FORMATS.get(sheet, {}).get("serial_of")      # sheets set up in Tools (custom_sheets.py)
+    if custom:
+        return custom(epc)
     try:
         if sheet == CDO_SHEET:
             return int(epc, 16)
@@ -2155,6 +2164,184 @@ def api_regenerate(job_id):
             return err(f"Encoding database not rebuilt: {e}", 500)
     errors = regenerate_sheets(job_id)
     return err("; ".join(errors), 500) if errors else jsonify({"success": True, "rebuilt_database": rebuilt})
+
+
+# ── Roll tracker from the job's data file ────────────────────────────────────
+def _data_paths(job, names):
+    """The chosen files. Only names that are listed in this job's Data folder are accepted, and the
+    path is built from the listed name (never from what was sent), so nothing outside it can be read."""
+    root = os.path.realpath(os.path.join(job["folder_path"], "Data"))
+    listed = {n: n for n in DATA_ROLLS.list_files(job["folder_path"])}
+    out = []
+    for n in names:
+        name = listed.get(str(n))
+        if name is None:
+            raise DATA_ROLLS.DataFileError("A chosen file isn't in this job's Data folder.")
+        out.append(os.path.join(root, name))
+    return out
+
+
+def _sheet_epc_header(job):
+    fmt = SEQ_FORMATS.get(job.get("data_sheet") or "")
+    if fmt:
+        i = next((i for i, v in enumerate(fmt["header"]) if fmt["epc"](1) == fmt["row"](1)[i]), None)
+        return fmt["header"][i] if i is not None else None
+    return "EPC"
+
+
+@app.route("/api/jobs/<int:job_id>/data-files")
+def api_job_data_files(job_id):
+    """The data files in the job's Data folder, with their columns and a guess at which is the EPC."""
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+        if not job:
+            return err("Job not found", 404)
+        started = conn.execute("""SELECT COUNT(*) FROM job_rolls WHERE job_id=? AND (status != 'pending'
+                                  OR started_at IS NOT NULL)""", (job_id,)).fetchone()[0]
+        n_rolls = conn.execute("SELECT COUNT(*) FROM job_rolls WHERE job_id=?", (job_id,)).fetchone()[0]
+    if not job["folder_path"] or not os.path.isdir(job["folder_path"]):
+        return err("The job folder isn't reachable", 503)
+    files = []
+    for name in DATA_ROLLS.list_files(job["folder_path"]):
+        try:
+            pk = DATA_ROLLS.peek(_data_paths(job, [name])[0])
+            files.append({"name": name, **pk, **DATA_ROLLS.guess_columns(pk["header"], pk["sample"], _sheet_epc_header(job))})
+        except DATA_ROLLS.DataFileError as e:
+            files.append({"name": name, "error": str(e)})
+        except Exception:
+            files.append({"name": name, "error": "This file couldn't be read. Is it open in Excel, or damaged?"})
+    return jsonify({"files": files, "lpr": job["lpr"], "rolls": n_rolls, "rolls_started": started,
+                    "expected": job_total_qty_safe(job_id)})
+
+
+def job_total_qty_safe(job_id):
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+        return job_total_qty(conn, job) if job and job["quantity"] else None
+
+
+@app.route("/api/jobs/<int:job_id>/rolls/from-data", methods=["POST"])
+def api_rolls_from_data(job_id):
+    """Preview (apply false) or replace the job's rolls with rolls cut from its data file(s).
+    Refused once any roll has been started, so work on the floor is never thrown away."""
+    data = request.get_json(silent=True) or {}
+    names = data.get("files") or []
+    if not isinstance(names, list) or not names:
+        return err("Choose the data file(s) to build from.")
+    try:
+        lpr = _int(data.get("lpr"), "Labels per roll", required=True)
+    except ValueError as e:
+        return err(str(e))
+    try:
+        epc_col = int(data.get("epc_column"))
+        serial_col = None if data.get("serial_column") in (None, "", -1, "-1") else int(data.get("serial_column"))
+        if epc_col < 0 or (serial_col is not None and serial_col < 0):
+            raise ValueError
+    except (TypeError, ValueError):
+        return err("Choose the EPC column.")
+    apply = bool(data.get("apply"))
+    who = ((str(data.get("operator") or "")).strip() or actor() or "")[:40] or None
+    with _add_lock(job_id):
+        with DB.connect() as conn:
+            job = _load_job(conn, job_id)
+        if not job:
+            return err("Job not found", 404)
+        if job["archived_at"]:
+            return err("This job is archived. Move it back to jobs first.", 409)
+        if not job["folder_path"] or not os.path.isdir(job["folder_path"]):
+            return err("The job folder isn't reachable", 503)
+        try:
+            p = DATA_ROLLS.plan(_data_paths(job, names), epc_col, serial_col, lpr)
+        except DATA_ROLLS.DataFileError as e:
+            return err(str(e))
+        except Exception:
+            return err("The data file couldn't be read. Is it open in Excel, or damaged?", 500)
+        expected = job_total_qty_safe(job_id)
+        warnings = []
+        if expected and p["rows"] != expected:
+            warnings.append(f"The file has {p['rows']:,} labels, but the job is for {expected:,}.")
+        if p["duplicates"]:
+            warnings.append(f"{p['duplicates']:,} EPC(s) appear more than once in the file.")
+        if p["blank_epc"]:
+            warnings.append(f"{p['blank_epc']:,} row(s) have no EPC.")
+        out = {"rows": p["rows"], "files": p["files"], "roll_count": len(p["rolls"]), "warnings": warnings,
+               "rolls": p["rolls"][:3] + (p["rolls"][-2:] if len(p["rolls"]) > 5 else p["rolls"][3:]),
+               "serials": p["serial_numeric"]}
+        if not apply:
+            return jsonify({"preview": True, **out})
+        with DB.connect() as conn:
+            try:
+                conn.execute("BEGIN IMMEDIATE")
+                started = conn.execute("""SELECT COUNT(*) FROM job_rolls WHERE job_id=? AND (status != 'pending'
+                                          OR started_at IS NOT NULL)""", (job_id,)).fetchone()[0]
+                if started:
+                    conn.rollback()
+                    return err(f"{started} roll(s) of this job have been started, so the roll tracker can't be replaced.", 409)
+                conn.execute("DELETE FROM job_rolls WHERE job_id=?", (job_id,))
+                _insert_rolls(conn, job_id, p["rolls"])
+                conn.execute("UPDATE jobs SET lpr=?, updated_at=? WHERE id=?", (lpr, now_str(), job_id))
+                log_activity(conn, "rolls", job_id, f"{job_label(job)}: roll tracker built from the data file "
+                             f"({', '.join(names)}): {len(p['rolls'])} rolls, {p['rows']:,} labels"
+                             + (f". {' '.join(warnings)}" if warnings else ""), who)
+                conn.commit()
+            except Exception:
+                conn.rollback()
+                raise
+        problems = regenerate_sheets(job_id)
+        return jsonify({"success": True, **out, "warnings": warnings + [f"Roll sheet not rewritten: {m}" for m in problems]})
+
+
+# ── Customer data sheets (set up in Tools) ───────────────────────────────────
+@app.route("/api/custom-sheets")
+def api_custom_sheets():
+    with DB.connect() as conn:
+        CUSTOM.init_schema(conn)
+        sheets = CUSTOM.list_sheets(conn)
+    built_in = [{"key": k, "customer": c["customer"], "label": c["label"]}
+                for k, c in DATA_SHEETS.items() if not c.get("custom")]
+    return jsonify({"sheets": sheets, "built_in": built_in})
+
+
+@app.route("/api/custom-sheets/preview", methods=["POST"])
+def api_custom_sheet_preview():
+    try:
+        return jsonify(CUSTOM.preview(request.get_json(silent=True)))
+    except CUSTOM.SheetError as e:
+        return err(str(e))
+
+
+@app.route("/api/custom-sheets", methods=["POST"])
+@app.route("/api/custom-sheets/<key>", methods=["PUT"])
+def api_custom_sheet_save(key=None):
+    data = request.get_json(silent=True) or {}
+    who = ((str(data.pop("operator", "") or "")).strip() or actor() or "")[:40] or None
+    try:
+        sheet = CUSTOM.save(data, who=who, key=key)
+    except CUSTOM.SheetError as e:
+        return err(str(e))
+    with DB.connect() as conn:
+        log_activity(conn, "data_sheet", None, f"Data sheet for {sheet['customer']} {'changed' if key else 'added'}", who)
+        conn.commit()
+    return jsonify({"success": True, "sheet": sheet}), 200 if key else 201
+
+
+@app.route("/api/custom-sheets/<key>/retire", methods=["POST"])
+def api_custom_sheet_retire(key):
+    data = request.get_json(silent=True) or {}
+    try:
+        sheet = CUSTOM.set_retired(key, bool(data.get("retired", True)), who=actor())
+    except CUSTOM.SheetError as e:
+        return err(str(e))
+    return jsonify({"success": True, "sheet": sheet})
+
+
+@app.route("/api/custom-sheets/<key>", methods=["DELETE"])
+def api_custom_sheet_delete(key):
+    try:
+        CUSTOM.delete(key)
+    except CUSTOM.SheetError as e:
+        return err(str(e))
+    return jsonify({"success": True})
 
 
 @app.route("/api/jobs/<int:job_id>/template", methods=["POST"])

@@ -44,6 +44,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Archive: sorting by ticket, customer or item is much faster on a large archive.
 ### Added
 - Tools > Suggestions box: anyone can send an idea or problem, name optional; the box clears once it is recorded. The Suggestions hub lists open suggestions. Complete records who worked on it (operator list) and the date it was taken care of, and keeps it under Completed. Clear drops one without work; cleared ones can be put back for 30 days.
+### Added
+- Tools > Customer data sheets: set up a new customer's data sheet in the app (fixed text, serial and combined columns, EPC column, first serial) with a live preview. It follows the same rules as CDO, Venture and Excelta (24 hex characters, counts up, never repeats, scan lookup works) and is checked by the same shared tests.
+- Job > ⋯ > Build roll tracker from data file: reads the job's Data file(s) (Excel or CSV, upload from the window), cuts the rows into rolls and takes each roll's first and last EPC from the file. Preview first; refused once a roll has started.
 
 ## [3.9.0] - 2026-12-20
 

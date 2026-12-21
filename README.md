@@ -38,6 +38,9 @@ a second, empty one. A database newer than the app is refused the same way.
 - **Data sheets** (Special jobs, own customer only): GO2 (random EPC), CDO, Venture Research and Excelta get a data
   sheet written as values, with one never-repeating serial series per customer. Typing the customer selects it;
   **None** skips it. Layouts, start numbers and limits: [docs/data-sheets.md](docs/data-sheets.md).
+- **Other customers' data sheets**: Tools > Customer data sheets sets up a new customer's sheet without code, and
+  job > More > **Build roll tracker from data file** cuts a job's Data file into rolls. See
+  [docs/data-sheets.md](docs/data-sheets.md).
 - **Add data to a job**: **Add data** on a standard, CDO or GO2 job (not archived) adds labels after the fact. The preview
   shows the new serial range, rolls and files before anything is taken. New serials are never reused (they may not sit
   next to the original range), rolls continue the numbering and files are named `_ADD<n>`; existing files and rolls
