@@ -3,10 +3,10 @@ Roll tracking API, the printer board and the floor page's job list.
 """
 import re
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify
 
 import db as DB
-from routes.common import err, reply
+from routes.common import err, json_body, reply, text_of
 from services.common import requested_by
 from services.jobs import ROLL_SUMMARY
 from services.rolls import assign_printer, done_through, set_rolls
@@ -18,15 +18,15 @@ bp = Blueprint("rolls", __name__)
 
 @bp.route("/api/jobs/<int:job_id>/rolls/<int:roll_number>", methods=["POST"])
 def api_roll_update(job_id, roll_number):
-    data = request.get_json(silent=True) or {}
+    data = json_body()
     return reply(set_rolls(job_id, [roll_number], data.get("status", "complete"), requested_by(data),
-                           (data.get("note") or "").strip()[:2000], db_ack=data.get("db_ack") or []))
+                           text_of(data, "note")[:2000], db_ack=data.get("db_ack") or []))
 
 
 @bp.route("/api/jobs/<int:job_id>/rolls/<int:roll_number>/printer", methods=["POST"])
 def api_roll_printer(job_id, roll_number):
     """Put a roll on a printer (or take it off). See services.rolls.assign_printer."""
-    data = request.get_json(silent=True) or {}
+    data = json_body()
     printer = " ".join(str(data.get("printer") or "").split())[:30]
     return reply(assign_printer(job_id, roll_number, printer, requested_by(data), data.get("db_ack")))
 
@@ -61,7 +61,7 @@ def api_floor_config():
 @bp.route("/api/jobs/<int:job_id>/rolls/bulk", methods=["POST"])
 def api_rolls_bulk(job_id):
     """Set any selection of rolls to pending / running / complete in one go."""
-    data = request.get_json(silent=True) or {}
+    data = json_body()
     nums = data.get("roll_numbers") or []
     try:
         nums = sorted({int(n) for n in nums})
@@ -76,7 +76,7 @@ def api_rolls_bulk(job_id):
 @bp.route("/api/jobs/<int:job_id>/rolls/done-through", methods=["POST"])
 def api_rolls_done_through(job_id):
     """Catch-up: mark every unfinished roll up to and including roll N as done."""
-    data = request.get_json(silent=True) or {}
+    data = json_body()
     try:
         upto = int(data.get("roll_number"))
     except (TypeError, ValueError):

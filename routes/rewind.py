@@ -7,7 +7,7 @@ from generators import production_qty
 import db as DB
 import db_guide as DBG
 import ribbon as RIBBON
-from routes.common import err
+from routes.common import err, json_body
 from services.common import now_str
 from services.jobs import load_job, list_notes, db_guide, ensure_rolls
 from services.tag_lookup import lookup_tag
@@ -68,7 +68,7 @@ def api_rewind_job(job_id):
 
 @bp.route("/api/rewind/lookup", methods=["POST"])
 def api_rewind_lookup():
-    data = request.get_json(silent=True) or {}
+    data = json_body()
     jid = data.get("job_id")
     with DB.connect() as conn:
         return jsonify(lookup_tag(conn, str(data.get("raw") or ""), int(jid) if str(jid or "").isdigit() else None))

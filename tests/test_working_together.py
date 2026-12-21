@@ -165,7 +165,7 @@ def test_whats_new_reads_the_merged_changelog(jm):
     un = pages.get("news/unreleased")
     assert un, "the Unreleased lines show as Not released yet"
     text = un.get("body") or un.get("md") or ""
-    for words in ("Fill from ticket", "Suggestions box", "Database panel", "Export CSV", "Help screen"):
+    for words in ("Fill from ticket", "Suggestions box", "Database card", "Export CSV", "Help screen"):
         assert words in text, words
 
 

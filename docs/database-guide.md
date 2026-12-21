@@ -5,12 +5,13 @@ A job's labels are written into data files of at most **Qty/DB** records (`<UPC>
 the next one part way through. `db_guide.py` works this out from the rolls; it never changes serials, rolls or files.
 
 ## What the encoder sees
-- **Database panel** above the rolls (and a box on the handheld roll card): current file, labels done, records left,
-  next change (roll and label), next file, cleared to print, and the next action.
-- **Status**: Normal (green, ✓), Change soon (amber, ▲: the next change is within one roll), Action needed
-  (orange, !: a switch inside a running roll isn't confirmed, or a roll was started without a confirmation),
-  Stop (red, ✕: a data file is missing, or the last file check found a mismatch).
-- A line in the roll list above each roll where the database changes.
+- **Database card** above the rolls (and a box on the handheld roll card): one status, one sentence on what to do,
+  and one tile per database (In use, Next, Later, Done or Missing, records left, rolls, copy the file path). More
+  than six databases fold to the one in use and the next two; a missing one always shows.
+- **Status**: Clear to print, Change soon (the next change is within one roll), Action needed (a switch inside a
+  running roll isn't confirmed, or a roll was started without a confirmation), Stop (a data file is missing, the
+  last file check found a mismatch, or a mismatch was reported and no file check has passed since).
+- A line in the roll list above each roll where the database changes, naming every change in that roll.
 
 ## Confirmations (enforced by the server)
 - Only for jobs with more than one data file.

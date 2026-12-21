@@ -8,7 +8,7 @@ from datetime import datetime
 from flask import Blueprint, Response, jsonify, request
 
 import db as DB
-from routes.common import err
+from routes.common import err, json_body, text_of
 from services.common import job_label, log_activity, now_str
 from services.jobs import ROLL_SUMMARY, job_search, load_job
 
@@ -118,11 +118,11 @@ def api_archive_export():
 @bp.route("/api/archive/restore", methods=["POST"])
 def api_archive_restore():
     """Move several archived jobs back to jobs at once (same as Move back to jobs on each)."""
-    data = request.get_json(silent=True) or {}
+    data = json_body()
     ids = data.get("ids")
     if not isinstance(ids, list) or not ids or len(ids) > 500 or not all(isinstance(i, int) for i in ids):
         return err("Send ids: a list of up to 500 job ids")
-    ts, who, moved = now_str(), (str(data.get("operator") or "").strip()[:40] or None), []
+    ts, who, moved = now_str(), (text_of(data, "operator")[:40] or None), []
     with DB.connect() as conn:
         for job_id in dict.fromkeys(ids):
             job = load_job(conn, job_id)

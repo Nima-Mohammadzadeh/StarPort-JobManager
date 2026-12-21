@@ -7,7 +7,7 @@ from flask import Blueprint, current_app, jsonify, request
 
 import db as DB
 import stock_parts as STOCK
-from routes.common import err
+from routes.common import err, json_body
 from services.common import actor, log_activity
 
 
@@ -29,7 +29,7 @@ def api_stock_lookup():
 
 @bp.route("/api/stock", methods=["POST"])
 def api_stock_add():
-    data = request.get_json(silent=True) or {}
+    data = json_body()
     try:
         with DB.connect() as conn:
             row = STOCK.add(conn, data, actor())
@@ -44,7 +44,7 @@ def api_stock_add():
 
 @bp.route("/api/stock/<int:pid>", methods=["PATCH"])
 def api_stock_edit(pid):
-    data = request.get_json(silent=True) or {}
+    data = json_body()
     try:
         with DB.connect() as conn:
             row = STOCK.update(conn, pid, data, actor())

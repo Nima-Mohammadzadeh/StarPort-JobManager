@@ -10,7 +10,7 @@ from flask import Blueprint, abort, jsonify, request, send_file
 
 from config import THUMBNAIL_DIR
 import db as DB
-from routes.common import err
+from routes.common import err, json_body
 from services.common import now_str
 from services.template_library import TPL_RESERVED, clean_template_folder, clean_template_name, path_inside, same_path, thumb_for, thumb_ids, tpl_get, tpl_log, tpl_public, tpl_register, tpl_rel_dir, tpl_root, tpl_save_upload, tpl_stat_update, tpl_used_counts, tpl_versions, unique_path, sync_templates
 from services.template_match import match_templates_fresh
@@ -132,7 +132,7 @@ def api_template_rename(tid):
     row = tpl_get(tid)
     if not row:
         return err("Template not found", 404)
-    stem, bad = clean_template_name((request.get_json(silent=True) or {}).get("name"))
+    stem, bad = clean_template_name(json_body().get("name"))
     if bad:
         return err(bad)
     old = row["file_path"]
@@ -165,7 +165,7 @@ def api_template_move(tid):
     if not row:
         return err("Template not found", 404)
     root = tpl_root()
-    parts, bad = clean_template_folder((request.get_json(silent=True) or {}).get("folder"))
+    parts, bad = clean_template_folder(json_body().get("folder"))
     if bad:
         return err(bad)
     dest_dir = os.path.join(root, *parts)
@@ -196,7 +196,7 @@ def api_template_duplicate(tid):
     row = tpl_get(tid)
     if not row or not os.path.isfile(row["file_path"]):
         return err("Template file not found", 404)
-    stem, bad = clean_template_name((request.get_json(silent=True) or {}).get("name") or
+    stem, bad = clean_template_name(json_body().get("name") or
                             os.path.splitext(os.path.basename(row["file_path"]))[0] + " copy")
     if bad:
         return err(bad)
@@ -285,7 +285,7 @@ def api_template_version_download(tid, fname):
 
 @bp.route("/api/templates/folders", methods=["POST"])
 def api_template_folder_create():
-    d = request.get_json(silent=True) or {}
+    d = json_body()
     parts, bad = clean_template_folder(f"{d.get('parent') or ''}/{d.get('name') or ''}")
     if bad or not parts:
         return err(bad or "Type a folder name")

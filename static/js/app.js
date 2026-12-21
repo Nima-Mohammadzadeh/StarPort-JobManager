@@ -4,13 +4,19 @@
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = n => (n === null || n === undefined || n === '') ? '—' : Number(n).toLocaleString();
-const day = s => s ? s.slice(0, 10) : '';
+/* Dates read MM/DD/YY everywhere, like the due dates on the tickets. */
+const day = s => s ? s.slice(5, 7) + '/' + s.slice(8, 10) + '/' + s.slice(2, 4) : '';
+const dayTime = s => s ? day(s) + ' ' + s.slice(11, 16) : '';
 async function api(url, opts = {}) {
   const who = (localStorage.getItem('jm_operator') || '').replace(/[^\x20-\x7E]/g, '');
   const o = {...opts, headers: {'Content-Type': 'application/json', 'X-Operator': who, ...(opts.headers || {})}};
   if (o.body && typeof o.body !== 'string' && !(o.body instanceof FormData)) o.body = JSON.stringify(o.body);
   if (o.body instanceof FormData) delete o.headers['Content-Type'];
-  const r = await fetch(url, o);
+  let r;
+  try { r = await fetch(url, o); }
+  catch (_) {                                              // no network, or the app is not running
+    throw new Error('No answer from the server. Check the network' + ((o.method || 'GET') === 'GET' ? ', then try again.' : ' and whether this was saved before you try again.'));
+  }
   let d = {};
   try { d = await r.json(); } catch (_) {}
   if (!r.ok) { const e = new Error(d.error || `Request failed (${r.status})`); e.data = d; e.status = r.status; throw e; }
@@ -74,6 +80,7 @@ document.querySelectorAll('.sidenav nav button').forEach(b => b.onclick = () => 
 const VIEW_TITLES = {jobs: 'Jobs', rolls: 'Roll tracking', archive: 'Archive', templates: 'Templates', tools: 'Tools', settings: 'Settings', help: 'Help'};
 function showView(v) {
   $('#crumb').textContent = VIEW_TITLES[v] || '';
+  $('#hdr-help').hidden = v === 'help'; $('#hdr-help').href = '#help/guide/' + v;
   document.querySelectorAll('.sidenav nav button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
   document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
   closeDrawer();
@@ -137,8 +144,8 @@ function renderJobs() {
       <td class="hide-lg sub nw">${day(j.created_at)}</td>
     </tr>`;
   if (!rows.length) {
-    $('#jobs-body').innerHTML = `<tr><td colspan="9"><div class="empty">${$('#q-jobs').value ? 'No jobs match that search.' : 'No jobs here.'}<br>
-       <button class="btn primary" onclick="openNewJob()">Create a job</button></div></td></tr>`;
+    $('#jobs-body').innerHTML = `<tr><td colspan="9"><div class="empty">${$('#q-jobs').value ? 'No jobs match that search' + (STATUS_FILTER === 'all' ? '.' : ' with this status.') : STATUS_FILTER === 'all' ? 'No jobs yet.' : 'No jobs with this status.'}<br>
+       ${$('#q-jobs').value || STATUS_FILTER !== 'all' ? '<button class="btn" onclick="$(\'#q-jobs\').value=\'\';setStatusFilter(\'all\');loadJobs()">Show all jobs</button>' : '<button class="btn primary" onclick="openNewJob()">Create a job</button>'}</div></td></tr>`;
     return;
   }
   if (GROUP_BY === 'none') { $('#jobs-body').innerHTML = rows.map(rowHtml).join(''); return; }
@@ -161,8 +168,11 @@ const STATUS_COLOR = {'In Progress': 'var(--blue)', 'On Hold': 'var(--violet)', 
 const STATUS_ORDER = ['In Progress', 'On Hold', 'Pending', 'Complete', 'Cancelled'];
 function pref(k, d) { try { return localStorage.getItem('jm_' + k) || d; } catch (_) { return d; } }
 function setPref(k, v) { try { localStorage.setItem('jm_' + k, v); } catch (_) {} }
+STATUS_FILTER = FILTERS.some(f => f[0] === pref('status', '')) ? pref('status', '') : 'all';
+function setStatusFilter(k) { STATUS_FILTER = k; setPref('status', k); renderJobs(); }
 let GROUP_BY = pref('group', 'customer'), DENSITY = pref('density', 'compact');
-let COLLAPSED = new Set(JSON.parse(pref('collapsed', '[]')));
+let COLLAPSED = new Set();
+try { COLLAPSED = new Set(JSON.parse(pref('collapsed', '[]'))); } catch (_) { /* unreadable: start with every group open */ }
 function saveCollapsed() { setPref('collapsed', JSON.stringify([...COLLAPSED])); }
 function setGroupBy(v) { GROUP_BY = v; setPref('group', v); renderJobs(); }
 function setDensity(v) { DENSITY = v; setPref('density', v); renderJobs(); }
@@ -191,14 +201,15 @@ function toggleAllGroups() {
   const allClosed = keys.every(k => COLLAPSED.has(k));
   keys.forEach(k => allClosed ? COLLAPSED.delete(k) : COLLAPSED.add(k)); saveCollapsed(); renderJobs();
 }
+const dueText = s => { const iso = dueIso(s || ''); return iso ? day(iso) : s || ''; };
 function dueHtml(j, today) {
   if (!j.due_date) return '<span class="sub">—</span>';
-  if (['Complete', 'Cancelled'].includes(j.status)) return esc(j.due_date);
-  const iso = dueIso(j.due_date); if (!iso) return esc(j.due_date);
+  const txt = esc(dueText(j.due_date)), iso = dueIso(j.due_date);
+  if (!iso || ['Complete', 'Cancelled'].includes(j.status)) return txt;
   const days = Math.round((new Date(iso) - new Date(today)) / 864e5);
-  if (days < 0) return `<span class="due due-late">${esc(j.due_date)}<small>${-days}d late</small></span>`;
-  if (days <= 3) return `<span class="due due-soon">${esc(j.due_date)}<small>${days === 0 ? 'today' : days + 'd'}</small></span>`;
-  return esc(j.due_date);
+  if (days < 0) return `<span class="due due-late">${txt}<small>${-days}d late</small></span>`;
+  if (days <= 3) return `<span class="due due-soon">${txt}<small>${days === 0 ? 'today' : days + 'd'}</small></span>`;
+  return txt;
 }
 // Due dates are typed as MM/DD/YY or ISO; return ISO or null.
 function dueIso(s) {
@@ -256,13 +267,14 @@ function archiveSort(k) {
   AR.dir = AR.sort === k ? (AR.dir === 'asc' ? 'desc' : 'asc') : (k === 'qty' || k === 'archived' ? 'desc' : 'asc'); AR.sort = k;
   setPref('ar_sort', AR.sort); setPref('ar_dir', AR.dir); AR.page = 1; loadArchive();
 }
-function archiveGo(n) { AR.page = n; loadArchive(true); }
+function archiveGo(n) { AR.page = n; loadArchive(); }
 function archiveSize(n) { AR.size = +n; setPref('ar_size', n); AR.page = 1; loadArchive(); }
-async function loadArchive(keepScroll) {
+async function loadArchive() {
   const req = ++AR_REQ, wrap = $('#archive-wrap');
   wrap.setAttribute('aria-busy', 'true'); wrap.classList.add('loading');
   const p = archiveParams(); if (!AR_META) p.set('meta', '1');   // filter choices once per visit
-  let d; try { d = await api('/api/archive?' + p); } catch (e) { if (req === AR_REQ) { wrap.classList.remove('loading'); toast(e.message, true); } return; }
+  let d; try { d = await api('/api/archive?' + p); } catch (e) { if (req === AR_REQ) { wrap.classList.remove('loading'); wrap.setAttribute('aria-busy', 'false'); loadErr('ar-err', 'the archive', e, () => loadArchive()); } return; }
+  loadErr('ar-err');
   if (req !== AR_REQ) return;                       // a newer request is already on its way
   wrap.classList.remove('loading'); wrap.setAttribute('aria-busy', 'false');
   AR.page = d.page;
@@ -286,7 +298,7 @@ async function loadArchive(keepScroll) {
     : `<tr><td colspan="9"><div class="empty">${filtered ? 'No archived jobs match these filters.<br><button class="btn" onclick="archiveClear()">Clear filters</button>' : 'Nothing has been archived yet. Completed jobs move here by themselves.'}</div></td></tr>`;
   AR_SEL.clear(); archiveSelUi();
   archivePager(d);
-  if (!keepScroll) wrap.scrollTop = 0; else { wrap.scrollTop = 0; }
+  wrap.scrollTop = 0;
 }
 function fillSelect(sel, items, allLabel) {
   const el = $(sel), cur = el.value;
@@ -327,7 +339,7 @@ async function archiveRestore(btn) {
   try {
     const d = await api('/api/archive/restore', {method: 'POST', body: {ids}});
     toast(`${d.moved} job${d.moved === 1 ? '' : 's'} moved back to jobs`);
-    AR_META = null; loadArchive(true);
+    AR_META = null; loadArchive();
   } catch (e) { toast(e.message, true); }
   finally { btn.disabled = false; }
 }
@@ -460,11 +472,8 @@ function jpNext(job, rolls, guide) {
 /* job-next-action:end */
 /* job-pane-actions:start */
 /* Which job pane actions sit out front and which go in the ⋯ menu (tests/job_pane_test.js). */
-const JP_NEXT_STATUS = {'Pending': ['Start job', 'In Progress'], 'In Progress': ['Mark complete', 'Complete'],
-  'On Hold': ['Resume job', 'In Progress'], 'Complete': ['Reopen job', 'In Progress'], 'Cancelled': ['Reopen job', 'Pending']};
 function jpActions(job, rollCount) {
-  const archived = !!job.archived_at, next = JP_NEXT_STATUS[job.status];
-  const primary = archived || !next ? null : {label: next[0], status: next[1]};
+  const archived = !!job.archived_at;
   const front = [rollCount ? 'roll_tracking' : null, 'open_folder', 'edit'].filter(Boolean);
   const menu = [
     job.status === 'In Progress' && !archived ? 'hold' : null,
@@ -474,7 +483,7 @@ function jpActions(job, rollCount) {
     archived ? 'unarchive' : 'archive',
     !archived && job.folder_path ? 'rolls_from_data' : null,
     'set_status', 'delete'].filter(Boolean);
-  return {primary, front, menu};
+  return {front, menu};
 }
 /* job-pane-actions:end */
 function jpNextHtml(n) {
@@ -489,7 +498,7 @@ function renderDrawer(keepRoll) {
   const rangeHtml = ranges.map(r => `${ranges.length > 1 ? `<small>${esc(r.label)}</small> ` : ''}${fmt(r.start)} – ${fmt(r.end)}`).join('<br>');
   const done = rolls.filter(r => r.status === 'complete' || r.status === 'verified').length;
   const archived = !!j.archived_at;
-  const acts = jpActions(j, rolls.length);
+  const acts = jpActions(j, rolls.length), next = jpNext(j, rolls, CURRENT.db_guide);
   const actHtml = {
     roll_tracking: `<button class="btn" onclick="trackJob(${j.id})">Roll tracking</button>`,
     open_folder: `<button class="btn" onclick="openFolder()" ${j.folder_path ? '' : 'disabled'}>Open folder</button>`,
@@ -527,8 +536,8 @@ function renderDrawer(keepRoll) {
     </dl>
     ${ranges.length ? `<div class="jm-serial"><span class="k">Serials</span><span class="data v">${rangeHtml}</span></div>` : ''}
     <div class="d-actions">
-      ${jpNextHtml(jpNext(j, rolls, CURRENT.db_guide))}
-      ${acts.front.filter(k => !(k === 'roll_tracking' && (jpNext(j, rolls, CURRENT.db_guide) || {}).kind === 'track')).map(k => actHtml[k]).join('')}
+      ${jpNextHtml(next)}
+      ${acts.front.filter(k => !(k === 'roll_tracking' && next && next.kind === 'track')).map(k => actHtml[k]).join('')}
       <details class="jm-more" id="jm-more"><summary class="btn" aria-label="More actions" title="More actions">⋯</summary><div class="menu">
         ${acts.menu.map(k => actHtml[k]).join('')}
       </div></details>
@@ -552,13 +561,13 @@ function renderDrawer(keepRoll) {
   ];
   info.push(kv('Material', esc(j.material || '')), kv('Ribbon', ribbonHtml(j.ribbon), 'wide'));
   info.push(kv('PO #', esc(j.po_number || '')), kv('Item code', esc(j.part_number || '')),
-    kv('Created', esc(j.created_at)), kv('Updated', esc(j.updated_at)), kv('Template', j.template_path ? esc(j.template_path.split(/[\\/]/).pop()) : '', 'wide'));
+    kv('Created', esc(dayTime(j.created_at))), kv('Updated', esc(dayTime(j.updated_at))), kv('Template', j.template_path ? esc(j.template_path.split(/[\\/]/).pop()) : '', 'wide'));
   const special = j.job_type === 'special' ? `<span class="chip-special">${j.data_sheet ? 'No UPC, ' + esc((sheetDef(j.data_sheet) || {customer: ''}).customer) + ' data sheet' : 'No UPC, no serials'}</span>` : '';
   h += fold('info', 'Job info', special, `<dl class="kv">${info.join('')}</dl>`);
 
-  const filesRight = `<button class="btn sm quiet" onclick="event.preventDefault();regenerate(this)" ${folder_exists ? '' : 'disabled'}>Rewrite checklist</button>
-      <button class="btn sm quiet" onclick="event.preventDefault();openTemplatePick()" ${folder_exists ? '' : 'disabled'}>Add template</button>`;
-  h += fold('files', `Files <span class="cnt">${files.length}</span>`, filesRight, `
+  const filesRight = `<button class="btn sm quiet" onclick="regenerate(this)" ${folder_exists ? '' : 'disabled'}>Rewrite checklist</button>
+      <button class="btn sm quiet" onclick="openTemplatePick()" ${folder_exists ? '' : 'disabled'}>Add template</button>`;
+  h += fold('files', `Files <span class="cnt">${files.length}</span>`, '', `<div class="files-acts">${filesRight}</div>
     ${j.folder_path ? `<div class="path" title="Click to copy" style="cursor:pointer" onclick="copyPath()">${esc(j.folder_path)}</div>` : '<div class="sub">No folder was created for this job.</div>'}
     <div class="files">${groupFiles(files, j.id, j.folder_path)}</div>
     ${folder_exists ? `<div class="uprow"><select class="i" id="up-folder" aria-label="Upload into"><option>Proof</option><option>Print</option><option>Data</option></select>
@@ -594,8 +603,8 @@ async function patchStatus(id, s, who) {
   catch (e) {
     if (e.status !== 409 || !e.data || e.data.problem !== 'open_rolls') throw e;
     const r = e.data.open_rolls, n = r.length, list = rangesText(r);
-    if (!confirm(`${n === 1 ? 'Roll ' + list + ' is' : n + ' rolls (' + list + ') are'} not done yet.\n\n`
-      + `OK: mark ${n === 1 ? 'it' : 'them'} done and complete the job.\nCancel: leave the job as it is.`)) return null;
+    if (!await ask({title: `${n === 1 ? 'Roll ' + list + ' is' : n + ' rolls are'} not done yet`,
+      text: `${n === 1 ? 'Mark it' : `Mark rolls ${list}`} done and complete the job? Cancel leaves the job as it is.`, ok: 'Mark done and complete'})) return null;
     return api('/api/jobs/' + id, {method: 'PATCH', body: {status: s, operator: who, finish_rolls: true}});
   }
 }
@@ -614,7 +623,7 @@ async function archiveJob(undo) {
 }
 async function deleteJob() {
   const j = CURRENT.job;
-  if (!confirm(`Delete the record for ${j.job_number}?\n\nThe folder on Z: and the serial range stay as they are. The serials will not be reused.`)) return;
+  if (!await ask({title: `Delete the record for ${j.job_number}?`, text: 'The folder on Z: and the serial range stay as they are. The serials will not be reused.', ok: 'Delete record', danger: true})) return;
   try { await api('/api/jobs/' + j.id, {method: 'DELETE'}); toast(`${j.job_number} deleted`); closeDrawer(); refreshList(); }
   catch (e) { toast(e.message, true); }
 }
@@ -645,14 +654,17 @@ function refreshList() {
 
 /* ───────────────────────── edit ───────────────────────── */
 const EDIT_FIELDS = ['job_ticket', 'customer', 'due_date', 'label_size', 'inlay_type', 'part_number', 'ribbon', 'po_number', 'notes'];
+let E_DUE = '';                                              // due date as the form opened: only sent when changed, so saving another field can't clear it
 function openEdit() {
   const j = CURRENT.job; $('#e-title').textContent = 'Edit ' + j.job_number;
   EDIT_FIELDS.forEach(f => $('#e-' + f).value = (f === 'ribbon' ? j.ribbon_text : j[f]) || ''); $('#e-title_').value = j.title || ''; $('#e-msg').textContent = '';
+  $('#e-due_date').value = E_DUE = dueIso(j.due_date || '') || '';   // a date box is blank for "10/31/26"; it needs YYYY-MM-DD
   setRibbonFields('e', j.material, j.ribbon_color);
   openOv('ov-edit');
 }
 async function saveEdit(btn) {
   const body = {title: $('#e-title_').value}; EDIT_FIELDS.forEach(f => body[f] = $('#e-' + f).value);
+  if (body.due_date === E_DUE) delete body.due_date;
   body.material = $('#e-material').value; body.ribbon_color = $('#e-colored').checked ? $('#e-rcolor').value.trim() : '';
   if ($('#e-colored').checked && !body.ribbon_color) return $('#e-msg').textContent = 'Pick the colored ribbon, or untick Colored ribbon';
   btn.disabled = true;
@@ -702,15 +714,59 @@ async function submitAddData(btn) {
 }
 
 /* ───────────────────────── modals ───────────────────────── */
-function openOv(id) { $('#' + id).classList.add('on'); }
+const OV_FROM = {};                                       // what had the focus before each dialog opened, to go back to it
+function openOv(id) {
+  const o = $('#' + id);
+  if (!o.classList.contains('on')) OV_FROM[id] = document.activeElement;
+  o.classList.add('on');
+}
 const stc = s => 'st-' + String(s || '').toLowerCase().replace(/\s+/g, '-');
 const isDone = r => r.status === 'complete' || r.status === 'verified';
 const isRunning = r => r.status === 'running';
-function closeOv(id) { $('#' + id).classList.remove('on'); }
+function closeOv(id) {
+  $('#' + id).classList.remove('on');
+  const el = OV_FROM[id]; delete OV_FROM[id];
+  if (el && el !== document.body && document.contains(el) && el.offsetParent) el.focus({preventScroll: true});
+}
+const topOv = () => [...document.querySelectorAll('.ov.on')].pop();
+/* The app's own question box, used for every "are you sure" and small form. Resolves true (OK) or false.
+   text or html: what it says. No ok text: a message with one button. danger: a red button, and Cancel has the focus.
+   run: what OK does; if it fails, the message shows in the box and nothing typed is lost. */
+let ASK = null;
+function ask({title, text = '', html = '', ok = '', cancel = 'Cancel', danger = false, run = null}) {
+  if (ASK) askDone(false);
+  return new Promise(resolve => {
+    ASK = {resolve, run};
+    $('#ask-title').textContent = title; $('#ask-msg').textContent = '';
+    $('#ask-body').innerHTML = html || (text ? `<p>${esc(text)}</p>` : ''); $('#ask-body').hidden = !(html || text);
+    const yes = $('#ask-ok'), no = $('#ask-cancel');
+    yes.textContent = ok || 'OK'; yes.hidden = !ok; yes.disabled = false; yes.className = 'btn ' + (danger ? 'danger' : 'primary'); no.textContent = cancel;
+    openOv('ov-ask');
+    setTimeout(() => (html && run && $('#ask-body').querySelector('input,select,textarea') || (ok && !danger ? yes : no)).focus(), 30);
+  });
+}
+function askDone(ok) { const a = ASK; ASK = null; closeOv('ov-ask'); if (a) a.resolve(ok); }
+$('#ask-cancel').onclick = () => askDone(false);
+$('#ask-ok').onclick = async () => {
+  const a = ASK; if (!a) return;
+  if (!a.run) return askDone(true);
+  $('#ask-ok').disabled = true; $('#ask-msg').textContent = '';
+  try { await a.run(); if (ASK === a) askDone(true); }
+  catch (e) { if (ASK === a) $('#ask-msg').textContent = e.message; }
+  finally { $('#ask-ok').disabled = false; }
+};
+/* Tab stays inside the open dialog. */
+document.addEventListener('keydown', e => {
+  const o = e.key === 'Tab' && topOv(); if (!o) return;
+  const f = [...o.querySelectorAll('button,input,select,textarea,a[href],summary,[tabindex="0"]')].filter(x => !x.disabled && x.offsetParent);
+  if (!f.length) return;
+  const first = f[0], last = f[f.length - 1], at = document.activeElement;
+  if (!o.contains(at) || (e.shiftKey ? at === first : at === last)) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+});
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
-  const open = [...document.querySelectorAll('.ov.on')].pop();
-  if (open) { if (open.id === 'ov-name') nmDone(false); else if (open.id === 'ov-db') dbqDone(false); else open.classList.remove('on'); return; }
+  const open = topOv();
+  if (open) { if (open.id === 'ov-name') nmDone(false); else if (open.id === 'ov-ask') askDone(false); else closeOv(open.id); return; }
   const more = $('#jm-more');
   if (more && more.open) { more.open = false; more.querySelector('summary').focus(); return; }
   if (jobOpen()) closeDrawer();
@@ -851,10 +907,6 @@ function njNames(me, saved, recent) {   // this PC's name, then the saved names,
     if (n && !seen.has(k)) { seen.add(k); out.push(n); }
   });
   return out;
-}
-function stockFor(part, stock) {   // the stock item with this part number, or null
-  const k = String(part || '').trim().toLowerCase();
-  return (k && stock.find(s => s.part.toLowerCase() === k)) || null;
 }
 function fillPartList(m) {   // Item code choices: the stock list only (codes typed on earlier jobs are not offered; any code can still be typed)
   $('#dl-parts').innerHTML = (m.stock || []).map(t => `<option value="${esc(t.part)}"${t.size && t.inlay ? ` label="${esc(t.size + ' · ' + t.inlay)}"` : ''}>`).join('');
@@ -1420,9 +1472,9 @@ function batchNumber() {
   });
 }
 function batchFilled() { return batchBodies().filter(tb => !tb.classList.contains('done') && [...tb.querySelectorAll('input')].some(i => i.value.trim())).length; }
-function clearBatch() {
+async function clearBatch() {
   const n = batchFilled();
-  if (n && !confirm(`Clear all ${n} row${n > 1 ? 's' : ''} that haven't been created?`)) return;
+  if (n && !await ask({title: `Clear ${n} row${n > 1 ? 's' : ''}?`, text: 'They have not been created as jobs yet, so what was typed is lost.', ok: 'Clear rows', danger: true})) return;
   batchBodies().forEach(tb => tb.remove()); addBatchRows(8); $('#b-msg').textContent = $('#b-paste').textContent = ''; validateBatch();
 }
 function clearDoneBatch() {
@@ -1762,7 +1814,7 @@ async function tlNewFolder() {
 }
 async function tlReplace(id, input) {
   const f = input.files[0]; input.value = ''; if (!f) return;
-  if (!confirm(`Replace "${TL.cur.name}" with "${f.name}"?\n\nThe current file is kept under Previous versions. Jobs that already copied it aren't changed.`)) return;
+  if (!await ask({title: 'Replace this template file?', text: `"${TL.cur.name}" will use "${f.name}". The current file is kept under Previous versions. Jobs that already copied it aren't changed.`, ok: 'Replace file'})) return;
   if (!await tlWho()) return;
   const fd = new FormData(); fd.append('file', f);
   try { await api(`/api/templates/${id}/replace`, {method: 'POST', body: fd}); toast('File replaced'); await tlRefresh(id); }
@@ -1770,7 +1822,7 @@ async function tlReplace(id, input) {
 }
 async function tlRemove() {
   const t = TL.cur;
-  if (!confirm(`Remove "${t.name}" from the library?\n\nThe file moves to the _Removed folder inside Master Templates, so it can be put back by hand. Jobs that already copied it aren't affected.`)) return;
+  if (!await ask({title: `Remove "${t.name}" from the library?`, text: "The file moves to the _Removed folder inside Master Templates, so it can be put back by hand. Jobs that already copied it aren't affected.", ok: 'Remove template', danger: true})) return;
   if (!await tlWho()) return;
   try { await api(`/api/templates/${t.id}/remove`, {method: 'POST'}); toast('Removed'); TL.sel = null; TL.cur = null; await loadTemplates(); }
   catch (e) { toast(e.message, true); }
@@ -1969,7 +2021,7 @@ async function toggleImportant(id, imp) {
   catch (e) { toast(e.message, true); }
 }
 async function deleteNote(id) {
-  if (!confirm('Delete this note?')) return;
+  if (!await ask({title: 'Delete this note?', ok: 'Delete note', danger: true})) return;
   try { await api('/api/notes/' + id, {method: 'DELETE'}); afterNoteChange(); }
   catch (e) { toast(e.message, true); }
 }
@@ -2043,8 +2095,8 @@ function rtPick(pick, dflt) {
 /* roll-tracker-logic:end */
 /* db-guide-logic:start */
 /* Plain helpers for the database guide (tested in tests/db_guide_test.js). g is db_guide from /api/jobs/<id>. */
-const DB_STATE = {ok: ['\u2713', 'Normal'], soon: ['\u25B2', 'Change soon'], action: ['!', 'Action needed'], error: ['\u2715', 'Stop']};
-function dbState(status) { const s = DB_STATE[status] || DB_STATE.ok; return {glyph: s[0], word: s[1]}; }
+const DB_STATE = {ok: ['Clear to print', 'st-complete'], soon: ['Change soon', 'st-pending'], action: ['Action needed', 'st-pending'], error: ['Stop', 'bad']};
+function dbState(status) { const s = DB_STATE[status] || DB_STATE.ok; return {word: s[0], cls: s[1]}; }
 function dbFile(g, key) { return (g && g.files || []).find(f => f.key === key) || null; }
 function dbFileWords(f) { return f ? f.label + (f.name ? ' (' + f.name + ')' : '') : ''; }
 /* The badge on a roll row: where this roll changes database, or null. */
@@ -2053,20 +2105,44 @@ function dbRowBadge(g, n) {
   const c = (g.changes || []).filter(x => x.roll_number === n);
   if (!c.length) return null;
   const f = dbFile(g, c[0].to_key), short = f ? f.short : '';
-  return c[0].inside ? {text: '\u21C4 ' + short + ' @' + c[0].at, cross: true, title: 'Switch to ' + dbFileWords(f) + ' at label ' + c[0].at + ' of this roll'}
-    : {text: '\u25B6 ' + short, cross: false, title: 'This roll starts ' + dbFileWords(f)};
+  const lbl = x => (dbFile(g, x.to_key) || {}).label || 'the next database', at = x => Number(x.at).toLocaleString('en-US');
+  // a roll can start one database and switch to the next part way: the line names every change, in order
+  const line = c.map((x, i) => (i ? 'switch to ' : x.inside ? 'Switch to ' : 'Load ') + lbl(x) + (x.inside ? ` at label ${at(x)}` + (i || c.length > 1 ? '' : ` of roll ${n}`) : ` before roll ${n}`)).join(', then ');
+  return c[0].inside ? {text: '\u21C4 ' + short + ' @' + c[0].at, cross: true, line, title: 'Switch to ' + dbFileWords(f) + ' at label ' + at(c[0]) + ' of this roll'}
+    : {text: '\u25B6 ' + short, cross: false, line, title: 'This roll starts ' + dbFileWords(f)};
 }
 /* What the roll prints, one line per database it uses. */
 function dbRollLines(g, n) {
   const segs = g && g.rolls ? g.rolls[String(n)] || [] : [];
   return segs.map((s, i) => ({key: s.key, file: dbFile(g, s.key), from: s.from, to: s.to, at: s.at, count: s.count, switchAt: i > 0 ? s.at : null}));
 }
+/* The databases drawn in the panel. A long job shows the done ones as a count, then the database in use and the next
+   two, then a count of the rest; all of them once opened. Returns {before, list, after}. */
+const DB_TILES = 6;
+function dbTiles(g, all) {
+  const f = g.files || [];
+  if (all || f.length <= DB_TILES) return {before: 0, list: f, after: 0};
+  const at = Math.max(0, f.findIndex(x => x.key === g.current.key)), from = Math.max(0, Math.min(at, f.length - 3));
+  const list = f.filter((x, i) => (i >= from && i < from + 3) || x.missing || x.state === 'active');
+  const first = f.indexOf(list[0]);
+  return {before: first, list, after: f.length - first - list.length};
+}
+/* Where one database stands: the word on its tile. */
+function dbTileState(g, f) {
+  if (f.missing) return {word: 'Missing', cls: 'bad'};
+  if (f.state === 'done') return {word: 'Done', cls: 'done'};
+  if (f.key === g.current.key) return {word: f.printing || f.produced ? 'In use' : 'Load first', cls: 'now'};
+  if (f.state === 'active') return {word: 'In use', cls: 'now'};
+  if (g.next && g.next.to_key === f.key) return {word: 'Next', cls: 'nx'};
+  return {word: 'Later', cls: ''};
+}
 /* Running roll waiting on a switch confirmation, or null. */
 function dbRollSwitch(g, n) { return (g && g.switches || []).find(s => s.roll_number === n) || null; }
 /* db-guide-logic:end */
-let FLOOR = [], FLOOR_FILTER = 'running', WORK = null, WORK_ROLL = null, ROLL_FILTER = 'all', RECS = {};
+let FLOOR = [], FLOOR_FILTER = pref('floor_filter', 'running'), WORK = null, WORK_ROLL = null, ROLL_FILTER = 'all', RECS = {};
 let PRINTERS = {printers: [], busy: []};
 function setRollFilter(k) { ROLL_FILTER = k; renderWorkKeep(); }
+function setFloorFilter(k) { FLOOR_FILTER = k; setPref('floor_filter', k); renderFloor(); }
 const FFILTERS = [['all', 'All', () => true], ['running', 'Active', j => j.status === 'In Progress'], ['queued', 'Queued', j => j.status === 'Pending'],
   ['hold', 'On hold', j => j.status === 'On Hold']];
 /* Encoder names come from Settings (GET /api/floor/config), loaded once. Empty list: no Name pickers, actions ask by popup. */
@@ -2087,12 +2163,13 @@ async function loadFloor(keepWork) {
   await Promise.all([loadPrinters(), loadEncoders()]);
   renderFloor();
   if (WORK && !keepWork) openWork(WORK.job.id, true);
-  else if (!WORK && $('#v-rolls').classList.contains('on') && innerWidth > 1100) {   // desktop, nothing picked yet: open the job at the top
+  else if (!WORK && !WORK_WANT && $('#v-rolls').classList.contains('on') && innerWidth > 1100) {   // desktop, nothing picked yet: open the job at the top
     const first = document.querySelector('#floor-cards .fc');        // (the most recently touched running job)
     if (first) first.click();
   }
 }
 function renderFloor() {
+  if (!FFILTERS.some(f => f[0] === FLOOR_FILTER)) FLOOR_FILTER = 'running';
   $('#floor-sel').innerHTML = FFILTERS.map(([k, l, f]) =>
     `<option value="${k}" ${k === FLOOR_FILTER ? 'selected' : ''}>${l} (${FLOOR.filter(f).length})</option>`).join('');
   const q = $('#q-floor').value.toLowerCase().trim();
@@ -2130,9 +2207,17 @@ function trackJob(id) { closeDrawer(); showView('rolls'); openWork(id); }
 
 const workBusy = () => { const a = document.activeElement, p = $('#pausebox');
   return !!((a && a.closest && a.closest('#work') && a.matches('input,textarea,select')) || (p && p.classList.contains('on'))); };
+/* The job somebody asked for and is still loading. Only the last one asked for is drawn, and a background refresh or
+   the "open the top job" on arrival never replaces it. */
+let WORK_WANT = null;
 async function openWork(id, quiet) {
+  if (quiet) { if (WORK_WANT) return; } else WORK_WANT = {id};
+  const want = WORK_WANT;
   let d;
-  try { d = await api('/api/jobs/' + id); } catch (e) { if (!quiet) toast(e.message, true); return; }
+  try { d = await api('/api/jobs/' + id); }
+  catch (e) { if (!quiet && WORK_WANT === want) { WORK_WANT = null; toast(e.message, true); } return; }
+  if (WORK_WANT !== want) return;
+  WORK_WANT = null;
   const draft = noteDraft();
   const sameJob = WORK && WORK.job.id === id;
   if (quiet && sameJob && workBusy()) return;   // background refresh: don't wipe an open dropdown or a typed note
@@ -2229,7 +2314,7 @@ function rollRowHtml(r, noteRolls) {
   const act = rtRowAction(st, pk, namesOn), need = ROW_NEED && ROW_NEED.n === n ? ROW_NEED.missing : {};
   const printerVal = st === 'pending' ? pk.printer : r.printer, nameVal = st === 'done' ? r.completed_by : pk.name;
   const tail = st === 'done'
-    ? `<span class="rr-when">${r.completed_at ? esc(r.completed_at.slice(5, 16).replace('-', '/')) + ' done' : 'done'}</span>`
+    ? `<span class="rr-when">${r.completed_at ? esc(r.completed_at.slice(5, 16).replace('-', '/')) : 'Done'}</span>`
     : `<button class="rr-act ${st === 'running' ? 'complete' : 'start'} ${act.ready ? '' : 'dash'}" onclick="rowAct(${n})"
         aria-label="${st === 'running' ? 'Complete' : 'Start'} roll ${n}" ${act.ready ? '' : `title="${esc(rtNeedText(n, act.missing))}"`}>${st === 'running' ? '\u2713 Complete' : '\u25b6 Start'}</button>`;
   return `<div class="rrow s-${st} ${on ? 'on' : ''}" data-n="${n}" role="listitem">
@@ -2270,9 +2355,9 @@ function rowNeed(n, missing) {
   ROW_NEED = {n, missing}; WORK_ROLL = n; renderWorkKeep();
   listReveal(`.rrow[data-n="${n}"]`);
 }
-function busyOk(name, r) {
+async function busyOk(name, r) {
   const o = name && busyOn(name, WORK.job.id, r.roll_number);
-  return !o || confirm(`${name} is running ${o.customer} ${o.job_ticket || o.job_number}, roll ${o.roll_number}. Put roll ${r.roll_number} on it too?`);
+  return !o || ask({title: `${name} is already running a roll`, text: `${o.customer} ${o.job_ticket || o.job_number}, roll ${o.roll_number}. Put roll ${r.roll_number} on it too?`, ok: `Use ${name} anyway`});
 }
 async function rowPick(n, key, value) {
   const r = rollByNo(n), j = WORK.job, k = rowKey(n), st = RSTATE(r);
@@ -2280,7 +2365,7 @@ async function rowPick(n, key, value) {
   if (st === 'running' && key === 'printer') {
     if (value === (r.printer || '')) return rowRefresh(n, key);
     if (ENCODERS.length && !pickOf(k).name) { rowNeed(n, {printer: false, name: true}); return; }
-    if (!busyOk(value, r)) return rowRefresh(n, key);
+    if (!await busyOk(value, r)) return rowRefresh(n, key);
     const who = await rollWho(n, value ? `Who is loading roll ${n} on ${value}?` : `Who is taking roll ${n} off its printer?`); if (!who) return rowRefresh(n, key);
     INFLIGHT.add(k);
     try {
@@ -2310,7 +2395,7 @@ async function rowAct(n) {
   INFLIGHT.add(k);
   try {
     if (act.kind === 'start') {
-      if (!busyOk(pk.printer, r)) { ROW_PICK[k] = {...pk, printer: ''}; return rowRefresh(n); }
+      if (!await busyOk(pk.printer, r)) { ROW_PICK[k] = {...pk, printer: ''}; return rowRefresh(n); }
       const who = await rollWho(n, `Who is loading roll ${n} on ${pk.printer}?`); if (!who) return;
       if (!await dbSend(`/api/jobs/${j.id}/rolls/${n}/printer`, {printer: pk.printer, operator: who})) return;
       toast(`Roll ${n} is on ${pk.printer}`);
@@ -2326,10 +2411,12 @@ async function rowAct(n) {
   } catch (e) { toast(e.message, true); }
   finally { INFLIGHT.delete(k); }
 }
-/* A line above each roll where the database changes, so the change is seen before the roll is started. */
+/* A line above each roll where the database changes, so the change is seen before the roll is started.
+   Only the next change is highlighted. */
 function rollRowsHtml(list, noteRolls) {
-  return list.map(r => { const bd = dbRowBadge(WORK.db_guide, r.roll_number);
-    return (bd ? `<div class="rr-sep ${bd.cross ? 'x' : ''}" role="presentation">${esc(bd.cross ? `${bd.title.replace(' of this roll', ' of roll ' + r.roll_number)}` : `Roll ${r.roll_number} starts ${bd.title.replace('This roll starts ', '')}`)}</div>` : '')
+  const g = WORK.db_guide, next = g && g.next ? g.next.roll_number : null;
+  return list.map(r => { const bd = dbRowBadge(g, r.roll_number);
+    return (bd ? `<div class="rr-sep ${r.roll_number === next ? 'nx' : ''}" role="presentation" title="${esc(bd.title)}">${esc(bd.line)}</div>` : '')
       + rollRowHtml(r, noteRolls); }).join('');
 }
 function rollBatchesHtml(rolls, noteRolls) {
@@ -2379,9 +2466,8 @@ function renderWork() {
     'In Progress': `<button class="btn" onclick="workStatus('On Hold')">Hold job</button>`,
     'On Hold': `<button class="btn primary" onclick="workStatus('In Progress')">Resume job</button>`,
   }[j.status] || '';
-  const qtyTxt = [j.upc && `<span class="data">${esc(j.upc)}</span>`, total_qty && `<span>${fmt(total_qty)} labels \u00b7 ${rolls.length} rolls of ${fmt(j.lpr)}</span>`].filter(Boolean).length
-    ? `<span class="wh-qty">${[j.upc && `<span class="data">${esc(j.upc)}</span>`, total_qty && `${fmt(total_qty)} labels \u00b7 ${rolls.length} rolls of ${fmt(j.lpr)}`].filter(Boolean).join(' \u00b7 ')}</span>` : '';
-  const pct = n => rolls.length ? n / rolls.length * 100 : 0;
+  const qty = [j.upc && `<span class="data">${esc(j.upc)}</span>`, total_qty && `${fmt(total_qty)} labels \u00b7 ${rolls.length} rolls of ${fmt(j.lpr)}`].filter(Boolean).join(' \u00b7 ');
+  const qtyTxt = qty ? `<span class="wh-qty">${qty}</span>` : '';
 
   const listHtml = !rolls.length ? `<div class="ticketnote">This job has no rolls to track (no UPC or labels per roll).</div>` : `
     ${done === rolls.length ? `<div class="alldone"><b>All ${rolls.length} rolls done.</b>
@@ -2395,13 +2481,12 @@ function renderWork() {
 
   $('#work').innerHTML = `
     <div class="w-head">
-      <span class="wh-dot ${stc(j.status)}" role="img" aria-label="Job status: ${esc(j.status)}" title="${esc(j.status)}"></span>
-      <div class="wh-l1"><h2>${esc(j.customer)}</h2>
+      <div class="wh-l1"><h2>${esc(j.customer)}</h2><span class="pill ${stc(j.status)}">${esc(j.status)}</span>
         <span class="wh-tk">ticket <b>${esc(j.job_ticket || '\u2014')}</b> ${j.inlay_type ? ' \u00b7 ' + esc(j.inlay_type) : ''}${j.ribbon ? ' \u00b7 ribbon ' + ribbonHtml(j.ribbon) : ''}</span>
-        ${qtyTxt}<span class="grow"></span>${statusBtns}
+        ${qtyTxt}${j.due_date ? `<span class="wh-qty">due ${dueHtml(j, localIso())}</span>` : ''}<span class="wh-acts">${statusBtns}
         <button class="btn" onclick="openFolder(${j.id}, ${esc(JSON.stringify(j.folder_path || ''))})" ${j.folder_path ? '' : 'disabled'}>Open folder</button>
         <button class="btn" onclick="window.open('/jobs/${j.id}/roll-sheet?print=1','_blank')" ${rolls.length ? '' : 'disabled'}>Print roll sheet</button>
-        <button class="btn" onclick="openJob(${j.id})">Job details</button></div>
+        <button class="btn" onclick="openJob(${j.id})">Job details</button></span></div>
       <div class="wh-l2">${importantNotesHtml()}</div>
     </div>
     <div class="w-body2 ${PANEL_OPEN || !currentRoll() ? '' : 'closed'}">
@@ -2414,53 +2499,60 @@ function renderWork() {
 
 
 /* ── Database guide (db_guide.py) ──
-   The strip above the rolls answers: which database now, labels done, records left, next change, next database,
-   cleared to continue, and what to do next. Starting a roll on a new database, or completing a roll that crosses into
-   the next one, asks the encoder to confirm the file first (the server refuses until they do). */
+   The card above the rolls answers: which database now, what to do next, and where each database stands. Starting a
+   roll on a new database, or completing a roll that crosses into the next one, asks the encoder to confirm the file
+   first (the server refuses until they do). */
+let DB_ALL = null;                                         // job id whose whole list of databases is open
+function dbToggleAll() { DB_ALL = DB_ALL === WORK.job.id ? null : WORK.job.id; renderWorkKeep(); }
+/* Full path of a data file, for BarTender's file box; '' when the file or the job folder is not known. */
+function dbPath(f) { return f && f.name && WORK.job.folder_path ? fullPath(WORK.job.folder_path, 'Data/' + f.name) : ''; }
+function dbCopyBtn(f) {
+  const p = dbPath(f);
+  return p ? `<button class="rr-cp" data-path="${esc(p)}" onclick="copyThis(this)" title="Copy the path of ${esc(f.name)}" aria-label="Copy the path of ${esc(f.name)}">${COPY_ICON}</button>` : '';
+}
+function dbTileHtml(g, f) {
+  const st = dbTileState(g, f), rolls = f.first_roll ? (f.first_roll === f.last_roll ? `Roll ${f.first_roll}` : `Rolls ${f.first_roll}–${f.last_roll}`) : '';
+  const left = f.state === 'done' ? `${fmt(f.records)} records` : f.produced ? `${fmt(f.left)} of ${fmt(f.records)} left` : `${fmt(f.records)} records`;
+  return `<li class="db-tile ${st.cls}" title="${esc(f.name || 'File not found')}">
+    <span class="t"><b>${esc(f.label)}</b><span class="w">${st.word}</span>${dbCopyBtn(f)}</span>
+    <span class="minibar" aria-hidden="true"><i style="width:${f.records ? Math.min(100, f.produced / f.records * 100) : 0}%"></i><i class="r" style="width:${f.records ? Math.min(100, f.printing / f.records * 100) : 0}%"></i></span>
+    <span class="s">${[left, rolls].filter(Boolean).join(' · ')}</span></li>`;
+}
 function dbPanelHtml() {
   const g = WORK.db_guide; if (!g) return '';
-  const st = dbState(g.status), c = g.current, nx = g.next;
-  const facts = [
-    `Labels done <b>${fmt(g.produced)}</b> of ${fmt(g.total)}`,
-    `Now <b>${esc(c.label)}</b>: ${fmt(c.left)} of ${fmt(c.records)} records left`,
-    nx ? `Next change <b>roll ${nx.roll_number}${nx.inside ? ', label ' + fmt(nx.at) : ''}</b> (in ${fmt(nx.labels_until)} labels)` : (g.multi ? 'No more changes' : 'One database for this job'),
-    nx ? `Next database <b>${esc(nx.to.label)}</b>` : '',
-    `Cleared to print <b>${g.clear ? 'Yes' : 'No'}</b>`,
-  ].filter(Boolean).map(x => `<span>${x}</span>`).join('');
-  const files = g.multi ? `<div class="dbg-files" aria-label="Databases">${g.files.map(f => `<span class="dbg-file ${f.state} ${f.missing ? 'missing' : ''}" title="${esc((f.name || 'File not found') + ' \u00b7 ' + fmt(f.records) + ' records' + (f.first_roll ? ' \u00b7 rolls ' + f.first_roll + '\u2013' + f.last_roll : ''))}">${f.state === 'done' ? '\u2713 ' : f.state === 'active' ? '\u25CF ' : ''}${esc(f.short)}${f.missing ? ' missing' : ''}<i style="width:${f.records ? Math.min(100, f.produced / f.records * 100) : 0}%"></i></span>`).join('')}</div>` : '';
-  const notes = [...g.problems.slice(1).map(p => `<div class="dbg-warn bad">\u2715 ${esc(p)}</div>`), ...g.warnings.map(w => `<div class="dbg-warn">\u25B2 ${esc(w)}</div>`)].join('');
-  return `<section class="dbg ${g.status}" aria-label="Database" aria-live="polite">
-    <div class="dbg-top"><span class="dbg-badge"><span aria-hidden="true">${st.glyph}</span>${st.word}</span>
-      <div class="dbg-txt"><b>${esc(g.headline)}</b><p>${esc(g.action)}</p></div></div>
-    <div class="dbg-facts">${facts}</div>${notes}
-    <div class="dbg-foot">${files}<span class="grow"></span><div class="dbg-acts"><button class="btn sm" onclick="dbReport()">Report a problem</button>
-        <button class="btn sm" onclick="dbHistory()">History${g.events.length ? ' (' + g.events.length + ')' : ''}</button>
-        <button class="btn sm" onclick="dbCheck(this)" title="Read each data file and compare it with the plan">Check files</button></div></div></section>`;
+  const st = dbState(g.status), one = g.files[0], open = g.total > g.produced;
+  const notes = [...g.problems.slice(1).map(p => ['bad', p]), ...g.warnings.map(w => ['', w])]
+    .map(([c, t]) => `<p class="db-note ${c}">${esc(t)}</p>`).join('');
+  const quiet = g.status === 'ok' && !g.multi;             // one file, nothing to change: one line is enough
+  const head = !open ? 'Every roll is done.' : g.multi ? `Print from ${g.current.label}` : one.name || 'One database for the whole job';
+  const say = quiet ? (open ? `${fmt(one.records)} records, one database for the whole job.` : '') : g.action;
+  let tiles = '';
+  if (g.multi) {
+    const t = dbTiles(g, DB_ALL === WORK.job.id);
+    const more = (n, w) => n > 0 ? `<li class="db-more"><button class="btn sm quiet" onclick="dbToggleAll()">${n} ${w}</button></li>` : '';
+    tiles = `<ul class="db-tiles" aria-label="Databases">${more(t.before, 'before')}${t.list.map(f => dbTileHtml(g, f)).join('')}${more(t.after, 'more')}${
+      DB_ALL === WORK.job.id && g.files.length > DB_TILES ? '<li class="db-more"><button class="btn sm quiet" onclick="dbToggleAll()">Show less</button></li>' : ''}</ul>`;
+  }
+  return `<section class="rt-card db-card s-${g.status}" aria-label="Database">
+    <div class="db-head"><span class="pill ${st.cls}">${st.word}</span>
+      <div class="db-say" aria-live="polite"><b>${esc(head)}</b>${say ? `<span>${esc(say)}</span>` : ''}</div>
+      <div class="db-acts">${quiet ? dbCopyBtn(one) : ''}<button class="btn sm" onclick="dbCheck(this)" title="Read each data file and compare it with the plan">Check files</button>
+        <button class="btn sm" onclick="dbHistory()">History${g.events.length ? ` (${g.events.length})` : ''}</button>
+        <button class="btn sm" onclick="dbReport()">Report a problem</button></div></div>
+    ${tiles}${notes}</section>`;
 }
+/* The selected roll's lines in the side panel: which records it prints from which database. */
 function rpDbHtml(r, st) {
   const g = WORK.db_guide; if (!g) return '';
   const lines = dbRollLines(g, r.roll_number); if (!lines.length) return '';
-  const sw = st === 'running' ? dbRollSwitch(g, r.roll_number) : null;
+  const sw = st === 'running' ? dbRollSwitch(g, r.roll_number) : null, now = g.roll_now[String(r.roll_number)];
   const unconf = st === 'running' && (g.unconfirmed || []).includes(r.roll_number);
-  const ln = l => `<div>${l.switchAt ? `From label <b>${fmt(l.switchAt)}</b>: ` : ''}<b>${esc(l.file ? l.file.label : '')}</b> records ${fmt(l.from)}\u2013${fmt(l.to)}${l.file && l.file.name ? ` <small style="color:var(--muted)">${esc(l.file.name)}</small>` : ''}</div>`;
-  return `<div class="rp-db" aria-label="Database for this roll">${lines.map(ln).join('')}
-    ${sw ? `<div class="sw"><b>Switch at label ${fmt(sw.at)}.</b> Load ${esc(dbFileWords(dbFile(g, sw.key)))} and print records ${fmt(sw.from_record)}\u2013${fmt(sw.to_record)}.
-      <div style="margin-top:4px"><button class="btn primary sm" onclick="dbConfirm(${r.roll_number}, '${esc(sw.key)}')">I switched to ${esc(dbFile(g, sw.key).label)}</button></div></div>` : ''}
-    ${unconf ? `<div class="sw">Started without a database confirmation. <button class="btn sm" onclick="dbConfirm(${r.roll_number}, '${esc(g.roll_now[String(r.roll_number)])}')">Confirm ${esc(dbFile(g, g.roll_now[String(r.roll_number)]).label)} is loaded</button></div>` : ''}
-    <div><button class="rp-link" onclick="dbReport(${r.roll_number})">Report a problem on this roll</button></div></div>`;
+  const ln = l => `<div class="rp-kv"><span>${esc(l.file ? l.file.label : 'Database')}</span><span class="data">${fmt(l.from)}–${fmt(l.to)}${l.switchAt ? `<small>from label ${fmt(l.switchAt)}</small>` : ''}</span>${dbCopyBtn(l.file)}</div>`;
+  const ask = (text, btn, key) => `<div class="warnbox">${text}<button class="btn primary sm" onclick="dbConfirm(${r.roll_number}, '${esc(key)}')">${esc(btn)}</button></div>`;
+  return `<div class="rp-data" aria-label="Database for this roll">${lines.map(ln).join('')}
+    ${sw ? ask(`At label ${fmt(sw.at)}, load ${esc(dbFile(g, sw.key).label)} and print records ${fmt(sw.from_record)}–${fmt(sw.to_record)}.`, `I switched to ${dbFile(g, sw.key).label}`, sw.key) : ''}
+    ${unconf ? ask('Started without a database confirmation. Check the printer.', `${dbFile(g, now).label} is loaded`, now) : ''}</div>`;
 }
-let DBQ_RESOLVE = null;
-function dbq(title, html, okText, cancelText = 'Cancel') {
-  return new Promise(resolve => {
-    $('#dbq-title').textContent = title; $('#dbq-body').innerHTML = html; $('#dbq-msg').textContent = '';
-    $('#dbq-ok').textContent = okText || 'OK'; $('#dbq-ok').hidden = !okText; $('#dbq-cancel').textContent = cancelText;
-    DBQ_RESOLVE = resolve; openOv('ov-db'); setTimeout(() => (okText ? $('#dbq-ok') : $('#dbq-cancel')).focus(), 30);
-  });
-}
-function dbqDone(ok) { closeOv('ov-db'); const r = DBQ_RESOLVE; DBQ_RESOLVE = null; if (r) r(ok); }
-$('#dbq-ok').onclick = () => { if (DBQ_CHECK && !DBQ_CHECK()) return; dbqDone(true); };
-$('#dbq-cancel').onclick = () => dbqDone(false);
-let DBQ_CHECK = null;
 /* Send a roll action; when the server asks for a database confirmation, show it big and resend with the answer. */
 async function dbSend(url, body) {
   try { await api(url, {method: 'POST', body}); return true; }
@@ -2468,73 +2560,71 @@ async function dbSend(url, body) {
     if (e.status !== 409 || !e.data || !['db_change', 'db_switch'].includes(e.data.problem)) throw e;
     const need = e.data.need || [], f = need[0] || {}, seg = f.seg || {};
     const start = e.data.problem === 'db_change';
-    const html = `<div class="dbq-big"><div>${start ? `Load this database on <b>${esc(body.printer || 'the printer')}</b>:` : `Roll ${f.roll_number} goes into the next database at label <b>${fmt(seg.at)}</b>. Did you switch to:`}</div>
-      <div class="dbq-file">${esc(f.label)}</div>${f.name ? `<div class="data" style="font-size:13px">${esc(f.name)}</div>` : ''}
-      <div style="margin-top:4px">Records ${fmt(seg.from)}\u2013${fmt(seg.to)}</div></div>
-      <p style="margin:8px 0 0;font-size:13.5px;color:var(--muted)">${esc(e.data.error)}</p>`;
-    DBQ_CHECK = null;
-    const ok = await dbq(start ? `Roll ${f.roll_number}: load ${f.label}` : `Roll ${f.roll_number}: switch to ${f.label}`, html,
-                         start ? `I loaded ${f.label}` : `I switched to ${f.label}`);
+    const html = `<p>${start ? `Load this database on <b>${esc(body.printer || 'the printer')}</b>:` : `Roll ${f.roll_number} goes into the next database at label <b>${fmt(seg.at)}</b>. Did you switch to:`}</p>
+      <div class="db-big"><b>${esc(f.label)}</b>${dbCopyBtn(f)}${f.name ? `<span class="data">${esc(f.name)}</span>` : ''}<span>Records ${fmt(seg.from)}–${fmt(seg.to)}</span></div>
+      <p class="hint">${esc(e.data.error)}</p>`;
+    const ok = await ask({title: start ? `Roll ${f.roll_number}: load ${f.label}` : `Roll ${f.roll_number}: switch to ${f.label}`, html,
+                          ok: start ? `I loaded ${f.label}` : `I switched to ${f.label}`});
     if (!ok) { toast('Nothing changed. The roll waits for the database.'); return false; }
     await api(url, {method: 'POST', body: {...body, db_ack: start ? f.key : need.map(x => x.key)}});
     return true;
   }
 }
-async function dbSigner(q) { return panelName() || defaultSigner() || await askName(q); }
 async function dbConfirm(n, key) {
-  const who = await dbSigner(`Who is confirming the database on roll ${n}?`); if (!who) return;
+  const who = panelName() || defaultSigner() || await askName(`Who is confirming the database on roll ${n}?`); if (!who) return;
   try { await api(`/api/jobs/${WORK.job.id}/rolls/${n}/db-confirm`, {method: 'POST', body: {file_key: key, operator: who}});
     toast('Database confirmed'); await openWork(WORK.job.id); loadFloor(true); }
   catch (e) { toast(e.message, true); }
 }
 const DB_ISSUES = [['partial', 'Partial roll', 'The roll ended short. Write how many good labels it has.'],
-  ['damaged', 'Damaged labels', 'Labels or tags that are torn, void or failed. Write which ones (label numbers or serials).'],
+  ['damaged', 'Damaged labels', 'Torn, void or failed. Write which ones (label numbers or serials).'],
   ['reprint', 'Reprint', 'Records printed again. Write which records and why. Serials are never reused on another roll.'],
-  ['quantity', 'Quantity change', 'The roll or job needs more or fewer labels than planned. Your lead decides; this records it.'],
-  ['mismatch', 'Database does not match', 'The loaded file, records or EPCs don\u2019t match what this screen shows. Stop and tell your lead.'],
+  ['quantity', 'Quantity change', 'More or fewer labels than planned. Your lead decides; this records it.'],
+  ['mismatch', 'Database does not match', 'The file, records or EPCs don’t match this screen. Stop and tell your lead.'],
   ['other', 'Other problem', 'Anything else about the database or records.']];
-async function dbReport(n) {
-  const rolls = WORK.rolls, cur = n || WORK_ROLL || '';
-  DBQ_CHECK = () => {
-    const k = $('#dbr-kind').value, note = $('#dbr-note').value.trim();
-    if (!k) { $('#dbq-msg').textContent = 'Pick what happened'; return false; }
-    if ((k === 'other' || k === 'mismatch') && !note) { $('#dbq-msg').textContent = 'Write what happened'; return false; }
-    return true;
-  };
-  const html = `<label class="f">What happened<select class="i" id="dbr-kind" onchange="$('#dbr-help').textContent=(DB_ISSUES.find(x=>x[0]===this.value)||['','',''])[2]">
-      <option value="">Pick one\u2026</option>${DB_ISSUES.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></label>
-    <p id="dbr-help" style="margin:0;font-size:13px;color:var(--muted)"></p>
-    <label class="f">Roll<select class="i" id="dbr-roll"><option value="">Whole job</option>${rolls.map(r => `<option value="${r.roll_number}" ${r.roll_number === cur ? 'selected' : ''}>Roll ${r.roll_number}</option>`).join('')}</select></label>
-    <label class="f">Labels affected (optional)<input class="i" id="dbr-count" type="number" min="0" step="1" inputmode="numeric"></label>
-    <label class="f">What happened, in your words<textarea class="i" id="dbr-note" rows="3" maxlength="1000"></textarea></label>
-    <p style="margin:0;font-size:12.5px;color:var(--muted)">Saved in the database history and as a roll note. Serials, rolls and files are not changed.</p>`;
-  const ok = await dbq('Report a problem', html, 'Save report'); DBQ_CHECK = null;
-  if (!ok) return;
-  const body = {issue: $('#dbr-kind').value, roll_number: $('#dbr-roll').value, count: $('#dbr-count').value, note: $('#dbr-note').value.trim()};
-  const who = await dbSigner('Who is reporting this?'); if (!who) return;
-  try { await api(`/api/jobs/${WORK.job.id}/db-issues`, {method: 'POST', body: {...body, operator: who}});
-    toast('Problem saved'); await openWork(WORK.job.id); }
-  catch (e) { toast(e.message, true); }
+/* The report stays open until it is saved, so a refused save never loses what was typed. */
+async function dbReport() {
+  const job = WORK.job.id, me = panelName() || defaultSigner(), names = [...ENCODERS]; if (me && !names.includes(me)) names.push(me);
+  await ask({title: 'Report a problem', ok: 'Save report', html: `
+    <label class="f">What happened<select class="i" id="dbr-kind" onchange="$('#dbr-help').textContent=(DB_ISSUES.find(x=>x[0]===this.value)||['','',''])[2]">
+      <option value="">Pick one…</option>${DB_ISSUES.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select><span class="hint" id="dbr-help" aria-live="polite"></span></label>
+    <div class="grid2"><label class="f">Roll<select class="i" id="dbr-roll"><option value="">Whole job</option>${WORK.rolls.map(r => `<option value="${r.roll_number}" ${r.roll_number === WORK_ROLL ? 'selected' : ''}>Roll ${r.roll_number}</option>`).join('')}</select></label>
+      <label class="f">Labels affected<input class="i" id="dbr-count" type="number" min="0" step="1" inputmode="numeric" placeholder="Optional"></label></div>
+    <label class="f">In your words<textarea class="i" id="dbr-note" rows="3" maxlength="1000"></textarea></label>
+    <label class="f">Your name${names.length ? `<select class="i" id="dbr-who"><option value="">Name…</option>${names.map(x => `<option ${x === me ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`
+      : '<input class="i" id="dbr-who" list="dl-names" maxlength="40" autocomplete="off">'}</label>
+    <p class="hint">Saved in the database history and as a roll note. Serials, rolls and files are not changed.</p>`,
+  run: async () => {
+    const kind = $('#dbr-kind').value, note = $('#dbr-note').value.trim(), who = $('#dbr-who').value.trim();
+    if (!kind) throw new Error('Pick what happened');
+    if ((kind === 'other' || kind === 'mismatch') && !note) throw new Error('Write what happened');
+    if (!who) throw new Error('Pick your name');
+    await api(`/api/jobs/${job}/db-issues`, {method: 'POST', body: {issue: kind, roll_number: $('#dbr-roll').value, count: $('#dbr-count').value, note, operator: who}});
+    rememberSigner(who); toast('Problem saved');
+    if (WORK.job.id === job) await openWork(job);
+  }});
 }
-const DB_EV = {loaded: 'Loaded', switch: 'Switched', issue: 'Problem', check: 'File check'};
+const DB_EV = {loaded: 'Loaded', switch: 'Switched to', issue: 'Problem:', check: 'File check:'};
 function dbHistory() {
   const g = WORK.db_guide, ev = g.events || [];
   const line = e => {
-    const f = dbFile(g, e.file_key), what = e.kind === 'issue' ? (DB_ISSUES.find(x => x[0] === e.issue) || ['', 'Problem'])[1]
-      : e.kind === 'check' ? (e.issue === 'ok' ? 'Files match the plan' : 'Files do NOT match') : (f ? f.label : e.file_key);
-    return `<div><b>${DB_EV[e.kind] || esc(e.kind)}</b> ${esc(what)}${e.roll_number ? ' \u00b7 roll ' + e.roll_number : ''}${e.printer ? ' \u00b7 ' + esc(e.printer) : ''}${e.count != null ? ' \u00b7 ' + fmt(e.count) + ' labels' : ''}
-      <br><small>${esc((e.ts || '').slice(5, 16).replace('-', '/'))} \u00b7 ${esc(e.actor || '')}${e.note ? ' \u00b7 ' + esc(e.note) : ''}</small></div>`;
+    const f = dbFile(g, e.file_key), what = e.kind === 'issue' ? (DB_ISSUES.find(x => x[0] === e.issue) || ['', 'other'])[1]
+      : e.kind === 'check' ? (e.issue === 'ok' ? 'files match the plan' : 'files do NOT match') : (f ? f.label : e.file_key);
+    const bad = e.kind === 'issue' || (e.kind === 'check' && e.issue !== 'ok');
+    return `<div class="fi ${bad ? 'bad' : ''}"><b>${DB_EV[e.kind] || esc(e.kind)} ${esc(what)}</b>${e.note ? `<br>${esc(e.note)}` : ''}
+      <span class="meta">${[esc(e.actor || ''), esc(dayTime(e.ts)), e.roll_number && 'roll ' + e.roll_number, e.printer && esc(e.printer), e.count != null && fmt(e.count) + ' labels'].filter(Boolean).join(' · ')}</span></div>`;
   };
-  dbq('Database history', `<div class="dbh">${ev.length ? ev.map(line).join('') : 'Nothing recorded yet.'}</div>`, '', 'Close');
+  ask({title: 'Database history', html: `<div class="feed-list db-hist">${ev.length ? ev.map(line).join('') : '<div class="empty">Nothing recorded yet.</div>'}</div>`, cancel: 'Close'});
 }
 async function dbCheck(btn) {
-  btn.disabled = true;
+  btn.disabled = true; btn.textContent = 'Checking…';
   try {
-    const d = await api(`/api/jobs/${WORK.job.id}/db-check`, {method: 'POST', body: {}});
-    toast(d.ok ? 'Data files match the plan' : 'A data file does not match: ' + d.lines.filter(l => !l.endsWith('match')).join('; '), !d.ok, !d.ok);
+    const d = await api(`/api/jobs/${WORK.job.id}/db-check`, {method: 'POST', body: {operator: panelName() || defaultSigner()}});
     await openWork(WORK.job.id);
-  } catch (e) { toast(e.message, true); }
-  finally { btn.disabled = false; }
+    if (d.ok) toast(d.lines.length > 1 ? `All ${d.lines.length} data files match the plan` : 'The data file matches the plan');
+    else ask({title: 'A data file does not match', cancel: 'Close', html: `<p>Stop printing this job and tell your lead.</p>
+      <ul class="db-lines">${d.lines.map(l => `<li class="${l.endsWith('match') ? 'ok' : 'bad'}">${esc(l)}</li>`).join('')}</ul>`});
+  } catch (e) { toast(e.message, true); btn.disabled = false; btn.textContent = 'Check files'; }
 }
 
 /* Selected roll: notes/history tabs (the panel itself is rollPanelHtml, below). */
@@ -2618,7 +2708,7 @@ function rollPanelHtml() {
     : st === 'done' ? `Done ${t(r.completed_at)}${r.completed_by ? ' by ' + esc(r.completed_by) : ''}` : 'Not started';
   const acts = st === 'running' ? `<button class="rp-link" onclick="rollAction('pending', 'Reset roll ${n} to not started?')">Reset</button>
       <button class="rp-btn" onclick="showLeft()">Left in progress\u2026</button>`
-    : st === 'done' ? `<button class="rp-btn" onclick="rollAction('running', 'Reopen roll ${n}? It goes back to in progress.')">Reopen</button>` : '';
+    : st === 'done' ? `<button class="rp-btn" onclick="rollAction('running', 'Reopen roll ${n}?')">Reopen</button>` : '';
   const cp = (v, what) => `<button class="rp-copy" data-copy="${esc(String(v))}" onclick="copyRaw(this)" title="Copy ${what}" aria-label="Copy ${what}">${COPY_ICON}</button>`;
   const tags = r.serial_start ? `<div class="rp-kv"><span>Serials</span><span class="data rp-ser">${fmt(r.serial_start)}\u2013${fmt(r.serial_end)}</span>${cp(r.serial_start + '-' + r.serial_end, 'serial range')}</div>
       <div class="rp-kv"><span>First EPC</span><span class="data">${epc(r.epc_start)}</span>${cp(r.epc_start, 'first EPC')}</div>
@@ -2665,7 +2755,7 @@ async function rollAction(status, confirmText) {
 async function rollActionRun(n, status, confirmText) {
   const q = {paused: `Who is leaving roll ${n} in progress?`, running: `Who is reopening roll ${n}?`, pending: `Who is resetting roll ${n}?`}[status];
   const who = await panelWho(q); if (!who) return;
-  if (confirmText && !confirm(confirmText)) return;
+  if (confirmText && !await ask({title: confirmText, text: status === 'running' ? 'It goes back to in progress.' : 'Its printer and times are cleared. The serials stay the same.', ok: status === 'running' ? 'Reopen roll' : 'Reset roll', danger: status === 'pending'})) return;
   const note = status === 'paused' ? ($('#pause-why')?.value || '').trim() : '';
   if (status === 'paused' && (currentRoll() || {}).status === 'paused') {
     /* Already left in progress: the server ignores paused -> paused, so keep the note through the job notes endpoint. */
@@ -2715,10 +2805,9 @@ document.querySelectorAll('#feed-seg button').forEach(b => b.onclick = () => {
 });
 function feedHtml(items, withDays = true) {
   let h = '', lastDay = null;
-  const today = localIso();
   items.forEach(it => {
     const d = it.ts.slice(0, 10);
-    if (withDays && d !== lastDay) { h += `<div class="fi day">${d === today ? 'Today' : d}</div>`; lastDay = d; }
+    if (withDays && d !== lastDay) { h += `<div class="fi day">${esc(feedDay(d))}</div>`; lastDay = d; }
     h += `<button class="fi k-${esc(it.kind)}" ${it.job_id && withDays ? `onclick="openJob(${it.job_id})"` : 'style="cursor:default"'}>
       ${esc(it.message)}<span class="meta">${esc(it.actor || '')}${it.actor ? ', ' : ''}${ago(it.ts)}</span></button>`;
   });
@@ -2791,9 +2880,8 @@ function feedRow(b) {
     <span class="when"><time>${esc(feedAgo(top.ts))}</time>${top.actor ? `<span class="op">${esc(top.actor)}</span>` : ''}</span></button>`;
 }
 function feedDay(d) {
-  const t = new Date(), y = new Date(Date.now() - 864e5), iso = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
-  if (d === iso(t)) return 'Today';
-  if (d === iso(y)) return 'Yesterday';
+  if (d === localIso()) return 'Today';
+  if (d === localIso(new Date(Date.now() - 864e5))) return 'Yesterday';
   return new Date(d + 'T12:00').toLocaleDateString(undefined, {weekday: 'short', month: 'short', day: 'numeric'});
 }
 async function loadFeed() {
@@ -3051,7 +3139,7 @@ document.querySelectorAll('#stk-filter button').forEach(b => b.onclick = () => {
 });
 async function removeStock(i) {
   const r = STK_ROWS[i];
-  if (!confirm(`Remove ${r.part_number} from the stock list?\n\nJobs that already used it keep their label size and inlay.`)) return;
+  if (!await ask({title: `Remove ${r.part_number} from the stock list?`, text: 'Jobs that already used it keep their label size and inlay.', ok: 'Remove item code', danger: true})) return;
   try { await api('/api/stock/' + r.id, {method: 'DELETE'}); toast(r.part_number + ' removed'); stockSearch(); refreshStockMeta(); }
   catch (e) { toast(e.message, true); }
 }
@@ -3151,9 +3239,10 @@ async function toolDatabase(btn) {
     const who = await askName('Who is taking these serials?', 'A new range is recorded in the serial registry under your name.'); if (!who) return;
     body = {mode: 'new', upc, quantity: $('#db-qty').value, overage_pct: $('#db-ov').value, qty_db: $('#db-qtydb').value, note: $('#db-note').value.trim(), operator: who};
   }
-  btn.disabled = true;
+  btn.disabled = true; msg.textContent = 'Making the files…';
   try {
-    const r = await fetch('/api/tools/database', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Operator': operator()}, body: JSON.stringify(body)});
+    const r = await fetch('/api/tools/database', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Operator': operator()}, body: JSON.stringify(body)})
+      .catch(() => { throw new Error('No answer from the server.' + (DB_MODE === 'new' ? ' The serials may already be taken: look this UPC up under Serial numbers before you try again.' : ' Check that Job Manager is running, then try again.')); });
     if (!r.ok) { let d = {}; try { d = await r.json(); } catch (_) {} throw new Error(d.error || `Failed (${r.status})`); }
     const blob = await r.blob(), name = r.headers.get('X-File-Name') || 'database.xlsx', range = r.headers.get('X-Serial-Range');
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
@@ -3236,7 +3325,7 @@ async function csRetire(key, retired) {
   catch (e) { toast(e.message, true); }
 }
 async function csDelete(key) {
-  if (!confirm('Delete this data sheet? No job has used it.')) return;
+  if (!await ask({title: 'Delete this data sheet?', text: 'No job has used it.', ok: 'Delete data sheet', danger: true})) return;
   try { await api(`/api/custom-sheets/${key}`, {method: 'DELETE'}); csLoad(); META = await api('/api/meta'); } catch (e) { toast(e.message, true); }
 }
 
@@ -3288,7 +3377,7 @@ async function rfdUpload(input) {
 async function rfdApply(btn) {
   const b = rfdBody(), msg = $('#rfd-msg'); msg.textContent = '';
   const n = CURRENT.rolls.length;
-  if (n && !confirm(`Replace the ${n} roll(s) on this job's roll tracker with rolls from the data file?`)) return;
+  if (n && !await ask({title: `Replace the ${n === 1 ? 'roll' : n + ' rolls'} on this job?`, text: 'The roll tracker is rebuilt from the data file.', ok: 'Replace rolls', danger: true})) return;
   const who = await askName('Who is rebuilding the roll tracker?', 'Kept in the activity log.'); if (!who) return;
   btn.disabled = true;
   try {
@@ -3308,11 +3397,17 @@ function renderSerialHealth(h) {
         <button class="btn sm" onclick="resolveConflict(${c.id}, '${esc(c.job_number)}')">I've checked this</button></div>`).join('')}` : ''}`;
 }
 async function resolveConflict(id, job) {
-  const note = prompt(`What did you check for ${job}? (saved in the serial history)`); if (!note || !note.trim()) return;
-  const who = await askName('Who reviewed this conflict?'); if (!who) return;
-  try { const r = await api(`/api/serials/conflicts/${id}/resolve`, {method: 'POST', body: {operator: who, note: note.trim()}});
-    renderSerialHealth(r.health); showSerialStatus(r.health); toast('Conflict marked as reviewed. The range stays recorded.'); }
-  catch (e) { toast(e.message, true); }
+  const me = operator();
+  await ask({title: `Conflict on ${job}: checked`, ok: 'Mark as reviewed', html: `
+    <label class="f">What did you check?<textarea class="i" id="rc-note" rows="3" maxlength="500"></textarea></label>
+    <label class="f">Your name<input class="i" id="rc-who" list="dl-names" maxlength="40" autocomplete="off" value="${esc(me)}"></label>
+    <p class="hint">Saved in the serial history. The range stays recorded.</p>`,
+  run: async () => {
+    const note = $('#rc-note').value.trim(), who = $('#rc-who').value.trim();
+    if (!note) throw new Error('Write what you checked'); if (!who) throw new Error('Enter your name');
+    const r = await api(`/api/serials/conflicts/${id}/resolve`, {method: 'POST', body: {operator: who, note}});
+    renderSerialHealth(r.health); showSerialStatus(r.health); toast('Conflict marked as reviewed. The range stays recorded.');
+  }});
 }
 /* Suggestions box + hub. Name is optional: a pick list when Settings has operator names, else free typing. */
 let SUGGEST = {open: [], completed: [], cleared: [], keep_days: 30}, SUGGEST_TAB = 'open', SUGGEST_DOING = null;
@@ -3358,13 +3453,13 @@ function renderSuggestHub() {
   $('#sgh-all').hidden = tab === 'completed';
   $('#sgh-all').textContent = tab === 'cleared' ? 'Put all back' : 'Clear all';
   $('#sgh-all').disabled = !rows.length;
-  const who = r => `<span>${esc(r.name || 'Anonymous')}</span><span>${esc(r.created_at.slice(0, 16))}</span>`;
+  const who = r => `<span>${esc(r.name || 'Anonymous')}</span><span>${esc(dayTime(r.created_at))}</span>`;
   const item = r => {
     if (tab === 'completed') return `<div class="sgh-item done"><p>${esc(r.text)}</p>
       <div class="sgh-meta">${who(r)}<span class="sgh-done">✓ Taken care of by <b>${esc(r.completed_by)}</b> on <b>${esc(r.completed_on)}</b></span>
         <button class="btn sm quiet" onclick="suggestReopen(${r.id})">Reopen</button></div></div>`;
     if (tab === 'cleared') return `<div class="sgh-item"><p>${esc(r.text)}</p>
-      <div class="sgh-meta">${who(r)}<span>Cleared ${esc(r.cleared_at.slice(0, 16))}${r.cleared_by ? ' by ' + esc(r.cleared_by) : ''}</span>
+      <div class="sgh-meta">${who(r)}<span>Cleared ${esc(dayTime(r.cleared_at))}${r.cleared_by ? ' by ' + esc(r.cleared_by) : ''}</span>
         <button class="btn sm" onclick="suggestClear([${r.id}], true)">Put back</button></div></div>`;
     const doing = SUGGEST_DOING === r.id;
     const nameField = ENCODERS.length
@@ -3409,10 +3504,10 @@ async function suggestClear(ids, restore = false, all = false) {
     $('#sgh-msg').textContent = restore ? `${d.changed} put back.` : `${d.changed} cleared. You can put ${d.changed === 1 ? 'it' : 'them'} back from Cleared.`;
   } catch (e) { toast(e.message, true); }
 }
-function suggestClearAll() {
+async function suggestClearAll() {
   const cleared = SUGGEST_TAB === 'cleared', n = (cleared ? SUGGEST.cleared : SUGGEST.open).length;
   if (!n) return;
-  if (!cleared && !confirm(`Clear all ${n} open suggestion${n === 1 ? '' : 's'}? They stay under Cleared for ${SUGGEST.keep_days} days.`)) return;
+  if (!cleared && !await ask({title: `Clear ${n === 1 ? 'the open suggestion' : `all ${n} open suggestions`}?`, text: `They stay under Cleared for ${SUGGEST.keep_days} days.`, ok: 'Clear'})) return;
   suggestClear(cleared ? SUGGEST.cleared.map(r => r.id) : [], cleared, !cleared);
 }
 function openSerialTool() { showView('tools'); setToolsSection('serial'); setTimeout(() => { $('#serial-tool').scrollIntoView({behavior: 'smooth'}); $('#ser-upc').focus(); }, 50); }
@@ -3425,7 +3520,7 @@ async function serialLookup() {
       <span style="color:var(--muted);font-size:13px"> · ${h.jobs} job(s), ${fmt(h.used)} serials recorded${h.registry_ok ? '' : ' · registry offline: showing the app database copy'}</span></div>
     ${h.rows.length ? `<div style="overflow:auto;max-height:280px"><table class="sertable"><thead><tr><th>Job / record</th><th>Serials</th><th class="num">Qty</th><th>When / who</th><th>Note</th><th>State</th></tr></thead><tbody>
       ${h.rows.map(r => `<tr class="${r.state === 'CONFLICT' ? 'conflict' : r.state.startsWith('waiting') ? 'waiting' : ''}"><td class="data">${esc(r.job_number)}</td>
-        <td class="data">${fmt(r.start)} – ${fmt(r.end)}</td><td class="num">${fmt(r.qty)}</td><td>${esc((r.when || '').slice(0, 16))}${r.by ? '<br>' + esc(r.by) : ''}</td>
+        <td class="data">${fmt(r.start)} – ${fmt(r.end)}</td><td class="num">${fmt(r.qty)}</td><td>${esc(dayTime(r.when))}${r.by ? '<br>' + esc(r.by) : ''}</td>
         <td>${esc(r.note)}</td><td>${esc(r.state)}${r.in_registry === false ? ' (database only)' : ''}</td></tr>`).join('')}</tbody></table></div>` : '<p style="color:var(--muted);font-size:13px">Nothing recorded for this UPC. The first job will start at 26,000,000,001.</p>'}
     <div class="seracts">
       <div class="box"><h3>Set a range aside</h3>

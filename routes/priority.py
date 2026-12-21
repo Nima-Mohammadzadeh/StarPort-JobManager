@@ -1,10 +1,10 @@
 """
 Priority list API.
 """
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify
 
 import db as DB
-from routes.common import err
+from routes.common import err, json_body
 from services.common import job_label, log_activity
 from services.jobs import ROLL_SUMMARY, bump_priority, load_job, renumber_priority
 
@@ -24,7 +24,7 @@ def api_priority():
 @bp.route("/api/priority", methods=["POST"])
 def api_priority_change():
     """{action: add | remove | order, job_id, ids: [...]}"""
-    data = request.get_json(silent=True) or {}
+    data = json_body()
     action, jid = data.get("action"), data.get("job_id")
     with DB.connect() as conn:
         if action in ("add", "remove"):

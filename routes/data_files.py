@@ -3,12 +3,12 @@ A job's data files: listing them and building the roll tracker from one (data_ro
 """
 import os
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify
 
 from generators import SEQ_FORMATS
 import data_rolls as DATA_ROLLS
 import db as DB
-from routes.common import err
+from routes.common import err, json_body
 from services.common import parse_int, actor, job_label, log_activity, now_str
 from services.job_add import _add_lock
 from services.jobs import insert_rolls, load_job, job_total_qty_safe, regenerate_sheets
@@ -68,7 +68,7 @@ def api_job_data_files(job_id):
 def api_rolls_from_data(job_id):
     """Preview (apply false) or replace the job's rolls with rolls cut from its data file(s).
     Refused once any roll has been started, so work on the floor is never thrown away."""
-    data = request.get_json(silent=True) or {}
+    data = json_body()
     names = data.get("files") or []
     if not isinstance(names, list) or not names:
         return err("Choose the data file(s) to build from.")

@@ -105,8 +105,14 @@ def test_handheld_and_rewind_pages_link_to_their_help(jm):
 
 
 def test_every_screen_has_a_help_button(jm):
-    html = jm.app.app.test_client().get("/").get_data(as_text=True)
-    assert len(re.findall(r'class="help-q"', html)) >= 8
+    c = jm.app.app.test_client()
+    html, js = c.get("/").get_data(as_text=True), c.get("/static/js/app.js").get_data(as_text=True)
+    assert 'id="hdr-help"' in html and "'#help/guide/' + v" in js      # one "?" in the top bar follows the screen
+    pages = _pages(_help(jm))
+    for view in set(re.findall(r'data-view="(\w+)"', html)) - {"help"}:
+        assert f"guide/{view}" in pages, f"no help page for the {view} screen"
+    for page in re.findall(r'class="help-q"[^>]*href="#help/([^"]+)"', html):
+        assert page in pages
 
 
 def test_whats_new_comes_from_the_changelog(jm):

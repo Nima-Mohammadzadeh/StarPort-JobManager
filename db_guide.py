@@ -213,7 +213,6 @@ def build(job, rolls, additions, names, evts):
     by_key = {f["key"]: f for f in files}
     multi = len(files) > 1
     ordered = sorted(rolls, key=lambda r: r["roll_number"])
-    by_no = {r["roll_number"]: r for r in ordered}
     roll_now = {n: roll_file_now(s, evts, n) for n, s in per_roll.items()}
 
     # Change points, in print order: a roll that starts in a new file, or a file boundary inside a roll.
@@ -259,6 +258,13 @@ def build(job, rolls, additions, names, evts):
     last_check = next((e for e in evts if e["kind"] == "check"), None)
     if last_check and last_check.get("issue") == "bad":
         problems.append("The last file check found a data file that doesn't match the plan: " + (last_check.get("note") or "")[:300])
+    # A reported mismatch stands until a file check passes after it.
+    bad = next((e for e in evts if e["kind"] == "issue" and e.get("issue") == "mismatch"
+                and not (last_check and last_check.get("issue") == "ok" and last_check["id"] > e["id"])), None)
+    if bad:
+        problems.append((f"Roll {bad['roll_number']}: " if bad.get("roll_number") else "") + "the database was reported as not matching"
+                        + (f" ({(bad.get('note') or '')[:200]})" if bad.get("note") else "")
+                        + ". Stop and tell your lead. Check files clears this once every file matches the plan.")
     # Running rolls on a file that was never confirmed (started before this existed, or by a catch-up tool).
     unconfirmed = []
     pf = printer_files(evts)
@@ -318,7 +324,7 @@ def build(job, rolls, additions, names, evts):
 
     # Headline and the one next action.
     if not open_rolls:
-        headline, action = "Every roll is done.", "Nothing to load."
+        headline, action = "Every roll is done.", problems[0] if problems else "Nothing to load."
     else:
         headline = f"Print from {file_words(cur)}: {fmt(cur['left'])} of {fmt(cur['records'])} records left."
         if problems:

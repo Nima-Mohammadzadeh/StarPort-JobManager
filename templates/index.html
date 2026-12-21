@@ -29,12 +29,13 @@
 <div class="app">
 <header>
   <span class="crumb" id="crumb">Jobs</span>
+  <a class="help-q" id="hdr-help" href="#help/guide/jobs" title="Help for this screen" aria-label="Help for this screen">?</a>
   <div class="hdr-right">
     <span class="conn" id="conn">Connecting…</span>
     <button type="button" class="conn" id="serial-status" title="Serial records" onclick="openSerialTool()"></button>
     <button type="button" class="conn" id="backup-status" title="Backups: open Settings" onclick="showView('settings'); setSettingsSection('data')" hidden></button>
     {% include '_theme_picker.html' %}
-    <button class="btn hide-sm" onclick="openBatch()">Batch add</button>
+    <button class="btn hide-xs" onclick="openBatch()">Batch add</button>
     <button class="btn primary" onclick="openNewJob()">New job</button>
   </div>
 </header>
@@ -48,7 +49,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input class="i" id="q-jobs" placeholder="Ticket, customer, UPC, PO, item code…" autocomplete="off">
       </div>
-      <label class="inline-sel">Status <select class="i" id="status-sel" onchange="STATUS_FILTER=this.value;renderJobs()"></select></label>
+      <label class="inline-sel">Status <select class="i" id="status-sel" onchange="setStatusFilter(this.value)"></select></label>
       <div class="bar-right">
         <label class="inline-sel">Group by
           <select class="i" id="group-by" onchange="setGroupBy(this.value)">
@@ -61,7 +62,6 @@
             <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 4h14M3 10h14M3 16h14"/></svg></button></div>
         <button class="btn sm icon-btn" id="grp-toggle-all" onclick="toggleAllGroups()" title="Collapse all groups" aria-label="Collapse all groups">
           <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 7 5 5 5-5"/></svg></button>
-        <a class="help-q" href="#help/guide/jobs" title="Help for this screen" aria-label="Help for this screen">?</a>
       </div>
     </div>
     <div class="loaderr" id="jobs-err" role="alert" hidden></div>
@@ -95,10 +95,9 @@
     <div class="floor">
       <div class="floor-list">
         <div class="fl-head">
-          <select class="i" id="floor-sel" aria-label="Show jobs" onchange="FLOOR_FILTER=this.value;renderFloor()"></select>
+          <select class="i" id="floor-sel" aria-label="Show jobs" onchange="setFloorFilter(this.value)"></select>
           <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
             <input class="i" id="q-floor" placeholder="Ticket, customer, UPC" autocomplete="off" aria-label="Search jobs"></div>
-          <a class="help-q" href="#help/guide/rolls" title="Help for this screen" aria-label="Help for this screen">?</a>
         </div>
         <div class="loaderr" id="floor-err" role="alert" hidden></div>
         <div id="floor-cards"><div class="empty" style="padding:24px 10px">Loading jobs…</div></div>
@@ -110,7 +109,7 @@
   <!-- Archive -->
   <section class="view" id="v-archive">
     <div class="bar">
-      <h1>Archive</h1><a class="help-q" href="#help/guide/archive" title="Help for this screen" aria-label="Help for this screen">?</a>
+      <h1>Archive</h1>
       <div class="search">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input class="i" id="q-archive" placeholder="Ticket, customer, item, UPC, PO…" autocomplete="off" aria-label="Search archived jobs">
@@ -130,6 +129,7 @@
         <button class="btn sm" onclick="archiveExport()" title="Download every archived job that matches the filters, for Excel">Export CSV</button>
       </span>
     </div>
+    <div class="loaderr" id="ar-err" role="alert" hidden></div>
     <div class="tablewrap archive-wrap" id="archive-wrap"><table class="jobs" id="archive-table">
       <thead><tr id="archive-head"></tr></thead>
       <tbody id="archive-body"></tbody>
@@ -140,7 +140,7 @@
   <!-- Templates -->
   <section class="view" id="v-templates">
     <div class="bar">
-      <h1>BarTender templates</h1><a class="help-q" href="#help/guide/templates" title="Help for this screen" aria-label="Help for this screen">?</a>
+      <h1>BarTender templates</h1>
       <div class="search">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input class="i" id="q-templates" type="search" placeholder="Customer, UPC or size" aria-label="Search templates" autocomplete="off">
@@ -179,7 +179,7 @@
 
   <!-- Tools -->
   <section class="view" id="v-tools">
-    <div class="bar"><h1>Tools</h1><a class="help-q" href="#help/guide/tools" title="Help for this screen" aria-label="Help for this screen">?</a><span style="color:var(--muted);font-size:13px">Standalone helpers. Nothing here creates a job.</span></div>
+    <div class="bar"><h1>Tools</h1><span style="color:var(--muted);font-size:13px">Standalone helpers. Nothing here creates a job.</span></div>
     <div class="set-layout tools-layout">
     <nav class="set-nav" id="tool-nav" aria-label="Tools">
       <button data-tool="roll" onclick="setToolsSection('roll')">Print roll sheet</button>
@@ -276,7 +276,7 @@
   </section>
 
   <section class="view" id="v-settings">
-    <div class="bar"><h1>Settings</h1><a class="help-q" href="#help/guide/settings" title="Help for this screen" aria-label="Help for this screen">?</a></div>
+    <h1 class="sr">Settings</h1>
     <div class="set-layout">
     <nav class="set-nav" id="set-nav" aria-label="Settings sections">
       <button data-sec="data" onclick="setSettingsSection('data')">Backups</button>
@@ -655,13 +655,6 @@
   <div class="m-foot"><span class="msg" id="sgh-msg"></span><button class="btn" id="sgh-all" onclick="suggestClearAll()">Clear all</button><button class="btn primary" onclick="closeOv('ov-suggest')">Done</button></div>
 </div></div>
 
-<!-- Database guide: confirm a database load or switch, report a problem, history -->
-<div class="ov" id="ov-db"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="dbq-title">
-  <div class="m-head"><h2 id="dbq-title">Database</h2></div>
-  <div class="m-body stack" id="dbq-body"></div>
-  <div class="m-foot"><span class="msg" id="dbq-msg"></span><button class="btn" id="dbq-cancel">Cancel</button><button class="btn primary" id="dbq-ok">OK</button></div>
-</div></div>
-
 <!-- Template library: one small dialog for rename, move, duplicate and new folder -->
 <div class="ov" id="ov-tpl"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="tp2-title">
   <div class="m-head"><h2 id="tp2-title"></h2></div>
@@ -698,6 +691,12 @@
     <p class="hint" id="stk-hint" style="margin:0">Don't know the size or inlay yet? Leave them blank. The item code is saved and shows as waiting for details under Settings, Stock list.</p>
   </div>
   <div class="m-foot"><span class="msg" id="stk-emsg"></span><button class="btn" onclick="closeOv('ov-stock')">Cancel</button><button class="btn primary" id="stk-save" onclick="saveStock(this)">Save to stock list</button></div>
+</div></div>
+<!-- The app's question box (ask() in app.js). Last, so it opens above any other dialog. -->
+<div class="ov" id="ov-ask"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="ask-title">
+  <div class="m-head"><h2 id="ask-title"></h2></div>
+  <div class="m-body stack ask-body" id="ask-body"></div>
+  <div class="m-foot"><span class="msg" id="ask-msg" role="alert"></span><button class="btn" id="ask-cancel">Cancel</button><button class="btn primary" id="ask-ok">OK</button></div>
 </div></div>
 <datalist id="dl-parts"></datalist><datalist id="dl-ribbons"></datalist><datalist id="dl-customers"></datalist><datalist id="dl-sizes"></datalist><datalist id="dl-inlays"></datalist>
 <div id="toasts" role="status" aria-live="polite"></div>

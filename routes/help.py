@@ -5,7 +5,7 @@ from flask import Blueprint, Response, abort, jsonify, render_template, request,
 
 import help_pages as HELP
 import help_store as HELP_STORE
-from routes.common import err
+from routes.common import err, json_body
 from services.common import app_version
 
 
@@ -32,7 +32,7 @@ def _help_call(fn, *args):
 
 
 def _hb():
-    return request.get_json(silent=True) or {}
+    return json_body()
 
 
 @bp.route("/api/help/tips", methods=["POST"])

@@ -15,7 +15,7 @@ from generators import generate_db_files, production_qty, qc_html, roll_plan, ro
 from checklist_generator import generate_checklist_html
 import db as DB
 import serial_store as SS
-from routes.common import err
+from routes.common import err, json_body, text_of
 from services.common import parse_int, log_activity, requested_by
 from services.jobs import load_job, same_ticket
 
@@ -105,7 +105,7 @@ def tool_checklist():
 def tool_database():
     """mode=new: reserve a NEW range for a UPC (recorded like a job) and download the files.
     mode=job: download the encoding files for an existing job's recorded range."""
-    data = request.get_json(silent=True) or {}
+    data = json_body()
     mode = data.get("mode", "new")
     tmp = tempfile.mkdtemp()
     try:
@@ -121,7 +121,7 @@ def tool_database():
             total = production_qty(job["quantity"], job["overage_pct"] or 0)
             qty_db, label = job["qty_db"], job["job_number"]
         else:
-            upc = (data.get("upc") or "").strip()
+            upc = text_of(data, "upc")
             v = validate_upc(upc)
             if not v["valid"]:
                 return err(v["error"])
@@ -131,7 +131,7 @@ def tool_database():
             except ValueError as e:
                 return err(str(e))
             who = requested_by(data)
-            reason = (data.get("note") or "").strip()[:120]
+            reason = text_of(data, "note")[:120]
             if not who or not reason:
                 return err("Enter your name and what the file is for")
             try:

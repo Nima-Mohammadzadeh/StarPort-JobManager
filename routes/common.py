@@ -57,6 +57,21 @@ def gzip_response(resp):
     return resp
 
 
+def json_body():
+    """The request's JSON object. Anything else (nothing, a list, broken JSON) counts as empty, so the
+    route answers with its own "what is missing" message instead of a server error."""
+    data = request.get_json(silent=True)
+    return data if isinstance(data, dict) else {}
+
+
+def text_of(data, key):
+    """data[key] as trimmed text; a number is fine, anything else that isn't text counts as blank."""
+    v = data.get(key)
+    if isinstance(v, bool) or not isinstance(v, (str, int, float)):
+        return ""
+    return str(v).strip()
+
+
 def err(msg, code=400, **extra):
     return jsonify({"error": msg, **extra}), code
 

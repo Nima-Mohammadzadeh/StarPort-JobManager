@@ -4,10 +4,10 @@ Tools > Suggestions box and hub API.
 import re
 from datetime import datetime
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify
 
 import db as DB
-from routes.common import err
+from routes.common import err, json_body
 from services.common import actor, now_str
 from services.settings import get_setting
 from services.suggestions import SUGGEST_NAME_MAX, SUGGEST_TEXT_MAX, suggestions_list, suggestions_table
@@ -24,7 +24,7 @@ def api_suggestions():
 
 @bp.route("/api/suggestions", methods=["POST"])
 def api_suggestion_add():
-    data = request.get_json(silent=True) or {}
+    data = json_body()
     text = str(data.get("text") or "").replace("\r\n", "\n").strip()
     name = re.sub(r"\s+", " ", str(data.get("name") or "")).strip()[:SUGGEST_NAME_MAX] or None
     if not text:
@@ -42,7 +42,7 @@ def api_suggestion_add():
 @bp.route("/api/suggestions/clear", methods=["POST"])
 def api_suggestions_clear():
     """Clear the suggestions named in ids, or every open one with all=true. restore=true puts them back."""
-    data = request.get_json(silent=True) or {}
+    data = json_body()
     restore = bool(data.get("restore"))
     try:
         ids = [int(i) for i in (data.get("ids") or [])]
@@ -70,7 +70,7 @@ def api_suggestions_clear():
 def api_suggestion_complete(sid):
     """Mark one suggestion done: by (who worked on it) and on (date, YYYY-MM-DD, default today).
     reopen=true takes a completed one back to the open list."""
-    data = request.get_json(silent=True) or {}
+    data = json_body()
     names = [n.strip() for n in get_setting("encoders", "").split("\n") if n.strip()]
     with DB.connect() as conn:
         suggestions_table(conn)

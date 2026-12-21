@@ -6,7 +6,7 @@ from flask import Blueprint, jsonify, request
 from generators import DATA_SHEETS
 import custom_sheets as CUSTOM
 import db as DB
-from routes.common import err
+from routes.common import err, json_body
 from services.common import actor, log_activity
 
 
@@ -34,7 +34,7 @@ def api_custom_sheet_preview():
 @bp.route("/api/custom-sheets", methods=["POST"])
 @bp.route("/api/custom-sheets/<key>", methods=["PUT"])
 def api_custom_sheet_save(key=None):
-    data = request.get_json(silent=True) or {}
+    data = json_body()
     who = ((str(data.pop("operator", "") or "")).strip() or actor() or "")[:40] or None
     try:
         sheet = CUSTOM.save(data, who=who, key=key)
@@ -48,7 +48,7 @@ def api_custom_sheet_save(key=None):
 
 @bp.route("/api/custom-sheets/<key>/retire", methods=["POST"])
 def api_custom_sheet_retire(key):
-    data = request.get_json(silent=True) or {}
+    data = json_body()
     try:
         sheet = CUSTOM.set_retired(key, bool(data.get("retired", True)), who=actor())
     except CUSTOM.SheetError as e:

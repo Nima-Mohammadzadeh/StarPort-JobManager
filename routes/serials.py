@@ -6,7 +6,7 @@ from flask import Blueprint, jsonify, request
 from generators import validate_upc
 import db as DB
 import serial_store as SS
-from routes.common import err
+from routes.common import err, json_body, text_of
 from services.common import parse_int, log_activity, requested_by
 from services.serial_upkeep import serial_health
 
@@ -34,9 +34,9 @@ def api_serials_change(upc):
     v = validate_upc(upc)
     if not v["valid"]:
         return err(v["error"])
-    data = request.get_json(silent=True) or {}
+    data = json_body()
     who = requested_by(data)
-    note = (data.get("note") or "").strip()[:200]
+    note = text_of(data, "note")[:200]
     if not who:
         return err("Enter your name")
     if not note:
@@ -64,9 +64,9 @@ def api_serials_change(upc):
 
 @bp.route("/api/serials/conflicts/<int:row_id>/resolve", methods=["POST"])
 def api_serials_resolve(row_id):
-    data = request.get_json(silent=True) or {}
-    who = (data.get("operator") or "").strip()[:40]
-    note = (data.get("note") or "").strip()[:200]
+    data = json_body()
+    who = text_of(data, "operator")[:40]
+    note = text_of(data, "note")[:200]
     if not who or not note:
         return err("Enter your name and what you checked")
     try:

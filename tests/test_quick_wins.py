@@ -175,3 +175,34 @@ def test_edit_logs_only_real_changes(jm):
     c.patch(f"/api/jobs/{jid}", json={"notes": "Keep lots apart"})
     items = c.get(f"/api/activity?job_id={jid}").get_json()["items"]
     assert len(items) == n + 1 and items[0]["message"].endswith("changed notes")
+
+
+WRONG_BODIES = ("x", 5, True, [], ["x"], {}, {k: True for k in ("operator", "note", "body", "name", "text", "upc")},
+                {k: ["x"] for k in ("operator", "note", "body", "name", "text", "upc")})
+
+
+def test_no_route_answers_a_wrong_body_with_a_server_error(jm):
+    """Every POST, PUT and PATCH route, sent things it doesn't expect: a message, never "Server error"."""
+    jm.job(1)
+    c = client(jm)
+    skip = ("backup", "import", "open-folder")           # these start work or need a file
+    failed = []
+    for rule in jm.app.app.url_map.iter_rules():
+        if any(s in rule.rule for s in skip):
+            continue
+        url = rule.rule
+        for arg in rule.arguments:
+            url = url.replace(f"<int:{arg}>", "1").replace(f"<path:{arg}>", "1").replace(f"<{arg}>", "1")
+        for method in rule.methods & {"POST", "PUT", "PATCH"}:
+            for body in WRONG_BODIES:
+                r = c.open(url, method=method, json=body)
+                if r.status_code >= 500:
+                    failed.append((method, rule.rule, str(body)[:40], r.get_data(as_text=True)[:120]))
+    assert not failed, failed
+
+
+def test_the_app_asks_in_its_own_window(jm):
+    """The browser's confirm and prompt boxes ignore the theme and block the page: use ask()."""
+    import re
+    js = client(jm).get("/static/js/app.js").get_data(as_text=True)
+    assert not re.search(r"(?<![\w.])(confirm|prompt)\(", js)

@@ -28,11 +28,18 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Help start page with five big choices: something went wrong, a Job Manager message, use Job Manager, run a job, and the workstation cards.
 - Using Job Manager in Help: your shift in Job Manager, when to stop and call your Encoding Lead, what each status means, shortcuts, and a short how-to for each screen (jobs, new job, batch add, job details, roll tracking, add data, archive, templates, tools, handheld and rewind pages, settings).
 - Job Manager problems in Help: what to do about common messages (server not answering, job folders or serial registry offline, serial conflicts, backup warnings, duplicate tickets, missing templates, roll buttons refused or greyed out, a job that can't be found, wrong details, a job made by mistake, unknown item codes, roll sheets not printing, an out-of-date screen, a stop mid-roll, labels to replace, a tablet that lost the page, Open folder, handheld and rewind scans). The job-load error, the serial registry offline window, job creation warnings and the backup warnings link straight to the right page.
-- A "?" beside each screen's title (Jobs, roll tracking, Archive, Templates, Tools, Settings, New job, Add data, Batch add) opens its Help page.
+- A "?" in the top bar opens the Help page for the screen you are on. New job, Add data and Batch add have their own.
 - Help on the handheld floor page and the rewind tablet: a "?" in the header opens large-text Help for that device, with search.
 - "Did this page help?" at the bottom of each Help page. A "No" can carry a note. Help > Page feedback lists the pages with the most "No" answers first, with Mark read.
 - What's new in Help, read from this changelog, so operators can see what changed in each version.
 - Team tips in Help: anyone can write a tip or add a note with photos to any Help page (it shows at the bottom of that page and on the handheld Help). Every change is kept and an earlier version can be put back; removed tips can be put back too.
+- Roll tracking: a Database card above the rolls says whether you're clear to print and the one thing to do next, with a tile for each database (In use, Next, Later, Done or Missing, records left, which rolls, copy the file path). It uses the same cards, status labels and buttons as the rest of the app, in every theme.
+- Roll tracking and handheld: a line in the roll list marks where each database change happens, including a switch part way through a roll.
+- Roll tracking: a mismatch reported on a database keeps the job on Stop until Check files passes.
+- Roll tracking and handheld: starting a roll on a printer that doesn't have that roll's database loaded asks "I loaded DB 2" first, and a roll that crosses into the next database can't be completed until the switch is confirmed.
+- Roll tracking: Report a problem (partial roll, damaged labels, reprint, quantity change, database mismatch) saves it in a database history and as a roll note without changing serials, rolls or files.
+- Roll tracking: Check files reads every data file and compares its records and serials with the plan.
+- Handheld: the roll card shows which database and records the roll uses, and which record a scanned label is.
 
 ### Changed
 - Pages and job lists load faster: the app sends them compressed (the main page drops from about 380 KB to about 100 KB).
@@ -54,8 +61,17 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Archive: sorting by ticket, customer or item is much faster on a large archive.
 - Main page: its script and styles files are sent compressed too (the script drops from 275 KB to about 80 KB), and the browser still reuses its copy when they haven't changed.
 - Behind the scenes: app.py is split into `services/` (what the app does) and `routes/` (one file of web calls per area), with the layout in docs/architecture.md. When updating, copy the `services`, `routes` and `static` folders too.
+- Questions like "Delete this job?" now open in the app's own window, in your theme, and say what will happen. Cancel is the safe default for deletes, Esc closes, and a form that can't be saved stays open with what you typed.
+- Dates read MM/DD/YY on every screen.
+- Jobs and Roll tracking remember the status you filter by on each PC. An empty list says why and offers Show all jobs.
+- Roll tracking: the header shows the job's status, its due date and whether it's late.
+- Text and status colors are easier to read in the Light, Forest and Sunset themes and on the handheld pages.
+- Narrow windows: the top bar, Tools and the roll list no longer run off the side or cut serial numbers in half.
+- "No answer from the server" in plain words when the connection drops, and Retry on the Archive.
 
 ### Fixed
+- Editing a job whose due date was typed like 10/31/26 (batch add, older jobs) no longer clears the due date.
+- A web call with the wrong kind of data gets a message instead of a server error, everywhere.
 - Editing a job no longer logs "changed notes" (or another field) when only spaces differ.
 - A bad number stored in Settings (backup hours, backups kept, auto-archive hours) no longer stops pages from loading; it falls back to its default and saved values are kept in range.
 - Template sync and backup timer restarts can no longer run twice at the same time (two Settings saves close together could start a second sync).
@@ -64,12 +80,6 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - The activity list answers a bad number with a message instead of a server error.
 - Batch add: a blank Over % now takes the default overage from Settings (it used to make the job with 0%).
 - Batch add: a row without a UPC for a customer with a data sheet (GO2, CDO, ...) now gets that data sheet, as the New job window does. It used to become a plain special job with no data file.
-- Roll tracking: a Database panel above the rolls shows the database to print from now, labels done, records left, the next database change and the next file, whether you're cleared to print, and the one thing to do next, in the theme's green, amber or red with a word and symbol.
-- Roll tracking and handheld: a line in the roll list marks where each database change happens, including a switch part way through a roll
-- Roll tracking and handheld: starting a roll on a printer that doesn't have that roll's database loaded asks "I loaded DB 2" first, and a roll that crosses into the next database can't be completed until the switch is confirmed
-- Roll tracking: Report a problem (partial roll, damaged labels, reprint, quantity change, database mismatch) saves it in a database history and as a roll note without changing serials, rolls or files
-- Roll tracking: Check files reads every data file and compares its records and serials with the plan
-- Handheld: the roll card shows which database and records the roll uses, and which record a scanned label is
 
 ## [3.9.0] - 2026-12-20
 

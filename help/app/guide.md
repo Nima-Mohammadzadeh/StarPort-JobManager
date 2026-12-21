@@ -82,7 +82,7 @@ Also stop for anything on Card B (section 11.3). Never edit data files, registry
 The **Jobs** screen lists every open job.
 
 - **Search:** type a ticket number, customer, UPC, PO or item code in the search box.
-- **Status:** pick a status to see only those jobs. **Group by** sorts them into groups by status, customer or due date.
+- **Status:** pick a status to see only those jobs. This PC remembers it; **Show all jobs** clears it. **Group by** sorts them into groups by status, customer or due date.
 - **Open a job:** click its row. Its details open on the right. Use **J** and **K**, or the arrows on a selected row, to step through jobs. **Esc** closes it.
 - **Priority:** the Priority tab on the right is the shared list of what runs next. Add a job from its details (**⋯ > Add to priority**).
 - **Activity:** the Activity tab shows what changed recently. **Main** hides routine roll steps; **All** shows everything.
@@ -128,8 +128,14 @@ Open **Roll tracking**, or **Roll tracking** in a job's details, and pick the jo
 1. Pick the **printer** on the roll, and your **name** if the name list is on.
 2. Press **▶ Start** when the roll goes on the printer.
 3. Press **✓ Complete** when it's done and checked. The row turns green.
-4. Click a roll number to see its serials and first and last EPC, with copy buttons, plus its notes.
-5. At the end of a shift, open an unfinished roll and choose **Left in progress…** with a note for the next shift (Card C).
+4. Watch the **database** card above the rolls. It names the file to print from, and each database shows **In use**, **Next**, **Later** or **Done** with the records left.
+   - **Clear to print:** carry on.
+   - **Change soon:** get the next file ready. A line in the roll list shows where to switch.
+   - **Action needed:** confirm the database you loaded.
+   - **Stop:** don't print. A file is missing or doesn't match, so tell your lead.
+5. **Check files** compares every data file with the plan. **Report a problem** saves a torn, partial or mismatched roll in the history without changing serials. A reported mismatch stays on **Stop** until **Check files** passes.
+6. Click a roll number to see its serials and first and last EPC, with copy buttons, plus its notes.
+7. At the end of a shift, open an unfinished roll and choose **Left in progress…** with a note for the next shift (Card C).
 
 **Reopen** sends a finished roll back to in progress, and **Reset** puts a started roll back to not started. Ask your Encoding Lead before using either on a serialized job. The roll sheet (**⋯ > Print roll sheet**) is the same layout on paper.
 

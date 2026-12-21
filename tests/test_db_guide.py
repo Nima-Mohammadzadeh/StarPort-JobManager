@@ -188,6 +188,25 @@ def test_problem_report(jm):
     assert cl.post(f"/api/jobs/{jid}/db-issues", json={"issue": "mismatch"}).status_code == 400
 
 
+def test_reported_mismatch_stands_until_a_file_check_passes(jm):
+    cl = jm.app.app.test_client()
+    jid = make(jm)
+    start(cl, jid, 1, ack="O:1")
+    r = cl.post(f"/api/jobs/{jid}/db-issues", json={"issue": "mismatch", "roll_number": 1, "note": "wrong UPC", "operator": "Sam"})
+    assert r.status_code == 200 and guide(cl, jid)["status"] == "error"
+    complete(cl, jid, 1)                                 # finishing the roll doesn't make the report go away
+    g = guide(cl, jid)
+    assert g["status"] == "error" and "wrong UPC" in " ".join(g["problems"])
+    data = os.path.join(cl.get(f"/api/jobs/{jid}").get_json()["job"]["folder_path"], "Data")
+    name = next(f for f in os.listdir(data) if "_DB4" in f)
+    os.rename(os.path.join(data, name), os.path.join(data, "aside.tmp"))
+    assert cl.post(f"/api/jobs/{jid}/db-check", json={"operator": "Sam"}).get_json()["ok"] is False
+    assert guide(cl, jid)["status"] == "error"           # a failed check doesn't clear it either
+    os.rename(os.path.join(data, "aside.tmp"), os.path.join(data, name))
+    assert cl.post(f"/api/jobs/{jid}/db-check", json={"operator": "Sam"}).get_json()["ok"] is True
+    assert guide(cl, jid)["status"] != "error"
+
+
 def test_additions_get_their_own_files(jm):
     cl = jm.app.app.test_client()
     jid = make(jm)

@@ -7,7 +7,7 @@ const path = require('node:path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'static', 'js', 'app.js'), 'utf8');
 const m = html.match(/\/\* new-job-logic:start \*\/([\s\S]*?)\/\* new-job-logic:end \*\//);
 assert.ok(m, 'new-job-logic markers not found in static/js/app.js');
-const {njProblems, njAttention, tplWhere, njNames, stockFor, comboMatches} = new Function(m[1] + '; return {njProblems, njAttention, tplWhere, njNames, stockFor, comboMatches};')();
+const {njProblems, njAttention, tplWhere, njNames, comboMatches} = new Function(m[1] + '; return {njProblems, njAttention, tplWhere, njNames, comboMatches};')();
 
 test('required fields in screen order', () => {
   const p = njProblems({type: 'standard', customer: '', title: ' ', by: '', upc: '', qty: '', sheet: ''});
@@ -40,13 +40,6 @@ test('name list: this PC first, then the saved names, then recent ones, no repea
 test('a missing name asks to pick one', () => {
   const p = njProblems({type: 'special', customer: 'a', title: 'b', by: '', upc: '', qty: '', sheet: ''});
   assert.deepStrictEqual(p, [{field: 'by', label: 'Your name', msg: 'Pick your name'}]);
-});
-
-const STOCK = [{part: '106-STK006E', size: '1.764 x 0.7188', inlay: 'EOS-241-M730'}, {part: '106-STK052E', size: '1.85 x 0.91', inlay: 'EOS-261-M830'}];
-test('a stock part number is found whatever the case or spacing', () => {
-  assert.deepStrictEqual(stockFor(' 106-stk006e ', STOCK), STOCK[0]);
-  assert.strictEqual(stockFor('106-STK006', STOCK), null);
-  assert.strictEqual(stockFor('', STOCK), null);
 });
 
 test('in-app dropdown: starts-with first, then contains, then the hint text; blank shows all', () => {

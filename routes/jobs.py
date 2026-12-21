@@ -12,7 +12,7 @@ from job_build import Stop
 import db as DB
 import db_guide as DBG
 import ribbon as RIBBON
-from routes.common import err
+from routes.common import err, json_body, text_of
 from services.common import EDITABLE, STATUSES, job_label, log_activity, now_str, requested_by
 from services.job_add import add_data
 from services.job_create import create_job
@@ -79,7 +79,7 @@ def api_job_additions(job_id):
 
 @bp.route("/api/jobs/<int:job_id>", methods=["PATCH"])
 def api_job_edit(job_id):
-    data = request.get_json(silent=True) or {}
+    data = json_body()
     if "status" in data and data["status"] not in STATUSES:
         return err("Unknown status")
     sets, vals, saved = [], [], {}
@@ -141,7 +141,7 @@ def api_job_edit(job_id):
 
 @bp.route("/api/jobs/<int:job_id>/archive", methods=["POST"])
 def api_archive(job_id):
-    undo = (request.get_json(silent=True) or {}).get("undo")
+    undo = json_body().get("undo")
     ts = now_str()
     with DB.connect() as conn:
         job = load_job(conn, job_id)
@@ -181,8 +181,8 @@ def api_job_delete(job_id):
 
 @bp.route("/api/jobs/<int:job_id>/notes", methods=["POST"])
 def api_note_add(job_id):
-    data = request.get_json(silent=True) or {}
-    body = (data.get("body") or "").strip()
+    data = json_body()
+    body = text_of(data, "body")
     if not body:
         return err("Write a note first")
     roll = data.get("roll_number") or None
@@ -212,7 +212,7 @@ def api_note_change(note_id):
         if request.method == "DELETE":
             conn.execute("DELETE FROM job_notes WHERE id=?", (note_id,))
         else:
-            imp = 1 if (request.get_json(silent=True) or {}).get("important") else 0
+            imp = 1 if json_body().get("important") else 0
             conn.execute("UPDATE job_notes SET important=? WHERE id=?", (imp, note_id))
         conn.execute("UPDATE jobs SET updated_at=? WHERE id=?", (now_str(), note["job_id"]))
         conn.commit()
@@ -263,7 +263,7 @@ def api_regenerate(job_id):
 
 @bp.route("/api/jobs/<int:job_id>/template", methods=["POST"])
 def api_job_template(job_id):
-    tid = (request.get_json(silent=True) or {}).get("template_id")
+    tid = json_body().get("template_id")
     with DB.connect() as conn:
         job = load_job(conn, job_id)
     if not job:

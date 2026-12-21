@@ -1,11 +1,11 @@
 """
 Database change guidance API (db_guide.py): which data file each roll prints from, confirmations and reports.
 """
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify
 
 import db as DB
 import db_guide as DBG
-from routes.common import err, reply
+from routes.common import err, json_body, reply, text_of
 from services.common import actor, job_label, log_activity, now_str
 from services.jobs import load_job, db_guide, ensure_rolls
 from services.rolls import lock_job, roll_edit_blocked
@@ -34,8 +34,8 @@ def api_db_guide(job_id):
 def api_db_confirm(job_id, roll_number):
     """An encoder confirms which database is loaded for a roll: the roll's own file (a roll started without the
     question, or after a printer swap) or the next file inside a roll that crosses two."""
-    data = request.get_json(silent=True) or {}
-    who = (data.get("operator") or "").strip()[:40] or actor()
+    data = json_body()
+    who = text_of(data, "operator")[:40] or actor()
     key = str(data.get("file_key") or "")
     with DB.connect() as conn:
         job, bad = _db_job(conn, job_id)
@@ -74,12 +74,12 @@ def api_db_confirm(job_id, roll_number):
 def api_db_issue(job_id):
     """Report a problem on a roll: partial roll, damaged labels, reprint, quantity change, database mismatch.
     Recorded for traceability (database history, roll note, activity). Serials, rolls and files are not changed."""
-    data = request.get_json(silent=True) or {}
-    who = (data.get("operator") or "").strip()[:40] or actor()
+    data = json_body()
+    who = text_of(data, "operator")[:40] or actor()
     kind = str(data.get("issue") or "")
     if kind not in DBG.ISSUES:
         return err("Pick what happened.")
-    note = (data.get("note") or "").strip()[:1000]
+    note = text_of(data, "note")[:1000]
     count = data.get("count")
     try:
         count = int(count) if str(count or "").strip() else None
@@ -125,8 +125,8 @@ def api_db_issue(job_id):
 @bp.route("/api/jobs/<int:job_id>/db-check", methods=["POST"])
 def api_db_check(job_id):
     """Read every data file and compare it with the plan (records, and serials for UPC jobs). Read only."""
-    data = request.get_json(silent=True) or {}
-    who = (data.get("operator") or "").strip()[:40] or actor()
+    data = json_body()
+    who = text_of(data, "operator")[:40] or actor()
     with DB.connect() as conn:
         job, bad = _db_job(conn, job_id)
         if bad:
