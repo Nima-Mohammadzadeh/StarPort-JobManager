@@ -113,3 +113,13 @@ def test_imported_proofs_keep_their_registry_dates(lib, tmp_path):
     assert vs["PF-AAAAAAAAAAAAAAAA"] == "2025-03-04 00:00:00" and vs["PF-CCCCCCCCCCCCCCCC"] == "2026-12-21 09:00:00"
     assert [x["item"] for x in lib.search(lib.conn, sort="updated")["proofs"]] == ["719195001340", "719195001357", "719195001364"]
     assert [x["item"] for x in lib.search(lib.conn, sort="updated", desc=True)["proofs"]][:2] == ["719195001364", "719195001357"]
+
+
+def test_export_strips_control_characters_and_writes_formulas_as_text(lib, tmp_path):
+    lib.import_registry(lib.conn, book(tmp_path / "r.xlsx", [row("PF-AAAAAAAAAAAAAAAA")]), "Dana", NOW)
+    lib.conn.execute("UPDATE proofs SET item='=SUM(A1)', description='=1+1'")
+    lib.conn.execute("UPDATE proof_versions SET notes=?", ("pasted\x0bfrom Outlook",)); lib.conn.commit()
+    ws = load_workbook(io.BytesIO(lib.export_workbook(lib.conn, "Dana", NOW)))["Proof Registry"]
+    r = ws[5]
+    assert r[15].value == "pastedfrom Outlook"
+    assert (r[3].value, r[3].data_type, r[19].value, r[19].data_type) == ("=SUM(A1)", "s", "=1+1", "s")

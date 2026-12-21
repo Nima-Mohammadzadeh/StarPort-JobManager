@@ -540,6 +540,16 @@ def import_registry(conn, path, who, now):
     return {"added": added, "skipped": skipped, "revisions": revisions, "problems": problems}
 
 
+def _append_text(ws, values):
+    """Append a row as typed: characters Excel refuses (a vertical tab pasted from Outlook) are dropped, and text
+    starting with "=" stays text rather than becoming a formula."""
+    from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
+    ws.append([ILLEGAL_CHARACTERS_RE.sub("", v) if isinstance(v, str) else v for v in values])
+    for cell in ws[ws.max_row]:
+        if cell.data_type == "f":
+            cell.data_type = "s"
+
+
 def export_workbook(conn, who, now):
     """An .xlsx in the old registry's layout: the approved version of each proof, else its newest live one."""
     from openpyxl import Workbook
@@ -547,14 +557,14 @@ def export_workbook(conn, who, now):
     ws = wb.active
     ws.title = REGISTRY_SHEET
     ws.append(["PROOF REGISTRY"]); ws.append([]); ws.append([])
-    ws.append(EXPORT_HEADER)
+    _append_text(ws, EXPORT_HEADER)
     rows = conn.execute("""SELECT p.*, v.pf_number, v.pdf_path, v.sha256, v.proof_date, v.notes, v.state
         FROM proofs p JOIN proof_versions v ON v.id = (
             SELECT id FROM proof_versions WHERE proof_id = p.id AND state != 'superseded'
             ORDER BY (state = 'approved') DESC, n DESC LIMIT 1)
         ORDER BY p.customer COLLATE NOCASE, p.item COLLATE NOCASE, p.id""").fetchall()
     for p in rows:
-        ws.append([p["pf_number"], p["customer"], _KIND_TO_SHEET[p["kind"]], p["item"], p["label_size"], p["width"],
+        _append_text(ws, [p["pf_number"], p["customer"], _KIND_TO_SHEET[p["kind"]], p["item"], p["label_size"], p["width"],
                    p["height"], "in", p["proof_date"], p["pdf_path"], p["pdf_path"], "PDF", p["sha256"], None,
                    STATE_LABEL[p["state"]], p["notes"], None, None, None, p["description"]])
     log(conn, "exported", now, None, None, who, f"{len(rows)} proofs")
