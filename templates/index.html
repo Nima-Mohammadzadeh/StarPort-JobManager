@@ -36,7 +36,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 .sidenav{position:fixed;left:0;top:0;bottom:0;width:var(--sw);background:var(--ink);color:#fff;z-index:30;display:flex;flex-direction:column;padding:10px 10px 11px;transition:width .18s ease;overflow:hidden}
 .brand{font-weight:650;font-size:17px;letter-spacing:.01em;display:flex;align-items:center;gap:11px;height:45px;padding:0 10px;margin-bottom:10px;white-space:nowrap}
 .brand svg{width:24px;height:24px;flex:none;color:#5ED0C2}
-.sidenav nav{display:flex;flex-direction:column;gap:2px}
+.sidenav nav{display:flex;flex-direction:column;gap:2px;flex:1}
+.sidenav nav .nav-help{margin-top:auto}
 .sidenav nav button{display:flex;align-items:center;gap:13px;width:100%;height:46px;padding:0 12px;background:none;border:0;border-radius:9px;color:#B4C9C8;cursor:pointer;font-weight:550;font-size:14.5px;white-space:nowrap;text-align:left;position:relative}
 .sidenav nav button svg{width:22px;height:22px;flex:none}
 .sidenav nav button:hover{background:#1D3C3E;color:#fff}
@@ -1467,8 +1468,8 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     <button data-view="archive" title="Archive" aria-label="Archive"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1.2"/><path d="M5 9v10h14V9M10 13h4"/></svg><span class="lbl">Archive</span></button>
     <button data-view="templates" title="Templates" aria-label="Templates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 10v10"/></svg><span class="lbl">Templates</span></button>
     <button data-view="tools" title="Tools" aria-label="Tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6.2a4.2 4.2 0 0 0 5.3 5.3l-9 9a2.1 2.1 0 0 1-3-3z"/><path d="m15 4 5 5"/></svg><span class="lbl">Tools</span></button>
-    <button data-view="help" title="Help" aria-label="Help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5M10 8.2a2.2 2.2 0 1 1 3 2c-.6.3-1 .8-1 1.5v.3M12 14.6v.1"/></svg><span class="lbl">Help</span></button>
     <button data-view="settings" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span class="lbl">Settings</span></button>
+    <button class="nav-help" data-view="help" title="Help" aria-label="Help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5M10 8.2a2.2 2.2 0 1 1 3 2c-.6.3-1 .8-1 1.5v.3M12 14.6v.1"/></svg><span class="lbl">Help</span></button>
   </nav>
 </aside>
 
@@ -1626,6 +1627,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     <nav class="set-nav" id="tool-nav" aria-label="Tools">
       <button data-tool="roll" onclick="setToolsSection('roll')">Print roll sheet</button>
       <button data-tool="db" onclick="setToolsSection('db')">Encoding database</button>
+      <button data-tool="rolls" onclick="setToolsSection('rolls')">Roll tracker from data file</button>
       <button data-tool="serial" onclick="setToolsSection('serial')">Serial numbers</button>
     </nav>
     <div class="tools">
@@ -1664,6 +1666,13 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
         <div id="db-job" hidden><label class="f">Job<input class="i" id="db-jobq" list="dl-upcjobs" placeholder="Ticket or job number"></label><datalist id="dl-upcjobs"></datalist></div>
         <div class="fieldmsg" id="db-msg"></div>
         <button class="btn primary" onclick="toolDatabase(this)">Download database</button>
+      </div>
+      <div class="panel tool" data-tool="rolls">
+        <h2>Roll tracker from data file</h2>
+        <p class="d">For a job whose data came from a file (sent by the customer or made by hand). Cuts the file into rolls and takes each roll's first and last EPC from it. You see a preview before anything changes.</p>
+        <label class="f">Job<input class="i" id="rfd-jobq" list="dl-rfdjobs" placeholder="Ticket or job number" onkeydown="if(event.key==='Enter')toolRollsFromData()"></label><datalist id="dl-rfdjobs"></datalist>
+        <div class="fieldmsg" id="rfd-jobmsg"></div>
+        <button class="btn primary" onclick="toolRollsFromData()">Choose data file…</button>
       </div>
       <div class="panel tool" id="serial-tool" data-tool="serial">
         <h2>Serial numbers</h2>
@@ -1705,7 +1714,6 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <button data-sec="stock" onclick="setSettingsSection('stock')">Stock list</button>
       <button data-sec="shared" onclick="setSettingsSection('shared')">Shared settings</button>
       <button data-sec="import" onclick="setSettingsSection('import')">Import old app</button>
-      <button class="egg-btn" type="button" tabindex="-1" aria-hidden="true" onclick="arcadeKnock()"></button>
     </nav>
     <div class="set-body">
     <div class="panel show" data-sec="data" id="data-panel">
@@ -1866,6 +1874,24 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
   <div class="d-head" id="d-head"></div>
   <div class="jm-body" id="d-body"></div>
 </aside>
+
+<!-- Roll tracker from data file -->
+<div class="ov" id="ov-rfd"><div class="modal wide">
+  <div class="m-head"><h2 id="rfd-title">Build roll tracker from data file</h2><button class="btn quiet x" onclick="closeOv('ov-rfd')" aria-label="Close">✕</button></div>
+  <div class="m-body">
+    <p class="sub" style="margin:0 0 10px">Reads the file(s) in this job's Data folder and makes one roll per <i>labels per roll</i> rows, with each roll's first and last EPC taken from the file. It replaces the current roll tracker.</p>
+    <div id="rfd-state"></div>
+    <div id="rfd-files" style="display:flex;flex-direction:column;gap:4px"></div>
+    <label class="f" style="margin-top:6px">Upload a data file to the job's Data folder<input class="i" type="file" id="rfd-up" accept=".xlsx,.xlsm,.csv,.txt" multiple onchange="rfdUpload(this)"></label>
+    <div class="grid3" style="margin-top:8px">
+      <label class="f">EPC column<select class="i" id="rfd-epc"></select></label>
+      <label class="f">Serial column<span class="hint">Optional</span><select class="i" id="rfd-ser"></select></label>
+      <label class="f">Labels per roll<input class="i" id="rfd-lpr" type="number" min="1"></label>
+    </div>
+    <div id="rfd-prev" class="ticketnote" style="margin-top:12px" aria-live="polite"></div>
+  </div>
+  <div class="m-foot"><span class="msg" id="rfd-msg" role="alert"></span><button class="btn" onclick="closeOv('ov-rfd')">Cancel</button><button class="btn primary" id="rfd-ok" onclick="rfdApply(this)" disabled>Replace roll tracker</button></div>
+</div></div>
 
 <!-- New job -->
 <div class="ov" id="ov-new"><div class="modal nj" role="dialog" aria-modal="true" aria-labelledby="nj-title">
@@ -4706,11 +4732,15 @@ const TF = ['customer', 'job_ticket', 'title', 'upc', 'start_serial', 'label_siz
 let DB_MODE = 'new';
 async function loadTools() {
   try { const h = await api('/api/serials/health'); renderSerialHealth(h); } catch (_) {}
-  const jobs = (await api('/api/jobs?view=active')).jobs.filter(j => j.upc && j.start_serial);
-  $('#dl-upcjobs').innerHTML = jobs.map(j => `<option value="${esc((j.job_ticket || j.job_number) + ' — ' + j.customer + ' — ' + j.job_number)}">`).join('');
+  const active = (await api('/api/jobs?view=active')).jobs;
+  RFD_JOBS = active.filter(j => j.folder_path);
+  $('#dl-rfdjobs').innerHTML = RFD_JOBS.map(j => `<option value="${esc(toolJobLabel(j))}">`).join('');
+  const jobs = active.filter(j => j.upc && j.start_serial);
+  $('#dl-upcjobs').innerHTML = jobs.map(j => `<option value="${esc(toolJobLabel(j))}">`).join('');
   TOOL_JOBS = jobs;
 }
-let TOOL_JOBS = [];
+let TOOL_JOBS = [], RFD_JOBS = [];
+const toolJobLabel = j => (j.job_ticket || j.job_number) + ' — ' + j.customer + ' — ' + j.job_number;
 
 /* ───────────────────────── stock list: part # -> label size + inlay (stock_parts.py) ───────────────────────── */
 let N_STOCK = null, N_STOCK_FILLED = {size: '', inlay: ''}, STK_EDIT = null, STK_FROM_FORM = false, STK_FILTER = '', STK_ROWS = [];
@@ -4872,6 +4902,75 @@ async function toolDatabase(btn) {
     if (DB_MODE === 'new') { $('#db-note').value = ''; }
   } catch (e) { msg.className = 'fieldmsg bad'; msg.textContent = e.message; }
   finally { btn.disabled = false; }
+}
+/* ───────────── roll tracker from the job's data file ───────────── */
+let RFD = null, RFD_JOB = null;
+async function toolRollsFromData() {
+  const msg = $('#rfd-jobmsg'); msg.className = 'fieldmsg'; msg.textContent = '';
+  const v = $('#rfd-jobq').value.trim();
+  const hits = RFD_JOBS.filter(j => v === toolJobLabel(j) || v === j.job_number || v === j.job_ticket);
+  if (hits.length !== 1) { msg.className = 'fieldmsg bad'; msg.textContent = hits.length ? 'More than one job has that ticket: pick it from the list' : 'Pick a job from the list'; return; }
+  RFD_JOB = hits[0]; RFD = null;
+  $('#rfd-title').textContent = 'Build roll tracker: ' + toolJobLabel(RFD_JOB);
+  $('#rfd-state').innerHTML = ''; $('#rfd-files').innerHTML = '';
+  $('#rfd-msg').textContent = ''; $('#rfd-prev').innerHTML = ''; $('#rfd-ok').disabled = true; $('#rfd-up').value = '';
+  openOv('ov-rfd'); await rfdLoad();
+}
+async function rfdLoad() {
+  try { RFD = await api(`/api/jobs/${RFD_JOB.id}/data-files`); } catch (e) { $('#rfd-state').innerHTML = `<div class="warnbox">${esc(e.message)}</div>`; return; }
+  $('#rfd-state').innerHTML = RFD.rolls_started ? `<div class="warnbox">${RFD.rolls_started} roll(s) have been started, so the roll tracker can't be replaced. You can still preview.</div>` : '';
+  $('#rfd-files').innerHTML = RFD.files.length ? RFD.files.map((f, i) => `<label><input type="checkbox" value="${esc(f.name)}" ${f.error ? 'disabled' : 'checked'} onchange="rfdPreview()">
+      <span class="data">${esc(f.name)}</span>${f.error ? ` <span class="bad">${esc(f.error)}</span>` : ''}</label>`).join('')
+    : '<div class="sub">No data files in the Data folder yet. Upload one below.</div>';
+  $('#rfd-lpr').value = RFD.lpr || '';
+  rfdColumns();
+}
+// The column lists follow the first ticked file.
+function rfdColumns() {
+  const picked = [...document.querySelectorAll('#rfd-files input:checked')].map(x => x.value);
+  const first = RFD.files.find(f => !f.error && picked.includes(f.name));
+  const opts = first ? first.header.map((h, i) => `<option value="${i}">${esc(h || 'Column ' + (i + 1))}${first.sample[0] && first.sample[0][i] ? ' (e.g. ' + esc(String(first.sample[0][i]).slice(0, 28)) + ')' : ''}</option>`).join('') : '';
+  $('#rfd-epc').innerHTML = opts; $('#rfd-ser').innerHTML = '<option value="">None</option>' + opts;
+  if (first && first.epc != null) $('#rfd-epc').value = first.epc;
+  $('#rfd-ser').value = first && first.serial != null ? first.serial : '';
+  rfdPreview();
+}
+const rfdBody = () => ({files: [...document.querySelectorAll('#rfd-files input:checked')].map(x => x.value), epc_column: $('#rfd-epc').value,
+                        serial_column: $('#rfd-ser').value, lpr: $('#rfd-lpr').value});
+const rfdPreview = debounce(async () => {
+  const box = $('#rfd-prev'), b = rfdBody(); $('#rfd-ok').disabled = true;
+  if (!b.files.length || b.epc_column === '' || !b.lpr) { box.innerHTML = '<span class="sub">Choose file(s), the EPC column and labels per roll.</span>'; return; }
+  try {
+    const p = await api(`/api/jobs/${RFD_JOB.id}/rolls/from-data`, {method: 'POST', body: b});
+    const r = p.rolls, gap = p.roll_count > r.length;
+    box.innerHTML = `<b>${fmt(p.rows)} labels → ${p.roll_count} roll(s)</b> <span class="sub">(${p.files.map(f => esc(f.file) + ': ' + fmt(f.rows)).join(', ')})</span>
+      <table class="sertable"><thead><tr><th>Roll</th><th class="num">Labels</th><th>First EPC</th><th>Last EPC</th>${p.serials ? '<th>Serials</th>' : ''}</tr></thead><tbody>
+      ${r.map((x, i) => `${gap && i === 3 ? '<tr><td colspan="5" class="sub">…</td></tr>' : ''}<tr><td>${x.roll_number}</td><td class="num">${fmt(x.quantity)}</td><td class="data">${esc(x.epc_start)}</td><td class="data">${esc(x.epc_end)}</td>${p.serials ? `<td class="data">${fmt(x.serial_start)} – ${fmt(x.serial_end)}</td>` : ''}</tr>`).join('')}</tbody></table>
+      ${p.warnings.map(w => `<div class="fieldmsg bad">${esc(w)}</div>`).join('')}`;
+    $('#rfd-ok').disabled = !!RFD.rolls_started;
+  } catch (e) { box.innerHTML = `<div class="fieldmsg bad">${esc(e.message)}</div>`; }
+}, 250);
+['rfd-epc', 'rfd-ser', 'rfd-lpr'].forEach(id => $('#' + id).addEventListener('input', rfdPreview));
+async function rfdUpload(input) {
+  if (!input.files.length) return;
+  const fd = new FormData(); fd.append('folder', 'Data'); [...input.files].forEach(f => fd.append('files', f));
+  try { await api(`/api/jobs/${RFD_JOB.id}/upload`, {method: 'POST', body: fd}); const added = [...fd.getAll('files')].map(f => f.name); input.value = ''; toast('Uploaded to Data'); await rfdLoad();
+    // Tick only what was just uploaded, so it isn't mixed with the job's other data files.
+    const boxes = [...document.querySelectorAll('#rfd-files input:not(:disabled)')];
+    if (boxes.some(x => added.includes(x.value))) { boxes.forEach(x => x.checked = added.includes(x.value)); rfdColumns(); } }
+  catch (e) { $('#rfd-msg').textContent = e.message; }
+}
+async function rfdApply(btn) {
+  const b = rfdBody(), msg = $('#rfd-msg'); msg.textContent = '';
+  const n = RFD.rolls;
+  if (n && !confirm(`Replace the ${n} roll(s) on this job's roll tracker with rolls from the data file?`)) return;
+  const who = await askName('Who is rebuilding the roll tracker?', 'Kept in the activity log.'); if (!who) return;
+  btn.disabled = true;
+  try {
+    const r = await api(`/api/jobs/${RFD_JOB.id}/rolls/from-data`, {method: 'POST', body: {...b, apply: true, operator: who}});
+    closeOv('ov-rfd'); toast(`Roll tracker rebuilt: ${r.roll_count} rolls` + (r.warnings.length ? ' (see warnings in the activity log)' : ''));
+    loadJobs();
+  } catch (e) { msg.textContent = e.message; btn.disabled = false; }
 }
 function renderSerialHealth(h) {
   $('#ser-health').innerHTML = `
@@ -5256,6 +5355,5 @@ async function poll() {
   setInterval(poll, 15000); poll();
 })();
 </script>
-{% include "_arcade.html" %}
 </body>
 </html>

@@ -35,7 +35,7 @@ from config import (DB_PATH, Z_DRIVE_BASE, Z_IS_DEFAULT, SERIAL_REGISTRY_DIR, TH
 from serial_registry import (allocate_serials, peek_next_start, get_upc_history,
                              SERIAL_START_DEFAULT)
 from generators import (validate_upc, production_qty, roll_plan, roll_plan_plain, db_file_split,
-                        generate_db_files, generate_go2_files, generate_cdo_files, generate_seq_files, DATA_SHEETS, GO2_SHEET, CDO_SHEET, SEQ_SHEET_KEYS,
+                        generate_db_files, generate_go2_files, generate_cdo_files, generate_seq_files, DATA_SHEETS, GO2_SHEET, CDO_SHEET, SEQ_SHEET_KEYS, SEQ_FORMATS,
                         sheet_customer, qc_file_name, roll_plan_seq, read_go2_epcs, GO2_PREFIX, VENTURE_SHEET, VENTURE_PREFIX, CDO_EPC_LEN, go2_file_names, sheet_size_error, generate_qc_sheet, qc_html, _safe_name, safe_folder_name)
 import db as DB
 from job_build import Build, Stop, refuse
@@ -51,6 +51,7 @@ from checklist_generator import generate_checklist_html
 from lists import CUSTOMERS, LABEL_SIZES, RIBBONS
 import stock_parts as STOCK
 import ribbon as RIBBON
+import data_rolls as DATA_ROLLS
 import help_pages as HELP
 import help_store as HELP_STORE
 
@@ -3221,53 +3222,131 @@ def api_thumb_put(tid):
 # ══════════════════════════════════════════════════════════════════════════════
 # Settings + backups
 # ══════════════════════════════════════════════════════════════════════════════
-# ── Roll Runner (the hidden break-room game in Settings): shared top-5 leaderboard ──
-# Kept as one JSON value in app_settings (key arcade_top5), so every PC sees the same board.
-ARCADE_KEY, ARCADE_TOP, ARCADE_NAME_MAX = "arcade_top5", 5, 16
-_arcade_lock = threading.Lock()
+# ══════════════════════════════════════════════════════════════════════════════
+# Roll tracker built from a job's data file (Tools, data_rolls.py)
+# ══════════════════════════════════════════════════════════════════════════════
+def _data_paths(job, names):
+    """The chosen files. Only names that are listed in this job's Data folder are accepted, and the
+    path is built from the listed name (never from what was sent), so nothing outside it can be read."""
+    root = os.path.realpath(os.path.join(job["folder_path"], "Data"))
+    listed = {n: n for n in DATA_ROLLS.list_files(job["folder_path"])}
+    out = []
+    for n in names:
+        name = listed.get(str(n))
+        if name is None:
+            raise DATA_ROLLS.DataFileError("A chosen file isn't in this job's Data folder.")
+        out.append(os.path.join(root, name))
+    return out
 
 
-def arcade_board():
-    try:
-        rows = json.loads(get_setting(ARCADE_KEY, "[]"))
-        return [r for r in rows if isinstance(r, dict) and "name" in r and "score" in r][:ARCADE_TOP]
-    except (TypeError, ValueError):
-        return []
+def _sheet_epc_header(job):
+    fmt = SEQ_FORMATS.get(job.get("data_sheet") or "")
+    if fmt:
+        i = next((i for i, v in enumerate(fmt["header"]) if fmt["epc"](1) == fmt["row"](1)[i]), None)
+        return fmt["header"][i] if i is not None else None
+    return "EPC"
 
 
-def arcade_qualifies(score, board):
-    return score > 0 and (len(board) < ARCADE_TOP or score > board[-1]["score"])
+@app.route("/api/jobs/<int:job_id>/data-files")
+def api_job_data_files(job_id):
+    """The data files in the job's Data folder, with their columns and a guess at which is the EPC."""
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+        if not job:
+            return err("Job not found", 404)
+        started = conn.execute("""SELECT COUNT(*) FROM job_rolls WHERE job_id=? AND (status != 'pending'
+                                  OR started_at IS NOT NULL)""", (job_id,)).fetchone()[0]
+        n_rolls = conn.execute("SELECT COUNT(*) FROM job_rolls WHERE job_id=?", (job_id,)).fetchone()[0]
+    if not job["folder_path"] or not os.path.isdir(job["folder_path"]):
+        return err("The job folder isn't reachable", 503)
+    files = []
+    for name in DATA_ROLLS.list_files(job["folder_path"]):
+        try:
+            pk = DATA_ROLLS.peek(_data_paths(job, [name])[0])
+            files.append({"name": name, **pk, **DATA_ROLLS.guess_columns(pk["header"], pk["sample"], _sheet_epc_header(job))})
+        except DATA_ROLLS.DataFileError as e:
+            files.append({"name": name, "error": str(e)})
+        except Exception:
+            files.append({"name": name, "error": "This file couldn't be read. Is it open in Excel, or damaged?"})
+    return jsonify({"files": files, "lpr": job["lpr"], "rolls": n_rolls, "rolls_started": started,
+                    "expected": job_total_qty_safe(job_id)})
 
 
-@app.route("/api/arcade/scores")
-def api_arcade_scores():
-    return jsonify({"scores": arcade_board()})
+def job_total_qty_safe(job_id):
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+        return job_total_qty(conn, job) if job and job["quantity"] else None
 
 
-@app.route("/api/arcade/scores", methods=["POST"])
-def api_arcade_add():
+@app.route("/api/jobs/<int:job_id>/rolls/from-data", methods=["POST"])
+def api_rolls_from_data(job_id):
+    """Preview (apply false) or replace the job's rolls with rolls cut from its data file(s).
+    Refused once any roll has been started, so work on the floor is never thrown away."""
     data = request.get_json(silent=True) or {}
-    name = re.sub(r"\s+", " ", str(data.get("name") or "")).strip()[:ARCADE_NAME_MAX]
+    names = data.get("files") or []
+    if not isinstance(names, list) or not names:
+        return err("Choose the data file(s) to build from.")
     try:
-        score = int(data.get("score"))
+        lpr = _int(data.get("lpr"), "Labels per roll", required=True)
+    except ValueError as e:
+        return err(str(e))
+    try:
+        epc_col = int(data.get("epc_column"))
+        serial_col = None if data.get("serial_column") in (None, "", -1, "-1") else int(data.get("serial_column"))
+        if epc_col < 0 or (serial_col is not None and serial_col < 0):
+            raise ValueError
     except (TypeError, ValueError):
-        return jsonify({"success": False, "error": "No score."}), 400
-    if not name:
-        return jsonify({"success": False, "error": "Type a name."}), 400
-    if score < 1 or score > 400:          # 20 x 20 board: 397 is the most rolls that fit
-        return jsonify({"success": False, "error": "That score isn't possible."}), 400
-    with _arcade_lock:
-        board = arcade_board()
-        if not arcade_qualifies(score, board):
-            return jsonify({"success": False, "error": "Not a top 5 score.", "scores": board}), 409
-        entry = {"name": name, "score": score, "at": now_str()}
-        board.append(entry)
-        board.sort(key=lambda r: (-r["score"], r.get("at", "")))   # ties: the earlier score stays ahead
-        board = board[:ARCADE_TOP]
+        return err("Choose the EPC column.")
+    apply = bool(data.get("apply"))
+    who = ((str(data.get("operator") or "")).strip() or actor() or "")[:40] or None
+    with _add_lock(job_id):
         with DB.connect() as conn:
-            conn.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)", (ARCADE_KEY, json.dumps(board)))
-            conn.commit()
-    return jsonify({"success": True, "scores": board, "rank": board.index(entry) + 1})
+            job = _load_job(conn, job_id)
+        if not job:
+            return err("Job not found", 404)
+        if job["archived_at"]:
+            return err("This job is archived. Move it back to jobs first.", 409)
+        if not job["folder_path"] or not os.path.isdir(job["folder_path"]):
+            return err("The job folder isn't reachable", 503)
+        try:
+            p = DATA_ROLLS.plan(_data_paths(job, names), epc_col, serial_col, lpr)
+        except DATA_ROLLS.DataFileError as e:
+            return err(str(e))
+        except Exception:
+            return err("The data file couldn't be read. Is it open in Excel, or damaged?", 500)
+        expected = job_total_qty_safe(job_id)
+        warnings = []
+        if expected and p["rows"] != expected:
+            warnings.append(f"The file has {p['rows']:,} labels, but the job is for {expected:,}.")
+        if p["duplicates"]:
+            warnings.append(f"{p['duplicates']:,} EPC(s) appear more than once in the file.")
+        if p["blank_epc"]:
+            warnings.append(f"{p['blank_epc']:,} row(s) have no EPC.")
+        out = {"rows": p["rows"], "files": p["files"], "roll_count": len(p["rolls"]), "warnings": warnings,
+               "rolls": p["rolls"][:3] + (p["rolls"][-2:] if len(p["rolls"]) > 5 else p["rolls"][3:]),
+               "serials": p["serial_numeric"]}
+        if not apply:
+            return jsonify({"preview": True, **out})
+        with DB.connect() as conn:
+            try:
+                conn.execute("BEGIN IMMEDIATE")
+                started = conn.execute("""SELECT COUNT(*) FROM job_rolls WHERE job_id=? AND (status != 'pending'
+                                          OR started_at IS NOT NULL)""", (job_id,)).fetchone()[0]
+                if started:
+                    conn.rollback()
+                    return err(f"{started} roll(s) of this job have been started, so the roll tracker can't be replaced.", 409)
+                conn.execute("DELETE FROM job_rolls WHERE job_id=?", (job_id,))
+                _insert_rolls(conn, job_id, p["rolls"])
+                conn.execute("UPDATE jobs SET lpr=?, updated_at=? WHERE id=?", (lpr, now_str(), job_id))
+                log_activity(conn, "rolls", job_id, f"{job_label(job)}: roll tracker built from the data file "
+                             f"({', '.join(names)}): {len(p['rolls'])} rolls, {p['rows']:,} labels"
+                             + (f". {' '.join(warnings)}" if warnings else ""), who)
+                conn.commit()
+            except Exception:
+                conn.rollback()
+                raise
+        problems = regenerate_sheets(job_id)
+        return jsonify({"success": True, **out, "warnings": warnings + [f"Roll sheet not rewritten: {m}" for m in problems]})
 
 
 # ══════════════════════════════════════════════════════════════════════════════

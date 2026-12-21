@@ -165,6 +165,7 @@ Helpers that never create a job.
 
 - **Print roll sheet:** print a roll tracker (QC sheet) or an encoding checklist from details you type in. For a real job, use its own **Print roll sheet**.
 - **Encoding database:** download Serial / UPC / EPC files for a new serial range, or again for an existing job. A new range is recorded in the registry like a job, so it is never reused.
+- **Roll tracker from data file:** for a job whose data came from a file. Pick the job, choose the file(s) and the EPC column, check the preview, then **Replace roll tracker**. It can't be replaced once a roll has been started.
 - **Serial numbers:** look up every range used for a UPC. An Encoding Lead can **Reserve** a range or **Record** serials used outside the app. Nothing here ever lowers the next serial.
 
 ### Handheld floor page {#floor}
