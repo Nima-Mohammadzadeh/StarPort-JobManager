@@ -51,6 +51,7 @@ from checklist_generator import generate_checklist_html
 from lists import CUSTOMERS, LABEL_SIZES, RIBBONS
 import stock_parts as STOCK
 import ribbon as RIBBON
+import help_pages as HELP
 
 APP_VERSION = "3.9.0"
 DEFAULT_TEMPLATE_DIR = r"Z:\3 Encoding and Printing Files\Master Templates"
@@ -3266,6 +3267,30 @@ def api_arcade_add():
             conn.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)", (ARCADE_KEY, json.dumps(board)))
             conn.commit()
     return jsonify({"success": True, "scores": board, "rank": board.index(entry) + 1})
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# Help: the Master Work Instructions and Job Manager fixes (help_pages.py, help/)
+# ══════════════════════════════════════════════════════════════════════════════
+@app.route("/api/help")
+def api_help():
+    return jsonify(HELP.load())
+
+
+@app.route("/help/img/<name>")
+def help_image(name):
+    path = HELP.image_path(name)
+    if not path:
+        abort(404)
+    return send_file(path, max_age=3600)
+
+
+@app.route("/help/work-instructions.pdf")
+def help_pdf():
+    path = HELP.pdf_path()
+    if not path:
+        abort(404)
+    return send_file(path, mimetype="application/pdf", download_name=HELP.PDF_NAME)
 
 
 @app.route("/api/settings", methods=["POST"])

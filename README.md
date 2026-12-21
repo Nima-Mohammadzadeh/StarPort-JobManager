@@ -75,6 +75,20 @@ a second, empty one. A database newer than the app is refused the same way.
 - **BarTender**: the template is copied into `Print\`. **Copy path** buttons on each job give the template and encoding
   database paths for BarTender's file box.
 - **Templates**: Master Templates index, picked automatically by UPC.
+- **Help**: the team's Master Work Instructions, one page per work instruction with search, plus fixes for
+  Job Manager's own messages. See [Updating the Help pages](#updating-the-help-pages).
+
+## Updating the Help pages
+
+The Help screen reads `help/`. When a new revision of the Master Work Instructions is approved:
+
+1. Export it from the doc as a PDF and save it as
+   `help/work_instructions/Starport_Encoding_Team_Master_Work_Instructions.pdf`.
+2. `pip install pymupdf`, then `python help/import_work_instructions.py help/work_instructions/Starport_Encoding_Team_Master_Work_Instructions.pdf`.
+3. Check the pages in the sandbox and commit the changed files. The app picks up changed files without a restart.
+
+Job Manager fixes live in `help/fixes/jm.md`, written by hand. Each `### ` heading is a page; end it with
+`{#short-id}` to give it a fixed address for links like `#help/jm/short-id`.
 
 ## Serial numbers, in short
 
@@ -99,6 +113,7 @@ is flagged as a conflict.
 | `checklist_generator.py` | Encoding checklist |
 | `config.py`, `config.ini.example` | Paths and port |
 | `lists.py` | Starter customer and label size lists |
+| `help_pages.py`, `help/` | Help pages: the Master Work Instructions and Job Manager fixes |
 | `templates/index.html` | The desktop interface |
 | `templates/rewind.html` | The rewind operators' page (tablets, phones) |
 | `templates/floor.html` | The encoders' page for Zebra RFID handhelds |

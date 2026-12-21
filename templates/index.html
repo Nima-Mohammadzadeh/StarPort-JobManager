@@ -1356,6 +1356,81 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
 :where(html[data-palette]) .strip i{background:var(--line)}
 :where(html[data-palette][data-theme=dark]) .minibar,:where(html[data-palette][data-theme=dark]) .strip i,:where(html[data-palette][data-theme=dark]) .progress,:where(html[data-palette][data-theme=dark]) .fc-bar,
 :where(html[data-palette][data-theme=dark]) .stack-bar,:where(html[data-palette][data-theme=dark]) .rb-head .rb-bar,:where(html[data-palette][data-theme=dark]) .grp-btn .gbar{background:var(--line)}
+
+/* ── Help: Master Work Instructions + Job Manager fixes ── */
+.help-search{flex:1 1 460px;max-width:620px}
+.help-search input{width:100%;font-size:15px;padding-top:9px;padding-bottom:9px}
+.help-src{color:var(--muted);font-size:12.5px;margin-left:auto}
+.help-src a{color:var(--accent)}
+.help-layout{display:grid;grid-template-columns:260px minmax(0,1fr);gap:18px;align-items:start}
+.help-nav{position:sticky;top:76px;max-height:calc(100vh - 96px);overflow:auto;display:flex;flex-direction:column;gap:2px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg,10px);padding:6px}
+.help-nav button{display:flex;gap:8px;align-items:baseline;text-align:left;border:0;background:none;padding:9px 10px;border-radius:7px;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;font:inherit;font-weight:600}
+.help-nav button:hover{background:var(--sunk);color:var(--ink)}
+.help-nav button.on,.help-nav button.open{background:var(--accent-soft);color:var(--accent-dark)}
+.hn-home{margin-bottom:4px}
+.hn-num{display:inline-block;min-width:2.1em;font-variant-numeric:tabular-nums;color:var(--accent);font-weight:700;font-size:.92em}
+.hn-pages{display:flex;flex-direction:column;margin:2px 0 6px 10px;border-left:2px solid var(--line);padding-left:4px}
+.hn-pages a{display:flex;gap:6px;align-items:baseline;padding:6px 8px;border-radius:6px;font-size:13px;color:var(--ink);text-decoration:none;line-height:1.3}
+.hn-pages a:hover{background:var(--sunk)}
+.hn-pages a.on{background:var(--accent-soft);color:var(--accent-dark);font-weight:600}
+.help-page{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg,10px);padding:22px 28px 26px;min-width:0;max-width:980px}
+.hp-crumb{font-size:12.5px;color:var(--muted);margin-bottom:6px}
+.hp-crumb a,.help-page a.xref,.hp-src a{color:var(--accent)}
+.hp-title{font-size:22px;line-height:1.25;margin:0 0 8px;font-weight:700}
+.hp-num{color:var(--accent);margin-right:10px;font-variant-numeric:tabular-nums}
+.hp-lede{color:var(--muted);font-size:15px;max-width:70ch;margin:0 0 18px}
+.hp-tags{margin:0 0 14px}
+.hp-who{display:inline-block;background:var(--accent-soft);color:var(--accent-dark);border-radius:999px;padding:3px 12px;font-size:13px;font-weight:600}
+.md{font-size:15px;line-height:1.55;max-width:80ch}
+.md h3{font-size:17px;margin:22px 0 8px}.md h4,.md h5{font-size:15.5px;margin:18px 0 6px}
+.md p{margin:0 0 12px}
+.md ul,.md ol{margin:0 0 14px;padding-left:26px}
+.md li{margin:4px 0}
+.md li>ul,.md li>ol{margin:4px 0 6px}
+.md code,.md pre{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:var(--sunk);border-radius:4px}
+.md code{padding:1px 5px;overflow-wrap:anywhere}
+.md pre{padding:10px 12px;overflow:auto}.md pre code{background:none;padding:0}
+.md-table{overflow:auto;margin:0 0 16px;max-width:100%}
+.md table{border-collapse:collapse;font-size:14px;line-height:1.45;min-width:50%}
+.md th,.md td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+.md thead th{background:var(--sunk);font-weight:650}
+.md table.md-kv{width:100%}
+.md table.md-kv th{width:170px;background:var(--sunk);font-weight:650}
+.md figure{margin:6px 0 4px}.md figure img{max-width:min(100%,640px);height:auto;border:1px solid var(--line);border-radius:6px;background:#fff}
+.md-cap{color:var(--muted);font-size:13px}
+.md mark,.hs-list mark{background:#FDE68A;color:inherit;border-radius:2px}
+.hp-foot{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:22px;padding-top:14px}
+.hp-pn{display:flex;gap:8px;flex-wrap:wrap}
+.hp-pn .btn{text-decoration:none;color:var(--ink);max-width:42ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hp-src{color:var(--muted);font-size:12.5px;margin:12px 0 0}
+.hh-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px;margin-bottom:22px}
+.hh-card{border:1px solid var(--line);border-radius:10px;padding:14px 16px;background:var(--canvas,transparent)}
+.hh-card h3{margin:0 0 4px;font-size:16px}.hh-card p{margin:0 0 8px;color:var(--muted);font-size:13.5px}
+.hh-fix{border-color:#F59E0B;box-shadow:inset 4px 0 0 #F59E0B}
+.hh-links{display:flex;flex-direction:column}
+.hh-link{display:flex;gap:6px;align-items:baseline;padding:6px 6px;border-radius:6px;color:var(--ink);text-decoration:none;font-size:14px;line-height:1.3}
+.hh-link:hover{background:var(--sunk);color:var(--accent-dark)}
+.hh-h{font-size:16px;margin:0 0 10px}
+.hh-areas{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.hh-area{display:flex;flex-direction:column;gap:2px;border:1px solid var(--line);border-radius:10px;padding:12px 14px;color:var(--ink);text-decoration:none}
+.hh-area:hover{border-color:var(--accent);background:var(--accent-soft)}
+.hh-area b{font-size:14.5px}.hh-area small{color:var(--muted)}
+.hs-list{display:flex;flex-direction:column;gap:4px}
+.hs-hit{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:10px 12px;border-radius:8px;color:var(--ink);text-decoration:none;border:1px solid transparent}
+.hs-hit:hover,.hs-hit.first{border-color:var(--line);background:var(--sunk)}
+.hs-t{font-weight:650;font-size:15px}.hs-a{color:var(--muted);font-size:12.5px;text-align:right}
+.hs-s{grid-column:1/-1;color:var(--muted);font-size:13.5px}
+a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
+@container app (max-width:900px){.help-layout{grid-template-columns:1fr}.help-page{order:-1}.help-nav{position:static;max-height:none}.md table.md-kv th{width:32%}.help-page{padding:16px}.help-src{margin-left:0}}
+:where(html[data-theme=dark]) .md mark,:where(html[data-theme=dark]) .hs-list mark{background:#7C5E10}
+:where(html[data-theme=dark]) .md figure img{background:#fff}
+@media print{
+  body.print-help .sidenav,body.print-help header,body.print-help main>.view:not(#v-help),body.print-help #v-help>.bar,body.print-help .help-nav,body.print-help .hp-foot,body.print-help .ov,body.print-help .toast{display:none!important}
+  body.print-help .app{margin:0}
+  body.print-help .help-layout{display:block}
+  body.print-help .help-page{border:0;padding:0;max-width:none;background:#fff;color:#000}
+  body.print-help .md{max-width:none}
+}
 </style>
 </head>
 <body>
@@ -1371,6 +1446,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
     <button data-view="archive" title="Archive" aria-label="Archive"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1.2"/><path d="M5 9v10h14V9M10 13h4"/></svg><span class="lbl">Archive</span></button>
     <button data-view="templates" title="Templates" aria-label="Templates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 10v10"/></svg><span class="lbl">Templates</span></button>
     <button data-view="tools" title="Tools" aria-label="Tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6.2a4.2 4.2 0 0 0 5.3 5.3l-9 9a2.1 2.1 0 0 1-3-3z"/><path d="m15 4 5 5"/></svg><span class="lbl">Tools</span></button>
+    <button data-view="help" title="Help" aria-label="Help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5M10 8.2a2.2 2.2 0 1 1 3 2c-.6.3-1 .8-1 1.5v.3M12 14.6v.1"/></svg><span class="lbl">Help</span></button>
     <button data-view="settings" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span class="lbl">Settings</span></button>
   </nav>
 </aside>
@@ -1580,6 +1656,22 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
   </section>
 
   <!-- Settings -->
+  <!-- Help -->
+  <section class="view" id="v-help">
+    <div class="bar">
+      <h1>Help</h1>
+      <div class="search help-search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input class="i" id="q-help" type="search" placeholder="Search: a problem, a printer message, a WI number…" autocomplete="off" aria-label="Search help">
+      </div>
+      <span class="help-src" id="help-src"></span>
+    </div>
+    <div class="help-layout">
+      <nav class="help-nav" id="help-nav" aria-label="Help areas"></nav>
+      <article class="help-page" id="help-page" aria-live="polite"><div class="empty">Loading…</div></article>
+    </div>
+  </section>
+
   <section class="view" id="v-settings">
     <div class="bar"><h1>Settings</h1></div>
     <div class="set-layout">
@@ -1924,7 +2016,8 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
     <div class="warnbox" id="off-why"></div>
     <p style="margin:0;font-size:13.5px">Only continue if you are sure nobody created a job or file for this UPC anywhere else
       since the registry went offline. The range is saved in the app database and the journal, and written to the registry
-      when it comes back. If it overlaps something, it is flagged as a conflict.</p>
+      when it comes back. If it overlaps something, it is flagged as a conflict.
+      <a class="help-link" href="#help/jm/registry-offline">What to do</a></p>
     <label class="f">Start serial<input class="i data" id="off-start" inputmode="numeric" autocomplete="off">
       <span class="hint" id="off-hint"></span></label>
     <label class="ck" style="display:flex;gap:8px;font-size:13.5px"><input type="checkbox" id="off-ok"> I checked: no jobs were made for this UPC elsewhere while the registry was offline.</label>
@@ -2019,7 +2112,7 @@ async function loadMeta() {
 
 /* ───────────────────────── navigation ───────────────────────── */
 document.querySelectorAll('.sidenav nav button').forEach(b => b.onclick = () => showView(b.dataset.view));
-const VIEW_TITLES = {jobs: 'Jobs', rolls: 'Roll tracking', archive: 'Archive', templates: 'Templates', tools: 'Tools', settings: 'Settings'};
+const VIEW_TITLES = {jobs: 'Jobs', rolls: 'Roll tracking', archive: 'Archive', templates: 'Templates', tools: 'Tools', settings: 'Settings', help: 'Help'};
 function showView(v) {
   $('#crumb').textContent = VIEW_TITLES[v] || '';
   document.querySelectorAll('.sidenav nav button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
@@ -2032,6 +2125,8 @@ function showView(v) {
   if (v === 'tools') loadTools();
   if (v === 'templates') loadTemplates();
   if (v === 'settings') loadSettings();
+  if (v === 'help') loadHelp();
+  else if (location.hash.startsWith('#help')) history.replaceState(null, '', location.pathname + location.search);
 }
 
 /* ───────────────────────── jobs list ───────────────────────── */
@@ -2046,6 +2141,7 @@ function loadErr(id, what, e, retry) {
   if (!e) { el.hidden = true; el.textContent = ''; return; }
   el.hidden = false; el.textContent = `Couldn't load ${what}: ${e.status ? e.message : 'no answer from the server'}. What you see may be out of date. `;
   const b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm'; b.textContent = 'Retry'; b.onclick = retry; el.appendChild(b);
+  if (!e.status) el.insertAdjacentHTML('beforeend', ' ' + helpLink('jm/server'));
 }
 async function loadJobs() {
   let d;
@@ -2287,7 +2383,7 @@ function dismissJobWarn(id) { delete JOB_WARN[id]; const el = $('#jp-warn'); if 
 function jobWarnHtml(id) {
   const w = JOB_WARN[id]; if (!w || !w.length) return '';
   return `<div class="warnbox jp-warn" id="jp-warn" role="alert"><b>This job was created with ${w.length === 1 ? 'a warning' : w.length + ' warnings'}</b>
-    <ul>${w.map(x => `<li>${esc(x)}</li>`).join('')}</ul><button class="btn sm" onclick="dismissJobWarn(${+id})">Dismiss</button></div>`;
+    <ul>${w.map(x => `<li>${esc(x)}</li>`).join('')}</ul><button class="btn sm" onclick="dismissJobWarn(${+id})">Dismiss</button> ${helpLink('jm/job-warnings')}</div>`;
 }
 function jobOpen() { return $('#job-pane').classList.contains('on'); }
 /* The pane always floats over the page with a dim backdrop (click it to close), so the page behind never moves or reflows. */
@@ -3658,7 +3754,8 @@ async function loadDataPanel() {
   $('#bk-card').dataset.level = sum.level;
   $('#bk-title').textContent = sum.title;
   $('#dp-bk').innerHTML = sum.lines.map(l => `<li>${esc(l)}</li>`).join('');
-  $('#dp-warn').innerHTML = sum.warnings.map(w => `<div class="dwarn ${esc(w.level)}">${esc(w.text)}</div>`).join('');
+  $('#dp-warn').innerHTML = sum.warnings.map(w => `<div class="dwarn ${esc(w.level)}">${esc(w.text)}</div>`).join('')
+    + (sum.warnings.length ? `<div class="dwarn-help">${helpLink('jm/backups', 'What to do about these warnings')}</div>` : '');
   $('#dp-count').textContent = d.stores.length;
   $('#dp-rows').innerHTML = d.stores.map(x => `<tr><td><b>${esc(x.name)}</b></td>
     <td>${esc(x.holds)}${x.detail ? `<div class="sub2">${esc(x.detail)}</div>` : ''}</td>
@@ -4819,6 +4916,291 @@ async function saveRewind(btn) {
   catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
 }
 
+/* ───────────────────────── help ───────────────────────── */
+/* The Master Work Instructions and Job Manager fixes (help/ on the server). Pages are Markdown; the
+   renderer below only knows what help/import_work_instructions.py and help/fixes/*.md write. */
+/* help-md:start */
+const HELP_REF_CARDS = {A: '11.2', B: '11.3', C: '11.4', D: '11.5'};
+function mdEsc(v) { return String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c])); }
+/* Cross references in the text become links: WI-ENC-503, section 11.3, Card B. ref(kind, key) gives a page id or ''. */
+function mdRefs(html, ref) {
+  if (!ref) return html;
+  const a = (id, text) => id ? `<a href="#help/${id}" class="xref">${text}</a>` : text;
+  return html
+    .replace(/\bWI-ENC-(\d{3})\b/g, (m, n) => a(ref('wi', n), m))
+    .replace(/\b(sections?) (\d{1,2}(?:\.\d{1,2})?)\b/g, (m, w, n) => w + ' ' + a(ref('page', n), n))
+    .replace(/\bCard ([A-D])\b/g, (m, c) => a(ref('page', HELP_REF_CARDS[c]), m));
+}
+function mdInline(src, ref) {
+  const keep = [];
+  const put = html => '\u0000' + (keep.push(html) - 1) + '\u0000';
+  let s = String(src);
+  s = s.replace(/`([^`]+)`/g, (m, c) => put(`<code>${mdEsc(c)}</code>`));
+  s = s.replace(/\\([\\`*_\[\]()#|!-])/g, (m, c) => put(mdEsc(c)));
+  s = s.replace(/!\[([^\]]*)\]\(img\/([\w.-]+)\)/g, (m, alt, f) => put(`<img src="/help/img/${f}" alt="${mdEsc(alt)}" loading="lazy">`));
+  s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, text, url) => {
+    const inner = mdEsc(text).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+    if (/^#help\//.test(url)) return put(`<a href="${mdEsc(url)}" class="xref">${inner}</a>`);
+    if (/^https?:\/\//i.test(url)) return put(`<a href="${mdEsc(url)}" target="_blank" rel="noopener noreferrer">${inner}</a>`);
+    return m;
+  });
+  s = mdEsc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  s = mdRefs(s, ref);
+  for (let i = 0; i < 3 && s.includes('\u0000'); i++) s = s.replace(/\u0000(\d+)\u0000/g, (m, n) => keep[+n]);
+  return s;
+}
+function mdCells(line) {
+  const cells = []; let cur = '';
+  const t = line.trim().replace(/^\|/, '').replace(/\|$/, '');
+  for (let i = 0; i < t.length; i++) {
+    if (t[i] === '\\' && t[i + 1] === '|') { cur += '\\|'; i++; continue; }
+    if (t[i] === '|') { cells.push(cur.trim()); cur = ''; continue; }
+    cur += t[i];
+  }
+  cells.push(cur.trim());
+  return cells;
+}
+function mdToHtml(md, ref) {
+  const lines = String(md || '').replace(/\r/g, '').split('\n');
+  const out = []; let i = 0;
+  const isList = l => /^\s*(- |\d+\. )/.test(l);
+  const isBlockStart = l => /^(#{1,6} |\||```|!\[)/.test(l) || isList(l);
+  while (i < lines.length) {
+    const l = lines[i];
+    if (!l.trim()) { i++; continue; }
+    let m;
+    if ((m = l.match(/^(#{1,6}) (.*)$/))) {
+      const lvl = Math.min(6, Math.max(3, m[1].length - 1));
+      out.push(`<h${lvl}>${mdInline(m[2], ref)}</h${lvl}>`); i++; continue;
+    }
+    if (l.startsWith('```')) {
+      const code = []; i++;
+      while (i < lines.length && !lines[i].startsWith('```')) code.push(lines[i++]);
+      i++; out.push(`<pre><code>${mdEsc(code.join('\n'))}</code></pre>`); continue;
+    }
+    if (l.startsWith('|')) {
+      const rows = [];
+      while (i < lines.length && lines[i].startsWith('|')) rows.push(lines[i++]);
+      const sep = rows.length > 1 && /^\|[\s|:-]+\|?$/.test(rows[1]);
+      const head = sep ? mdCells(rows[0]) : null;
+      const body = (sep ? rows.slice(2) : rows).map(mdCells);
+      /* A work instruction's header table: Purpose / Who / When / Tools / Safety down the left. */
+      const kv = head && head.length === 2 && head[0] === 'Purpose';
+      let h = `<div class="md-table"><table class="${kv ? 'md-kv' : ''}">`;
+      if (kv) [head, ...body].forEach(r => { h += `<tr><th scope="row">${mdInline(r[0], ref)}</th><td>${mdInline(r[1] || '', ref)}</td></tr>`; });
+      else {
+        if (head) h += '<thead><tr>' + head.map(c => `<th>${mdInline(c, ref)}</th>`).join('') + '</tr></thead>';
+        h += '<tbody>' + body.map(r => '<tr>' + r.map(c => `<td>${mdInline(c, ref)}</td>`).join('') + '</tr>').join('') + '</tbody>';
+      }
+      out.push(h + '</table></div>'); continue;
+    }
+    if (isList(l)) {
+      /* Nested lists: three spaces per level. */
+      const items = [];
+      while (i < lines.length && (isList(lines[i]) || (lines[i].trim() && /^\s{2,}/.test(lines[i]) && items.length))) {
+        const lm = lines[i].match(/^(\s*)(- |(\d+)\. )(.*)$/);
+        if (lm) items.push({lvl: Math.floor(lm[1].length / 3), ol: !!lm[3], start: +lm[3] || 1, text: lm[4]});
+        else items[items.length - 1].text += ' ' + lines[i].trim();
+        i++;
+      }
+      let h = ''; const stack = [];
+      const open = it => { const tag = it.ol ? 'ol' : 'ul'; stack.push(tag); h += it.ol && it.start !== 1 ? `<ol start="${it.start}">` : `<${tag}>`; };
+      items.forEach((it, k) => {
+        if (!stack.length) open(it);
+        else if (it.lvl + 1 > stack.length) { h = h.replace(/<\/li>$/, ''); open(it); }
+        else {
+          while (stack.length > it.lvl + 1) h += `</${stack.pop()}></li>`;
+          const want = it.ol ? 'ol' : 'ul';
+          if (stack[stack.length - 1] !== want) { h += `</${stack.pop()}>`; open(it); }
+        }
+        h += `<li>${mdInline(it.text, ref)}</li>`;
+      });
+      while (stack.length) h += `</${stack.pop()}>` + (stack.length ? '</li>' : '');
+      out.push(h); continue;
+    }
+    if ((m = l.match(/^!\[([^\]]*)\]\(img\/([\w.-]+)\)\s*$/))) { out.push(`<figure>${mdInline(l, ref)}</figure>`); i++; continue; }
+    if ((m = l.match(/^\*([^*].*[^*])\*$/))) { out.push(`<p class="md-cap">${mdInline(m[1], ref)}</p>`); i++; continue; }
+    const para = [l.trim()]; i++;
+    while (i < lines.length && lines[i].trim() && !isBlockStart(lines[i])) para.push(lines[i++].trim());
+    out.push(`<p>${mdInline(para.join(' '), ref)}</p>`);
+  }
+  return out.join('\n');
+}
+/* Page text without markup, for search and snippets. */
+function mdPlain(md) {
+  return String(md || '')
+    .replace(/```[\s\S]*?```/g, m => m.replace(/```/g, ' '))
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/^\|[\s|:-]+\|$/gm, ' ')
+    .replace(/[*`#|]/g, ' ').replace(/\\(.)/g, '$1')
+    .replace(/\s+/g, ' ').trim();
+}
+/* Search every page. Each word must appear somewhere; title hits count most. A WI number, "WI-ENC-503",
+   "503" or a section number like "5.3" goes straight to that page. */
+function helpSearch(pages, q, max = 40) {
+  q = String(q || '').trim().toLowerCase();
+  if (!q) return [];
+  const wi = q.match(/^(?:wi[-\s]?enc[-\s]?)?(\d{3})$/);
+  const sec = q.match(/^(\d{1,2}(?:\.\d{1,2}){0,2})$/);
+  const exact = pages.filter(p => (wi && p.wi === wi[1]) || (sec && p.id === sec[1]));
+  const words = q.split(/[^a-z0-9.%"'-]+/).map(w => w.replace(/^["'.-]+|["'.-]+$/g, '')).filter(w => w.length > 1 || /\d/.test(w));
+  if (!words.length) return exact.map(p => ({page: p, score: 1000, snippet: ''}));
+  const hits = [];
+  for (const p of pages) {
+    const title = (p.num + ' ' + p.title + ' ' + (p.area ? p.area.title : '')).toLowerCase();
+    const text = (p.text || '').toLowerCase();
+    let score = exact.includes(p) ? 1000 : 0, ok = true;
+    for (const w of words) {
+      const t = title.split(w).length - 1, b = text.split(w).length - 1;
+      if (!t && !b) { ok = false; break; }
+      score += t * 8 + Math.min(b, 12);
+    }
+    if (!ok && !exact.includes(p)) continue;
+    if (words.length > 1 && text.includes(q)) score += 20;    // the whole phrase, as typed
+    hits.push({page: p, score, snippet: helpSnippet(p.text || '', words.length > 1 && text.includes(q) ? [q] : words)});
+  }
+  return hits.sort((a, b) => b.score - a.score).slice(0, max);
+}
+function helpSnippet(text, words, width = 160) {
+  const low = text.toLowerCase();
+  let at = -1;
+  for (const w of words) { const k = low.indexOf(w); if (k >= 0 && (at < 0 || k < at)) at = k; }
+  if (at < 0) return text.slice(0, width) + (text.length > width ? '…' : '');
+  const start = Math.max(0, at - 50);
+  return (start ? '…' : '') + text.slice(start, start + width) + (start + width < text.length ? '…' : '');
+}
+/* help-md:end */
+
+let HELP = null, HELP_PAGES = [], HELP_BY_ID = {}, HELP_CUR = '', HELP_LOADING = null;
+function helpRef(kind, key) {
+  if (kind === 'wi') { const p = HELP_PAGES.find(x => x.wi === key); return p ? p.id : ''; }
+  return HELP_BY_ID[key] ? key : '';
+}
+async function loadHelp(open) {
+  if (!HELP) {
+    try { HELP = await (HELP_LOADING ||= api('/api/help')); }
+    catch (e) { HELP_LOADING = null; $('#help-page').innerHTML = `<div class="empty">Help couldn't be loaded: ${esc(e.message)}. <button class="btn sm" onclick="loadHelp()">Retry</button></div>`; return; }
+    HELP_PAGES = []; HELP_BY_ID = {};
+    HELP.areas.forEach(a => a.pages.forEach(p => { p.area = a; p.text = mdPlain(p.md); HELP_PAGES.push(p); HELP_BY_ID[p.id] = p; }));
+    const s = HELP.source || {};
+    $('#help-src').innerHTML = s.revision ? `${esc(s.title ? s.title.replace(/^.*—\s*/, '') : 'Work instructions')}, revision ${esc(s.revision)}${s.date ? ' · ' + esc(s.date) : ''}`
+      + (s.pdf ? ` · <a href="/help/work-instructions.pdf" target="_blank" rel="noopener">PDF</a>` : '') : '';
+  }
+  if ($('#q-help').value.trim()) helpSearchRender(); else helpOpen(open ?? HELP_CUR);
+}
+function helpPageLabel(p) { return p.title.replace(/^WI-ENC-\d{3}:\s*/, ''); }
+function helpNav() {
+  const cur = HELP_BY_ID[HELP_CUR], curArea = cur ? cur.area : null;
+  let h = `<button type="button" class="hn-home${HELP_CUR ? '' : ' on'}" onclick="helpOpen('')">Start here</button>`;
+  for (const a of HELP.areas) {
+    const open = a === curArea;
+    h += `<button type="button" class="hn-area${open ? ' open' : ''}" aria-expanded="${open}" onclick="helpOpen('${esc(a.pages[0].id)}')">`
+      + `<span class="hn-num">${a.num ? esc(a.num) : '!'}</span><span>${esc(a.short)}</span></button>`;
+    if (open && a.pages.length > 1) {
+      const overview = p => a.kind === 'wi' ? p.num === a.num : /\/overview$/.test(p.id);
+      h += '<div class="hn-pages">' + a.pages.map(p => `<a href="#help/${esc(p.id)}" class="${p.id === HELP_CUR ? 'on' : ''}"${p.id === HELP_CUR ? ' aria-current="page"' : ''}>`
+        + (p.num && !overview(p) ? `<span class="hn-num">${esc(p.num)}</span>` : '') + `<span>${esc(overview(p) ? 'Overview' : helpPageLabel(p))}</span></a>`).join('') + '</div>';
+    }
+  }
+  $('#help-nav').innerHTML = h;
+}
+function helpLinkList(ids) {
+  return ids.map(id => HELP_BY_ID[id]).filter(Boolean).map(p =>
+    `<a class="hh-link" href="#help/${esc(p.id)}">${p.num && p.area.kind === 'wi' ? `<span class="hn-num">${esc(p.num)}</span>` : ''}<span>${esc(helpPageLabel(p))}</span></a>`).join('');
+}
+function helpHome() {
+  const fixes = HELP.areas.filter(a => a.kind !== 'wi');
+  const flow = HELP_PAGES.filter(p => /^7\.\d+$/.test(p.id));
+  let h = `<h2 class="hp-title">How can we help?</h2>
+    <p class="hp-lede">Type a problem, a printer message or a WI number in the search box, or pick an area. Every page comes from the team's Master Work Instructions, plus a section for Job Manager's own messages.</p>
+    <div class="hh-grid">
+      <section class="hh-card hh-fix"><h3>Something's wrong</h3>
+        <p>Pause first. Then follow the seven steps and the first checks for your symptom.</p>
+        <div class="hh-links">${helpLinkList(['9.1', '9.2', '9.4', '9.3', '9.5', '9.7', '9.8', '11.3'])}</div></section>
+      ${fixes.map(a => `<section class="hh-card"><h3>${esc(a.title)}</h3><div class="hh-links">${helpLinkList(a.pages.filter(p => !/\/overview$/.test(p.id)).map(p => p.id))}</div></section>`).join('')}
+      ${flow.length ? `<section class="hh-card"><h3>Daily job flow</h3><p>From job ticket to shipment, in order.</p><div class="hh-links">${helpLinkList(flow.map(p => p.id))}</div></section>` : ''}
+      <section class="hh-card"><h3>Workstation cards</h3><p>Short forms to print and post at each station.</p><div class="hh-links">${helpLinkList(['11.2', '11.3', '11.4', '11.5', '11.6'])}</div></section>
+    </div>
+    <h3 class="hh-h">All areas</h3>
+    <div class="hh-areas">${HELP.areas.filter(a => a.kind === 'wi').map(a => `<a class="hh-area" href="#help/${esc(a.pages[0].id)}"><span class="hn-num">${esc(a.num)}</span><b>${esc(a.title)}</b><small>${a.pages.length > 1 ? a.pages.length - 1 + ' pages' : '1 page'}</small></a>`).join('')}</div>`;
+  return h;
+}
+function helpOpen(id) {
+  if (!HELP) { loadHelp(id); return; }
+  id = id && HELP_BY_ID[id] ? id : (id && HELP.areas.find(a => a.id === id) ? HELP.areas.find(a => a.id === id).pages[0].id : '');
+  HELP_CUR = id;
+  if ($('#q-help').value) $('#q-help').value = '';
+  helpNav();
+  const el = $('#help-page');
+  if (!id) el.innerHTML = helpHome();
+  else {
+    const p = HELP_BY_ID[id], a = p.area, i = HELP_PAGES.indexOf(p);
+    const prev = HELP_PAGES[i - 1], next = HELP_PAGES[i + 1];
+    const s = HELP.source || {};
+    el.innerHTML = `<nav class="hp-crumb" aria-label="Breadcrumb"><a href="#help/">Help</a> › <a href="#help/${esc(a.pages[0].id)}">${a.num ? esc(a.num) + '. ' : ''}${esc(a.short)}</a></nav>
+      <h2 class="hp-title">${p.num ? `<span class="hp-num">${esc(p.num)}</span>` : ''}${esc(p.title)}</h2>
+      ${p.who ? `<div class="hp-tags"><span class="hp-who">Who: ${esc(p.who)}</span></div>` : ''}
+      <div class="md">${mdToHtml(p.md, helpRef)}</div>
+      <div class="hp-foot">
+        <div class="hp-pn">${prev ? `<a class="btn sm" href="#help/${esc(prev.id)}">‹ ${esc(prev.num || '')} ${esc(helpPageLabel(prev))}</a>` : ''}
+          ${next ? `<a class="btn sm" href="#help/${esc(next.id)}">${esc(next.num || '')} ${esc(helpPageLabel(next))} ›</a>` : ''}</div>
+        <button type="button" class="btn sm quiet" onclick="helpPrint()">Print this page</button>
+      </div>
+      ${a.kind === 'wi' && s.revision ? `<p class="hp-src">From the Master Work Instructions, revision ${esc(s.revision)}. If a step can't be done as written, stop and call your Encoding Lead.</p>` : ''}`;
+  }
+  const want = '#help/' + id;
+  if (location.hash !== want && $('#v-help').classList.contains('on')) history.replaceState(null, '', location.pathname + location.search + want);
+  window.scrollTo(0, 0);
+}
+function helpSearchRender() {
+  const q = $('#q-help').value.trim();
+  if (!q) { helpOpen(HELP_CUR); return; }
+  if (!HELP) return;
+  const hits = helpSearch(HELP_PAGES, q);
+  const words = q.toLowerCase().split(/\s+/).filter(w => w.length > 1).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const mark = t => words.length ? esc(t).replace(new RegExp('(' + words.join('|') + ')', 'gi'), '<mark>$1</mark>') : esc(t);
+  $('#help-page').innerHTML = `<h2 class="hp-title">${hits.length ? hits.length + (hits.length === 1 ? ' page' : ' pages') : 'Nothing found'} for “${esc(q)}”</h2>`
+    + (hits.length ? '<div class="hs-list">' + hits.map((r, k) => `<a class="hs-hit${k ? '' : ' first'}" href="#help/${esc(r.page.id)}">
+        <span class="hs-t">${r.page.num ? `<span class="hn-num">${esc(r.page.num)}</span>` : ''}${mark(helpPageLabel(r.page))}</span>
+        <span class="hs-a">${esc(r.page.area.num ? r.page.area.num + '. ' + r.page.area.short : r.page.area.title)}</span>
+        <span class="hs-s">${mark(r.snippet)}</span></a>`).join('') + '</div>'
+      : `<p class="hp-lede">Try fewer or different words: the message on the screen, the printer model, or a WI number like 503. If you're stuck, pause and call your Encoding Lead (<a class="xref" href="#help/9.1">WI-ENC-901</a>).</p>`);
+}
+function helpPrint() {
+  document.body.classList.add('print-help');
+  const done = () => { document.body.classList.remove('print-help'); window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  window.print();
+  setTimeout(done, 1000);
+}
+$('#q-help').addEventListener('input', debounce(helpSearchRender, 150));
+$('#q-help').addEventListener('keydown', e => {
+  if (e.key === 'Escape') { e.target.value = ''; helpOpen(HELP_CUR); }
+  if (e.key === 'Enter') { const f = $('#help-page .hs-hit.first'); if (f) { e.preventDefault(); helpOpen(f.getAttribute('href').slice(6)); } }
+});
+/* Links to Help pages anywhere in the app: <a href="#help/jm/backups">. */
+function helpFromHash() {
+  const m = location.hash.match(/^#help\/?(.*)$/);
+  if (!m) return false;
+  if (!$('#v-help').classList.contains('on')) showView('help');
+  loadHelp(decodeURIComponent(m[1]));
+  return true;
+}
+window.addEventListener('hashchange', helpFromHash);
+document.addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('a[href^="#help/"]');
+  if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  const id = a.getAttribute('href').slice(6);
+  closeAnyOverlay();
+  if (!$('#v-help').classList.contains('on')) showView('help');
+  loadHelp(id);
+});
+function closeAnyOverlay() { document.querySelectorAll('.ov.on').forEach(o => closeOv(o.id)); }
+/* A small "What to do" link to a Help page, for messages elsewhere in the app. */
+function helpLink(id, text = 'What to do') { return `<a class="help-link" href="#help/${id}">${text}</a>`; }
+
 /* ───────────────────────── live refresh ───────────────────────── */
 async function poll() {
   try {
@@ -4835,6 +5217,7 @@ async function poll() {
 }
 
 (async function start() {
+  helpFromHash();
   try { await loadMeta(); await loadJobs(); loadFeed(); loadPriority(); } catch (e) { toast('Could not reach the server: ' + e.message, true); }
   setInterval(poll, 15000); poll();
 })();

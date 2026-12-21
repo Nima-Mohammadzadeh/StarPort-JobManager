@@ -13,6 +13,11 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Help screen in the left menu: the team's Master Work Instructions (revision 2.2), split into its 11 sections with every work instruction on its own page. Search by problem, printer message or WI number (503, WI-ENC-503 or 5.3). WI numbers, sections and Cards A to D link to their pages, each page shows who may do it, and any page can be printed.
+- Help start page with the fault steps, first checks by symptom, the daily job flow and the workstation cards one click away.
+- Job Manager problems in Help: what to do about common messages (server not answering, job folders or serial registry offline, serial conflicts, backup warnings, duplicate tickets, missing templates, roll buttons refused, Open folder, handheld and rewind scans). The job-load error, the serial registry offline window, job creation warnings and the backup warnings link straight to the right page.
+
 ## [3.9.0] - 2026-12-20
 
 ### Changed

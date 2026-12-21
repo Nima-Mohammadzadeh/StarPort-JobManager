@@ -26,6 +26,8 @@ for f in os.listdir(ROOT):
         shutil.copy2(os.path.join(ROOT, f), SITE)
 shutil.rmtree(os.path.join(SITE, "templates"), ignore_errors=True)
 shutil.copytree(os.path.join(ROOT, "templates"), os.path.join(SITE, "templates"))
+shutil.rmtree(os.path.join(SITE, "help"), ignore_errors=True)
+shutil.copytree(os.path.join(ROOT, "help"), os.path.join(SITE, "help"), ignore=shutil.ignore_patterns("*.py"))
 
 for d in ("customers", "serial_registry", "backups"):
     os.makedirs(os.path.join(SITE, d), exist_ok=True)
