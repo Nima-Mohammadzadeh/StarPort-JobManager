@@ -1083,7 +1083,7 @@ async function checkNewUpc() {
   if (!u) { msg.textContent = ''; msg.className = 'fieldmsg'; updateSummary(); return; }
   const p = upcProblem(u);
   if (p) {
-    if (u.length === 12) { N('upc').classList.add('bad'); msg.className = 'fieldmsg bad';
+    if (/^\d{12}$/.test(u)) { N('upc').classList.add('bad'); msg.className = 'fieldmsg bad';
       const fixed = u.slice(0, 11) + checkDigit(u.slice(0, 11));
       msg.innerHTML = `${esc(p)}. <a onclick="N('upc').value='${fixed}';checkNewUpc()">Use ${fixed}</a>`; }
     else { msg.className = 'fieldmsg'; msg.textContent = p; }
@@ -1229,7 +1229,7 @@ async function submitNewJob(allowDup = false, offline = null) {
     loadMeta();
   } catch (e) {
     if (e.status === 409 && e.data.duplicate_of) {
-      msg.innerHTML = `${esc(e.message)} <a style="color:var(--accent);cursor:pointer;text-decoration:underline" onclick="closeOv('ov-new');openJob(${e.data.duplicate_ids[0]})">Open ${esc(e.data.duplicate_of[0])}</a>`;
+      msg.innerHTML = `${esc(e.message)} <a style="color:var(--accent);cursor:pointer;text-decoration:underline" onclick="closeOv('ov-new');openJob(${Number(e.data.duplicate_ids[0]) || 0})">Open ${esc(e.data.duplicate_of[0])}</a>`;
       checkTicket();
     } else if (e.status === 423 && e.data.serial_offline) {
       N_OFFLINE = {next: e.data.next_known};
