@@ -91,7 +91,7 @@ def data_files(folder):
 def build_plan(job, rolls, additions, names):
     """Files and, for every roll, the record ranges it prints from each file.
 
-    Mirrors recMap in templates/index.html: the original rolls and each addition have their own files, and inside a
+    Mirrors recMap in static/js/app.js: the original rolls and each addition have their own files, and inside a
     group the records are split every qty_db (when qty_db is smaller than the group's total)."""
     seq_of = {a["id"]: a["seq"] for a in additions or []}
     groups = {}

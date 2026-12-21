@@ -1,12 +1,12 @@
-// Tests for the New job window logic (templates/index.html): required fields, template folder, name list.
+// Tests for the New job window logic (static/js/app.js): required fields, template folder, name list.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const html = fs.readFileSync(path.join(__dirname, '..', 'templates', 'index.html'), 'utf8');
+const html = fs.readFileSync(path.join(__dirname, '..', 'static', 'js', 'app.js'), 'utf8');
 const m = html.match(/\/\* new-job-logic:start \*\/([\s\S]*?)\/\* new-job-logic:end \*\//);
-assert.ok(m, 'new-job-logic markers not found in templates/index.html');
+assert.ok(m, 'new-job-logic markers not found in static/js/app.js');
 const {njProblems, njAttention, tplWhere, njNames, stockFor, comboMatches} = new Function(m[1] + '; return {njProblems, njAttention, tplWhere, njNames, stockFor, comboMatches};')();
 
 test('required fields in screen order', () => {

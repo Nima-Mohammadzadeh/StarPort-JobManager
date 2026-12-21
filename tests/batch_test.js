@@ -1,12 +1,12 @@
-// Tests for Batch add's paste parsing and row checks (templates/index.html, batch-logic block).
+// Tests for Batch add's paste parsing and row checks (static/js/app.js, batch-logic block).
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const html = fs.readFileSync(path.join(__dirname, '..', 'templates', 'index.html'), 'utf8');
+const html = fs.readFileSync(path.join(__dirname, '..', 'static', 'js', 'app.js'), 'utf8');
 const m = html.match(/\/\* batch-logic:start \*\/([\s\S]*?)\/\* batch-logic:end \*\//);
-assert.ok(m, 'batch-logic markers not found in templates/index.html');
+assert.ok(m, 'batch-logic markers not found in static/js/app.js');
 const L = new Function(m[1] + '; return {BCOLS, BPASTE, batchSplit, batchIsHeader, batchDate, batchValues, batchCheck, batchSummary};')();
 const upcProblem = u => (!u || /^\d{12}$/.test(u) ? null : 'Digits only');
 const row = o => ({customer: 'Acme', title: 'Tag', ...o});

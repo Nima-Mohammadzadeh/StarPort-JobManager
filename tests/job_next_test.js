@@ -1,12 +1,12 @@
-// The job's main button follows where the job is (templates/index.html, jpNext).
+// The job's main button follows where the job is (static/js/app.js, jpNext).
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const html = fs.readFileSync(path.join(__dirname, '..', 'templates', 'index.html'), 'utf8');
+const html = fs.readFileSync(path.join(__dirname, '..', 'static', 'js', 'app.js'), 'utf8');
 const m = html.match(/\/\* job-next-action:start \*\/([\s\S]*?)\/\* job-next-action:end \*\//);
-assert.ok(m, 'job-next-action markers not found in templates/index.html');
+assert.ok(m, 'job-next-action markers not found in static/js/app.js');
 const {jpNext} = new Function(m[1] + '; return {jpNext};')();
 
 const R = (...st) => st.map((status, i) => ({roll_number: i + 1, status}));

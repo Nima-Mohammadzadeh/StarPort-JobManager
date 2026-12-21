@@ -1,12 +1,12 @@
-// Tests for the Backups health card summary (templates/index.html).
+// Tests for the Backups health card summary (static/js/app.js).
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const html = fs.readFileSync(path.join(__dirname, '..', 'templates', 'index.html'), 'utf8');
+const html = fs.readFileSync(path.join(__dirname, '..', 'static', 'js', 'app.js'), 'utf8');
 const m = html.match(/\/\* backups-logic:start \*\/([\s\S]*?)\/\* backups-logic:end \*\//);
-assert.ok(m, 'backups-logic markers not found in templates/index.html');
+assert.ok(m, 'backups-logic markers not found in static/js/app.js');
 const {bkSummary} = new Function(m[1] + '; return {bkSummary};')();
 
 const base = {dir: 'Z:\\Backups', explicit: true, auto: true, interval_hours: 6, keep: 60, count: 3,

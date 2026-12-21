@@ -99,7 +99,9 @@ def test_handheld_and_rewind_pages_link_to_their_help(jm):
         assert ids, f"{url} has no Help button"
         assert all(i in pages for i in ids)
     m = c.get("/help/m")
-    assert m.status_code == 200 and b"help-md:start" in m.data and b"{%" not in m.data
+    assert m.status_code == 200 and b"/static/js/help_md.js" in m.data and b"{%" not in m.data
+    js = c.get("/static/js/help_md.js")
+    assert js.status_code == 200 and b"help-md:start" in js.data
 
 
 def test_every_screen_has_a_help_button(jm):

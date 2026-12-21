@@ -1,12 +1,12 @@
-// Tests for which job pane actions go out front and which go in the ⋯ menu (templates/index.html).
+// Tests for which job pane actions go out front and which go in the ⋯ menu (static/js/app.js).
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const html = fs.readFileSync(path.join(__dirname, '..', 'templates', 'index.html'), 'utf8');
+const html = fs.readFileSync(path.join(__dirname, '..', 'static', 'js', 'app.js'), 'utf8');
 const m = html.match(/\/\* job-pane-actions:start \*\/([\s\S]*?)\/\* job-pane-actions:end \*\//);
-assert.ok(m, 'job-pane-actions markers not found in templates/index.html');
+assert.ok(m, 'job-pane-actions markers not found in static/js/app.js');
 const {jpActions} = new Function(m[1] + '; return {jpActions};')();
 
 test('in progress with rolls', () => {

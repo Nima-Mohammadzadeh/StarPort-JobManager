@@ -41,6 +41,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Marking a job Complete while some rolls are not done asks first: OK marks those rolls done with the job, Cancel leaves the job as it is. Auto-archive no longer meets Complete jobs with open rolls.
 - Handhelds: one QR sign. The Floor page links to Rewind (on the name screen and the scan screen) and Rewind links back. Settings, Tablets and handhelds shows one panel for both.
 - Empty values read the same on Floor and Rewind.
+- Main page: its styles and script are now separate files the browser keeps between visits, so later page loads only fetch the page itself (about 57 KB instead of 460 KB).
 - Roll tracking on a desktop: the job list is wider (names no longer cut off), and the screen opens the job at the top of the list instead of an empty panel.
 - Settings, Backups: the card title uses the same words as the note at the top of the screen (for example "Backups are on this PC only").
 - Job details: the main button follows the job. Start job before any roll starts, Roll tracking while rolls are left (hover shows how many), Mark complete only once every roll is done, and View completed job after. Reopen stays under Set status.

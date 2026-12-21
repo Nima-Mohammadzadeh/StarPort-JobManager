@@ -1,12 +1,12 @@
-// Tests for Batch add's header rows, Type drop-down and how the server check is shown (templates/index.html, batch-logic block).
+// Tests for Batch add's header rows, Type drop-down and how the server check is shown (static/js/app.js, batch-logic block).
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const html = fs.readFileSync(path.join(__dirname, '..', 'templates', 'index.html'), 'utf8');
+const html = fs.readFileSync(path.join(__dirname, '..', 'static', 'js', 'app.js'), 'utf8');
 const m = html.match(/\/\* batch-logic:start \*\/([\s\S]*?)\/\* batch-logic:end \*\//);
-assert.ok(m, 'batch-logic markers not found in templates/index.html');
+assert.ok(m, 'batch-logic markers not found in static/js/app.js');
 const {BCOLS, BALIASES, bHeaderKeys, bKindOptions, bKindValue, batchMerge} =
   new Function(m[1] + '; return {BCOLS, BALIASES, bHeaderKeys, bKindOptions, bKindValue, batchMerge};')();
 

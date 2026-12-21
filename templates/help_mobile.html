@@ -53,8 +53,8 @@ html[data-theme=dark] header{border-bottom:1px solid var(--line)}
   <a class="ib" href="/help/m" aria-label="Help start">&#8962;</a>
 </header>
 <main id="main"><div class="empty">Loading…</div></main>
+<script src="/static/js/help_md.js?v={{ version }}"></script>
 <script>
-{% include '_help_md.html' %}
 /* Help for the handhelds and rewind tablets: one page at a time, big text, ?p=<page id>. */
 const HANDY = ['jm/handheld-scan', 'jm/rewind-scan', 'jm/roll-needs-name', 'jm/lost-page', 'jm/server', 'guide/floor', 'guide/rewind', '9.2', '9.1'];
 let PAGES = [], BY = {}, NOTES = {};

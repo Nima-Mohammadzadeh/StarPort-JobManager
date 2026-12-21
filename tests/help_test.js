@@ -1,12 +1,12 @@
-// Tests for the Help page renderer and search (templates/_help_md.html, shared by the desktop and handheld Help).
+// Tests for the Help page renderer and search (static/js/help_md.js, shared by the desktop and handheld Help).
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const html = fs.readFileSync(path.join(__dirname, '..', 'templates', '_help_md.html'), 'utf8');
+const html = fs.readFileSync(path.join(__dirname, '..', 'static', 'js', 'help_md.js'), 'utf8');
 const m = html.match(/\/\* help-md:start \*\/([\s\S]*?)\/\* help-md:end \*\//);
-assert.ok(m, 'help-md markers not found in templates/_help_md.html');
+assert.ok(m, 'help-md markers not found in static/js/help_md.js');
 const {mdToHtml, mdPlain, helpSearch} = new Function(m[1] + '; return {mdToHtml, mdPlain, helpSearch};')();
 
 const pages = {'5.3': 1, '11.3': 1, '11.5': 1};

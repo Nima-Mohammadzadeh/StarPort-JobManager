@@ -1,12 +1,12 @@
-// Tests for the database guide helpers inside templates/index.html.
+// Tests for the database guide helpers inside static/js/app.js.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const html = fs.readFileSync(path.join(__dirname, '..', 'templates', 'index.html'), 'utf8');
+const html = fs.readFileSync(path.join(__dirname, '..', 'static', 'js', 'app.js'), 'utf8');
 const m = html.match(/\/\* db-guide-logic:start \*\/([\s\S]*?)\/\* db-guide-logic:end \*\//);
-assert.ok(m, 'db-guide-logic markers not found in templates/index.html');
+assert.ok(m, 'db-guide-logic markers not found in static/js/app.js');
 const {dbState, dbFile, dbFileWords, dbRowBadge, dbRollLines, dbRollSwitch} =
   new Function(m[1] + '; return {dbState, dbFile, dbFileWords, dbRowBadge, dbRollLines, dbRollSwitch};')();
 

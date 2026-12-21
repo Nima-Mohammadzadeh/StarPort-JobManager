@@ -122,7 +122,9 @@ is flagged as a conflict.
 | `config.py`, `config.ini.example` | Paths and port |
 | `lists.py` | Starter customer and label size lists |
 | `help_pages.py`, `help_store.py`, `help/` | Help pages: the Master Work Instructions, Job Manager guide and fixes, What's new, team tips and page feedback |
-| `templates/index.html` | The desktop interface |
+| `templates/index.html` | The desktop interface (page layout) |
+| `static/css/app.css`, `static/js/app.js` | The desktop interface's styles and script |
+| `static/js/help_md.js` | The Help renderer, shared by the desktop and handheld Help |
 | `templates/rewind.html` | The rewind operators' page (tablets, phones) |
 | `templates/floor.html` | The encoders' page for Zebra RFID handhelds |
 | `run.bat`, `run.sh` | Start the app |
