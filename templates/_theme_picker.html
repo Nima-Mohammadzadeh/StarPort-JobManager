@@ -5,14 +5,18 @@
 .theme-btn{width:auto;min-width:32px;padding:0 6px;gap:2px;flex:none}
 .theme-btn svg{width:17px;height:17px}
 .theme-btn .caret{width:10px;height:10px;opacity:.7}
-.theme-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:45;min-width:210px;background:var(--surface);border:1px solid var(--line);border-radius:9px;box-shadow:var(--sh-3,0 12px 32px -6px rgba(0,0,0,.3));padding:6px;display:flex;flex-direction:column;gap:2px}
+.theme-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:45;min-width:236px;background:var(--surface);border:1px solid var(--line);border-radius:9px;box-shadow:var(--sh-3,0 12px 32px -6px rgba(0,0,0,.3));padding:6px;display:flex;flex-direction:column;gap:2px}
 .theme-menu[hidden]{display:none}
 .theme-menu .tm-h{font-size:11.5px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding:4px 8px 2px}
-.theme-menu button{display:flex;align-items:center;gap:10px;width:100%;height:34px;padding:0 8px;border:0;border-radius:6px;background:none;cursor:pointer;text-align:left;font-size:13.5px;color:var(--ink)}
+.theme-menu button{display:flex;align-items:center;gap:10px;width:100%;height:40px;padding:0 8px;border:0;border-radius:6px;background:none;cursor:pointer;text-align:left;font-size:13.5px;color:var(--ink)}
 .theme-menu button:hover{background:var(--hover,var(--sunk))}
 .theme-menu button svg{width:18px;height:18px;flex:none;color:var(--muted)}
-.theme-menu button .sw{display:flex;gap:3px;margin-left:auto}
-.theme-menu button .sw i{width:12px;height:12px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
+/* color preview: a tiny screen in the theme's own colors (page, card, button, in progress / waiting / done / problem) */
+.theme-menu .pv{margin-left:auto;flex:none;width:58px;height:30px;border-radius:5px;padding:4px;display:flex;flex-direction:column;gap:3px;box-shadow:inset 0 0 0 1px rgba(127,127,127,.35)}
+.theme-menu .pv .cd{flex:1;border-radius:3px;padding:3px 4px;display:flex;align-items:center;gap:3px}
+.theme-menu .pv .ac{width:14px;height:5px;border-radius:2px;margin-right:auto}
+.theme-menu .pv .st{width:6px;height:6px;border-radius:50%}
+.theme-menu .tm-tip{font-size:11.5px;color:var(--muted);padding:6px 8px 2px;border-top:1px solid var(--line);margin-top:4px}
 .theme-menu button.on{background:var(--accent-soft,var(--blue-soft));font-weight:650}
 .theme-menu button.on svg{color:var(--accent,var(--blue))}
 </style>
@@ -36,38 +40,73 @@ const THEME_ICON = {
   beach: '<circle cx="4.6" cy="4" r="1.7"/><path d="M11 19.5c.2-3.4.6-6.7 1.5-10"/><path d="M12.5 9.5C11 7.4 8.6 7 6.3 8.4M12.5 9.5c-.3-2.4 1-4.4 3.4-5.2M12.5 9.5c2.3-1.3 5-.8 6.6 1.3M12.5 9.5c-2.4.3-4.3 1.9-5 4.2"/><path d="M2.5 20.5c1.6 0 1.6-1 3.2-1s1.6 1 3.2 1 1.6-1 3.1-1 1.6 1 3.2 1 1.6-1 3.2-1 1.6 1 3.1 1"/>',
 };
 const THEMES = [
-  {id: 'light',    name: 'Light',    mode: 'light', icon: 'sun',    sw: ['#F0F3F4', '#0F766E']},
-  {id: 'ocean',    name: 'Ocean',    mode: 'light', icon: 'wave',   sw: ['#E9EFF6', '#0369A1']},
-  {id: 'forest',   name: 'Forest',   mode: 'light', icon: 'leaf',   sw: ['#ECF1E8', '#3F6B12']},
-  {id: 'sunset',   name: 'Sunset',   mode: 'light', icon: 'sunset', sw: ['#F6EEE8', '#C2410C']},
-  {id: 'dark',     name: 'Dark',     mode: 'dark',  icon: 'moon',   sw: ['#0B1619', '#2DB3A6']},
-  {id: 'midnight', name: 'Midnight', mode: 'dark',  icon: 'star',   sw: ['#0A0F1F', '#8B95F9']},
-  {id: 'ember',    name: 'Ember',    mode: 'dark',  icon: 'flame',  sw: ['#16100D', '#FB923C']},
-  {id: 'vice',     name: 'Vice',     mode: 'dark',  icon: 'beach',  sw: ['#2EE6D6', '#FF5FAE']},
+  {id: 'light',    name: 'Light',    mode: 'light', icon: 'sun'},
+  {id: 'ocean',    name: 'Ocean',    mode: 'light', icon: 'wave'},
+  {id: 'forest',   name: 'Forest',   mode: 'light', icon: 'leaf'},
+  {id: 'sunset',   name: 'Sunset',   mode: 'light', icon: 'sunset'},
+  {id: 'dark',     name: 'Dark',     mode: 'dark',  icon: 'moon'},
+  {id: 'midnight', name: 'Midnight', mode: 'dark',  icon: 'star'},
+  {id: 'ember',    name: 'Ember',    mode: 'dark',  icon: 'flame'},
+  {id: 'vice',     name: 'Vice',     mode: 'dark',  icon: 'beach'},
 ];
 function themeSvg(k) {
   return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + THEME_ICON[k] + '</svg>';
 }
-function currentTheme() {
+function themeById(id) { return THEMES.find(t => t.id === id) || THEMES[0]; }
+function applyThemeAttrs(t) {
   const h = document.documentElement;
-  return THEMES.find(t => t.id === (h.dataset.palette || h.dataset.theme)) || THEMES[0];
-}
-function setTheme(id) {
-  const t = THEMES.find(x => x.id === id) || THEMES[0], h = document.documentElement;
   h.dataset.theme = t.mode;
   if (t.id === t.mode) delete h.dataset.palette; else h.dataset.palette = t.id;
+}
+let themeSaved = null;   // the theme in use; hovering a menu entry only previews until the menu closes
+function currentTheme() {
+  if (themeSaved) return themeById(themeSaved);
+  const h = document.documentElement;
+  return themeById(h.dataset.palette || h.dataset.theme);
+}
+function setTheme(id) {
+  const t = themeById(id);
+  applyThemeAttrs(t);
+  themeSaved = t.id;
   try { localStorage.setItem('jm-theme', t.id); } catch (e) {}
   renderThemePicker();
 }
+// Preview a theme on the whole page while the pointer (or keyboard focus) is on it; nothing is saved.
+function previewTheme(id) { applyThemeAttrs(themeById(id || themeSaved)); }
+// Each theme's real colors, read from this page's own CSS so the preview always matches it.
+let themeColors = null;
+function readThemeColors() {
+  const h = document.documentElement, off = document.createElement('style');
+  off.textContent = '*,*::before,*::after{transition:none!important}';
+  document.head.appendChild(off);
+  themeColors = {};
+  THEMES.forEach(t => {
+    applyThemeAttrs(t);
+    const cs = getComputedStyle(h), v = n => cs.getPropertyValue(n).trim();
+    themeColors[t.id] = {page: v('--canvas'), card: v('--surface'), accent: v('--accent') || v('--blue'),
+                         st: ['--blue', '--amber', '--green', '--red'].map(v)};
+  });
+  applyThemeAttrs(currentTheme());
+  getComputedStyle(h).getPropertyValue('--canvas');
+  off.remove();
+}
+function themePreview(t) {
+  const c = themeColors[t.id];
+  return '<span class="pv" aria-hidden="true" style="background:' + c.page + '"><span class="cd" style="background:' + c.card + '">' +
+    '<i class="ac" style="background:' + c.accent + '"></i>' + c.st.slice(0, 3).map(x => '<i class="st" style="background:' + x + '"></i>').join('') +
+    '</span><span class="cd" style="background:' + c.card + '"><i class="ac" style="background:' + c.st[3] + ';width:9px"></i></span></span>';
+}
 function renderThemePicker() {
   const cur = currentTheme(), btn = document.getElementById('theme-btn');
+  if (!themeColors) readThemeColors();
   document.getElementById('theme-ico').innerHTML = themeSvg(cur.icon);
   btn.title = 'Theme: ' + cur.name;
   const group = (label, mode) => '<div class="tm-h">' + label + '</div>' + THEMES.filter(t => t.mode === mode).map(t =>
     '<button type="button" role="menuitemradio" aria-checked="' + (t.id === cur.id) + '" class="' + (t.id === cur.id ? 'on' : '') +
-    '" onclick="setTheme(\'' + t.id + '\');closeThemeMenu()">' + themeSvg(t.icon) + '<span>' + t.name + '</span>' +
-    '<span class="sw"><i style="background:' + t.sw[0] + '"></i><i style="background:' + t.sw[1] + '"></i></span></button>').join('');
-  document.getElementById('theme-menu').innerHTML = group('Light', 'light') + group('Dark', 'dark');
+    '" data-theme-id="' + t.id + '" onclick="setTheme(\'' + t.id + '\');closeThemeMenu()">' + themeSvg(t.icon) + '<span>' + t.name + '</span>' +
+    themePreview(t) + '</button>').join('');
+  document.getElementById('theme-menu').innerHTML = group('Light', 'light') + group('Dark', 'dark') +
+    '<div class="tm-tip">Point at a theme to preview it. Click to keep it.</div>';
 }
 function toggleThemeMenu() {
   const m = document.getElementById('theme-menu');
@@ -80,10 +119,11 @@ function closeThemeMenu() {
   const m = document.getElementById('theme-menu');
   if (m.hidden) return;
   m.hidden = true;
+  previewTheme(null);
   document.getElementById('theme-btn').setAttribute('aria-expanded', 'false');
 }
 // old name kept so any existing caller still flips light/dark
-function toggleTheme() { setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); }
+function toggleTheme() { setTheme(currentTheme().mode === 'dark' ? 'light' : 'dark'); }
 document.addEventListener('click', e => { if (!e.target.closest('#theme-pick')) closeThemeMenu(); });
 document.addEventListener('keydown', e => {
   if (!e.target.closest || !e.target.closest('#theme-menu')) return;
@@ -91,5 +131,12 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') { e.stopPropagation(); closeThemeMenu(); document.getElementById('theme-btn').focus(); }
   else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus(); }
 }, true);
+(function () {
+  const m = document.getElementById('theme-menu'), hit = e => e.target.closest && e.target.closest('button[data-theme-id]');
+  m.addEventListener('mouseover', e => { const b = hit(e); if (b) previewTheme(b.dataset.themeId); });
+  m.addEventListener('focusin', e => { const b = hit(e); if (b) previewTheme(b.dataset.themeId); });
+  m.addEventListener('mouseleave', () => previewTheme(m.contains(document.activeElement) ? document.activeElement.dataset.themeId : null));
+})();
+themeSaved = currentTheme().id;
 renderThemePicker();
 </script>
