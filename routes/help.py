@@ -7,6 +7,7 @@ import help_pages as HELP
 import help_store as HELP_STORE
 from routes.common import err, json_body
 from services.common import app_version
+from safe import explain
 
 
 bp = Blueprint("help", __name__)
@@ -27,7 +28,7 @@ def _help_call(fn, *args):
     try:
         out = fn(*args)
     except HELP_STORE.HelpError as e:
-        return err(str(e))
+        return err(explain(e))
     return jsonify({"success": True, **(out if isinstance(out, dict) else {"id": out} if out is not None else {})})
 
 

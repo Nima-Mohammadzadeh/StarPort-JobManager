@@ -11,6 +11,7 @@ import os
 import csv
 import math
 from html import escape
+from safe import explain, inside
 
 try:
     from openpyxl import Workbook
@@ -50,7 +51,7 @@ def validate_upc(upc: str) -> dict:
     upc = (upc or "").strip()
     if not upc:
         return {"valid": False, "error": "Enter a UPC"}
-    if not upc.isdigit():
+    if not (upc.isascii() and upc.isdigit()):
         return {"valid": False, "error": "UPC can only contain digits"}
     if len(upc) != 12:
         return {"valid": False, "error": f"UPC needs 12 digits ({len(upc)} entered)"}
@@ -126,10 +127,10 @@ def generate_db_files(job_dir: str, upc: str, start_serial: int,
             serial += 1
         suffix = tag + (f"_DB{idx}" if len(split) > 1 else "")
         if XLSX_AVAILABLE:
-            path = os.path.join(data_dir, f"{upc}{suffix}.xlsx")
+            path = inside(data_dir, f"{upc}{suffix}.xlsx")
             _write_xlsx(path, records, f"DB{idx}" if len(split) > 1 else "Database")
         else:
-            path = os.path.join(data_dir, f"{upc}{suffix}.csv")
+            path = inside(data_dir, f"{upc}{suffix}.csv")
             with open(path, "w", newline="", encoding="utf-8") as fh:
                 w = csv.writer(fh); w.writerow(["Serial #", "UPC", "EPC"]); w.writerows(records)
         files.append(path)
@@ -683,4 +684,4 @@ def generate_qc_sheet(job_dir: str, job: dict, rolls: list) -> dict:
             fh.write(html)
         return {"success": True, "path": path, "write_in": write_in, "error": None}
     except Exception as e:
-        return {"success": False, "path": None, "error": str(e)}
+        return {"success": False, "path": None, "error": explain(e)}

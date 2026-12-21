@@ -65,6 +65,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - "No answer from the server" in plain words when the connection drops, and Retry on the Archive.
 
 ### Fixed
+- Tools > Print checklist: a ticket # with a slash works, and the file can only be saved in the checklist's own folder.
+- Error messages say what went wrong in plain words. The technical detail goes to the Job Manager window on the host PC.
+- A UPC typed in non-English digits is refused.
 - Editing a job whose due date was typed like 10/31/26 (batch add, older jobs) no longer clears the due date.
 - A web call with the wrong kind of data gets a message instead of a server error, everywhere.
 - Editing a job no longer logs "changed notes" (or another field) when only spaces differ.

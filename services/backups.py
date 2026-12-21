@@ -13,6 +13,7 @@ import sheet_serials as SHEETS_SEQ
 from services.serial_upkeep import log_conflicts
 from services.settings import get_settings
 from services.common import app_version
+from safe import explain
 
 
 _backup_lock = threading.Lock()
@@ -112,8 +113,8 @@ def make_backup(label=""):
             backup_state.update(verify=check, last_error=msg, last_error_at=time.time())
             return {"success": False, "error": msg, "file": failed, "verify": check}
         except Exception as e:
-            backup_state.update(last_error=str(e), last_error_at=time.time())
-            return {"success": False, "error": str(e)}
+            backup_state.update(last_error=explain(e), last_error_at=time.time())
+            return {"success": False, "error": explain(e)}
         finally:
             if part and os.path.exists(part):
                 try: os.remove(part)

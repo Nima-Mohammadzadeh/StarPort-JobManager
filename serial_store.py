@@ -25,6 +25,7 @@ from datetime import datetime
 import db as DB
 import serial_registry as R
 from config import SERIAL_REGISTRY_DIR
+from safe import PlainError, explain
 
 DEFAULT_START = R.SERIAL_START_DEFAULT
 MAX_SERIAL = (1 << 38) - 1
@@ -35,7 +36,7 @@ _health = {"t": 0.0, "val": None}
 _journal = {"dir": "", "cache_mtime": None, "cache": {}}
 
 
-class SerialsOffline(Exception):
+class SerialsOffline(PlainError):
     def __init__(self, msg, info):
         super().__init__(msg)
         self.info = info
@@ -98,7 +99,7 @@ def registry_ok(force=False):
             fh.write("ok")
         os.remove(probe)
     except OSError as e:
-        ok, msg = False, str(e)
+        ok, msg = False, explain(e)
     _health.update(t=time.time(), val=(ok, msg))
     return ok, msg
 

@@ -20,6 +20,7 @@ import threading
 import subprocess
 
 from config import PROOF_REGISTRY, PROOF_AUTO_PRINT, PROOF_PRINT_COMMAND, SYSTEM
+from safe import explain
 
 SHEET = "Proof Registry"
 HEADER = {"id": "Proof ID", "customer": "Customer", "kind": "UPC / Non-UPC", "item": "UPC / Item Number",
@@ -148,7 +149,7 @@ def copy_into(proof, job_dir):
     except OSError as e:
         try: os.remove(tmp)
         except OSError: pass
-        return None, f"The proof PDF could not be copied: {e}"
+        return None, f"The proof PDF could not be copied: {explain(e)}"
     warn = None
     want = (proof.get("sha") or "").lower()
     if want and _sha256(dest) != want:
@@ -203,7 +204,7 @@ def print_pdf(path):
                 raise
             return f"The proof was copied but not printed. {NO_PRINTER_HELP}"
     except Exception as e:
-        return f"The proof was copied but could not be sent to the printer: {e}"
+        return f"The proof was copied but could not be sent to the printer: {explain(e)}"
 
 
 def attach(upc, customer, job_dir, print_it=None, printer=None):
@@ -230,5 +231,5 @@ def attach(upc, customer, job_dir, print_it=None, printer=None):
             else:
                 out["printed"] = True
     except Exception as e:
-        out["warnings"].append(f"The proof registry could not be used: {e}")
+        out["warnings"].append(f"The proof registry could not be used: {explain(e)}")
     return out

@@ -9,6 +9,7 @@ import serial_store as SS
 from routes.common import err, json_body, text_of
 from services.common import parse_int, log_activity, requested_by
 from services.serial_upkeep import serial_health
+from safe import explain
 
 
 bp = Blueprint("serials", __name__)
@@ -53,9 +54,9 @@ def api_serials_change(upc):
             r = {"changed": True, **a}
             msg = f"UPC {upc}: reserved {a['start']:,}–{a['end']:,} — {note}"
     except SS.SerialsOffline as e:
-        return err(f"{e} Nothing was changed.", 423)
+        return err(f"{explain(e)} Nothing was changed.", 423)
     except ValueError as e:
-        return err(str(e))
+        return err(explain(e))
     if r.get("changed"):
         with DB.connect() as conn:
             log_activity(conn, "serials", None, msg, who); conn.commit()
@@ -72,9 +73,9 @@ def api_serials_resolve(row_id):
     try:
         row = SS.resolve_conflict(row_id, who, note)
     except SS.SerialsOffline as e:
-        return err(str(e), 423)
+        return err(explain(e), 423)
     except ValueError as e:
-        return err(str(e))
+        return err(explain(e))
     with DB.connect() as conn:
         log_activity(conn, "serials", None, f"Serial conflict for {row['job_number']} (UPC {row['upc']}, "
                      f"{row['start']:,}–{row['end']:,}) reviewed: {note}. The range stays recorded.", who)

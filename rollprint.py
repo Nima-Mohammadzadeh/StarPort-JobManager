@@ -21,6 +21,7 @@ import subprocess
 
 import proofs
 from config import SYSTEM, ROLL_SHEET_PRINT, PRINT_BROWSER
+from safe import explain
 
 _q = queue.Queue()
 _worker = None
@@ -69,7 +70,7 @@ def to_pdf(html_path, pdf_path, timeout=90):
     except subprocess.TimeoutExpired:
         return f"Making the roll sheet PDF took longer than {timeout} seconds."
     except Exception as e:
-        return f"The roll sheet PDF could not be made: {e}"
+        return f"The roll sheet PDF could not be made: {explain(e)}"
     finally:
         shutil.rmtree(profile, ignore_errors=True)
         try: os.remove(tmp)
@@ -90,7 +91,7 @@ def _loop():
         try:
             _run(item)
         except Exception as e:                                  # the worker must outlive any one sheet
-            try: item[3](f"Roll sheet for {item[2]} was not printed: {e}", True)
+            try: item[3](f"Roll sheet for {item[2]} was not printed: {explain(e)}", True)
             except Exception: pass
         finally:
             _q.task_done()

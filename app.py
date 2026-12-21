@@ -123,7 +123,8 @@ def repair_data(conn):
 @app.errorhandler(500)
 def _err500(e):
     if request.path.startswith("/api/"):
-        return err(f"Server error: {getattr(e, 'original_exception', e)}", 500)
+        return err("Server error. Try again; if it keeps happening, tell your Encoding Lead "
+                   "(details are in the Job Manager window on the host PC).", 500)
     return e
 
 

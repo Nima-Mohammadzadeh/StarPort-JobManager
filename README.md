@@ -114,6 +114,7 @@ is flagged as a conflict.
 | `generators.py` | EPC encoding, UPC checks, databases, roll plans, QC sheet |
 | `checklist_generator.py` | Encoding checklist |
 | `config.py`, `config.ini.example` | Paths and port |
+| `safe.py` | Keeps file names inside their folder; turns caught errors into plain words |
 | `lists.py` | Starter customer and label size lists |
 | `help_pages.py`, `help_store.py`, `help/` | Help pages, What's new, team tips and page feedback |
 | `templates/index.html` | The desktop interface (page layout) |

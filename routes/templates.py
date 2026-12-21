@@ -14,6 +14,7 @@ from routes.common import err, json_body
 from services.common import now_str
 from services.template_library import TPL_RESERVED, clean_template_folder, clean_template_name, path_inside, same_path, thumb_for, thumb_ids, tpl_get, tpl_log, tpl_public, tpl_register, tpl_rel_dir, tpl_root, tpl_save_upload, tpl_stat_update, tpl_used_counts, tpl_versions, unique_path, sync_templates
 from services.template_match import match_templates_fresh
+from safe import explain, inside
 
 
 bp = Blueprint("templates", __name__)
@@ -136,7 +137,7 @@ def api_template_rename(tid):
     if bad:
         return err(bad)
     old = row["file_path"]
-    new = os.path.join(os.path.dirname(old), stem + ".btw")
+    new = inside(os.path.dirname(old), stem + ".btw")
     if same_path(new) == same_path(old):
         return jsonify({"success": True})
     if os.path.exists(new):
@@ -148,10 +149,10 @@ def api_template_rename(tid):
         root = tpl_root()
         old_stem = os.path.splitext(os.path.basename(old))[0]
         for v in tpl_versions(root, old_stem):           # keep the version history with the template
-            src = os.path.join(root, "_Previous versions", v["file"])
-            os.rename(src, os.path.join(root, "_Previous versions", stem + v["file"][len(old_stem):]))
+            vdir = os.path.join(root, "_Previous versions")
+            os.rename(inside(vdir, v["file"]), inside(vdir, stem + v["file"][len(old_stem):]))
     except OSError as e:
-        return err(str(e))
+        return err(explain(e))
     with DB.connect() as conn:
         conn.execute("UPDATE btw_templates SET name=?, file_path=?, updated_at=? WHERE id=?", (stem, new, now_str(), tid))
         tpl_log(conn, f'Template renamed: "{os.path.basename(old)}" to "{stem}.btw"')
@@ -183,7 +184,7 @@ def api_template_move(tid):
         os.makedirs(dest_dir, exist_ok=True)
         shutil.move(old, new)
     except OSError as e:
-        return err(str(e))
+        return err(explain(e))
     with DB.connect() as conn:
         conn.execute("UPDATE btw_templates SET file_path=?, updated_at=? WHERE id=?", (new, now_str(), tid))
         tpl_log(conn, f'Template "{os.path.basename(old)}" moved to {"/".join(parts) or "the top level"}')
@@ -200,13 +201,13 @@ def api_template_duplicate(tid):
                             os.path.splitext(os.path.basename(row["file_path"]))[0] + " copy")
     if bad:
         return err(bad)
-    new = os.path.join(os.path.dirname(row["file_path"]), stem + ".btw")
+    new = inside(os.path.dirname(row["file_path"]), stem + ".btw")
     if os.path.exists(new):
         return err(f'A template called "{stem}" is already in that folder')
     try:
         shutil.copy2(row["file_path"], new)
     except OSError as e:
-        return err(str(e))
+        return err(explain(e))
     with DB.connect() as conn:
         nid = tpl_register(conn, new)
         tpl_log(conn, f'Template "{os.path.basename(row["file_path"])}" duplicated as "{stem}.btw"')
@@ -231,7 +232,7 @@ def api_template_replace(tid):
             shutil.copy2(path, unique_path(os.path.join(
                 vdir, f"{stem} (replaced {datetime.now().strftime('%Y-%m-%d %H%M%S')}).btw")))
         except OSError as e:
-            return err(f"Couldn't keep the old version, so nothing was changed: {e}")
+            return err(f"Couldn't keep the old version, so nothing was changed: {explain(e)}")
     bad = tpl_save_upload(f, path)
     if bad:
         return err(bad)
@@ -255,7 +256,7 @@ def api_template_remove(tid):
             os.makedirs(os.path.join(root, "_Removed"), exist_ok=True)
             shutil.move(path, unique_path(os.path.join(root, "_Removed", os.path.basename(path))))
         except OSError as e:
-            return err(str(e))
+            return err(explain(e))
     with DB.connect() as conn:
         conn.execute("UPDATE btw_templates SET active=0, updated_at=? WHERE id=?", (now_str(), tid))
         tpl_log(conn, f'Template "{os.path.basename(path)}" removed (the file is in _Removed)')
@@ -276,10 +277,11 @@ def api_template_version_download(tid, fname):
     row = tpl_get(tid)
     root = tpl_root()
     vdir = os.path.join(root, "_Previous versions")
-    p = os.path.join(vdir, os.path.basename(fname))
     stem = os.path.splitext(os.path.basename(row["file_path"]))[0] if row else None
-    if not row or not os.path.basename(fname).startswith(stem + " (replaced ") or not os.path.isfile(p):
+    kept = next((v["file"] for v in tpl_versions(root, stem) if v["file"] == fname), None) if row else None
+    if not kept:                                         # only a file that is listed for this template
         return err("Version not found", 404)
+    p = os.path.join(vdir, kept)
     return send_file(p, as_attachment=True, download_name=os.path.basename(p))
 
 
@@ -292,13 +294,13 @@ def api_template_folder_create():
     root = tpl_root()
     if not os.path.isdir(root):
         return err("The Master Templates folder isn't reachable")
-    path = os.path.join(root, *parts)
+    path = inside(root, *parts)
     if os.path.exists(path):
         return err("That folder already exists")
     try:
         os.makedirs(path)
     except OSError as e:
-        return err(str(e))
+        return err(explain(e))
     return jsonify({"success": True, "path": "/".join(parts)})
 
 
@@ -315,13 +317,13 @@ def api_template_upload():
     if bad:
         return err(bad)
     dest_dir = os.path.join(root, *parts)
-    dest = os.path.join(dest_dir, stem + ".btw")
+    dest = inside(dest_dir, stem + ".btw")
     if os.path.exists(dest):
         return err(f'"{stem}.btw" is already in that folder. Use Replace file on it instead.')
     try:
         os.makedirs(dest_dir, exist_ok=True)
     except OSError as e:
-        return err(str(e))
+        return err(explain(e))
     bad = tpl_save_upload(f, dest)
     if bad:
         return err(bad)
@@ -359,7 +361,7 @@ def api_thumb_put(tid):
     if old:
         os.remove(old)
     os.makedirs(THUMBNAIL_DIR, exist_ok=True)
-    path = os.path.join(THUMBNAIL_DIR, f"{tid}{ext}")
+    path = inside(THUMBNAIL_DIR, f"{tid}{ext}")
     with open(path, "wb") as fh:
         fh.write(data)
     with DB.connect() as conn:

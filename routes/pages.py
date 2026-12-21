@@ -83,7 +83,7 @@ def _qr_sign(path, title, subtitle, page_title):
     """A printable sign with the QR code, to put up where the page is used."""
     url, source, shareable = rewind_link(path)
     if has_qr():
-        qr = f'<img src="{path}/qr.svg" alt="QR code" style="width:5.2in;height:5.2in">'
+        qr = f'<img src="{escape(path)}/qr.svg" alt="QR code" style="width:5.2in;height:5.2in">'
     else:
         qr = '<p style="font-size:14pt">The QR package isn\'t installed (run run.bat again). Type the address below instead.</p>'
     warn = ("" if shareable else '<p style="color:#a23b3b;font-size:13pt">This address only works on this PC. '

@@ -27,12 +27,29 @@ def _tokens(t):
 def _sizes(text):
     """All 'W x H' sizes in a string, as sorted float pairs."""
     out = []
-    for a, b in re.findall(r"(\d*\.?\d+)\s*[xX×]\s*(\d*\.?\d+)", text or ""):
-        try:
-            out.append(tuple(sorted((float(a), float(b)))))
-        except ValueError:
-            pass
+    parts, used = re.split("[xX×]", text or ""), 0      # used: characters of a part already read as the second number
+    for left, right in zip(parts, parts[1:]):
+        left, used = left[used:].rstrip(), 0
+        start = _number_start(left)
+        b = re.match(r"\s*(\d*\.?\d+)", right)
+        if start == len(left) or not b:
+            continue
+        out.append(tuple(sorted((float(left[start:]), float(b.group(1))))))
+        used = b.end()
     return out
+
+
+def _number_start(s):
+    """Where the number at the end of s starts (len(s) if there is none). Reads each character once, so a very
+    long name can't tie up the server."""
+    i = len(s)
+    while i and s[i - 1].isdecimal():
+        i -= 1
+    if i < len(s) and i and s[i - 1] == ".":
+        i -= 1
+        while i and s[i - 1].isdecimal():
+            i -= 1
+    return i
 
 
 def _upc_forms(upc):

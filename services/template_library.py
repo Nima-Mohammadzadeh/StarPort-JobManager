@@ -13,6 +13,7 @@ from config import THUMBNAIL_DIR
 import db as DB
 from services.common import log_activity, now_str
 from services.settings import get_settings
+from safe import explain
 
 
 def _find_in_master(file_name):
@@ -56,7 +57,7 @@ def copy_template(tid, job_dir, job_number):
             os.remove(dest)
             return {"error": "The copied template didn't match the original; nothing was kept. Try again."}
     except OSError as e:
-        return {"error": str(e)}
+        return {"error": explain(e)}
     return {"dest_path": dest, "source": src}
 
 
@@ -222,7 +223,7 @@ def tpl_save_upload(f, dest):
     except OSError as e:
         try: os.remove(tmp)
         except OSError: pass
-        return str(e)
+        return explain(e)
     return None
 
 

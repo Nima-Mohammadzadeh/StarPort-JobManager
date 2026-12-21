@@ -13,7 +13,8 @@ services/       what the app does. No routes, no request parsing
 <top level>     the engines the services use, unchanged by the split: db.py, config.py,
                 migrations.py, serial_store.py, serial_registry.py, sheet_serials.py, generators.py,
                 checklist_generator.py, backup.py, proofs.py, rollprint.py, ribbon.py, stock_parts.py,
-                custom_sheets.py, data_rolls.py, db_guide.py, help_pages.py, help_store.py
+                custom_sheets.py, data_rolls.py, db_guide.py, help_pages.py, help_store.py,
+                safe.py (file names stay in their folder, errors in plain words)
 ```
 
 Rules (tests/test_architecture.py checks them):

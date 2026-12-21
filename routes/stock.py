@@ -9,6 +9,7 @@ import db as DB
 import stock_parts as STOCK
 from routes.common import err, json_body
 from services.common import actor, log_activity
+from safe import explain
 
 
 bp = Blueprint("stock", __name__)
@@ -38,7 +39,7 @@ def api_stock_add():
                             else " (waiting for size and inlay)"))
             conn.commit()
     except STOCK.StockError as e:
-        return err(str(e), 409 if "already" in str(e) else 400)
+        return err(explain(e), 409 if "already" in explain(e) else 400)
     return jsonify({"part": row}), 201
 
 
@@ -54,7 +55,7 @@ def api_stock_edit(pid):
                          f" ({row['label_size'] or 'no size'}, {row['inlay'] or 'no inlay'})")
             conn.commit()
     except STOCK.StockError as e:
-        return err(str(e), 409 if "already" in str(e) else 400)
+        return err(explain(e), 409 if "already" in explain(e) else 400)
     return jsonify({"part": row})
 
 
@@ -84,7 +85,7 @@ def api_stock_import():
                              f"{len(res['added'])} added, {len(res['filled'])} filled in")
             conn.commit()
     except STOCK.StockError as e:
-        return err(str(e))
+        return err(explain(e))
     except Exception:                            # a damaged or password-protected workbook
         current_app.logger.exception("Stock list import failed")
         return err("Couldn't read that file. Check it opens in Excel and isn't password-protected.")

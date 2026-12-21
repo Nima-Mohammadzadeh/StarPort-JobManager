@@ -18,6 +18,7 @@ import serial_store as SS
 from routes.common import err, json_body, text_of
 from services.common import parse_int, log_activity, requested_by
 from services.jobs import load_job, same_ticket
+from safe import explain
 
 
 bp = Blueprint("tools", __name__)
@@ -129,7 +130,7 @@ def tool_database():
                 qty = parse_int(data.get("quantity"), "Quantity", required=True)
                 qty_db = parse_int(data.get("qty_db"), "Qty per DB file")
             except ValueError as e:
-                return err(str(e))
+                return err(explain(e))
             who = requested_by(data)
             reason = text_of(data, "note")[:120]
             if not who or not reason:
@@ -145,9 +146,9 @@ def tool_database():
             try:
                 a = SS.reserve(upc, label, total, f"Tools database: {reason}", who=who)
             except SS.SerialsOffline as e:
-                return err(f"{e} The Tools page never gives out serials without the registry.", 423)
+                return err(f"{explain(e)} The Tools page never gives out serials without the registry.", 423)
             except ValueError as e:
-                return err(str(e))
+                return err(explain(e))
             start = a["start"]
             with DB.connect() as conn:
                 log_activity(conn, "serials", None, f"Tools: {total:,} serials {start:,}–{a['end']:,} for UPC {upc} "

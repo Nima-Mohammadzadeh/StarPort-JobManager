@@ -8,6 +8,7 @@ import custom_sheets as CUSTOM
 import db as DB
 from routes.common import err, json_body
 from services.common import actor, log_activity
+from safe import explain
 
 
 bp = Blueprint("sheets", __name__)
@@ -28,7 +29,7 @@ def api_custom_sheet_preview():
     try:
         return jsonify(CUSTOM.preview(request.get_json(silent=True)))
     except CUSTOM.SheetError as e:
-        return err(str(e))
+        return err(explain(e))
 
 
 @bp.route("/api/custom-sheets", methods=["POST"])
@@ -39,7 +40,7 @@ def api_custom_sheet_save(key=None):
     try:
         sheet = CUSTOM.save(data, who=who, key=key)
     except CUSTOM.SheetError as e:
-        return err(str(e))
+        return err(explain(e))
     with DB.connect() as conn:
         log_activity(conn, "data_sheet", None, f"Data sheet for {sheet['customer']} {'changed' if key else 'added'}", who)
         conn.commit()
@@ -52,7 +53,7 @@ def api_custom_sheet_retire(key):
     try:
         sheet = CUSTOM.set_retired(key, bool(data.get("retired", True)), who=actor())
     except CUSTOM.SheetError as e:
-        return err(str(e))
+        return err(explain(e))
     return jsonify({"success": True, "sheet": sheet})
 
 
@@ -61,5 +62,5 @@ def api_custom_sheet_delete(key):
     try:
         CUSTOM.delete(key)
     except CUSTOM.SheetError as e:
-        return err(str(e))
+        return err(explain(e))
     return jsonify({"success": True})

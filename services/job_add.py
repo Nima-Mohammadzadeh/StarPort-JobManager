@@ -14,6 +14,7 @@ import sheet_serials as SHEETS_SEQ
 from services.common import parse_int, actor, job_label, log_activity, now_str
 from services.encoding import write_data_files, reserve_numbers, plan_rolls
 from services.jobs import insert_rolls, load_job, job_total_qty, regenerate_sheets
+from safe import explain
 
 
 MAX_ADDITION = 1_000_000
@@ -60,7 +61,7 @@ def _read_addition(data) -> SimpleNamespace:
     try:
         a.qty = parse_int(data.get("quantity"), "Quantity", required=True)
     except ValueError as e:
-        raise refuse(str(e), 400)
+        raise refuse(explain(e), 400)
     if a.qty > MAX_ADDITION:
         raise refuse(f"Add at most {MAX_ADDITION:,} labels at a time.", 400)
     a.reason = (str(data.get("reason") or "")).strip()[:200] or None
@@ -69,7 +70,7 @@ def _read_addition(data) -> SimpleNamespace:
     try:
         a.offline_start = parse_int(data.get("offline_start"), "Start serial") if data.get("offline_confirm") else None
     except ValueError as e:
-        raise refuse(str(e), 400)
+        raise refuse(explain(e), 400)
     return a
 
 
@@ -124,11 +125,11 @@ def _take_addition_numbers(build, a):
     try:
         alloc = reserve_numbers(build, a.kind, job["upc"], job["job_number"], a.qty, f"addition #{a.seq}", a.who, **opts)
     except SS.SerialsOffline as e:
-        raise build.stop(f"{e} Nothing was added.", 423, serial_offline=True, **e.info)
+        raise build.stop(f"{explain(e)} Nothing was added.", 423, serial_offline=True, **e.info)
     except (ValueError, SHEETS_SEQ.SheetSerialError) as e:
-        raise build.stop(str(e), 400)
+        raise build.stop(explain(e), 400)
     except Exception as e:
-        raise build.stop(f"Serial allocation failed, nothing was added: {e}", 500)
+        raise build.stop(f"Serial allocation failed, nothing was added: {explain(e)}", 500)
     if a.kind == "standard" and alloc["offline"]:
         build.warn("Added while the serial registry was offline. The range is saved in the app "
                    "database and will be written to the registry when it is back.")
@@ -145,7 +146,7 @@ def _write_addition_files(build, a):
                 else {"exclude": read_go2_epcs(a.folder)} if a.kind not in SEQ_SHEET_KEYS else {})
         gen = write_data_files(a.kind, a.folder, job["upc"], a.label, start, a.qty, a.qty_db, **opts)
     except Exception as e:
-        raise build.stop(f"The data files could not be written, so nothing was added: {e}"
+        raise build.stop(f"The data files could not be written, so nothing was added: {explain(e)}"
                          + (f" Serials {start:,}–{end:,} stay recorded as used, so they are never handed out again." if start else ""),
                          500, because=f"addition data not written for {job['job_number']}")
     a.files = gen["files"]
@@ -185,7 +186,7 @@ def _save_addition(build, a):
             a.saved = load_job(conn, job_id)
         except Exception as e:
             conn.rollback()
-            raise build.stop(f"The addition could not be saved, so nothing was added: {e}"
+            raise build.stop(f"The addition could not be saved, so nothing was added: {explain(e)}"
                              + (f" Serials {start:,}–{end:,} stay recorded as used." if start else ""),
                              500, because=f"addition not saved for {job['job_number']}")
     build.keep()                    # saved: the files and numbers now belong to the job
@@ -196,6 +197,6 @@ def _finish_addition(build, a):
         for m in regenerate_sheets(a.job_id):
             build.warn(f"Checklist / QC sheet not rewritten: {m}")
     except Exception as e:
-        build.warn(f"Checklist / QC sheet not rewritten: {e}")
+        build.warn(f"Checklist / QC sheet not rewritten: {explain(e)}")
     return {"success": True, "addition": a.addition, "job": a.saved, "rolls_added": len(a.rolls),
             "files": a.names, "warnings": build.warnings}, 201

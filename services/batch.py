@@ -13,6 +13,7 @@ from services.common import parse_int
 from services.jobs import same_ticket
 from services.settings import get_settings
 from services.template_match import match_templates_fresh
+from safe import explain
 
 
 # Every row goes through prepare_batch() first, both for the "check" the window runs as rows are typed or
@@ -165,7 +166,7 @@ def prepare_batch(rows):
             try:
                 job["due_date"] = _batch_due(str(job.get("due_date") or ""))
             except ValueError as e:
-                errors.append(str(e))
+                errors.append(explain(e))
 
             if blank("customer"):
                 errors.append("Customer is required")
@@ -178,7 +179,7 @@ def prepare_batch(rows):
                 try:
                     parse_int(job.get(k), label, required=(k == "quantity" and bool(upc or sheet)))
                 except ValueError as e:
-                    errors.append(str(e) + (" when there is a UPC" if k == "quantity" and upc and blank(k) else
+                    errors.append(explain(e) + (" when there is a UPC" if k == "quantity" and upc and blank(k) else
                                             f" for the {DATA_SHEETS[sheet]['customer']} data sheet" if k == "quantity" and blank(k) and sheet in DATA_SHEETS else ""))
             try:
                 if not 0 <= float(job.get("overage_pct") or 0) <= 100:

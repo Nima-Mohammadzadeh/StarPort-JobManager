@@ -12,6 +12,7 @@ from routes.common import err, json_body
 from services.common import parse_int, actor, job_label, log_activity, now_str
 from services.job_add import _add_lock
 from services.jobs import insert_rolls, load_job, job_total_qty_safe, regenerate_sheets
+from safe import explain
 
 
 bp = Blueprint("data_files", __name__)
@@ -57,7 +58,7 @@ def api_job_data_files(job_id):
             pk = DATA_ROLLS.peek(_data_paths(job, [name])[0])
             files.append({"name": name, **pk, **DATA_ROLLS.guess_columns(pk["header"], pk["sample"], _sheet_epc_header(job))})
         except DATA_ROLLS.DataFileError as e:
-            files.append({"name": name, "error": str(e)})
+            files.append({"name": name, "error": explain(e)})
         except Exception:
             files.append({"name": name, "error": "This file couldn't be read. Is it open in Excel, or damaged?"})
     return jsonify({"files": files, "lpr": job["lpr"], "rolls": n_rolls, "rolls_started": started,
@@ -75,7 +76,7 @@ def api_rolls_from_data(job_id):
     try:
         lpr = parse_int(data.get("lpr"), "Labels per roll", required=True)
     except ValueError as e:
-        return err(str(e))
+        return err(explain(e))
     try:
         epc_col = int(data.get("epc_column"))
         serial_col = None if data.get("serial_column") in (None, "", -1, "-1") else int(data.get("serial_column"))
@@ -97,7 +98,7 @@ def api_rolls_from_data(job_id):
         try:
             p = DATA_ROLLS.plan(_data_paths(job, names), epc_col, serial_col, lpr)
         except DATA_ROLLS.DataFileError as e:
-            return err(str(e))
+            return err(explain(e))
         except Exception:
             return err("The data file couldn't be read. Is it open in Excel, or damaged?", 500)
         expected = job_total_qty_safe(job_id)

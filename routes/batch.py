@@ -6,6 +6,7 @@ from flask import Blueprint, jsonify, request
 from routes.common import err
 from services.batch import prepare_batch
 from services.job_create import create_job
+from safe import explain
 
 
 bp = Blueprint("batch", __name__)
@@ -26,7 +27,7 @@ def api_batch_check():
     try:
         rows = _batch_rows(request.get_json(silent=True))
     except ValueError as e:
-        return err(str(e))
+        return err(explain(e))
     prep = prepare_batch(rows)
     for p in prep:
         p["filled"].pop("stock", None)
@@ -40,7 +41,7 @@ def api_batch_create():
     try:
         rows = _batch_rows(request.get_json(silent=True))
     except ValueError as e:
-        return err(str(e))
+        return err(explain(e))
     results = []
     for p in prepare_batch(rows):
         i, row = p["row"], p["job"]
@@ -51,7 +52,7 @@ def api_batch_create():
         try:
             res, code = create_job(row)
         except Exception as e:
-            res, code = {"error": str(e)}, 500
+            res, code = {"error": explain(e)}, 500
         made = code == 201
         results.append({"row": i, "ok": made, "job_number": res.get("job_number"),
                         "job_id": (res.get("job") or {}).get("id") if made else None,

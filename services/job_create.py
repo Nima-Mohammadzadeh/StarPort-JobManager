@@ -20,6 +20,7 @@ from services.common import parse_int, actor, clean_po, log_activity, now_str
 from services.encoding import NUMBERS_RECORDED, write_data_files, reserve_numbers, plan_rolls
 from services.jobs import discard_job, insert_rolls, clean_material, clean_ribbon_name, find_duplicate, job_folder_parts, next_job_number
 from services.template_library import copy_template
+from safe import explain
 
 
 def create_job(data: dict) -> tuple[dict, int]:
@@ -100,7 +101,7 @@ def _read_new_job(data) -> SimpleNamespace:
         if not 0 <= s.overage <= 100:
             raise ValueError("Overage must be between 0 and 100")
     except ValueError as e:
-        raise refuse(str(e), 400)
+        raise refuse(explain(e), 400)
     if upc:
         v = validate_upc(upc)
         if not v["valid"]:
@@ -169,7 +170,7 @@ def _reserve_job_number(build, s):
             raise
         except Exception as e:
             conn.rollback()
-            raise refuse(f"Could not reserve a job number: {e}", 500)
+            raise refuse(f"Could not reserve a job number: {explain(e)}", 500)
     s.job_number, s.job_id = job_number, job_id
     # Undo drops the row. The number itself is given back only if no serial or sheet number was
     # recorded under it: those records name the job number, so reusing it would make two jobs share one.
@@ -191,7 +192,7 @@ def _make_job_folder(build, s):
         for sub in ("", "Data", "Print", "Proof"):
             os.makedirs(os.path.join(job_dir, sub), exist_ok=True)
     except Exception as e:
-        raise build.stop(f"The job folder couldn't be created, so nothing was created: {e}", 500)
+        raise build.stop(f"The job folder couldn't be created, so nothing was created: {explain(e)}", 500)
 
 
 def _take_new_job_numbers(build, s):
@@ -205,11 +206,11 @@ def _take_new_job_numbers(build, s):
                                        exact_start=s.start_override if s.manual_start else None,
                                        offline_start=s.offline_start)
         except SS.SerialsOffline as e:
-            raise build.stop(f"{e} Nothing was created.", 423, serial_offline=True, **e.info)
+            raise build.stop(f"{explain(e)} Nothing was created.", 423, serial_offline=True, **e.info)
         except ValueError as e:
-            raise build.stop(str(e), 400)
+            raise build.stop(explain(e), 400)
         except Exception as e:
-            raise build.stop(f"Serial allocation failed, job not created: {e}", 500)
+            raise build.stop(f"Serial allocation failed, job not created: {explain(e)}", 500)
         if s.alloc["offline"]:
             build.warn("Created while the serial registry was offline. The range is saved in the app "
                        "database and will be written to the registry when it is back.")
@@ -220,9 +221,9 @@ def _take_new_job_numbers(build, s):
         try:
             s.seq_alloc = reserve_numbers(build, s.kind, None, s.job_number, s.total_qty, base, s.created_by)
         except SHEETS_SEQ.SheetSerialError as e:
-            raise build.stop(f"{e} Nothing was created.", 400)
+            raise build.stop(f"{explain(e)} Nothing was created.", 400)
         except Exception as e:
-            raise build.stop(f"{DATA_SHEETS[s.kind]['customer']} serial allocation failed, job not created: {e}", 500)
+            raise build.stop(f"{DATA_SHEETS[s.kind]['customer']} serial allocation failed, job not created: {explain(e)}", 500)
     s.start_serial = s.alloc["start"] if s.alloc else (s.seq_alloc["start"] if s.seq_alloc else None)
 
 
@@ -239,7 +240,7 @@ def _write_new_job_files(build, s):
         try:
             write_data_files("standard", s.job_dir, s.upc, None, s.start_serial, s.total_qty, s.qty_db)
         except Exception as e:
-            build.warn(f"Encoding database not written: {e}")
+            build.warn(f"Encoding database not written: {explain(e)}")
     elif s.kind:
         try:
             write_data_files(s.kind, s.job_dir, None, s.ticket or s.job_number, s.start_serial, s.total_qty, s.qty_db)
@@ -247,7 +248,7 @@ def _write_new_job_files(build, s):
             # Nothing is half-written (the generator removes its own files). Any sequential
             # numbers already taken stay used (marked VOID), so they can never repeat.
             raise build.stop(f"The {DATA_SHEETS[s.kind]['customer']} data sheet could not be written, "
-                             f"so nothing was created: {e}", 500, because=f"sheet not written for {s.job_number}")
+                             f"so nothing was created: {explain(e)}", 500, because=f"sheet not written for {s.job_number}")
     r = generate_checklist_html(s.job_dir, job)
     if not r.get("success"):
         build.warn(f"Checklist not written: {r.get('error')}")
@@ -351,7 +352,7 @@ def _save_new_job(build, s):
             saved = RIBBON.with_ribbon(dict(conn.execute("SELECT * FROM jobs WHERE id=?", (s.job_id,)).fetchone()))
         except Exception as e:
             conn.rollback()
-            raise refuse(f"Files were created but the job record could not be saved: {e}. "
+            raise refuse(f"Files were created but the job record could not be saved: {explain(e)}. "
                          f"Serials {s.start_serial} onward are recorded under {s.job_number}.", 500)
 
     return {"success": True, "job": saved, "job_number": s.job_number,

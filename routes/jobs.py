@@ -19,6 +19,7 @@ from services.job_create import create_job
 from services.jobs import ROLL_SUMMARY, job_search, bump_priority, list_job_files, load_job, clean_material, list_notes, renumber_priority, clean_ribbon_name, same_ticket, db_guide, ensure_rolls, job_additions, job_serial_ranges, job_total_qty, regenerate_sheets
 from services.rolls import finish_open_rolls, open_roll_numbers
 from services.template_library import copy_template
+from safe import explain
 
 
 bp = Blueprint("jobs", __name__)
@@ -256,7 +257,7 @@ def api_regenerate(job_id):
                               production_qty(job["quantity"], job["overage_pct"] or 0), job["qty_db"])
             rebuilt = True
         except Exception as e:
-            return err(f"Encoding database not rebuilt: {e}", 500)
+            return err(f"Encoding database not rebuilt: {explain(e)}", 500)
     errors = regenerate_sheets(job_id)
     return err("; ".join(errors), 500) if errors else jsonify({"success": True, "rebuilt_database": rebuilt})
 
@@ -289,7 +290,7 @@ def api_job_file(job_id, rel):
         abort(404)
     root   = os.path.realpath(job["folder_path"])
     target = os.path.realpath(os.path.join(root, rel))
-    if os.path.commonpath([root, target]) != root or not os.path.isfile(target):
+    if not target.startswith(root.rstrip(os.sep) + os.sep) or not os.path.isfile(target):
         abort(404)
     return send_file(target, as_attachment=not target.lower().endswith((".html", ".pdf", ".png", ".jpg")))
 

@@ -21,6 +21,7 @@ from services.common import STATUSES, parse_int, app_version
 from services.jobs import same_ticket
 from services.serial_upkeep import serial_health
 from services.settings import get_settings
+from safe import explain
 
 
 bp = Blueprint("lookups", __name__)
@@ -142,7 +143,7 @@ def api_upc_range(upc):
     try:
         start, qty = parse_int(request.args.get("start"), "Start serial", required=True),                      parse_int(request.args.get("qty"), "Quantity", required=True)
     except ValueError as e:
-        return jsonify({"error": str(e)}), 400
+        return jsonify({"error": explain(e)}), 400
     return jsonify(SS.range_conflicts(upc, start, qty))
 
 
