@@ -16,7 +16,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ### Changed
 - Vice theme: its icon is now a beach (palm tree, sun and waves) drawn in plain lines like the other theme icons, with no colors.
 - Theme menu redesigned: each theme is a button painted in that theme's own colors, with a small picture of the app in those colors. Click one to use it.
-- Four new themes: Lilac and Rose (light), Graphite and Futuristic (dark). Futuristic is a cyberpunk look: electric yellow and cyan on near-black.
+- Four new themes: Lilac and Rose (light), Graphite and Futuristic (dark). Futuristic is a gaming-setup look: neon green, electric cyan and purple on black.
 - Completing a job now rains confetti over the whole screen after the burst from the button.
 - Removed the hidden Roll Runner game in Settings and its shared top 5 leaderboard.
 
