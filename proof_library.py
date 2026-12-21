@@ -573,8 +573,8 @@ def export_workbook(conn, who, now):
         ORDER BY p.customer COLLATE NOCASE, p.item COLLATE NOCASE, p.id""").fetchall()
     for p in rows:
         _append_text(ws, [p["pf_number"], p["customer"], _KIND_TO_SHEET[p["kind"]], p["item"], p["label_size"], p["width"],
-                   p["height"], "in", p["proof_date"], p["pdf_path"], p["pdf_path"], "PDF", p["sha256"], None,
-                   STATE_LABEL[p["state"]], p["notes"], None, None, None, p["description"]])
+                          p["height"], "in", p["proof_date"], p["pdf_path"], p["pdf_path"], "PDF", p["sha256"], None,
+                          STATE_LABEL[p["state"]], p["notes"], None, None, None, p["description"]])
     log(conn, "exported", now, None, None, who, f"{len(rows)} proofs")
     out = io.BytesIO()
     wb.save(out)
