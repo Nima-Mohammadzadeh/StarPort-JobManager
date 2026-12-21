@@ -512,7 +512,17 @@ $('#back').onclick = () => { go(route().view === 'job' ? '#/browse' : '#/'); win
 $('#testbtn').onclick = () => go(route().view === 'test' ? '#/' : '#/test');
 $('#browse-btn').onclick = () => go('#/browse');
 setInterval(() => { const h = $('#hint'); h.textContent = (!$('#scanbar').hidden && !S.cur && Date.now() - S.lastScanAt > 20000) ? 'No scan yet. Pull the trigger, or open Scan test (gear icon).' : ''; }, 1000);
-setInterval(async () => { if (dialogOpen() || S.busy) return; try { await api('/api/stamp'); } catch (e) {} refresh(); }, 8000);
+/* Every 8 s: ask the server whether anything changed and reload only then. Paused while the screen is off or the
+   tab is hidden; checks again as soon as it is back. */
+let STAMP = null;
+async function poll() {
+  if (dialogOpen() || S.busy || document.hidden) return;
+  let changed = true;
+  try { const r = await api('/api/stamp'); changed = r.stamp !== STAMP; STAMP = r.stamp; } catch (e) {}
+  if (changed) refresh();
+}
+setInterval(poll, 8000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 
 (async () => { try { await loadCfg(); } catch (e) {} render(); })();
 </script>

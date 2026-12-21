@@ -13,6 +13,16 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Changed
+- Pages and job lists load faster: the app sends them compressed (the main page drops from about 380 KB to about 100 KB).
+- Handheld Floor page: reloads its jobs only when something changed, instead of every 8 seconds, and stops checking while the screen is off.
+- Main page: a tab in the background stops checking for changes and catches up as soon as it is shown again.
+
+### Fixed
+- Tools, Encoding database: a bad Overage % now says so instead of a server error. No serials are taken.
+- Tools, Print roll sheet and Print checklist: a bad Overage % is read as 0 instead of a server error.
+- The activity list answers a bad number with a message instead of a server error.
+
 ## [3.9.0] - 2026-12-20
 
 ### Changed

@@ -23,6 +23,7 @@ import tempfile
 import threading
 import subprocess
 import io
+import gzip
 import base64
 from html import escape
 from datetime import datetime, timedelta
@@ -61,6 +62,26 @@ EDITABLE    = ["title", "job_ticket", "customer", "status", "due_date", "notes",
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 250 * 1024 * 1024   # uploads into job folders
+
+# Pages and JSON go out gzip-compressed when the browser accepts it: the main page is about 380 KB and
+# shrinks to about 100 KB, a big job list to a tenth. Files (send_file) and small answers go out as they are.
+GZIP_MIN_BYTES = 1024
+GZIP_TYPES = ("text/html", "application/json", "text/css", "application/javascript", "image/svg+xml")
+
+
+@app.after_request
+def _gzip(resp):
+    if (resp.direct_passthrough or resp.status_code < 200 or resp.status_code in (204, 206, 304)
+            or "Content-Encoding" in resp.headers or resp.mimetype not in GZIP_TYPES
+            or "gzip" not in request.headers.get("Accept-Encoding", "").lower()):
+        return resp
+    body = resp.get_data()
+    if len(body) < GZIP_MIN_BYTES:
+        return resp
+    resp.set_data(gzip.compress(body, compresslevel=6))
+    resp.headers["Content-Encoding"] = "gzip"
+    resp.vary.add("Accept-Encoding")
+    return resp
 
 
 def now_str():
@@ -1637,13 +1658,16 @@ def _ts_num(ts):
 
 @app.route("/api/activity")
 def api_activity():
-    limit = min(int(request.args.get("limit", 40) or 40), 200)
-    job_id = request.args.get("job_id")
+    try:
+        limit = max(1, min(int(request.args.get("limit", 40) or 40), 200))
+        job_id = int(request.args["job_id"]) if request.args.get("job_id") else None
+    except ValueError:
+        return err("limit and job_id must be whole numbers")
     sql = """SELECT a.*, j.job_ticket, j.customer, j.job_number FROM activity a
              LEFT JOIN jobs j ON j.id = a.job_id"""
     params = []
-    if job_id:
-        sql += " WHERE a.job_id=?"; params.append(int(job_id))
+    if job_id is not None:
+        sql += " WHERE a.job_id=?"; params.append(job_id)
     sql += " ORDER BY a.id DESC LIMIT ?"; params.append(limit)
     with DB.connect() as conn:
         rows = [dict(r) for r in conn.execute(sql, params)]
@@ -3792,7 +3816,15 @@ def _tool_job(a):
             "po_number": g("po_number"), "part_number": g("part_number"), "inlay_type": g("inlay_type"), "ribbon": g("ribbon"),
             "label_size": g("label_size"), "due_date": g("due_date"), "quantity": n("quantity"),
             "lpr": n("lpr"), "qty_db": n("qty_db") or None, "start_serial": n("start_serial") or None,
-            "overage_pct": float(g("overage_pct") or 0), "job_number": g("job_ticket") or "TOOL"}
+            "overage_pct": _pct(g("overage_pct")), "job_number": g("job_ticket") or "TOOL"}
+
+
+def _pct(v):
+    """Overage % typed on the Tools page: a number, or 0 when blank or not a number."""
+    try:
+        return max(0.0, float(str(v or 0).replace("%", "").strip() or 0))
+    except ValueError:
+        return 0.0
 
 
 @app.route("/tools/roll-sheet")
@@ -3816,7 +3848,8 @@ def tool_checklist():
         r = generate_checklist_html(tmp, j)
         if not r.get("success"):
             return Response(f"Checklist error: {escape(str(r.get('error')))}", status=500)
-        html = open(r["path"], encoding="utf-8").read()
+        with open(r["path"], encoding="utf-8") as fh:
+            html = fh.read()
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     if request.args.get("print") == "1":
@@ -3834,7 +3867,10 @@ def tool_database():
     try:
         if mode == "job":
             with DB.connect() as conn:
-                job = _load_job(conn, int(data.get("job_id") or 0))
+                try:
+                    job = _load_job(conn, int(data.get("job_id") or 0))
+                except (TypeError, ValueError):
+                    return err("Pick a job")
             if not job or not job["upc"] or not job["start_serial"]:
                 return err("That job has no serial range (special jobs have no encoding database)")
             upc, start = job["upc"], job["start_serial"]
@@ -3854,7 +3890,13 @@ def tool_database():
             reason = (data.get("note") or "").strip()[:120]
             if not who or not reason:
                 return err("Enter your name and what the file is for")
-            total = production_qty(qty, float(data.get("overage_pct") or 0))
+            try:
+                overage = float(str(data.get("overage_pct") or 0).replace("%", "").strip() or 0)
+            except ValueError:
+                return err("Overage % must be a number")
+            if overage < 0:
+                return err("Overage % can't be below 0")
+            total = production_qty(qty, overage)
             label = f"TOOL-{datetime.now():%y%m%d-%H%M%S}"
             try:
                 a = SS.reserve(upc, label, total, f"Tools database: {reason}", who=who)
@@ -3870,7 +3912,8 @@ def tool_database():
         info = generate_db_files(tmp, upc, start, total, qty_db)
         files = info["files"]
         if len(files) == 1:
-            buf = io.BytesIO(open(files[0], "rb").read())
+            with open(files[0], "rb") as fh:
+                buf = io.BytesIO(fh.read())
             name = f"{label} - {os.path.basename(files[0])}"
         else:
             buf = io.BytesIO()

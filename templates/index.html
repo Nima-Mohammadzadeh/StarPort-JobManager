@@ -4820,7 +4820,9 @@ async function saveRewind(btn) {
 }
 
 /* ───────────────────────── live refresh ───────────────────────── */
+document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 async function poll() {
+  if (document.hidden) return;                  // a tab in the background doesn't ask; it checks as soon as it is shown again
   try {
     const {stamp, serials, backup} = await api('/api/stamp');
     showSerialStatus(serials); showBackupStatus(backup);
