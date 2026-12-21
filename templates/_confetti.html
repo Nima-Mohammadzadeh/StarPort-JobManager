@@ -1,4 +1,4 @@
-{# Small confetti burst for finished jobs. No libraries, works offline. Colours follow the current theme. #}
+{# Confetti for finished jobs: a burst from the button, then confetti rains down over the whole screen. No libraries, works offline. Colours follow the current theme. #}
 <script>
 function jmConfetti(from) {
   try {
@@ -20,15 +20,28 @@ function jmConfetti(from) {
               rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.4, col: colors[Math.floor(Math.random() * colors.length)],
               round: Math.random() < 0.3};
     });
-    const start = performance.now(), life = 1800;
+    // the rain: pieces start above the top edge across the full width, at staggered times, and flutter down
+    const W = innerWidth, H = innerHeight, rainN = Math.min(260, Math.round(W * H / 6000));
+    const rain = Array.from({length: rainN}, () => ({x: Math.random() * W, y: -20 - Math.random() * 40, at: Math.random() * 1600,
+      vy: 2.2 + Math.random() * 2.6, sway: 0.6 + Math.random() * 1.4, ph: Math.random() * 6.28, w: 6 + Math.random() * 5, h: 3 + Math.random() * 4,
+      rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.3, col: colors[Math.floor(Math.random() * colors.length)], round: Math.random() < 0.25}));
+    const draw = b => {
+      g.save(); g.translate(b.x, b.y); g.rotate(b.rot); g.fillStyle = b.col;
+      if (b.round) { g.beginPath(); g.arc(0, 0, b.h / 1.5, 0, 6.28); g.fill(); } else g.fillRect(-b.w / 2, -b.h / 2, b.w, b.h * Math.abs(Math.cos(b.rot * 2)) + 1);
+      g.restore();
+    };
+    const start = performance.now(), life = 4200;
     (function step(now) {
       const t = now - start; g.clearRect(0, 0, innerWidth, innerHeight);
-      g.globalAlpha = Math.max(0, 1 - Math.max(0, t - life * 0.6) / (life * 0.4));
+      g.globalAlpha = Math.max(0, 1 - Math.max(0, t - life * 0.8) / (life * 0.2));
       for (const b of bits) {
         b.vy += 0.25; b.vx *= 0.985; b.vy *= 0.985; b.x += b.vx; b.y += b.vy; b.rot += b.vr;
-        g.save(); g.translate(b.x, b.y); g.rotate(b.rot); g.fillStyle = b.col;
-        if (b.round) { g.beginPath(); g.arc(0, 0, b.h / 1.5, 0, 6.28); g.fill(); } else g.fillRect(-b.w / 2, -b.h / 2, b.w, b.h * Math.abs(Math.cos(b.rot * 2)) + 1);
-        g.restore();
+        draw(b);
+      }
+      for (const b of rain) {
+        if (t < b.at || b.y > H + 20) continue;
+        b.ph += 0.05; b.x += Math.sin(b.ph) * b.sway; b.y += b.vy; b.rot += b.vr;
+        draw(b);
       }
       if (t < life) requestAnimationFrame(step); else c.remove();
     })(start);
