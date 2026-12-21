@@ -52,7 +52,7 @@ from lists import CUSTOMERS, LABEL_SIZES, RIBBONS
 import stock_parts as STOCK
 import ribbon as RIBBON
 
-APP_VERSION = "3.7.0"
+APP_VERSION = "3.9.0"
 DEFAULT_TEMPLATE_DIR = r"Z:\3 Encoding and Printing Files\Master Templates"
 STATUSES    = ["Pending", "In Progress", "On Hold", "Complete", "Cancelled"]
 JUNK_PO     = {"0", "00", "000", "na", "n/a", "none", "-", "--", "tbd", "x"}
@@ -1144,12 +1144,13 @@ def api_create_job():
 # asks once before it creates rows that still have them.
 BATCH_FILL_FROM_LAST = ("customer", "title", "part_number", "label_size", "inlay_type", "material", "lpr")
 BATCH_RECOMMENDED = (("job_ticket", "Ticket"), ("material", "Material"), ("lpr", "LPR"), ("due_date", "Due date"))
-# Label size and inlay are not columns in the window: they come from the stock list by Stock # (stock_parts.py),
-# else from the last job for the UPC. Material comes from the stock # letters (CW / WW) when they say.
+# Blank label size and inlay come from the stock list by item code (stock_parts.py), else from the last job for
+# the UPC. Material comes from the item code letters (CW / WW) when they say.
 
 
-def _batch_stock(conn, job, filled, errors):
-    """Fill blank label size, inlay and material from the stock list. Never overwrites what was given."""
+def _batch_stock(conn, job, filled, warns):
+    """Fill blank label size, inlay and material from the stock list. Never overwrites what was given.
+    An item code that isn't on the list is kept (as in New job), with a note."""
     part = job.get("part_number")
     if not part or "stock" in filled:
         return
@@ -1158,7 +1159,7 @@ def _batch_stock(conn, job, filled, errors):
         if filled.get("part_number"):
             return                              # an old part # from the last job: no complaint about the row
         filled["stock"] = False
-        errors.append(f"Stock # {part} isn't on the stock list. Add it in Settings → Stock list, or fix the number")
+        warns.append(f"Item code {part} isn't on the stock list, so its label size and inlay aren't filled in")
         return
     filled["stock"] = True
     src = f"stock list ({row['part_number']})"
@@ -1222,14 +1223,14 @@ def prepare_batch(rows):
     with DB.connect() as conn:
         for i, row in enumerate(rows):
             if not isinstance(row, dict):
-                out.append({"row": i, "job": None, "filled": {}, "errors": ["This row isn't a job"], "missing": [],
+                out.append({"row": i, "job": None, "filled": {}, "errors": ["This row isn't a job"], "missing": [], "warns": [],
                             "template": None, "data_sheet": None})
                 continue
             job = {k: (v.strip() if isinstance(v, str) else v) for k, v in row.items()}
             for k in _BATCH_NUMBERS:
                 if isinstance(job.get(k), str):
                     job[k] = re.sub(r"[,\s%]", "", job[k])
-            filled, errors, missing = {}, [], []
+            filled, errors, missing, warns = {}, [], [], []
             blank = lambda k: job.get(k) in (None, "")
             upc = str(job.get("upc") or "")
             kind = batch_kind(job.pop("kind", ""))
@@ -1258,7 +1259,7 @@ def prepare_batch(rows):
                 upc_ok = v["valid"]
                 if not upc_ok:
                     errors.append(f"UPC: {v['error']}")
-            _batch_stock(conn, job, filled, errors)
+            _batch_stock(conn, job, filled, warns)
             if upc_ok and any(blank(k) for k in BATCH_FILL_FROM_LAST):
                 prev = conn.execute(f"SELECT job_number, {', '.join(BATCH_FILL_FROM_LAST)} FROM jobs WHERE upc=? "
                                     "AND status!='Cancelled' ORDER BY id DESC LIMIT 1", (upc,)).fetchone()
@@ -1266,7 +1267,7 @@ def prepare_batch(rows):
                     for k in BATCH_FILL_FROM_LAST:
                         if blank(k) and prev[k] not in (None, ""):
                             job[k] = str(prev[k]); filled[k] = {"value": job[k], "from": f"last job for this UPC ({prev['job_number']})"}
-                    _batch_stock(conn, job, filled, errors)
+                    _batch_stock(conn, job, filled, warns)
             if blank("overage_pct") and default_ov:
                 job["overage_pct"] = default_ov; filled["overage_pct"] = {"value": default_ov, "from": "the default in Settings"}
             job["job_type"] = (job.get("job_type") or ("standard" if upc else "special")).lower()
@@ -1313,7 +1314,7 @@ def prepare_batch(rows):
             elif RIBBON.material_name(job["material"]) == "":
                 errors.append(f"Material must be one of {', '.join(RIBBON.MATERIALS)}")
             if blank("label_size") or blank("inlay_type"):
-                missing.append("Stock #" if blank("part_number") else "Label size / inlay (stock # is waiting for details)"
+                missing.append("Item code" if blank("part_number") else "Label size / inlay (the stock list has no details yet)"
                                if filled.get("stock") else "Label size / inlay")
             for k, label in BATCH_RECOMMENDED:
                 if blank(k) and not (k == "lpr" and blank("quantity")):
@@ -1333,7 +1334,7 @@ def prepare_batch(rows):
                     missing.append("Template (more than one has this UPC)")
                 else:
                     missing.append("Template")
-            out.append({"row": i, "job": job, "filled": filled, "errors": errors, "missing": missing,
+            out.append({"row": i, "job": job, "filled": filled, "errors": errors, "missing": missing, "warns": warns,
                         "template": tpl, "data_sheet": DATA_SHEETS[sheet]["label"] if sheet in DATA_SHEETS else None})
     return out
 

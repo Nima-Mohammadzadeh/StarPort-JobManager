@@ -75,9 +75,9 @@ def test_blank_recommended_fields_are_listed(jm):
     row = {"customer": "Acme", "title": "Thing", "quantity": "100"}
     r = _check(jm, [row])["rows"][0]
     assert r["errors"] == []
-    assert r["missing"][:5] == ["Stock #", "Ticket", "Material", "LPR", "Due date"]
+    assert r["missing"][:5] == ["Item code", "Ticket", "Material", "LPR", "Due date"]
     assert _check(jm, [{"customer": "Acme", "title": "Thing"}])["rows"][0]["missing"][:4] == \
-        ["Stock #", "Ticket", "Material", "Due date"]          # no quantity: no rolls, so LPR isn't asked for
+        ["Item code", "Ticket", "Material", "Due date"]          # no quantity: no rolls, so LPR isn't asked for
     assert _check(jm, [_full(1)])["rows"][0]["missing"] == ["Template"]
 
 
@@ -222,9 +222,10 @@ def test_typed_values_beat_the_stock_list(jm):
     assert set(r["filled"]) == {"inlay_type"} and r["filled"]["inlay_type"]["value"] == "EOS-241-M730"
 
 
-def test_unknown_stock_number_and_material_are_errors(jm):
-    r = _check(jm, [_full(1, part_number="106-STK999E")])["rows"][0]
-    assert r["errors"] == ["Stock # 106-STK999E isn't on the stock list. Add it in Settings → Stock list, or fix the number"]
+def test_unknown_item_code_is_kept_with_a_note_and_bad_material_is_an_error(jm):
+    r = _check(jm, [_full(1, part_number="106-STK999E")])["rows"][0]     # any code can be typed, as in New job
+    assert r["errors"] == []
+    assert r["warns"] == ["Item code 106-STK999E isn't on the stock list, so its label size and inlay aren't filled in"]
     assert _check(jm, [_full(2, material="Cardboard")])["rows"][0]["errors"][0].startswith("Material must be one of")
 
 

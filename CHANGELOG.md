@@ -14,17 +14,48 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ## [Unreleased]
 
 ### Added
-- Batch add: every row is checked as you type or paste, before anything is made. Red cells must be fixed (missing customer or item, bad UPC, missing quantity, a ticket that already has a job or appears twice in the batch, a date or number that can't be read). Amber cells are blank fields a complete job should have (ticket, stock #, material, LPR, due date, template); Create asks once before making rows that still have them. A short line under each row says what it will become. All columns fit on one screen with no sideways scrolling.
-- Batch add: new Due, Start serial and Notes columns. Due dates can be typed as 12/20/2026, 12/20/26, 12/20 or 2026-12-20. A start serial means "I'll specify the start", just like the New job window.
-- Batch add: a Type drop-down on each row: UPC item, one of the customer databases (GO2, CDO, Venture Research, Excelta), Special (no UPC), or Auto (decides from the UPC and customer as before). A database fills in its customer and refuses a UPC or another customer's name.
-- Batch add: a Stock # column replaces Label size and Inlay. The label size and inlay are looked up from the stock list in the background (Clear Wet / White Wet from the letters fills Material), and a stock number that isn't on the list is red. A Material column feeds the ribbon. Values typed or pasted always win.
-- Batch add: paste with a header row (Ticket, Customer, Item, UPC, Qty, ...) and the columns can be in any order.
-- Batch add: blank customer, item, stock #, label size, inlay, material and LPR are filled from the last job with the same UPC, shown in grey in the cell before you create.
+- Batch add: a Type drop-down on each row: Auto (decides from the UPC and customer as before), UPC item, one of the customer databases (GO2, CDO, Venture Research, Excelta) or Special (no UPC). A database fills in its customer and refuses a UPC or another customer's name.
+- Batch add: Material and Start serial columns, after Notes so spreadsheets already laid out for pasting still line up. A start serial means "I'll specify the start", as in the New job window. A stock item code also fills in Material (Clear Wet / White Wet from its letters).
+- Batch add: paste with a header row (Ticket, Customer, UPC, Qty, ...) and the columns can be in any order.
+- Batch add: each row is also checked the way Create will make it. Blank customer, item, item code, label size, inlay, material and LPR are filled from the last job with the same UPC and shown in grey. Amber marks a blank ticket, item code, material, LPR, due date or template, and Create asks once before making rows that still have them. The note under each row says when it gets a customer data sheet and which template it picks.
 
 ### Fixed
 - Batch add: a blank Over % now takes the default overage from Settings (it used to make the job with 0%).
 - Batch add: a row without a UPC for a customer with a data sheet (GO2, CDO, ...) now gets that data sheet, as the New job window does. It used to become a plain special job with no data file.
-- Batch add: quantities pasted from Excel as 10,000 (or Over % as 2%) are read instead of refused.
+
+## [3.9.0] - 2026-12-20
+
+### Changed
+- Roll tracking: the Name box on a roll starts on this PC's name when it is one of the encoder names, and picking a name makes it this PC's name, so the same person isn't picked again for every roll. The name is still shown on each roll and can be changed before Start or Complete.
+- Job details: Set status in the ⋯ menu changes nothing until Apply is pressed.
+- Jobs screen: a roll left unfinished reads "left in progress", the same words Roll tracking uses, instead of "paused".
+- The serial and backup notes at the top are buttons that work from the keyboard, and a warning there stays visible on narrow screens.
+
+### Fixed
+- Settings, This PC: "Default name on this PC" is now saved when you leave the box. It was never saved before.
+- Roll tracking on tablets and narrow windows no longer scrolls sideways, and opening a job brings it into view below the job list.
+- When the job list can't be loaded, the Jobs and Roll tracking screens say so with a Retry button instead of quietly showing old rows. Both show "Loading jobs…" until the first list arrives.
+- Warnings from creating a job (a file that wasn't written, the serial registry offline) stay at the top of the job's details until dismissed, not only in a message that disappears.
+- Messages at the bottom of the screen and six dialogs are announced by screen readers.
+- Stock list help text: "an item code".
+
+## [3.8.0] - 2026-12-18
+
+### Added
+- Batch add has Due date and Notes columns, after Ribbon so spreadsheets already laid out for pasting still line up. Dates like 1/15/2027, 1/15/27 and 2027-01-15 are understood.
+
+### Changed
+- New job: Customer, Item code, Label size, Inlay type and Ribbon now open the app's own dropdown instead of the browser's suggestion list. Click to see every choice, type to narrow it (matches at the start come first), pick with the mouse or the arrow keys and Enter. Item codes show their size and inlay beside them. Anything typed that isn't on the list is still kept.
+- New job: the Item code label is shorter so its box lines up with Label size and Inlay type.
+- New job and Batch add: the Item code list offers only the stock list. Codes typed on earlier jobs are no longer suggested, though any code can still be typed.
+- New job and Batch add: Your name lists the names in Settings → Encoder names, plus this PC's name. Names picked up from the activity log (anything once typed in a "who" box) are only offered while that list is empty.
+- Batch add, reworked:
+  - Columns have fixed widths, so results are no longer cut off at the right edge. Each row has a number and a remove button, and the header stays in view while scrolling.
+  - Problems show under the row they belong to, before anything is created: a missing customer or item, a bad UPC, numbers that aren't whole numbers, a ticket used twice in the paste, and a ticket that already has a job.
+  - A stock item code fills in its label size and inlay, and a typed size or inlay that differs from the stock list is pointed out.
+  - Created rows link to their job and keep their warnings. "Remove created rows" clears them, and "Clear all" asks first.
+  - Pasting skips a header row, keeps quoted cells together, accepts 5,000 and 2%, and says when columns were left out. Enter moves down a row.
+  - Customer, Label size, Inlay, Item code and Ribbon use the in-app dropdown.
 
 ## [3.7.0] - 2026-12-18
 
