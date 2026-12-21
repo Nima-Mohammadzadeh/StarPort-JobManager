@@ -14,6 +14,69 @@ Job Manager tracks every encoding job from ticket to shipment. It makes each job
 | Help | This guide, the work instructions and fixes |
 | Settings | Backups, printers, names, tablets and handhelds, stock list |
 
+### Your shift in Job Manager {#shift}
+
+The app side of the daily flow (WI-ENC-701 to WI-ENC-708).
+
+**Start of shift**
+
+1. Open **Jobs** and look at the **Priority** tab: that is what runs next.
+2. Open your job and read **Notes from the ticket** and any **Important** notes before you set up.
+3. Read the handoff from the last shift: rolls marked **Left in progress** carry a note saying where they stopped.
+
+**During the job**
+
+1. Press **▶ Start** on each roll as it goes on the printer, with the right printer picked.
+2. Press **✓ Complete** only when the roll is done and checked on the rewind page.
+3. Add a note for anything the next person should know. Tick important for anything they must see.
+4. Anything odd with serials, EPCs or counts: stop and see [When to stop and call your Encoding Lead](#help/guide/stop).
+
+**End of shift**
+
+1. Every roll is either **Complete** or **Left in progress** with a note. No roll should sit in progress without one.
+2. When every roll is done, press **Mark complete** on the job.
+3. Fill in Card C (section 11.4) for anything carrying over.
+
+### When to stop and call your Encoding Lead {#stop}
+
+Stop, set the labels aside and call your Encoding Lead when Job Manager:
+
+- asks you to confirm or type a **start serial**,
+- shows **Serial registry offline** or a **serial conflict**,
+- shows a tag from a **different job** on the rewind or floor page,
+- created a job with a warning about the **encoding database** or serials,
+- has a **UPC or quantity** that doesn't match the ticket,
+- needs **Add data**, **Reopen**, **Reset**, **Cancel** or **Delete** on a serialized job.
+
+Also stop for anything on Card B (section 11.3). Never edit data files, registry files or serial numbers by hand, and never reprint a serialized roll until it's reconciled (WI-ENC-905).
+
+### Statuses and roll states {#statuses}
+
+**Job status**
+
+| Status | Means |
+|---|---|
+| Pending | Created, not started yet |
+| In Progress | Running in encoding |
+| On Hold | Paused on purpose; read the notes for why |
+| Complete | Every roll done; moves to Archive after a set time |
+| Cancelled | Stopped for good; its serials are never reused |
+
+**Roll state**
+
+| Mark | State | Means |
+|---|---|---|
+| ○ | Not started | Waiting for a printer |
+| ▶ | In progress | On a printer now, or left in progress with a note |
+| ✓ | Done | Encoded and checked |
+
+**Job types**
+
+| Type | Means |
+|---|---|
+| Standard | Has a UPC; serials come from the registry and are never reused |
+| Special | No UPC and no serials, or a customer data sheet (GO2, CDO) that numbers its own tags |
+
 ### Find a job {#jobs}
 
 The **Jobs** screen lists every open job.
@@ -138,3 +201,15 @@ Most settings are for the Encoding Lead.
 | Stock list | Item codes with their label size and inlay; import from a spreadsheet |
 | Shared settings | Master Templates folder, default overage, and when completed jobs archive |
 | Import old app | Bringing data over from the old app (host PC only) |
+
+### Shortcuts and time savers {#tips}
+
+- **J** and **K** step to the next or previous job while a job is open. **Esc** closes the job or a window.
+- On New job, a UPC that ran before offers **Fill from last job**, which copies customer, size, inlay, item and labels per roll.
+- An item code on the stock list fills in label size and inlay by itself.
+- Click a job's folder path to copy it, and use the copy buttons beside serials, EPCs and roll records on Roll tracking.
+- In Batch add, Enter moves down a row like a spreadsheet, and you can paste a whole block from Excel at once.
+- Type a ticket in the **Priority** tab's box and press Enter to add that job to the list.
+- The theme button at the top right (a sun icon on light themes) changes the colors for this PC.
+- The lists update by themselves about every 15 seconds. Press F5 if something looks out of date.
+

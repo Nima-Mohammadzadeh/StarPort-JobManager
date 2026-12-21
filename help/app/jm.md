@@ -6,7 +6,7 @@ Three rules from the work instructions apply here too: never edit data files, re
 
 ### Jobs won't load {#server}
 
-**What you see.** "Couldn't load jobs: no answer from the server" with a **Retry** button, or the header says **Connecting…** and never changes.
+**What you see.** "Couldn't load jobs: no answer from the server" with a **Retry** button, or the header says **Server not responding** or **Connecting…** and never changes.
 
 **What it means.** This browser can't reach the Job Manager host PC. The jobs on screen may be out of date.
 
@@ -225,3 +225,43 @@ Roll sheets only print without a dialog from the Job Manager desktop shortcut on
 2. Press **Download shortcut setup for this PC**, run the file once, and open Job Manager from the new desktop shortcut from then on.
 3. The sheet goes to this PC's default printer. Change it in Windows Settings, Printers.
 4. Any time, print it by hand from the job: **⋯ > Print roll sheet**.
+
+### The screen looks out of date {#stale}
+
+Lists update by themselves about every 15 seconds, so a change made on another PC can take a moment to show.
+
+**Fix it**
+
+1. Wait a few seconds, then press **F5** to reload.
+2. If the header says **Server not responding**, see [Jobs won't load](#help/jm/server).
+3. Before you press a roll button, check its state on screen matches what you see on the printer.
+
+### Power, PC or printer went down mid-roll {#mid-roll}
+
+**What it means.** The roll stays **In progress** in Job Manager. Nothing in the app is lost, but labels on the printer may have printed or encoded without being checked.
+
+**Fix it**
+
+1. Don't press Start or Complete again, and don't resend the job to the printer.
+2. Follow WI-ENC-901 and WI-ENC-905: count and read what actually printed, and set suspect labels aside.
+3. Add a note on the roll with the last good serial or EPC.
+4. Your Encoding Lead sets the restart point. Only then continue the roll.
+
+### Labels need replacing {#replace-labels}
+
+**Fix it**
+
+1. Set the bad labels aside and note their serials or EPCs (the rewind page shows which roll and label each tag is).
+2. Don't make new data files or type serials yourself.
+3. Your Encoding Lead authorizes the replacements, using the original job settings or **Add data** for extra labels (WI-ENC-707).
+4. Record the replacements on the job with a note.
+
+### Tablet or handheld lost the page {#lost-page}
+
+**Fix it**
+
+1. Ask the Encoding Lead to print the QR sign again from **Settings > Tablets and handhelds**, or use the one at the station.
+2. Scan it with the device's camera and open the link.
+3. Add it to the home screen so it opens in one tap next time.
+4. If the page opens but shows no jobs, check the device is on the shop Wi-Fi, then see [Jobs won't load](#help/jm/server).
+

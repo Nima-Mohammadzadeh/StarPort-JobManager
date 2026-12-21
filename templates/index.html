@@ -5106,7 +5106,7 @@ function helpHome() {
   const first = a => a && a.pages[0] ? a.pages[0].id : '';
   const area = id => HELP.areas.find(a => a.id === id);
   const tile = (id, title, sub) => HELP_BY_ID[id] ? `<a class="hh-tile" href="#help/${esc(id)}"><b>${esc(title)}</b><span>${esc(sub)}</span></a>` : '';
-  const chips = ['9.1', '9.5', '9.8', '11.3', '11.4'].map(id => HELP_BY_ID[id]).filter(Boolean)
+  const chips = ['guide/shift', 'guide/stop', '9.1', '9.5', '9.8', '11.3', '11.4'].map(id => HELP_BY_ID[id]).filter(Boolean)
     .map(p => `<a class="hh-chip" href="#help/${esc(p.id)}">${esc(helpPageLabel(p))}</a>`).join('');
   return `<h2 class="hp-title">How can we help?</h2>
     <p class="hp-lede">Search above, or start with one of these.</p>
