@@ -13,6 +13,14 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Archive: tick jobs and move them all back to jobs with one button.
+- Archive: Export CSV downloads every archived job that matches the search and filters, for Excel.
+- Cancelled jobs move to the Archive by themselves after the same hours as completed jobs. Turn it off in Settings, Shared settings.
+
+### Changed
+- Archive: sorting by ticket, customer or item is much faster on a large archive.
+
 ## [3.9.0] - 2026-12-20
 
 ### Changed
