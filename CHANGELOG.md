@@ -42,7 +42,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Handhelds: one QR sign. The Floor page links to Rewind (on the name screen and the scan screen) and Rewind links back. Settings, Tablets and handhelds shows one panel for both.
 - Empty values read the same on Floor and Rewind.
 - Main page: its styles and script are now separate files the browser keeps between visits, so later page loads only fetch the page itself (about 57 KB instead of 460 KB).
-- Roll tracking on a desktop: the job list is wider (names no longer cut off), and the screen opens the job at the top of the list instead of an empty panel.
+- Roll tracking on a desktop: the job list is wider (names no longer cut off), and the screen opens the job at the top of the list instead of an empty panel. On a narrow screen, hovering a roll's serial range shows it in full.
 - Settings, Backups: the card title uses the same words as the note at the top of the screen (for example "Backups are on this PC only").
 - Job details: the main button follows the job. Start job before any roll starts, Roll tracking while rolls are left (hover shows how many), Mark complete only once every roll is done, and View completed job after. Reopen stays under Set status.
 - Tools: Fill from ticket # copies an existing job's details into Print roll sheet, or picks the job in Encoding database (its recorded serials, never a new range). Filled boxes are tinted until edited; editing them never changes the job. An unknown ticket, missing details or no connection each say so.

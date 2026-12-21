@@ -435,7 +435,7 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 .who b{color:var(--ink)}
 .who.need{background:var(--amber-soft);color:var(--amber-ink);padding:8px 12px;border-radius:var(--r)}
 .who input{max-width:220px}
-.floor{display:grid;grid-template-columns:clamp(230px,19vw,320px) minmax(0,1fr);gap:10px;align-items:start}
+.floor{display:grid;grid-template-columns:clamp(230px,17vw,320px) minmax(0,1fr);gap:10px;align-items:start}
 .work{background:var(--surface);border:1px solid var(--line);border-radius:8px;min-height:420px;scroll-margin-top:68px}
 .chip{background:var(--sunk);border:1px solid var(--line);border-radius:4px;padding:1px 7px;font-size:12.5px}
 .w-body{padding:16px 20px 24px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:22px}
