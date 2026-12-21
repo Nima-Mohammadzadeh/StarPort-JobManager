@@ -106,3 +106,37 @@ def test_complete_with_all_rolls_done_needs_no_question(jm):
     c.post(f"/api/jobs/{jid}/rolls/1", json={"status": "complete", "operator": "Sam"})
     r = c.patch(f"/api/jobs/{jid}", json={"status": "Complete", "operator": "Sam"})
     assert r.status_code == 200 and r.get_json()["rolls_finished"] == 0
+
+
+# ── Tools: Fill from ticket # ─────────────────────────────────────────────────
+def test_fill_from_ticket_returns_a_copy_of_the_job(jm):
+    jm.job(5, qty=300, ticket="40121")
+    r = client(jm).get("/api/tools/from-ticket?ticket= 40121 ")
+    assert r.status_code == 200
+    d = r.get_json()
+    f = d["fields"]
+    assert f["job_ticket"] == "40121" and f["customer"] == "Acme" and f["quantity"] == 300 and f["lpr"] == 50
+    assert f["upc"] == jm.upc(5) and f["start_serial"] and d["has_serials"] and d["missing"] == ["label_size"]
+
+
+def test_fill_from_ticket_is_read_only(jm):
+    job = jm.job(6, ticket="40122")["job"]
+    c = client(jm)
+    before = c.get(f"/api/jobs/{job['id']}").get_json()["job"]
+    acts = len(c.get("/api/activity?limit=200").get_json()["items"])
+    c.get("/api/tools/from-ticket?ticket=40122")
+    assert c.get(f"/api/jobs/{job['id']}").get_json()["job"]["updated_at"] == before["updated_at"]
+    assert len(c.get("/api/activity?limit=200").get_json()["items"]) == acts
+
+
+def test_fill_from_ticket_unknown_or_blank(jm):
+    c = client(jm)
+    r = c.get("/api/tools/from-ticket?ticket=99999")
+    assert r.status_code == 404 and r.get_json()["problem"] == "not_found" and "99999" in r.get_json()["error"]
+    assert c.get("/api/tools/from-ticket?ticket=").status_code == 400
+
+
+def test_fill_from_ticket_ignores_cancelled_jobs(jm):
+    job = jm.job(7, ticket="40123")["job"]
+    client(jm).patch(f"/api/jobs/{job['id']}", json={"status": "Cancelled"})
+    assert client(jm).get("/api/tools/from-ticket?ticket=40123").status_code == 404

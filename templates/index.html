@@ -203,6 +203,8 @@ table.jobs{width:100%;border-collapse:collapse}
 .col-title{font-size:14px;font-weight:650;margin:0 0 2px}
 .fieldmsg{font-size:12.5px;min-height:18px}
 .fieldmsg.ok{color:var(--green)} .fieldmsg.bad{color:var(--red)}
+.fill-row{display:flex;gap:8px;align-items:flex-end;margin-bottom:2px}.fill-row .f{flex:0 0 220px;margin:0}
+.i.filled{background:var(--blue-soft)}
 .ribbon-call{font-size:13px;margin-top:-4px;grid-column:1/-1}.ribbon-call:empty{display:none}
 .ribbon-box{border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;display:flex;flex-direction:column;gap:8px}
 .rb-ok{color:var(--green);font-weight:600} .ribbon-call a{color:var(--accent);cursor:pointer;text-decoration:underline}
@@ -1533,7 +1535,10 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
     <div class="tools">
       <div class="panel tool" data-tool="roll">
         <h2>Roll tracker and checklist</h2>
-        <p class="d">Print a roll tracker (QC sheet) or an encoding checklist from details you type in. For a job that already exists, use its own Print roll sheet button instead.</p>
+        <p class="d">Print a roll tracker (QC sheet) or an encoding checklist from details you type in, or fill them from an existing job's ticket. Nothing here changes the job.</p>
+        <div class="fill-row"><label class="f">Fill from ticket #<input class="i" id="t-fill" autocomplete="off" placeholder="e.g. 40121"></label>
+          <button class="btn" onclick="toolFill('t')">Fill</button><button class="btn quiet" onclick="toolClear()">Clear</button></div>
+        <div class="fieldmsg" id="t-fill-msg" aria-live="polite"></div>
         <div class="grid3">
           <label class="f">Customer<input class="i" id="t-customer" list="dl-customers"></label>
           <label class="f">Job ticket #<input class="i" id="t-job_ticket"></label>
@@ -1555,6 +1560,9 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
       <div class="panel tool" data-tool="db">
         <h2>Encoding database</h2>
         <p class="d">Download Serial # / UPC / EPC files. A new range is recorded in the serial registry like a job, so it can never be reused.</p>
+        <div class="fill-row"><label class="f">Fill from ticket #<input class="i" id="db-fill" autocomplete="off" placeholder="e.g. 40121"></label>
+          <button class="btn" onclick="toolFill('db')">Fill</button></div>
+        <div class="fieldmsg" id="db-fill-msg" aria-live="polite"></div>
         <div class="seg sm" id="db-mode" style="width:max-content;margin-bottom:12px"><button class="on" data-m="new">New serial range</button><button data-m="job">For an existing job</button></div>
         <div id="db-new" class="grid3">
           <label class="f">UPC<input class="i data" id="db-upc" maxlength="12"></label>
@@ -4692,6 +4700,51 @@ document.querySelectorAll('#db-mode button').forEach(b => b.onclick = () => {
   DB_MODE = b.dataset.m; document.querySelectorAll('#db-mode button').forEach(x => x.classList.toggle('on', x === b));
   $('#db-new').hidden = DB_MODE !== 'new'; $('#db-job').hidden = DB_MODE !== 'job'; $('#db-msg').textContent = '';
 });
+/* Tools > Fill from ticket #: copies an existing job's details into the form (GET /api/tools/from-ticket, the same
+   ticket match New job uses). Only the form changes; editing a filled box never touches the job.
+   The encoding database switches to "For an existing job", so a job's UPC is never used to take a NEW range. */
+let TOOL_FILL = null;
+const TOOL_FILL_NAMES = {customer: 'customer', quantity: 'quantity', lpr: 'labels per roll', label_size: 'label size', start_serial: 'start serial'};
+async function toolFill(p) {
+  const box = $('#' + p + '-fill'), msg = $('#' + p + '-fill-msg'), ticket = box.value.trim();
+  msg.className = 'fieldmsg';
+  if (!ticket) { msg.className = 'fieldmsg bad'; msg.textContent = 'Enter a ticket number'; box.focus(); return; }
+  let d;
+  try { d = await api('/api/tools/from-ticket?ticket=' + encodeURIComponent(ticket)); }
+  catch (e) {
+    msg.className = 'fieldmsg bad';
+    msg.textContent = e.status ? e.message : "Couldn't reach Job Manager. Check the connection and try again, or type the details yourself.";
+    return;
+  }
+  const where = `${d.job_number} (${d.fields.customer || 'no customer'}, ${d.status}${d.archived ? ', archived' : ''})`
+    + (d.others.length ? `, the newest job with this ticket (also on ${d.others.join(', ')})` : '');
+  if (p === 't') {
+    TF.forEach(k => { const el = $('#t-' + k), v = d.fields[k];
+      el.value = v == null ? '' : String(v); el.classList.toggle('filled', v != null && v !== ''); });
+    const miss = d.missing.map(k => TOOL_FILL_NAMES[k] || k);
+    msg.className = 'fieldmsg ' + (miss.length ? 'bad' : 'ok');
+    msg.textContent = `Filled from ${where}. Changes here are for this printout only; the job isn't changed.`
+      + (miss.length ? ` Not on the job: ${miss.join(', ')}. Type ${miss.length > 1 ? 'them' : 'it'} before printing.` : '');
+  } else {
+    if (!d.has_serials) {
+      msg.className = 'fieldmsg bad';
+      msg.textContent = `${where} has no serial range, so it has no encoding database. Use New serial range only if it really needs new serials.`;
+      return;
+    }
+    TOOL_FILL = {id: d.job_id, label: `${d.fields.job_ticket || d.job_number} — ${d.fields.customer} — ${d.job_number}`};
+    document.querySelector('#db-mode button[data-m="job"]').click();
+    $('#db-jobq').value = TOOL_FILL.label; $('#db-jobq').classList.add('filled');
+    msg.className = 'fieldmsg ok';
+    msg.textContent = `Picked ${where}. Download gives its recorded serials; no new serials are taken.`;
+  }
+}
+function toolClear() {
+  TF.forEach(k => { $('#t-' + k).value = ''; $('#t-' + k).classList.remove('filled'); });
+  $('#t-fill').value = ''; $('#t-fill-msg').textContent = ''; $('#t-check').textContent = '';
+}
+TF.forEach(k => $('#t-' + k).addEventListener('input', e => e.target.classList.remove('filled')));
+$('#db-jobq').addEventListener('input', () => { $('#db-jobq').classList.remove('filled'); TOOL_FILL = null; });
+['t', 'db'].forEach(p => $('#' + p + '-fill').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); toolFill(p); } }));
 async function toolPrint(kind) {
   const q = new URLSearchParams({print: '1'});
   TF.forEach(k => { const v = $('#t-' + k).value.trim(); if (v) q.set(k, v.replace(/,/g, k === 'start_serial' ? '' : ',')); });
@@ -4714,7 +4767,7 @@ async function toolDatabase(btn) {
   let body;
   if (DB_MODE === 'job') {
     const v = $('#db-jobq').value.trim(), jn = v.split(' — ').pop().trim();
-    const j = TOOL_JOBS.find(x => x.job_number === jn || x.job_ticket === v || x.job_number === v);
+    const j = (TOOL_FILL && TOOL_FILL.label === v ? TOOL_FILL : null) || TOOL_JOBS.find(x => x.job_number === jn || x.job_ticket === v || x.job_number === v);
     if (!j) { msg.className = 'fieldmsg bad'; msg.textContent = 'Pick a job from the list'; return; }
     body = {mode: 'job', job_id: j.id};
   } else {

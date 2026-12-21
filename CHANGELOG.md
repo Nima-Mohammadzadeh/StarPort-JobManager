@@ -20,6 +20,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Marking a job Complete while some rolls are not done asks first: OK marks those rolls done with the job, Cancel leaves the job as it is. Auto-archive no longer meets Complete jobs with open rolls.
 - Handhelds: one QR sign. The Floor page links to Rewind (on the name screen and the scan screen) and Rewind links back. Settings, Tablets and handhelds shows one panel for both.
 - Empty values read the same on Floor and Rewind.
+- Tools: Fill from ticket # copies an existing job's details into Print roll sheet, or picks the job in Encoding database (its recorded serials, never a new range). Filled boxes are tinted until edited; editing them never changes the job. An unknown ticket, missing details or no connection each say so.
 
 ### Fixed
 - Tools, Encoding database: a bad Overage % now says so instead of a server error. No serials are taken.

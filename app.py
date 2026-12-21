@@ -310,6 +310,33 @@ def api_ticket_check():
     return jsonify({"exists": bool(jobs), "jobs": jobs})
 
 
+TOOL_FILL_FIELDS = ("customer", "job_ticket", "title", "upc", "start_serial", "label_size", "quantity",
+                    "overage_pct", "lpr", "inlay_type", "po_number", "part_number", "qty_db")
+
+
+@app.route("/api/tools/from-ticket")
+def api_tools_from_ticket():
+    """Tools > Fill from ticket #: a copy of the job's details for the Tools forms. Read only: whatever the
+    person changes in the form afterwards never touches the job. Uses the same ticket match as New job."""
+    ticket = (request.args.get("ticket") or "").strip()
+    if not ticket:
+        return err("Enter a ticket number")
+    with DB.connect() as conn:
+        same = _same_ticket(conn, ticket)
+        job = _load_job(conn, same[-1]["id"]) if same else None
+    if not job:
+        return err(f"No job has ticket {ticket}. Check the number, or type the details yourself.", 404,
+                   problem="not_found")
+    fields = {k: job.get(k) for k in TOOL_FILL_FIELDS}
+    missing = [k for k in ("customer", "quantity", "lpr", "label_size") if not job.get(k)]
+    if job.get("upc") and not job.get("start_serial"):
+        missing.append("start_serial")
+    return jsonify({"job_id": job["id"], "job_number": job["job_number"], "status": job["status"],
+                    "archived": bool(job.get("archived_at")), "fields": fields, "missing": missing,
+                    "has_serials": bool(job.get("upc") and job.get("start_serial")),
+                    "others": [j["job_number"] for j in same[:-1]]})
+
+
 def create_job(data: dict) -> tuple[dict, int]:
     """Returns (result, http_status). Used by single and batch creation.
 
