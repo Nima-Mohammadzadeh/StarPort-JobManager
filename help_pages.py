@@ -117,12 +117,21 @@ def load():
         return data
 
 
+IMAGE_TYPES = (".png", ".jpg", ".jpeg", ".gif", ".webp")
+
+
 def image_path(name):
-    """The picture's full path, or None for anything that isn't a plain file in help/img."""
-    if not re.fullmatch(r"[\w.-]+\.(png|jpe?g|gif|webp|svg)", name or "", re.I):
+    """The picture's full path, or None. Only a name listed in help/img matches, so the path is
+    always built from the folder's own listing, never from what the browser sent."""
+    try:
+        listing = os.listdir(IMG_DIR)
+    except OSError:
         return None
-    path = os.path.join(IMG_DIR, name)
-    return path if os.path.isfile(path) else None
+    for entry in listing:
+        if entry == name and entry.lower().endswith(IMAGE_TYPES):
+            path = os.path.join(IMG_DIR, entry)
+            return path if os.path.isfile(path) else None
+    return None
 
 
 def pdf_path():
