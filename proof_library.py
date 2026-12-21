@@ -164,7 +164,14 @@ def _supersede_older(conn, proof_id, keep_id, who, now, states=("draft", "awaiti
     return before
 
 
+def _need_root():
+    # A blank root would file PDFs under the app's own folder with a relative path.
+    if not PROOF_ROOT:
+        raise ProofError("No proofs folder is set. Add folder under [proofs] in config.ini.")
+
+
 def add_proof(conn, fields, pdf, who, now, note=""):
+    _need_root()
     f = _clean(fields)
     if not f.get("customer") or not f.get("item"):
         raise ProofError("A proof needs a customer and an item.")
@@ -185,6 +192,7 @@ def add_proof(conn, fields, pdf, who, now, note=""):
 
 
 def add_version(conn, proof_id, pdf, who, now, note=""):
+    _need_root()
     p = conn.execute("SELECT * FROM proofs WHERE id=?", (proof_id,)).fetchone()
     if not p:
         raise ProofError("That proof no longer exists.", 404)

@@ -309,3 +309,18 @@ def test_width_and_height_must_be_finite_and_above_zero(lib, bad):
         lib.conn.rollback()
     p = lib.get(lib.conn, r["proof_id"])
     assert (p["proof"]["width"], p["proof"]["height"]) == (4.0, 2.0) and [l["kind"] for l in p["log"]] == ["created"]
+
+
+def test_no_proofs_folder_refuses_uploads(lib, monkeypatch, tmp_path):
+    r = _add(lib)
+    monkeypatch.setattr(lib, "PROOF_ROOT", "")
+    monkeypatch.chdir(tmp_path)
+    before = sorted(p.name for p in tmp_path.iterdir())
+    no_folder = "No proofs folder is set. Add folder under [proofs] in config.ini."
+    for call in (lambda: _add(lib, customer="New Co", item="Bin tag"), lambda: lib.add_version(lib.conn, r["proof_id"], PDF, "Sam", NOW)):
+        with pytest.raises(lib.ProofError) as e:
+            call()
+        assert e.value.code == 400 and str(e.value) == no_folder
+        lib.conn.rollback()
+    assert lib.search(lib.conn)["total"] == 1 and lib.get(lib.conn, r["proof_id"])["proof"]["versions"] == 1
+    assert sorted(p.name for p in tmp_path.iterdir()) == before          # nothing filed in the working folder
