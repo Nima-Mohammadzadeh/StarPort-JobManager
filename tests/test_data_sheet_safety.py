@@ -99,8 +99,8 @@ def test_sheet_without_a_quantity_is_refused(jm):
 def test_absurd_quantity_is_refused_before_anything_is_made(jm, monkeypatch, customer, sheet):
     def must_not_run(*a, **k):
         raise AssertionError("sheet generation started for an absurd quantity")
-    monkeypatch.setattr(jm.app, "generate_go2_files", must_not_run)
-    monkeypatch.setattr(jm.app, "generate_cdo_files", must_not_run)
+    monkeypatch.setattr(jm.encoding, "generate_go2_files", must_not_run)
+    monkeypatch.setattr(jm.encoding, "generate_cdo_files", must_not_run)
     r = post(jm, body(customer, sheet, 6, qty=10 ** 9))
     assert r.status_code == 400, r.get_json()
     assert job_rows(jm) == [] and folders_on_disk(jm) == []
@@ -112,8 +112,8 @@ def test_one_file_cannot_pass_excels_row_limit(jm, monkeypatch, customer, sheet)
     """Excel stops at 1,048,576 rows (one is the header). A bigger single file can't be opened."""
     def must_not_run(*a, **k):
         raise AssertionError("sheet generation started for a file Excel can't open")
-    monkeypatch.setattr(jm.app, "generate_go2_files", must_not_run)
-    monkeypatch.setattr(jm.app, "generate_cdo_files", must_not_run)
+    monkeypatch.setattr(jm.encoding, "generate_go2_files", must_not_run)
+    monkeypatch.setattr(jm.encoding, "generate_cdo_files", must_not_run)
     r = post(jm, body(customer, sheet, 7, qty=1_048_576))
     assert r.status_code == 400 and "Qty per DB file" in r.get_json()["error"]
     assert job_rows(jm) == [] and jm.SHEETS.next_start("cdo_seq") == FIRST
@@ -122,8 +122,8 @@ def test_one_file_cannot_pass_excels_row_limit(jm, monkeypatch, customer, sheet)
 @pytest.mark.parametrize("customer,sheet", SHEETS)
 def test_file_split_that_stays_under_excels_limit_is_accepted(jm, monkeypatch, customer, sheet):
     calls = []
-    monkeypatch.setattr(jm.app, "generate_go2_files", lambda *a, **k: calls.append(a) or {})
-    monkeypatch.setattr(jm.app, "generate_cdo_files", lambda *a, **k: calls.append(a) or {})
+    monkeypatch.setattr(jm.encoding, "generate_go2_files", lambda *a, **k: calls.append(a) or {})
+    monkeypatch.setattr(jm.encoding, "generate_cdo_files", lambda *a, **k: calls.append(a) or {})
     r = post(jm, body(customer, sheet, 8, qty=1_048_576, qty_db=500_000))
     assert r.status_code == 201, r.get_json()
     assert len(calls) == 1
@@ -241,8 +241,8 @@ def test_failed_sheet_leaves_no_job_folder_or_files(jm, monkeypatch, customer, s
     import generators as g
     monkeypatch.setattr(g, "verify_go2_file", lambda *a: (_ for _ in ()).throw(ValueError("disk full")))
     monkeypatch.setattr(g, "verify_cdo_file", lambda *a: (_ for _ in ()).throw(ValueError("disk full")))
-    monkeypatch.setattr(jm.app, "generate_go2_files", g.generate_go2_files)
-    monkeypatch.setattr(jm.app, "generate_cdo_files", g.generate_cdo_files)
+    monkeypatch.setattr(jm.encoding, "generate_go2_files", g.generate_go2_files)
+    monkeypatch.setattr(jm.encoding, "generate_cdo_files", g.generate_cdo_files)
     r = post(jm, body(customer, sheet, 15))
     assert r.status_code == 500 and "nothing was created" in r.get_json()["error"]
     assert job_rows(jm) == [] and folders_on_disk(jm) == []
@@ -256,11 +256,11 @@ def test_failed_sheet_leaves_no_job_folder_or_files(jm, monkeypatch, customer, s
 
 def test_failed_job_save_after_sheet_still_keeps_numbers_used(jm, monkeypatch):
     """If the database write at the very end fails, the numbers stay used and the error says so."""
-    real = jm.app._insert_rolls
-    monkeypatch.setattr(jm.app, "_insert_rolls", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("db locked")))
+    real = jm.job_create.insert_rolls
+    monkeypatch.setattr(jm.job_create, "insert_rolls", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("db locked")))
     r = post(jm, body("CDO", "cdo_seq", 16, qty=30))
     assert r.status_code == 500
-    monkeypatch.setattr(jm.app, "_insert_rolls", real)
+    monkeypatch.setattr(jm.job_create, "insert_rolls", real)
     nxt = post(jm, body("CDO", "cdo_seq", 17, qty=5)).get_json()
     assert nxt["serial_alloc"]["start"] == FIRST + 30
 

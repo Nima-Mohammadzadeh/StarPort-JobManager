@@ -101,8 +101,8 @@ def data_rows(res):
 def fail_writes(jm, monkeypatch):
     def boom(*a, **k):
         raise RuntimeError("disk full")
-    monkeypatch.setattr(jm.app, "generate_seq_files", boom)
-    monkeypatch.setattr(jm.app, "generate_cdo_files", boom)
+    monkeypatch.setattr(jm.encoding, "generate_seq_files", boom)
+    monkeypatch.setattr(jm.encoding, "generate_cdo_files", boom)
 
 
 def lookup(jm, raw, job_id=""):
@@ -129,7 +129,7 @@ def test_serial_reads_back_out_of_the_epc(jm, sheet, customer):
     'last 8 digits' fallback can give the right answer by chance, so the largest serial is checked too."""
     epc, lim = fmt(sheet)["epc"], limits(jm, sheet)
     for n in (lim["first"], lim["first"] + 12_345, lim["max"]):
-        assert jm.app._seq_serial(sheet, epc(n)) == n
+        assert jm.app.seq_serial(sheet, epc(n)) == n
 
 
 @each

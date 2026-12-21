@@ -85,7 +85,7 @@ def _counts(jm):
 
 
 def test_unexpected_crash_after_cdo_numbers_leaves_no_job_but_keeps_its_number_used(jm, monkeypatch):
-    monkeypatch.setattr(jm.app, "roll_plan_seq", _boom)          # after the CDO numbers are taken
+    monkeypatch.setattr(jm.encoding, "roll_plan_seq", _boom)          # after the CDO numbers are taken
     with pytest.raises(RuntimeError, match="unexpected crash"):
         jm.app.create_job(CDO)
     got = _counts(jm)
@@ -95,7 +95,7 @@ def test_unexpected_crash_after_cdo_numbers_leaves_no_job_but_keeps_its_number_u
 
 
 def test_unexpected_crash_after_upc_serials_keeps_the_job_number_they_are_recorded_under(jm, monkeypatch):
-    monkeypatch.setattr(jm.app, "roll_plan", _boom)              # after the UPC serials are taken
+    monkeypatch.setattr(jm.encoding, "roll_plan", _boom)              # after the UPC serials are taken
     with pytest.raises(RuntimeError, match="unexpected crash"):
         jm.app.create_job({"customer": "Acme", "title": "Shirt", "job_ticket": "T1", "upc": jm.upc(1),
                            "quantity": 100, "lpr": 50})
@@ -110,7 +110,7 @@ def test_unexpected_crash_after_upc_serials_keeps_the_job_number_they_are_record
 
 def test_unexpected_crash_while_adding_data_voids_the_new_cdo_numbers(jm, monkeypatch):
     body, code = jm.app.create_job(CDO); assert code == 201
-    monkeypatch.setattr(jm.app, "roll_plan_seq", _boom)
+    monkeypatch.setattr(jm.encoding, "roll_plan_seq", _boom)
     with pytest.raises(RuntimeError, match="unexpected crash"):
         jm.app.add_data(body["job"]["id"], {"quantity": 40})
     got = _counts(jm)

@@ -1,5 +1,6 @@
 """Batch add: every row is checked the same way before anything is made, and what the check shows is
 what Create does (fills from the last job for a UPC, default overage, customer data sheets, due dates)."""
+import importlib
 from datetime import date
 
 
@@ -144,7 +145,7 @@ def test_numbers_pasted_with_commas(jm):
 
 
 def test_due_dates_in_the_usual_forms(jm):
-    due = jm.app._batch_due
+    due = importlib.import_module("services.batch")._batch_due
     today = date(2026, 12, 18)
     assert due("2027-01-05", today) == "2027-01-05"
     assert due("1/5/2027", today) == "2027-01-05"

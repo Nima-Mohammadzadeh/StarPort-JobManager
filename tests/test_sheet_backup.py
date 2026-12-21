@@ -60,7 +60,7 @@ def test_backup_holds_the_sheet_logs_journal_and_highest_numbers(jm):
 def test_sheet_logs_are_not_read_as_upc_registry_files(jm):
     jm.set_backup_dir()
     job(jm, 3)
-    check = jm.app.backup.verify_backup(backup_zip(jm))
+    check = jm.backup.verify_backup(backup_zip(jm))
     assert check["ok"], check
     assert check["registry_files"] == 0 and check["sheets_checked"] == 1
 
@@ -78,7 +78,7 @@ def test_check_fails_when_the_backup_misses_sheet_numbers(jm, tmp_path):
                 m["sheet_high"]["cdo_seq"] += 1000        # numbers in use that the backup doesn't hold
                 data = json.dumps(m).encode()
             zout.writestr(item, data)
-    check = jm.app.backup.verify_backup(bad)
+    check = jm.backup.verify_backup(bad)
     assert not check["ok"] and "cdo_seq" in check["error"], check
 
 
@@ -154,6 +154,6 @@ def test_old_backup_without_sheet_records_still_restores(jm, RB, tmp_path):
                 m = json.loads(data); m.pop("sheet_high", None); m["counts"].pop("sheet_logs", None)
                 data = json.dumps(m).encode()
             zout.writestr(item, data)
-    assert jm.app.backup.verify_backup(old)["ok"]
+    assert jm.backup.verify_backup(old)["ok"]
     RB.apply_restore(old)
     assert jm.SHEETS.next_start(SHEET) == a["job"]["start_serial"] + 100

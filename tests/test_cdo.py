@@ -105,7 +105,7 @@ def test_failed_sheet_leaves_a_gap_never_a_repeat(jm, monkeypatch):
     import generators as g
     def boom(*a, **k): raise ValueError("disk full")
     monkeypatch.setattr(g, "verify_cdo_file", boom)
-    monkeypatch.setattr(jm.app, "generate_cdo_files", g.generate_cdo_files)
+    monkeypatch.setattr(jm.encoding, "generate_cdo_files", g.generate_cdo_files)
     res, code = _cdo(jm, 8, 100)
     assert code == 500 and "nothing was created" in res["error"]
     monkeypatch.undo()

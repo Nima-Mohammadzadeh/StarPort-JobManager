@@ -36,7 +36,7 @@ def test_older_database_gains_the_column(jm):
     import sqlite3
     c = sqlite3.connect(jm.app.DB_PATH)
     c.executescript("ALTER TABLE jobs DROP COLUMN ribbon; PRAGMA user_version=1"); c.close()
-    with jm.app.DB.connect() as conn:
+    with jm.db.connect() as conn:
         jm.migrations.run(conn, None, log=lambda *a: None); conn.commit()
         assert "ribbon" in [r[1] for r in conn.execute("PRAGMA table_info(jobs)")]
         assert jm.migrations.version(conn) == jm.migrations.LATEST == 4
@@ -57,7 +57,7 @@ def test_a_database_already_at_version_2_gets_the_stock_list_and_material(jm):
     c = sqlite3.connect(jm.app.DB_PATH)
     c.executescript("DROP TABLE stock_parts; ALTER TABLE jobs DROP COLUMN material; ALTER TABLE jobs DROP COLUMN ribbon_color; "
                     "PRAGMA user_version=2"); c.close()
-    with jm.app.DB.connect() as conn:
+    with jm.db.connect() as conn:
         jm.migrations.run(conn, None, log=lambda *a: None); conn.commit()
         cols = [r[1] for r in conn.execute("PRAGMA table_info(jobs)")]
         assert {"ribbon", "material", "ribbon_color"} <= set(cols)

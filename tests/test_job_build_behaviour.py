@@ -134,7 +134,7 @@ def new_refused_overlapping_manual_start(jm, mp):
 
 
 def new_refused_folders_unreachable(jm, mp):
-    mp.setattr(jm.app, "Z_DRIVE_BASE", os.path.join(jm.root, "not_there"))
+    mp.setattr(jm.job_create, "Z_DRIVE_BASE", os.path.join(jm.root, "not_there"))
     return jm.app.create_job(_std(jm))
 
 
@@ -169,30 +169,30 @@ def new_fails_cdo_numbers_unexpected(jm, mp):
 
 
 def new_fails_cdo_sheet_write(jm, mp):
-    mp.setattr(jm.app, "generate_cdo_files", _boom(RuntimeError("disk full")))
+    mp.setattr(jm.encoding, "generate_cdo_files", _boom(RuntimeError("disk full")))
     return jm.app.create_job(CDO)
 
 
 def new_fails_go2_sheet_write(jm, mp):
-    mp.setattr(jm.app, "generate_go2_files", _boom(RuntimeError("disk full")))
+    mp.setattr(jm.encoding, "generate_go2_files", _boom(RuntimeError("disk full")))
     return jm.app.create_job(GO2)
 
 
 def new_after_failed_cdo_sheet_next_job(jm, mp):
-    mp.setattr(jm.app, "generate_cdo_files", _boom(RuntimeError("disk full")))
+    mp.setattr(jm.encoding, "generate_cdo_files", _boom(RuntimeError("disk full")))
     jm.app.create_job(CDO)
     mp.undo()
     return jm.app.create_job({**CDO, "job_ticket": "C201"})
 
 
 def new_warns_encoding_database_not_written(jm, mp):
-    mp.setattr(jm.app, "generate_db_files", _boom(RuntimeError("disk full")))
+    mp.setattr(jm.encoding, "generate_db_files", _boom(RuntimeError("disk full")))
     return jm.app.create_job(_std(jm))
 
 
 def new_warns_checklist_and_qc_not_written(jm, mp):
-    mp.setattr(jm.app, "generate_checklist_html", lambda *a, **k: {"success": False, "error": "no room"})
-    mp.setattr(jm.app, "generate_qc_sheet", lambda *a, **k: {"success": False, "error": "no room either"})
+    mp.setattr(jm.job_create, "generate_checklist_html", lambda *a, **k: {"success": False, "error": "no room"})
+    mp.setattr(jm.job_create, "generate_qc_sheet", lambda *a, **k: {"success": False, "error": "no room either"})
     return jm.app.create_job(_std(jm))
 
 
@@ -206,12 +206,12 @@ def new_warns_registry_offline_and_journal_unwritten(jm, mp):
 
 
 def new_fails_final_save_standard(jm, mp):
-    mp.setattr(jm.app, "_insert_rolls", _boom(RuntimeError("db locked")))
+    mp.setattr(jm.job_create, "insert_rolls", _boom(RuntimeError("db locked")))
     return jm.app.create_job(_std(jm))
 
 
 def new_fails_final_save_cdo(jm, mp):
-    mp.setattr(jm.app, "_insert_rolls", _boom(RuntimeError("db locked")))
+    mp.setattr(jm.job_create, "insert_rolls", _boom(RuntimeError("db locked")))
     return jm.app.create_job(CDO)
 
 
@@ -292,42 +292,42 @@ def add_warns_registry_offline(jm, mp):
 
 
 def add_fails_files_standard(jm, mp):
-    j = _made(jm, _std(jm)); mp.setattr(jm.app, "generate_db_files", _boom(RuntimeError("disk full")))
+    j = _made(jm, _std(jm)); mp.setattr(jm.encoding, "generate_db_files", _boom(RuntimeError("disk full")))
     return jm.app.add_data(j, ADD)
 
 
 def add_fails_files_cdo(jm, mp):
-    j = _made(jm, CDO); mp.setattr(jm.app, "generate_cdo_files", _boom(RuntimeError("disk full")))
+    j = _made(jm, CDO); mp.setattr(jm.encoding, "generate_cdo_files", _boom(RuntimeError("disk full")))
     return jm.app.add_data(j, ADD)
 
 
 def add_fails_files_go2(jm, mp):
-    j = _made(jm, GO2); mp.setattr(jm.app, "generate_go2_files", _boom(RuntimeError("disk full")))
+    j = _made(jm, GO2); mp.setattr(jm.encoding, "generate_go2_files", _boom(RuntimeError("disk full")))
     return jm.app.add_data(j, ADD)
 
 
 def add_fails_save_standard(jm, mp):
-    j = _made(jm, _std(jm)); mp.setattr(jm.app, "_insert_rolls", _boom(RuntimeError("db locked")))
+    j = _made(jm, _std(jm)); mp.setattr(jm.job_add, "insert_rolls", _boom(RuntimeError("db locked")))
     return jm.app.add_data(j, ADD)
 
 
 def add_fails_save_cdo(jm, mp):
-    j = _made(jm, CDO); mp.setattr(jm.app, "_insert_rolls", _boom(RuntimeError("db locked")))
+    j = _made(jm, CDO); mp.setattr(jm.job_add, "insert_rolls", _boom(RuntimeError("db locked")))
     return jm.app.add_data(j, ADD)
 
 
 def add_fails_save_go2(jm, mp):
-    j = _made(jm, GO2); mp.setattr(jm.app, "_insert_rolls", _boom(RuntimeError("db locked")))
+    j = _made(jm, GO2); mp.setattr(jm.job_add, "insert_rolls", _boom(RuntimeError("db locked")))
     return jm.app.add_data(j, ADD)
 
 
 def add_warns_paperwork_not_rewritten(jm, mp):
-    j = _made(jm, _std(jm)); mp.setattr(jm.app, "regenerate_sheets", lambda job_id: ["QC sheet locked"])
+    j = _made(jm, _std(jm)); mp.setattr(jm.job_add, "regenerate_sheets", lambda job_id: ["QC sheet locked"])
     return jm.app.add_data(j, ADD)
 
 
 def add_warns_paperwork_crashed(jm, mp):
-    j = _made(jm, _std(jm)); mp.setattr(jm.app, "regenerate_sheets", _boom(RuntimeError("printer on fire")))
+    j = _made(jm, _std(jm)); mp.setattr(jm.job_add, "regenerate_sheets", _boom(RuntimeError("printer on fire")))
     return jm.app.add_data(j, ADD)
 
 

@@ -35,7 +35,7 @@ def lib(jm, tmp_path, monkeypatch):
     reg = str(tmp_path / "Proof_Registry.xlsx")
     monkeypatch.setattr(proofs, "PROOF_REGISTRY", reg)
     monkeypatch.setattr(proofs, "print_pdf", lambda p: printed.append(p))
-    monkeypatch.setattr(jm.app, "PROOF_AUTO_PRINT", True)
+    monkeypatch.setattr(jm.job_create, "PROOF_AUTO_PRINT", True)
     class L: pass
     l = L(); l.reg, l.printed, l.dir, l.proofs, l.real_print = reg, printed, tmp_path, proofs, real_print
     return l
@@ -110,7 +110,7 @@ def test_printer_failure_is_a_warning(jm, lib, monkeypatch):
 def test_auto_print_off_copies_but_does_not_print(jm, lib, monkeypatch):
     upc = jm.upc(10); pdf = str(lib.dir / "d.pdf"); _pdf(pdf)
     _registry(lib.reg, [_row("PF-D", "Acme", upc, pdf)])
-    monkeypatch.setattr(jm.app, "PROOF_AUTO_PRINT", False)
+    monkeypatch.setattr(jm.job_create, "PROOF_AUTO_PRINT", False)
     res, code = _job(jm, 10, upc)
     assert code == 201 and os.path.isfile(res["proof"]["file"]) and lib.printed == []
 

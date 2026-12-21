@@ -64,7 +64,7 @@ def test_new_job_node_tests():
 
 def test_name_list_leaves_out_the_app_itself(jm):
     """Names offered for "Your name" are people: the app's own "System" and "Import" entries are not."""
-    with jm.app.DB.connect() as conn:
+    with jm.db.connect() as conn:
         for who in ("Priya", "System", "Import", "Sam"):
             jm.app.log_activity(conn, "note", None, "x", who)
         conn.commit()

@@ -127,7 +127,7 @@ def _registry(jm, upc, color):
 
 def test_upc_lookup_and_new_job_use_the_proof_print_color(jm, monkeypatch):
     upc = jm.upc(5)
-    monkeypatch.setattr(jm.app.PROOFS, "PROOF_REGISTRY", _registry(jm, upc, "Red"))
+    monkeypatch.setattr(jm.proofs, "PROOF_REGISTRY", _registry(jm, upc, "Red"))
     d = jm.app.app.test_client().get(f"/api/upc/{upc}?customer=Acme").get_json()
     assert d["proof"] == {"id": "PF-000001", "print_color": "Red", "ribbon": "RL GENIUS CSO DC200RD 80mmx300m", "ribbon_color": "Red"}
     body, code = jm.app.create_job({**STD, "upc": upc})                          # standard ribbon picked: warned
@@ -154,6 +154,6 @@ def test_print_color_is_read_from_the_proof_pdf_form_field(jm, monkeypatch):
     reg = _registry(jm, upc, "")
     from openpyxl import load_workbook
     wb = load_workbook(reg); wb["Proof Registry"]["F2"] = pdf; wb.save(reg)
-    monkeypatch.setattr(jm.app.PROOFS, "PROOF_REGISTRY", reg)
+    monkeypatch.setattr(jm.proofs, "PROOF_REGISTRY", reg)
     d = jm.app.app.test_client().get(f"/api/upc/{upc}").get_json()
     assert d["proof"]["print_color"] == "Gold" and d["proof"]["ribbon"] == "H-GLD-80-Z"

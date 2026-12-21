@@ -14,6 +14,16 @@ APP_MODULES = ("config", "db", "migrations", "job_build", "serial_registry", "se
                "lists", "stock_parts", "proofs", "rollprint", "db_guide", "help_pages", "help_store", "app", "backup", "restore_backup", "import_old")
 
 
+APP_PACKAGES = ("services", "routes")
+
+
+def _forget_app_modules():
+    """Drop the app's modules so the next install is imported fresh (packages included)."""
+    for m in list(sys.modules):
+        if m in APP_MODULES or m.split(".")[0] in APP_PACKAGES:
+            sys.modules.pop(m, None)
+
+
 def _upc(n):
     """A valid 12-digit UPC from a number (correct check digit)."""
     from generators import upc_check_digit
@@ -31,14 +41,19 @@ class JM:
 
     def load(self):
         """(Re)import the app modules from this install."""
-        for m in APP_MODULES:
-            sys.modules.pop(m, None)
+        _forget_app_modules()
         sys.path.insert(0, self.root)
         try:
             self.config = importlib.import_module("config")
             self.db = importlib.import_module("db")
             self.migrations = importlib.import_module("migrations")
             self.app = importlib.import_module("app")
+            self.encoding = importlib.import_module("services.encoding")      # data files + numbers
+            self.job_create = importlib.import_module("services.job_create")
+            self.job_add = importlib.import_module("services.job_add")
+            self.generators = importlib.import_module("generators")
+            self.proofs = importlib.import_module("proofs")
+            self.backup = importlib.import_module("backup")
             self.SS = importlib.import_module("serial_store")
             self.R = importlib.import_module("serial_registry")
             self.SHEETS = importlib.import_module("sheet_serials")
@@ -94,5 +109,4 @@ def jm(tmp_path):
     h.load()
     h.set_backup_dir()
     yield h
-    for m in APP_MODULES:
-        sys.modules.pop(m, None)
+    _forget_app_modules()

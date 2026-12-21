@@ -33,7 +33,7 @@ def job_numbers(jm):
 
 
 def test_failed_sheet_job_does_not_give_its_number_to_the_next_job(jm, monkeypatch):
-    monkeypatch.setattr(jm.app, "generate_cdo_files", boom)
+    monkeypatch.setattr(jm.encoding, "generate_cdo_files", boom)
     res, code = cdo(jm, "F1")
     assert code == 500, res
     monkeypatch.undo()
@@ -47,7 +47,7 @@ def test_failed_sheet_job_does_not_give_its_number_to_the_next_job(jm, monkeypat
 
 
 def test_crash_after_sheet_numbers_keeps_the_number_used(jm, monkeypatch):
-    monkeypatch.setattr(jm.app, "roll_plan_seq", boom)
+    monkeypatch.setattr(jm.encoding, "roll_plan_seq", boom)
     with pytest.raises(RuntimeError):
         cdo(jm, "F3")
     monkeypatch.undo()
@@ -57,12 +57,12 @@ def test_crash_after_sheet_numbers_keeps_the_number_used(jm, monkeypatch):
 
 def test_upc_reservation_that_fails_after_writing_keeps_the_number_used(jm, monkeypatch):
     """The registry line is written, then the database step fails (e.g. locked): the range names JOB-0001."""
-    real = jm.app.SS.reserve
+    real = jm.SS.reserve
 
     def half(*a, **k):
         real(*a, **k)
         raise RuntimeError("database is locked")
-    monkeypatch.setattr(jm.app.SS, "reserve", half)
+    monkeypatch.setattr(jm.SS, "reserve", half)
     res, code = upc_job(jm, "U1")
     assert code == 500, res
     monkeypatch.undo()

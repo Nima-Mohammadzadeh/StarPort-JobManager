@@ -197,7 +197,7 @@ def test_failed_file_write_keeps_serials_used(jm, monkeypatch):
     res = jm.job(20); jid = res["job"]["id"]; upc = res["job"]["upc"]
     nxt = jm.SS.next_start(upc)
     def boom(*a, **k): raise RuntimeError("disk full")
-    monkeypatch.setattr(jm.app, "generate_db_files", boom)
+    monkeypatch.setattr(jm.encoding, "generate_db_files", boom)
     out, code = add(jm, jid, 400)
     assert code == 500 and "error" in out
     c = db(jm); assert c.execute("SELECT COUNT(*) FROM job_additions").fetchone()[0] == 0; c.close()
@@ -258,7 +258,7 @@ def test_cdo_addition_continues_series(jm):
 def test_cdo_failed_write_voids(jm, monkeypatch):
     a = special(jm, "cdo_seq", "CDO", 3, 500)
     def boom(*x, **k): raise RuntimeError("disk full")
-    monkeypatch.setattr(jm.app, "generate_cdo_files", boom)
+    monkeypatch.setattr(jm.encoding, "generate_cdo_files", boom)
     out, code = add(jm, a["job"]["id"], 100)
     assert code == 500
     c = db(jm); assert c.execute("SELECT COUNT(*) FROM job_additions").fetchone()[0] == 0; c.close()
@@ -282,13 +282,13 @@ def test_go2_addition_unique_epcs(jm):
 
 def test_go2_new_epcs_avoid_existing(jm, monkeypatch):
     a = special(jm, "go2_rand", "GO2", 6, 50)
-    existing = jm.app.read_go2_epcs(a["folder_path"])
+    existing = jm.generators.read_go2_epcs(a["folder_path"])
     assert len(existing) == 50
     seen = {}
-    real = jm.app.generate_go2_files
+    real = jm.encoding.generate_go2_files
     def spy(*args, **kw):
         seen["exclude"] = set(kw.get("exclude") or ()); return real(*args, **kw)
-    monkeypatch.setattr(jm.app, "generate_go2_files", spy)
+    monkeypatch.setattr(jm.encoding, "generate_go2_files", spy)
     assert add(jm, a["job"]["id"], 20)[1] == 201
     assert seen["exclude"] == existing
 

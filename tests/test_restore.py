@@ -80,7 +80,7 @@ def test_keep_brings_new_and_changed_work_into_the_restored_database(jm, RB):
     a = jm.job(1)
     z = _zip(jm)
     with jm.app.app.test_request_context():
-        jm.app._set_rolls(a["job"]["id"], [1, 2], "complete", "Nima")   # change after the backup
+        jm.app.set_rolls(a["job"]["id"], [1, 2], "complete", "Nima")   # change after the backup
     jm.job(2)
     r = RB.apply_restore(z, keep=True)
     assert set(r["kept_jobs"]) == {"JOB-0001", "JOB-0002"}

@@ -64,7 +64,7 @@ def test_truncated_registry_file_is_caught_and_named(jm, tmp_path):
     bad_upc = jm.upc(1003)
     bad = str(tmp_path / "bad.zip")
     _rewrite_zip(path, bad, lambda n, d: _drop_last_line(d) if n == f"serial_registry/{bad_upc}.txt" else d)
-    v = jm.app.backup.verify_backup(bad)
+    v = jm.backup.verify_backup(bad)
     assert not v["ok"]
     assert bad_upc in {p["upc"] for p in v["serial_problems"]}
 
@@ -75,7 +75,7 @@ def test_missing_registry_file_is_caught(jm, tmp_path):
     gone = jm.upc(1007)
     bad = str(tmp_path / "bad.zip")
     _rewrite_zip(path, bad, lambda n, d: None if n == f"serial_registry/{gone}.txt" else d)
-    v = jm.app.backup.verify_backup(bad)
+    v = jm.backup.verify_backup(bad)
     assert not v["ok"]
     assert gone in {p["upc"] for p in v["serial_problems"]}
 
@@ -94,7 +94,7 @@ def test_database_ahead_of_registry_is_caught_even_if_manifest_agrees(jm, tmp_pa
         return d
     bad = str(tmp_path / "bad.zip")
     _rewrite_zip(path, bad, change)
-    v = jm.app.backup.verify_backup(bad)
+    v = jm.backup.verify_backup(bad)
     assert not v["ok"]
     assert upc in {p["upc"] for p in v["serial_problems"]}
 
@@ -106,7 +106,7 @@ def test_unreadable_registry_line_is_caught(jm, tmp_path):
     bad = str(tmp_path / "bad.zip")
     _rewrite_zip(path, bad, lambda n, d: d + b"2026-01-01 | JOB-9 | garbage\n"
                  if n == f"serial_registry/{upc}.txt" else d)
-    v = jm.app.backup.verify_backup(bad)
+    v = jm.backup.verify_backup(bad)
     assert not v["ok"]
     assert upc in {p["upc"] for p in v["serial_problems"]}
 
@@ -116,7 +116,7 @@ def test_old_format_zip_still_verifies_with_a_note(jm, tmp_path):
     _, path = _backup(jm)
     old = str(tmp_path / "old.zip")
     _rewrite_zip(path, old, lambda n, d: None if n == "manifest.json" else d)
-    v = jm.app.backup.verify_backup(old)
+    v = jm.backup.verify_backup(old)
     assert v["ok"], v
     assert v["format"] == 1
 
@@ -126,17 +126,17 @@ def test_failed_backup_is_kept_aside_and_never_trusted(jm, monkeypatch):
     jm.job(1)
     good, _ = _backup(jm)
     assert good["success"]
-    real = jm.app.backup.verify_backup
-    monkeypatch.setattr(jm.app.backup, "verify_backup",
+    real = jm.backup.verify_backup
+    monkeypatch.setattr(jm.backup, "verify_backup",
                         lambda p: {**real(p), "ok": False, "error": "forced failure"})
-    jm.app._backup_state["last_ok_at"] = None
+    jm.app.backup_state["last_ok_at"] = None
     r = jm.app.make_backup()
     assert not r["success"]
     files = os.listdir(jm.backups)
     assert good["file"] in files                                   # older good one untouched
     assert any(f.startswith("failed_backup_") for f in files)       # bad one kept for inspection
-    assert jm.app._list_backups(jm.backups) == [good["file"]]       # but never listed as a backup
-    assert jm.app._backup_state["last_ok_at"] is None               # and never counts as last good
+    assert jm.app.list_backups(jm.backups) == [good["file"]]       # but never listed as a backup
+    assert jm.app.backup_state["last_ok_at"] is None               # and never counts as last good
 
 
 def test_no_partial_zip_is_left_when_writing_fails(jm, monkeypatch):
@@ -147,7 +147,7 @@ def test_no_partial_zip_is_left_when_writing_fails(jm, monkeypatch):
         with open(part, "wb") as fh:
             fh.write(b"PK half a zip")
         raise OSError("share dropped")
-    monkeypatch.setattr(jm.app.backup, "write_snapshot", boom)
+    monkeypatch.setattr(jm.backup, "write_snapshot", boom)
     r = jm.app.make_backup()
     assert not r["success"] and "share dropped" in r["error"]
     assert [f for f in os.listdir(jm.backups) if f.endswith((".zip", ".part"))] == []
