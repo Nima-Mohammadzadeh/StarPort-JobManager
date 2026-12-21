@@ -14,6 +14,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ## [Unreleased]
 
 ### Added
+- Proofs: a new Proofs screen under Jobs. Search every proof by customer, UPC, item or proof number, preview and print its PDF, add a proof or a new version from a PDF, and mark a version approved with the date, who approved it and a reference. Older versions stay viewable and every change is logged. Import old registry brings in the Excel proof registry once, and Export writes it back out as a workbook.
 - Jobs: a Needs attention list at the top shows rolls left running overnight, jobs with every roll done but not completed, holds with no note after 2 days, jobs due soon that haven't started, jobs whose proof wasn't found, and how many jobs are late. Each line has one button to deal with it, and Later hides it for everyone until tomorrow, for 3 days, or until something changes. New jobs now record whether their proof was found.
 
 ## [3.8.0] - 2026-12-18

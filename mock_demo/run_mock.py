@@ -38,6 +38,9 @@ z_drive_base    = {os.path.join(SITE, 'customers')}
 [server]
 host = 127.0.0.1
 port = {PORT}
+
+[proofs]
+registry = {os.path.join(SITE, 'proofs', '_Proof_Registry', 'Proof_Registry.xlsx')}
 """)
 
 env = dict(os.environ, JM_NO_BROWSER="1")
