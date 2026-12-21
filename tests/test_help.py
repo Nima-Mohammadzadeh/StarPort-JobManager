@@ -17,8 +17,8 @@ def test_every_section_of_the_work_instructions_is_an_area(jm):
     wi = [a for a in d["areas"] if a["kind"] == "wi"]
     assert [a["num"] for a in wi] == [str(n) for n in range(1, 12)]
     assert d["source"]["revision"] and d["source"]["pdf"]
-    # the Job Manager fixes come first, so they're easy to find
-    assert d["areas"][0]["id"] == "jm" and d["areas"][0]["kind"] == "fixes"
+    # the Job Manager guide and fixes come first, so they're easy to find
+    assert [(a["id"], a["kind"]) for a in d["areas"][:2]] == [("guide", "app"), ("jm", "app")]
 
 
 def test_every_work_instruction_in_the_index_has_its_own_page_and_who(jm):
@@ -75,7 +75,7 @@ def test_pictures_and_pdf_are_served_and_nothing_else(jm):
 def test_pages_are_reread_when_a_file_changes(jm):
     import os, time
     d1 = _help(jm)
-    path = os.path.join(jm.root, "help", "fixes", "jm.md")
+    path = os.path.join(jm.root, "help", "app", "jm.md")
     with open(path, "a", encoding="utf-8") as fh:
         fh.write("\n### New problem {#new-one}\n\nDo this.\n")
     st = os.stat(path)

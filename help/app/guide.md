@@ -1,0 +1,140 @@
+# Using Job Manager
+
+Job Manager tracks every encoding job from ticket to shipment. It makes each job's folder, data files and serial range, and tracks every roll. One host PC runs it; everyone else opens it in a browser. The full work instruction is WI-ENC-605.
+
+**Nobody signs in.** When the app needs to know who did something (starting or completing a roll, adding a note, creating a job), it asks for your name. **Settings > This PC** sets the name filled in on this PC.
+
+| Screen | What it's for |
+|---|---|
+| Jobs | Open jobs, search, status, roll progress, the Priority list and recent activity |
+| Roll tracking | Start and complete each roll of a job |
+| Archive | Finished and old jobs |
+| Templates | The BarTender Master Templates |
+| Tools | Roll sheets, encoding databases and serial lookups outside a job |
+| Help | This guide, the work instructions and fixes |
+| Settings | Backups, printers, names, tablets and handhelds, stock list |
+
+### Find a job {#jobs}
+
+The **Jobs** screen lists every open job.
+
+- **Search:** type a ticket number, customer, UPC, PO or item code in the search box.
+- **Status:** pick a status to see only those jobs. **Group by** sorts them into groups by status, customer or due date.
+- **Open a job:** click its row. Its details open on the right. Use **J** and **K**, or the arrows on a selected row, to step through jobs. **Esc** closes it.
+- **Priority:** the Priority tab on the right is the shared list of what runs next. Add a job from its details (**⋯ > Add to priority**).
+- **Activity:** the Activity tab shows what changed recently. **Main** hides routine roll steps; **All** shows everything.
+
+### Create a job {#new-job}
+
+1. Press **New job** at the top right.
+2. Type the **Job ticket #**. If the ticket already has a job, the form says so right away. One job per ticket.
+3. Fill in the ticket and product details: due date, PO, customer, item, **Item code**, label size, inlay, material and ribbon. A known item code fills in its label size and inlay.
+4. Choose the encoding type:
+   - **Standard: UPC + serials.** Type the UPC. Leave serials on **Automatic: next free** unless your Encoding Lead gives you a start serial.
+   - **Special: no UPC.** For jobs outside the normal process. No serials and no encoding database. GO2 and CDO jobs pick their **Customer data sheet** here.
+5. Enter the **Quantity**, **Overage %** and **Labels per roll**. **Qty per DB file** splits the data into several files; leave it blank for one file.
+6. Pick the **BarTender template** from the suggestions, and attach any customer files.
+7. Pick **Your name** and press **Create job**.
+
+Job Manager makes the folder `Customer\Label size\MM.DD.YY - ticket`, writes the data files and checklist, takes the serial range and copies the template into the job's `Print` folder. Any step that didn't finish shows as a warning at the top of the job (see [Job created with warnings](#help/jm/job-warnings)).
+
+### Add many jobs at once {#batch-add}
+
+1. Press **Batch add** at the top right.
+2. Copy rows from Excel and paste them into any cell. Columns fill left to right in the order shown, and a header row is skipped.
+3. Rows without a UPC become special jobs. A stock item code fills in its label size and inlay.
+4. Read the note under each row and fix anything marked.
+5. Pick **Your name** and press **Create jobs**. Rows that weren't created stay in the grid to fix and retry. **Remove created rows** clears the ones that worked.
+
+### Job details {#job-details}
+
+Click a job to open its details.
+
+- **The big button** moves the job to its next status: **Start job**, **Mark complete**, **Resume job** or **Reopen job**.
+- **Roll tracking** opens the job's rolls. **Open folder** opens the job folder (see [Open folder doesn't work](#help/jm/open-folder)). **Edit** changes the ticket details; the folder keeps its name and the UPC and quantities can't change.
+- **⋯ (more)** holds **Put on hold**, **Print roll sheet**, **Add data**, **Add to priority**, **Archive**, **Set status** (changes nothing until you press **Apply**) and **Delete job record**.
+- **Notes:** add a note for the whole job or one roll. Tick important to pin it on Roll tracking.
+- **Job info:** UPC, quantities, data files, material, ribbon, item code and template.
+- **Files:** click the path to copy it for BarTender. **Add files** saves files into Proof, Print or Data; existing files are never overwritten. **Add template** copies a template into the job, and **Rewrite checklist** makes the checklist and QC sheet again.
+
+### Track rolls {#rolls}
+
+Open **Roll tracking**, or **Roll tracking** in a job's details, and pick the job.
+
+1. Pick the **printer** on the roll, and your **name** if the name list is on.
+2. Press **▶ Start** when the roll goes on the printer.
+3. Press **✓ Complete** when it's done and checked. The row turns green.
+4. Click a roll number to see its serials and first and last EPC, with copy buttons, plus its notes.
+5. At the end of a shift, open an unfinished roll and choose **Left in progress…** with a note for the next shift (Card C).
+
+**Reopen** sends a finished roll back to in progress, and **Reset** puts a started roll back to not started. Ask your Encoding Lead before using either on a serialized job. The roll sheet (**⋯ > Print roll sheet**) is the same layout on paper.
+
+### Add labels to a job {#add-data}
+
+When a job needs more labels than it was made with (Encoding Lead):
+
+1. Open the job and choose **⋯ > Add data**.
+2. Type exactly how many more labels to encode, and a reason.
+3. Check the preview. It shows the new serial range, rolls and files before anything is taken.
+4. Press **Add data**. New rolls continue the numbering and new `_ADD` data files are written. Existing files and rolls never change.
+
+The new serials are never reused, but they may not sit next to the original range. A completed job reopens. Archived jobs can't take more data until they're moved back to jobs.
+
+### Archive {#archive}
+
+Completed jobs move to **Archive** by themselves after a set time (**Settings > Shared settings**), or press **⋯ > Archive** on a job.
+
+- Filter by customer, status and when it was archived, or search.
+- Open a job to see everything it had. **Move back to jobs** brings it back to the Jobs screen.
+
+### Templates {#templates}
+
+The **Templates** screen is the Master Templates folder for BarTender.
+
+- Search by customer, UPC or name. Switch between **List** and **Previews**, and sort by name, date or most used.
+- **Add template** uploads a new .btw file. **Rescan folder** picks up files added or removed on the share.
+- Open a template to **Rename**, **Move to folder**, **Duplicate**, **Replace file** (the old file is kept under previous versions) or **Remove from library** (it moves to a `_Removed` folder).
+- New jobs pick the right template by UPC. New or changed templates follow WI-ENC-603.
+
+### Tools {#tools}
+
+Helpers that never create a job.
+
+- **Print roll sheet:** print a roll tracker (QC sheet) or an encoding checklist from details you type in. For a real job, use its own **Print roll sheet**.
+- **Encoding database:** download Serial / UPC / EPC files for a new serial range, or again for an existing job. A new range is recorded in the registry like a job, so it is never reused.
+- **Serial numbers:** look up every range used for a UPC. An Encoding Lead can **Reserve** a range or **Record** serials used outside the app. Nothing here ever lowers the next serial.
+
+### Handheld floor page {#floor}
+
+Encoders with a Zebra RFID handheld use the floor page.
+
+1. Scan the floor page QR sign (printed from **Settings > Tablets and handhelds**) with the handheld camera.
+2. Pick your name.
+3. Pull the trigger on a tag. Its roll appears with one big button for the next step: **Start**, **Complete**, **Resume** or **Reopen**.
+4. No tag? Use **Browse jobs**, or scan the traveler's barcode.
+
+If a scan turns red, see [Handheld scan is red](#help/jm/handheld-scan). Handheld setup is in WI-ENC-509.
+
+### Rewind page {#rewind}
+
+Rewind operators use a tablet page (WI-ENC-707).
+
+1. Scan the rewind QR sign (printed from **Settings > Tablets and handhelds**) and add the page to the tablet's home screen.
+2. Pick a job. Its rolls show as they do on the roll sheet.
+3. Scan a tag with the fob. The page jumps to that roll and shows which label it is, and calls out the FIRST and LAST tags.
+
+The rewind page only reads; it never changes a job.
+
+### Settings {#settings}
+
+Most settings are for the Encoding Lead.
+
+| Section | What's there |
+|---|---|
+| Backups | Back up now, check the latest backup, the backup folder and schedule, and where each kind of data lives |
+| Printers | The printer names roll tracking offers |
+| This PC | Your default name, the Open folder setup and the roll sheet auto-print shortcut |
+| Tablets and handhelds | Encoder names and the QR signs for the rewind and floor pages |
+| Stock list | Item codes with their label size and inlay; import from a spreadsheet |
+| Shared settings | Master Templates folder, default overage, and when completed jobs archive |
+| Import old app | Bringing data over from the old app (host PC only) |

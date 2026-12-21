@@ -15,8 +15,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ### Added
 - Help screen in the left menu: the team's Master Work Instructions (revision 2.2), split into its 11 sections with every work instruction on its own page. Search by problem, printer message or WI number (503, WI-ENC-503 or 5.3). WI numbers, sections and Cards A to D link to their pages, and any page can be printed.
-- Help start page with four big choices: something went wrong, a Job Manager message, run a job, and the workstation cards.
-- Job Manager problems in Help: what to do about common messages (server not answering, job folders or serial registry offline, serial conflicts, backup warnings, duplicate tickets, missing templates, roll buttons refused, Open folder, handheld and rewind scans). The job-load error, the serial registry offline window, job creation warnings and the backup warnings link straight to the right page.
+- Help start page with five big choices: something went wrong, a Job Manager message, use Job Manager, run a job, and the workstation cards.
+- Using Job Manager in Help: a short how-to for each screen (jobs, new job, batch add, job details, roll tracking, add data, archive, templates, tools, handheld and rewind pages, settings).
+- Job Manager problems in Help: what to do about common messages (server not answering, job folders or serial registry offline, serial conflicts, backup warnings, duplicate tickets, missing templates, roll buttons refused or greyed out, a job that can't be found, wrong details, a job made by mistake, unknown item codes, roll sheets not printing, Open folder, handheld and rewind scans). The job-load error, the serial registry offline window, job creation warnings and the backup warnings link straight to the right page.
 
 ## [3.9.0] - 2026-12-20
 

@@ -168,3 +168,60 @@ Until then, paste the copied path into File Explorer's address bar.
 2. Scan the tag again, alone, away from other rolls.
 3. Check the scan reached the search box: Serial Magic must be running on the tablet and typing into the page.
 4. A tag that doesn't match or doesn't read goes to your Encoding Lead (WI-ENC-706 step 3 and WI-ENC-707).
+
+### Can't find a job {#job-missing}
+
+**Fix it**
+
+1. Clear the search box, and set **Status** back to show every status. A job on hold or complete can be hidden by the status you picked.
+2. Search by ticket number only, without the customer.
+3. Look in **Archive**. Completed jobs move there by themselves after a set time. Open the job and press **Move back to jobs** if it still needs work.
+4. Still missing: it may never have been created. Check with whoever entered it before making a new one, so the ticket doesn't end up with two jobs.
+
+### Start or Complete is greyed out on a roll {#roll-needs-name}
+
+**What you see.** The roll's **▶ Start** or **✓ Complete** button is dashed, and its tip says to pick a printer or your name first.
+
+**Fix it**
+
+1. Pick the printer on that roll's row. Every roll needs a printer to start.
+2. Pick your name on the row (or in the Name box of the roll's details) when the name list is on.
+3. Press the button again.
+
+If the printer or your name isn't in the list, the Encoding Lead adds it in **Settings > Printers** or **Settings > Tablets and handhelds**.
+
+### Wrong details on a job {#wrong-details}
+
+**Fix it**
+
+1. Open the job and press **Edit**. Ticket, customer, due date, item, label size, inlay, material, ribbon, item code, PO and notes can all change. The folder on Z: keeps its first name.
+2. The UPC and quantities can't change, because the serials are already taken. If they're wrong, stop and get your Encoding Lead. A job that needs more labels uses **Add data**; a wrong UPC means cancelling the job and creating a new one. Serials from the old job are never reused.
+
+### A job was made by mistake {#made-by-mistake}
+
+**Fix it**
+
+1. Don't print anything from it.
+2. Tell your Encoding Lead. They set the job to **Cancelled** (**⋯ > Set status**) or delete its record (**⋯ > Delete job record**).
+3. Either way, the job folder on Z: and its serial range stay as they are, and those serials are never given out again.
+
+### Item code isn't on the stock list {#item-code-missing}
+
+**What you see.** New job shows **+ Add to stock list** under the Item code, and the label size and inlay don't fill in.
+
+**Fix it**
+
+1. Check the item code on the ticket for a typo.
+2. If it's right, press **+ Add to stock list**. Fill in the label size and inlay if you know them; otherwise leave them blank and it waits under **Settings > Stock list** for someone to fill in.
+3. Type the label size and inlay on the job yourself so it can still be created.
+
+### Roll sheet doesn't print by itself {#autoprint}
+
+Roll sheets only print without a dialog from the Job Manager desktop shortcut on a PC that has been set up for it.
+
+**Fix it**
+
+1. Go to **Settings > This PC** and tick **Print the roll tracking sheet when I create a job on this PC**.
+2. Press **Download shortcut setup for this PC**, run the file once, and open Job Manager from the new desktop shortcut from then on.
+3. The sheet goes to this PC's default printer. Change it in Windows Settings, Printers.
+4. Any time, print it by hand from the job: **⋯ > Print roll sheet**.

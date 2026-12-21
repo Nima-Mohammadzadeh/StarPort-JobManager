@@ -75,8 +75,8 @@ a second, empty one. A database newer than the app is refused the same way.
 - **BarTender**: the template is copied into `Print\`. **Copy path** buttons on each job give the template and encoding
   database paths for BarTender's file box.
 - **Templates**: Master Templates index, picked automatically by UPC.
-- **Help**: the team's Master Work Instructions, one page per work instruction with search, plus fixes for
-  Job Manager's own messages. See [Updating the Help pages](#updating-the-help-pages).
+- **Help**: a guide to each Job Manager screen, fixes for its messages and problems, and the team's Master Work
+  Instructions with one page per work instruction, all searchable. See [Updating the Help pages](#updating-the-help-pages).
 
 ## Updating the Help pages
 
@@ -87,7 +87,8 @@ The Help screen reads `help/`. When a new revision of the Master Work Instructio
 2. `pip install pymupdf`, then `python help/import_work_instructions.py help/work_instructions/Starport_Encoding_Team_Master_Work_Instructions.pdf`.
 3. Check the pages in the sandbox and commit the changed files. The app picks up changed files without a restart.
 
-Job Manager fixes live in `help/fixes/jm.md`, written by hand. Each `### ` heading is a page; end it with
+The Job Manager pages are written by hand: `help/app/guide.md` (how each screen works) and `help/app/jm.md`
+(problems and fixes). Each `### ` heading is a page; end it with
 `{#short-id}` to give it a fixed address for links like `#help/jm/short-id`.
 
 ## Serial numbers, in short

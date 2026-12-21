@@ -1368,6 +1368,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
 .hn-home{margin-bottom:2px}
 .hn-sep{font-size:11.5px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding:12px 10px 4px;border-top:1px solid var(--line);margin-top:6px}
 .help-nav .hn-area{font-weight:500;padding:7px 10px}
+.hn-sep.first{border-top:0;margin-top:0;padding-top:6px}
 .hn-pages .hn-num{color:var(--muted);font-weight:500}
 .hn-num{display:inline-block;min-width:2.1em;font-variant-numeric:tabular-nums;color:var(--accent);font-weight:700;font-size:.92em}
 .hn-pages{display:flex;flex-direction:column;margin:2px 0 6px 10px;border-left:2px solid var(--line);padding-left:4px}
@@ -1404,7 +1405,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
 .hp-pn{display:flex;gap:8px;flex-wrap:wrap}
 .hp-pn .btn{text-decoration:none;color:var(--ink);max-width:42ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hp-src{color:var(--muted);font-size:12.5px;margin:12px 0 0}
-.hh-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;margin:6px 0 22px}
+.hh-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:14px;margin:6px 0 22px}
 .hh-tile{display:flex;flex-direction:column;gap:4px;padding:20px 20px;border:1px solid var(--line);border-radius:12px;color:var(--ink);text-decoration:none;background:var(--surface)}
 .hh-tile b{font-size:17px}.hh-tile span{color:var(--muted);font-size:14px}
 .hh-tile:hover{border-color:var(--accent);background:var(--accent-soft)}
@@ -4915,7 +4916,7 @@ async function saveRewind(btn) {
 
 /* ───────────────────────── help ───────────────────────── */
 /* The Master Work Instructions and Job Manager fixes (help/ on the server). Pages are Markdown; the
-   renderer below only knows what help/import_work_instructions.py and help/fixes/*.md write. */
+   renderer below only knows what help/import_work_instructions.py and help/app/*.md write. */
 /* help-md:start */
 const HELP_REF_CARDS = {A: '11.2', B: '11.3', C: '11.4', D: '11.5'};
 function mdEsc(v) { return String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c])); }
@@ -5091,6 +5092,7 @@ function helpNav() {
   for (const a of HELP.areas) {
     const open = a === curArea;
     if (a.kind === 'wi' && !wiStarted) { wiStarted = true; h += '<div class="hn-sep">Work instructions</div>'; }
+    else if (a.kind !== 'wi' && a === HELP.areas[0]) h += '<div class="hn-sep first">Job Manager</div>';
     h += `<button type="button" class="hn-area${open ? ' open' : ''}" aria-expanded="${open}" onclick="helpOpen('${esc(a.pages[0].id)}')">${esc(a.short)}</button>`;
     if (open && a.pages.length > 1) {
       const overview = p => a.kind === 'wi' ? p.num === a.num : /\/overview$/.test(p.id);
@@ -5102,7 +5104,7 @@ function helpNav() {
 }
 function helpHome() {
   const first = a => a && a.pages[0] ? a.pages[0].id : '';
-  const fixes = HELP.areas.find(a => a.kind !== 'wi');
+  const area = id => HELP.areas.find(a => a.id === id);
   const tile = (id, title, sub) => HELP_BY_ID[id] ? `<a class="hh-tile" href="#help/${esc(id)}"><b>${esc(title)}</b><span>${esc(sub)}</span></a>` : '';
   const chips = ['9.1', '9.5', '9.8', '11.3', '11.4'].map(id => HELP_BY_ID[id]).filter(Boolean)
     .map(p => `<a class="hh-chip" href="#help/${esc(p.id)}">${esc(helpPageLabel(p))}</a>`).join('');
@@ -5110,7 +5112,8 @@ function helpHome() {
     <p class="hp-lede">Search above, or start with one of these.</p>
     <div class="hh-tiles">
       ${tile('9.2', 'Something went wrong', 'Pause, then check by symptom')}
-      ${tile(first(fixes), 'A Job Manager message', 'What the app is telling you')}
+      ${tile(first(area('jm')), 'A Job Manager message', 'What the app is telling you')}
+      ${tile(first(area('guide')), 'Use Job Manager', 'How each screen works')}
       ${tile('7', 'Run a job', 'Ticket to shipment, step by step')}
       ${tile('11.2', 'Workstation cards', 'Short forms to print and post')}
     </div>

@@ -3,7 +3,8 @@ Help pages: the team's Master Work Instructions plus Job Manager's own fixes, re
 
 help/work_instructions/NN-*.md   one file per numbered section of the work instructions, made by
                                  help/import_work_instructions.py from the approved PDF
-help/fixes/*.md                  Job Manager problems and their fixes, written by hand. A page
+help/app/*.md                    Job Manager how-to guide (guide.md) and problems with fixes (jm.md),
+                                 written by hand. A page
                                  heading can end in {#short-id} to give the page a fixed address.
 help/img/                        pictures the pages show
 
@@ -18,7 +19,7 @@ import threading
 
 HELP_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "help")
 WI_DIR = os.path.join(HELP_DIR, "work_instructions")
-FIX_DIR = os.path.join(HELP_DIR, "fixes")
+APP_DIR = os.path.join(HELP_DIR, "app")
 IMG_DIR = os.path.join(HELP_DIR, "img")
 PDF_NAME = "Starport_Encoding_Team_Master_Work_Instructions.pdf"
 
@@ -28,7 +29,7 @@ _lock = threading.Lock()
 
 def _md_files():
     out = []
-    for folder, kind in ((FIX_DIR, "fixes"), (WI_DIR, "wi")):
+    for folder, kind in ((APP_DIR, "app"), (WI_DIR, "wi")):
         if os.path.isdir(folder):
             for name in sorted(os.listdir(folder)):
                 if name.endswith(".md") and not name.startswith("_"):
