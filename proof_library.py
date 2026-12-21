@@ -4,6 +4,7 @@ Plain functions taking `conn` and `now`; the caller commits. PROOF_ROOT is read 
 time so tests can point it elsewhere."""
 
 import hashlib
+import io
 import json
 import math
 import os
@@ -328,3 +329,205 @@ def search(conn, q="", state="", customer="", label_size="", kind="", sort="cust
 
 def open_count(conn):
     return conn.execute("SELECT COUNT(DISTINCT proof_id) FROM proof_versions WHERE state IN ('draft','awaiting')").fetchone()[0]
+
+
+# --- one-time import of the Excel registry, and export back to the same layout ---------------------------------
+
+REGISTRY_SHEET, REVISIONS_SHEET = "Proof Registry", "Proof Revisions"
+EXPORT_HEADER = ["Proof ID", "Customer", "UPC / Non-UPC", "UPC / Item Number", "Label Size", "Width", "Height",
+                 "Units", "Date Last Modified", "PDF Path", "Source Path", "Source Type", "PDF SHA-256",
+                 "Extraction Quality", "Review Status", "Notes", "Conversion Status", "Last Scanned",
+                 "Duplicate Status", "Item Description"]
+_KIND_FROM_SHEET = {"upc": "upc", "non-upc": "item", "review": "review"}
+_KIND_TO_SHEET = {"upc": "UPC", "item": "Non-UPC", "review": "Review"}
+_APPROVAL_NOTE = re.compile(r"Customer approval record:\s*(\{.*\})", re.S)
+
+
+def _text(v):
+    if v is None:
+        return None
+    if isinstance(v, float) and v.is_integer():
+        v = int(v)                      # an item number typed as a number would otherwise read "123.0"
+    v = str(v).strip()
+    return v or None
+
+
+def _stamp(v, with_time):
+    """A date cell as text; text cells are kept as they are."""
+    if isinstance(v, datetime):
+        return f"{v:%Y-%m-%d %H:%M:%S}" if with_time else f"{v:%Y-%m-%d}"
+    if hasattr(v, "strftime"):
+        return f"{v:%Y-%m-%d}"
+    return _text(v)
+
+
+def _number(v):
+    if isinstance(v, bool):
+        return None
+    try:
+        n = float(v)
+    except (TypeError, ValueError):
+        return None
+    return n if math.isfinite(n) else None
+
+
+def _sheet_rows(wb, sheet, needs):
+    """Rows of `sheet` below its header row (the first row holding every name in `needs`), as dicts by header text."""
+    if sheet not in wb.sheetnames:
+        raise ValueError(f'the workbook has no "{sheet}" sheet')
+    rows, head = [], None
+    for r in wb[sheet].iter_rows(values_only=True):
+        if head is None:
+            if all(n in r for n in needs):
+                head = {h: i for i, h in enumerate(r) if isinstance(h, str)}
+            continue
+        rows.append({h: r[i] if i < len(r) else None for h, i in head.items()})
+    if head is None:
+        raise ValueError(f'the "{sheet}" sheet has no header row with {" and ".join(needs)}')
+    return rows
+
+
+def _read_registry(path):
+    """(master rows, revision rows) read fully into memory; the workbook is closed before anything is written."""
+    if not os.path.isfile(path):
+        raise ProofError(f"The proof registry was not found at {path}.")
+    from openpyxl import load_workbook
+    try:
+        wb = load_workbook(path, read_only=True, data_only=True)
+        try:
+            masters = _sheet_rows(wb, REGISTRY_SHEET, ("Proof ID", "UPC / Item Number"))
+            revs = _sheet_rows(wb, REVISIONS_SHEET, ("Proof ID", "Replacement Proof ID")) \
+                if REVISIONS_SHEET in wb.sheetnames else []
+        finally:
+            wb.close()
+    except Exception as e:
+        raise ProofError(f"The proof registry at {path} could not be read: {e}")
+    return masters, revs
+
+
+def _pf(r):
+    pf = _text(r.get("Proof ID"))
+    return pf if pf and pf.startswith("PF-") else None
+
+
+def _approval(notes):
+    m = _APPROVAL_NOTE.search(notes or "")
+    try:
+        rec = json.loads(m.group(1)) if m else {}
+    except ValueError:
+        rec = {}
+    rec = rec if isinstance(rec, dict) else {}
+    return _text(rec.get("date")), _text(rec.get("reference"))
+
+
+def _insert_registry_version(conn, proof_id, n, r, state, now, superseded_at=None, pdf_path=None):
+    notes = _text(r.get("Notes"))
+    on, ref = _approval(notes)
+    cur = conn.execute("""INSERT INTO proof_versions (proof_id, n, pf_number, state, source, pdf_path, sha256, proof_date,
+                          notes, approved_on, approval_ref, created_at, superseded_at)
+                          VALUES (?,?,?,?,'registry',?,?,?,?,?,?,?,?)""",
+                       (proof_id, n, _pf(r), state, pdf_path, _text(r.get("PDF SHA-256")),
+                        _stamp(r.get("Date Last Modified"), False), notes, on, ref, _ts(now), superseded_at))
+    return cur.lastrowid
+
+
+def import_registry(conn, path, who, now):
+    """Import the Excel registry once. Rows already known by PF number are skipped, so a second run adds nothing."""
+    masters, revs = _read_registry(path)
+    known = lambda pf: conn.execute("SELECT 1 FROM proof_versions WHERE pf_number=?", (pf,)).fetchone() is not None
+    added = skipped = revisions = 0
+    problems, seen = [], set()
+    for r in masters:
+        pf = _pf(r)
+        if not pf:
+            continue
+        if pf in seen:
+            skipped += 1
+            problems.append(f"{pf}: listed more than once in the registry")
+            continue
+        seen.add(pf)
+        if known(pf):
+            skipped += 1
+            continue
+        customer, item = _text(r.get("Customer")), _text(r.get("UPC / Item Number"))
+        if not customer:
+            problems.append(f"{pf}: no customer")
+            continue
+        if not item:
+            problems.append(f"{pf}: no item")
+            continue
+        if _taken(conn, customer, item):
+            problems.append(f"{pf}: {customer} already has a proof for {item}")
+            continue
+        kind = _KIND_FROM_SHEET.get((_text(r.get("UPC / Non-UPC")) or "").lower()) \
+            or ("upc" if re.fullmatch(r"\d{12,13}", item) else "item")
+        ts = _ts(now)
+        cur = conn.execute("""INSERT INTO proofs (customer, kind, item, description, label_size, width, height,
+                              created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)""",
+                           (customer, kind, item, _text(r.get("Item Description")), _text(r.get("Label Size")),
+                            _number(r.get("Width")), _number(r.get("Height")), ts, ts))
+        _insert_registry_version(conn, cur.lastrowid, 1, r, "approved", now, pdf_path=_text(r.get("PDF Path")))
+        added += 1
+    by_pf = {_pf(r): r for r in revs if _pf(r)}
+    touched = set()
+    for r in revs:
+        pf = _pf(r)
+        if not pf:
+            continue
+        if pf in seen:
+            skipped += 1
+            problems.append(f"{pf}: listed more than once in the registry")
+            continue
+        seen.add(pf)
+        if known(pf):
+            skipped += 1
+            continue
+        proof_id, target, hops = None, _text(r.get("Replacement Proof ID")), set()
+        while target and target not in hops:     # follow "replaced by" until it reaches a proof in the database
+            hops.add(target)
+            hit = conn.execute("SELECT proof_id FROM proof_versions WHERE pf_number=?", (target,)).fetchone()
+            if hit:
+                proof_id = hit["proof_id"]
+                break
+            target = _text(by_pf[target].get("Replacement Proof ID")) if target in by_pf else None
+        if proof_id is None:
+            problems.append(f"{pf}: no current proof found for it (replaced by {_text(r.get('Replacement Proof ID')) or 'nothing'})")
+            continue
+        tmp_n = conn.execute("SELECT MIN(0, COALESCE(MIN(n), 0)) - 1 FROM proof_versions WHERE proof_id=?", (proof_id,)).fetchone()[0]
+        _insert_registry_version(conn, proof_id, tmp_n, r, "superseded", now,
+                                 superseded_at=_stamp(r.get("Superseded At"), True),
+                                 pdf_path=_text(r.get("Archived PDF Path")))
+        touched.add(proof_id)
+        revisions += 1
+    for proof_id in touched:
+        vs = conn.execute("SELECT id, state, superseded_at, n FROM proof_versions WHERE proof_id=?", (proof_id,)).fetchall()
+        conn.execute("UPDATE proof_versions SET n = -1000000 - id WHERE proof_id=?", (proof_id,))   # out of the way of UNIQUE(proof_id, n)
+        order = sorted(vs, key=lambda v: (v["state"] != "superseded", v["superseded_at"] or "", v["n"] if v["n"] > 0 else 0, v["id"]))
+        for n, v in enumerate(order, 1):
+            conn.execute("UPDATE proof_versions SET n=? WHERE id=?", (n, v["id"]))
+    log(conn, "imported", now, None, None, who,
+        f"{added} proofs added, {revisions} older versions, {skipped} skipped, {len(problems)} problems")
+    return {"added": added, "skipped": skipped, "revisions": revisions, "problems": problems}
+
+
+def export_workbook(conn, who, now):
+    """An .xlsx in the old registry's layout: the approved version of each proof, else its newest live one."""
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.title = REGISTRY_SHEET
+    ws.append(["PROOF REGISTRY"]); ws.append([]); ws.append([])
+    ws.append(EXPORT_HEADER)
+    rows = conn.execute("""SELECT p.*, v.pf_number, v.pdf_path, v.sha256, v.proof_date, v.notes, v.state
+        FROM proofs p JOIN proof_versions v ON v.id = (
+            SELECT id FROM proof_versions WHERE proof_id = p.id AND state != 'superseded'
+            ORDER BY (state = 'approved') DESC, n DESC LIMIT 1)
+        ORDER BY p.customer COLLATE NOCASE, p.item COLLATE NOCASE, p.id""").fetchall()
+    for p in rows:
+        ws.append([p["pf_number"], p["customer"], _KIND_TO_SHEET[p["kind"]], p["item"], p["label_size"], p["width"],
+                   p["height"], "in", p["proof_date"], p["pdf_path"], p["pdf_path"], "PDF", p["sha256"], None,
+                   STATE_LABEL[p["state"]], p["notes"], None, None, None, p["description"]])
+    log(conn, "exported", now, None, None, who, f"{len(rows)} proofs")
+    out = io.BytesIO()
+    wb.save(out)
+    return out.getvalue()
