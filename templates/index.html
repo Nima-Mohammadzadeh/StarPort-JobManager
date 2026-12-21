@@ -336,6 +336,7 @@ table.tl-table{width:100%;border-collapse:collapse}
 .td-acts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .td-acts .btn{display:block;text-align:center;text-decoration:none}
 .td-acts a.btn:not(.primary){color:inherit}
+#v-proofs .tl-acts a.btn{color:inherit;text-decoration:none}
 .tl-table .sub,.td-sec .sub{color:var(--muted);font-size:12.5px}
 .tl-table .th-sort{display:inline-flex;align-items:center;gap:5px;border:0;background:none;padding:0;font:inherit;font-weight:600;color:inherit;cursor:pointer;white-space:nowrap}
 .tl-table .th-sort.on,.tl-table .th-sort:hover{color:var(--ink)}
@@ -1373,6 +1374,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
   </div>
   <nav>
     <button data-view="jobs" class="on" title="Jobs" aria-label="Jobs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12h6M9 16h4"/></svg><span class="lbl">Jobs</span><span class="nav-badge" id="attn-count" hidden></span></button>
+    <button data-view="proofs" title="Proofs" aria-label="Proofs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 14l2 2 4-4"/></svg><span class="lbl">Proofs</span><span class="nav-badge" id="proofs-count" hidden></span></button>
     <button data-view="rolls" title="Roll tracking" aria-label="Roll tracking"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="11" r="6.5"/><circle cx="10" cy="11" r="2"/><path d="M15 16l5 4.5h-9"/></svg><span class="lbl">Roll tracking</span></button>
     <div class="nav-sep" role="separator"></div>
     <button data-view="archive" title="Archive" aria-label="Archive"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1.2"/><path d="M5 9v10h14V9M10 13h4"/></svg><span class="lbl">Archive</span></button>
@@ -1484,6 +1486,34 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
       <tbody id="archive-body"></tbody>
     </table></div>
     <div class="pager" id="archive-pager" role="navigation" aria-label="Archive pages"></div>
+  </section>
+
+  <!-- Proofs -->
+  <section class="view" id="v-proofs">
+    <div class="bar">
+      <h1>Proofs</h1>
+      <div class="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input class="i" id="q-proofs" placeholder="Customer, UPC, item, description, proof number…" autocomplete="off" aria-label="Search proofs">
+      </div>
+      <label class="inline-sel">State <select class="i" id="pr-state" onchange="proofsFilter()"><option value="">All</option>
+        <option value="draft">Draft</option><option value="awaiting">Awaiting approval</option><option value="approved">Approved</option></select></label>
+      <label class="inline-sel">Customer <select class="i" id="pr-customer" onchange="proofsFilter()"><option value="">All</option></select></label>
+      <label class="inline-sel">Size <select class="i" id="pr-size" onchange="proofsFilter()"><option value="">All</option></select></label>
+      <label class="inline-sel">Type <select class="i" id="pr-kind" onchange="proofsFilter()"><option value="">All</option>
+        <option value="upc">UPC</option><option value="item">Non-UPC</option><option value="review">To review</option></select></label>
+      <button class="btn sm quiet" id="pr-clear" onclick="proofsClear()" hidden>Clear filters</button>
+      <div class="tl-acts">
+        <button class="btn" onclick="proofImport()">Import old registry</button>
+        <a class="btn" href="/api/proofs/export" download>Export</a>
+        <button class="btn primary" onclick="proofAdd()">Add proof</button>
+      </div>
+    </div>
+    <div class="tablewrap archive-wrap" id="proofs-wrap"><table class="jobs" id="proofs-table">
+      <thead><tr id="proofs-head"></tr></thead>
+      <tbody id="proofs-body"></tbody>
+    </table></div>
+    <div class="pager" id="proofs-pager" role="navigation" aria-label="Proof pages"></div>
   </section>
 
   <!-- Templates -->
@@ -2017,7 +2047,7 @@ async function loadMeta() {
 
 /* ───────────────────────── navigation ───────────────────────── */
 document.querySelectorAll('.sidenav nav button').forEach(b => b.onclick = () => showView(b.dataset.view));
-const VIEW_TITLES = {jobs: 'Jobs', rolls: 'Roll tracking', archive: 'Archive', templates: 'Templates', tools: 'Tools', settings: 'Settings'};
+const VIEW_TITLES = {jobs: 'Jobs', rolls: 'Roll tracking', archive: 'Archive', proofs: 'Proofs', templates: 'Templates', tools: 'Tools', settings: 'Settings'};
 function showView(v) {
   $('#crumb').textContent = VIEW_TITLES[v] || '';
   document.querySelectorAll('.sidenav nav button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
@@ -2025,6 +2055,7 @@ function showView(v) {
   closeDrawer();
   if (v === 'jobs') loadJobs();
   if (v === 'archive') loadArchive();
+  if (v === 'proofs') loadProofs();
   if (v === 'rolls') loadFloor();
   if (v === 'jobs') { loadFeed(); loadPriority(); }
   if (v === 'tools') loadTools();
@@ -2248,6 +2279,95 @@ function archivePager(d) {
     </span>`;
 }
 $('#q-archive').oninput = debounce(archiveFilter, 300);
+
+/* ───────────────────────── proofs ───────────────────────── */
+/* proofs-logic:start */
+/* The State pill text for a proof row (tests/proofs_screen_test.js). */
+function proofStateText(p) {
+  const v = n => (n > 1 || p.versions > 1) ? ` (v${n})` : '';
+  const pend = p.pending_n ? p.pending_n : null;
+  if (p.approved_n) {
+    if (!pend) return 'Approved' + v(p.approved_n);
+    return `Approved${v(p.approved_n)}, v${pend} ` + (p.pending_state === 'awaiting' ? 'awaiting approval' : 'in draft');
+  }
+  if (!pend) return 'Superseded';
+  const tail = pend > 1 ? ` (v${pend})` : '';
+  return (p.pending_state === 'awaiting' ? 'Awaiting approval' : 'Draft') + tail;
+}
+function proofStateClass(p) {
+  if (p.pending_n && p.pending_state === 'awaiting') return 'wait';
+  return p.pending_n && p.pending_state === 'draft' ? 'draft' : 'ok';
+}
+/* proofs-logic:end */
+const PR_PILL = {ok: 'st-complete', wait: 'st-pending', draft: 'st-on-hold'};
+const PR_COLS = [['customer', 'Customer', ''], ['item', 'Item / UPC', ''], [null, 'Description', 'hide-sm'], ['size', 'Size', ''],
+  [null, 'Inlay', 'hide-sm'], [null, 'State', ''], ['updated', 'Updated', '']];
+let PR = {page: 1, sort: pref('pr_sort', 'customer'), dir: pref('pr_dir', 'asc')}, PR_REQ = 0;
+function proofsParams() {
+  const p = new URLSearchParams({page: PR.page, per: 50, sort: PR.sort, dir: PR.dir, q: $('#q-proofs').value.trim()});
+  [['state', '#pr-state'], ['customer', '#pr-customer'], ['label_size', '#pr-size'], ['kind', '#pr-kind']].forEach(([k, id]) => { if ($(id).value) p.set(k, $(id).value); });
+  return p;
+}
+function proofsFilter() { PR.page = 1; loadProofs(); }
+function proofsClear() {
+  $('#q-proofs').value = ''; ['#pr-state', '#pr-customer', '#pr-size', '#pr-kind'].forEach(id => $(id).value = ''); proofsFilter();
+}
+function proofsSort(k) {
+  PR.dir = PR.sort === k ? (PR.dir === 'asc' ? 'desc' : 'asc') : (k === 'updated' ? 'desc' : 'asc'); PR.sort = k;
+  setPref('pr_sort', PR.sort); setPref('pr_dir', PR.dir); PR.page = 1; loadProofs();
+}
+function proofsGo(n) { PR.page = n; loadProofs(); }
+function proofsOpenCount(n) {
+  const b = $('#proofs-count'); b.textContent = n; b.hidden = !n;
+  b.title = `${n} proof${n === 1 ? ' is' : 's are'} in draft or awaiting approval`;
+}
+async function loadProofs() {
+  const req = ++PR_REQ, wrap = $('#proofs-wrap');
+  wrap.setAttribute('aria-busy', 'true'); wrap.classList.add('loading');
+  let d; try { d = await api('/api/proofs?' + proofsParams()); } catch (e) { if (req === PR_REQ) { wrap.classList.remove('loading'); toast(e.message, true); } return; }
+  if (req !== PR_REQ) return;                       // a newer request is already on its way
+  wrap.classList.remove('loading'); wrap.setAttribute('aria-busy', 'false');
+  PR.page = d.page; proofsOpenCount(d.open);
+  fillSelect('#pr-customer', d.customers, 'All'); fillSelect('#pr-size', d.sizes, 'All');
+  $('#proofs-head').innerHTML = PR_COLS.map(([k, l, c]) => {
+    if (!k) return `<th class="${c}">${l}</th>`;
+    const on = PR.sort === k;
+    return `<th class="${c}" aria-sort="${on ? (PR.dir === 'asc' ? 'ascending' : 'descending') : 'none'}"><button class="th-sort ${on ? 'on' : ''}" onclick="proofsSort('${k}')">${l}<span class="arrow" aria-hidden="true">${on ? (PR.dir === 'asc' ? '▲' : '▼') : '↕'}</span></button></th>`;
+  }).join('');
+  const filtered = [...proofsParams().entries()].some(([k, v]) => ['q', 'state', 'customer', 'label_size', 'kind'].includes(k) && v);
+  $('#pr-clear').hidden = !filtered;
+  $('#proofs-body').innerHTML = d.proofs.length ? d.proofs.map(p => `
+    <tr tabindex="0" onclick="openProof(${p.id})" onkeydown="if(event.key==='Enter')openProof(${p.id})">
+      <td class="cust">${esc(p.customer)}</td>
+      <td><div class="item data">${esc(p.item || '')}</div>${p.client_item_code ? `<div class="sub data">${esc(p.client_item_code)}</div>` : ''}</td>
+      <td class="hide-sm"><div class="item" title="${esc(p.description || '')}">${esc(p.description || '')}</div></td>
+      <td class="nw">${esc(p.label_size || '')}</td><td class="hide-sm data">${esc(p.inlay || '')}</td>
+      <td><span class="pill ${PR_PILL[proofStateClass(p)]}">${esc(proofStateText(p))}</span></td><td class="nw">${day(p.updated_at)}</td>
+    </tr>`).join('')
+    : `<tr><td colspan="7"><div class="empty">${filtered ? 'No proofs match these filters.<br><button class="btn" onclick="proofsClear()">Clear filters</button>'
+      : 'No proofs yet. Import the old registry or add one.<br><button class="btn" onclick="proofImport()">Import old registry</button> <button class="btn primary" onclick="proofAdd()">Add proof</button>'}</div></td></tr>`;
+  proofsPager(d); wrap.scrollTop = 0;
+}
+function proofsPager(d) {
+  const from = d.total ? (d.page - 1) * d.per + 1 : 0, to = Math.min(d.total, d.page * d.per);
+  const nums = []; const add = n => { if (!nums.includes(n) && n >= 1 && n <= d.pages) nums.push(n); };
+  [1, d.page - 1, d.page, d.page + 1, d.pages].forEach(add); nums.sort((a, b) => a - b);
+  let btns = '', prev = 0;
+  nums.forEach(n => { if (n - prev > 1) btns += '<span class="gap" aria-hidden="true">…</span>';
+    btns += `<button class="pg ${n === d.page ? 'on' : ''}" ${n === d.page ? 'aria-current="page"' : ''} aria-label="Page ${n}" onclick="proofsGo(${n})">${n}</button>`; prev = n; });
+  $('#proofs-pager').innerHTML = `
+    <span class="pg-count" role="status">${d.total ? `Showing <b>${fmt(from)}–${fmt(to)}</b> of <b>${fmt(d.total)}</b> proof${d.total === 1 ? '' : 's'}` : '0 proofs'}</span>
+    <span class="pg-ctl">
+      <button class="pg" onclick="proofsGo(${d.page - 1})" ${d.page <= 1 ? 'disabled' : ''} aria-label="Previous page">‹</button>
+      ${btns}
+      <button class="pg" onclick="proofsGo(${d.page + 1})" ${d.page >= d.pages ? 'disabled' : ''} aria-label="Next page">›</button>
+    </span>`;
+}
+$('#q-proofs').oninput = debounce(proofsFilter, 250);
+// Task 7 replaces these three.
+function openProof(id) {}
+function proofImport() {}
+function proofAdd() {}
 
 /* ───────────────────────── drawer ───────────────────────── */
 let OPEN_SEQ = 0, NAV_ID = null;
@@ -4832,9 +4952,10 @@ document.addEventListener('click', e => document.querySelectorAll('.attn-later[o
 /* ───────────────────────── live refresh ───────────────────────── */
 async function poll() {
   try {
-    const {stamp, serials, backup} = await api('/api/stamp');
-    showSerialStatus(serials); showBackupStatus(backup);
+    const {stamp, serials, backup, proofs_open} = await api('/api/stamp');
+    showSerialStatus(serials); showBackupStatus(backup); proofsOpenCount(proofs_open || 0);
     if (STAMP && stamp !== STAMP && !document.querySelector('.ov.on')) {
+      if ($('#v-proofs').classList.contains('on')) loadProofs();
       refreshList(); if (!$('#v-jobs').classList.contains('on')) loadAttention();
       const a = document.activeElement, busy = (a && a.closest && a.closest('#job-pane') && a.matches('input,textarea,select')) || ($('#jm-more') && $('#jm-more').open);
       if (CURRENT && jobOpen() && !busy) openJob(CURRENT.job.id, true);

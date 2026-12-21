@@ -35,6 +35,15 @@ def test_jobs_screen_node_tests():
     assert r.returncode == 0, r.stdout + r.stderr
 
 
+def test_proofs_screen_node_tests():
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed")
+    r = subprocess.run([node, "--test", os.path.join(HERE, "proofs_screen_test.js")],
+                       capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
 def test_tools_settings_node_tests():
     node = shutil.which("node")
     if not node:
