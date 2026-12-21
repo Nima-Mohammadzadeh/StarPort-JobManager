@@ -265,3 +265,29 @@ def test_new_and_imported_proofs_of_one_size_share_a_size_entry(lib, tmp_path):
     assert lib.search(lib.conn)["sizes"] == ["4.00 x 2.00"]
     r = _add(lib, item="Text only", label_size="3 in round")                 # no numbers: the text is kept
     assert lib.get(lib.conn, r["proof_id"])["proof"]["label_size"] == "3 in round"
+
+
+def test_registry_pdfs_never_move(lib, tmp_path):
+    from proof_books import book, row, rev
+    reg = tmp_path / "Registry"; reg.mkdir()
+    cur, old = reg / "current.pdf", reg / "older.pdf"
+    cur.write_bytes(PDF + b" registry current"); old.write_bytes(PDF + b" registry older")
+    master = row("PF-CURRENT000000000"); master[9] = str(cur)
+    older = rev("PF-OLDER00000000000", "PF-CURRENT000000000"); older[-1] = str(old)
+    wb = book(tmp_path / "r.xlsx", [master], [older])
+    files = {str(cur): cur.read_bytes(), str(old): old.read_bytes()}
+
+    def unmoved(step):
+        for path, data in files.items():
+            assert os.path.isfile(path) and open(path, "rb").read() == data, f"{path} after {step}"
+        got = dict(lib.conn.execute("SELECT pf_number, pdf_path FROM proof_versions WHERE source='registry'").fetchall())
+        assert got == {"PF-CURRENT000000000": str(cur), "PF-OLDER00000000000": str(old)}, step
+
+    lib.import_registry(lib.conn, wb, "Dana", NOW); lib.conn.commit(); unmoved("import")
+    pid = lib.conn.execute("SELECT proof_id FROM proof_versions WHERE pf_number='PF-CURRENT000000000'").fetchone()[0]
+    r = lib.add_version(lib.conn, pid, PDF + b" v3", "Sam", NOW); lib.conn.commit(); unmoved("add version")
+    _approve(lib, r["version_id"]); unmoved("approve")
+    assert lib.conn.execute("SELECT state FROM proof_versions WHERE pf_number='PF-CURRENT000000000'").fetchone()[0] == "superseded"
+    lib.unapprove(lib.conn, r["version_id"], "Dana", NOW); lib.conn.commit(); unmoved("undo approval")
+    _approve(lib, r["version_id"]); unmoved("approve again")
+    lib.import_registry(lib.conn, wb, "Dana", NOW); lib.conn.commit(); unmoved("import again")
