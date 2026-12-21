@@ -66,6 +66,11 @@ def test_job_files_only_from_the_job_folder(jm):
     assert c.get(f"/api/jobs/{jid}/file/{good}").status_code == 200
     for bad in (f"../{os.path.basename(folder)}2.txt", "../../../local.db", "%2e%2e/%2e%2e/config.ini", "/etc/passwd"):
         assert c.get(f"/api/jobs/{jid}/file/{bad}", follow_redirects=True).status_code == 404, bad
+    try:
+        os.symlink(folder + "2.txt", os.path.join(folder, "link.txt"))
+    except OSError:                                             # Windows may not allow links
+        return
+    assert c.get(f"/api/jobs/{jid}/file/link.txt").status_code == 404
 
 
 def test_template_names_and_versions_stay_in_master_templates(jm):

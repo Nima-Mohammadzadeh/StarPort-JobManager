@@ -19,7 +19,7 @@ from services.job_create import create_job
 from services.jobs import ROLL_SUMMARY, job_search, bump_priority, list_job_files, load_job, clean_material, list_notes, renumber_priority, clean_ribbon_name, same_ticket, db_guide, ensure_rolls, job_additions, job_serial_ranges, job_total_qty, regenerate_sheets
 from services.rolls import finish_open_rolls, open_roll_numbers
 from services.template_library import copy_template
-from safe import explain
+from safe import PathError, explain, inside
 
 
 bp = Blueprint("jobs", __name__)
@@ -288,9 +288,13 @@ def api_job_file(job_id, rel):
         job = load_job(conn, job_id)
     if not job or not job["folder_path"]:
         abort(404)
-    root   = os.path.realpath(job["folder_path"])
-    target = os.path.realpath(os.path.join(root, rel))
-    if not target.startswith(root.rstrip(os.sep) + os.sep) or not os.path.isfile(target):
+    root = os.path.realpath(job["folder_path"])
+    try:
+        target = inside(root, rel)
+        inside(root, os.path.realpath(target))               # a link inside the folder can't lead out of it
+    except PathError:
+        abort(404)
+    if not os.path.isfile(target):
         abort(404)
     return send_file(target, as_attachment=not target.lower().endswith((".html", ".pdf", ".png", ".jpg")))
 
