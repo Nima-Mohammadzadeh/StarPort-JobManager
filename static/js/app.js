@@ -77,7 +77,7 @@ async function loadMeta() {
 
 /* ───────────────────────── navigation ───────────────────────── */
 document.querySelectorAll('.sidenav nav button').forEach(b => b.onclick = () => showView(b.dataset.view));
-const VIEW_TITLES = {jobs: 'Jobs', rolls: 'Roll tracking', archive: 'Archive', templates: 'Templates', tools: 'Tools', settings: 'Settings', help: 'Help'};
+const VIEW_TITLES = {jobs: 'Jobs', rolls: 'Roll tracking', archive: 'Archive', templates: 'Templates', proofs: 'Proofs', tools: 'Tools', settings: 'Settings', help: 'Help'};
 function showView(v) {
   $('#crumb').textContent = VIEW_TITLES[v] || '';
   $('#hdr-help').hidden = v === 'help'; $('#hdr-help').href = '#help/guide/' + v;
@@ -90,9 +90,43 @@ function showView(v) {
   if (v === 'jobs') { loadFeed(); loadPriority(); }
   if (v === 'tools') loadTools();
   if (v === 'templates') loadTemplates();
+  if (v === 'proofs') openProofs();
   if (v === 'settings') loadSettings();
   if (v === 'help') { if (HELP) helpRefresh(); else loadHelp(); }
   else if (location.hash.startsWith('#help')) history.replaceState(null, '', location.pathname + location.search);
+}
+
+/* ───────────────────────── proofs (the Proof Library inside Job Manager) ───────────────────────── */
+// url: where to open it (e.g. /proofs/?job=JOB-0001). Without one, the tab keeps whatever it was showing.
+function openProofs(url) {
+  const f = $('#proofs-frame');
+  if (url) f.src = url;
+  else if (f.getAttribute('src') === 'about:blank') f.src = '/proofs/';
+  if (!$('#v-proofs').classList.contains('on')) showView('proofs');
+}
+// The proof as one check box: green = approved proof found, red = not (no proof, or waiting for customer approval).
+// Proof IDs and details are in the hover text; clicking opens the proof (or the builder when there is none).
+function proofCheckHtml(state, title, onclick, extra) {
+  const look = state === 'approved' ? ['yes', '✓', 'Proof found'] : state === 'on_hold' ? ['no', '✕', 'Waiting for customer approval']
+    : state === 'missing' ? ['no', '✕', 'No proof'] : ['na', '?', 'Proof not checked'];
+  const tag = onclick ? 'button' : 'span';
+  return `<${tag} class="pcheck ${look[0]}" ${onclick ? `type="button" onclick="${onclick}"` : ''} title="${esc(title || look[2])}">`
+    + `<span class="box">${look[1]}</span><span>${look[2]}</span>${extra ? ` <small>${extra}</small>` : ''}</${tag}>`;
+}
+async function loadJobProof(jobId) {
+  const box = document.getElementById('job-proof');
+  if (!box) return;
+  let d;
+  try { d = await api(`/api/jobs/${jobId}/proof`); } catch (e) { d = {state: 'error', message: e.message}; }
+  if (!CURRENT || CURRENT.job.id !== jobId || !document.body.contains(box)) return;
+  if (d.released) { toast('Proof approved: job is off hold'); loadJobs(); return openJob(jobId); }
+  const ids = d.state === 'approved' ? (d.proofs || []).map(p => p.id + (p.status ? ' · ' + p.status : ''))
+    : d.state === 'on_hold' ? (d.holds || []).map(p => `${p.id} sent ${(p.created_at || '').slice(0, 10)}`) : [];
+  const title = [...ids, d.message || ''].filter(Boolean).join('\n');
+  const go = d.state === 'missing' && d.build ? d.build : d.link;
+  let click = go ? `openProofs(${esc(JSON.stringify(go))})` : '';
+  if (d.state === 'off' && CURRENT.proof_library) click = `window.open('/jobs/${jobId}/proof-library','_blank','noopener')`;
+  box.innerHTML = proofCheckHtml(d.state, title + (click ? (title ? '\n' : '') + (d.state === 'missing' ? 'Click to build a proof' : 'Click to open the proof') : ''), click);
 }
 
 /* ───────────────────────── jobs list ───────────────────────── */
@@ -350,7 +384,7 @@ function archiveExport() {
 
 /* ───────────────────────── drawer ───────────────────────── */
 let OPEN_SEQ = 0, NAV_ID = null;
-const FOLD = {notes: true, info: true, files: false};   // which drawer sections are open (kept between jobs)
+const FOLD = {notes: true, proof: true, info: true, files: false};   // which drawer sections are open (kept between jobs)
 async function openJob(id, keepRoll) {
   const seq = ++OPEN_SEQ;                              // quick J/K presses: only the last request renders
   NAV_ID = id;
@@ -492,7 +526,7 @@ function jpNextHtml(n) {
   return `<button class="btn primary" onclick="${click}"${n.why ? ` title="${esc(n.why)}"` : ''}>${esc(n.label)}</button>`;
 }
 function renderDrawer(keepRoll) {
-  const {job: j, rolls, files, total_qty, end_serial, folder_exists} = CURRENT;
+  const {job: j, rolls, files, total_qty, end_serial, folder_exists, proof_library} = CURRENT;
   const adds = CURRENT.additions || [], ranges = CURRENT.serial_ranges || [];
   const addedQty = adds.reduce((a, x) => a + x.quantity, 0), baseQty = (total_qty || 0) - addedQty;
   const rangeHtml = ranges.map(r => `${ranges.length > 1 ? `<small>${esc(r.label)}</small> ` : ''}${fmt(r.start)} – ${fmt(r.end)}`).join('<br>');
@@ -522,7 +556,7 @@ function renderDrawer(keepRoll) {
   $('#d-top').innerHTML = `
     <div class="d-title">
       <div class="dt-main"><h2 id="jm-title"><span class="tk data">${esc(j.job_ticket || '—')}</span> ${esc(j.customer)}</h2>
-      <div class="sub">${sub}</div>${j.ribbon ? `<div class="sub">Ribbon: ${ribbonHtml(j.ribbon)}</div>` : ''}</div>
+      <div class="sub">${sub}</div>${j.ribbon ? `<div class="sub">Ribbon: ${ribbonHtml(j.ribbon)}${j.ribbon_use ? ` \u00b7 <b>${j.ribbon_use.rolls}</b> rolls, pull ${j.ribbon_use.pull}` : ''}</div>` : ''}</div>
       <span class="pill ${stc(j.status)}">${esc(j.status)}</span>
       <span class="jp-nav">${(document.querySelector(`#jobs-body tr[data-id="${j.id}"]`) || {}).offsetParent ? `<button class="btn quiet" onclick="stepJob(-1)" title="Previous job (K)" aria-label="Previous job">‹</button><button class="btn quiet" onclick="stepJob(1)" title="Next job (J)" aria-label="Next job">›</button>` : ''}
       <button class="btn quiet x" onclick="closeDrawer()" aria-label="Close job details" title="Close (Esc)">✕</button></span>
@@ -550,6 +584,8 @@ function renderDrawer(keepRoll) {
   if (j.notes) h += `<div class="ticketnote"><b>Notes from the ticket</b>${esc(j.notes)}</div>`;
 
   h += fold('notes', `Notes <span class="cnt">${CURRENT.notes.length}</span>`, '', `${composerHtml('d', rolls)}<div id="d-notes">${notesHtml(CURRENT.notes)}</div>`);
+  h += fold('proof', 'Proof', '', `<div class="proof-state" id="job-proof"><small>Checking the Proofs tab…</small></div>`);
+  setTimeout(() => loadJobProof(j.id), 0);
 
   const info = j.job_type === 'special' ? [
     kv('Quantity', fmt(j.quantity), 'num'), kv('Overage', j.overage_pct ? '+' + j.overage_pct + '%' : 'None'), kv('Labels per roll', fmt(j.lpr), 'num'),
@@ -559,7 +595,8 @@ function renderDrawer(keepRoll) {
     kv('UPC', esc(j.upc || ''), 'data'), kv('Base quantity', fmt(j.quantity), 'num'), kv('Overage', j.overage_pct ? '+' + j.overage_pct + '%' : 'None'), kv('Labels per roll', fmt(j.lpr), 'num'),
     kv('DB files', baseQty ? dbSplit(baseQty, j.qty_db).map(fmt).join(' + ') + adds.map(a => `; added #${a.seq}: ` + dbSplit(a.quantity, j.qty_db).map(fmt).join(' + ')).join('') : '', 'num wide')
   ];
-  info.push(kv('Material', esc(j.material || '')), kv('Ribbon', ribbonHtml(j.ribbon), 'wide'));
+  info.push(kv('Material', esc(j.material || '')), kv('Ribbon', ribbonHtml(j.ribbon), 'wide'),
+    kv('Ribbon use', j.ribbon_use ? esc(j.ribbon_use.text) : (j.ribbon ? '<span class="rb-miss">Needs a quantity and a label size like 4 x 2</span>' : ''), 'wide'));
   info.push(kv('PO #', esc(j.po_number || '')), kv('Item code', esc(j.part_number || '')),
     kv('Created', esc(dayTime(j.created_at))), kv('Updated', esc(dayTime(j.updated_at))), kv('Template', j.template_path ? esc(j.template_path.split(/[\\/]/).pop()) : '', 'wide'));
   const special = j.job_type === 'special' ? `<span class="chip-special">${j.data_sheet ? 'No UPC, ' + esc((sheetDef(j.data_sheet) || {customer: ''}).customer) + ' data sheet' : 'No UPC, no serials'}</span>` : '';
@@ -827,7 +864,7 @@ N('start').addEventListener('input', () => {
 });
 let N_TYPE = 'standard';
 function setJobType(t) {
-  N_TYPE = t;
+  N_TYPE = t; if (typeof runProofCheck === 'function') runProofCheck();
   document.querySelectorAll('#n-type button').forEach(b => { const on = b.dataset.t === t; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
   const std = t === 'standard';
   $('#n-std').hidden = !std; $('#n-attach-row').hidden = std; $('#n-go2').hidden = std;
@@ -1046,6 +1083,17 @@ function ribbonFor(material, size, color) {
   const width = lw ? META.ribbon_widths[lw <= META.ribbon_narrow_max ? 0 : 1] : null;
   return {code: m.ribbon, width, color: null, colored: false, material: m.name};
 }
+// Same arithmetic as ribbon.estimate (ribbon.py), for the New Job preview.
+function ribbonUse(r, size, labels, hangtag) {
+  const n = String(size || '').match(/\d+(?:\.\d+)?|\.\d+/g) || [], len = n.length > 1 ? +n[1] : 0;
+  const st = META.settings || {};
+  if (!r || !len || !(labels > 0)) return null;
+  const m = r.colored && /x\s*(\d+(?:\.\d+)?)\s*m\b/i.exec(r.code || '');
+  const rollM = m ? +m[1] : +(st.ribbon_roll_m || 450);
+  const metres = labels * (len + (hangtag ? 0 : (+st.ribbon_gap_in || 0))) * 0.0254 * (1 + (+st.ribbon_waste_pct || 0) / 100);
+  const rolls = metres / rollM;
+  return {hangtag: !!hangtag, rolls: rolls.toFixed(2), pull: Math.max(1, Math.ceil(Math.round(rolls * 1000) / 1000)), metres: Math.round(metres), roll_m: rollM};
+}
 function ribbonHtml(r) {
   if (!r) return '';
   if (typeof r === 'string') return `<b class="data">${esc(r)}</b>`;
@@ -1084,9 +1132,32 @@ function useProofRibbon() {
   if (N_PROOF.ribbon) { setRibbonKind('n', true, true); N('rcolor').value = N_PROOF.ribbon; } else setRibbonKind('n', false);
   ribbonPreview('n');
 }
+/* New job asks for the ribbon once: Automatic (from the material and label size), one of the stocked colored
+   ribbons, or Other (type it). The hidden colored-ribbon list and the name box behind it keep the shared code working. */
+let N_RIB_OTHER = false;
+function syncRibbonPick() {
+  const sel = $('#n-rpick'); if (!sel) return;
+  const auto = ribbonFor(N('material').value, N('size').value, '');
+  const colors = [...N('rcolor').options].filter(o => o.value);
+  sel.innerHTML = `<option value="">Automatic${auto ? ': ' + esc(auto.code) + (auto.width ? ' ' + esc(auto.width) : '') : ' (from material)'}</option>`
+    + colors.map(o => `<option value="c:${esc(o.value)}">${esc(o.textContent)}</option>`).join('')
+    + '<option value="other">Other (type it)</option>';
+  const typed = N('ribbon').value.trim();
+  N_RIB_OTHER = N_RIB_OTHER || !!typed;
+  sel.value = N('colored').checked && N('rcolor').value ? 'c:' + N('rcolor').value : N_RIB_OTHER ? 'other' : '';
+  $('#n-ribbon-wrap').hidden = sel.value !== 'other';
+}
+$('#n-rpick').addEventListener('change', () => {
+  const v = $('#n-rpick').value;
+  N_RIB_OTHER = v === 'other';
+  if (v !== 'other') N('ribbon').value = '';
+  N('rcolor').value = v.startsWith('c:') ? v.slice(2) : ''; N('colored').checked = v.startsWith('c:');
+  ribbonPreview('n');
+  if (v === 'other') N('ribbon').focus();
+});
 function ribbonPreview(p) {
   const size = p === 'n' ? N('size').value : $('#e-label_size').value;
-  if (p === 'n') proofRibbonCheck();
+  if (p === 'n') { proofRibbonCheck(); syncRibbonPick(); }
   let r = ribbonFor($('#' + p + '-material').value, size, $('#' + p + '-colored').checked ? $('#' + p + '-rcolor').value : '');
   const typed = $('#' + p + '-ribbon').value.trim();
   $('#' + p + '-ribbon').placeholder = r ? 'Automatic: ' + r.code : 'Automatic';
@@ -1095,7 +1166,9 @@ function ribbonPreview(p) {
     r = {code: typed, width: r ? r.width : (lw ? META.ribbon_widths[lw <= META.ribbon_narrow_max ? 0 : 1] : null),
          colored: !!(r && r.colored), color: r && r.color, too_narrow: !!(r && r.too_narrow)};
   }
-  $('#' + p + '-rcall').innerHTML = r ? 'Ribbon for this job: ' + ribbonHtml(r) : '<span class="rb-miss">Pick the material to see which ribbon this job needs.</span>';
+  const use = p === 'n' && r ? ribbonUse(r, size, prodQty(N('qty').value, N('ov').value), /hang[\s_-]*tags?\b/i.test(N('title').value + ' ' + N('part').value)) : null;
+  $('#' + p + '-rcall').innerHTML = r ? 'Ribbon: ' + ribbonHtml(r)
+    + (use ? ` \u00b7 <span title="${fmt(use.metres)} m of ${use.roll_m} m rolls${use.hangtag ? ', hang tags: no gap' : ''}">~${use.rolls} rolls, pull <b>${use.pull}</b></span>` : '') : '<span class="rb-miss">Pick the material to see the ribbon.</span>';
 }
 function setRibbonFields(p, material, color) {
   $('#' + p + '-material').value = material || ''; $('#' + p + '-colored').checked = !!color;
@@ -1105,19 +1178,20 @@ function setRibbonFields(p, material, color) {
     sel.insertAdjacentHTML('beforeend', `<option data-old value="${esc(color)}">${esc(color)}</option>`);
   sel.value = color || ''; if (p !== 'n') sel.hidden = !color; ribbonPreview(p);
 }
-['n-size', 'n-material', 'n-rcolor', 'n-ribbon'].forEach(id => ['input', 'change'].forEach(ev => $('#' + id).addEventListener(ev, () => ribbonPreview('n'))));
+['n-size', 'n-material', 'n-rcolor', 'n-ribbon', 'n-title', 'n-part'].forEach(id => ['input', 'change'].forEach(ev => $('#' + id).addEventListener(ev, () => ribbonPreview('n'))));
 ['e-label_size', 'e-material', 'e-rcolor', 'e-ribbon'].forEach(id => ['input', 'change'].forEach(ev => $('#' + id).addEventListener(ev, () => ribbonPreview('e'))));
 
 function openNewJob() {
   ['ticket', 'due', 'customer', 'title', 'size', 'inlay', 'part', 'ribbon', 'po', 'notes', 'upc', 'qty', 'lpr', 'qtydb', 'tq', 'start'].forEach(k => N(k).value = '');
+  N_RIB_OTHER = false;
   N_STOCK = null; N_STOCK_FILLED = {size: '', inlay: ''}; $('#n-part-msg').textContent = ''; $('#n-part-msg').className = 'fieldmsg stockmsg';
   N_PROOF = null; setRibbonFields('n', '', ''); setRibbonKind('n', false, true);
   fillSheetOptions(); N('sheet').value = ''; N_SHEET_AUTO = ''; N_AUTO_SPECIAL = false;
   N('ov').value = META.settings.default_overage_pct && +META.settings.default_overage_pct ? META.settings.default_overage_pct : '';
-  N_TEMPLATE = null; N_UPC_INFO = null; N_TMANUAL = false; N_MATCH = null; N_LAST_UPC = ''; N_START_UPC = ''; setSerialMode(''); $('#n-msg').textContent = ''; $('#n-upc-msg').textContent = ''; N('upc').classList.remove('bad');
+  N_TEMPLATE = null; N_UPC_INFO = null; N_TMANUAL = false; N_MATCH = null; N_LAST_UPC = ''; N_START_UPC = ''; N_PROOF_Q = ''; $('#n-proof').hidden = true; $('#n-proof').innerHTML = ''; setSerialMode(''); $('#n-msg').textContent = ''; $('#n-upc-msg').textContent = ''; N('upc').classList.remove('bad');
   njMark([]); N('files').value = ''; njFillNames(); N_TICKET_DUP = null; $('#n-ticket-msg').textContent = ''; setJobType('standard');
   renderTemplateMatch();
-  updateSummary(); openOv('ov-new'); setTimeout(() => N('ticket').focus(), 30);
+  updateSummary(); njPreview(); openOv('ov-new'); setTimeout(() => N('ticket').focus(), 30);
   api('/api/meta').then(m => { META.cdo_next = m.cdo_next; META.seq_next = m.seq_next; sheetChanged(); }).catch(() => {});   // the CDO series moves as jobs are made
 }
 function updateSummary() {   // the only total still shown is the warning about a nearly empty last DB file
@@ -1127,7 +1201,7 @@ function updateSummary() {   // the only total still shown is the warning about 
   sp.textContent = last && last < per * 0.1 ? `The last DB file only holds ${fmt(last)} rows because overage pushed past ${fmt(per)}. Leave Qty per DB file blank for a single file.` : '';
   sp.hidden = !sp.textContent;
 }
-['qty', 'ov', 'qtydb'].forEach(k => N(k).addEventListener('input', () => { updateSummary(); if (!$('#n-start-row').hidden) { startHint(); checkRange(); } }));
+['qty', 'ov', 'qtydb'].forEach(k => N(k).addEventListener('input', () => { updateSummary(); ribbonPreview('n'); if (!$('#n-start-row').hidden) { startHint(); checkRange(); } }));
 N('upc').addEventListener('input', debounce(checkNewUpc, 250));
 async function checkNewUpc() {
   const u = N('upc').value.trim(), msg = $('#n-upc-msg'); N_UPC_INFO = null; N('upc').classList.remove('bad');
@@ -1192,6 +1266,7 @@ function renderTemplateMatch() {
   if (N('tq').value.trim()) return;                  // the user is searching; leave their results alone
   const st = $('#n-tstat'), list = $('#n-tlist'), m = N_MATCH;
   const set = (cls, txt) => { st.className = 'tstat ' + cls; st.textContent = txt; };
+  njPreview();
   if (!m) { set('muted', ''); list.innerHTML = '<div class="none">Enter the UPC (or customer) and the best template is picked for you.</div>'; return; }
   const c = m.candidates, upcOk = N('upc').value.trim() && !upcProblem(N('upc').value.trim());
   if (N_TMANUAL) set(N_TEMPLATE ? 'ok' : 'muted', N_TEMPLATE ? 'Picked by you' : 'No template');
@@ -1203,8 +1278,54 @@ function renderTemplateMatch() {
   else set('muted', c.length ? 'Pick one, or enter the UPC' : '');
   const strong = r => r.startsWith('UPC') || r.startsWith('Used before for this UPC');
   list.innerHTML = c.map(t => `<label class="${t.id === N_TEMPLATE ? 'sel' : ''}"><input type="radio" name="ntpl" value="${t.id}" ${t.id === N_TEMPLATE ? 'checked' : ''}>
-      <span><span class="tn">${esc(t.file_name)}</span><span class="why">${t.reasons.map(r => `<i class="${strong(r) ? 'k' : ''}">${esc(r)}</i>`).join('')}</span><small title="${esc(t.file_path)}">${esc(tplWhere(t.file_path))}</small></span></label>`).join('')
+      <span><span class="tn">${esc(t.file_name)}</span><span class="why">${t.reasons.map(r => `<i class="${strong(r) || r.startsWith('Newest') ? 'k' : r === 'Older version' ? 'old' : ''}">${esc(r)}</i>`).join('')}</span><small title="${esc(t.file_path)}">${esc(tplWhere(t.file_path))}</small></span></label>`).join('')
     + `<label class="${!N_TEMPLATE ? 'sel' : ''}"><input type="radio" name="ntpl" value="" ${!N_TEMPLATE ? 'checked' : ''}><span>No template</span></label>`;
+}
+/* The proof for this UPC, beside the template it pulls with: approved, waiting for customer approval, or none.
+   Says which status the job will start in (On Hold until the proof is approved). */
+let N_PROOF_Q = '';
+const runProofCheck = debounce(async () => {
+  const box = $('#n-proof'), upc = N('upc').value.trim();
+  if (N_TYPE !== 'standard' || !upc || upcProblem(upc)) { N_PROOF_Q = ''; box.hidden = true; box.innerHTML = ''; return; }
+  const qs = new URLSearchParams({upc, customer: N('customer').value.trim(), label_size: N('size').value.trim(), ticket: N('ticket').value.trim()});
+  const q = qs.toString(); N_PROOF_Q = q;
+  let d; try { d = await api('/api/proof-check?' + qs); } catch (_) { return; }
+  if (N_PROOF_Q !== q) return;                                         // typed on since
+  if (d.state === 'unknown' && !d.message) { box.hidden = true; return; }
+  const title = [d.proof_id || d.hold_id, d.message].filter(Boolean).join('\n');
+  const h = proofCheckHtml(d.state, title, '', d.starts ? `Job starts ${esc(d.starts)}` : '');
+  box.innerHTML = h; box.hidden = false;
+}, 300);
+['upc', 'customer', 'size', 'ticket'].forEach(k => N(k).addEventListener('input', runProofCheck));
+/* Preview label: a button that opens the picked template's picture, with its date and whether a newer file exists */
+const NJ_TPL = {};
+function njPreview() {
+  const b = $('#n-pv-btn'); if (!b) return;
+  b.disabled = !N_TEMPLATE; b.title = N_TEMPLATE ? 'See the label picture for the picked template' : 'Pick a template first';
+}
+async function njPreviewOpen() {
+  if (!N_TEMPLATE) return;
+  const id = N_TEMPLATE;
+  try { NJ_TPL[id] = await api(`/api/templates/${id}`); } catch (e) { return toast(e.message, true); }
+  tlShowPic(id);
+}
+function njUseTemplate(id) { N_TEMPLATE = id; N_TMANUAL = true; N('tq').value = ''; renderTemplateMatch(); njPreviewOpen(); }
+async function tlShowPic(id) {
+  const t = NJ_TPL[id] || (TL.cur && TL.cur.id === id ? TL.cur : await api(`/api/templates/${id}`).catch(() => null)); if (!t) return;
+  $('#pic-title').textContent = t.name;
+  const body = $('#ov-pic .pic-body');
+  body.innerHTML = t.has_thumb || t.preview === 'unknown'
+    ? `<img id="pic-img" src="/api/templates/${id}/thumbnail?v=${TL.v}" alt="Label preview of ${esc(t.name)}" onerror="this.outerHTML='<div class=pic-none>No picture for this template yet. Add one to the Template Pictures folder.</div>'">`
+    : '<div class="pic-none">No picture for this template yet. Add one to the Template Pictures folder.</div>';
+  $('#pic-sub').textContent = `Last modified ${tlDate(t.modified, true)} (${tlAge(t.modified)})`;
+  const w = $('#pic-warn'), inJob = $('#ov-new').classList.contains('on') && N_TEMPLATE === id;
+  w.hidden = false; w.className = 'pic-warn';
+  if (t.missing) { w.classList.add('bad'); w.textContent = 'This file is no longer on disk. Pick another template or rescan.'; }
+  else if (t.newer) w.innerHTML = `<span><b>Older version.</b> A newer file for this label was saved ${esc(tlDate(t.newer.modified))}: ${esc(t.newer.name)}</span>`
+      + (inJob ? `<button type="button" class="btn sm primary" onclick="njUseTemplate(${t.newer.id})">Use the newest</button>` : `<button type="button" class="btn sm" onclick="closeOv('ov-pic');tlGo(${t.newer.id})">Open it</button>`);
+  else if ((t.family || []).length) { w.classList.add('ok'); w.textContent = 'This is the newest file for this label.'; }
+  else w.hidden = true;
+  openOv('ov-pic');
 }
 ['upc', 'customer', 'size', 'part'].forEach(k => N(k).addEventListener('input', runMatch));
 N('customer').addEventListener('change', runMatch);
@@ -1217,6 +1338,7 @@ N('tq').addEventListener('input', debounce(() => {
 $('#n-tlist').addEventListener('change', e => {
   if (e.target.name !== 'ntpl') return;
   N_TEMPLATE = e.target.value ? +e.target.value : null; N_TMANUAL = true;
+  njPreview();
   if (!N('tq').value.trim()) renderTemplateMatch();
   else { $('#n-tstat').className = 'tstat ok'; $('#n-tstat').textContent = N_TEMPLATE ? 'Picked by you' : 'No template'; }
 });
@@ -1257,7 +1379,7 @@ async function submitNewJob(allowDup = false, offline = null) {
   if (N_TICKET_DUP) return msg.textContent = `Ticket ${body.job_ticket.trim()} already has ${N_TICKET_DUP[0].job_number}. A ticket can only have one job.`, N('ticket').focus();
   const missing = njProblems({type: N_TYPE, customer: body.customer, title: body.title, by: body.created_by, upc: body.upc, qty: body.quantity, sheet: body.data_sheet});
   if (missing.length) return njMark(missing), N(missing[0].field).focus();
-  if (N('colored').checked && !body.ribbon_color) return msg.textContent = 'Pick the colored ribbon, or untick Colored ribbon', N('rcolor').focus();
+  if (N('colored').checked && !body.ribbon_color) return msg.textContent = 'Pick the ribbon', $('#n-rpick').focus();
   if (body.upc && upcProblem(body.upc)) return msg.textContent = 'Fix the UPC first', N('upc').focus();
   if (body.upc && !N_SMODE) { $('#n-smode-hint').style.color = 'var(--red)'; return msg.textContent = 'Choose Automatic or specify the start serial.', $('#n-smode button').focus(); }
   if (startProblem()) return msg.textContent = 'Start serial: ' + startProblem(), N('start').focus();
@@ -1276,6 +1398,7 @@ async function submitNewJob(allowDup = false, offline = null) {
     const onRolls = $('#v-rolls').classList.contains('on');
     if (r.warnings.length) JOB_WARN[r.job.id] = r.warnings.slice();
     r.warnings.forEach(w => toast(w, true, onRolls));   // on Roll tracking no job pane opens, so they wait to be dismissed
+    if (r.job.status === 'On Hold' && r.proof_check) toast(`${r.job_number} starts On Hold: proof ${r.proof_check.state === 'on_hold' ? 'waiting for customer approval' : 'not found'}`, true);
     if (r.rolls) printRollSheets([{id: r.job.id, number: r.job_number}]);
     STATUS_FILTER = 'all'; if (!$('#v-rolls').classList.contains('on')) { showView('jobs'); await loadJobs(); openJob(r.job.id); } else loadFloor();
     loadMeta();
@@ -1641,16 +1764,31 @@ async function applyTemplate(btn) {
 }
 
 /* ───────────────────────── templates page ───────────────────────── */
-const TL = {folder: null, sort: 'name', dir: 'asc', page: 1, per: 25, layout: 'list', sel: null, cur: null, data: null, tree: null, v: Date.now()};
-try { TL.layout = localStorage.getItem('jm_tpl_layout') === 'grid' ? 'grid' : 'list'; } catch (_) {}
+const TL = {customer: null, sort: 'modified', dir: 'desc', page: 1, per: 24, layout: 'grid', sel: null, cur: null, data: null, custs: null, v: Date.now()};
+try { TL.layout = localStorage.getItem('jm_tpl_layout') === 'list' ? 'list' : 'grid'; } catch (_) { TL.layout = 'grid'; }
 const kb = n => n == null ? '—' : n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
-const ICON_FOLDER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
 const thumbUrl = id => `/api/templates/${id}/thumbnail?v=${TL.v}`;
+/* '2026-12-03 14:05' -> 12/03/26 (+ the time) */
+const tlDate = (ts, time = false) => ts ? (time ? dayTime(ts) : day(ts)) : '—';
+/* how long ago, in days, months or years */
+function tlAge(ts) {
+  if (!ts) return '';
+  const days = Math.floor((Date.now() - new Date(ts.slice(0, 10) + 'T00:00')) / 86400000);
+  if (days <= 0) return 'today'; if (days === 1) return 'yesterday';
+  if (days < 45) return `${days} days ago`;
+  if (days < 548) { const m = Math.round(days / 30.4); return `${m} month${m === 1 ? '' : 's'} ago`; }
+  const y = Math.round(days / 365); return `${y} years ago`;
+}
+const tlRecent = ts => ts && (Date.now() - new Date(ts.slice(0, 10) + 'T00:00')) / 86400000 < 14;
+/* the part of the name after "Customer - ", when a customer is picked */
+const tlShort = t => TL.customer && t.name.toLowerCase().startsWith(t.customer.toLowerCase() + ' - ') ? t.name.slice(t.customer.length + 3) : t.name;
+const tlThumb = t => t.has_thumb || t.preview === 'unknown'
+  ? `<img src="${thumbUrl(t.id)}" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode('No preview'))">` : 'No preview';
 
 async function loadTemplates() {
-  try { await tlLoadFolders(); await tlLoadList(); } catch (e) { toast(e.message, true); }
+  try { await tlLoadCustomers(); await tlLoadList(); } catch (e) { toast(e.message, true); }
   tlSyncControls();
-  if (!TL.sel) $('#tl-detail').innerHTML = '<div class="none">Pick a template to see its preview, details and actions.</div>';
+  if (!TL.sel) $('#tl-detail').innerHTML = '<div class="none"><b style="display:block;color:var(--ink);font-size:14.5px;margin-bottom:6px">Pick a template</b>Its label picture shows here, with when the file was last changed and whether a newer file exists.</div>';
 }
 function tlSyncControls() {
   $('#tl-v-list').setAttribute('aria-pressed', TL.layout === 'list'); $('#tl-v-grid').setAttribute('aria-pressed', TL.layout === 'grid');
@@ -1659,58 +1797,71 @@ function tlSyncControls() {
 }
 function tlSetLayout(l) { TL.layout = l; try { localStorage.setItem('jm_tpl_layout', l); } catch (_) {} tlSyncControls(); if (TL.data) tlRenderList(); }
 
-/* folders */
-async function tlLoadFolders() {
-  const d = await api('/api/templates/folders'); TL.tree = d;
-  const items = [['', 'All templates', 0, d.total]];
-  if (d.top) items.push(['.', 'Top level', 0, d.top]);
-  d.folders.forEach(f => items.push([f.path, f.name, f.depth, f.count]));
-  const cur = TL.folder === null ? '' : TL.folder;
-  $('#tl-tree').innerHTML = items.map(([p, n, dep, c]) => `<button type="button" class="tl-f${p === cur ? ' on' : ''}" style="--d:${dep}" data-f="${esc(p)}" ${p === cur ? 'aria-current="true"' : ''}>${ICON_FOLDER}<span class="n">${esc(n)}</span><span class="c">${fmt(c)}</span></button>`).join('');
-  $('#tl-folder-sel').innerHTML = items.map(([p, n, dep, c]) => `<option value="${esc(p)}"${p === cur ? ' selected' : ''}>${'  '.repeat(dep)}${esc(n)} (${fmt(c)})</option>`).join('');
+/* customers (left pane) */
+async function tlLoadCustomers() {
+  TL.custs = await api('/api/templates/customers');
+  if (TL.customer !== null && !TL.custs.customers.some(c => c.name.toLowerCase() === TL.customer.toLowerCase())) TL.customer = null;
+  tlRenderCustomers();
 }
-$('#tl-tree').addEventListener('click', e => { const b = e.target.closest('.tl-f'); if (b) tlPickFolder(b.dataset.f); });
-function tlPickFolder(f) { TL.folder = f === '' ? null : f; TL.page = 1; tlLoadFolders().then(tlLoadList).catch(e => toast(e.message, true)); }
+function tlRenderCustomers() {
+  const d = TL.custs, cur = TL.customer === null ? '' : TL.customer.toLowerCase(), q = $('#tl-cq').value.trim().toLowerCase();
+  const sub = c => `<span class="s">${c.latest ? `<span title="Last change ${esc(tlDate(c.latest, true))}">Updated ${esc(tlAge(c.latest))}</span>` : 'No dates yet'}${c.older ? ` <span class="old">${c.older} older</span>` : ''}</span>`;
+  const shown = d.customers.filter(c => !q || c.name.toLowerCase().includes(q));
+  const av = n => { const w = n.split(/\s+/).filter(Boolean); let h = 0; for (const ch of n) h = (h * 31 + ch.charCodeAt(0)) % 360;
+    return `<span class="av" style="--h:${h}" aria-hidden="true">${esc(((w[0] || '?')[0] + (w[1] ? w[1][0] : '')).toUpperCase())}</span>`; };
+  $('#tl-clist').innerHTML = (q ? '' : `<button type="button" class="tl-c all${cur === '' ? ' on' : ''}" data-c="" ${cur === '' ? 'aria-current="true"' : ''}><span class="av" aria-hidden="true">All</span><span class="n">All customers</span><span class="c">${fmt(d.total)}</span></button>`)
+    + shown.map(c => `<button type="button" class="tl-c${c.name.toLowerCase() === cur ? ' on' : ''}" data-c="${esc(c.name)}" ${c.name.toLowerCase() === cur ? 'aria-current="true"' : ''}>
+      ${av(c.name)}<span class="n">${esc(c.name)}</span><span class="c">${fmt(c.count)}</span>${sub(c)}</button>`).join('')
+    + (shown.length ? '' : '<div class="tl-cnone">No customer matches that.</div>');
+  $('#tl-cust-sel').innerHTML = `<option value="">All customers (${fmt(d.total)})</option>` + d.customers.map(c => `<option value="${esc(c.name)}"${c.name.toLowerCase() === cur ? ' selected' : ''}>${esc(c.name)} (${fmt(c.count)})</option>`).join('');
+}
+$('#tl-clist').addEventListener('click', e => { const b = e.target.closest('.tl-c'); if (b) tlPickCustomer(b.dataset.c); });
+$('#tl-cq').oninput = () => TL.custs && tlRenderCustomers();
+$('#tl-cq').addEventListener('keydown', e => { if (e.key === 'Enter') { const b = $('#tl-clist .tl-c'); if (b) { e.preventDefault(); tlPickCustomer(b.dataset.c); } } });
+function tlPickCustomer(c) {
+  TL.customer = c === '' ? null : c; TL.page = 1;
+  if (TL.custs) tlRenderCustomers();
+  tlLoadList().catch(e => toast(e.message, true));
+}
 
 /* list */
 async function tlLoadList() {
   const p = new URLSearchParams({per: TL.per, page: TL.page, sort: TL.sort, dir: TL.dir, q: $('#q-templates').value.trim()});
-  if (TL.folder !== null) p.set('folder', TL.folder);
+  if (TL.customer !== null) p.set('customer', TL.customer);
   const d = await api('/api/templates?' + p); TL.data = d; TL.page = d.page;
   tlRenderPath(); tlRenderList(); tlRenderPager(d);
 }
 function tlRenderPath() {
-  const q = $('#q-templates').value.trim(), f = TL.folder;
-  const parts = f && f !== '.' ? f.split('/') : [];
-  let h = parts.length || f === '.' ? '<button type="button" class="btn sm quiet" onclick="tlPickFolder(\'\')">All templates</button>' : '<b>All templates</b>';
-  if (f === '.') h += ' / <b>Top level</b>';
-  parts.forEach((p, i) => { const path = parts.slice(0, i + 1).join('/');
-    h += i === parts.length - 1 ? ` / <b>${esc(p)}</b>` : ` / <button type="button" class="btn sm quiet" data-f="${esc(path)}" onclick="tlPickFolder(this.dataset.f)">${esc(p)}</button>`; });
+  const q = $('#q-templates').value.trim(), c = TL.customer;
+  const info = c && TL.custs ? TL.custs.customers.find(x => x.name.toLowerCase() === c.toLowerCase()) : null;
+  let h = c ? `<button type="button" class="btn sm quiet" onclick="tlPickCustomer('')">All customers</button> / <b>${esc(c)}</b>` : '<b>All customers</b>';
+  if (info) h += ` <span>· ${fmt(info.count)} template${info.count === 1 ? '' : 's'} · last change ${esc(tlDate(info.latest))}</span>`;
   if (q) h += ` <span>matching “${esc(q)}”</span> <button type="button" class="btn sm quiet" onclick="$('#q-templates').value='';TL.page=1;tlLoadList()">Clear search</button>`;
   $('#tl-path').innerHTML = h;
 }
 function tlRenderList() {
   const d = TL.data, box = $('#tl-list');
-  if (TL.tree && !TL.tree.root_ok) { box.innerHTML = `<div class="empty">The Master Templates folder isn't reachable:<br><span class="data">${esc(TL.tree.root)}</span><br>Check the path in Settings, then rescan.</div>`; return; }
+  if (TL.custs && !TL.custs.root_ok) { box.innerHTML = `<div class="empty">The Master Templates folder isn't reachable:<br><span class="data">${esc(TL.custs.root)}</span><br>Check the path in Settings, then rescan.</div>`; return; }
   if (!d.templates.length) {
     const q = $('#q-templates').value.trim();
-    box.innerHTML = `<div class="empty">${q ? 'No templates match that search.' : TL.folder !== null ? 'No templates in this folder yet.' : 'No templates yet.'}
+    box.innerHTML = `<div class="empty">${q ? 'No templates match that search.' : TL.customer !== null ? 'No templates for this customer yet.' : 'No templates yet.'}
       <br>${q ? '' : 'Use <b>Add template</b> to put a .btw file here, or <b>Rescan folder</b> to pick up files added on disk.'}</div>`; return;
   }
+  const oldBadge = t => t.newer ? `<span class="tl-badge old" title="A newer file for this label was saved ${esc(tlDate(t.newer.modified, true))}: ${esc(t.newer.name)}">Older version</span>` : '';
   if (TL.layout === 'grid') {
-    box.innerHTML = `<div class="tgrid">${d.templates.map(t => `<button type="button" class="tcard${t.id === TL.sel ? ' sel' : ''}" data-id="${t.id}" aria-label="${esc(t.name)}" aria-pressed="${t.id === TL.sel}">
-      <span class="img">${t.has_thumb ? `<img src="${thumbUrl(t.id)}" alt="" loading="lazy">` : 'No preview'}</span>
-      <span class="b">${esc(t.name)}<small>${esc(t.folder || 'Top level')} · ${kb(t.size)}${t.missing ? ' · file missing' : ''}</small></span></button>`).join('')}</div>`;
+    box.innerHTML = `<div class="tgrid">${d.templates.map(t => `<button type="button" class="tcard${t.id === TL.sel ? ' sel' : ''}${t.newer ? ' older' : ''}" data-id="${t.id}" aria-label="${esc(t.name)}" aria-pressed="${t.id === TL.sel}">
+      <span class="img">${tlThumb(t)}</span>
+      <span class="b">${esc(tlShort(t))}
+        <small class="${tlRecent(t.modified) ? 'recent' : ''}">Modified ${esc(tlDate(t.modified))} · ${esc(tlAge(t.modified))}</small>${oldBadge(t)}${t.missing ? '<span class="tl-flag">file missing</span>' : ''}</span></button>`).join('')}</div>`;
     return;
   }
   const sortBtn = (k, label, cls = '') => `<th class="${cls}" scope="col" aria-sort="${TL.sort === k ? (TL.dir === 'asc' ? 'ascending' : 'descending') : 'none'}"><button type="button" class="th-sort${TL.sort === k ? ' on' : ''}" onclick="tlSortBy('${k}')">${label}<span class="arrow" aria-hidden="true">${TL.sort === k ? (TL.dir === 'asc' ? '▲' : '▼') : '↕'}</span></button></th>`;
-  box.innerHTML = `<table class="tl-table"><thead><tr><th class="th" scope="col"><span class="sr">Preview</span></th>${sortBtn('name', 'Name')}<th class="tl-hide-sm" scope="col">Folder</th>${sortBtn('modified', 'Modified', 'num tl-hide-sm tl-md')}${sortBtn('size', 'Size', 'num tl-hide-sm tl-md')}${sortBtn('used', 'Used', 'num')}</tr></thead>
-    <tbody id="tl-rows">${d.templates.map(t => `<tr tabindex="0" data-id="${t.id}" class="${t.id === TL.sel ? 'sel' : ''}" ${t.id === TL.sel ? 'aria-current="true"' : ''}>
-      <td class="th"><span class="thumb">${t.has_thumb ? `<img src="${thumbUrl(t.id)}" alt="" loading="lazy">` : 'none'}</span></td>
-      <td><span class="tl-nm">${esc(t.name)}${t.missing ? '<span class="tl-flag">file missing</span>' : ''}</span></td>
-      <td class="tl-hide-sm sub">${esc(t.folder || 'Top level')}</td>
-      <td class="num tl-hide-sm tl-md">${esc(day(t.modified))}</td><td class="num tl-hide-sm tl-md">${kb(t.size)}</td>
-      <td class="num">${t.used ? fmt(t.used) + (t.used === 1 ? ' job' : ' jobs') : '<span class="sub">–</span>'}</td></tr>`).join('')}</tbody></table>`;
+  box.innerHTML = `<table class="tl-table"><thead><tr><th class="th" scope="col"><span class="sr">Preview</span></th>${sortBtn('name', 'Template')}${sortBtn('modified', 'Last modified')}${sortBtn('used', 'Used', 'num tl-hide-sm')}</tr></thead>
+    <tbody id="tl-rows">${d.templates.map(t => `<tr tabindex="0" data-id="${t.id}" class="${t.id === TL.sel ? 'sel' : ''}${t.newer ? ' older' : ''}" ${t.id === TL.sel ? 'aria-current="true"' : ''}>
+      <td class="th"><span class="thumb">${tlThumb(t)}</span></td>
+      <td><span class="tl-nm">${esc(tlShort(t))}${oldBadge(t)}${t.missing ? '<span class="tl-flag">file missing</span>' : ''}<small>${TL.customer ? '' : esc(t.customer) + ' · '}${esc(t.folder || 'Top level')}</small></span></td>
+      <td class="tl-mod${tlRecent(t.modified) ? ' recent' : ''}"><b>${esc(tlDate(t.modified))}</b><small>${esc(tlAge(t.modified))}</small></td>
+      <td class="num tl-hide-sm">${t.used ? fmt(t.used) + (t.used === 1 ? ' job' : ' jobs') : '<span class="sub">–</span>'}</td></tr>`).join('')}</tbody></table>`;
 }
 function tlSortBy(k) { if (TL.sort === k) TL.dir = TL.dir === 'asc' ? 'desc' : 'asc'; else { TL.sort = k; TL.dir = k === 'name' ? 'asc' : 'desc'; } TL.page = 1; tlSyncControls(); tlLoadList(); }
 $('#tl-sort').onchange = e => { [TL.sort, TL.dir] = e.target.value.split(':'); TL.page = 1; tlLoadList(); };
@@ -1745,17 +1896,33 @@ async function tlSelect(id) {
   try { TL.cur = await api(`/api/templates/${id}`); } catch (e) { TL.sel = null; TL.cur = null; toast(e.message, true); return loadTemplates(); }
   if (TL.sel === id) tlRenderDetail(TL.cur);
 }
+/* open a template from the detail pane (e.g. the newer version), switching customer if needed */
+async function tlGo(id) {
+  const t = await api(`/api/templates/${id}`).catch(e => { toast(e.message, true); return null; }); if (!t) return;
+  if (TL.customer !== null && TL.customer.toLowerCase() !== t.customer.toLowerCase()) { TL.customer = t.customer; tlRenderCustomers(); }
+  TL.page = 1; await tlLoadList(); await tlSelect(id);
+  const r = document.querySelector(`#tl-list [data-id="${id}"]`); if (r) r.scrollIntoView({block: 'nearest'});
+}
 function tlRenderDetail(t) {
   const jobsMore = t.used - t.jobs.length;
+  const pvNote = t.preview === 'uploaded'
+    ? `Preview picture added ${esc(tlDate(t.preview_date))}${t.preview_date && t.modified && t.preview_date < t.modified ? ' <span class="warn">older than the file: it may not match</span>' : ''}`
+    : t.preview === 'folder' ? `From Template Pictures: ${esc(t.picture_file || '')}, saved ${esc(tlDate(t.preview_date))}${t.preview_date && t.modified && t.preview_date < t.modified ? ' <span class="warn">older than the template: it may not match</span>' : ''}`
+    : t.preview === 'auto' ? 'Preview from inside the BarTender file' : '';
+  const fam = t.family || [];
   $('#tl-detail').innerHTML = `
     ${t.missing ? '<div class="td-warn" role="alert">The file is no longer on disk. Rescan the folder, or replace it with a new file.</div>' : ''}
-    <div class="td-img">${t.has_thumb ? `<img src="${thumbUrl(t.id)}" alt="Preview of ${esc(t.name)}">` : 'No preview yet'}</div>
-    <div style="margin-top:6px"><label class="btn sm quiet" style="display:inline-block">${t.has_thumb ? 'Change preview image' : 'Add preview image'}
-      <input type="file" accept="image/*" hidden onchange="tlPreview(${t.id}, this)"></label></div>
+    <div class="td-img">${t.has_thumb ? `<img src="${thumbUrl(t.id)}" alt="Preview of ${esc(t.name)}" title="Show larger" onclick="tlShowPic(${t.id})">` : 'No preview yet. Paste a screenshot (Ctrl+V) or add a picture.'}</div>
+    <div class="td-pv">${pvNote ? `<span>${pvNote}</span>` : ''}
+      <label class="btn sm quiet">${t.preview === 'uploaded' ? 'Change picture' : 'Add picture'}<input type="file" accept="image/*" hidden onchange="tlPreview(${t.id}, this)"></label>
+      ${t.preview === 'uploaded' ? `<button type="button" class="btn sm quiet" onclick="tlPreviewReset(${t.id})">Remove added picture</button>` : ''}</div>
     <h2>${esc(t.name)}</h2>
+    <div class="td-big"><span>Last modified</span><b>${esc(tlDate(t.modified, true))}</b><small>${esc(tlAge(t.modified))}</small></div>
+    ${t.newer ? `<div class="td-old" role="status"><b>A newer file exists.</b> <a onclick="tlGo(${t.newer.id})">${esc(t.newer.name)}</a> was saved ${esc(tlDate(t.newer.modified, true))}. Check which one the job should use.</div>`
+      : fam.length ? '<div class="td-ok" role="status">This is the newest file for this label.</div>' : ''}
     <div class="td-path"><span>${esc(t.file_path)}</span><button type="button" class="btn sm quiet" onclick="tlCopyPath()">Copy path</button></div>
-    <dl class="td-meta"><dt>Folder</dt><dd>${esc(t.folder || 'Top level')}</dd><dt>Size</dt><dd>${kb(t.size)}</dd>
-      <dt>Modified</dt><dd>${esc(t.modified || '—')}</dd><dt>Used on</dt><dd>${t.used ? fmt(t.used) + (t.used === 1 ? ' job' : ' jobs') : 'no jobs yet'}</dd></dl>
+    <dl class="td-meta"><dt>Customer</dt><dd>${esc(t.customer)}</dd><dt>Folder</dt><dd>${esc(t.folder || 'Top level')}</dd><dt>Size</dt><dd>${kb(t.size)}</dd>
+      <dt>Used on</dt><dd>${t.used ? fmt(t.used) + (t.used === 1 ? ' job' : ' jobs') : 'no jobs yet'}</dd></dl>
     <div class="td-acts">
       <a class="btn primary full" href="/api/templates/${t.id}/download" ${t.missing ? 'aria-disabled="true"' : ''}>Download .btw to edit in BarTender</a>
       <label class="btn">Replace file<input type="file" accept=".btw" hidden onchange="tlReplace(${t.id}, this)"></label>
@@ -1764,8 +1931,9 @@ function tlRenderDetail(t) {
       <button type="button" class="btn" onclick="tlDuplicate()">Duplicate</button>
       <button type="button" class="btn danger full" onclick="tlRemove()">Remove from library</button></div>
     <p class="td-note">BarTender files can't be edited in the browser. Download, change it in BarTender, then use Replace file. The old file is kept under Previous versions.</p>
+    ${fam.length ? `<div class="td-sec"><h3>Other files for this label</h3><ul>${fam.map(f => `<li><a onclick="tlGo(${f.id})">${esc(f.name)}</a><span class="sub">${esc(tlDate(f.modified))}</span></li>`).join('')}</ul></div>` : ''}
     <div class="td-sec"><h3>Used on jobs</h3>${t.jobs.length ? `<ul>${t.jobs.map(j => `<li><a onclick="openJob(${j.id})">${esc(j.customer || '')} ${esc(j.job_ticket || j.job_number)}</a><span class="sub">${esc(j.status)}</span></li>`).join('')}</ul>${jobsMore > 0 ? `<p class="td-note">and ${fmt(jobsMore)} more</p>` : ''}` : '<p class="td-note">No job has copied this template yet.</p>'}</div>
-    <div class="td-sec"><h3>Previous versions</h3>${t.versions.length ? `<ul>${t.versions.map(v => `<li><a href="/api/templates/${t.id}/versions/${encodeURIComponent(v.file)}">${esc(v.modified)}</a><span class="sub">${kb(v.size)}</span></li>`).join('')}</ul>` : '<p class="td-note">None. Replacing the file saves the old one here.</p>'}</div>`;
+    <div class="td-sec"><h3>Previous versions</h3>${t.versions.length ? `<ul>${t.versions.map(v => `<li><a href="/api/templates/${t.id}/versions/${encodeURIComponent(v.file)}">${esc(tlDate(v.modified, true))}</a><span class="sub">${kb(v.size)}</span></li>`).join('')}</ul>` : '<p class="td-note">None. Replacing the file saves the old one here.</p>'}</div>`;
 }
 function tlCopyPath() { copyText(TL.cur.file_path).then(() => toast('Path copied')); }
 
@@ -1787,7 +1955,7 @@ async function tlDlgDone(ok) {
 $('#tp2-ok').onclick = () => tlDlgDone(true); $('#tp2-cancel').onclick = () => tlDlgDone(false);
 $('#tp2-input').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); tlDlgDone(true); } });
 async function tlRefresh(selectId) {
-  await tlLoadFolders(); await tlLoadList(); tlSyncControls();
+  await tlLoadCustomers(); await tlLoadList(); tlSyncControls();
   if (selectId) await tlSelect(selectId);
 }
 async function tlRename() {
@@ -1797,20 +1965,15 @@ async function tlRename() {
 }
 async function tlMove() {
   const t = TL.cur; if (!await tlWho()) return;
+  const folders = await api('/api/templates/folders').then(d => d.folders.map(f => f.path)).catch(() => []);
   tlDialog({title: 'Move to folder', sub: 'Pick a folder, or type a new name to create one. Leave it blank for the top level.', label: 'Folder',
-    value: t.folder, ok: 'Move', list: TL.tree.folders.map(f => f.path),
+    value: t.folder, ok: 'Move', list: folders,
     submit: async v => { await api(`/api/templates/${t.id}/move`, {method: 'POST', body: {folder: v}}); toast('Moved'); await tlRefresh(t.id); }});
 }
 async function tlDuplicate() {
   const t = TL.cur; if (!await tlWho()) return;
   tlDialog({title: 'Duplicate template', sub: 'The copy goes in the same folder. Handy as a starting point for a new customer.', label: 'Name of the copy',
     value: `${t.name} copy`, ok: 'Duplicate', submit: async v => { const d = await api(`/api/templates/${t.id}/duplicate`, {method: 'POST', body: {name: v}}); toast('Copy created'); await tlRefresh(d.id); }});
-}
-async function tlNewFolder() {
-  if (!await tlWho()) return;
-  const parent = TL.folder && TL.folder !== '.' ? TL.folder : '';
-  tlDialog({title: 'New folder', sub: parent ? `It will be created inside ${parent}.` : 'It will be created in Master Templates.', label: 'Folder name', ok: 'Create folder',
-    submit: async v => { const d = await api('/api/templates/folders', {method: 'POST', body: {parent, name: v}}); toast('Folder created'); TL.folder = d.path; TL.page = 1; await tlRefresh(); }});
 }
 async function tlReplace(id, input) {
   const f = input.files[0]; input.value = ''; if (!f) return;
@@ -1827,6 +1990,25 @@ async function tlRemove() {
   try { await api(`/api/templates/${t.id}/remove`, {method: 'POST'}); toast('Removed'); TL.sel = null; TL.cur = null; await loadTemplates(); }
   catch (e) { toast(e.message, true); }
 }
+/* new uploads go in the folder where most of the picked customer's templates already are */
+function tlCustFolder() {
+  const c = TL.customer && TL.custs ? TL.custs.customers.find(x => x.name.toLowerCase() === TL.customer.toLowerCase()) : null;
+  return c ? c.folder || '' : '';
+}
+async function tlPreviewReset(id) {
+  try { await api(`/api/templates/${id}/thumbnail`, {method: 'DELETE'}); toast('Added picture removed'); TL.v = Date.now(); await tlRefresh(id); }
+  catch (e) { toast(e.message, true); }
+}
+/* paste a screenshot (e.g. Win+Shift+S in BarTender, then Ctrl+V here) as the selected template's preview */
+document.addEventListener('paste', async e => {
+  if (!$('#v-templates').classList.contains('on')) return;
+  if (!TL.cur || e.target.closest('input, textarea, [contenteditable]')) return;
+  const item = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith('image/')); if (!item) return;
+  e.preventDefault();
+  const f = item.getAsFile(), fd = new FormData(); fd.append('file', f, 'pasted.png');
+  try { await api(`/api/templates/${TL.cur.id}/thumbnail`, {method: 'POST', body: fd}); toast('Preview saved from the clipboard'); TL.v = Date.now(); await tlRefresh(TL.cur.id); }
+  catch (err) { toast(err.message, true); }
+});
 async function tlPreview(id, input) {
   const f = input.files[0]; input.value = ''; if (!f) return;
   const fd = new FormData(); fd.append('file', f);
@@ -1836,10 +2018,45 @@ async function tlPreview(id, input) {
 $('#tl-upload').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   if (!await tlWho()) return;
-  const fd = new FormData(); fd.append('file', f); fd.append('folder', TL.folder && TL.folder !== '.' ? TL.folder : '');
+  const fd = new FormData(); fd.append('file', f); fd.append('folder', tlCustFolder());
   try { const d = await api('/api/templates/upload', {method: 'POST', body: fd}); toast(`Added ${f.name}`); await tlRefresh(d.id); }
   catch (err) { toast(err.message, true); }
 };
+/* bulk preview pictures: check the zip first, show what matches, then import */
+let TL_PICS = null;
+$('#tl-pics').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  if (!await tlWho()) return;
+  const fd = new FormData(); fd.append('file', f); fd.append('apply', '0'); fd.append('replace', '1');
+  let d; try { d = await api('/api/templates/thumbnails/import', {method: 'POST', body: fd}); } catch (err) { return toast(err.message, true); }
+  TL_PICS = {file: f, check: d}; tlPicsRender(); openOv('ov-timp');
+};
+function tlPicsRender() {
+  const d = TL_PICS.check, rep = $('#ti-replace') ? $('#ti-replace').checked : false;
+  const had = d.matched.filter(m => m.had_picture), fresh = d.matched.filter(m => !m.had_picture);
+  const n = fresh.length + (rep ? had.length : 0);
+  const list = (title, items, open = false) => items.length ? `<details ${open ? 'open' : ''}><summary>${title} (${fmt(items.length)})</summary><ul class="ti-list">${items.map(x => `<li>${x}</li>`).join('')}</ul></details>` : '';
+  $('#ti-body').className = 'm-body stack ti-body';
+  $('#ti-body').innerHTML = `<p style="margin:0;font-size:13.5px;color:var(--muted)">${esc(TL_PICS.file.name)}: each picture goes to the template with the same name (the extension and upper/lower case don't matter).</p>
+    <div class="ti-sum"><div><b>${fmt(fresh.length)}</b>new pictures</div><div><b>${fmt(had.length)}</b>templates already have one</div><div><b>${fmt(d.unmatched.length)}</b>pictures with no matching template</div></div>
+    ${had.length ? `<label class="ck" style="display:flex;gap:8px;font-size:13.5px"><input type="checkbox" id="ti-replace" ${rep ? 'checked' : ''} onchange="tlPicsRender()"> Replace the ${fmt(had.length)} picture${had.length === 1 ? '' : 's'} already added</label>` : ''}
+    ${list('Will be added', fresh.map(m => esc(m.template)), !had.length && fresh.length <= 30)}
+    ${list(rep ? 'Will be replaced' : 'Kept as they are', had.map(m => esc(m.template)))}
+    ${list('No template with this name', d.unmatched.map(esc), true)}
+    ${list('Skipped', d.bad.map(b => `${esc(b.file)} <span class="sub">(${esc(b.why)})</span>`))}`;
+  $('#ti-ok').textContent = n ? `Import ${fmt(n)} picture${n === 1 ? '' : 's'}` : 'Nothing to import';
+  $('#ti-ok').disabled = !n; $('#ti-msg').textContent = '';
+}
+async function tlPicsApply(btn) {
+  const fd = new FormData(); fd.append('file', TL_PICS.file); fd.append('apply', '1');
+  fd.append('replace', $('#ti-replace') && $('#ti-replace').checked ? '1' : '0');
+  btn.disabled = true;
+  try {
+    const d = await api('/api/templates/thumbnails/import', {method: 'POST', body: fd});
+    closeOv('ov-timp'); toast(`Imported ${fmt(d.matched.length)} picture${d.matched.length === 1 ? '' : 's'}`);
+    TL.v = Date.now(); await tlRefresh(TL.sel);
+  } catch (e) { $('#ti-msg').textContent = e.message; } finally { btn.disabled = false; }
+}
 async function syncTemplates(btn) {
   btn.disabled = true; btn.textContent = 'Scanning…';
   try { const d = await api('/api/templates/sync', {method: 'POST'}); toast(`Found ${fmt(d.found)} templates. ${d.added} added, ${d.hidden} no longer on disk.`); if (d.warning) toast(d.warning, true); await loadTemplates(); }
@@ -1849,7 +2066,8 @@ async function syncTemplates(btn) {
 /* ───────────────────────── settings ───────────────────────── */
 async function loadSettings() {
   await loadMeta(); const s = META.settings;
-  $('#s-operator').value = operator(); $('#s-btw').value = s.btw_template_dir; $('#s-ovg').value = s.default_overage_pct; $('#s-autoarch').value = s.auto_archive_hours; $('#s-autoarch-cx').checked = s.auto_archive_cancelled;
+  $('#s-operator').value = operator(); $('#s-btw').value = s.btw_template_dir; $('#s-pics').value = s.template_pictures_dir || ''; $('#s-ovg').value = s.default_overage_pct; $('#s-autoarch').value = s.auto_archive_hours; $('#s-autoarch-cx').checked = s.auto_archive_cancelled;
+  $('#s-rroll').value = s.ribbon_roll_m; $('#s-rgap').value = s.ribbon_gap_in; $('#s-rwaste').value = s.ribbon_waste_pct;
   $('#s-bdir').value = s.backup_dir; $('#s-bint').value = s.backup_interval_hours; $('#s-bkeep').value = s.backup_keep; $('#s-bauto').value = s.backup_auto ? '1' : '0';
   $('#s-printers').value = s.printers || ''; $('#s-encoders').value = s.encoders || '';
   loadDataPanel(); loadBackups(); showHelperState(); showPrintState(); loadRewind(); loadFloorLink();
@@ -1872,11 +2090,59 @@ function pickSection(saved, keys, fallback) {
 }
 /* sections-logic:end */
 const navKeys = (sel, attr) => [...document.querySelectorAll(sel + ' button[' + attr + ']')].map(b => b.getAttribute(attr));
+let RB_INV = null;
+async function loadRibbonNeeds() {
+  const box = $('#rb-needs');
+  try { RB_INV = await api('/api/ribbon/inventory'); } catch (e) { box.innerHTML = `<p class="fieldmsg bad">${esc(e.message)}</p>`; return; }
+  const d = RB_INV, n = v => (Math.round(v * 100) / 100).toLocaleString();
+  const ST = {short: ['bad', 'Short'], low: ['warn', 'Reorder'], ok: ['ok', 'OK']};
+  const rows = d.ribbons.map((g, i) => `<tr class="rbrow-${g.state}">
+      <td class="rb-name" title="${esc(g.code)}">${g.color ? `<span class="rb-color">${esc(g.color)}</span> <span class="data">${esc(g.code.replace(/^RL GENIUS CSO /, '').replace(/x300m$/, ''))}</span>` : `<b class="data">${esc(g.code)}</b>`}</td><td>${esc(g.width || '')}</td>
+      <td><input class="i rb-num" id="rb-oh-${i}" type="number" min="0" step="0.5" value="${g.on_hand}" aria-label="Rolls on hand of ${esc(g.code)} ${esc(g.width)}"
+        onkeydown="if(event.key==='Enter')rbSave(${i},'count')"></td>
+      <td><span class="rb-acts"><button class="btn sm quiet" onclick="rbAdjust(${i}, 1)" title="Rolls received">+ In</button><button class="btn sm quiet" onclick="rbAdjust(${i}, -1)" title="Rolls used">− Out</button></span></td>
+      <td class="num" title="${esc(g.jobs.map(x => x.job + ': ' + x.rolls).join(', '))}">${g.needed ? n(g.needed) : '—'}${g.jobs.length ? ` <small>(${g.jobs.length} job${g.jobs.length > 1 ? 's' : ''})</small>` : ''}</td>
+      <td class="num"><b>${n(g.after)}</b></td>
+      <td><input class="i rb-num" id="rb-ro-${i}" type="number" min="0" step="0.5" value="${g.reorder_at ?? ''}" placeholder="—" aria-label="Reorder at"
+        onkeydown="if(event.key==='Enter')rbSave(${i},'reorder')"></td>
+      <td><span class="rb-st ${ST[g.state][0]}">${ST[g.state][1]}</span></td>
+      <td><button class="btn sm" onclick="rbSave(${i})">Save</button></td></tr>`).join('');
+  box.innerHTML = `<div style="overflow:auto"><table class="dtab rb-inv"><thead><tr><th>Ribbon</th><th>Width</th><th>On hand</th><th></th>
+      <th class="num">Jobs need</th><th class="num">Left</th><th>Reorder</th><th>Status</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+    + (d.missing.length ? `<details style="margin-top:10px"><summary>${d.missing.length} open job${d.missing.length > 1 ? 's are' : ' is'} not counted (no material or label size)</summary><p class="d">${d.missing.map(x => `<a onclick="openJob(${x.id})">${esc(x.job)}</a> (${esc(x.why)})`).join(', ')}.</p></details>` : '')
+    + (d.log.length ? `<details style="margin-top:10px"><summary>Recent changes</summary><table class="dtab"><tbody>${d.log.map(l =>
+        `<tr><td class="nw">${esc(l.ts)}</td><td><span class="data">${esc(l.code)}</span> ${esc(l.width)}</td><td class="num">${l.change > 0 ? '+' : ''}${n(l.change)}</td><td class="num">${n(l.on_hand)} on hand</td><td>${esc(l.note || '')}</td><td>${esc(l.who || '')}</td></tr>`).join('')}</tbody></table></details>` : '')
+    + `<div style="margin-top:10px"><button class="btn sm" onclick="loadRibbonNeeds()">Refresh</button></div>`;
+}
+async function rbPost(body) {
+  try { await api('/api/ribbon/inventory', {method: 'POST', body: {...body, operator: operator()}}); toast('Ribbon inventory saved'); }
+  catch (e) { toast(e.message, true); }
+  loadRibbonNeeds();
+}
+function rbSave(i) {
+  const g = RB_INV.ribbons[i], oh = $('#rb-oh-' + i).value, ro = $('#rb-ro-' + i).value;
+  const body = {code: g.code, width: g.width, reorder_at: ro};
+  if (oh !== '' && +oh !== g.on_hand) body.on_hand = oh;
+  rbPost(body);
+}
+async function rbAdjust(i, sign) {
+  const g = RB_INV.ribbons[i], inn = sign > 0;
+  const saved = await ask({title: inn ? 'Rolls received' : 'Rolls used', ok: inn ? 'Add rolls' : 'Take off rolls',
+    html: `<p>${esc(g.code)} ${esc(g.width || '')}. On hand now: ${g.on_hand}.</p>
+      <label class="f">How many rolls?<input class="i" id="rb-n" type="number" min="0" step="0.5" value="1" onkeydown="if(event.key==='Enter'){event.preventDefault();$('#ask-ok').click()}"></label>`,
+    run: async () => {
+      const n = +$('#rb-n').value;
+      if (!(n > 0)) throw new Error('Type how many rolls');
+      await api('/api/ribbon/inventory', {method: 'POST', body: {code: g.code, width: g.width, add: sign * n, note: inn ? 'received' : 'used', operator: operator()}});
+    }});
+  if (saved) { toast('Ribbon inventory saved'); loadRibbonNeeds(); }
+}
 function setToolsSection(k) {
   k = pickSection(k, navKeys('#tool-nav', 'data-tool'), 'roll');
   setPref('toolsec', k);
   document.querySelectorAll('#tool-nav button').forEach(b => { const on = b.dataset.tool === k; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
   document.querySelectorAll('#v-tools .panel[data-tool]').forEach(el => el.classList.toggle('show', el.dataset.tool === k));
+  if (k === 'ribbon' && META) loadRibbonNeeds();
 }
 setToolsSection(pref('toolsec', ''));
 function setSettingsSection(k) {
@@ -1888,7 +2154,8 @@ function setSettingsSection(k) {
 }
 async function saveShared(btn) {
   btn.disabled = true;
-  try { await api('/api/settings', {method: 'POST', body: {btw_template_dir: $('#s-btw').value.trim(), default_overage_pct: $('#s-ovg').value || 0, auto_archive_hours: $('#s-autoarch').value === '' ? 32 : $('#s-autoarch').value, auto_archive_cancelled: $('#s-autoarch-cx').checked}}); await loadMeta(); toast('Shared settings saved'); }
+  try { await api('/api/settings', {method: 'POST', body: {btw_template_dir: $('#s-btw').value.trim(), template_pictures_dir: $('#s-pics').value.trim(), default_overage_pct: $('#s-ovg').value || 0, auto_archive_hours: $('#s-autoarch').value === '' ? 32 : $('#s-autoarch').value, auto_archive_cancelled: $('#s-autoarch-cx').checked,
+    ribbon_roll_m: $('#s-rroll').value, ribbon_gap_in: $('#s-rgap').value, ribbon_waste_pct: $('#s-rwaste').value}}); await loadMeta(); toast('Shared settings saved'); }
   catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
 }
 async function saveEncoders() {
@@ -2482,7 +2749,7 @@ function renderWork() {
   $('#work').innerHTML = `
     <div class="w-head">
       <div class="wh-l1"><h2>${esc(j.customer)}</h2><span class="pill ${stc(j.status)}">${esc(j.status)}</span>
-        <span class="wh-tk">ticket <b>${esc(j.job_ticket || '\u2014')}</b> ${j.inlay_type ? ' \u00b7 ' + esc(j.inlay_type) : ''}${j.ribbon ? ' \u00b7 ribbon ' + ribbonHtml(j.ribbon) : ''}</span>
+        <span class="wh-tk">ticket <b>${esc(j.job_ticket || '\u2014')}</b> ${j.inlay_type ? ' \u00b7 ' + esc(j.inlay_type) : ''}${j.ribbon ? ' \u00b7 ribbon ' + ribbonHtml(j.ribbon) : ''}${j.ribbon_use ? ' \u00b7 pull ' + j.ribbon_use.pull + ' roll' + (j.ribbon_use.pull > 1 ? 's' : '') : ''}</span>
         ${qtyTxt}${j.due_date ? `<span class="wh-qty">due ${dueHtml(j, localIso())}</span>` : ''}<span class="wh-acts">${statusBtns}
         <button class="btn" onclick="openFolder(${j.id}, ${esc(JSON.stringify(j.folder_path || ''))})" ${j.folder_path ? '' : 'disabled'}>Open folder</button>
         <button class="btn" onclick="window.open('/jobs/${j.id}/roll-sheet?print=1','_blank')" ${rolls.length ? '' : 'disabled'}>Print roll sheet</button>

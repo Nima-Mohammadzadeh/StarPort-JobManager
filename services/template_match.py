@@ -6,7 +6,8 @@ import re
 import time
 
 import db as DB
-from services.template_library import sync_templates, template_of_job_copy, thumb_ids
+from services.template_library import sync_templates, template_of_job_copy, tpl_newer_map, tpl_root
+from services.template_pictures import folder_pic, pic_index, thumb_ids
 
 
 # Master Templates are named "<Customer> - <UPC>.btw" (most of them) or
@@ -116,11 +117,13 @@ def match_templates(upc="", customer="", label_size="", part_number="", limit=8)
                 seen[k].update(id=r["id"], file_path=r["file_path"], name=r["name"])
             continue
         seen[k] = r; uniq.append(r)
-    out = uniq[:limit]
+    out = _prefer_newest(uniq)[:limit]
 
-    thumbs = thumb_ids()
+    thumbs, pics = thumb_ids(), pic_index()
     for r in out:
-        r["has_thumb"] = str(r["id"]) in thumbs
+        st = thumbs.get(str(r["id"]))
+        r["has_thumb"] = st is True or st == "uploaded" or bool(folder_pic(r, pics))
+        r.setdefault("newer", None)
 
     auto, confidence, ambiguous = None, None, False
     if out:
@@ -133,6 +136,38 @@ def match_templates(upc="", customer="", label_size="", part_number="", limit=8)
         elif top["score"] >= 70 and not tied:
             confidence, auto = "guess", top["id"]
     return {"candidates": out, "auto_id": auto, "confidence": confidence, "ambiguous": ambiguous}
+
+
+def _prefer_newest(cands):
+    """An older file for the same label (same customer and UPC or description) never wins over
+    the newest one: it drops below it with a note, and the newest one is added if it wasn't listed."""
+    if not cands:
+        return cands
+    root = tpl_root()
+    with DB.connect() as conn:
+        every = [dict(r) for r in conn.execute("SELECT id, name, file_path, file_mtime FROM btw_templates WHERE active=1")]
+    newer = tpl_newer_map(every, root)
+    by_id = {r["id"]: r for r in every}
+    listed = {c["id"]: c for c in cands}
+    for c in list(cands):
+        n = newer.get(c["id"])
+        if not n:
+            continue
+        c["newer"] = n
+        if n["id"] not in listed:
+            row = by_id[n["id"]]
+            listed[n["id"]] = dict(c, id=n["id"], name=row["name"], file_path=row["file_path"],
+                                   file_name=os.path.basename(row["file_path"]), newer=None,
+                                   reasons=["Newest file"] + [r for r in c["reasons"] if not r.startswith("Used before")])
+            cands.append(listed[n["id"]])
+        top = listed[n["id"]]
+        if "Newest file" not in top["reasons"]:
+            top["reasons"] = top["reasons"] + ["Newest file"]
+        top["score"] = max(top["score"], c["score"])
+        c["score"] = top["score"] - 1
+        c["reasons"] = ["Older version"] + c["reasons"]
+    cands.sort(key=lambda r: (-r["score"], r.get("newer") is not None, r["file_name"].lower()))
+    return cands
 
 
 _last_sync = {"t": 0.0}

@@ -12,7 +12,7 @@ app, and a test checklist) is the separate **Job Manager 3.0 documentation**.
      (`\\10.44.4.15\Starport Tech Shared Drive\3 Encoding and Printing Files\Customers Encoding Files`).
    - `database` and `serial_registry` blank = next to `app.py` on the host.
 3. **New install only:** double-click `new_install.bat` once. It makes the empty database.
-4. Double-click `run.bat`. It installs Flask, openpyxl and waitress the first time.
+4. Double-click `run.bat`. It installs what the app needs (Flask, openpyxl, waitress, segno, pypdf) the first time.
 5. In Settings, set the **Backup folder** on the share. It also turns on the serial journal.
    Backups run every 6 hours by default (adjustable). Each zip is a full snapshot and is only
    kept as a good backup if its serial history checks out. To restore, see `RESTORE.md`.
@@ -20,7 +20,7 @@ app, and a test checklist) is the separate **Job Manager 3.0 documentation**.
 ## Updating the app
 
 Close the app, copy the new files over the existing Job Manager folder (including the `services`,
-`routes` and `static` folders), and start `run.bat`.
+`routes`, `static` and `proof_library` folders), and start `run.bat`.
 `local.db`, `serial_registry`, `config.ini` and `backups` are yours and are not part of the app files,
 so they stay as they are. The first start after an update brings the database up to date by itself
 (it prints `updated to version N`).
@@ -28,6 +28,19 @@ so they stay as they are. The first start after an update brings the database up
 Job Manager never creates a database by itself. If it is started from a folder that has no database
 (for example a new copy unzipped somewhere else), it stops and says so instead of quietly starting
 a second, empty one. A database newer than the app is refused the same way.
+
+## Moving from the stand-alone Proof Library (once)
+
+Job Manager runs the Proof Library itself (the **Proofs** tab), so the old Proof Library install on the host
+is no longer needed. After this version is running and the Proofs tab shows the registry:
+
+1. Stop the old Proof Library host (close its window) and remove its shortcut or startup entry
+   (`Launch_Proof_Library.bat`, "Start everything").
+2. Point people's bookmarks from `http://<host>:8765` to `http://<host>:5050/proofs/`.
+3. Leave `library_url` blank in `config.ini`.
+4. **Keep `Z:\Proofs`.** The registry, PDFs, proofs on hold, saved label specs and job links all stay there and the
+   Proofs tab uses them. Only the old program folder (for example `C:\Proof_Library`) can go; rename it first
+   (e.g. `Proof_Library_old`) and delete it after a week of normal use.
 
 ## What it does
 
@@ -79,6 +92,15 @@ a second, empty one. A database newer than the app is refused the same way.
 - **BarTender**: the template is copied into `Print\`. **Copy path** buttons on each job give the template and encoding
   database paths for BarTender's file box.
 - **Templates**: Master Templates index, picked automatically by UPC.
+  The Templates page lists customers on the left (taken from the "Customer - UPC" file names),
+  shows each template's preview and last-modified date (read from the file on disk), and flags an
+  older file when a newer one exists for the same customer and UPC or description. The preview is
+  taken from the **Template pictures folder** (Settings, default
+  `Z:\3 Encoding and Printing Files\Template Pictures`) when a picture there has the template's name;
+  otherwise the picture saved inside the .btw when one can be found (`template_preview.py`). A picture
+  added on the page (upload or Ctrl+V paste) overrides both. **Import pictures (zip)** adds many at once: each
+  picture goes to the template with the same name (extension and case ignored); it shows what
+  matched first and only replaces existing pictures if asked.
 - **Help**: short how-tos for each screen and fixes for common problems, searchable. See [Updating the Help pages](#updating-the-help-pages).
 
 ## Updating the Help pages
@@ -122,6 +144,9 @@ is flagged as a conflict.
 | `static/js/help_md.js` | The Help renderer, shared by the desktop and handheld Help |
 | `templates/rewind.html` | The rewind operators' page (tablets, phones) |
 | `templates/floor.html` | The encoders' page for Zebra RFID handhelds |
+| `proofs.py` | Copies and prints a new job's approved proof; adds jobs to the Proof Library's job list |
+| `proof_engine.py` | Runs the Proof Library inside Job Manager (the Proofs tab at `/proofs/`) and reports each job's proof |
+| `proof_library/` | The Proof Library itself (HTML app in `app/web`, its Python host and the proof template) |
 | `run.bat`, `run.sh` | Start the app |
 | `new_install.bat` | Make the empty database for a brand-new install (once) |
 | `import_old.py`, `.bat` | Bring data over from the old app |

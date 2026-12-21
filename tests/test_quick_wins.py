@@ -185,7 +185,8 @@ def test_no_route_answers_a_wrong_body_with_a_server_error(jm):
     """Every POST, PUT and PATCH route, sent things it doesn't expect: a message, never "Server error"."""
     jm.job(1)
     c = client(jm)
-    skip = ("backup", "import", "open-folder")           # these start work or need a file
+    # these start work, need a file, or go to the Proof Library (not running here: it answers "unavailable")
+    skip = ("backup", "import", "open-folder", "/proofs/")
     failed = []
     for rule in jm.app.app.url_map.iter_rules():
         if any(s in rule.rule for s in skip):

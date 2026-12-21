@@ -6,17 +6,19 @@ import subprocess
 
 from flask import Blueprint, Response, abort, jsonify, request, send_file
 
-from config import SYSTEM
+from config import PROOF_LIBRARY_URL, SYSTEM
 from generators import _safe_name, generate_db_files, production_qty, qc_html
 from job_build import Stop
 import db as DB
 import db_guide as DBG
+import proof_engine as PROOF_ENGINE
 import ribbon as RIBBON
 from routes.common import err, json_body, text_of
 from services.common import EDITABLE, STATUSES, job_label, log_activity, now_str, requested_by
 from services.job_add import add_data
 from services.job_create import create_job
 from services.jobs import ROLL_SUMMARY, job_search, bump_priority, list_job_files, load_job, clean_material, list_notes, renumber_priority, clean_ribbon_name, same_ticket, db_guide, ensure_rolls, job_additions, job_serial_ranges, job_total_qty, regenerate_sheets
+from services.ribbon_stock import ribbon_estimate
 from services.rolls import finish_open_rolls, open_roll_numbers
 from services.template_library import copy_template
 from safe import PathError, explain, inside
@@ -61,11 +63,13 @@ def api_job_detail(job_id):
         total = job_total_qty(conn, job) if job["quantity"] else None
         guide = DBG.public(db_guide(conn, job, rolls))
     RIBBON.with_ribbon(job)
+    job["ribbon_use"] = ribbon_estimate(job, total)
     return jsonify({"job": job, "rolls": rolls, "notes": notes, "files": list_job_files(job["folder_path"]),
                     "db_guide": guide,
                     "total_qty": total, "additions": additions, "serial_ranges": ranges,
                     "end_serial": ranges[-1]["end"] if ranges else None,
-                    "folder_exists": bool(job["folder_path"] and os.path.isdir(job["folder_path"]))})
+                    "folder_exists": bool(job["folder_path"] and os.path.isdir(job["folder_path"])),
+                    "proof_library": bool(PROOF_LIBRARY_URL) or PROOF_ENGINE.enabled()})
 
 
 @bp.route("/api/jobs/<int:job_id>/additions", methods=["POST"])

@@ -20,6 +20,7 @@
     <div class="nav-sep" role="separator"></div>
     <button data-view="archive" title="Archive" aria-label="Archive"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1.2"/><path d="M5 9v10h14V9M10 13h4"/></svg><span class="lbl">Archive</span></button>
     <button data-view="templates" title="Templates" aria-label="Templates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 10v10"/></svg><span class="lbl">Templates</span></button>
+    <button data-view="proofs" title="Proofs" aria-label="Proofs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 14l2 2 4-4"/></svg><span class="lbl">Proofs</span></button>
     <button data-view="tools" title="Tools" aria-label="Tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6.2a4.2 4.2 0 0 0 5.3 5.3l-9 9a2.1 2.1 0 0 1-3-3z"/><path d="m15 4 5 5"/></svg><span class="lbl">Tools</span></button>
     <button data-view="settings" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span class="lbl">Settings</span></button>
     <button class="nav-help" data-view="help" title="Help" aria-label="Help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5M10 8.2a2.2 2.2 0 1 1 3 2c-.6.3-1 .8-1 1.5v.3M12 14.6v.1"/></svg><span class="lbl">Help</span></button>
@@ -137,18 +138,23 @@
     <div class="pager" id="archive-pager" role="navigation" aria-label="Archive pages"></div>
   </section>
 
+  <!-- Proofs: the Proof Library, running inside Job Manager at /proofs/ (proof_engine.py) -->
+  <section class="view" id="v-proofs">
+    <iframe id="proofs-frame" title="Proofs" src="about:blank"></iframe>
+  </section>
+
   <!-- Templates -->
   <section class="view" id="v-templates">
     <div class="bar">
       <h1>BarTender templates</h1>
       <div class="search">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input class="i" id="q-templates" type="search" placeholder="Customer, UPC or size" aria-label="Search templates" autocomplete="off">
+        <input class="i" id="q-templates" type="search" placeholder="Search all templates: customer, UPC or size" aria-label="Search templates" autocomplete="off">
       </div>
       <label class="tl-sort">Sort
         <select class="i" id="tl-sort" aria-label="Sort templates">
-          <option value="name:asc">Name A to Z</option><option value="name:desc">Name Z to A</option>
           <option value="modified:desc">Newest first</option><option value="modified:asc">Oldest first</option>
+          <option value="name:asc">Name A to Z</option><option value="name:desc">Name Z to A</option>
           <option value="used:desc">Most used</option><option value="size:desc">Largest</option>
         </select></label>
       <div class="seg" role="group" aria-label="Layout">
@@ -158,22 +164,26 @@
       <div class="tl-acts">
         <label class="btn primary" id="tl-upload-lbl">Add template
           <input type="file" id="tl-upload" accept=".btw" hidden></label>
-        <button class="btn" onclick="syncTemplates(this)" title="Look for templates added or removed on disk">Rescan folder</button>
+        <label class="btn" title="A zip of pictures named like the templates, e.g. Acme - 012345678905.png">Import pictures (zip)
+          <input type="file" id="tl-pics" accept=".zip" hidden></label>
+        <button class="btn" onclick="syncTemplates(this)" title="Look for templates added, changed or removed on disk">Rescan folder</button>
       </div>
     </div>
     <div class="tl">
-      <nav class="tl-folders" aria-label="Template folders">
-        <label class="tl-fsel">Folder
-          <select class="i" id="tl-folder-sel" aria-label="Folder" onchange="tlPickFolder(this.value)"></select></label>
-        <div id="tl-tree"></div>
-        <button class="btn sm quiet" type="button" onclick="tlNewFolder()">+ New folder</button>
+      <nav class="tl-cust" aria-label="Customers">
+        <label class="tl-fsel">Customer
+          <select class="i" id="tl-cust-sel" aria-label="Customer" onchange="tlPickCustomer(this.value)"></select></label>
+        <div class="tl-cwrap">
+          <input class="i" id="tl-cq" type="search" placeholder="Find a customer" aria-label="Find a customer" autocomplete="off">
+          <div id="tl-clist"></div>
+        </div>
       </nav>
       <div class="tl-main">
         <div class="tl-path" id="tl-path"></div>
         <div id="tl-list" aria-live="polite"></div>
         <div class="pager" id="tl-pager" role="navigation" aria-label="Template pages"></div>
       </div>
-      <aside class="tl-detail" id="tl-detail" aria-label="Template details"></aside>
+      <aside class="tl-detail" id="tl-detail" aria-label="Template preview and details"></aside>
     </div>
   </section>
 
@@ -186,6 +196,7 @@
       <button data-tool="db" onclick="setToolsSection('db')">Encoding database</button>
       <button data-tool="rolls" onclick="setToolsSection('rolls')">Roll tracker from data file</button>
       <button data-tool="serial" onclick="setToolsSection('serial')">Serial numbers</button>
+      <button data-tool="ribbon" onclick="setToolsSection('ribbon')">Ribbon inventory</button>
       <button data-tool="sheets" onclick="setToolsSection('sheets')">Customer data sheets</button>
       <button data-tool="suggest" onclick="setToolsSection('suggest')">Suggestions box</button>
     </nav>
@@ -231,6 +242,11 @@
         <div id="db-job" hidden><label class="f">Job<input class="i" id="db-jobq" list="dl-upcjobs" placeholder="Ticket or job number"></label><datalist id="dl-upcjobs"></datalist></div>
         <div class="fieldmsg" id="db-msg"></div>
         <button class="btn primary" onclick="toolDatabase(this)">Download database</button>
+      </div>
+      <div class="panel tool" data-tool="ribbon">
+        <h2>Ribbon inventory</h2>
+        <p class="d">Rolls on hand, what open jobs still need, and what's left. Reorder shows when fewer rolls than the reorder point are left (12 unless changed).</p>
+        <div id="rb-needs"><p class="d">Loading…</p></div>
       </div>
       <div class="panel tool" id="cs-tool" data-tool="sheets">
         <h2>Customer data sheets</h2>
@@ -401,9 +417,14 @@
       <p class="d">Apply to everyone using the app.</p>
       <div class="stack">
         <label class="f">Master Templates folder<input class="i" id="s-btw" placeholder="Z:\3 Encoding and Printing Files\Master Templates"></label>
+        <label class="f">Template pictures folder<input class="i" id="s-pics" placeholder="Z:\3 Encoding and Printing Files\Template Pictures">
+          <span class="hint">Pictures named like the templates (Acme - 012345678905.png for Acme - 012345678905.btw) are shown as their previews. Leave empty to turn off.</span></label>
         <div class="grid3"><label class="f">Default overage %<input class="i" id="s-ovg" type="number" min="0" max="100" step="0.5"></label>
           <label class="f">Archive completed jobs after (hours)<input class="i" id="s-autoarch" type="number" min="0" max="8760" step="1"><span class="hint">0 turns it off. Jobs marked Complete move to the Archive by themselves.</span></label>
           <label class="f"><span><input type="checkbox" id="s-autoarch-cx"> Archive cancelled jobs too</span><span class="hint">Cancelled jobs move to the Archive after the same number of hours without a change.</span></label></div>
+        <div class="grid3"><label class="f">Standard ribbon roll length (m)<input class="i" id="s-rroll" type="number" min="1" step="1"><span class="hint">AWXFH, AXR1, AWR1. Colored ribbons use the length in their name (300 m).</span></label>
+          <label class="f">Gap between labels (in)<input class="i" id="s-rgap" type="number" min="0" step="0.01"><span class="hint">Hang tags (item or part # says hang tag) use no gap.</span></label>
+          <label class="f">Ribbon setup and waste %<input class="i" id="s-rwaste" type="number" min="0" max="100" step="0.5"></label></div>
         <div><button class="btn primary" onclick="saveShared(this)">Save shared settings</button></div>
       </div>
     </div>
@@ -466,8 +487,9 @@
       <div class="fieldmsg stockmsg" id="n-part-msg" aria-live="polite" style="margin-top:-6px"></div>
       <div class="grid3">
         <label class="f">Material<select class="i" id="n-material" data-material></select></label>
-        <label class="f">Ribbon<input class="i" id="n-ribbon" list="dl-ribbons" maxlength="40" autocomplete="off" placeholder="Automatic"></label>
-        <label class="f" id="n-rcolor-wrap">Colored ribbon<select class="i" id="n-rcolor" data-colored></select></label>
+        <label class="f">Ribbon<select class="i" id="n-rpick" aria-describedby="n-rcall"></select></label>
+        <label class="f" id="n-ribbon-wrap" hidden>Ribbon name<input class="i" id="n-ribbon" list="dl-ribbons" maxlength="40" autocomplete="off" placeholder="Type the ribbon"></label>
+        <select id="n-rcolor" data-colored hidden aria-hidden="true" tabindex="-1"></select>
       </div>
       <div class="ribbon-call" id="n-rcall" aria-live="polite"></div>
       <div class="ribbon-call" id="n-ribbon-proof" aria-live="polite"></div>
@@ -512,8 +534,10 @@
         <span class="hint">Optional: customer data, art or instructions, saved in the job's Data folder.</span></label></div>
       <div class="tpl-box">
         <div class="tpl-head"><p class="nj-sec">BarTender template</p><span id="n-tstat" class="tstat"></span></div>
+        <div class="proof-state" id="n-proof" hidden></div>
         <div class="tlist" id="n-tlist"></div>
-        <input class="i" id="n-tq" placeholder="Search all templates" autocomplete="off" style="margin-top:8px">
+        <div class="nj-tq-row"><input class="i" id="n-tq" placeholder="Search all templates" autocomplete="off">
+          <button type="button" class="btn" id="n-pv-btn" onclick="njPreviewOpen()" disabled title="Pick a template first">Preview label</button></div>
       </div>
     </div>
   </div></div>
@@ -661,6 +685,21 @@
     <div id="sgh-list" class="sgh-list"></div>
   </div>
   <div class="m-foot"><span class="msg" id="sgh-msg"></span><button class="btn" id="sgh-all" onclick="suggestClearAll()">Clear all</button><button class="btn primary" onclick="closeOv('ov-suggest')">Done</button></div>
+</div></div>
+
+<!-- A label picture, full size -->
+<div class="ov" id="ov-pic" onclick="if (event.target === this) closeOv('ov-pic')"><div class="modal pic-modal" role="dialog" aria-modal="true" aria-labelledby="pic-title">
+  <div class="m-head"><h2 id="pic-title"></h2><button class="btn quiet x" onclick="closeOv('ov-pic')" aria-label="Close">✕</button></div>
+  <div class="pic-body"><img id="pic-img" alt=""></div>
+  <div class="pic-warn" id="pic-warn" hidden></div>
+  <div class="m-foot"><span class="pic-sub" id="pic-sub"></span><button class="btn" onclick="closeOv('ov-pic')">Close</button></div>
+</div></div>
+
+<!-- Template library: import preview pictures from a zip -->
+<div class="ov" id="ov-timp"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="ti-title" style="width:min(640px,100%)">
+  <div class="m-head"><h2 id="ti-title">Import preview pictures</h2><button class="btn quiet x" onclick="closeOv('ov-timp')" aria-label="Close">✕</button></div>
+  <div class="m-body stack" id="ti-body"></div>
+  <div class="m-foot"><span class="msg" id="ti-msg" role="alert"></span><button class="btn" onclick="closeOv('ov-timp')">Cancel</button><button class="btn primary" id="ti-ok" onclick="tlPicsApply(this)">Import</button></div>
 </div></div>
 
 <!-- Template library: one small dialog for rename, move, duplicate and new folder -->

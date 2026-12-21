@@ -29,6 +29,7 @@ from generators import production_qty, roll_plan
 import db as DB
 import custom_sheets as CUSTOM
 import migrations as MIG
+import proof_engine as PROOF_ENGINE
 import services.common as COMMON
 
 APP_VERSION = "3.9.0"
@@ -38,6 +39,7 @@ import routes                                 # noqa: E402  (needs the version s
 from routes.common import err, gzip_response  # noqa: E402
 from routes.pages import lan_ips             # noqa: E402
 from services.archive import start_auto_archive                       # noqa: E402
+from services.job_proof import start_proof_watch                      # noqa: E402
 from services.backups import init_backup_state, start_backup_scheduler  # noqa: E402
 from services.jobs import insert_rolls                               # noqa: E402
 from services.serial_upkeep import serial_startup, start_serial_keeper  # noqa: E402
@@ -52,7 +54,7 @@ from services.jobs import job_serial_ranges, job_total_qty                      
 from services.rolls import set_rolls                                              # noqa: E402,F401
 from services.backups import backup_dir_effective, backup_state, list_backups, make_backup             # noqa: E402,F401
 from services.archive import auto_archive_completed                                # noqa: E402,F401
-from services.template_library import thumb_for                                   # noqa: E402,F401
+from services.template_pictures import thumb_for                                   # noqa: E402,F401
 from services.tag_lookup import seq_serial                                        # noqa: E402,F401
 
 app = Flask(__name__)
@@ -136,6 +138,8 @@ def start_background_work():
     start_template_sync()
     start_serial_keeper()
     start_auto_archive()
+    start_proof_watch()
+    PROOF_ENGINE.start()
 
 
 if __name__ == "__main__":

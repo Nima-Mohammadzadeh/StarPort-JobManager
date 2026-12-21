@@ -18,6 +18,7 @@ import serial_store as SS
 import sheet_serials as SHEETS_SEQ
 from services.common import parse_int, actor, clean_po, log_activity, now_str
 from services.encoding import NUMBERS_RECORDED, write_data_files, reserve_numbers, plan_rolls
+from services.job_proof import link_proof, proof_sets_status
 from services.jobs import discard_job, insert_rolls, clean_material, clean_ribbon_name, find_duplicate, job_folder_parts, next_job_number
 from services.template_library import copy_template
 from safe import explain
@@ -49,6 +50,8 @@ def create_job(data: dict) -> tuple[dict, int]:
         _copy_proof(build, s)
         result = _save_new_job(build, s)
         _print_proof(s, result)
+        link_proof(s, result)
+        proof_sets_status(s, result)
         _print_roll_sheet(s, result)
         return result
     except Stop as stop:

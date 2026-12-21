@@ -9,7 +9,8 @@ import db_guide as DBG
 import ribbon as RIBBON
 from routes.common import err, json_body
 from services.common import now_str
-from services.jobs import load_job, list_notes, db_guide, ensure_rolls
+from services.jobs import job_total_qty, load_job, list_notes, db_guide, ensure_rolls
+from services.ribbon_stock import ribbon_estimate
 from services.tag_lookup import lookup_tag
 
 
@@ -57,6 +58,7 @@ def api_rewind_job(job_id):
             return err("Job not found", 404)
         job = RIBBON.with_ribbon(dict(row))
         full = load_job(conn, job_id)
+        job["ribbon_use"] = ribbon_estimate(job, job_total_qty(conn, full) if full and full.get("quantity") else None)
         rolls = ensure_rolls(conn, full)
         notes = list_notes(conn, job_id)
         guide = DBG.public(db_guide(conn, full, rolls))

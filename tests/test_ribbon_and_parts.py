@@ -39,7 +39,7 @@ def test_older_database_gains_the_column(jm):
     with jm.db.connect() as conn:
         jm.migrations.run(conn, None, log=lambda *a: None); conn.commit()
         assert "ribbon" in [r[1] for r in conn.execute("PRAGMA table_info(jobs)")]
-        assert jm.migrations.version(conn) == jm.migrations.LATEST == 4
+        assert jm.migrations.version(conn) == jm.migrations.LATEST == 5
 
 
 def test_stock_list_is_served_and_leads_the_part_list(jm):
@@ -62,7 +62,7 @@ def test_a_database_already_at_version_2_gets_the_stock_list_and_material(jm):
         cols = [r[1] for r in conn.execute("PRAGMA table_info(jobs)")]
         assert {"ribbon", "material", "ribbon_color"} <= set(cols)
         assert conn.execute("SELECT COUNT(*) FROM stock_parts").fetchone()[0] == 23
-        assert jm.migrations.version(conn) == jm.migrations.LATEST == 4
+        assert jm.migrations.version(conn) == jm.migrations.LATEST == 5
 
 
 def test_a_typed_ribbon_replaces_the_automatic_one(jm):

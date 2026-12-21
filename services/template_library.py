@@ -9,10 +9,10 @@ import threading
 import time
 from datetime import datetime
 
-from config import THUMBNAIL_DIR
 import db as DB
 from services.common import log_activity, now_str
 from services.settings import get_settings
+from services.template_pictures import folder_pic
 from safe import explain
 
 
@@ -59,16 +59,6 @@ def copy_template(tid, job_dir, job_number):
     except OSError as e:
         return {"error": explain(e)}
     return {"dest_path": dest, "source": src}
-
-
-def thumb_for(tid):
-    try:
-        for f in os.listdir(THUMBNAIL_DIR):
-            if os.path.splitext(f)[0] == str(tid):
-                return os.path.join(THUMBNAIL_DIR, f)
-    except OSError:
-        pass
-    return None
 
 
 # Nothing here deletes a template for good. A replaced file is kept in "_Previous versions"
@@ -167,19 +157,88 @@ def tpl_used_counts(conn):
     return used
 
 
-def tpl_public(r, root, thumbs, used):
+def tpl_public(r, root, thumbs, used, pics=None):
     base = os.path.basename(r["file_path"])
+    folder = tpl_rel_dir(root, r["file_path"])
+    tid = str(r["id"])
+    if thumbs.get(tid) != "uploaded" and folder_pic(r, pics if pics is not None else {}):
+        thumbs = {**thumbs, tid: "folder"}
     return {"id": r["id"], "name": r["name"], "file_name": base, "file_path": r["file_path"],
-            "folder": tpl_rel_dir(root, r["file_path"]), "size": r.get("file_size"),
-            "modified": r.get("file_mtime"), "has_thumb": str(r["id"]) in thumbs,
+            "folder": folder, "customer": tpl_customer(r["name"], folder), "size": r.get("file_size"),
+            "modified": r.get("file_mtime"), "has_thumb": thumbs.get(tid) is True or thumbs.get(tid) in ("uploaded", "folder"),
+            "preview": thumbs.get(tid) if thumbs.get(tid) in ("uploaded", "folder") else "auto" if thumbs.get(tid) is True
+                       else "none" if thumbs.get(tid) is False else "unknown",
             "used": used.get(base.lower(), 0)}
 
 
-def thumb_ids():
+# ── customers and "is this the newest file?" ──────────────────────────────────
+# Master Templates are named "<Customer> - <UPC or description>". The customer is the part
+# before the first " - "; a file without one goes under its top folder, or "Other".
+TPL_OTHER = "Other"
+
+
+def tpl_customer(name, folder=""):
+    if " - " in (name or ""):
+        c = name.split(" - ", 1)[0].strip()
+        if c:
+            return c
+    top = (folder or "").split("/")[0].strip()
+    return top or TPL_OTHER
+
+
+def customer_key(c):
+    return re.sub(r"\s+", " ", (c or "").strip()).casefold()
+
+
+_TPL_NOISE = re.compile(r"\(.*?\)|\[.*?\]|\b(copy|old|new|latest|final|layout|rev\s*\d*|v\d+|version\s*\d*|"
+                        r"\d{4}-\d{2}-\d{2}|\d{1,2}-\d{1,2}-\d{2,4})\b", re.I)
+
+
+def tpl_family(name, folder=""):
+    """Templates that are versions of the same label share a family: same customer and the same
+    UPC, or else the same description once '(old layout)', 'copy', 'v2', dates and so on are
+    dropped. Returns None when there's nothing to go on."""
+    cust = customer_key(tpl_customer(name, folder))
+    rest = name.split(" - ", 1)[1] if " - " in name else name
+    m = re.search(r"(?<!\d)(\d{12,14})(?!\d)", rest)
+    if m:
+        return f"{cust}|upc:{m.group(1).lstrip('0')}"
+    words = re.sub(r"[^a-z0-9]+", " ", _TPL_NOISE.sub(" ", rest.lower())).split()
+    return f"{cust}|{' '.join(words)}" if words else None
+
+
+def tpl_newer_map(rows, root):
+    """{template id: the newest template of its family} for every template that has a newer one."""
+    fam = {}
+    for r in rows:
+        k = tpl_family(r["name"], tpl_rel_dir(root, r["file_path"]))
+        if k:
+            fam.setdefault(k, []).append(r)
+    out = {}
+    for group in fam.values():
+        if len(group) < 2:
+            continue
+        group.sort(key=lambda r: (r.get("file_mtime") or "", r["id"]), reverse=True)
+        top = group[0]
+        for r in group[1:]:
+            if (r.get("file_mtime") or "") < (top.get("file_mtime") or ""):
+                out[r["id"]] = {"id": top["id"], "name": top["name"], "modified": top.get("file_mtime"),
+                                "folder": tpl_rel_dir(root, top["file_path"])}
+    return out
+
+
+def tpl_restat(conn, t):
+    """Refresh one listed template's size and date from disk, so 'Modified' is never stale."""
     try:
-        return {os.path.splitext(f)[0] for f in os.listdir(THUMBNAIL_DIR)}
+        st = os.stat(t["file_path"])
     except OSError:
-        return set()
+        t["missing"] = True
+        return
+    t["missing"] = False
+    mt = datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%d %H:%M")
+    if mt != t.get("modified") or st.st_size != t.get("size"):
+        t["modified"], t["size"] = mt, st.st_size
+        conn.execute("UPDATE btw_templates SET file_size=?, file_mtime=? WHERE id=?", (st.st_size, mt, t["id"]))
 
 
 def tpl_versions(root, stem):

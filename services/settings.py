@@ -8,18 +8,23 @@ values before they are stored.
 import re
 
 import db as DB
+import ribbon as RIBBON
 
 
 DEFAULT_TEMPLATE_DIR = r"Z:\3 Encoding and Printing Files\Master Templates"
+DEFAULT_PICTURES_DIR = r"Z:\3 Encoding and Printing Files\Template Pictures"
 
 
 DEFAULT_PRINTERS = "Printer 1\nPrinter 2\nPrinter 3\nPrinter 4"
 
 # Whole-number settings: (default, lowest, highest).
 NUMBERS = {"backup_interval_hours": (6, 0, 720), "backup_keep": (60, 1, 10000), "auto_archive_hours": (32, 0, 8760)}
+# Settings that can have decimals: (default, lowest, highest).
+DECIMALS = {"ribbon_roll_m": (RIBBON.DEFAULT_ROLL_M, 1, 5000), "ribbon_gap_in": (RIBBON.DEFAULT_GAP_IN, 0, 5),
+            "ribbon_waste_pct": (RIBBON.DEFAULT_WASTE_PCT, 0, 100)}
 YES_NO = {"backup_auto", "auto_archive_cancelled"}
-SAVABLE = {"btw_template_dir", "default_overage_pct", "backup_dir", "rewind_base_url", "printers", "encoders",
-           *YES_NO, *NUMBERS}
+SAVABLE = {"btw_template_dir", "template_pictures_dir", "default_overage_pct", "backup_dir", "rewind_base_url", "printers", "encoders",
+           *YES_NO, *NUMBERS, *DECIMALS}
 
 
 def _clean_names(raw, width, most) -> str:
@@ -56,6 +61,16 @@ def whole_number(key, value):
         return default
 
 
+def decimal_number(key, value):
+    """A DECIMALS setting inside its range; its default if it can't be read."""
+    default, low, high = DECIMALS[key]
+    try:
+        n = float(value)
+        return max(low, min(high, n)) if n == n else default
+    except (TypeError, ValueError):
+        return default
+
+
 def get_setting(key, default=""):
     with DB.connect() as conn:
         row = conn.execute("SELECT value FROM app_settings WHERE key=?", (key,)).fetchone()
@@ -67,6 +82,7 @@ def get_settings() -> dict:
         s = {r["key"]: r["value"] for r in conn.execute("SELECT key, value FROM app_settings")}
     return {
         "btw_template_dir":      s.get("btw_template_dir") or DEFAULT_TEMPLATE_DIR,
+        "template_pictures_dir": s.get("template_pictures_dir", DEFAULT_PICTURES_DIR),   # "" turns it off
         "default_overage_pct":   s.get("default_overage_pct", "0"),
         "backup_dir":            s.get("backup_dir", ""),
         "backup_interval_hours": whole_number("backup_interval_hours", s.get("backup_interval_hours") or 6),
@@ -77,6 +93,7 @@ def get_settings() -> dict:
         "encoders":              s.get("encoders", ""),
         "auto_archive_hours":    whole_number("auto_archive_hours", s.get("auto_archive_hours", "32") or 0),
         "auto_archive_cancelled": s.get("auto_archive_cancelled", "1") == "1",
+        **{k: decimal_number(k, s.get(k)) for k in DECIMALS},
     }
 
 
@@ -94,5 +111,7 @@ def save_settings(data: dict):
                 v = clean_encoders(v)
             elif k in NUMBERS:
                 v = whole_number(k, v)
+            elif k in DECIMALS:
+                v = decimal_number(k, v)
             conn.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)", (k, str(v).strip()))
         conn.commit()

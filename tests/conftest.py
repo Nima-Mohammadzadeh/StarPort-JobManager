@@ -11,7 +11,7 @@ import pytest
 
 SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP_MODULES = ("config", "db", "migrations", "job_build", "serial_registry", "serial_store", "sheet_serials", "safe", "generators", "custom_sheets", "data_rolls", "checklist_generator",
-               "lists", "stock_parts", "proofs", "rollprint", "db_guide", "help_pages", "help_store", "app", "backup", "restore_backup", "import_old")
+               "lists", "stock_parts", "proofs", "proof_engine", "rollprint", "template_preview", "db_guide", "help_pages", "help_store", "app", "backup", "restore_backup", "import_old")
 
 
 APP_PACKAGES = ("services", "routes")
@@ -51,6 +51,10 @@ class JM:
             self.encoding = importlib.import_module("services.encoding")      # data files + numbers
             self.job_create = importlib.import_module("services.job_create")
             self.job_add = importlib.import_module("services.job_add")
+            self.job_proof = importlib.import_module("services.job_proof")
+            self.proof_routes = importlib.import_module("routes.proof_library")
+            self.job_routes = importlib.import_module("routes.jobs")
+            self.ribbon_stock = importlib.import_module("services.ribbon_stock")
             self.generators = importlib.import_module("generators")
             self.proofs = importlib.import_module("proofs")
             self.backup = importlib.import_module("backup")
@@ -99,8 +103,8 @@ class JM:
 def jm(tmp_path):
     root = str(tmp_path / "app")
     shutil.copytree(SRC, root, ignore=shutil.ignore_patterns(
-        "tests", ".git", "__pycache__", ".pytest_cache", "local.db*", "serial_registry",
-        "backups", "template_thumbnails", "config.ini"))
+        "tests", ".git", "__pycache__", "proof_library", "mock_demo", ".pytest_cache", "local.db*", "serial_registry",
+        "backups", "template_thumbnails", "template_thumbnails_auto", "config.ini"))
     h = JM(root)
     os.makedirs(h.customers)
     with open(os.path.join(root, "config.ini"), "w") as fh:

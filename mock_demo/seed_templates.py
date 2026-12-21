@@ -1,6 +1,8 @@
 """Seeds mock BarTender templates for the sandbox: fake .btw files in a Master Templates folder
 under mock_demo/site/, indexed through the app's own sync, with preview images and a few jobs that
-already used one. The files are random bytes, not real BarTender documents.
+already used one. The files are random bytes, not real BarTender documents. About half carry a
+preview PNG inside the file (the way BarTender saves one); the rest get an uploaded preview or
+none. File dates are spread over the last two years so "Last modified" and "Older version" show.
 
     python mock_demo/seed_templates.py <site folder>      # run_mock.py does this when the folder is missing
 """
@@ -9,11 +11,13 @@ import os
 import random
 import struct
 import sys
+import time
 import zlib
 
 site = sys.argv[1]
 sys.path.insert(0, site)
 import app as A  # noqa: E402  (reads the sandbox config.ini next to it)
+import template_preview  # noqa: E402
 
 A.validate_and_prepare()
 A.init_db(create=True)                                               # adds any new columns to an older demo database
@@ -62,14 +66,20 @@ def preview(seed):
 
 
 def fake_btw(seed, kb):
-    return b"MOCK-BTW\x00" + random.Random(seed).randbytes(kb * 1024)
+    body = random.Random(seed).randbytes(kb * 1024)
+    if seed % 2:                                          # a picture saved inside the file
+        return b"MOCK-BTW\x00" + body[:2048] + preview(seed + 1000) + body[2048:]
+    return b"MOCK-BTW\x00" + body
 
 
-def put(rel, seed, kb):
+def put(rel, seed, kb, age_days=None):
     path = os.path.join(MASTER, *rel.split("/"))
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "wb") as fh:
         fh.write(fake_btw(seed, kb))
+    age = random.Random(seed * 7).randint(0, 700) if age_days is None else age_days
+    t = time.time() - age * 86400 - random.Random(seed).randint(0, 36000)
+    os.utime(path, (t, t))
     return path
 
 
@@ -81,7 +91,8 @@ for ci, cust in enumerate(CUSTOMERS):
     for desc in rnd.sample(DESCRIPTIONS, rnd.randint(0, 2)):
         n += 1; put(f"{cust}/{cust} - {desc}.btw", n, rnd.randint(40, 700))
 for upc in UPCS[:2]:                                      # an older subfolder, to show nesting
-    n += 1; put(f"Acme Apparel/Archive 2024/Acme Apparel - {upc} (old layout).btw", n, 220)
+    n += 1; put(f"Acme Apparel/Archive 2024/Acme Apparel - {upc} (old layout).btw", n, 220, age_days=800)
+    n += 1; put(f"Acme Apparel/Acme Apparel - {upc}.btw", n, 260, age_days=3)      # the current one
 for name in ("Blank 4x2 RFID master", "Blank 2x3 hang tag master", "Blank 1x2 care label master"):
     n += 1; put(f"Generic/{name}.btw", n, 120)
 n += 1; put("Needs sorting - Initech sample.btw", n, 90)            # a top-level file
@@ -93,8 +104,8 @@ r = c.post("/api/templates/sync").get_json()
 print("templates indexed:", r)
 
 rows = c.get("/api/templates?per=200").get_json()["templates"]
-for t in rows:                                            # most, but not all, have a preview
-    if t["id"] % 5 != 0:
+for t in rows:                                            # files without a picture inside: most get an upload
+    if t["id"] % 5 != 0 and not template_preview.find_preview(t["file_path"]):
         c.post(f"/api/templates/{t['id']}/thumbnail", data={"file": (io.BytesIO(preview(t["id"])), "p.png")},
                content_type="multipart/form-data")
 

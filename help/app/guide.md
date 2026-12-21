@@ -41,11 +41,21 @@ Finished jobs move to **Archive**. **Move back to jobs** brings one back.
 
 ### Templates {#templates}
 
-Search for a BarTender template by customer, UPC or name.
+Pick a customer on the left, or search by customer, UPC or size. Click a card to see its label picture and date.
+**Older version** means a newer file exists for the same label.
+
+### Proofs {#proofs}
+
+Find a customer's approved proof, or build a new one.
+
+- **Green check** on a job: its proof is approved.
+- **Red box:** the proof is missing or waiting for approval. The job starts **On Hold** and moves to **Pending** by itself once the proof is approved.
 
 ### Tools {#tools}
 
-Print a roll sheet, get an encoding database, build a roll tracker from a data file or look up serial numbers.
+Print a roll sheet, get an encoding database, build a roll tracker from a data file, count ribbon or look up serial numbers.
+
+In **Ribbon inventory**, press **+ In** when rolls arrive and **− Out** when they're used.
 
 ### Handheld floor page {#floor}
 

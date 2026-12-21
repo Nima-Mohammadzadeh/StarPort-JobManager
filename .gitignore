@@ -8,6 +8,7 @@ local.db*
 backups/
 serial_registry/
 template_thumbnails/
+template_thumbnails_auto/
 .env
 .venv/
 venv/

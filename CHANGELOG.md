@@ -55,7 +55,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Removed the hidden Roll Runner game in Settings and its shared top 5 leaderboard.
 - Archive: sorting by ticket, customer or item is much faster on a large archive.
 - Main page: its script and styles files are sent compressed too (the script drops from 275 KB to about 80 KB), and the browser still reuses its copy when they haven't changed.
-- Behind the scenes: app.py is split into `services/` (what the app does) and `routes/` (one file of web calls per area), with the layout in docs/architecture.md. When updating, copy the `services`, `routes` and `static` folders too.
+- Behind the scenes: app.py is split into `services/` (what the app does) and `routes/` (one file of web calls per area), with the layout in docs/architecture.md. When updating, copy the `services`, `routes`, `static` and `proof_library` folders too.
 - Questions like "Delete this job?" now open in the app's own window, in your theme, and say what will happen. Cancel is the safe default for deletes, Esc closes, and a form that can't be saved stays open with what you typed.
 - Dates read MM/DD/YY on every screen.
 - Jobs and Roll tracking remember the status you filter by on each PC. An empty list says why and offers Show all jobs.
@@ -63,6 +63,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Text and status colors are easier to read in the Light, Forest and Sunset themes and on the handheld pages.
 - Narrow windows: the top bar, Tools and the roll list no longer run off the side or cut serial numbers in half.
 - "No answer from the server" in plain words when the connection drops, and Retry on the Archive.
+- New job: one Ribbon list instead of the Ribbon box and the Colored ribbon list. It shows the automatic ribbon from the material and label size, each stocked colored ribbon, and Other to type one.
+- Template matching in New job and Batch add never auto-picks an older file for the same label; the newest one is listed first.
 
 ### Fixed
 - Tools > Print checklist: a ticket # with a slash works, and the file can only be saved in the checklist's own folder.
@@ -78,6 +80,16 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - The activity list answers a bad number with a message instead of a server error.
 - Batch add: a blank Over % now takes the default overage from Settings (it used to make the job with 0%).
 - Batch add: a row without a UPC for a customer with a data sheet (GO2, CDO, ...) now gets that data sheet, as the New job window does. It used to become a plain special job with no data file.
+- Ribbon estimate: each job shows about how many ribbon rolls it uses and how many to pull (labels x label length plus a 0.125" gap, none for hang tags, plus a setup/waste allowance, over the roll length). Shown in New job, the job pane and roll tracking. Roll length, gap and waste are in Settings; colored ribbons use the length in their name (300 m).
+- Ribbon inventory (Tools): rolls on hand for every stocked ribbon, what open jobs still need, what is left after them and a reorder point. Count, Received and Used update the stock and every change is logged. Short ribbons show red; fewer rolls left than the reorder point (12 by default) shows Reorder in amber. Standard ribbon rolls are 450 m.
+- Proofs tab: the Proof Library now runs inside Job Manager (one server on port 5050). Search, Build a proof, Proofs on hold and the admin pages open in the Proofs tab; the old stand-alone Proof Library install is no longer needed.
+- Job pane: Proof section shows whether the job's proof is approved, on hold or missing, with "Build a proof for this job" or "Open in Proofs".
+- New job: proof status is checked as the UPC is entered and shown as one green or red check box; jobs whose proof is missing or waiting for approval start On hold and move to Pending once the proof is approved.
+- Proofs: the RFID tag lock is on the proof. The proof template has Tag Lock (Locked or Unlocked, Permanent or Non-permanent), Kill Password and Access Password (8 hex digits); Build a proof fills them and carries them over from the proof being replaced; Proof details show them.
+- `[proofs]` settings in config.ini: `library` (builtin or off), `proof_root`, `admin_password`, `hold_jobs`, `job_links`.
+- Templates page: customers listed on the left, label pictures as cards (List view still there), each template's last-modified date read from the file, and an "Older version" flag when a newer file exists for the same customer and UPC. Click a picture to see it full size.
+- Template pictures are read from the Template Pictures folder (new shared setting, default `Z:\3 Encoding and Printing Files\Template Pictures`), matched by name. Pictures can also be pulled from inside the .btw, uploaded, pasted with Ctrl+V or imported in bulk from a zip.
+- New job window: a "Preview label" button next to the template search shows the picked template's picture and date, and offers "Use the newest" when an older file is picked.
 
 ## [3.9.0] - 2026-12-20
 

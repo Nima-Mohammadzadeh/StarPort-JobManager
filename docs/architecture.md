@@ -14,6 +14,7 @@ services/       what the app does. No routes, no request parsing
                 migrations.py, serial_store.py, serial_registry.py, sheet_serials.py, generators.py,
                 checklist_generator.py, backup.py, proofs.py, rollprint.py, ribbon.py, stock_parts.py,
                 custom_sheets.py, data_rolls.py, db_guide.py, help_pages.py, help_store.py,
+                proof_engine.py, template_preview.py,
                 safe.py (file names stay in their folder, errors in plain words)
 ```
 
@@ -45,6 +46,9 @@ Rules (tests/test_architecture.py checks them):
 | `services/tag_lookup.py` | what a scanned tag or ticket belongs to (read only) |
 | `services/template_match.py` | picking the template for a new job |
 | `services/template_library.py` | the Master Templates index, copying a template into a job, rename/move/replace/remove, the sync (one at a time) |
+| `services/template_pictures.py` | label pictures: added on the page, the Template Pictures folder, or found inside the .btw |
+| `services/job_proof.py` | a job's status follows its proof: On Hold until approved, then Pending (checked once a minute) |
+| `services/ribbon_stock.py` | ribbon estimate per job, what open jobs need, rolls on hand |
 | `services/backups.py` | backup zips, their check, the timer and the health light |
 | `services/serial_upkeep.py` | serial checks at start-up, the background sync, conflict logging, `serial_health` |
 | `services/archive.py` | auto-archive of completed (and cancelled) jobs |
@@ -57,6 +61,8 @@ Rules (tests/test_architecture.py checks them):
 | `routes/db_changes.py` | the database guide for a job: load, confirm switch, report a problem |
 | `routes/data_files.py` | a job's data files, building the roll tracker from a data file |
 | `routes/rewind.py` | rewind job list, one job, tag lookup |
+| `routes/proof_library.py` | the Proofs tab (`/proofs/` is passed to the Proof Library, `proof_library/`, by proof_engine.py) and a job's proof status |
+| `routes/ribbon.py` | ribbon inventory |
 | `routes/sheets.py` | customer data sheets set up in Tools |
 | `routes/suggestions.py` | the suggestions box |
 | `routes/help.py` | Help pages, phone help, page feedback, team tips and their pictures |
@@ -76,7 +82,7 @@ Rules (tests/test_architecture.py checks them):
 
 ## Measured before and after the split
 
-Same machine, 400 jobs (half archived), median of 15 requests, in milliseconds, two runs each,
+Measured before PR 57 went in. Same machine, 400 jobs (half archived), median of 15 requests, in milliseconds, two runs each,
 PR 70 before the split (7793f2c) against after. Differences are within noise: the split is for
 maintenance, not speed.
 
@@ -97,11 +103,9 @@ A browser that has them still gets a 304.
 ## Still open
 
 - An index on `jobs(upc)` would speed tag lookups and the UPC form on a large database. It needs a
-  new migration; take the next free number after the open PRs (PR 57 uses 5).
+  new migration; take the next free number (6).
 - `get_settings()` opens a database connection each time. Cheap today (about 0.1 ms); pass the
   settings along where one request reads them more than once.
-- The 500 handler returns the exception text to the browser. Fine on the shop network; log it and
-  show a short message instead if the app is ever reachable from outside.
 - There is no sign-in. Anyone on the network can change jobs, settings and templates.
 - Background threads report with `print`. Moving them to `logging` with a file would keep a record
   after the console window is closed.
