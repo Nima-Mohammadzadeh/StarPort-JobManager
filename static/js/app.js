@@ -91,7 +91,7 @@ function showView(v) {
   if (v === 'tools') loadTools();
   if (v === 'templates') loadTemplates();
   if (v === 'settings') loadSettings();
-  if (v === 'help') loadHelp();
+  if (v === 'help') { if (HELP) helpRefresh(); else loadHelp(); }
   else if (location.hash.startsWith('#help')) history.replaceState(null, '', location.pathname + location.search);
 }
 
@@ -3039,11 +3039,15 @@ async function loadTools() {
   csLoad();
   loadSuggestBox();
   try { const h = await api('/api/serials/health'); renderSerialHealth(h); } catch (_) {}
-  const jobs = (await api('/api/jobs?view=active')).jobs.filter(j => j.upc && j.start_serial);
-  $('#dl-upcjobs').innerHTML = jobs.map(j => `<option value="${esc((j.job_ticket || j.job_number) + ' — ' + j.customer + ' — ' + j.job_number)}">`).join('');
+  const active = (await api('/api/jobs?view=active')).jobs;
+  RFD_JOBS = active.filter(j => j.folder_path);
+  $('#dl-rfdjobs').innerHTML = RFD_JOBS.map(j => `<option value="${esc(toolJobLabel(j))}">`).join('');
+  const jobs = active.filter(j => j.upc && j.start_serial);
+  $('#dl-upcjobs').innerHTML = jobs.map(j => `<option value="${esc(toolJobLabel(j))}">`).join('');
   TOOL_JOBS = jobs;
 }
-let TOOL_JOBS = [];
+let TOOL_JOBS = [], RFD_JOBS = [];
+const toolJobLabel = j => (j.job_ticket || j.job_number) + ' — ' + j.customer + ' — ' + j.job_number;
 
 /* ───────────────────────── stock list: part # -> label size + inlay (stock_parts.py) ───────────────────────── */
 let N_STOCK = null, N_STOCK_FILLED = {size: '', inlay: ''}, STK_EDIT = null, STK_FROM_FORM = false, STK_FILTER = '', STK_ROWS = [];
@@ -3330,26 +3334,40 @@ async function csDelete(key) {
 }
 
 /* ───────────── roll tracker from the job's data file ───────────── */
-let RFD = null;
-async function openRollsFromData() {
-  const det = $('#jm-more'); if (det) det.open = false;
+let RFD = null, RFD_JOB = null;
+async function toolRollsFromData() {
+  const msg = $('#rfd-jobmsg'); msg.className = 'fieldmsg'; msg.textContent = '';
+  const v = $('#rfd-jobq').value.trim();
+  const hits = RFD_JOBS.filter(j => v === toolJobLabel(j) || v === j.job_number || v === j.job_ticket);
+  if (hits.length !== 1) { msg.className = 'fieldmsg bad'; msg.textContent = hits.length ? 'More than one job has that ticket: pick it from the list' : 'Pick a job from the list'; return; }
+  await rfdOpen(hits[0]);
+}
+/* The same window from a job's ⋯ menu and from Tools. */
+function openRollsFromData() { const det = $('#jm-more'); if (det) det.open = false; return rfdOpen(CURRENT.job); }
+async function rfdOpen(job) {
+  RFD_JOB = job; RFD = null;
+  $('#rfd-title').textContent = 'Build roll tracker: ' + toolJobLabel(RFD_JOB);
+  $('#rfd-state').innerHTML = ''; $('#rfd-files').innerHTML = '';
   $('#rfd-msg').textContent = ''; $('#rfd-prev').innerHTML = ''; $('#rfd-ok').disabled = true; $('#rfd-up').value = '';
   openOv('ov-rfd'); await rfdLoad();
 }
 async function rfdLoad() {
-  const j = CURRENT.job;
-  try { RFD = await api(`/api/jobs/${j.id}/data-files`); } catch (e) { $('#rfd-state').innerHTML = `<div class="warnbox">${esc(e.message)}</div>`; return; }
+  try { RFD = await api(`/api/jobs/${RFD_JOB.id}/data-files`); } catch (e) { $('#rfd-state').innerHTML = `<div class="warnbox">${esc(e.message)}</div>`; return; }
   $('#rfd-state').innerHTML = RFD.rolls_started ? `<div class="warnbox">${RFD.rolls_started} roll(s) have been started, so the roll tracker can't be replaced. You can still preview.</div>` : '';
-  const ok = RFD.files.filter(f => !f.error);
   $('#rfd-files').innerHTML = RFD.files.length ? RFD.files.map((f, i) => `<label><input type="checkbox" value="${esc(f.name)}" ${f.error ? 'disabled' : 'checked'} onchange="rfdPreview()">
       <span class="data">${esc(f.name)}</span>${f.error ? ` <span class="bad">${esc(f.error)}</span>` : ''}</label>`).join('')
     : '<div class="sub">No data files in the Data folder yet. Upload one below.</div>';
-  const first = ok[0];
+  $('#rfd-lpr').value = RFD.lpr || '';
+  rfdColumns();
+}
+// The column lists follow the first ticked file.
+function rfdColumns() {
+  const picked = [...document.querySelectorAll('#rfd-files input:checked')].map(x => x.value);
+  const first = RFD.files.find(f => !f.error && picked.includes(f.name));
   const opts = first ? first.header.map((h, i) => `<option value="${i}">${esc(h || 'Column ' + (i + 1))}${first.sample[0] && first.sample[0][i] ? ' (e.g. ' + esc(String(first.sample[0][i]).slice(0, 28)) + ')' : ''}</option>`).join('') : '';
   $('#rfd-epc').innerHTML = opts; $('#rfd-ser').innerHTML = '<option value="">None</option>' + opts;
   if (first && first.epc != null) $('#rfd-epc').value = first.epc;
   $('#rfd-ser').value = first && first.serial != null ? first.serial : '';
-  $('#rfd-lpr').value = RFD.lpr || '';
   rfdPreview();
 }
 const rfdBody = () => ({files: [...document.querySelectorAll('#rfd-files input:checked')].map(x => x.value), epc_column: $('#rfd-epc').value,
@@ -3358,7 +3376,7 @@ const rfdPreview = debounce(async () => {
   const box = $('#rfd-prev'), b = rfdBody(); $('#rfd-ok').disabled = true;
   if (!b.files.length || b.epc_column === '' || !b.lpr) { box.innerHTML = '<span class="sub">Choose file(s), the EPC column and labels per roll.</span>'; return; }
   try {
-    const p = await api(`/api/jobs/${CURRENT.job.id}/rolls/from-data`, {method: 'POST', body: b});
+    const p = await api(`/api/jobs/${RFD_JOB.id}/rolls/from-data`, {method: 'POST', body: b});
     const r = p.rolls, gap = p.roll_count > r.length;
     box.innerHTML = `<b>${fmt(p.rows)} labels → ${p.roll_count} roll(s)</b> <span class="sub">(${p.files.map(f => esc(f.file) + ': ' + fmt(f.rows)).join(', ')})</span>
       <table class="sertable"><thead><tr><th>Roll</th><th class="num">Labels</th><th>First EPC</th><th>Last EPC</th>${p.serials ? '<th>Serials</th>' : ''}</tr></thead><tbody>
@@ -3371,19 +3389,23 @@ const rfdPreview = debounce(async () => {
 async function rfdUpload(input) {
   if (!input.files.length) return;
   const fd = new FormData(); fd.append('folder', 'Data'); [...input.files].forEach(f => fd.append('files', f));
-  try { await api(`/api/jobs/${CURRENT.job.id}/upload`, {method: 'POST', body: fd}); input.value = ''; toast('Uploaded to Data'); await rfdLoad(); }
+  try { await api(`/api/jobs/${RFD_JOB.id}/upload`, {method: 'POST', body: fd}); const added = [...fd.getAll('files')].map(f => f.name); input.value = ''; toast('Uploaded to Data'); await rfdLoad();
+    // Tick only what was just uploaded, so it isn't mixed with the job's other data files.
+    const boxes = [...document.querySelectorAll('#rfd-files input:not(:disabled)')];
+    if (boxes.some(x => added.includes(x.value))) { boxes.forEach(x => x.checked = added.includes(x.value)); rfdColumns(); } }
   catch (e) { $('#rfd-msg').textContent = e.message; }
 }
 async function rfdApply(btn) {
   const b = rfdBody(), msg = $('#rfd-msg'); msg.textContent = '';
-  const n = CURRENT.rolls.length;
+  const n = RFD.rolls;
   if (n && !await ask({title: `Replace the ${n === 1 ? 'roll' : n + ' rolls'} on this job?`, text: 'The roll tracker is rebuilt from the data file.', ok: 'Replace rolls', danger: true})) return;
   const who = await askName('Who is rebuilding the roll tracker?', 'Kept in the activity log.'); if (!who) return;
   btn.disabled = true;
   try {
-    const r = await api(`/api/jobs/${CURRENT.job.id}/rolls/from-data`, {method: 'POST', body: {...b, apply: true, operator: who}});
+    const r = await api(`/api/jobs/${RFD_JOB.id}/rolls/from-data`, {method: 'POST', body: {...b, apply: true, operator: who}});
     closeOv('ov-rfd'); toast(`Roll tracker rebuilt: ${r.roll_count} rolls` + (r.warnings.length ? ' (see warnings in the activity log)' : ''));
-    openJob(CURRENT.job.id); loadJobs();
+    if (CURRENT && CURRENT.job.id === RFD_JOB.id && $('#v-jobs').classList.contains('on')) openJob(RFD_JOB.id);
+    refreshList();
   } catch (e) { msg.textContent = e.message; btn.disabled = false; }
 }
 function renderSerialHealth(h) {
@@ -3568,8 +3590,8 @@ async function saveRewind(btn) {
 }
 
 /* ───────────────────────── help ───────────────────────── */
-/* The Master Work Instructions and Job Manager fixes (help/ on the server). Pages are Markdown; the
-   renderer below only knows what help/import_work_instructions.py and help/app/*.md write. */
+/* Help how-tos and fixes (help/ on the server). Pages are Markdown; the
+   renderer below only knows what help/app/*.md writes. */
 
 let HELP = null, HELP_PAGES = [], HELP_BY_ID = {}, HELP_CUR = '', HELP_LOADING = null;
 function helpRef(kind, key) {
@@ -3585,7 +3607,7 @@ async function loadHelp(open) {
   if ($('#q-help').value.trim()) helpSearchRender(); else helpOpen(open ?? HELP_CUR);
 }
 /* Team tips come from the app database; they form their own area and also show under the page they're tied to. */
-const TEAM_INTRO = 'Tips and photos written by the team: printer quirks at a station, a customer\'s special handling, a photo of a loading path. Anyone can add one; every change is kept, and a removed tip can be put back.\n\nTo put a note or photo on a work instruction or guide page, open that page and press **Add a team note or photo** at the bottom.';
+const TEAM_INTRO = 'Tips and photos written by the team: printer quirks at a station, a customer\'s special handling, a photo of a loading path. Anyone can add one; every change is kept, and a removed tip can be put back.\n\nTips show up when you search Help.\n\nTo put a note or photo on a Help page, open that page and press **Add a team note or photo** at the bottom.';
 let HELP_NOTES = {};
 function helpIndex() {
   HELP.areas = HELP.areas.filter(a => a.id !== 'team');
@@ -3599,6 +3621,15 @@ function helpIndex() {
   HELP.areas.forEach(a => a.pages.forEach(p => { p.area = a; p.text = mdPlain(p.md); HELP_PAGES.push(p); HELP_BY_ID[p.id] = p; }));
   tips.forEach(t => { if (t.page_id) (HELP_NOTES[t.page_id] ||= []).push(t); });
 }
+/* Picks up tips written on other PCs without reloading the page. */
+async function helpRefresh() {
+  let d; try { d = await api('/api/help'); } catch (e) { return; }
+  const same = HELP && JSON.stringify(d.tips) === JSON.stringify(HELP.tips);
+  if (same) { if (!$('#q-help').value.trim()) helpOpen(HELP_CUR); return; }
+  HELP = d; helpIndex();
+  if ($('#q-help').value.trim()) helpSearchRender(); else helpOpen(HELP_CUR);
+}
+$('#q-help').addEventListener('focus', () => { if (HELP && !$('#q-help').value.trim()) helpRefresh(); });
 async function helpReload(open) {
   HELP = null; HELP_LOADING = null;
   await loadHelp(open);
@@ -3619,25 +3650,20 @@ function helpNav() {
         + (p.num && !overview(p) ? `<span class="hn-num">${esc(p.num)}</span>` : '') + `<span>${esc(overview(p) ? 'Overview' : helpPageLabel(p))}</span></a>`).join('') + '</div>';
     }
   }
+  if (!wiStarted) h += `<button type="button" class="hn-area hn-fb${HELP_CUR === 'feedback' ? ' open' : ''}" onclick="helpOpen('feedback')">Page feedback</button>`;
   $('#help-nav').innerHTML = h;
 }
 function helpHome() {
   const first = a => a && a.pages[0] ? a.pages[0].id : '';
   const area = id => HELP.areas.find(a => a.id === id);
   const tile = (id, title, sub) => HELP_BY_ID[id] ? `<a class="hh-tile" href="#help/${esc(id)}"><b>${esc(title)}</b><span>${esc(sub)}</span></a>` : '';
-  const news = HELP.areas.find(a => a.id === 'news');
-  const chips = ['guide/shift', 'guide/stop', news ? (news.pages.find(p => p.id !== 'news/unreleased') || news.pages[0]).id : '', '9.1', '9.5', '9.8', '11.3', '11.4'].map(id => HELP_BY_ID[id]).filter(Boolean)
-    .map(p => `<a class="hh-chip" href="#help/${esc(p.id)}">${esc(p.area.id === 'news' ? 'What\'s new: ' + p.title : helpPageLabel(p))}</a>`).join('');
-  return `<h2 class="hp-title">How can we help?</h2>
+  return `<h2 class="hp-title">Need Help?</h2>
     <p class="hp-lede">Search above, or start with one of these.</p>
     <div class="hh-tiles">
-      ${tile('9.2', 'Something went wrong', 'Pause, then check by symptom')}
-      ${tile(first(area('jm')), 'A Job Manager message', 'What the app is telling you')}
+      ${tile(first(area('jm')), 'Something went wrong', 'Common problems and what to do')}
       ${tile(first(area('guide')), 'Use Job Manager', 'How each screen works')}
-      ${tile('7', 'Run a job', 'Ticket to shipment, step by step')}
-      ${tile('11.2', 'Workstation cards', 'Short forms to print and post')}
     </div>
-    ${chips ? `<div class="hh-also"><span>Also handy</span>${chips}</div>` : ''}`;
+    <div class="hp-acts"><button class="btn primary sm" onclick="tipOpen()">+ Add a tip</button><span class="sub">Anyone can add one. Tips show up in search.</span></div>`;
 }
 function helpOpen(id) {
   if (!HELP) { loadHelp(id); return; }
@@ -3685,7 +3711,7 @@ function helpSearchRender() {
         <span class="hs-t">${r.page.num ? `<span class="hn-num">${esc(r.page.num)}</span>` : ''}${mark(helpPageLabel(r.page))}</span>
         <span class="hs-a">${esc(r.page.area.num ? r.page.area.num + '. ' + r.page.area.short : r.page.area.title)}</span>
         <span class="hs-s">${mark(r.snippet)}</span></a>`).join('') + '</div>'
-      : `<p class="hp-lede">Try fewer or different words: the message on the screen, the printer model, or a WI number like 503. If you're stuck, pause and call your Encoding Lead (<a class="xref" href="#help/9.1">WI-ENC-901</a>).</p>`);
+      : `<p class="hp-lede">Try fewer or different words: the message on the screen, or the name of a screen. If you're stuck, call your Encoding Lead.</p><p class="hp-lede">Know the answer? <button class="btn sm" onclick="tipOpen()">+ Add a tip</button></p>`);
 }
 function helpPrint() {
   document.body.classList.add('print-help');

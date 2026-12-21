@@ -19,20 +19,15 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Cancelled jobs move to the Archive by themselves after the same hours as completed jobs. Turn it off in Settings, Shared settings.
 - Tools > Suggestions box: anyone can send an idea or problem, name optional; the box clears once it is recorded. The Suggestions hub lists open suggestions. Complete records who worked on it (operator list) and the date it was taken care of, and keeps it under Completed. Clear drops one without work; cleared ones can be put back for 30 days.
 - Tools > Customer data sheets: set up a new customer's data sheet in the app (fixed text, serial and combined columns, EPC column, first serial) with a live preview. It follows the same rules as CDO, Venture and Excelta (24 hex characters, counts up, never repeats, scan lookup works) and is checked by the same shared tests.
-- Job > ⋯ > Build roll tracker from data file: reads the job's Data file(s) (Excel or CSV, upload from the window), cuts the rows into rolls and takes each roll's first and last EPC from the file. Preview first; refused once a roll has started.
+- Tools > Roll tracker from data file (also in a job's ⋯ menu): reads the job's Data file(s) (Excel or CSV, upload from the window), cuts the rows into rolls and takes each roll's first and last EPC from the file. Preview first; refused once a roll has started.
 - Batch add: a Type drop-down on each row: Auto (decides from the UPC and customer as before), UPC item, one of the customer databases (GO2, CDO, Venture Research, Excelta) or Special (no UPC). A database fills in its customer and refuses a UPC or another customer's name.
 - Batch add: Material and Start serial columns, after Notes so spreadsheets already laid out for pasting still line up. A start serial means "I'll specify the start", as in the New job window. A stock item code also fills in Material (Clear Wet / White Wet from its letters).
 - Batch add: paste with a header row (Ticket, Customer, UPC, Qty, ...) and the columns can be in any order.
 - Batch add: each row is also checked the way Create will make it. Blank customer, item, item code, label size, inlay, material and LPR are filled from the last job with the same UPC and shown in grey. Amber marks a blank ticket, item code, material, LPR, due date or template, and Create asks once before making rows that still have them. The note under each row says when it gets a customer data sheet and which template it picks.
-- Help screen in the left menu: the team's Master Work Instructions (revision 2.2), split into its 11 sections with every work instruction on its own page. Search by problem, printer message or WI number (503, WI-ENC-503 or 5.3). WI numbers, sections and Cards A to D link to their pages, and any page can be printed.
-- Help start page with five big choices: something went wrong, a Job Manager message, use Job Manager, run a job, and the workstation cards.
-- Using Job Manager in Help: your shift in Job Manager, when to stop and call your Encoding Lead, what each status means, shortcuts, and a short how-to for each screen (jobs, new job, batch add, job details, roll tracking, add data, archive, templates, tools, handheld and rewind pages, settings).
-- Job Manager problems in Help: what to do about common messages (server not answering, job folders or serial registry offline, serial conflicts, backup warnings, duplicate tickets, missing templates, roll buttons refused or greyed out, a job that can't be found, wrong details, a job made by mistake, unknown item codes, roll sheets not printing, an out-of-date screen, a stop mid-roll, labels to replace, a tablet that lost the page, Open folder, handheld and rewind scans). The job-load error, the serial registry offline window, job creation warnings and the backup warnings link straight to the right page.
-- A "?" in the top bar opens the Help page for the screen you are on. New job, Add data and Batch add have their own.
-- Help on the handheld floor page and the rewind tablet: a "?" in the header opens large-text Help for that device, with search.
-- "Did this page help?" at the bottom of each Help page. A "No" can carry a note. Help > Page feedback lists the pages with the most "No" answers first, with Mark read.
-- What's new in Help, read from this changelog, so operators can see what changed in each version.
-- Team tips in Help: anyone can write a tip or add a note with photos to any Help page (it shows at the bottom of that page and on the handheld Help). Every change is kept and an earlier version can be put back; removed tips can be put back too.
+- Help at the bottom of the left menu: short how-tos and fixes, with search.
+- A "?" in the top bar opens Help for the screen you are on. New job, Add data, Batch add, the floor page and the rewind tablet have their own.
+- Team tips: anyone can add one, with photos. Tips show in search.
+- Help page feedback and What's new.
 - Roll tracking: a Database card above the rolls says whether you're clear to print and the one thing to do next, with a tile for each database (In use, Next, Later, Done or Missing, records left, which rolls, copy the file path). It uses the same cards, status labels and buttons as the rest of the app, in every theme.
 - Roll tracking and handheld: a line in the roll list marks where each database change happens, including a switch part way through a roll.
 - Roll tracking: a mismatch reported on a database keeps the job on Stop until Check files passes.
@@ -80,6 +75,14 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - The activity list answers a bad number with a message instead of a server error.
 - Batch add: a blank Over % now takes the default overage from Settings (it used to make the job with 0%).
 - Batch add: a row without a UPC for a customer with a data sheet (GO2, CDO, ...) now gets that data sheet, as the New job window does. It used to become a plain special job with no data file.
+- Help at the bottom of the left menu: short how-tos and fixes, with search.
+- "?" buttons on each screen, the floor page and the rewind tablet open Help.
+- Team tips: anyone can add one, with photos. Tips show in search.
+- Help page feedback and What's new.
+- Tools > Roll tracker from data file: build a job's rolls from its Excel or CSV file, with a preview.
+
+### Changed
+- Removed the hidden Roll Runner game and its leaderboard.
 
 ## [3.9.0] - 2026-12-20
 

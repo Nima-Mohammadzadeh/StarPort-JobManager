@@ -1,12 +1,10 @@
 """
-Help pages: the team's Master Work Instructions plus Job Manager's own fixes, read from help/.
+Help pages: short Job Manager how-tos and fixes, read from help/.
 
-help/work_instructions/NN-*.md   one file per numbered section of the work instructions, made by
-                                 help/import_work_instructions.py from the approved PDF
-help/app/*.md                    Job Manager how-to guide (guide.md) and problems with fixes (jm.md),
-                                 written by hand. A page
+help/app/*.md                    written by hand: guide.md (screens) and jm.md (problems). A page
                                  heading can end in {#short-id} to give the page a fixed address.
-help/img/                        pictures the pages show
+help/work_instructions/*.md      optional, for later: one file per numbered section
+help/img/                        optional pictures the pages show
 
 Each file starts with "# <section title>". Every "### " heading starts a page; text before the
 first one is the section's Overview page. Files are re-read when they change, so a new revision

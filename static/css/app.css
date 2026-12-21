@@ -29,7 +29,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 .sidenav{position:fixed;left:0;top:0;bottom:0;width:var(--sw);background:var(--ink);color:#fff;z-index:30;display:flex;flex-direction:column;padding:10px 10px 11px;transition:width .18s ease;overflow:hidden}
 .brand{font-weight:650;font-size:17px;letter-spacing:.01em;display:flex;align-items:center;gap:11px;height:45px;padding:0 10px;margin-bottom:10px;white-space:nowrap}
 .brand svg{width:24px;height:24px;flex:none;color:#5ED0C2}
-.sidenav nav{display:flex;flex-direction:column;gap:2px}
+.sidenav nav{display:flex;flex-direction:column;gap:2px;flex:1}
+.sidenav nav .nav-help{margin-top:auto}
 .sidenav nav button{display:flex;align-items:center;gap:13px;width:100%;height:46px;padding:0 12px;background:none;border:0;border-radius:9px;color:#B4C9C8;cursor:pointer;font-weight:550;font-size:14.5px;white-space:nowrap;text-align:left;position:relative}
 .sidenav nav button svg{width:22px;height:22px;flex:none}
 .sidenav nav button:hover{background:#1D3C3E;color:#fff}
@@ -1439,7 +1440,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
 :where(html[data-palette]) .strip i{background:var(--line)}
 :where(html[data-palette][data-theme=dark]) .minibar,:where(html[data-palette][data-theme=dark]) .strip i,:where(html[data-palette][data-theme=dark]) .progress,:where(html[data-palette][data-theme=dark]) .fc-bar,:where(html[data-palette][data-theme=dark]) .rb-head .rb-bar,:where(html[data-palette][data-theme=dark]) .grp-btn .gbar{background:var(--line)}
 
-/* ── Help: Master Work Instructions + Job Manager fixes ── */
+/* ── Help: how-tos and fixes ── */
 .help-search{flex:1 1 460px;max-width:620px}
 .help-search input{width:100%;font-size:15px;padding-top:9px;padding-bottom:9px}
 .help-layout{display:grid;grid-template-columns:260px minmax(0,1fr);gap:18px;align-items:start}

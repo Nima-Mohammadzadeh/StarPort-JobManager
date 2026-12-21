@@ -21,8 +21,8 @@
     <button data-view="archive" title="Archive" aria-label="Archive"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1.2"/><path d="M5 9v10h14V9M10 13h4"/></svg><span class="lbl">Archive</span></button>
     <button data-view="templates" title="Templates" aria-label="Templates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 10v10"/></svg><span class="lbl">Templates</span></button>
     <button data-view="tools" title="Tools" aria-label="Tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6.2a4.2 4.2 0 0 0 5.3 5.3l-9 9a2.1 2.1 0 0 1-3-3z"/><path d="m15 4 5 5"/></svg><span class="lbl">Tools</span></button>
-    <button data-view="help" title="Help" aria-label="Help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5M10 8.2a2.2 2.2 0 1 1 3 2c-.6.3-1 .8-1 1.5v.3M12 14.6v.1"/></svg><span class="lbl">Help</span></button>
     <button data-view="settings" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span class="lbl">Settings</span></button>
+    <button class="nav-help" data-view="help" title="Help" aria-label="Help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5M10 8.2a2.2 2.2 0 1 1 3 2c-.6.3-1 .8-1 1.5v.3M12 14.6v.1"/></svg><span class="lbl">Help</span></button>
   </nav>
 </aside>
 
@@ -184,6 +184,7 @@
     <nav class="set-nav" id="tool-nav" aria-label="Tools">
       <button data-tool="roll" onclick="setToolsSection('roll')">Print roll sheet</button>
       <button data-tool="db" onclick="setToolsSection('db')">Encoding database</button>
+      <button data-tool="rolls" onclick="setToolsSection('rolls')">Roll tracker from data file</button>
       <button data-tool="serial" onclick="setToolsSection('serial')">Serial numbers</button>
       <button data-tool="sheets" onclick="setToolsSection('sheets')">Customer data sheets</button>
       <button data-tool="suggest" onclick="setToolsSection('suggest')">Suggestions box</button>
@@ -237,6 +238,13 @@
         <div class="cs-list" id="cs-list"></div>
         <button class="btn primary" style="margin-top:10px" onclick="csOpen()">+ New data sheet</button>
       </div>
+      <div class="panel tool" data-tool="rolls">
+        <h2>Roll tracker from data file</h2>
+        <p class="d">For a job whose data came from a file (sent by the customer or made by hand). Cuts the file into rolls and takes each roll's first and last EPC from it. You see a preview before anything changes.</p>
+        <label class="f">Job<input class="i" id="rfd-jobq" list="dl-rfdjobs" placeholder="Ticket or job number" onkeydown="if(event.key==='Enter')toolRollsFromData()"></label><datalist id="dl-rfdjobs"></datalist>
+        <div class="fieldmsg" id="rfd-jobmsg"></div>
+        <button class="btn primary" onclick="toolRollsFromData()">Choose data file…</button>
+      </div>
       <div class="panel tool" id="serial-tool" data-tool="serial">
         <h2>Serial numbers</h2>
         <p class="d">Look up every range used for a UPC, set a range aside, or record serials that were used outside this app. Nothing here ever lowers the next serial.</p>
@@ -266,7 +274,7 @@
       <h1>Help</h1>
       <div class="search help-search">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input class="i" id="q-help" type="search" placeholder="Search: a problem, a printer message, a WI number…" autocomplete="off" aria-label="Search help">
+        <input class="i" id="q-help" type="search" placeholder="Search Help" autocomplete="off" aria-label="Search help">
       </div>
     </div>
     <div class="help-layout">
@@ -574,7 +582,7 @@
 
 <!-- Roll tracker from data file -->
 <div class="ov" id="ov-rfd"><div class="modal wide">
-  <div class="m-head"><h2>Build roll tracker from data file</h2><button class="btn quiet x" onclick="closeOv('ov-rfd')" aria-label="Close">✕</button></div>
+  <div class="m-head"><h2 id="rfd-title">Build roll tracker from data file</h2><button class="btn quiet x" onclick="closeOv('ov-rfd')" aria-label="Close">✕</button></div>
   <div class="m-body">
     <p class="sub" style="margin:0 0 10px">Reads the file(s) in this job's Data folder and makes one roll per <i>labels per roll</i> rows, with each roll's first and last EPC taken from the file. It replaces the current roll tracker.</p>
     <div id="rfd-state"></div>
