@@ -6,12 +6,11 @@ import re
 from flask import Blueprint, jsonify, request
 
 import db as DB
-import db_guide as DBG
 from routes.common import err, reply
-from services.common import actor, job_label, log_activity, now_str
-from services.jobs import ROLL_SUMMARY, load_job, db_guide, ensure_rolls
-from services.rolls import _db_need_answer, lock_job, reopen_if_rolls_unfinished, roll_edit_blocked, roll_progress, set_rolls
-from services.settings import get_settings
+from services.common import requested_by
+from services.jobs import ROLL_SUMMARY
+from services.rolls import assign_printer, done_through, set_rolls
+from services.settings import get_settings, name_list
 
 
 bp = Blueprint("rolls", __name__)
@@ -20,66 +19,22 @@ bp = Blueprint("rolls", __name__)
 @bp.route("/api/jobs/<int:job_id>/rolls/<int:roll_number>", methods=["POST"])
 def api_roll_update(job_id, roll_number):
     data = request.get_json(silent=True) or {}
-    return reply(set_rolls(job_id, [roll_number], data.get("status", "complete"),
-                      (data.get("operator") or "").strip()[:40] or actor(),
-                      (data.get("note") or "").strip()[:2000], db_ack=data.get("db_ack") or []))
+    return reply(set_rolls(job_id, [roll_number], data.get("status", "complete"), requested_by(data),
+                           (data.get("note") or "").strip()[:2000], db_ack=data.get("db_ack") or []))
 
 
 @bp.route("/api/jobs/<int:job_id>/rolls/<int:roll_number>/printer", methods=["POST"])
 def api_roll_printer(job_id, roll_number):
-    """Put a roll on a printer (or take it off). Assigning a roll that hasn't started also starts it,
-    so an encoder only has to say which printer they are loading it on."""
+    """Put a roll on a printer (or take it off). See services.rolls.assign_printer."""
     data = request.get_json(silent=True) or {}
     printer = " ".join(str(data.get("printer") or "").split())[:30]
-    who = (data.get("operator") or "").strip()[:40] or actor()
-    with DB.connect() as conn:
-        job = load_job(conn, job_id)
-        if not job:
-            return err("Job not found", 404)
-        if (blocked := roll_edit_blocked(job)):
-            return reply(blocked)
-        ensure_rolls(conn, job)
-        job = lock_job(conn, job_id)
-        if not job:
-            return err("Job not found", 404)
-        row = conn.execute("SELECT status, printer FROM job_rolls WHERE job_id=? AND roll_number=?",
-                           (job_id, roll_number)).fetchone()
-        if not row:
-            return err("Roll not found", 404)
-        if row["status"] in ("complete", "verified"):
-            return err("This roll is done. Reopen it before changing its printer.", 400)
-        ts = now_str()
-        if printer:
-            need = DBG.start_need(db_guide(conn, job), roll_number, printer)
-            if need and str(data.get("db_ack") or "") != need["key"]:
-                conn.rollback()
-                return reply(_db_need_answer("db_change", [need], printer))
-            if need:
-                DBG.record(conn, job_id, "loaded", ts, who, roll_number, printer, need["key"], need["name"])
-                log_activity(conn, "db_load", job_id, f"{job_label(job)}: {need['label']} loaded on {printer} "
-                             f"for roll {roll_number}", who)
-            if row["status"] == "pending":
-                conn.execute("""UPDATE job_rolls SET printer=?, status='running', started_at=?, started_by=?
-                            WHERE job_id=? AND roll_number=?""", (printer, ts, who, job_id, roll_number))
-                if job["status"] == "Pending":
-                    conn.execute("UPDATE jobs SET status='In Progress' WHERE id=?", (job_id,))
-            else:
-                conn.execute("UPDATE job_rolls SET printer=? WHERE job_id=? AND roll_number=?",
-                             (printer, job_id, roll_number))
-            msg = f"{job_label(job)}: roll {roll_number} on {printer}"
-        else:
-            conn.execute("UPDATE job_rolls SET printer=NULL WHERE job_id=? AND roll_number=?", (job_id, roll_number))
-            msg = f"{job_label(job)}: roll {roll_number} taken off {row['printer'] or 'its printer'}"
-        conn.execute("UPDATE jobs SET updated_at=? WHERE id=?", (ts, job_id))
-        log_activity(conn, "roll_start", job_id, msg + roll_progress(conn, job_id), who)
-        conn.commit()
-    return jsonify({"success": True, "printer": printer or None})
+    return reply(assign_printer(job_id, roll_number, printer, requested_by(data), data.get("db_ack")))
 
 
 @bp.route("/api/printers")
 def api_printers():
     """The configured printers and what each one is running right now (for the printer board)."""
-    names = [n for n in get_settings()["printers"].split("\n") if n.strip()]
+    names = name_list(get_settings()["printers"])
     with DB.connect() as conn:
         busy = [dict(r) for r in conn.execute("""
         SELECT r.printer, r.job_id, r.roll_number, r.quantity, r.status, r.started_by, r.started_at,
@@ -100,8 +55,7 @@ def api_printers():
 def api_floor_config():
     """What the floor page (Zebra handhelds) needs to start: who can sign actions, and the printers."""
     s = get_settings()
-    return jsonify({"encoders": [n for n in s["encoders"].split("\n") if n.strip()],
-                    "printers": [n for n in s["printers"].split("\n") if n.strip()]})
+    return jsonify({"encoders": name_list(s["encoders"]), "printers": name_list(s["printers"])})
 
 
 @bp.route("/api/jobs/<int:job_id>/rolls/bulk", methods=["POST"])
@@ -116,7 +70,7 @@ def api_rolls_bulk(job_id):
     if not nums:
         return err("Select at least one roll")
     return reply(set_rolls(job_id, nums, data.get("status", "complete"),
-                      (data.get("operator") or "").strip()[:40] or actor()))
+                            requested_by(data)))
 
 
 @bp.route("/api/jobs/<int:job_id>/rolls/done-through", methods=["POST"])
@@ -127,32 +81,7 @@ def api_rolls_done_through(job_id):
         upto = int(data.get("roll_number"))
     except (TypeError, ValueError):
         return err("Enter a roll number")
-    with DB.connect() as conn:
-        job = load_job(conn, job_id)
-        if not job:
-            return err("Job not found", 404)
-        if (blocked := roll_edit_blocked(job)):
-            return reply(blocked)
-        ensure_rolls(conn, job)
-        job = lock_job(conn, job_id)
-        if not job:
-            return err("Job not found", 404)
-        who = (data.get("operator") or "").strip()[:40] or actor()
-        ts = now_str()
-        # started_at/by filled in too so duration reporting works for caught-up rolls.
-        cur = conn.execute("""UPDATE job_rolls SET status='complete', completed_at=?, completed_by=?,
-                          started_at=COALESCE(started_at, ?), started_by=COALESCE(started_by, ?)
-                          WHERE job_id=? AND roll_number<=? AND status='pending'""",
-                           (ts, who, ts, who, job_id, upto))
-        if cur.rowcount:
-            if job["status"] == "Pending":
-                conn.execute("UPDATE jobs SET status='In Progress' WHERE id=?", (job_id,))
-            conn.execute("UPDATE jobs SET updated_at=? WHERE id=?", (now_str(), job_id))
-            reopen_if_rolls_unfinished(conn, job, who)
-            log_activity(conn, "roll", job_id, f"{job_label(job)}: {cur.rowcount} rolls done through roll {upto}"
-                         + roll_progress(conn, job_id), who)
-        conn.commit()
-    return jsonify({"success": True, "marked": cur.rowcount})
+    return reply(done_through(job_id, upto, requested_by(data)))
 
 
 @bp.route("/api/floor")

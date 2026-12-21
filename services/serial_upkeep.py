@@ -13,6 +13,11 @@ from services.settings import get_settings
 registry_gap_count = {"n": 0}
 
 
+def serial_health() -> dict:
+    """The serial store's health plus the startup registry-gap count (header light, Data panel, /api/stamp)."""
+    return {**SS.health(), "registry_gaps": registry_gap_count["n"]}
+
+
 def serial_startup():
     SS.set_journal_dir(get_settings()["backup_dir"])
     ok, msg = SS.registry_ok(force=True)

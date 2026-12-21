@@ -38,6 +38,29 @@ def test_files_are_sent_as_they_are(jm):
     assert r.headers["X-Serial-Range"]
 
 
+def test_static_script_and_styles_are_gzipped_and_still_cache(jm):
+    c = client(jm)
+    for path in ("/static/js/app.js", "/static/css/app.css"):
+        plain = c.get(path)
+        assert plain.status_code == 200 and "Content-Encoding" not in plain.headers
+        packed = c.get(path, headers=GZ)
+        assert packed.status_code == 200
+        assert packed.headers["Content-Encoding"] == "gzip"
+        assert "Accept-Encoding" in packed.headers["Vary"]
+        assert gzip.decompress(packed.data) == plain.data
+        assert len(packed.data) < len(plain.data) / 2
+        assert int(packed.headers["Content-Length"]) == len(packed.data)
+        again = c.get(path, headers={**GZ, "If-None-Match": packed.headers["ETag"]})
+        assert again.status_code == 304                 # the browser's copy is still good
+        assert c.get(path, headers=GZ).data == packed.data   # second answer comes from the cache
+
+
+def test_range_requests_for_static_files_are_not_compressed(jm):
+    r = client(jm).get("/static/js/app.js", headers={**GZ, "Range": "bytes=0-99"})
+    assert r.status_code == 206 and len(r.data) == 100
+    assert "Content-Encoding" not in r.headers
+
+
 def test_activity_rejects_bad_numbers_with_400(jm):
     c = client(jm)
     assert c.get("/api/activity?limit=abc").status_code == 400

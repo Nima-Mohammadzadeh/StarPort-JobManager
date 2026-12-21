@@ -16,7 +16,7 @@ from checklist_generator import generate_checklist_html
 import db as DB
 import serial_store as SS
 from routes.common import err
-from services.common import parse_int, actor, log_activity
+from services.common import parse_int, log_activity, requested_by
 from services.jobs import load_job, same_ticket
 
 
@@ -130,7 +130,7 @@ def tool_database():
                 qty_db = parse_int(data.get("qty_db"), "Qty per DB file")
             except ValueError as e:
                 return err(str(e))
-            who = (data.get("operator") or "").strip()[:40] or actor()
+            who = requested_by(data)
             reason = (data.get("note") or "").strip()[:120]
             if not who or not reason:
                 return err("Enter your name and what the file is for")

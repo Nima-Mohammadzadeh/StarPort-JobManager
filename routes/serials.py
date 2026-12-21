@@ -7,8 +7,8 @@ from generators import validate_upc
 import db as DB
 import serial_store as SS
 from routes.common import err
-from services.common import parse_int, actor, log_activity
-from services.serial_upkeep import registry_gap_count
+from services.common import parse_int, log_activity, requested_by
+from services.serial_upkeep import serial_health
 
 
 bp = Blueprint("serials", __name__)
@@ -16,7 +16,7 @@ bp = Blueprint("serials", __name__)
 
 @bp.route("/api/serials/health")
 def api_serials_health():
-    return jsonify({**SS.health(), "registry_gaps": registry_gap_count["n"]})
+    return jsonify(serial_health())
 
 
 @bp.route("/api/serials/<upc>")
@@ -35,7 +35,7 @@ def api_serials_change(upc):
     if not v["valid"]:
         return err(v["error"])
     data = request.get_json(silent=True) or {}
-    who = (data.get("operator") or "").strip()[:40] or actor()
+    who = requested_by(data)
     note = (data.get("note") or "").strip()[:200]
     if not who:
         return err("Enter your name")

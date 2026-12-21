@@ -10,7 +10,7 @@ from flask import Blueprint, Response, jsonify, request
 import db as DB
 from routes.common import err
 from services.common import job_label, log_activity, now_str
-from services.jobs import ROLL_SUMMARY, load_job
+from services.jobs import ROLL_SUMMARY, job_search, load_job
 
 
 bp = Blueprint("archive", __name__)
@@ -31,11 +31,8 @@ ARCHIVE_SORTS = {
 
 def _archive_query(a):
     """WHERE clause, its parameters and ORDER BY for the Archive filters in request args a."""
-    where, params = ["j.archived_at IS NOT NULL"], []
-    for word in a.get("q", "").split():
-        where.append("(j.job_number LIKE ? OR j.customer LIKE ? OR j.title LIKE ? OR j.job_ticket LIKE ?"
-                     " OR j.po_number LIKE ? OR j.upc LIKE ? OR j.part_number LIKE ? OR j.inlay_type LIKE ?)")
-        params += [f"%{word}%"] * 8
+    where, params = job_search(a.get("q", ""))
+    where.insert(0, "j.archived_at IS NOT NULL")
     if a.get("customer"):
         where.append("j.customer = ? COLLATE NOCASE"); params.append(a["customer"])
     if a.get("status"):

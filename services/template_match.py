@@ -5,9 +5,8 @@ import os
 import re
 import time
 
-from config import THUMBNAIL_DIR
 import db as DB
-from services.template_library import sync_templates
+from services.template_library import sync_templates, template_of_job_copy, thumb_ids
 
 
 # Master Templates are named "<Customer> - <UPC>.btw" (most of them) or
@@ -49,8 +48,7 @@ def match_templates(upc="", customer="", label_size="", part_number="", limit=8)
         if upc or customer:
             for r in conn.execute("""SELECT upc, customer, template_path FROM jobs
                                  WHERE template_path IS NOT NULL ORDER BY id DESC"""):
-                base = re.split(r"[\\/]", r["template_path"])[-1]
-                base = base.split(" - ", 1)[1] if base.startswith("JOB-") and " - " in base else base
+                base = template_of_job_copy(r["template_path"])
                 if upc and r["upc"] == upc:
                     used_upc[base.lower()] = used_upc.get(base.lower(), 0) + 1
                 if customer and _norm(r["customer"]) == _norm(customer):
@@ -103,11 +101,7 @@ def match_templates(upc="", customer="", label_size="", part_number="", limit=8)
         seen[k] = r; uniq.append(r)
     out = uniq[:limit]
 
-    thumbs = set()
-    try:
-        thumbs = {os.path.splitext(f)[0] for f in os.listdir(THUMBNAIL_DIR)}
-    except OSError:
-        pass
+    thumbs = thumb_ids()
     for r in out:
         r["has_thumb"] = str(r["id"]) in thumbs
 

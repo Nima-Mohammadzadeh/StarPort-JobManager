@@ -11,7 +11,7 @@ import serial_store as SS
 from routes.common import err
 from services.backups import backup_age_hours, backup_state, dir_ok, file_info, fmt_age, fmt_size, list_backups, backup_dir_effective, backup_health, make_backup, start_backup_scheduler, verify_backup
 from services.serial_upkeep import registry_gap_count
-from services.settings import clean_encoders, clean_printers, get_settings
+from services.settings import get_settings, save_settings
 
 
 bp = Blueprint("settings", __name__)
@@ -19,26 +19,10 @@ bp = Blueprint("settings", __name__)
 
 @bp.route("/api/settings", methods=["POST"])
 def api_settings_save():
-    data = request.get_json(silent=True) or {}
-    allowed = {"btw_template_dir", "default_overage_pct", "backup_dir",
-               "backup_interval_hours", "backup_auto", "backup_keep", "rewind_base_url", "printers",
-               "encoders", "auto_archive_hours", "auto_archive_cancelled"}
-    with DB.connect() as conn:
-        for k, v in data.items():
-            if k in allowed:
-                if k in ("backup_auto", "auto_archive_cancelled"):
-                    v = "1" if v in (True, "1", 1, "true") else "0"
-                if k == "printers":
-                    v = clean_printers(v)
-                if k == "encoders":
-                    v = clean_encoders(v)
-                if k == "auto_archive_hours":
-                    try:
-                        v = max(0, min(8760, int(float(v))))
-                    except (TypeError, ValueError):
-                        v = 32
-                conn.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)", (k, str(v).strip()))
-        conn.commit()
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return err("Send the settings as a JSON object")
+    save_settings(data)
     SS.set_journal_dir(get_settings()["backup_dir"])
     start_backup_scheduler()
     return jsonify({"success": True, "settings": get_settings()})

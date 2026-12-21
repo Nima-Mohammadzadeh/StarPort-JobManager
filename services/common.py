@@ -45,6 +45,11 @@ def actor():
         return None
 
 
+def requested_by(data, key="operator"):
+    """The name a request was made by: the form's own name field, else the PC's name (actor)."""
+    return (str((data or {}).get(key) or "")).strip()[:40] or actor()
+
+
 def log_activity(conn, kind, job_id, message, who=None):
     conn.execute("INSERT INTO activity (ts, job_id, kind, actor, message) VALUES (?,?,?,?,?)",
                  (now_str(), job_id, kind, who or actor(), message))

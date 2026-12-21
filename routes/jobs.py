@@ -13,11 +13,11 @@ import db as DB
 import db_guide as DBG
 import ribbon as RIBBON
 from routes.common import err
-from services.common import EDITABLE, STATUSES, actor, job_label, log_activity, now_str
+from services.common import EDITABLE, STATUSES, job_label, log_activity, now_str, requested_by
 from services.job_add import add_data
 from services.job_create import create_job
-from services.jobs import ROLL_SUMMARY, bump_priority, list_job_files, load_job, clean_material, list_notes, renumber_priority, clean_ribbon_name, same_ticket, db_guide, ensure_rolls, job_additions, job_serial_ranges, job_total_qty, regenerate_sheets
-from services.rolls import _ranges
+from services.jobs import ROLL_SUMMARY, job_search, bump_priority, list_job_files, load_job, clean_material, list_notes, renumber_priority, clean_ribbon_name, same_ticket, db_guide, ensure_rolls, job_additions, job_serial_ranges, job_total_qty, regenerate_sheets
+from services.rolls import finish_open_rolls, open_roll_numbers
 from services.template_library import copy_template
 
 
@@ -28,14 +28,9 @@ bp = Blueprint("jobs", __name__)
 def api_jobs():
     view = request.args.get("view", "active")
     q    = request.args.get("q", "").strip()
-    sql  = f"SELECT j.*, {ROLL_SUMMARY} FROM jobs j WHERE "
-    sql += "j.archived_at IS NULL" if view == "active" else "j.archived_at IS NOT NULL"
-    params = []
-    for word in q.split():
-        sql += (" AND (j.job_number LIKE ? OR j.customer LIKE ? OR j.title LIKE ? OR j.job_ticket LIKE ?"
-                " OR j.po_number LIKE ? OR j.upc LIKE ? OR j.part_number LIKE ? OR j.inlay_type LIKE ?)")
-        params += [f"%{word}%"] * 8
-    sql += " ORDER BY j.created_at DESC"
+    where, params = job_search(q)
+    where.insert(0, "j.archived_at IS NULL" if view == "active" else "j.archived_at IS NOT NULL")
+    sql = f"SELECT j.*, {ROLL_SUMMARY} FROM jobs j WHERE {' AND '.join(where)} ORDER BY j.created_at DESC"
     if view != "active":
         sql += " LIMIT 500"
     with DB.connect() as conn:
@@ -106,7 +101,7 @@ def api_job_edit(job_id):
     sets.append("updated_at=?"); vals += [now_str(), job_id]
     with DB.connect() as conn:
         before = load_job(conn, job_id)
-        who = (data.get("operator") or "").strip()[:40] or actor()
+        who = requested_by(data)
         if before:
             new_ticket = (data["job_ticket"] if "job_ticket" in data else before.get("job_ticket")) or ""
             new_status = data.get("status", before["status"])
@@ -119,21 +114,14 @@ def api_job_edit(job_id):
                                "Two jobs can't share a ticket.", 409)
         finished = 0
         if before and data.get("status") == "Complete" and before["status"] != "Complete":
-            open_rolls = [r["roll_number"] for r in conn.execute(
-                "SELECT roll_number FROM job_rolls WHERE job_id=? AND status NOT IN ('complete','verified') "
-                "ORDER BY roll_number", (job_id,))]
+            open_rolls = open_roll_numbers(conn, job_id)
             if open_rolls and not data.get("finish_rolls"):
                 n = len(open_rolls)
                 return err(f"{n} roll{'s are' if n > 1 else ' is'} not done yet. Mark {'them' if n > 1 else 'it'} done "
                            "to complete the job, or leave the job In progress.", 409,
                            problem="open_rolls", open_rolls=open_rolls)
             if open_rolls:       # the person said yes: the remaining rolls are done along with the job
-                ts = now_str()
-                conn.execute("UPDATE job_rolls SET status='complete', completed_at=?, completed_by=? "
-                             "WHERE job_id=? AND status NOT IN ('complete','verified')", (ts, who, job_id))
-                finished = len(open_rolls)
-                log_activity(conn, "roll", job_id, f"{job_label(before)}: roll{'s' if finished > 1 else ''} "
-                             f"{_ranges(open_rolls)} marked done when the job was completed", who)
+                finished = finish_open_rolls(conn, before, open_rolls, who)
         cur = conn.execute(f"UPDATE jobs SET {', '.join(sets)} WHERE id=?", vals)
         if before:
             if "status" in data and data["status"] != before["status"]:
@@ -203,7 +191,7 @@ def api_note_add(job_id):
         job = load_job(conn, job_id)
         if not job:
             return err("Job not found", 404)
-        who = (data.get("author") or "").strip()[:40] or actor()
+        who = requested_by(data, "author")
         conn.execute("INSERT INTO job_notes (job_id, roll_number, author, body, important, created_at)"
                      " VALUES (?,?,?,?,?,?)", (job_id, roll, who, body[:2000], important, now_str()))
         short = body if len(body) <= 90 else body[:87] + "…"
@@ -253,7 +241,7 @@ def api_regenerate(job_id):
         job = load_job(conn, job_id)
         if not job:
             return err("Job not found", 404)
-        rolls = ensure_rolls(conn, job)
+        ensure_rolls(conn, job)                 # a job from before roll tracking gets its rolls first
     folder = job["folder_path"]
     if not folder or not os.path.isdir(folder):
         return err("The job folder isn't reachable")

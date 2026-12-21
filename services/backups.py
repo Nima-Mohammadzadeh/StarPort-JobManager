@@ -199,7 +199,17 @@ def _backup_overdue(interval_hours):
     return age is None or age >= interval_hours
 
 
+_sched_lock = threading.Lock()
+
+
 def start_backup_scheduler():
+    """(Re)start the backup timer with the current settings. Saving Settings calls this too,
+    so it is locked: two saves at once can't leave two timers running."""
+    with _sched_lock:
+        _start_backup_scheduler()
+
+
+def _start_backup_scheduler():
     _sched["stop"].set()
     if _sched["thread"]:
         _sched["thread"].join(timeout=2)

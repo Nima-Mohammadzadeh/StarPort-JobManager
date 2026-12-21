@@ -2,6 +2,7 @@
 The HTML pages (main app, rewind, floor), their QR signs and the per-PC helper downloads.
 """
 import base64
+import importlib.util
 import io
 import re
 from html import escape
@@ -27,11 +28,6 @@ def favicon():
     return Response(status=204)
 
 
-@bp.route("/rewind")
-def rewind_page():
-    return render_template("rewind.html", version=app_version())
-
-
 def rewind_link(path="/rewind"):
     """(url, where it came from, usable_by_other_devices). The address other devices
     should open: the one set in Settings, else the address this request used, else this
@@ -51,21 +47,32 @@ def rewind_link(path="/rewind"):
     return f"http://localhost:{PORT}{path}", "this PC only", False
 
 
+# The two handheld pages share their link and QR code routes:
+#   /<page>  /api/<page>/link  /<page>/qr.svg  /<page>/qr (printable sign)
+HANDHELD_PAGES = {
+    "rewind": {"template": "rewind.html", "title": "REWIND", "page_title": "Rewind",
+               "subtitle": "Scan with the tablet camera, then pick the job you are rewinding"},
+    "floor":  {"template": "floor.html", "title": "FLOOR", "page_title": "Floor",
+               "subtitle": "Scan with the handheld or tablet camera. Encoders pick their name; "
+                          "rewind operators tap Open Rewind."},
+}
+HANDHELD = "<any(" + ", ".join(HANDHELD_PAGES) + "):page>"
+
+
+def has_qr():
+    """True when the QR code package (segno) is installed."""
+    return importlib.util.find_spec("segno") is not None
+
+
 def _link_json(path):
     url, source, shareable = rewind_link(path)
-    try:
-        import segno  # noqa: F401
-        qr = True
-    except ImportError:
-        qr = False
-    return jsonify({"url": url, "source": source, "shareable": shareable, "qr": qr})
+    return jsonify({"url": url, "source": source, "shareable": shareable, "qr": has_qr()})
 
 
 def _qr_svg(path):
-    try:
-        import segno
-    except ImportError:
+    if not has_qr():
         return Response("The QR package isn't installed. Run run.bat again, or: pip install segno", status=501)
+    import segno
     buf = io.BytesIO()
     segno.make(rewind_link(path)[0], error="m").save(buf, kind="svg", scale=10, border=3, omitsize=True,
                                                      dark="#111111", light="#ffffff")
@@ -75,10 +82,9 @@ def _qr_svg(path):
 def _qr_sign(path, title, subtitle, page_title):
     """A printable sign with the QR code, to put up where the page is used."""
     url, source, shareable = rewind_link(path)
-    try:
-        import segno  # noqa: F401
+    if has_qr():
         qr = f'<img src="{path}/qr.svg" alt="QR code" style="width:5.2in;height:5.2in">'
-    except ImportError:
+    else:
         qr = '<p style="font-size:14pt">The QR package isn\'t installed (run run.bat again). Type the address below instead.</p>'
     warn = ("" if shareable else '<p style="color:#a23b3b;font-size:13pt">This address only works on this PC. '
             "Set the address the devices use in Settings, or open this page from another PC.</p>")
@@ -93,40 +99,25 @@ h1{{font-size:44pt;margin:.1in 0 0}}p.s{{font-size:18pt;margin:.05in 0 .25in;col
     return Response(html, mimetype="text/html")
 
 
-@bp.route("/api/rewind/link")
-def api_rewind_link():
-    return _link_json("/rewind")
+@bp.route("/" + HANDHELD)
+def handheld_page(page):
+    return render_template(HANDHELD_PAGES[page]["template"], version=app_version())
 
 
-@bp.route("/rewind/qr.svg")
-def rewind_qr_svg():
-    return _qr_svg("/rewind")
+@bp.route("/api/" + HANDHELD + "/link")
+def handheld_link(page):
+    return _link_json("/" + page)
 
 
-@bp.route("/rewind/qr")
-def rewind_qr_sign():
-    return _qr_sign("/rewind", "REWIND", "Scan with the tablet camera, then pick the job you are rewinding", "Rewind")
+@bp.route("/" + HANDHELD + "/qr.svg")
+def handheld_qr_svg(page):
+    return _qr_svg("/" + page)
 
 
-@bp.route("/floor")
-def floor_page():
-    return render_template("floor.html", version=app_version())
-
-
-@bp.route("/api/floor/link")
-def api_floor_link():
-    return _link_json("/floor")
-
-
-@bp.route("/floor/qr.svg")
-def floor_qr_svg():
-    return _qr_svg("/floor")
-
-
-@bp.route("/floor/qr")
-def floor_qr_sign():
-    return _qr_sign("/floor", "FLOOR", "Scan with the handheld or tablet camera. Encoders pick their name; "
-                    "rewind operators tap Open Rewind.", "Floor")
+@bp.route("/" + HANDHELD + "/qr")
+def handheld_qr_sign(page):
+    p = HANDHELD_PAGES[page]
+    return _qr_sign("/" + page, p["title"], p["subtitle"], p["page_title"])
 
 
 _HELPER_VBS = r'''Option Explicit

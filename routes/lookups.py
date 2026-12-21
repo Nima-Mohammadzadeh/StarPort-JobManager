@@ -19,7 +19,7 @@ from routes.common import err
 from services.backups import backup_health
 from services.common import STATUSES, parse_int, app_version
 from services.jobs import same_ticket
-from services.serial_upkeep import registry_gap_count
+from services.serial_upkeep import serial_health
 from services.settings import get_settings
 
 
@@ -69,6 +69,8 @@ def api_meta():
             "SELECT part_number, label_size, inlay FROM stock_parts ORDER BY match_key")]
         stock_inlays = [r[0] for r in conn.execute("SELECT DISTINCT inlay FROM stock_parts WHERE inlay IS NOT NULL")]
         stock_sizes = [r[0] for r in conn.execute("SELECT DISTINCT label_size FROM stock_parts WHERE label_size IS NOT NULL")]
+    settings = get_settings()
+    seq_next = {k: SHEETS_SEQ.next_start(k) for k in SEQ_SHEET_KEYS}       # CDO is one of them
     return jsonify({
         "version": app_version(), "system": SYSTEM,
         "db_path": DB_PATH, "registry_dir": SERIAL_REGISTRY_DIR, "z_drive_base": Z_DRIVE_BASE,
@@ -82,14 +84,14 @@ def api_meta():
         "ribbons": _dedupe(RIBBONS + [c["name"] for c in RIBBON.COLORED] + ribbons),
         "materials": [{"name": m, "ribbon": RIBBON.RIBBONS[m]} for m in RIBBON.MATERIALS],
         "colored_ribbons": RIBBON.COLORED, "ribbon_narrow_max": RIBBON.NARROW_MAX, "ribbon_widths": [RIBBON.NARROW, RIBBON.WIDE],
-        "names": _recent_names(), "serials": {**SS.health(), "registry_gaps": registry_gap_count["n"]},
-        "settings": get_settings(), "backup": backup_health(),
+        "names": _recent_names(), "serials": serial_health(),
+        "settings": settings, "backup": backup_health(settings),
         "data_sheets": [{"key": k, "customer": c["customer"], "label": c["label"], "detail": c["detail"],
                          "sequential": c["sequential"], "epc_note": c["epc_note"], "custom": bool(c.get("custom"))}
                         for k, c in DATA_SHEETS.items() if not c.get("retired")],
-        "cdo_next": SHEETS_SEQ.next_start(CDO_SHEET),
+        "cdo_next": seq_next[CDO_SHEET],
         "roll_print_host": ROLLPRINT.host_prints(),
-        "seq_next": {k: SHEETS_SEQ.next_start(k) for k in SEQ_SHEET_KEYS},
+        "seq_next": seq_next,
     })
 
 
@@ -107,7 +109,7 @@ def api_stamp():
         r = conn.execute("""SELECT (SELECT COUNT(*) FROM jobs) c, (SELECT MAX(updated_at) FROM jobs) m,
                                (SELECT MAX(id) FROM activity) a,
                                (SELECT value FROM app_settings WHERE key='priority_version') p""").fetchone()
-    h = {**SS.health(), "registry_gaps": registry_gap_count["n"]}
+    h = serial_health()
     return jsonify({"stamp": f"{r['c']}|{r['m']}|{r['a']}|{r['p']}",
                     "serials_ok": h["registry_ok"] and not h["conflicts"], "serials": h,
                     "backup": backup_health()})

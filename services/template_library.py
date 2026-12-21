@@ -149,14 +149,19 @@ def tpl_get(tid):
     return dict(row) if row else None
 
 
+def template_of_job_copy(path):
+    """The template file name a job's copy was made from: '<JOB-####> - <name>.btw' -> '<name>.btw'."""
+    base = re.split(r"[\\/]", path or "")[-1]
+    m = re.match(r"^JOB-\d+ - (.+)$", base, re.I)
+    return m.group(1) if m else base
+
+
 def tpl_used_counts(conn):
     """How many jobs got a copy of each template, keyed by the template's lower-case file name.
     A job's copy is '<JOB-####> - <template name>.btw'."""
     used = {}
     for r in conn.execute("SELECT template_path FROM jobs WHERE template_path IS NOT NULL AND template_path != ''"):
-        base = re.split(r"[\\/]", r["template_path"])[-1]
-        m = re.match(r"^JOB-\d+ - (.+)$", base, re.I)
-        key = (m.group(1) if m else base).lower()
+        key = template_of_job_copy(r["template_path"]).lower()
         used[key] = used.get(key, 0) + 1
     return used
 
@@ -221,6 +226,9 @@ def tpl_save_upload(f, dest):
     return None
 
 
+_sync_lock = threading.Lock()
+
+
 def sync_templates() -> dict:
     """Register every .btw under the Master Templates folder that isn't known yet,
     and hide entries whose file is gone. Runs at startup, every 6 hours, and when a UPC
@@ -230,6 +238,11 @@ def sync_templates() -> dict:
     with (Z:\\ versus \\\\server\\share), an entry whose file name appears exactly once
     among the missing entries and once among the new files is repointed, not duplicated,
     so its preview image and history stay with it."""
+    with _sync_lock:                    # the 6-hourly sync, Rescan and a new UPC can ask at the same moment
+        return _sync_templates()
+
+
+def _sync_templates() -> dict:
     root = get_settings()["btw_template_dir"]
     if not os.path.isdir(root):
         return {"success": False, "error": f"Master Templates folder not reachable: {root}"}

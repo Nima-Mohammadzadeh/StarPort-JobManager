@@ -165,6 +165,19 @@ def db_guide(conn, job, rolls=None):
                      DBG.events(conn, job["id"]))
 
 
+SEARCH_COLUMNS = ("job_number", "customer", "title", "job_ticket", "po_number", "upc", "part_number", "inlay_type")
+
+
+def job_search(text):
+    """The Jobs and Archive search box: every word must appear in one of SEARCH_COLUMNS of jobs j.
+    Returns (where clauses, params) to AND together."""
+    one = "(" + " OR ".join(f"j.{c} LIKE ?" for c in SEARCH_COLUMNS) + ")"
+    where, params = [], []
+    for word in (text or "").split():
+        where.append(one); params += [f"%{word}%"] * len(SEARCH_COLUMNS)
+    return where, params
+
+
 ROLL_SUMMARY = """(SELECT COUNT(*) FROM job_rolls r WHERE r.job_id=j.id) AS roll_total,
                   (SELECT COUNT(*) FROM job_rolls r WHERE r.job_id=j.id
                      AND r.status IN ('complete','verified')) AS roll_done,
