@@ -183,7 +183,7 @@ def test_every_inline_handler_calls_a_function_that_exists(jm):
     for url in ("/", "/floor", "/rewind", "/help/m"):
         html = c.get(url).get_data(as_text=True)
         page_js = js if url == "/" else ""
-        page_js += "".join(re.findall(r"<script>(.*?)</script>", html, re.S))
+        page_js += "".join(re.findall(r"<script\b[^>]*>(.*?)</script\s*>", html, re.S | re.I))
         known = _defined(page_js) | builtins
         missing = set()
         for h in re.findall(r'\son[a-z]+="([^"]*)"', html):
