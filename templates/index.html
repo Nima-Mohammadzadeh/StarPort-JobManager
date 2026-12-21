@@ -1694,7 +1694,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <h1>Help</h1>
       <div class="search help-search">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input class="i" id="q-help" type="search" placeholder="Search: a problem, a printer message, a WI number…" autocomplete="off" aria-label="Search help">
+        <input class="i" id="q-help" type="search" placeholder="Search Help" autocomplete="off" aria-label="Search help">
       </div>
     </div>
     <div class="help-layout">
@@ -5057,7 +5057,7 @@ async function saveRewind(btn) {
 
 /* ───────────────────────── help ───────────────────────── */
 /* The Master Work Instructions and Job Manager fixes (help/ on the server). Pages are Markdown; the
-   renderer below only knows what help/import_work_instructions.py and help/app/*.md write. */
+   renderer below only knows what help/app/*.md writes. */
 {% include '_help_md.html' %}
 
 let HELP = null, HELP_PAGES = [], HELP_BY_ID = {}, HELP_CUR = '', HELP_LOADING = null;
@@ -5108,25 +5108,19 @@ function helpNav() {
         + (p.num && !overview(p) ? `<span class="hn-num">${esc(p.num)}</span>` : '') + `<span>${esc(overview(p) ? 'Overview' : helpPageLabel(p))}</span></a>`).join('') + '</div>';
     }
   }
+  if (!wiStarted) h += `<button type="button" class="hn-area hn-fb${HELP_CUR === 'feedback' ? ' open' : ''}" onclick="helpOpen('feedback')">Page feedback</button>`;
   $('#help-nav').innerHTML = h;
 }
 function helpHome() {
   const first = a => a && a.pages[0] ? a.pages[0].id : '';
   const area = id => HELP.areas.find(a => a.id === id);
   const tile = (id, title, sub) => HELP_BY_ID[id] ? `<a class="hh-tile" href="#help/${esc(id)}"><b>${esc(title)}</b><span>${esc(sub)}</span></a>` : '';
-  const news = HELP.areas.find(a => a.id === 'news');
-  const chips = ['guide/shift', 'guide/stop', news ? (news.pages.find(p => p.id !== 'news/unreleased') || news.pages[0]).id : '', '9.1', '9.5', '9.8', '11.3', '11.4'].map(id => HELP_BY_ID[id]).filter(Boolean)
-    .map(p => `<a class="hh-chip" href="#help/${esc(p.id)}">${esc(p.area.id === 'news' ? 'What\'s new: ' + p.title : helpPageLabel(p))}</a>`).join('');
   return `<h2 class="hp-title">How can we help?</h2>
     <p class="hp-lede">Search above, or start with one of these.</p>
     <div class="hh-tiles">
-      ${tile('9.2', 'Something went wrong', 'Pause, then check by symptom')}
-      ${tile(first(area('jm')), 'A Job Manager message', 'What the app is telling you')}
+      ${tile(first(area('jm')), 'Something went wrong', 'Common problems and what to do')}
       ${tile(first(area('guide')), 'Use Job Manager', 'How each screen works')}
-      ${tile('7', 'Run a job', 'Ticket to shipment, step by step')}
-      ${tile('11.2', 'Workstation cards', 'Short forms to print and post')}
-    </div>
-    ${chips ? `<div class="hh-also"><span>Also handy</span>${chips}</div>` : ''}`;
+    </div>`;
 }
 function helpOpen(id) {
   if (!HELP) { loadHelp(id); return; }
@@ -5174,7 +5168,7 @@ function helpSearchRender() {
         <span class="hs-t">${r.page.num ? `<span class="hn-num">${esc(r.page.num)}</span>` : ''}${mark(helpPageLabel(r.page))}</span>
         <span class="hs-a">${esc(r.page.area.num ? r.page.area.num + '. ' + r.page.area.short : r.page.area.title)}</span>
         <span class="hs-s">${mark(r.snippet)}</span></a>`).join('') + '</div>'
-      : `<p class="hp-lede">Try fewer or different words: the message on the screen, the printer model, or a WI number like 503. If you're stuck, pause and call your Encoding Lead (<a class="xref" href="#help/9.1">WI-ENC-901</a>).</p>`);
+      : `<p class="hp-lede">Try fewer or different words: the message on the screen, or the name of a screen. If you're stuck, call your Encoding Lead.</p>`);
 }
 function helpPrint() {
   document.body.classList.add('print-help');

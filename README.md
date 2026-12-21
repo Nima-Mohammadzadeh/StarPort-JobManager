@@ -75,25 +75,16 @@ a second, empty one. A database newer than the app is refused the same way.
 - **BarTender**: the template is copied into `Print\`. **Copy path** buttons on each job give the template and encoding
   database paths for BarTender's file box.
 - **Templates**: Master Templates index, picked automatically by UPC.
-- **Help**: a guide to each Job Manager screen, fixes for its messages and problems, and the team's Master Work
-  Instructions with one page per work instruction, all searchable. See [Updating the Help pages](#updating-the-help-pages).
+- **Help**: short how-tos for each screen and fixes for common problems, searchable. See [Updating the Help pages](#updating-the-help-pages).
 
 ## Updating the Help pages
 
-The Help screen reads `help/`. When a new revision of the Master Work Instructions is approved:
-
-1. Export it from the doc as a PDF and save it as
-   `help/work_instructions/Starport_Encoding_Team_Master_Work_Instructions.pdf`.
-2. `pip install pymupdf`, then `python help/import_work_instructions.py help/work_instructions/Starport_Encoding_Team_Master_Work_Instructions.pdf`.
-3. Check the pages in the sandbox and commit the changed files. The app picks up changed files without a restart.
-
-The Job Manager pages are written by hand: `help/app/guide.md` (how each screen works) and `help/app/jm.md`
-(problems and fixes). Each `### ` heading is a page; end it with
-`{#short-id}` to give it a fixed address for links like `#help/jm/short-id`.
+The pages are `help/app/guide.md` (how each screen works) and `help/app/jm.md` (problems and fixes). Each `### `
+heading is a page; end it with `{#short-id}` to give it a fixed address like `#help/jm/short-id`. The app picks up
+changes without a restart.
 
 What's new is read from `CHANGELOG.md` (the last 8 versions). Team tips, their photos and the "Did this page
-help?" answers are kept in the app database (tables `help_tips`, `help_tip_history`, `help_images`,
-`help_feedback`), so they are in every backup; restoring a backup brings back that backup's tips.
+help?" answers are kept in the app database, so they are in every backup.
 
 ## Serial numbers, in short
 
@@ -118,7 +109,7 @@ is flagged as a conflict.
 | `checklist_generator.py` | Encoding checklist |
 | `config.py`, `config.ini.example` | Paths and port |
 | `lists.py` | Starter customer and label size lists |
-| `help_pages.py`, `help_store.py`, `help/` | Help pages: the Master Work Instructions, Job Manager guide and fixes, What's new, team tips and page feedback |
+| `help_pages.py`, `help_store.py`, `help/` | Help pages, What's new, team tips and page feedback |
 | `templates/index.html` | The desktop interface |
 | `templates/rewind.html` | The rewind operators' page (tablets, phones) |
 | `templates/floor.html` | The encoders' page for Zebra RFID handhelds |

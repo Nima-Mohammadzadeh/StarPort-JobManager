@@ -3350,7 +3350,7 @@ def api_rolls_from_data(job_id):
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# Help: the Master Work Instructions and Job Manager fixes (help_pages.py, help/)
+# Help: how-tos and fixes (help_pages.py, help/)
 # ══════════════════════════════════════════════════════════════════════════════
 @app.route("/api/help")
 def api_help():

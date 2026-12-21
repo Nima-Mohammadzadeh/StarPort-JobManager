@@ -1,4 +1,4 @@
-"""Help: the Master Work Instructions and Job Manager fixes, served from help/."""
+"""Help: how-tos and fixes, served from help/."""
 import re
 
 
@@ -12,34 +12,14 @@ def _pages(d):
     return {p["id"]: p for a in d["areas"] for p in a["pages"]}
 
 
-def test_every_section_of_the_work_instructions_is_an_area(jm):
+def test_job_manager_pages_come_first(jm):
     d = _help(jm)
-    wi = [a for a in d["areas"] if a["kind"] == "wi"]
-    assert [a["num"] for a in wi] == [str(n) for n in range(1, 12)]
-    assert d["source"]["revision"] and d["source"]["pdf"]
-    # the Job Manager guide and fixes come first, so they're easy to find
-    assert [(a["id"], a["kind"]) for a in d["areas"][:3]] == [("guide", "app"), ("jm", "app"), ("news", "app")]
+    assert [a["id"] for a in d["areas"]] == ["guide", "jm", "news"]
 
 
-def test_every_work_instruction_in_the_index_has_its_own_page_and_who(jm):
-    d = _help(jm)
-    pages = _pages(d)
-    index = pages["1"]["md"]
-    listed = re.findall(r"^\| WI-ENC-(\d{3}) \|", index, re.M)
-    assert len(listed) >= 30
-    for n in listed:
-        hits = [p for p in pages.values() if p["wi"] == n]
-        assert len(hits) == 1, f"WI-ENC-{n} should be exactly one page"
-        assert hits[0]["who"], f"WI-ENC-{n} has no Who"
-        assert hits[0]["id"] == f"{n[0]}.{int(n[1:])}", "WI-ENC-503 is section 5.3"
-
-
-def test_every_cross_reference_points_at_a_page(jm):
+def test_links_between_pages_point_at_pages(jm):
     pages = _pages(_help(jm))
-    wis = {p["wi"] for p in pages.values() if p["wi"]}
     for p in pages.values():
-        for n in re.findall(r"WI-ENC-(\d{3})", p["md"]):
-            assert n in wis, f"{p['id']} mentions WI-ENC-{n}, which has no page"
         for target in re.findall(r"\(#help/([^)]+)\)", p["md"]):
             assert target in pages, f"{p['id']} links to missing page {target}"
 
@@ -61,16 +41,11 @@ def test_help_is_in_the_menu_and_works_offline(jm):
     assert 'data-view="help"' in html and 'id="v-help"' in html and 'id="q-help"' in html
 
 
-def test_pictures_and_pdf_are_served_and_nothing_else(jm):
+def test_help_files_are_not_served_from_outside(jm):
     cl = jm.app.app.test_client()
-    md = "\n".join(p["md"] for p in _pages(_help(jm)).values())
-    for name in re.findall(r"!\[[^\]]*\]\(img/([\w.-]+)\)", md):
-        r = cl.get(f"/help/img/{name}")
-        assert r.status_code == 200 and r.mimetype.startswith("image/")
-    r = cl.get("/help/work-instructions.pdf")
-    assert r.status_code == 200 and r.data[:5] == b"%PDF-"
     for bad in ("..%2Fapp.py", "../app.py", "app.py", "%2E%2E%2Fconfig.ini", "x.png"):
         assert cl.get(f"/help/img/{bad}").status_code == 404
+    assert cl.get("/help/work-instructions.pdf").status_code == 404
 
 
 def test_pages_are_reread_when_a_file_changes(jm):
@@ -123,13 +98,13 @@ def test_team_tips_keep_every_version_and_can_be_put_back(jm):
     assert _post(c, "/api/help/tips", title="x", body="y").status_code == 400  # name is required
     assert _post(c, "/api/help/tips", title="", body="y", name="Lan").status_code == 400
     r = _post(c, "/api/help/tips", title="Station 106-507", body="Feeds two labels after a ribbon change.",
-              page_id="5.3", name="Lan").get_json()
+              page_id="guide/rolls", name="Lan").get_json()
     tid = r["id"]
     tips = _help(jm)["tips"]
-    assert [(t["id"], t["page_id"], t["created_by"]) for t in tips] == [(tid, "5.3", "Lan")]
+    assert [(t["id"], t["page_id"], t["created_by"]) for t in tips] == [(tid, "guide/rolls", "Lan")]
 
     assert _post(c, f"/api/help/tips/{tid}", title="Station 106-507", body="Re-calibrate after a ribbon change.",
-                 page_id="5.3", name="Cash").status_code == 200
+                 page_id="guide/rolls", name="Cash").status_code == 200
     hist = c.get(f"/api/help/tips/{tid}/history").get_json()["versions"]
     assert [h["body"] for h in hist] == ["Feeds two labels after a ribbon change."]
 
@@ -165,12 +140,12 @@ def test_photos_are_checked_and_served(jm):
 def test_page_feedback_lists_worst_pages_first_until_read(jm):
     c = jm.app.app.test_client()
     assert _post(c, "/api/help/feedback", page_id="", helpful=True).status_code == 400
-    _post(c, "/api/help/feedback", page_id="9.2", helpful=True)
+    _post(c, "/api/help/feedback", page_id="guide/jobs", helpful=True)
     _post(c, "/api/help/feedback", page_id="jm/server", helpful=False, note="Didn't say which PC", name="Sowmya")
     _post(c, "/api/help/feedback", page_id="jm/server", helpful=False)
     pages = c.get("/api/help/feedback").get_json()["pages"]
-    assert [(p["page_id"], p["yes"], p["no"]) for p in pages] == [("jm/server", 0, 2), ("9.2", 1, 0)]
+    assert [(p["page_id"], p["yes"], p["no"]) for p in pages] == [("jm/server", 0, 2), ("guide/jobs", 1, 0)]
     assert pages[0]["notes"][0]["note"] == "Didn't say which PC"
     assert _post(c, "/api/help/feedback/done", page_id="jm/server", name="").status_code == 400
     assert _post(c, "/api/help/feedback/done", page_id="jm/server", name="Nima").status_code == 200
-    assert [p["page_id"] for p in c.get("/api/help/feedback").get_json()["pages"]] == ["9.2"]
+    assert [p["page_id"] for p in c.get("/api/help/feedback").get_json()["pages"]] == ["guide/jobs"]
