@@ -1122,26 +1122,33 @@ html[data-theme=dark]{--on-fill:#06161A; --amber-ink:#EBC98A; --red-ink:#F5B1AB;
 :where(html[data-theme=dark]) .st-pending{border-color:#5A4720}:where(html[data-theme=dark]) .st-complete{border-color:#2A5A36}:where(html[data-theme=dark]) .st-cancelled{border-color:#6B3532}
 :where(html[data-theme=dark]) .note .m .acts button{color:#7E959B}
 /* roll tracker table (mock: 42px rows, 26px pickers, 84px action) */
-/* Database guide (db_guide.py): one status strip, file chips, next change. Colour is never the only signal: each state has a glyph and a word. */
-.dbg{border:1px solid var(--line);border-left:6px solid var(--dbc);border-radius:8px;background:var(--surface);margin-bottom:8px;padding:8px 10px;display:flex;flex-direction:column;gap:6px}
-.dbg.ok{--dbc:#15803D}.dbg.soon{--dbc:#D97706}.dbg.action{--dbc:#EA580C}.dbg.error{--dbc:#DC2626}
+/* Database guide (db_guide.py): one status card, file chips, next change. Uses the app's status colours
+   (green done, amber waiting, red problem) so it follows every theme; each state also has a glyph and a word. */
+.dbg{border:1px solid var(--line);border-left:3px solid var(--dbc);border-radius:8px;background:var(--surface);margin-bottom:8px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}
+.dbg.ok{--dbc:var(--green);--dbs:var(--green-soft);--dbi:var(--green-ink,var(--green))}
+.dbg.soon,.dbg.action{--dbc:var(--amber);--dbs:var(--amber-soft);--dbi:var(--amber-ink,var(--amber))}
+.dbg.error{--dbc:var(--red);--dbs:var(--red-soft);--dbi:var(--red-ink,var(--red))}
+.dbg.action,.dbg.error{background:linear-gradient(var(--dbs),var(--dbs)) left top/100% 3px no-repeat,var(--surface)}
 .dbg-top{display:flex;align-items:flex-start;gap:10px}
-.dbg-badge{flex:none;display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px;border-radius:12px;background:var(--dbc);color:#fff;font-weight:700;font-size:12.5px;letter-spacing:.02em;text-transform:uppercase}
-.dbg-txt{flex:1;min-width:0}.dbg-txt b{display:block;font-size:15px}.dbg-txt p{margin:2px 0 0;font-size:14px}
+.dbg-badge{flex:none;display:inline-flex;align-items:center;gap:5px;padding:1px 9px;border-radius:999px;background:var(--dbs);color:var(--dbi);font-weight:600;font-size:12.5px;line-height:20px;margin-top:1px}
+.dbg-txt{flex:1;min-width:0}.dbg-txt b{display:block;font-size:14.5px;font-weight:650}.dbg-txt p{margin:2px 0 0;font-size:13.5px;color:var(--muted)}
+.dbg.action .dbg-txt p,.dbg.error .dbg-txt p{color:var(--dbi);font-weight:600}
 .dbg-acts{display:flex;gap:6px;flex:none;flex-wrap:wrap}.dbg-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.dbg-foot .grow{flex:1}
-.dbg-facts{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--muted)}.dbg-facts b{color:var(--text,inherit);font-weight:700}
+.dbg-facts{display:flex;flex-wrap:wrap;gap:2px 18px;font-size:13px;color:var(--muted)}.dbg-facts b{color:var(--ink);font-weight:650}
 .dbg-files{display:flex;flex-wrap:wrap;gap:4px}
-.dbg-file{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:6px;padding:2px 7px;font-size:12.5px;background:var(--sunk);position:relative;overflow:hidden}
-.dbg-file i{position:absolute;left:0;bottom:0;height:3px;background:#15803D}
-.dbg-file.active{border-color:var(--dbc);box-shadow:0 0 0 1px var(--dbc);font-weight:700}.dbg-file.done{opacity:.7}.dbg-file.missing{border-color:#DC2626;color:#DC2626}
-.dbg-warn{font-size:13px;color:#B45309}.dbg-warn.bad{color:#DC2626;font-weight:600}
-.rr-sep{font-size:12.5px;font-weight:700;padding:3px 10px;background:#FEF3C7;color:#92400E;border-top:2px solid #F59E0B;border-bottom:1px solid var(--line)}
-.rr-sep::before{content:"\25BC  "}.rr-sep.x{background:#FFEDD5;color:#9A3412;border-top-color:#EA580C}.rr-sep.x::before{content:"\21C4  "}
-.rp-db{padding:6px 10px;border-bottom:1px solid var(--row-line,var(--line));font-size:14px;display:flex;flex-direction:column;gap:4px}
-.rp-db .sw{border:1px solid #EA580C;background:rgba(234,88,12,.08);border-radius:6px;padding:6px 8px}
-.dbh{max-height:340px;overflow:auto;font-size:13.5px}.dbh div{padding:5px 0;border-bottom:1px solid var(--line)}.dbh small{color:var(--muted)}
-.dbq-file{font-size:17px;font-weight:700;margin:4px 0}.dbq-big{border-left:6px solid #EA580C;padding:8px 12px;background:rgba(234,88,12,.08);border-radius:6px}
-html[data-theme=dark] .rr-sep{background:#422006;color:#FCD34D}html[data-theme=dark] .rr-sep.x{background:#431407;color:#FDBA74}
+.dbg-file{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:999px;padding:1px 9px;font-size:12.5px;font-weight:600;background:var(--sunk);color:var(--muted);position:relative;overflow:hidden}
+.dbg-file i{position:absolute;left:0;bottom:0;height:2px;background:var(--green)}
+.dbg-file.done{color:var(--green-ink,var(--green))}
+.dbg-file.active{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-dark)}
+.dbg-file.missing{background:var(--red-soft);border-color:var(--red);color:var(--red-ink,var(--red))}
+.dbg-warn{font-size:13px;color:var(--amber-ink,var(--amber))}.dbg-warn.bad{color:var(--red-ink,var(--red));font-weight:600}
+.rr-sep{font-size:12.5px;font-weight:600;padding:3px 10px;background:var(--amber-soft);color:var(--amber-ink,var(--amber));border-bottom:1px solid var(--line)}
+.rr-sep::before{content:"\25BC  "}.rr-sep.x::before{content:"\21C4  "}
+.rp-db{padding:8px 10px;border-bottom:1px solid var(--row-line,var(--line));font-size:13.5px;display:flex;flex-direction:column;gap:4px}
+.rp-db .sw{background:var(--amber-soft);color:var(--amber-ink,var(--amber));border-radius:var(--r);padding:8px 10px}
+.dbh{max-height:340px;overflow:auto;font-size:13.5px}.dbh div{padding:6px 0;border-bottom:1px solid var(--line)}.dbh div:last-child{border-bottom:0}.dbh small{color:var(--muted)}
+.dbq-file{font-size:17px;font-weight:700;margin:4px 0;color:var(--ink)}
+.dbq-big{background:var(--sunk);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:var(--r);padding:10px 12px}
 .rt-card{background:var(--surface);border:1px solid var(--line);border-radius:8px;overflow:hidden;display:flex;flex-direction:column}
 .rt-card .rfilter{margin:0;border:0;border-radius:0;border-bottom:1px solid var(--line);background:var(--sunk);padding:4px;gap:2px}
 .rt-card .rfilter button{border:0;border-radius:5px;height:26px;padding:0 9px;color:#566B70;background:none}
