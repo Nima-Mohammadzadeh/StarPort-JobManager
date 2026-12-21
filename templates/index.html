@@ -529,6 +529,9 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 .archive-wrap.loading tbody{opacity:.55;transition:opacity .12s}
 .ar-custom{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:13px}
 .ar-custom input{width:auto;padding:5px 8px}
+.ar-acts{display:inline-flex;gap:6px;margin-left:auto}
+#archive-table .c-sel{width:34px;padding-right:0}
+#archive-table .c-sel input{width:17px;height:17px;margin:0;cursor:pointer;accent-color:var(--accent)}
 .jobs th .th-sort{display:inline-flex;align-items:center;gap:5px;border:0;background:none;padding:0;font:inherit;font-weight:600;color:inherit;cursor:pointer;white-space:nowrap}
 .jobs th .th-sort:hover{color:var(--ink)}
 .jobs th .th-sort.on{color:var(--ink)}
@@ -1519,6 +1522,10 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
         <span aria-hidden="true">to</span>
         <input class="i" type="date" id="ar-to" aria-label="Archived to" onchange="archiveFilter()"></span>
       <button class="btn sm quiet" id="ar-clear" onclick="archiveClear()" hidden>Clear filters</button>
+      <span class="ar-acts">
+        <button class="btn sm primary" id="ar-restore" onclick="archiveRestore(this)" hidden>Move back to jobs</button>
+        <button class="btn sm" onclick="archiveExport()" title="Download every archived job that matches the filters, for Excel">Export CSV</button>
+      </span>
     </div>
     <div class="tablewrap archive-wrap" id="archive-wrap"><table class="jobs" id="archive-table">
       <thead><tr id="archive-head"></tr></thead>
@@ -1752,7 +1759,8 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
       <div class="stack">
         <label class="f">Master Templates folder<input class="i" id="s-btw" placeholder="Z:\3 Encoding and Printing Files\Master Templates"></label>
         <div class="grid3"><label class="f">Default overage %<input class="i" id="s-ovg" type="number" min="0" max="100" step="0.5"></label>
-          <label class="f">Archive completed jobs after (hours)<input class="i" id="s-autoarch" type="number" min="0" max="8760" step="1"><span class="hint">0 turns it off. Jobs marked Complete move to the Archive by themselves.</span></label></div>
+          <label class="f">Archive completed jobs after (hours)<input class="i" id="s-autoarch" type="number" min="0" max="8760" step="1"><span class="hint">0 turns it off. Jobs marked Complete move to the Archive by themselves.</span></label>
+          <label class="f"><span><input type="checkbox" id="s-autoarch-cx"> Archive cancelled jobs too</span><span class="hint">Cancelled jobs move to the Archive after the same number of hours without a change.</span></label></div>
         <div><button class="btn primary" onclick="saveShared(this)">Save shared settings</button></div>
       </div>
     </div>
@@ -2064,7 +2072,7 @@ function showView(v) {
   document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
   closeDrawer();
   if (v === 'jobs') loadJobs();
-  if (v === 'archive') loadArchive();
+  if (v === 'archive') { AR_META = null; loadArchive(); }
   if (v === 'rolls') loadFloor();
   if (v === 'jobs') { loadFeed(); loadPriority(); }
   if (v === 'tools') loadTools();
@@ -2221,6 +2229,7 @@ $('#q-jobs').oninput = debounce(loadJobs, 250);
 const AR_COLS = [['ticket', 'Ticket', 'c-tk'], ['customer', 'Customer', ''], ['item', 'Item', ''], ['size', 'Label size', 'hide-sm'],
   ['qty', 'Qty', 'num'], ['upc', 'UPC', 'hide-sm'], ['status', 'Status', ''], ['archived', 'Archived', '']];
 let AR = {page: 1, size: +pref('ar_size', '50'), sort: pref('ar_sort', 'archived'), dir: pref('ar_dir', 'desc')}, AR_REQ = 0, AR_META = null;
+const AR_SEL = new Set();                             // ticked rows on the page shown
 function archiveParams() {
   const p = new URLSearchParams({page: AR.page, size: AR.size, sort: AR.sort, dir: AR.dir, q: $('#q-archive').value.trim()});
   const c = $('#ar-customer').value, st = $('#ar-status').value, w = $('#ar-when').value;
@@ -2243,26 +2252,30 @@ function archiveSize(n) { AR.size = +n; setPref('ar_size', n); AR.page = 1; load
 async function loadArchive(keepScroll) {
   const req = ++AR_REQ, wrap = $('#archive-wrap');
   wrap.setAttribute('aria-busy', 'true'); wrap.classList.add('loading');
-  let d; try { d = await api('/api/archive?' + archiveParams()); } catch (e) { if (req === AR_REQ) { wrap.classList.remove('loading'); toast(e.message, true); } return; }
+  const p = archiveParams(); if (!AR_META) p.set('meta', '1');   // filter choices once per visit
+  let d; try { d = await api('/api/archive?' + p); } catch (e) { if (req === AR_REQ) { wrap.classList.remove('loading'); toast(e.message, true); } return; }
   if (req !== AR_REQ) return;                       // a newer request is already on its way
   wrap.classList.remove('loading'); wrap.setAttribute('aria-busy', 'false');
   AR.page = d.page;
-  fillSelect('#ar-customer', d.customers, 'All'); fillSelect('#ar-status', d.statuses, 'All');
-  $('#archive-head').innerHTML = AR_COLS.map(([k, l, c]) => {
+  if (d.customers) { AR_META = {customers: d.customers, statuses: d.statuses};
+    fillSelect('#ar-customer', d.customers, 'All'); fillSelect('#ar-status', d.statuses, 'All'); }
+  $('#archive-head').innerHTML = `<th class="c-sel"><input type="checkbox" id="ar-all" aria-label="Select every job on this page" onchange="archiveSelAll(this.checked)" ${d.jobs.length ? '' : 'disabled'}></th>` + AR_COLS.map(([k, l, c]) => {
     const on = AR.sort === k;
     return `<th class="${c}" aria-sort="${on ? (AR.dir === 'asc' ? 'ascending' : 'descending') : 'none'}"><button class="th-sort ${on ? 'on' : ''}" onclick="archiveSort('${k}')">${l}<span class="arrow" aria-hidden="true">${on ? (AR.dir === 'asc' ? '▲' : '▼') : '↕'}</span></button></th>`;
   }).join('');
   const filtered = !!(archiveParams().get('q') || $('#ar-customer').value || $('#ar-status').value || $('#ar-when').value);
   $('#ar-clear').hidden = !filtered;
   $('#archive-body').innerHTML = d.jobs.length ? d.jobs.map(j => `
-    <tr tabindex="0" onclick="openJob(${j.id})" onkeydown="if(event.key==='Enter')openJob(${j.id})" style="--sc:${STATUS_COLOR[j.status] || 'var(--line-strong)'}">
+    <tr tabindex="0" onclick="openJob(${j.id})" onkeydown="if(event.key==='Enter'&&event.target===this)openJob(${j.id})" style="--sc:${STATUS_COLOR[j.status] || 'var(--line-strong)'}">
+      <td class="c-sel" onclick="event.stopPropagation()"><input type="checkbox" class="ar-pick" value="${j.id}" aria-label="Select ${esc(j.job_ticket || j.job_number)}" onchange="archivePick(${j.id}, this.checked)"></td>
       <td class="c-tk"><div class="tk">${esc(j.job_ticket || '—')}</div><div class="sub data">${esc(j.job_number)}</div></td>
       <td class="cust">${esc(j.customer)}</td><td><div class="item" title="${esc(j.title)}">${esc(j.title)}</div></td>
       <td class="hide-sm">${esc(j.label_size || '')}</td><td class="num data">${fmt(j.quantity)}</td>
       <td class="hide-sm data">${esc(j.upc || '')}</td>
       <td><span class="pill ${stc(j.status)}">${esc(j.status)}</span></td><td class="nw">${day(j.archived_at)}</td>
     </tr>`).join('')
-    : `<tr><td colspan="8"><div class="empty">${filtered ? 'No archived jobs match these filters.<br><button class="btn" onclick="archiveClear()">Clear filters</button>' : 'Nothing has been archived yet. Completed jobs move here by themselves.'}</div></td></tr>`;
+    : `<tr><td colspan="9"><div class="empty">${filtered ? 'No archived jobs match these filters.<br><button class="btn" onclick="archiveClear()">Clear filters</button>' : 'Nothing has been archived yet. Completed jobs move here by themselves.'}</div></td></tr>`;
+  AR_SEL.clear(); archiveSelUi();
   archivePager(d);
   if (!keepScroll) wrap.scrollTop = 0; else { wrap.scrollTop = 0; }
 }
@@ -2292,6 +2305,27 @@ function archivePager(d) {
     </span>`;
 }
 $('#q-archive').oninput = debounce(archiveFilter, 300);
+function archivePick(id, on) { on ? AR_SEL.add(id) : AR_SEL.delete(id); archiveSelUi(); }
+function archiveSelAll(on) { document.querySelectorAll('#archive-body .ar-pick').forEach(c => { c.checked = on; archivePick(+c.value, on); }); }
+function archiveSelUi() {
+  const n = AR_SEL.size, b = $('#ar-restore'), all = $('#ar-all'), boxes = document.querySelectorAll('#archive-body .ar-pick');
+  b.hidden = !n; b.textContent = `Move ${n} back to jobs`;
+  if (all) { all.checked = !!n && n === boxes.length; all.indeterminate = !!n && n < boxes.length; }
+}
+async function archiveRestore(btn) {
+  const ids = [...AR_SEL]; if (!ids.length) return;
+  btn.disabled = true;
+  try {
+    const d = await api('/api/archive/restore', {method: 'POST', body: {ids}});
+    toast(`${d.moved} job${d.moved === 1 ? '' : 's'} moved back to jobs`);
+    AR_META = null; loadArchive(true);
+  } catch (e) { toast(e.message, true); }
+  finally { btn.disabled = false; }
+}
+function archiveExport() {
+  const p = archiveParams(); p.delete('page'); p.delete('size');
+  window.location.href = '/api/archive/export.csv?' + p;
+}
 
 /* ───────────────────────── drawer ───────────────────────── */
 let OPEN_SEQ = 0, NAV_ID = null;
@@ -2564,7 +2598,7 @@ async function setStatus(s, btn) {
 async function archiveJob(undo) {
   try {
     await api(`/api/jobs/${CURRENT.job.id}/archive`, {method: 'POST', body: {undo}});
-    toast(undo ? 'Moved back to jobs' : 'Archived'); closeDrawer(); refreshList();
+    toast(undo ? 'Moved back to jobs' : 'Archived'); closeDrawer(); AR_META = null; refreshList();
   } catch (e) { toast(e.message, true); }
 }
 async function deleteJob() {
@@ -3658,7 +3692,7 @@ async function syncTemplates(btn) {
 /* ───────────────────────── settings ───────────────────────── */
 async function loadSettings() {
   await loadMeta(); const s = META.settings;
-  $('#s-operator').value = operator(); $('#s-btw').value = s.btw_template_dir; $('#s-ovg').value = s.default_overage_pct; $('#s-autoarch').value = s.auto_archive_hours;
+  $('#s-operator').value = operator(); $('#s-btw').value = s.btw_template_dir; $('#s-ovg').value = s.default_overage_pct; $('#s-autoarch').value = s.auto_archive_hours; $('#s-autoarch-cx').checked = s.auto_archive_cancelled;
   $('#s-bdir').value = s.backup_dir; $('#s-bint').value = s.backup_interval_hours; $('#s-bkeep').value = s.backup_keep; $('#s-bauto').value = s.backup_auto ? '1' : '0';
   $('#s-printers').value = s.printers || ''; $('#s-encoders').value = s.encoders || '';
   loadDataPanel(); loadBackups(); showHelperState(); showPrintState(); loadRewind(); loadFloorLink();
@@ -3697,7 +3731,7 @@ function setSettingsSection(k) {
 }
 async function saveShared(btn) {
   btn.disabled = true;
-  try { await api('/api/settings', {method: 'POST', body: {btw_template_dir: $('#s-btw').value.trim(), default_overage_pct: $('#s-ovg').value || 0, auto_archive_hours: $('#s-autoarch').value === '' ? 32 : $('#s-autoarch').value}}); await loadMeta(); toast('Shared settings saved'); }
+  try { await api('/api/settings', {method: 'POST', body: {btw_template_dir: $('#s-btw').value.trim(), default_overage_pct: $('#s-ovg').value || 0, auto_archive_hours: $('#s-autoarch').value === '' ? 32 : $('#s-autoarch').value, auto_archive_cancelled: $('#s-autoarch-cx').checked}}); await loadMeta(); toast('Shared settings saved'); }
   catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
 }
 async function saveEncoders() {

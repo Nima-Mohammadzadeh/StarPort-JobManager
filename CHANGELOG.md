@@ -35,6 +35,13 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Four new themes: Lilac and Rose (light), Graphite and Pine (dark).
 - Completing a job now rains confetti over the whole screen after the burst from the button.
 - Removed the hidden Roll Runner game in Settings and its shared top 5 leaderboard.
+### Added
+- Archive: tick jobs and move them all back to jobs with one button.
+- Archive: Export CSV downloads every archived job that matches the search and filters, for Excel.
+- Cancelled jobs move to the Archive by themselves after the same hours as completed jobs. Turn it off in Settings, Shared settings.
+
+### Changed
+- Archive: sorting by ticket, customer or item is much faster on a large archive.
 
 ## [3.9.0] - 2026-12-20
 
