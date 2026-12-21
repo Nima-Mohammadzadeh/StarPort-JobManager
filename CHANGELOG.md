@@ -17,6 +17,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Pages and job lists load faster: the app sends them compressed (the main page drops from about 380 KB to about 100 KB).
 - Handheld Floor page: reloads its jobs only when something changed, instead of every 8 seconds, and stops checking while the screen is off.
 - Main page: a tab in the background stops checking for changes and catches up as soon as it is shown again.
+- Marking a job Complete while some rolls are not done asks first: OK marks those rolls done with the job, Cancel leaves the job as it is. Auto-archive no longer meets Complete jobs with open rolls.
+- Handhelds: one QR sign. The Floor page links to Rewind (on the name screen and the scan screen) and Rewind links back. Settings, Tablets and handhelds shows one panel for both.
+- Empty values read the same on Floor and Rewind.
 
 ### Fixed
 - Tools, Encoding database: a bad Overage % now says so instead of a server error. No serials are taken.
