@@ -66,6 +66,8 @@ def _clean(fields):
                 v = float(v)
             except (TypeError, ValueError):
                 raise ProofError(f"{k.capitalize()} must be a number.")
+            if not math.isfinite(v) or v <= 0:      # an "inf" would reach /api/proofs as Infinity, which no browser parses
+                raise ProofError("Width and height must be numbers above zero.")
         else:
             v = str(v)
         out[k] = v

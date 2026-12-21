@@ -291,3 +291,21 @@ def test_registry_pdfs_never_move(lib, tmp_path):
     lib.unapprove(lib.conn, r["version_id"], "Dana", NOW); lib.conn.commit(); unmoved("undo approval")
     _approve(lib, r["version_id"]); unmoved("approve again")
     lib.import_registry(lib.conn, wb, "Dana", NOW); lib.conn.commit(); unmoved("import again")
+
+
+@pytest.mark.parametrize("bad", ["inf", "1e999", "nan", "0", "-1", float("inf")])
+def test_width_and_height_must_be_finite_and_above_zero(lib, bad):
+    for k in ("width", "height"):
+        with pytest.raises(lib.ProofError) as e:
+            _add(lib, item=f"New {k}", **{"width": "4", "height": "2", k: bad})
+        assert e.value.code == 400 and str(e.value) == "Width and height must be numbers above zero."
+        lib.conn.rollback()
+    assert lib.search(lib.conn)["total"] == 0
+    r = _add(lib, width="4", height="2")
+    for k in ("width", "height"):
+        with pytest.raises(lib.ProofError) as e:
+            lib.update_proof(lib.conn, r["proof_id"], {k: bad}, "Sam", NOW)
+        assert e.value.code == 400 and str(e.value) == "Width and height must be numbers above zero."
+        lib.conn.rollback()
+    p = lib.get(lib.conn, r["proof_id"])
+    assert (p["proof"]["width"], p["proof"]["height"]) == (4.0, 2.0) and [l["kind"] for l in p["log"]] == ["created"]
