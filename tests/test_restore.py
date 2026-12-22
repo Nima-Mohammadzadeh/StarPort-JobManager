@@ -22,7 +22,11 @@ def _jobs(jm):
 
 
 def _all_next(jm, RB):
-    return RB.next_starts(RB._all_upcs(sqlite3.connect(jm.config.DB_PATH)))
+    c = sqlite3.connect(jm.config.DB_PATH)
+    try:
+        return RB.next_starts(RB._all_upcs(c))
+    finally:
+        c.close()                                # left open, it locks the database file on Windows
 
 
 @pytest.fixture
@@ -119,6 +123,109 @@ def test_damaged_database_is_replaced(jm, RB):
     assert not plan["current_readable"] and not plan["conflict"]
     RB.apply_restore(z)
     assert _jobs(jm) == {"JOB-0001"}
+
+
+@pytest.fixture
+def opened(monkeypatch):
+    """Every connection opened during the test."""
+    seen, real = [], sqlite3.connect
+
+    def connect(*a, **k):
+        seen.append(real(*a, **k))
+        return seen[-1]
+    monkeypatch.setattr(sqlite3, "connect", connect)
+    return seen
+
+
+def _open(conns):
+    def is_open(c):
+        try:
+            c.total_changes
+            return True
+        except sqlite3.ProgrammingError:
+            return False
+    return [c for c in conns if is_open(c)]
+
+
+def _damage(jm, at):
+    """Leave the database as a crash would: part of the file overwritten, and the newest work only in local.db-wal."""
+    db = jm.config.DB_PATH
+    c = sqlite3.connect(db)
+    c.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    c.execute("INSERT INTO app_settings (key, value) VALUES ('probe', 'only in the wal')")
+    c.commit()
+    with open(db, "rb") as fh:
+        main = bytearray(fh.read())
+    with open(db + "-wal", "rb") as fh:
+        wal = fh.read()
+    c.close()
+    assert wal
+    junk = b"this is not sqlite" * 300
+    main[at:at + len(junk)] = junk
+    for ext, data in (("", bytes(main)), ("-wal", wal)):
+        with open(db + ext, "wb") as fh:
+            fh.write(data)
+    return bytes(main), wal
+
+
+def _files(folder):
+    out = []
+    for ext in ("", "-wal"):
+        with open(os.path.join(folder, "local.db" + ext), "rb") as fh:
+            out.append(fh.read())
+    return tuple(out)
+
+
+@pytest.mark.parametrize("at", [0, 4096], ids=["header", "inside"])
+def test_a_damaged_database_is_saved_untouched_and_nothing_stays_open(jm, RB, opened, at):
+    """An open connection locks the file on Windows. Closing a normal one is no better: SQLite then folds
+    local.db-wal into the damaged file and deletes it, before the safety copy is made."""
+    jm.job(1)
+    z = _zip(jm)
+    damaged = _damage(jm, at)
+    opened.clear()
+    assert not RB.plan_restore(z)["current_readable"]
+    assert _open(opened) == []
+    assert _files(jm.root) == damaged                        # the preview changes nothing
+    r = RB.apply_restore(z)
+    assert _open(opened) == []
+    assert _files(r["safety_copy"]) == damaged
+    assert _jobs(jm) == {"JOB-0001"}
+
+
+def test_a_failed_restore_leaves_nothing_open(jm, RB, opened, monkeypatch):
+    jm.job(1)
+    z = _zip(jm)
+
+    def boom(conn):
+        raise sqlite3.OperationalError("boom")
+    monkeypatch.setattr(RB.HOLDS, "init_schema", boom)
+    opened.clear()
+    with pytest.raises(sqlite3.OperationalError, match="boom"):
+        RB.apply_restore(z)
+    assert _open(opened) == []
+
+
+def test_a_database_with_a_write_cut_short_is_not_called_damaged(jm, RB, tmp_path):
+    live, crashed = str(tmp_path / "live.db"), str(tmp_path / "crashed.db")
+    c = sqlite3.connect(live)
+    c.execute("CREATE TABLE jobs (id INTEGER PRIMARY KEY, x)")
+    c.executemany("INSERT INTO jobs (x) VALUES (?)", [("old" * 100,)] * 500)
+    c.commit()
+    c.execute("PRAGMA cache_size=5")                         # so the unfinished write reaches the file
+    c.execute("UPDATE jobs SET x = ?", ("new" * 100,))
+    for ext in ("", "-journal"):
+        shutil.copy2(live + ext, crashed + ext)
+    c.rollback(); c.close()
+    assert RB._db_readable(crashed)
+
+
+def test_looking_at_a_database_works_for_any_folder_name(jm, RB, tmp_path):
+    folder = tmp_path / "50% off #1 & more"
+    folder.mkdir()
+    db = str(folder / "local.db")
+    shutil.copy2(jm.config.DB_PATH, db)
+    assert RB._db_readable(db)
 
 
 def test_refuses_while_app_is_running(jm, RB):

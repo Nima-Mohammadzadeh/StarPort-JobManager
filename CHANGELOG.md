@@ -33,6 +33,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Vice theme: its icon is now a beach (palm tree, sun and waves) in plain lines, like the other theme icons.
 
 ### Fixed
+- Restoring a backup over a damaged database works on Windows. It could stop with "The process cannot access the file because it is being used by another process". The damaged files now go into the safety copy exactly as they were, including the newest work in `local.db-wal`.
 - Themes: text is easier to read in every theme, on every screen and on the handhelds. This covers status labels, main buttons, small grey text, hint text in boxes and switched-off buttons.
 - Themes: error messages stand out in the dark themes. In Midnight and Vice they looked like ordinary messages, and in Dark the text was hard to see.
 
