@@ -47,6 +47,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Questions like "Delete this note?" open in the app's own window, in your theme, and say what will happen. Esc cancels, and Cancel is the one selected when something would be lost.
 - Jobs and Roll tracking remember the status you filter by on each PC. An empty list says why and offers Show all jobs.
 - Roll tracking: the job list is wider on larger screens, a desktop opens the job at the top of the list, and the job's header shows its status, due date and whether it is late.
+- Settings > Appearance shows each theme in its own colors, with a small picture of the app.
+- Forest and Vice: job statuses and late dates are easier to tell apart. Several of them were close to the same color.
+- Vice theme: its icon is now a beach (palm tree, sun and waves) in plain lines, like the other theme icons.
 
 ### Fixed
 - Editing a job no longer clears a due date stored like 10/31/26. The box shows the date, and it is only saved when you change it.
@@ -57,6 +60,11 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - A UPC typed in non-English digits is refused.
 - A very long label size no longer freezes the Proofs screen.
 - Help: a made-up page name sent as page feedback could run script when the feedback list was opened. Page names are now checked.
+- Themes: text is easier to read in every theme, on every screen and on the handhelds. This covers status labels, main buttons, small grey text, hint text in boxes and switched-off buttons.
+- Themes: error messages stand out in the dark themes. In Midnight and Vice they looked like ordinary messages, and in Dark the text was hard to see.
+
+### Removed
+- The Sunset and Ember themes. A PC that used Sunset now gets Ocean, and one that used Ember gets Dark.
 
 ## [3.10.0] - 2026-12-22
 
