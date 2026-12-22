@@ -7,8 +7,8 @@ const path = require('node:path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'templates', 'index.html'), 'utf8');
 const m = html.match(/\/\* roll-tracker-logic:start \*\/([\s\S]*?)\/\* roll-tracker-logic:end \*\//);
 assert.ok(m, 'roll-tracker-logic markers not found in templates/index.html');
-const {rtRowAction, rtNeedText, rtEpcTail, rtNextOpen, rtDefaultName, rtPick} =
-  new Function(m[1] + '; return {rtRowAction, rtNeedText, rtEpcTail, rtNextOpen, rtDefaultName, rtPick};')();
+const {rtRowAction, rtNeedText, rtEpcTail, rtNextOpen, rtDefaultName, rtPick, rtGroups, rtGroupPath, rtGroupOpen} =
+  new Function(m[1] + '; return {rtRowAction, rtNeedText, rtEpcTail, rtNextOpen, rtDefaultName, rtPick, rtGroups, rtGroupPath, rtGroupOpen};')();
 
 test('pending with nothing picked needs printer and name', () => {
   assert.deepStrictEqual(rtRowAction('pending', {}, true), {kind: 'start', ready: false, missing: {printer: true, name: true}});
@@ -61,4 +61,55 @@ test('rtPick fills the name only when the row has no name choice yet', () => {
   assert.deepStrictEqual(rtPick({name: 'Priya'}, 'Sam'), {name: 'Priya'});
   assert.deepStrictEqual(rtPick({name: ''}, 'Sam'), {name: ''});   // cleared on purpose: stays cleared
   assert.strictEqual(rtRowAction('running', rtPick({}, 'Sam'), true).ready, true);
+});
+
+const mk = (n, from = 1) => Array.from({length: n}, (_, i) => ({roll_number: from + i}));
+const span = g => `${g.kind} ${g.rolls[0].roll_number}-${g.rolls[g.rolls.length - 1].roll_number}`;
+test('rtGroups: one file keeps today\'s layout up to 100 rolls', () => {
+  assert.strictEqual(rtGroups(mk(10), () => 'DB1'), null);
+  assert.deepStrictEqual(rtGroups(mk(25), () => 'DB1').map(span), ['ten 1-10', 'ten 11-20', 'ten 21-25']);
+  assert.strictEqual(rtGroups(mk(100), () => 'DB1').length, 10);
+});
+test('rtGroups: one file over 100 rolls folds into hundreds, then tens', () => {
+  const g = rtGroups(mk(101), () => 'DB1');
+  assert.deepStrictEqual(g.map(span), ['hundred 1-100', 'hundred 101-101']);
+  assert.strictEqual(g[0].kids.length, 10);
+  assert.strictEqual(g[1].kids, null);
+});
+test('rtGroups: a split job has one section per file, at any size', () => {
+  const g = rtGroups(mk(6), r => r.roll_number <= 3 ? 'DB1' : 'DB2');
+  assert.deepStrictEqual(g.map(x => [x.file, span(x), x.kids]), [['DB1', 'file 1-3', null], ['DB2', 'file 4-6', null]]);
+});
+test('rtGroups: a ten that covers two files is split between them, with its own key in each', () => {
+  const g = rtGroups(mk(30), r => r.roll_number <= 15 ? 'DB1' : 'DB2');
+  assert.deepStrictEqual(g[0].kids.map(span), ['ten 1-10', 'ten 11-15']);
+  assert.deepStrictEqual(g[1].kids.map(span), ['ten 16-20', 'ten 21-30']);
+  assert.notStrictEqual(g[0].kids[1].key, g[1].kids[0].key);
+});
+test('rtGroups: hundreds only inside a file that has more than 100 rolls', () => {
+  const g = rtGroups(mk(250), r => r.roll_number <= 150 ? 'DB1' : 'DB2');
+  assert.deepStrictEqual(g[0].kids.map(span), ['hundred 1-100', 'hundred 101-150']);
+  assert.strictEqual(g[1].kids[0].kind, 'ten');
+});
+test('rtGroups: files that hold a single roll each get no sections', () => {
+  assert.strictEqual(rtGroups(mk(8), r => 'DB' + r.roll_number), null);
+  assert.strictEqual(rtGroups(mk(20), r => 'DB' + r.roll_number)[0].kind, 'ten');
+});
+test('rtGroups keeps every roll exactly once, in order', () => {
+  const flat = gs => gs.flatMap(g => g.kids ? flat(g.kids) : g.rolls);
+  assert.deepStrictEqual(flat(rtGroups(mk(437), r => 'DB' + Math.ceil(r.roll_number / 130))), mk(437));
+});
+test('rtGroupPath lists every group above a roll', () => {
+  const g = rtGroups(mk(250), r => r.roll_number <= 150 ? 'DB1' : 'DB2');
+  assert.strictEqual(rtGroupPath(g, 125).length, 3);
+  assert.strictEqual(rtGroupPath(g, 160).length, 2);
+  assert.deepStrictEqual(rtGroupPath(null, 1), []);
+});
+test('rtGroupOpen: big jobs open only what is running or selected', () => {
+  const st = s => () => s, ten = mk(10);
+  assert.strictEqual(rtGroupOpen(ten, st('pending'), 50, true), false);
+  assert.strictEqual(rtGroupOpen(ten, st('pending'), 5, true), true);
+  assert.strictEqual(rtGroupOpen(ten, r => r.roll_number === 3 ? 'running' : 'done', 50, true), true);
+  assert.strictEqual(rtGroupOpen(ten, st('pending'), 50, false), true);
+  assert.strictEqual(rtGroupOpen(ten, st('done'), 50, false), false);
 });
