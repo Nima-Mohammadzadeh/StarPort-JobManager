@@ -50,7 +50,7 @@ def validate_upc(upc: str) -> dict:
     upc = (upc or "").strip()
     if not upc:
         return {"valid": False, "error": "Enter a UPC"}
-    if not upc.isdigit():
+    if not (upc.isascii() and upc.isdigit()):
         return {"valid": False, "error": "UPC can only contain digits"}
     if len(upc) != 12:
         return {"valid": False, "error": f"UPC needs 12 digits ({len(upc)} entered)"}
