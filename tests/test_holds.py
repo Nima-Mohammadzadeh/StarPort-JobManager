@@ -147,7 +147,7 @@ def test_resume_after_a_roll_started(jm, cl):
 @pytest.mark.parametrize("status", ["Complete", "Cancelled"])
 def test_other_statuses_end_it_and_a_second_hold_is_a_second_record(jm, cl, status):
     jid = _held(jm, cl)
-    assert _patch(cl, jid, status).status_code == 200
+    assert cl.patch(f"/api/jobs/{jid}", json={"status": status, "operator": "Sam", "finish_rolls": True}).status_code == 200
     assert _get(cl, jid)["hold"] is None
     assert _patch(cl, jid, "On Hold", HOLD).status_code == 200
     rows = _rows(jm, "SELECT ended_at FROM job_holds ORDER BY id")

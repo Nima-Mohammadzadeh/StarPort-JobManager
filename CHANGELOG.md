@@ -18,9 +18,25 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Templates: a file is marked Older version when a newer one exists for the same customer and label, with a link to the newest.
 - Templates: Import pictures adds label pictures for many templates from a zip, matched by name, and shows what matches before saving. A copied picture can be pasted on a template with Ctrl+V.
 - New job: Preview label shows the picked template's picture and when the template last changed. Picking an older version says so and offers Use the newest.
+- Help: new pages for Needs attention, job details, the Ready to run checklist, holds, statuses, Proofs and the proof builder, and 17 more fixes, such as "Job can't start yet", "Can't find a job" and "Template not found".
+- "?" buttons on Proofs, the proof builder, job details, Needs attention, Edit job, the hold window, the Ready to run checklist and Roll tracker from data file.
 
 ### Changed
 - New job and Batch add no longer pick an older version of a template by themselves. The newest file for the same label ranks first, even when the older one was used last time.
+- Marking a job Complete while rolls are not done asks what to do with them: Mark rolls complete, or Leave not complete. It says when one is still running. Closing the question leaves the job as it is.
+- Help: the pages for finding and creating jobs, rolls, templates, tools, the handheld and rewind pages and Settings say more.
+- Help search: the page that matches best comes first, and release notes come last.
+- Handheld Help starts with "Job can't start yet" and "Job is on hold" too.
+
+### Fixed
+- Editing a job no longer clears a due date stored like 10/31/26. The box shows the date, and it is only saved when you change it.
+- Batch add: a paste with a header row goes in the columns the header names, in any order. It used to go in from left to right, so a customer could land under Ticket. Names it doesn't know are listed as left out.
+- Editing a job no longer logs a change, or reopens a Ready to run check, when only spaces differ.
+- Two Settings saves close together can't leave two backup timers running, and two template scans can't run at once.
+- Print checklist in Tools works for a ticket number with a slash in it, and the file can only be saved in its own folder.
+- A UPC typed in non-English digits is refused.
+- A very long label size no longer freezes the Proofs screen.
+- Help: a made-up page name sent as page feedback could run script when the feedback list was opened. Page names are now checked.
 
 ## [3.10.0] - 2026-12-22
 

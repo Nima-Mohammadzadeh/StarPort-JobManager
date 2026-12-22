@@ -1713,7 +1713,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
   <!-- Proofs -->
   <section class="view" id="v-proofs">
     <div class="bar">
-      <h1>Proofs</h1>
+      <h1>Proofs</h1><a class="help-q" href="#help/guide/proofs" title="Help for this screen" aria-label="Help for this screen">?</a>
       <div class="seg" role="group" aria-label="Show">
         <button type="button" class="pt-tab" id="pt-todo" onclick="proofsTab('todo')">Working on <span class="n" id="pt-todo-n" hidden></span></button>
         <button type="button" class="pt-tab" id="pt-archive" onclick="proofsTab('archive')">Archive <span class="n" id="pt-archive-n" hidden></span></button>
@@ -2080,7 +2080,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 
 <!-- Roll tracker from data file -->
 <div class="ov" id="ov-rfd"><div class="modal wide">
-  <div class="m-head"><h2 id="rfd-title">Build roll tracker from data file</h2><button class="btn quiet x" onclick="closeOv('ov-rfd')" aria-label="Close">✕</button></div>
+  <div class="m-head"><h2 id="rfd-title">Build roll tracker from data file</h2><a class="help-q" href="#help/guide/tools" title="Help for this screen" aria-label="Help for this screen">?</a><button class="btn quiet x" onclick="closeOv('ov-rfd')" aria-label="Close">✕</button></div>
   <div class="m-body">
     <p class="sub" style="margin:0 0 10px">Reads the file(s) in this job's Data folder and makes one roll per <i>labels per roll</i> rows, with each roll's first and last EPC taken from the file. It replaces the current roll tracker.</p>
     <div id="rfd-state"></div>
@@ -2178,7 +2178,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 
 <!-- Edit job -->
 <div class="ov" id="ov-edit"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="e-title">
-  <div class="m-head"><h2 id="e-title">Edit job</h2><button class="btn quiet x" onclick="closeOv('ov-edit')" aria-label="Close">✕</button></div>
+  <div class="m-head"><h2 id="e-title">Edit job</h2><a class="help-q" href="#help/jm/wrong-details" title="Help for this screen" aria-label="Help for this screen">?</a><button class="btn quiet x" onclick="closeOv('ov-edit')" aria-label="Close">✕</button></div>
   <div class="m-body">
     <div class="warnbox">Changing customer, label size, PO or ticket updates the record only. The folder on Z: keeps its name. UPC and quantities can't change after creation because the serials are already allocated.</div>
     <div class="grid3" style="margin-top:12px">
@@ -2272,7 +2272,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 
 <!-- Why is this job on hold? -->
 <div class="ov" id="ov-hold"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="hd-title">
-  <div class="m-head"><h2 id="hd-title"></h2></div>
+  <div class="m-head"><h2 id="hd-title"></h2><a class="help-q" href="#help/guide/hold" title="Help for this screen" aria-label="Help for this screen">?</a></div>
   <div class="m-body stack">
     <div role="group" aria-labelledby="hd-rl"><span class="f" id="hd-rl">Reason</span><div class="hold-rs" id="hd-reasons"></div></div>
     <label class="f">Waiting on<input class="i" id="hd-who" maxlength="60" autocomplete="off" placeholder="A person or team"></label>
@@ -2283,7 +2283,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 
 <!-- The Ready to run checklist: opened from its buttons, or because a job can't start yet -->
 <div class="ov" id="ov-ready"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="rb-title">
-  <div class="m-head"><h2 id="rb-title"></h2></div>
+  <div class="m-head"><h2 id="rb-title"></h2><a class="help-q" href="#help/guide/ready" title="Help for this screen" aria-label="Help for this screen">?</a></div>
   <div class="m-body stack" id="rb-body"></div>
   <div class="m-foot"><button class="btn" id="rb-hold">Put on hold</button><button class="btn primary" id="rb-close">Close</button></div>
 </div></div>
@@ -2293,6 +2293,13 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
   <div class="m-head"><h2 id="hs-title"></h2></div>
   <div class="m-body stack"><div id="hs-why"></div></div>
   <div class="m-foot"><button class="btn" id="hs-back">Go back</button><button class="btn primary" id="hs-go">Start anyway</button></div>
+</div></div>
+
+<!-- Completing a job that still has rolls open -->
+<div class="ov" id="ov-finish"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="fr-title" aria-describedby="fr-text">
+  <div class="m-head"><h2 id="fr-title"></h2><button class="btn quiet x" id="fr-x" aria-label="Close" title="Go back without completing the job (Esc)">✕</button></div>
+  <div class="m-body stack" id="fr-text"></div>
+  <div class="m-foot"><button class="btn" id="fr-leave">Leave not complete</button><button class="btn primary" id="fr-mark"></button></div>
 </div></div>
 
 <!-- Template library: one small dialog for rename, move, duplicate and new folder -->
@@ -3345,7 +3352,7 @@ function renderDrawer(keepRoll) {
       <div class="dt-main"><h2 id="jm-title"><span class="tk data">${esc(j.job_ticket || '—')}</span> ${esc(j.customer)}</h2>
       <div class="sub">${sub}</div>${j.ribbon ? `<div class="sub">Ribbon: ${ribbonHtml(j.ribbon)}</div>` : ''}</div>
       <span class="pill ${stc(j.status)}">${esc(j.status)}</span>
-      <span class="jp-nav">${(document.querySelector(`#jobs-body tr[data-id="${j.id}"]`) || {}).offsetParent ? `<button class="btn quiet" onclick="stepJob(-1)" title="Previous job (K)" aria-label="Previous job">‹</button><button class="btn quiet" onclick="stepJob(1)" title="Next job (J)" aria-label="Next job">›</button>` : ''}
+      <span class="jp-nav"><a class="help-q" href="#help/guide/job-details" title="Help for this screen" aria-label="Help for this screen">?</a>${(document.querySelector(`#jobs-body tr[data-id="${j.id}"]`) || {}).offsetParent ? `<button class="btn quiet" onclick="stepJob(-1)" title="Previous job (K)" aria-label="Previous job">‹</button><button class="btn quiet" onclick="stepJob(1)" title="Next job (J)" aria-label="Next job">›</button>` : ''}
       <button class="btn quiet x" onclick="closeDrawer()" aria-label="Close job details" title="Close (Esc)">✕</button></span>
     </div>`;
   $('#d-head').innerHTML = `
@@ -3540,7 +3547,7 @@ function rbClose() {
 $('#rb-close').onclick = rbClose;
 $('#rb-hold').onclick = () => readyHold('b', '', '');
 /* ───────────────────────── why is it on hold? ───────────────────────── */
-let HD = null, HS_RESOLVE = null;
+let HD = null, HS_RESOLVE = null, FR_RESOLVE = null;
 const holdText = h => h.reason ? `${h.reason}, waiting on ${h.waiting_on}` : 'No reason yet';
 function holdWhen(h) {
   const d = h.held_at ? day(h.held_at) : '';
@@ -3596,6 +3603,32 @@ async function startRollApi(j, n, url, body) {
 function hsDone(go) { closeOv('ov-hstart'); const r = HS_RESOLVE; HS_RESOLVE = null; if (r) r(go); }
 $('#hs-go').onclick = () => hsDone(true);
 $('#hs-back').onclick = () => hsDone(false);
+/* Change a job's status. Completing a job with rolls still open asks what to do with them: mark them complete too, or leave them.
+   Returns false when the person closed the question, and nothing has changed. */
+async function patchStatus(id, s, who) {
+  const save = more => api('/api/jobs/' + id, {method: 'PATCH', body: {status: s, operator: who, ...more}});
+  try { await save(); return true; }
+  catch (e) {
+    const left = (e.data || {}).open_rolls; if (e.status !== 409 || !left) throw e;
+    const finish = await askOpenRolls(left, e.data.running_rolls || []);
+    if (finish === null) return false;
+    await save({finish_rolls: finish}); return true;
+  }
+}
+/* true: mark the open rolls complete, false: leave them, null: closed without an answer */
+function askOpenRolls(left, running) {
+  const one = left.length === 1, n = running.length;
+  $('#fr-title').textContent = `${one ? 'Roll' : 'Rolls'} ${rangesText(left)} ${one ? 'is' : 'are'} not complete`;
+  $('#fr-text').innerHTML = (n ? `<div class="warnbox">${n === 1 ? 'Roll' : 'Rolls'} ${rangesText(running)} ${n === 1 ? 'is' : 'are'} still running.</div>` : '')
+    + `<p style="margin:0">The job will be completed. What about the ${one ? 'roll' : 'rolls'}?</p>`
+    + `<p class="sub" style="margin:0">A job with rolls left not complete stays out of the Archive until they are done or you archive it.</p>`;
+  $('#fr-mark').textContent = one ? 'Mark roll complete' : 'Mark rolls complete';
+  return new Promise(r => { FR_RESOLVE = r; openOv('ov-finish'); setTimeout(() => $('#fr-leave').focus(), 30); });
+}
+function frDone(finish) { closeOv('ov-finish'); const r = FR_RESOLVE; FR_RESOLVE = null; if (r) r(finish); }
+$('#fr-mark').onclick = () => frDone(true);
+$('#fr-leave').onclick = () => frDone(false);
+$('#fr-x').onclick = () => frDone(null);
 async function setStatus(s, btn, reason) {
   if (s === 'On Hold') {
     const j = CURRENT.job, a = await askHold(j, reason);
@@ -3606,7 +3639,7 @@ async function setStatus(s, btn, reason) {
   }
   let who = ''; const at = btn && btn.getBoundingClientRect();
   if (s === 'Complete') { who = await askName('Who is completing this job?', `${CURRENT.job.customer}, ticket ${CURRENT.job.job_ticket || CURRENT.job.job_number}`); if (!who) { openJob(CURRENT.job.id); return; } }
-  try { await api('/api/jobs/' + CURRENT.job.id, {method: 'PATCH', body: {status: s, operator: who}}); toast(`Status set to ${s}`); if (s === 'Complete') jmConfetti(at); openJob(CURRENT.job.id); refreshList(); }
+  try { if (!await patchStatus(CURRENT.job.id, s, who)) { openJob(CURRENT.job.id); return; } toast(`Status set to ${s}`); if (s === 'Complete') jmConfetti(at); openJob(CURRENT.job.id); refreshList(); }
   catch (e) { const sel = $('#jm-status'); if (sel) sel.value = CURRENT.job.status; if (!readyBlocked(e, CURRENT.job)) toast(e.message, true); }
 }
 async function archiveJob(undo) {
@@ -3652,14 +3685,17 @@ function refreshList() {
 
 /* ───────────────────────── edit ───────────────────────── */
 const EDIT_FIELDS = ['job_ticket', 'customer', 'due_date', 'label_size', 'inlay_type', 'part_number', 'ribbon', 'po_number', 'notes'];
+let E_DUE = '';   // the due date as the form opened. It is only sent when changed, so saving another field can't clear one the date box can't show
 function openEdit() {
   const j = CURRENT.job; $('#e-title').textContent = 'Edit ' + j.job_number;
   EDIT_FIELDS.forEach(f => $('#e-' + f).value = (f === 'ribbon' ? j.ribbon_text : j[f]) || ''); $('#e-title_').value = j.title || ''; $('#e-msg').textContent = '';
+  $('#e-due_date').value = E_DUE = dueIso(j.due_date || '') || '';   // the box is blank unless it gets YYYY-MM-DD
   setRibbonFields('e', j.material, j.ribbon_color);
   openOv('ov-edit');
 }
 async function saveEdit(btn) {
   const body = {title: $('#e-title_').value}; EDIT_FIELDS.forEach(f => body[f] = $('#e-' + f).value);
+  if (body.due_date === E_DUE) delete body.due_date;
   body.material = $('#e-material').value; body.ribbon_color = $('#e-colored').checked ? $('#e-rcolor').value.trim() : '';
   if ($('#e-colored').checked && !body.ribbon_color) return $('#e-msg').textContent = 'Pick the colored ribbon, or untick Colored ribbon';
   btn.disabled = true;
@@ -3714,10 +3750,15 @@ const stc = s => 'st-' + String(s || '').toLowerCase().replace(/\s+/g, '-');
 const isDone = r => r.status === 'complete' || r.status === 'verified';
 const isRunning = r => r.status === 'running';
 function closeOv(id) { $('#' + id).classList.remove('on'); }
+/* Leave a window without answering it: Esc, or a Help link in it. */
+function dismissOv(id) {
+  if (id === 'ov-name') nmDone(false); else if (id === 'ov-hold') hdDone(false); else if (id === 'ov-hstart') hsDone(false);
+  else if (id === 'ov-ready') rbClose(); else if (id === 'ov-finish') frDone(null); else closeOv(id);
+}
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   const open = [...document.querySelectorAll('.ov.on')].pop();
-  if (open) { if (open.id === 'ov-name') nmDone(false); else if (open.id === 'ov-hold') hdDone(false); else if (open.id === 'ov-hstart') hsDone(false); else if (open.id === 'ov-ready') rbClose(); else open.classList.remove('on'); return; }
+  if (open) { dismissOv(open.id); return; }
   const more = $('#jm-more');
   if (more && more.open) { more.open = false; more.querySelector('summary').focus(); return; }
   if (jobOpen()) closeDrawer();
@@ -4297,9 +4338,14 @@ const BCOLS = [
   {k: 'due_date', label: 'Due date', w: 100, date: true},
   {k: 'notes', label: 'Notes', w: 170},
 ];
-const BHEAD = new Set(['ticket', 'job ticket', 'job ticket #', 'ticket #', 'customer', 'item', 'description', 'item / description', 'title',
-  'label size', 'size', 'inlay', 'inlay type', 'item code', 'part', 'part #', 'part number', 'stock number', 'po', 'po #', 'po number', 'upc',
-  'qty', 'quantity', 'lpr', 'labels per roll', 'qty/db', 'qty per db file', 'over %', 'overage', 'overage %', 'ribbon', 'due', 'due date', 'notes']);
+const BNAMES = {   // what a pasted header row may call each column (lower case)
+  job_ticket: ['ticket', 'ticket #', 'ticket number', 'job ticket', 'job ticket #'], customer: ['customer', 'customer name'],
+  title: ['item', 'item / description', 'description', 'item description', 'title'], label_size: ['label size', 'size'],
+  inlay_type: ['inlay', 'inlay type'], part_number: ['item code', 'part', 'part #', 'part number', 'stock #', 'stock number'],
+  po_number: ['po', 'po #', 'po number'], upc: ['upc', 'upc code'], quantity: ['qty', 'quantity'], lpr: ['lpr', 'labels per roll'],
+  qty_db: ['qty/db', 'qty per db', 'qty per db file'], overage_pct: ['over %', 'overage', 'overage %'], ribbon: ['ribbon'],
+  due_date: ['due', 'due date'], notes: ['notes', 'note'],
+};
 function batchSplit(text) {   // Excel's tab-separated text: rows of cells; quoted cells may hold tabs, newlines and "" quotes
   const rows = []; let row = [], cell = '', i = 0, q = false; const s = String(text || '').replace(/\r\n?/g, '\n');
   for (; i < s.length; i++) {
@@ -4313,8 +4359,15 @@ function batchSplit(text) {   // Excel's tab-separated text: rows of cells; quot
   if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
   return rows.map(r => r.map(v => v.replace(/\s*\n\s*/g, ' ').trim())).filter(r => r.some(v => v));   // a cell's line breaks become spaces: each box is one line
 }
-function batchIsHeader(cells) {   // two or more cells that are column names, and nothing that looks like a UPC
-  return cells.filter(v => BHEAD.has(v.toLowerCase())).length >= 2 && !cells.some(v => /^\d{12}$/.test(v));
+/* The column for each cell of a pasted header row (null for a name that isn't a column, or a second one for the same column).
+   null when the row isn't a header: it needs two or more column names and nothing that looks like a UPC. */
+function batchHeader(cells) {
+  const used = new Set();
+  const keys = cells.map(v => {
+    const name = v.toLowerCase().replace(/\s+/g, ' ').replace(/:$/, ''), k = Object.keys(BNAMES).find(x => BNAMES[x].includes(name));
+    if (!k || used.has(k)) return null; used.add(k); return k;
+  });
+  return used.size >= 2 && !cells.some(v => /^\d{12}$/.test(v)) ? keys : null;
 }
 function batchDate(v) {   // '' -> '', 2026-12-31, 12/31/2026, 12/31/26, 12-31-2026 -> '2026-12-31', anything else -> null
   const s = String(v || '').trim(); if (!s) return '';
@@ -4425,15 +4478,18 @@ $('#b-table').addEventListener('paste', e => {
   if (!text.includes('\t') && !text.includes('\n')) return;
   e.preventDefault();
   let lines = batchSplit(text); const said = [];
-  if (lines.length && batchIsHeader(lines[0])) { lines = lines.slice(1); said.push('Skipped the header row.'); }
-  const startCol = BCOLS.findIndex(c => c.k === t.dataset.k), room = BCOLS.length - startCol;
-  const extra = Math.max(0, ...lines.map(l => l.length - room));
+  const head = lines.length ? batchHeader(lines[0]) : null;   // with a header row its names decide the columns, else they run on from the box pasted into
+  const keys = head || BCOLS.slice(BCOLS.findIndex(c => c.k === t.dataset.k)).map(c => c.k);
+  if (head) {
+    const left = lines[0].filter((v, i) => v && !head[i]); lines = lines.slice(1);
+    said.push('Columns matched by the header row.' + (left.length ? ` Left out: ${left.join(', ')}.` : ''));
+  }
+  const extra = head ? 0 : Math.max(0, ...lines.map(l => l.length - keys.length));
   let tb = t.closest('tbody');
   lines.forEach(line => {
     while (tb && tb.classList.contains('done')) tb = tb.nextElementSibling;
     if (!tb) { addBatchRows(1); tb = $('#b-table').lastElementChild; }
-    const inputs = tb.querySelectorAll('input');
-    line.forEach((v, i) => { const inp = inputs[startCol + i]; if (inp) { inp.value = v; delete inp.dataset.auto; } });
+    line.forEach((v, i) => { const inp = keys[i] && tb.querySelector(`[data-k="${keys[i]}"]`); if (inp) { inp.value = v; delete inp.dataset.auto; } });
     tb = tb.nextElementSibling;
   });
   said.unshift(`Pasted ${lines.length} row${lines.length === 1 ? '' : 's'}.`);
@@ -5585,7 +5641,7 @@ async function workStatus(s, btn, reason) {
   }
   let who = ''; const at = btn && btn.getBoundingClientRect();
   if (s === 'Complete') { who = await askName('Who is completing this job?', `${WORK.job.customer}, ticket ${WORK.job.job_ticket || WORK.job.job_number}`); if (!who) return; }
-  try { await api('/api/jobs/' + WORK.job.id, {method: 'PATCH', body: {status: s, operator: who}}); toast(`Status set to ${s}`); if (s === 'Complete') jmConfetti(at);
+  try { if (!await patchStatus(WORK.job.id, s, who)) return; toast(`Status set to ${s}`); if (s === 'Complete') jmConfetti(at);
     await openWork(WORK.job.id); loadFloor(true); }
   catch (e) { if (!readyBlocked(e, WORK.job)) toast(e.message, true); }
 }
@@ -6235,7 +6291,7 @@ function renderAttention() {
         <p>The line comes back if the job changes again.</p></div></details></div>`).join('');
   const hid = ATTN_HID && hidden.length ? `<div class="attn-hid">${hidden.map(it => `<div class="attn-row" data-key="${esc(it.key)}" title="${esc(`Hidden by ${it.hidden_by || 'someone'} ${attnUntil(it.until)}`)}">${attnLine(it)}
       <button class="btn sm" onclick="attnShowAgain(this.closest('.attn-row').dataset.key)">Show again</button></div>`).join('')}</div>` : '';
-  box.innerHTML = `<div class="attn-hd"><button class="attn-fold" aria-expanded="${!folded}" onclick="attnFold()"><span aria-hidden="true">${folded ? '▸' : '▾'}</span>Needs attention ${n ? `<span class="attn-ct">${n}</span>` : ''}</button><span class="sp"></span>
+  box.innerHTML = `<div class="attn-hd"><button class="attn-fold" aria-expanded="${!folded}" onclick="attnFold()"><span aria-hidden="true">${folded ? '▸' : '▾'}</span>Needs attention ${n ? `<span class="attn-ct">${n}</span>` : ''}</button><a class="help-q" href="#help/guide/attention" title="Help for this screen" aria-label="Help for this screen">?</a><span class="sp"></span>
       ${hidden.length ? `<button class="attn-link" aria-expanded="${ATTN_HID}" onclick="ATTN_HID=!ATTN_HID;if(ATTN_HID&&pref('attn_folded','0')==='1')setPref('attn_folded','0');renderAttention()">Hidden (${hidden.length})</button>` : ''}</div>
     ${folded ? '' : rows + (more ? `<div class="attn-more"><button class="attn-link" onclick="ATTN_ALL=true;renderAttention()">Show all (${n})</button></div>`
       : ATTN_ALL && jsAttnVisible(items, false).more ? `<div class="attn-more"><button class="attn-link" onclick="ATTN_ALL=false;renderAttention()">Show less</button></div>` : '') + hid}`;
@@ -6427,7 +6483,7 @@ document.addEventListener('click', e => {
   if (!$('#v-help').classList.contains('on')) showView('help');
   loadHelp(id);
 });
-function closeAnyOverlay() { document.querySelectorAll('.ov.on').forEach(o => closeOv(o.id)); }
+function closeAnyOverlay() { document.querySelectorAll('.ov.on').forEach(o => dismissOv(o.id)); }
 /* A small "What to do" link to a Help page, for messages elsewhere in the app. */
 function helpLink(id, text = 'What to do') { return `<a class="help-link" href="#help/${id}">${text}</a>`; }
 
@@ -6468,7 +6524,7 @@ async function helpFeedbackPage(el) {
     ${d.pages.length ? `<div class="md-table"><table class="fb-table"><thead><tr><th>Page</th><th>Yes</th><th>No</th><th>Notes</th><th></th></tr></thead><tbody>
       ${d.pages.map(p => `<tr><td>${title(p.page_id)}</td><td class="num">${p.yes}</td><td class="num">${p.no}</td>
         <td>${p.notes.map(n => `<div class="fb-note">${esc(n.note)} <small>${esc(n.name || 'someone')}, ${esc(day(n.at))}</small></div>`).join('') || '<span class="sub">—</span>'}</td>
-        <td><button class="btn sm" onclick="helpFeedbackDone('${esc(p.page_id)}')">Mark read</button></td></tr>`).join('')}
+        <td><button class="btn sm" data-page="${esc(p.page_id)}" onclick="helpFeedbackDone(this.dataset.page)">Mark read</button></td></tr>`).join('')}
       </tbody></table></div>` : '<p class="hp-lede">Nothing new. Answers show here as operators use Help.</p>'}`;
 }
 async function helpFeedbackDone(pageId) {
