@@ -165,3 +165,10 @@ def test_new_job_is_told_what_is_saved_for_each_sheet(jm, cl):
     assert _add(cl, _job(jm)["id"]).status_code == 201
     after = cols()[cl.key]
     assert after[0] == before[cl.key][0] and after[2] == ("EPC", EPC(620), "epc")         # same prefix, next number
+
+
+def test_a_roll_sheet_that_cant_be_rewritten_is_a_plain_warning(jm, cl, monkeypatch):
+    job = _job(jm)
+    monkeypatch.setattr(jm.app, "regenerate_sheets", lambda job_id: ["[Errno 13] secret path"])
+    r = _add(cl, job["id"])
+    assert r.status_code == 201 and r.get_json()["warnings"] == ["Checklist / roll sheet not rewritten. Open the job and use Rewrite checklist."]

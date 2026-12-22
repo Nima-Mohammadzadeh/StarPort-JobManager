@@ -989,9 +989,12 @@ def add_data_sheet(job_id: int, data: dict) -> tuple[dict, int]:
             _write_job_sheet_files(build, s)
             _save_job_sheet(build, s)
         try:
-            for m in regenerate_sheets(job_id):
-                build.warn(f"Checklist / roll sheet not rewritten: {m}")
+            problems = regenerate_sheets(job_id)
         except Exception:
+            traceback.print_exc()
+            problems = ["see above"]
+        if problems:                                       # the details are for the host's window, not the browser
+            print(f"  [SHEET] {s.job['job_number']}: checklist / roll sheet not rewritten: {'; '.join(problems)}")
             build.warn("Checklist / roll sheet not rewritten. Open the job and use Rewrite checklist.")
         with DB.connect() as conn:
             saved = _load_job(conn, job_id)
