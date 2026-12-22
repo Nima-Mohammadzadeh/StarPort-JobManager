@@ -18,6 +18,10 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Job > ⋯ > Add data sheet: gives an existing job without a UPC its customer's data sheet. It takes the next numbers, writes the data file and makes the roll tracker, with a preview first. A customer with no sheet yet can be set up from there. Refused once a roll has been started.
 - New job shows what is saved for the customer: each column of its data sheet, such as the prefix, and the next label's values. A customer with nothing saved can be set up from there once.
 - Restoring a backup keeps the customer data sheets that are there now.
+
+## [3.11.0] - 2026-12-22
+
+### Added
 - Help: new pages for Needs attention, job details, the Ready to run checklist, holds, statuses, Proofs and the proof builder, and 17 more fixes, such as "Job can't start yet", "Can't find a job" and "Template not found".
 - "?" buttons on Proofs, the proof builder, job details, Needs attention, Edit job, the hold window, the Ready to run checklist and Roll tracker from data file.
 
