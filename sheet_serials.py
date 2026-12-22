@@ -17,6 +17,7 @@ never taken back: if a job fails after taking numbers they are marked VOID and s
 leaves a gap in the series but can never create a duplicate.
 """
 import os
+import re
 import csv
 import threading
 from datetime import datetime
@@ -40,6 +41,7 @@ SEQ_SHEETS = {
 }
 
 _lock = threading.Lock()
+_SHEET_NAME = re.compile(r"[a-z0-9_]{1,40}")
 
 
 class SheetSerialError(Exception):
@@ -61,6 +63,8 @@ def init_schema(conn):
 
 # ── the three records ────────────────────────────────────────────────────────
 def _log_path(sheet):
+    if not _SHEET_NAME.fullmatch(str(sheet)):          # a sheet key like cdo_seq or custom_1a2b3c4d, never a path
+        raise SheetSerialError("That isn't a data sheet name.")
     return os.path.join(SERIAL_REGISTRY_DIR, "data_sheets", f"{sheet}.txt")
 
 
@@ -175,13 +179,15 @@ def _append_journal(sheet, job_number, start, end, qty, note, who, ts):
 def reserve(sheet, job_number, qty, who=None, note="base"):
     """Take the next `qty` numbers of the series. Returns {start, end, qty, sheet}.
     Safe across threads, processes and machines (same locks as the UPC registry)."""
-    cfg = SEQ_SHEETS.get(sheet)
-    if not cfg:
-        raise SheetSerialError(f"Unknown sequential data sheet: {sheet}")
     qty = int(qty)
     if qty <= 0:
         raise SheetSerialError("Quantity must be positive")
     with _lock:
+        cfg = SEQ_SHEETS.get(sheet)             # read under the lock: a sheet set up in Tools can change
+        if not cfg:
+            raise SheetSerialError(f"Unknown sequential data sheet: {sheet}")
+        if cfg.get("retired"):
+            raise SheetSerialError("This data sheet is retired, so it gives out no more numbers.")
         lock_path = R._acquire_file_lock(f"sheet_{sheet}")
         try:
             conn = DB.open()

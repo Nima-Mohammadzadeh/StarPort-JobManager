@@ -63,4 +63,7 @@ test('each status label', () => {
 test('add data needs a UPC or a data sheet', () => {
   assert.ok(jpActions({status: 'Pending', data_sheet: 'go2'}, []).menu.includes('add_data'));
   assert.ok(!jpActions({status: 'Pending'}, []).menu.includes('add_data'));
+  assert.ok(jpActions({status: 'Pending'}, []).menu.includes('add_sheet'));
+  assert.ok(!jpActions({status: 'Pending', data_sheet: 'go2'}, []).menu.includes('add_sheet'));
+  assert.ok(!jpActions({status: 'Pending', archived_at: '2026-12-01'}, []).menu.includes('add_sheet'));
 });
