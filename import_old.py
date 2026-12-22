@@ -148,7 +148,7 @@ def main():
                                                 t["active"], t["created_at"] or ts, ts)).lastrowid
                 known[t["file_path"]] = new_id
             # preview image: old files are named <old id>.<ext>
-            if os.path.isdir(old["thumbs"]) and not dry and not A._thumb_for(new_id):
+            if os.path.isdir(old["thumbs"]) and not dry and new_id not in A.PICS.added():
                 for f in os.listdir(old["thumbs"]):
                     stem, ext = os.path.splitext(f)
                     if stem == str(t["id"]):
