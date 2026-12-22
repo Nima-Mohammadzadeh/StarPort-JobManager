@@ -13,6 +13,10 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Changed
+- When the connection drops, messages say "No answer from the server" and what to check, instead of "Failed to fetch". If something was being saved, the message says to check whether it was saved before trying again.
+- Completing a job showers confetti over the whole screen after the burst from the button. It stays off when the computer is set to reduce motion.
+
 ## [3.10.0] - 2026-12-22
 
 ### Added
