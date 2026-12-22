@@ -74,13 +74,7 @@ import template_groups as TGROUPS
 import template_zip as TZIP
 import help_pages as HELP
 import help_store as HELP_STORE
-<<<<<<< ours
 from safe import PathError, explain, inside
-import updates as UPDATES
-||||||| base
-import updates as UPDATES
-=======
->>>>>>> theirs
 
 APP_VERSION = "3.11.0"
 DEFAULT_TEMPLATE_DIR = r"Z:\3 Encoding and Printing Files\Master Templates"
@@ -5673,15 +5667,7 @@ if __name__ == "__main__":
     start_template_sync()
     start_serial_keeper()
     start_auto_archive()
-<<<<<<< ours
     start_proof_files()
-    start_update_listener()
-    UPDATES.start_watch(APP_VERSION)
-||||||| base
-    start_update_listener()
-    UPDATES.start_watch(APP_VERSION)
-=======
->>>>>>> theirs
     print(f"[APP] Job Manager {APP_VERSION} is running.")
     print(f"      On this PC open:   http://localhost:{PORT}")
     for ip in _lan_ips():
