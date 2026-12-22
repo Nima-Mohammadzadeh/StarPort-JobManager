@@ -4,12 +4,14 @@ Job Manager keeps track of each job, its serial numbers and its rolls. Pick a to
 
 ### Find a job {#jobs}
 
-Type a ticket number, customer or UPC in the search box on **Jobs**, then click the job.
+Type a ticket number, customer or UPC in the search box on **Jobs**, then click the job. The status you filter by is remembered on this PC. **Show all jobs** clears it when the list is empty.
+
+The job's main button is the next step: **Start job**, **Roll tracking**, then **Mark complete** once every roll is done. To reopen a completed job, choose **⋯ > Reopen job**.
 
 ### Create a job {#new-job}
 
 1. Press **New job**.
-2. Fill in the ticket details.
+2. Fill in the ticket details. **Ribbon** is automatic from the material and label size. Pick a colored ribbon or **Other** only when the job needs it.
 3. Pick your name and press **Create job**.
 
 ### Add many jobs at once {#batch-add}
