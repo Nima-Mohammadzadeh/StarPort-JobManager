@@ -321,7 +321,17 @@ table.jobs{width:100%;border-collapse:collapse}
 .tl-f .c{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 .tl-f svg{width:15px;height:15px;flex:none;color:var(--muted)}
 .tl-f.on svg{color:var(--accent-dark)}
-.tl-folders>.btn{margin-top:6px}
+.tl-folders .btn{margin-top:6px}
+.tl-by{display:flex;margin-bottom:8px}.tl-by button{flex:1}
+#tl-cq{margin-bottom:6px;padding:6px 9px;font-size:13px}
+.tl-c{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px;width:100%;text-align:left;border:0;background:none;border-radius:var(--r);padding:6px 8px;cursor:pointer;font-size:13.5px;color:var(--ink)}
+.tl-c:hover{background:var(--sunk)}
+.tl-c.on{background:var(--accent-soft);color:var(--accent-dark)}
+.tl-c .n{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tl-c .c,.tl-c .s{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.tl-c .s{grid-column:1/-1}
+.tl-old{display:inline-block;font-size:11.5px;font-weight:600;color:var(--amber-ink);background:var(--amber-soft);border-radius:4px;padding:0 6px;white-space:nowrap}
+.tl-nm .tl-old{margin-left:6px}
 .tl-main{background:var(--surface);border:1px solid var(--line);border-radius:8px;min-width:0}
 .tl-path{padding:9px 12px;border-bottom:1px solid var(--line);font-size:13px;color:var(--muted);display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .tl-path b{color:var(--ink);font-weight:650}
@@ -390,11 +400,22 @@ table.tl-table{width:100%;border-collapse:collapse}
 .td-sec li{display:flex;gap:8px;justify-content:space-between;padding:3px 0}
 .td-sec li a{color:var(--accent);cursor:pointer;text-decoration:underline}
 .td-note{font-size:12.5px;color:var(--muted);margin:6px 0 0}
+.td-old{background:var(--amber-soft);color:var(--amber-ink);border-radius:6px;padding:8px 10px;font-size:13px;margin-bottom:10px}
+.td-old button,.tstat button{border:0;background:none;padding:0;font:inherit;font-weight:650;color:inherit;text-decoration:underline;cursor:pointer}
+.pic-body{padding:16px;background:var(--sunk);display:flex;justify-content:center;overflow:auto}
+.pic-body img{max-width:100%;max-height:calc(100vh - 280px);min-width:min(420px,100%);object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:8px}
+.pic-body p{margin:0;padding:36px 16px;color:var(--muted);text-align:center}
+.pic-note{padding:10px 16px 14px;font-size:13.5px}.pic-note p{margin:0}.pic-note p+div{margin-top:8px!important}
+.pic-note .td-old{display:flex;gap:12px;align-items:center;justify-content:space-between;margin:0}
+.pic-note .td-old .btn{text-decoration:none;background:var(--accent);color:var(--on-fill);padding:5px 10px;flex:none}
+.ti-list{max-height:170px;overflow:auto;border:1px solid var(--line);border-radius:6px;margin:4px 0 0;padding:4px 10px;font-size:12.5px;list-style:none}
+.ti-list li{padding:2px 0;overflow-wrap:anywhere}
+#ti-body summary{cursor:pointer;font-size:13px;font-weight:600}
 .td-warn{background:var(--red-soft);color:var(--red);border-radius:6px;padding:8px 10px;font-size:13px;margin-bottom:10px}
 @container app (max-width:1400px){.tl{grid-template-columns:190px minmax(0,1fr) 330px}.tl-md{display:none}}
 @container app (max-width:1050px){.tl{grid-template-columns:190px minmax(0,1fr)}.tl-detail{grid-column:2;position:static;max-height:none}.tl-md{display:table-cell}}
 @container app (max-width:900px){.tl{grid-template-columns:minmax(0,1fr)}.tl-folders,.tl-detail{position:static;grid-column:1;max-height:none}
-  .tl-fsel{display:flex;flex-direction:column}#tl-tree{display:none}.tl-hide-sm{display:none}}
+  .tl-fsel{display:flex;flex-direction:column}#tl-tree,#tl-clist,#tl-cq{display:none}.tl-hide-sm{display:none}}
 
 /* Settings */
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:18px 20px;margin-bottom:16px;max-width:860px}
@@ -731,7 +752,8 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 .nj .tlist .tn{overflow:hidden;text-overflow:ellipsis;flex:0 0 auto;max-width:100%}
 .nj .tlist .why{flex:0 1 auto;min-width:0;overflow:hidden;flex-wrap:nowrap;margin-left:0}.nj .tlist .why i{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.nj .tlist .why i:first-child{flex:none}
 .nj .tlist small{display:block;flex:0 1000 auto;min-width:0;margin-left:auto;overflow:hidden;text-overflow:ellipsis;word-break:normal;font-size:11px}
-.nj #n-tq{margin-top:6px!important}
+.nj-tq{display:flex;gap:8px;margin-top:6px}.nj-tq .btn{flex:none}
+.nj .tlist .why i.old{background:var(--amber-soft);border-color:transparent;color:var(--amber-ink)}
 .foot-name:has(select){margin-right:0}.foot-name select{width:180px;height:30px;padding:4px 8px}
 .nj #n-ticket-msg:empty{display:none}
 .nj input.i.bad,.nj select.i.bad{background:var(--red-soft)}.nj select.i.bad{border-color:var(--red);box-shadow:0 0 0 3px var(--red-soft)}
@@ -1754,15 +1776,28 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <div class="tl-acts">
         <label class="btn primary" id="tl-upload-lbl">Add template
           <input type="file" id="tl-upload" accept=".btw" hidden></label>
+        <label class="btn" title="A zip of pictures named like the templates, for example Acme - 012345678905.png">Import pictures
+          <input type="file" id="tl-zip" accept=".zip" hidden></label>
         <button class="btn" onclick="syncTemplates(this)" title="Look for templates added or removed on disk">Rescan folder</button>
       </div>
     </div>
     <div class="tl">
-      <nav class="tl-folders" aria-label="Template folders">
-        <label class="tl-fsel">Folder
-          <select class="i" id="tl-folder-sel" aria-label="Folder" onchange="tlPickFolder(this.value)"></select></label>
-        <div id="tl-tree"></div>
-        <button class="btn sm quiet" type="button" onclick="tlNewFolder()">+ New folder</button>
+      <nav class="tl-folders" aria-label="Customers and folders">
+        <div class="seg tl-by" role="group" aria-label="Browse by">
+          <button type="button" id="tl-by-customer" onclick="tlBrowse('customer')">Customers</button>
+          <button type="button" id="tl-by-folder" onclick="tlBrowse('folder')">Folders</button></div>
+        <div id="tl-cust">
+          <label class="tl-fsel">Customer
+            <select class="i" id="tl-cust-sel" aria-label="Customer" onchange="tlPickCustomer(this.value)"></select></label>
+          <input class="i" id="tl-cq" type="search" placeholder="Find a customer" aria-label="Find a customer" autocomplete="off">
+          <div id="tl-clist"></div>
+        </div>
+        <div id="tl-fold" hidden>
+          <label class="tl-fsel">Folder
+            <select class="i" id="tl-folder-sel" aria-label="Folder" onchange="tlPickFolder(this.value)"></select></label>
+          <div id="tl-tree"></div>
+          <button class="btn sm quiet" type="button" onclick="tlNewFolder()">+ New folder</button>
+        </div>
       </nav>
       <div class="tl-main">
         <div class="tl-path" id="tl-path"></div>
@@ -2141,7 +2176,8 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <div class="tpl-box">
         <div class="tpl-head"><p class="nj-sec">BarTender template</p><span id="n-tstat" class="tstat"></span></div>
         <div class="tlist" id="n-tlist"></div>
-        <input class="i" id="n-tq" placeholder="Search all templates" autocomplete="off" style="margin-top:8px">
+        <div class="nj-tq"><input class="i" id="n-tq" placeholder="Search all templates" aria-label="Search all templates" autocomplete="off">
+          <button type="button" class="btn" id="n-pv" onclick="njPreview()" disabled>Preview label</button></div>
       </div>
     </div>
   </div></div>
@@ -2275,6 +2311,21 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     <label class="f"><span id="tp2-label"></span><input class="i" id="tp2-input" list="tp2-list" maxlength="150" autocomplete="off"></label>
     <datalist id="tp2-list"></datalist></div>
   <div class="m-foot"><span class="msg" id="tp2-msg" role="alert"></span><button class="btn" id="tp2-cancel">Cancel</button><button class="btn primary" id="tp2-ok">OK</button></div>
+</div></div>
+
+<!-- A template's label picture -->
+<div class="ov" id="ov-pic"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="pic-title">
+  <div class="m-head"><h2 id="pic-title"></h2><button class="btn quiet x" onclick="closeOv('ov-pic')" aria-label="Close">✕</button></div>
+  <div class="pic-body" id="pic-body"></div>
+  <div class="pic-note" id="pic-note"></div>
+  <div class="m-foot"><button class="btn" id="pic-close" onclick="closeOv('ov-pic')">Close</button></div>
+</div></div>
+
+<!-- Pictures for many templates, from a zip -->
+<div class="ov" id="ov-zip"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="ti-title">
+  <div class="m-head"><h2 id="ti-title">Import pictures</h2><button class="btn quiet x" onclick="closeOv('ov-zip')" aria-label="Close">✕</button></div>
+  <div class="m-body stack" id="ti-body"></div>
+  <div class="m-foot"><span class="msg" id="ti-msg" role="alert"></span><button class="btn" onclick="closeOv('ov-zip')">Cancel</button><button class="btn primary" id="ti-ok" onclick="tlZipSave(this)">Import</button></div>
 </div></div>
 
 <!-- Serial registry offline: confirm before creating -->
@@ -4138,11 +4189,13 @@ function fillFromLast() {
   Object.entries(map).forEach(([k, f]) => { if (!N(k).value && l[f]) N(k).value = l[f]; });
   updateSummary(); runMatch(); if (N('part').value) checkStock();
 }
+const TPL_NEWER = {};                                 // {template id: the newest file of the same label, or null}, as last listed
 async function searchTemplates(q, listEl, selectedId, name) {
   if (!q.trim()) { listEl.innerHTML = '<div class="none">Type to search templates.</div>'; return; }
   const d = await api('/api/templates?q=' + encodeURIComponent(q));
+  d.templates.forEach(t => { TPL_NEWER[t.id] = t.newer; });
   listEl.innerHTML = d.templates.length ? d.templates.map(t => `<label><input type="radio" name="${name}" value="${t.id}" ${t.id === selectedId ? 'checked' : ''}>
-    <span><span class="tn">${esc(t.name)}</span><small title="${esc(t.file_path)}">${esc(tplWhere(t.file_path))}</small></span></label>`).join('')
+    <span><span class="tn">${esc(t.name)}</span>${t.newer ? '<span class="why"><i class="old">Older version</i></span>' : ''}<small title="${esc(t.file_path)}">${esc(tplWhere(t.file_path))}</small></span></label>`).join('')
     : `<div class="none">No templates match "${esc(q)}".</div>`;
 }
 /* Template matching: the UPC decides, customer / size / part # break ties.
@@ -4159,12 +4212,14 @@ const runMatch = debounce(async () => {
   renderTemplateMatch();
 }, 250);
 function renderTemplateMatch() {
+  $('#n-pv').disabled = !N_TEMPLATE;
   if (N('tq').value.trim()) return;                  // the user is searching; leave their results alone
   const st = $('#n-tstat'), list = $('#n-tlist'), m = N_MATCH;
   const set = (cls, txt) => { st.className = 'tstat ' + cls; st.textContent = txt; };
   if (!m) { set('muted', ''); list.innerHTML = '<div class="none">Enter the UPC (or customer) and the best template is picked for you.</div>'; return; }
+  m.candidates.forEach(t => { TPL_NEWER[t.id] = t.newer; });
   const c = m.candidates, upcOk = N('upc').value.trim() && !upcProblem(N('upc').value.trim());
-  if (N_TMANUAL) set(N_TEMPLATE ? 'ok' : 'muted', N_TEMPLATE ? 'Picked by you' : 'No template');
+  if (N_TMANUAL) njPicked();
   else if (m.auto_id && m.confidence === 'upc') set('ok', 'Matched by UPC');
   else if (m.auto_id && m.confidence === 'history') set('ok', 'Used before for this UPC');
   else if (m.ambiguous) set('warn', 'More than one template has this UPC. Pick one.');
@@ -4173,8 +4228,32 @@ function renderTemplateMatch() {
   else set('muted', c.length ? 'Pick one, or enter the UPC' : '');
   const strong = r => r.startsWith('UPC') || r.startsWith('Used before for this UPC');
   list.innerHTML = c.map(t => `<label class="${t.id === N_TEMPLATE ? 'sel' : ''}"><input type="radio" name="ntpl" value="${t.id}" ${t.id === N_TEMPLATE ? 'checked' : ''}>
-      <span><span class="tn">${esc(t.file_name)}</span><span class="why">${t.reasons.map(r => `<i class="${strong(r) ? 'k' : ''}">${esc(r)}</i>`).join('')}</span><small title="${esc(t.file_path)}">${esc(tplWhere(t.file_path))}</small></span></label>`).join('')
+      <span><span class="tn">${esc(t.file_name)}</span><span class="why">${t.reasons.map(r => `<i class="${r === 'Older version' ? 'old' : strong(r) || r === 'Newest file' ? 'k' : ''}">${esc(r)}</i>`).join('')}</span><small title="${esc(t.file_path)}">${esc(tplWhere(t.file_path))}</small></span></label>`).join('')
     + `<label class="${!N_TEMPLATE ? 'sel' : ''}"><input type="radio" name="ntpl" value="" ${!N_TEMPLATE ? 'checked' : ''}><span>No template</span></label>`;
+}
+/* The line above the list once a person has picked: an older version says so and offers the newest. */
+function njPicked() {
+  const st = $('#n-tstat'), old = N_TEMPLATE && TPL_NEWER[N_TEMPLATE];
+  $('#n-pv').disabled = !N_TEMPLATE;
+  st.className = 'tstat ' + (old ? 'warn' : N_TEMPLATE ? 'ok' : 'muted');
+  if (old) st.innerHTML = 'Older version. <button type="button" onclick="njUseNewest()">Use the newest</button>';
+  else st.textContent = N_TEMPLATE ? 'Picked by you' : 'No template';
+}
+function njUseNewest() {
+  const t = TPL_NEWER[N_TEMPLATE]; if (!t) return;
+  N_TEMPLATE = t.id; N_TMANUAL = true; TPL_NEWER[t.id] = null;
+  const listed = !!N_MATCH && N_MATCH.candidates.some(c => c.id === t.id);
+  N('tq').value = listed ? '' : t.name;              // found by searching: show it in the results
+  if (!listed) searchTemplates(t.name, $('#n-tlist'), t.id, 'ntpl').catch(e => toast(e.message, true));
+  renderTemplateMatch(); njPicked();
+  if ($('#ov-pic').classList.contains('on')) njPreview();
+}
+async function njPreview() {
+  const id = N_TEMPLATE; if (!id) return;
+  let t; try { t = await api('/api/templates/' + id); } catch (e) { return toast(e.message, true); }
+  if (id !== N_TEMPLATE) return;                     // picked another one meanwhile
+  TPL_NEWER[id] = t.newer;
+  tlShowPicture(t, 'njUseNewest()', 'Use the newest');
 }
 ['upc', 'customer', 'size', 'part'].forEach(k => N(k).addEventListener('input', runMatch));
 N('customer').addEventListener('change', runMatch);
@@ -4188,7 +4267,7 @@ $('#n-tlist').addEventListener('change', e => {
   if (e.target.name !== 'ntpl') return;
   N_TEMPLATE = e.target.value ? +e.target.value : null; N_TMANUAL = true;
   if (!N('tq').value.trim()) renderTemplateMatch();
-  else { $('#n-tstat').className = 'tstat ok'; $('#n-tstat').textContent = N_TEMPLATE ? 'Picked by you' : 'No template'; }
+  else njPicked();
 });
 
 /* A ticket can only have one job. Say so as soon as the ticket is typed. */
@@ -4535,14 +4614,14 @@ async function applyTemplate(btn) {
 }
 
 /* ───────────────────────── templates page ───────────────────────── */
-const TL = {folder: null, sort: 'name', dir: 'asc', page: 1, per: 25, layout: 'list', sel: null, cur: null, data: null, tree: null, v: Date.now()};
-try { TL.layout = localStorage.getItem('jm_tpl_layout') === 'grid' ? 'grid' : 'list'; } catch (_) {}
+const TL = {by: 'customer', customer: null, custs: null, folder: null, sort: 'name', dir: 'asc', page: 1, per: 25, layout: 'list', sel: null, cur: null, data: null, tree: null, v: Date.now()};
+try { TL.layout = localStorage.getItem('jm_tpl_layout') === 'grid' ? 'grid' : 'list'; TL.by = localStorage.getItem('jm_tpl_by') === 'folder' ? 'folder' : 'customer'; } catch (_) {}
 const kb = n => n == null ? '—' : n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 const ICON_FOLDER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
 const thumbUrl = id => `/api/templates/${id}/thumbnail?v=${TL.v}`;
 
 async function loadTemplates() {
-  try { await tlLoadFolders(); await tlLoadList(); } catch (e) { toast(e.message, true); }
+  try { await tlLoadSide(); await tlLoadList(); } catch (e) { toast(e.message, true); }
   tlSyncControls();
   if (!TL.sel) $('#tl-detail').innerHTML = '<div class="none">Pick a template to see its preview, details and actions.</div>';
 }
@@ -4550,10 +4629,55 @@ function tlSyncControls() {
   $('#tl-v-list').setAttribute('aria-pressed', TL.layout === 'list'); $('#tl-v-grid').setAttribute('aria-pressed', TL.layout === 'grid');
   $('#tl-v-list').classList.toggle('on', TL.layout === 'list'); $('#tl-v-grid').classList.toggle('on', TL.layout === 'grid');
   $('#tl-sort').value = `${TL.sort}:${TL.dir}`;
+  ['customer', 'folder'].forEach(k => { const b = $('#tl-by-' + k); b.setAttribute('aria-pressed', TL.by === k); b.classList.toggle('on', TL.by === k); });
+  $('#tl-cust').hidden = TL.by !== 'customer'; $('#tl-fold').hidden = TL.by !== 'folder';
 }
 function tlSetLayout(l) { TL.layout = l; try { localStorage.setItem('jm_tpl_layout', l); } catch (_) {} tlSyncControls(); if (TL.data) tlRenderList(); }
 
-/* folders */
+/* customers and folders: two ways to narrow the same list, one at a time */
+const tlLoadSide = () => Promise.all([tlLoadCustomers(), tlLoadFolders()]);
+function tlBrowse(by) {
+  if (by === TL.by) return;
+  TL.by = by; TL.customer = TL.folder = null; TL.page = 1;
+  try { localStorage.setItem('jm_tpl_by', by); } catch (_) {}
+  loadTemplates();
+}
+/* tpl-logic:start */
+/* '2026-12-03 14:05' as people say it: today, yesterday, 12 days ago, 3 months ago, 2 years ago */
+function tlAge(ts, now = new Date()) {
+  if (!ts) return '';
+  const [y, m, d] = ts.slice(0, 10).split('-').map(Number);
+  const days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(y, m - 1, d)) / 86400000);
+  if (days <= 0) return 'today';
+  if (days === 1) return 'yesterday';
+  if (days < 45) return `${days} days ago`;
+  if (days < 548) { const n = Math.round(days / 30.4); return `${n} month${n === 1 ? '' : 's'} ago`; }
+  return `${Math.round(days / 365)} years ago`;
+}
+/* The import window's counts: what the button will save, with and without replacing. */
+function tlZipPlan(d, replace) {
+  const n = d.new.length + (replace ? d.had.length : 0);
+  return {n, label: n ? `Import ${n} picture${n === 1 ? '' : 's'}` : 'Nothing to import'};
+}
+/* tpl-logic:end */
+async function tlLoadCustomers() {
+  TL.custs = await api('/api/templates/customers');
+  if (TL.customer !== null && !tlCustomer()) TL.customer = null;             // its last template was moved or renamed
+  tlRenderCustomers();
+}
+const tlCustomer = () => TL.custs && TL.customer !== null ? TL.custs.customers.find(c => c.name.toLowerCase() === TL.customer.toLowerCase()) : null;
+function tlRenderCustomers() {
+  const d = TL.custs, on = tlCustomer(), q = $('#tl-cq').value.trim().toLowerCase();
+  const row = (value, name, count, note, cur) => `<button type="button" class="tl-c${cur ? ' on' : ''}" data-c="${esc(value)}" ${cur ? 'aria-current="true"' : ''}><span class="n" title="${esc(name)}">${esc(name)}</span><span class="c">${fmt(count)}</span>${note}</button>`;
+  const note = c => `<span class="s">${c.latest ? 'Changed ' + esc(tlAge(c.latest)) : 'No dates yet'}${c.older ? ` <span class="tl-old">${fmt(c.older)} older</span>` : ''}</span>`;
+  const shown = d.customers.filter(c => !q || c.name.toLowerCase().includes(q));
+  $('#tl-clist').innerHTML = (q ? '' : row('', 'All customers', d.total, '', !on)) + shown.map(c => row(c.name, c.name, c.count, note(c), c === on)).join('')
+    + (q && !shown.length ? '<p class="td-note">No customer matches.</p>' : '');
+  $('#tl-cust-sel').innerHTML = `<option value="">All customers (${fmt(d.total)})</option>` + d.customers.map(c => `<option value="${esc(c.name)}"${c === on ? ' selected' : ''}>${esc(c.name)} (${fmt(c.count)})</option>`).join('');
+}
+$('#tl-cq').addEventListener('input', () => { if (TL.custs) tlRenderCustomers(); });
+$('#tl-clist').addEventListener('click', e => { const b = e.target.closest('.tl-c'); if (b) tlPickCustomer(b.dataset.c); });
+function tlPickCustomer(c) { TL.customer = c || null; TL.page = 1; tlRenderCustomers(); tlLoadList().catch(e => toast(e.message, true)); }
 async function tlLoadFolders() {
   const d = await api('/api/templates/folders'); TL.tree = d;
   const items = [['', 'All templates', 0, d.total]];
@@ -4570,6 +4694,7 @@ function tlPickFolder(f) { TL.folder = f === '' ? null : f; TL.page = 1; tlLoadF
 async function tlLoadList() {
   const p = new URLSearchParams({per: TL.per, page: TL.page, sort: TL.sort, dir: TL.dir, q: $('#q-templates').value.trim()});
   if (TL.folder !== null) p.set('folder', TL.folder);
+  if (TL.customer !== null) p.set('customer', TL.customer);
   const d = await api('/api/templates?' + p); TL.data = d; TL.page = d.page;
   tlRenderPath(); tlRenderList(); tlRenderPager(d);
 }
@@ -4578,6 +4703,7 @@ function tlRenderPath() {
   const parts = f && f !== '.' ? f.split('/') : [];
   let h = parts.length || f === '.' ? '<button type="button" class="btn sm quiet" onclick="tlPickFolder(\'\')">All templates</button>' : '<b>All templates</b>';
   if (f === '.') h += ' / <b>Top level</b>';
+  if (TL.customer !== null) h = `<button type="button" class="btn sm quiet" onclick="tlPickCustomer('')">All templates</button> / <b>${esc(TL.customer)}</b>`;
   parts.forEach((p, i) => { const path = parts.slice(0, i + 1).join('/');
     h += i === parts.length - 1 ? ` / <b>${esc(p)}</b>` : ` / <button type="button" class="btn sm quiet" data-f="${esc(path)}" onclick="tlPickFolder(this.dataset.f)">${esc(p)}</button>`; });
   if (q) h += ` <span>matching “${esc(q)}”</span> <button type="button" class="btn sm quiet" onclick="$('#q-templates').value='';TL.page=1;tlLoadList()">Clear search</button>`;
@@ -4594,14 +4720,14 @@ function tlRenderList() {
   if (TL.layout === 'grid') {
     box.innerHTML = `<div class="tgrid">${d.templates.map(t => `<button type="button" class="tcard${t.id === TL.sel ? ' sel' : ''}" data-id="${t.id}" aria-label="${esc(t.name)}" aria-pressed="${t.id === TL.sel}">
       <span class="img">${t.has_thumb ? `<img src="${thumbUrl(t.id)}" alt="" loading="lazy">` : 'No preview'}</span>
-      <span class="b">${esc(t.name)}<small>${esc(t.folder || 'Top level')} · ${kb(t.size)}${t.missing ? ' · file missing' : ''}</small></span></button>`).join('')}</div>`;
+      <span class="b">${esc(t.name)}<small>${esc(t.folder || 'Top level')} · ${kb(t.size)}${t.missing ? ' · file missing' : ''}</small>${t.newer ? '<span class="tl-old">Older version</span>' : ''}</span></button>`).join('')}</div>`;
     return;
   }
   const sortBtn = (k, label, cls = '') => `<th class="${cls}" scope="col" aria-sort="${TL.sort === k ? (TL.dir === 'asc' ? 'ascending' : 'descending') : 'none'}"><button type="button" class="th-sort${TL.sort === k ? ' on' : ''}" onclick="tlSortBy('${k}')">${label}<span class="arrow" aria-hidden="true">${TL.sort === k ? (TL.dir === 'asc' ? '▲' : '▼') : '↕'}</span></button></th>`;
   box.innerHTML = `<table class="tl-table"><thead><tr><th class="th" scope="col"><span class="sr">Preview</span></th>${sortBtn('name', 'Name')}<th class="tl-hide-sm" scope="col">Folder</th>${sortBtn('modified', 'Modified', 'num tl-hide-sm tl-md')}${sortBtn('size', 'Size', 'num tl-hide-sm tl-md')}${sortBtn('used', 'Used', 'num')}</tr></thead>
     <tbody id="tl-rows">${d.templates.map(t => `<tr tabindex="0" data-id="${t.id}" class="${t.id === TL.sel ? 'sel' : ''}" ${t.id === TL.sel ? 'aria-current="true"' : ''}>
       <td class="th"><span class="thumb">${t.has_thumb ? `<img src="${thumbUrl(t.id)}" alt="" loading="lazy">` : 'none'}</span></td>
-      <td><span class="tl-nm">${esc(t.name)}${t.missing ? '<span class="tl-flag">file missing</span>' : ''}</span></td>
+      <td><span class="tl-nm">${esc(t.name)}${t.missing ? '<span class="tl-flag">file missing</span>' : ''}${t.newer ? '<span class="tl-old">Older version</span>' : ''}</span></td>
       <td class="tl-hide-sm sub">${esc(t.folder || 'Top level')}</td>
       <td class="num tl-hide-sm tl-md">${esc(day(t.modified))}</td><td class="num tl-hide-sm tl-md">${kb(t.size)}</td>
       <td class="num">${t.used ? fmt(t.used) + (t.used === 1 ? ' job' : ' jobs') : '<span class="sub">–</span>'}</td></tr>`).join('')}</tbody></table>`;
@@ -4643,10 +4769,13 @@ function tlRenderDetail(t) {
   const jobsMore = t.used - t.jobs.length;
   $('#tl-detail').innerHTML = `
     ${t.missing ? '<div class="td-warn" role="alert">The file is no longer on disk. Rescan the folder, or replace it with a new file.</div>' : ''}
+    ${t.newer ? `<div class="td-old">Older version. The newest is <button type="button" onclick="tlSelect(${t.newer.id})">${esc(t.newer.name)}</button>, changed ${esc(tlAge(t.newer.modified))}.</div>` : ''}
     <div class="td-img">${t.has_thumb ? `<img src="${thumbUrl(t.id)}" alt="Preview of ${esc(t.name)}">` : 'No preview yet'}</div>
     <div style="margin-top:6px"><label class="btn sm quiet" style="display:inline-block">${t.has_thumb ? 'Change preview image' : 'Add preview image'}
       <input type="file" accept="image/*" hidden onchange="tlPreview(${t.id}, this)"></label>
-      ${t.added_picture ? `<button type="button" class="btn sm quiet" onclick="tlPictureRemove()">Remove added picture</button>` : ''}</div>
+      ${t.added_picture ? `<button type="button" class="btn sm quiet" onclick="tlPictureRemove()">Remove added picture</button>` : ''}
+      ${t.has_thumb ? '<button type="button" class="btn sm quiet" onclick="tlShowPicture(TL.cur)">Full size</button>' : ''}
+      <p class="td-note" style="margin-top:2px">Or copy a picture and press Ctrl+V here.</p></div>
     <h2>${esc(t.name)}</h2>
     <div class="td-path"><span>${esc(t.file_path)}</span><button type="button" class="btn sm quiet" onclick="tlCopyPath()">Copy path</button></div>
     <dl class="td-meta"><dt>Folder</dt><dd>${esc(t.folder || 'Top level')}</dd><dt>Size</dt><dd>${kb(t.size)}</dd>
@@ -4683,7 +4812,7 @@ async function tlDlgDone(ok) {
 $('#tp2-ok').onclick = () => tlDlgDone(true); $('#tp2-cancel').onclick = () => tlDlgDone(false);
 $('#tp2-input').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); tlDlgDone(true); } });
 async function tlRefresh(selectId) {
-  await tlLoadFolders(); await tlLoadList(); tlSyncControls();
+  await tlLoadSide(); await tlLoadList(); tlSyncControls();
   if (selectId) await tlSelect(selectId);
 }
 async function tlRename() {
@@ -4730,16 +4859,66 @@ async function tlRemove() {
   try { await api(`/api/templates/${t.id}/remove`, {method: 'POST'}); toast('Removed'); TL.sel = null; TL.cur = null; await loadTemplates(); }
   catch (e) { toast(e.message, true); }
 }
-async function tlPreview(id, input) {
-  const f = input.files[0]; input.value = ''; if (!f) return;
-  const fd = new FormData(); fd.append('file', f);
+function tlPreview(id, input) { const f = input.files[0]; input.value = ''; if (f) return tlSavePicture(id, f, f.name); }
+async function tlSavePicture(id, f, name) {
+  const fd = new FormData(); fd.append('file', f, name);
   try { await api(`/api/templates/${id}/thumbnail`, {method: 'POST', body: fd}); toast('Preview saved'); TL.v = Date.now(); await tlRefresh(id); }
   catch (e) { toast(e.message, true); }
+}
+/* Ctrl+V on the Templates page: a copied picture becomes the picture of the open template */
+document.addEventListener('paste', async e => {
+  const t = TL.cur;
+  if (!$('#v-templates').classList.contains('on') || !t || t.id !== TL.sel || document.querySelector('.ov.on')) return;
+  if (e.target.closest('input') && e.clipboardData.getData('text')) return;      // typing in a search box
+  const item = [...(e.clipboardData ? e.clipboardData.items : [])].find(i => i.kind === 'file' && i.type.startsWith('image/')); if (!item) return;
+  e.preventDefault();
+  const f = item.getAsFile(), ext = {'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp'}[item.type];
+  if (!f || !ext) return toast('Copy a PNG, JPG, GIF or WEBP picture', true);
+  if (t.has_thumb && !confirm(`Replace the picture of "${t.name}" with the one you copied?`)) return;
+  await tlSavePicture(t.id, f, 'pasted.' + ext);
+});
+/* A template's picture, large. When a newer file exists, the button runs `use`. */
+function tlShowPicture(t, use = '', label = 'Open it') {
+  $('#pic-title').textContent = t.name;
+  $('#pic-body').innerHTML = t.has_thumb ? `<img src="${thumbUrl(t.id)}" alt="Label picture of ${esc(t.name)}">` : '<p>No picture yet. Add one on the Templates page.</p>';
+  const stale = t.has_thumb && t.picture_date && t.modified && t.picture_date < t.modified;
+  $('#pic-note').innerHTML = `<p>${t.modified ? `Template changed ${esc(day(t.modified))} (${esc(tlAge(t.modified))}).` : ''}${stale ? ' It was changed after this picture was added.' : ''}</p>`
+    + (t.missing ? '<div class="td-warn">The file is no longer on disk. Pick another template.</div>'
+      : t.newer ? `<div class="td-old"><span><b>Older version.</b> ${esc(t.newer.name)} was changed ${esc(tlAge(t.newer.modified))}.</span>
+        <button type="button" class="btn sm" onclick="${use || `closeOv('ov-pic');tlSelect(${+t.newer.id})`}">${label}</button></div>` : '');
+  openOv('ov-pic'); $('#pic-close').focus();
+}
+/* pictures for many templates: look through the zip, show what would happen, then save */
+let TL_ZIP = null;
+async function tlZipSend(f, apply, replace) {
+  const fd = new FormData(); fd.append('file', f); fd.append('apply', apply ? '1' : '0'); fd.append('replace', replace ? '1' : '0');
+  return api('/api/templates/pictures/import', {method: 'POST', body: fd});
+}
+$('#tl-zip').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  if (!await tlWho()) return;
+  try { TL_ZIP = {file: f, found: await tlZipSend(f, false, false)}; } catch (x) { return toast(x.message, true); }
+  const d = TL_ZIP.found;
+  const list = (title, items) => items.length ? `<details><summary>${title} (${fmt(items.length)})</summary><ul class="ti-list">${items.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>` : '';
+  $('#ti-body').innerHTML = `<p style="margin:0;font-size:13.5px;color:var(--muted)">Each picture in ${esc(f.name)} goes to the template with the same name.</p>
+    ${list('Templates that get a picture', d.new.map(x => x.template))}${list('Templates that already have one', d.had.map(x => x.template))}
+    ${list('No template with this name', d.unmatched)}${list("Can't be used", d.bad.map(x => `${x.file}: ${x.why}`))}
+    ${d.had.length ? `<label style="font-size:13.5px"><input type="checkbox" id="ti-replace" onchange="tlZipCount()"> Replace the pictures already there</label>` : ''}`;
+  tlZipCount(); openOv('ov-zip');
+};
+const tlZipReplace = () => !!($('#ti-replace') && $('#ti-replace').checked);
+function tlZipCount() { const p = tlZipPlan(TL_ZIP.found, tlZipReplace()); $('#ti-ok').textContent = p.label; $('#ti-ok').disabled = !p.n; $('#ti-msg').textContent = ''; }
+async function tlZipSave(btn) {
+  btn.disabled = true; $('#ti-msg').textContent = 'Importing…';
+  try {
+    const d = await tlZipSend(TL_ZIP.file, true, tlZipReplace());
+    closeOv('ov-zip'); toast(`${fmt(d.saved)} picture${d.saved === 1 ? '' : 's'} imported`); TL.v = Date.now(); await tlRefresh(TL.sel);
+  } catch (e) { $('#ti-msg').textContent = e.message; btn.disabled = false; }
 }
 $('#tl-upload').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   if (!await tlWho()) return;
-  const fd = new FormData(); fd.append('file', f); fd.append('folder', TL.folder && TL.folder !== '.' ? TL.folder : '');
+  const fd = new FormData(); fd.append('file', f); fd.append('folder', tlCustomer() ? tlCustomer().folder : TL.folder && TL.folder !== '.' ? TL.folder : '');
   try { const d = await api('/api/templates/upload', {method: 'POST', body: fd}); toast(`Added ${f.name}`); await tlRefresh(d.id); }
   catch (err) { toast(err.message, true); }
 };

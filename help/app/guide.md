@@ -141,7 +141,13 @@ Don't have a detail yet? Tick **Waiting on customer** and press **Save draft**. 
 
 ### Templates {#templates}
 
-Search for a BarTender template by customer, UPC or name.
+Search for a BarTender template by customer, UPC or name, or pick a customer on the left.
+
+**Older version** means a newer file exists for the same label. Open it to get a link to the newest.
+
+To add a picture, open the template, copy the picture and press Ctrl+V. **Import pictures** takes a zip of pictures named like the templates.
+
+In New job, **Preview label** shows the picture of the picked template.
 
 To change one:
 

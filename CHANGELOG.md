@@ -22,6 +22,10 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Archive: when the list can't be loaded, a message says so with a Retry button. The jobs already on screen stay there.
 - Templates: Remove added picture takes a picture off a template. The template file isn't changed.
 - Templates: Other files for the same label lists files with the same customer and label, newest first. Click one to open it.
+- Templates: a customer list on the left, with how many templates each has, when one last changed and how many are older versions. Folders are still there beside it.
+- Templates: a file is marked Older version when a newer one exists for the same customer and label, with a link to the newest.
+- Templates: Import pictures adds label pictures for many templates from a zip, matched by name, and shows what matches before saving. A copied picture can be pasted on a template with Ctrl+V.
+- New job: Preview label shows the picked template's picture and when the template last changed. Picking an older version says so and offers Use the newest.
 
 ### Changed
 - Marking a job Complete while rolls are not done asks first. OK marks those rolls done with the job, Cancel leaves the job as it is.
@@ -29,6 +33,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Help search: the page that matches best comes first, and release notes come last.
 - Handheld Help starts with "Job can't start yet" and "Job is on hold" too.
 - Archive: sorting by ticket, customer or item is much faster on a large archive.
+- New job and Batch add no longer pick an older version of a template by themselves. The newest file for the same label ranks first, even when the older one was used last time.
 
 ### Fixed
 - Editing a job no longer clears a due date stored like 10/31/26. The box shows the date, and it is only saved when you change it.
