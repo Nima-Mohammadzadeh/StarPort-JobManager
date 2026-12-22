@@ -10,7 +10,7 @@ import importlib
 import pytest
 
 SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-APP_MODULES = ("config", "db", "migrations", "job_build", "serial_registry", "serial_store", "sheet_serials", "generators", "checklist_generator", "data_rolls",
+APP_MODULES = ("config", "db", "migrations", "job_build", "serial_registry", "serial_store", "sheet_serials", "generators", "custom_sheets", "checklist_generator", "data_rolls",
                "lists", "stock_parts", "ribbon_stock", "suggestions", "proofs", "rollprint", "holds", "ready", "epc_sample", "attention", "proof_library", "proof_todo", "proof_pdf", "help_pages", "help_store", "app", "backup", "restore_backup", "import_old")
 
 

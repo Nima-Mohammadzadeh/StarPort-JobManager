@@ -106,6 +106,8 @@ Stopping before a roll is done? Open the roll, press **Left in progress…** and
 
 Open the job, choose **⋯ > Add data**, type how many more labels and why, and check the preview.
 
+If the job has no UPC and no data yet, choose **⋯ > Add data sheet**. It writes the customer's data file and makes the roll tracker. This works until a roll has been started.
+
 ### Archive {#archive}
 
 Finished jobs move to **Archive**. **Move back to jobs** brings one back.
@@ -175,6 +177,10 @@ Nothing here creates a job.
 In **Ribbon inventory**, press **+ In** when rolls arrive and **− Out** when they're used.
 
 Send an idea or a problem from the **Suggestions box**. **Open suggestions hub** lists them all.
+
+**Customer data sheets** is for a customer whose labels carry their own numbers instead of a UPC. Set the columns and the first serial once. New job then picks the sheet when you type that customer. It shows the saved prefix and the next label's numbers, so nothing is made up or typed again.
+
+The first serial is the last number the customer ever used, plus 1. Check their last sheet or proof first.
 
 ### Handheld floor page {#floor}
 
