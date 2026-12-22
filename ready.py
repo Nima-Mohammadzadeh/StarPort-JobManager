@@ -8,6 +8,7 @@ jobs.ready_state is empty for a job without a checklist, 'open' until it starts,
 passes, the app's own lines are saved too, so later edits don't change what was checked.
 """
 import epc_sample as SAMPLE
+import job_proof as JPROOF
 import ribbon as RIBBON
 
 LOCATIONS = ["Stage 1", "Stage 2", "Shelf"]
@@ -45,7 +46,10 @@ def _app_line(key, job):
         return not SAMPLE.has_epcs(job), "No serials to check"
     if key == "proof":
         if job.get("proof_status") in ("found", "revising"):
-            return True, "The approved proof is in the job folder"
+            p = job.get("proof")                # from _with_proof
+            if p and p["state"] in JPROOF.ASK:
+                return False, p["text"]
+            return True, "The approved proof is in the job folder" + (f" ({p['text']})" if p and p["n"] else "")
         return False, ("A file was added to the Proof folder. Is it the approved proof?" if job.get("proof_status") == "added"
                        else "No proof is chosen for this job" if not job.get("upc") and not job.get("proof_id")
                        else "The proof was not approved yet. Press Find proof once it is" if job.get("proof_status") == "unapproved"
@@ -59,6 +63,16 @@ def _app_line(key, job):
     return bool(job.get("template_path")), ("Copied into the job" if job.get("template_path") else "No template in the job yet")
 
 
+def _with_proof(conn, job):
+    """The job with its proof compared with the Proofs screen, while the checklist can still change."""
+    return {**job, "proof": JPROOF.view(conn, job)} if job.get("ready_state") == "open" else job
+
+
+def _options(key, job):
+    p = job.get("proof") if key == "proof" else None
+    return JPROOF.OPTIONS if p and p["state"] in JPROOF.ASK else BY_KEY[key][3]
+
+
 def _ticks(conn, job_id):
     return {r["line"]: r for r in conn.execute("SELECT * FROM job_ready WHERE job_id=?", (job_id,))}
 
@@ -69,12 +83,15 @@ def view(conn, job, total=None, serials="", ticks=None):
     if not state:
         return None
     ticks = _ticks(conn, job["id"]) if ticks is None else ticks
+    job = _with_proof(conn, job)
     stock = (job.get("part_number") or "").strip()
     detail = {"material": (f"Stock {stock}. " if stock else "No stock number set. ") + (f"Needs {total:,} labels" if total else "No quantity set"),
               "location": "Where is it?", "encoding": "Type the last 5 of a printed sample's EPC" + (f". {serials}" if serials else "")}
     lines = []
-    for key, title, reason, options, auto in LINES:
-        t = ticks.get(key)
+    for key, title, reason, _, auto in LINES:
+        t, options = ticks.get(key), _options(key, job)
+        if key == "proof" and (job.get("proof") or {}).get("stale"):
+            t = None                            # ticked before the proof changed: it has to be looked at again
         closed, words = (False, detail.get(key, "")) if not auto or state == "passed" else _app_line(key, job)
         if key == "encoding" and state != "passed" and _app_line(key, job)[0]:
             closed, words = _app_line(key, job)
@@ -109,7 +126,9 @@ def tick(conn, job, line, answer, who, now, sample=None):
     sample(typed) checks a printed sample's EPC: the words to save, or a ReadyError."""
     if not isinstance(line, str) or line not in BY_KEY:
         raise ReadyError("Unknown checklist line")
-    _, title, _, options, auto = BY_KEY[line]
+    job = _with_proof(conn, job)
+    _, title, _, _, auto = BY_KEY[line]
+    options = _options(line, job)
     if auto and not options:
         raise ReadyError("Fill in the label size and inlay with Edit. The app closes this line by itself.")
     if (auto or line == "encoding") and _app_line(line, job)[0]:
@@ -117,6 +136,8 @@ def tick(conn, job, line, answer, who, now, sample=None):
     if options and answer not in options:
         raise ReadyError(f"{title}: choose {', '.join(options[:-1])} or {options[-1]}")
     answer = sample(answer) if line == "encoding" else answer if options else None
+    if line == "proof":
+        JPROOF.keep(conn, job)
     conn.execute("INSERT OR REPLACE INTO job_ready (job_id, line, answer, done_by, done_at) VALUES (?,?,?,?,?)",
                  (job["id"], line, answer, who, f"{now:%Y-%m-%d %H:%M:%S}"))
     return f"{title} checked" + (f" ({answer})" if answer else "")
@@ -127,6 +148,8 @@ def untick(conn, job, line):
     if not isinstance(line, str) or line not in BY_KEY:
         raise ReadyError("Unknown checklist line")
     n = conn.execute("DELETE FROM job_ready WHERE job_id=? AND line=?", (job["id"], line)).rowcount
+    if line == "proof":
+        JPROOF.unkeep(conn, job)
     return f"{BY_KEY[line][1]} unchecked" if n else ""
 
 
@@ -143,6 +166,7 @@ def passed(conn, job, now):
     """The job starts: keep the checklist as it is now. Call only when every line is closed."""
     if job.get("ready_state") != "open":
         return
+    job = _with_proof(conn, job)
     ts = f"{now:%Y-%m-%d %H:%M:%S}"
     for key, *_, auto in LINES:
         closed, words = _app_line(key, job) if auto or key == "encoding" else (False, "")

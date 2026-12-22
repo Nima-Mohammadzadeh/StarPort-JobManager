@@ -12,6 +12,7 @@ import re
 from datetime import datetime, timedelta
 
 import holds as HOLDS
+import job_proof as JPROOF
 import proof_library as PLIB
 from holds import next_working_day
 
@@ -173,10 +174,21 @@ def _due(jobs, rolls, conn, now):
 
 
 def _proof(jobs, rolls, conn, now):
-    """Jobs whose proof wasn't found, wasn't approved, or was being revised. Says what the Proofs screen knows now."""
+    """Jobs whose proof wasn't found, wasn't approved, or isn't the approved one any more. Says what the Proofs screen knows now."""
     out, proofs = [], None
     for j in jobs:
         status = j["proof_status"]
+        has = JPROOF.view(conn, j) if j["proof_pf"] else None
+        if has:
+            if has["stale"]:
+                words, act = (("A newer version of its proof is approved", "getproof") if has["state"] == "outdated"
+                              else ("The proof may not be the right one for this job", "open") if has["state"] == "mismatch"
+                              else ("Its proof is no longer approved", "open"))
+                out.append(_item("proof", j, words, _join(j["customer"], has["text"]), {"type": act}, [has["pf"], has["now"], words]))
+            elif status == "revising" and has["waiting"]:
+                words = "A newer version of its proof is waiting for approval"
+                out.append(_item("proof", j, words, j["customer"], {"type": "open"}, [words]))
+            continue
         if status not in ("missing", "unapproved", "revising"):
             continue
         proofs = PLIB.by_upc(conn) if proofs is None else proofs

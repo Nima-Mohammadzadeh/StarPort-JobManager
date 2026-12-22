@@ -149,3 +149,35 @@ def test_a_proof_that_does_not_match_the_job_says_so(jm, lib, api):  # noqa: F81
     job = special(api, label_size="4 x 2")["job"]["id"]
     choose(api, job, p["proof_id"])
     assert len(pane(api, job)["differs"]) == 1
+
+
+def state(api, jid):
+    return (api.get(f"/api/jobs/{jid}").get_json()["job"]["proof"] or {}).get("state")
+
+
+def test_a_chosen_proof_is_recorded_and_checked_like_any_other(jm, lib, api):  # noqa: F811
+    p = add(api, "TAG-7")
+    jid = special(api)["job"]["id"]
+    choose(api, jid, p["proof_id"])
+    assert row(jm, jid)["proof_pf"] == p["pf_number"] and state(api, jid) == "current"
+    v2 = version(api, p["proof_id"]); ok(api, v2["version_id"])
+    assert state(api, jid) == "outdated"
+    assert api.post(f"/api/jobs/{jid}/proof", json={}).status_code == 200
+    assert row(jm, jid)["proof_pf"] == v2["pf_number"] and state(api, jid) == "current"
+
+
+def test_changing_the_choice_forgets_the_old_version(jm, lib, api):  # noqa: F811
+    p, waiting = add(api, "TAG-7"), add(api, "TAG-8", body=AGAIN, approve=False)
+    jid = special(api, proof_id=p["proof_id"])["job"]["id"]
+    assert row(jm, jid)["proof_pf"] == p["pf_number"]
+    assert choose(api, jid, waiting["proof_id"])["copied"] is False
+    assert row(jm, jid)["proof_pf"] is None and state(api, jid) is None and not line(api, jid)["done"]
+
+
+def test_a_proof_replaced_by_another_items_says_so(jm, lib, api):  # noqa: F811
+    old, new = add(api, "TAG-7"), add(api, "TAG-8", body=AGAIN)
+    jid = special(api, proof_id=old["proof_id"])["job"]["id"]
+    with jm.db.connect() as c:
+        jm.app.PLIB.set_replaces(c, new["proof_id"], old["proof_id"], "Dana", jm.app.datetime.now()); c.commit()
+    seen = api.get(f"/api/jobs/{jid}").get_json()["job"]["proof"]
+    assert seen["stale"] and "another proof has replaced it" in seen["text"]

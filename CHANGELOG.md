@@ -14,6 +14,10 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ## [Unreleased]
 
 ### Added
+- `[printing] roll_sheet = off` in `config.ini` stops roll sheets printing by themselves, on the host PC and in browsers. The demo sandbox and the tests use it.
+- Each job remembers which proof version it got and shows it in Job info. If a newer version is approved, or the approval is undone, open jobs with the old one show a warning in the job, Roll tracking, the handheld page and Needs attention, with Get approved proof and Keep this proof. A job that hasn't started can't start until one of them is done; a running job is only warned. Jobs made before this are filled in from their history where possible.
+- The Approved proof check stays open until someone confirms it when the proof is for another customer, UPC, size or inlay than the job, or its PDF was changed after it was saved. Blanks and different spellings don't count. Only proofs copied from now on are compared.
+- Editing the UPC, size or inlay on an approved proof sends it back for approval. Filling in a blank one doesn't.
 - Proofs: a two-year renewal check. An approved proof whose artwork or approval is over two years old shows Renewal required, one with 90 days left shows its renew by date, and one with no approval date shows Approval not documented. The Archive has a Renewal filter, and the proof says what to do.
 - Proofs: Record approval writes down the date a customer approved an imported proof. It doesn't renew a proof that is over two years old.
 - Proofs: a Follow-ups tab lists what needs chasing, most urgent first, each with a status, owner, next date and note. Track items adds something a customer orders that has no proof yet, one at a time or from a CSV file.
@@ -33,8 +37,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Proof builder: bold, italic, underline and a font for one text item. Click the item, then Aa.
 
 ### Changed
+- Ready to run checklist: the checks are numbered 1 to 6. A check keeps its number when only the open ones are shown.
 - Ready to run: a job with no UPC and no proof now shows an open Proof line. Choose its proof, or close it with No proof needed.
-- The first start after this update upgrades the database to version 13 and saves a copy of it first. 3.10.0 can't open the upgraded database.
+- The first start after this update upgrades the database to version 15 and saves a copy of it first. 3.11.0 can't open the upgraded database.
 
 ### Fixed
 - Error messages say what went wrong in plain words. The technical detail goes to the Job Manager window on the host PC.

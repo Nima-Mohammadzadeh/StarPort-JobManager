@@ -47,7 +47,9 @@ a second, empty one. A database newer than the app is refused the same way.
   sheet Proof Registry, path in `config.ini` under `[proofs]`) for proofs that were never imported. It copies the PDF to the
   job's `Proof` folder, checks it against the saved SHA-256 and prints it on the host PC's default printer. With several proofs,
   this customer's newest is used and a warning shows. A job made before its proof is approved is listed in Needs attention,
-  with **Get approved proof** once it is. No match, an unreachable `Z:` or a missing PDF only adds a warning.
+  with **Get approved proof** once it is. Each job remembers the version it got: if a newer one is approved, or the approval is
+  undone, or it is for another customer, UPC, size or inlay than the job, open jobs show a warning, and one that hasn't started can't start until someone gets the new proof or keeps the old one.
+  No match, an unreachable `Z:` or a missing PDF only adds a warning.
   An approved proof is good for two years from its artwork date, or from the approval if that is earlier (`proof_renewals.py`);
   the Follow-ups tab lists what needs renewing. The check warns, it doesn't stop a job.
   A job with no UPC uses the proof a person chose for it (`jobs.proof_id`, `proof_jobs.py`), offered again for that customer and item code.
