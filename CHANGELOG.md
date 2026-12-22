@@ -13,6 +13,10 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Double-click `update.bat` on the host PC to install the latest release. It makes a backup first and keeps your data and settings.
+- Double-click `revert.bat` to go back to the version before. It stops if that would lose work entered since the update.
+
 ## [3.10.0] - 2026-12-22
 
 ### Added

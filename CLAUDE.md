@@ -5,7 +5,7 @@ encoding team. One host PC runs it on port 5050; everyone else uses a browser.
 
 # Never touch production data or serials
 
-- Never run the real `app.py`, `run.bat`, `run.sh`, `new_install.bat`, `seed_serials.py`, `import_old.py` or
+- Never run the real `app.py`, `run.bat`, `run.sh`, `update.bat`, `revert.bat`, `new_install.bat`, `seed_serials.py`, `import_old.py` or
   `restore_backup.py` against a real install. Starting the real app can create folders on the share, start
   backups and write to the real serial registry.
 - Never read from or write to `local.db`, `serial_registry/`, `backups/`, a real `config.ini`, or any `Z:` /
@@ -54,6 +54,7 @@ node --test tests/<name>_test.js        # front-end logic tests; pytest also run
   in the same pull request. Do not bump the version in feature PRs; that keeps open PRs from conflicting.
 - A release is its own small PR: move the Unreleased lines under `## [X.Y.Z] - date`, set `APP_VERSION`
   in `app.py`, `VERSION` and the README title to the same number, then tag the merge commit `vX.Y.Z`.
+  `update.bat` only offers tagged versions, so a release without its tag never reaches the host PC.
 - Features = MINOR, fixes only = PATCH, breaking = MAJOR.
 
 # Commits and pull requests
