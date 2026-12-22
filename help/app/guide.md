@@ -40,6 +40,10 @@ Search for a BarTender template by customer, UPC or name.
 
 Print a roll sheet, get an encoding database, build a roll tracker from a data file or look up serial numbers.
 
+**Customer data sheets** is for a customer whose labels carry their own numbers instead of a UPC. Set the columns and the first serial once. New job then picks the sheet when you type that customer.
+
+The first serial is the last number the customer ever used, plus 1. Check their last sheet or proof first.
+
 ### Handheld floor page {#floor}
 
 Scan the floor page QR sign, pick your name, then pull the trigger on a tag.

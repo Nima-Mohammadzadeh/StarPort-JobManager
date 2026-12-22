@@ -59,6 +59,7 @@ from checklist_generator import generate_checklist_html
 from lists import CUSTOMERS, LABEL_SIZES, RIBBONS
 import stock_parts as STOCK
 import ribbon as RIBBON
+import custom_sheets as CUSTOM
 import data_rolls as DATA_ROLLS
 import help_pages as HELP
 import help_store as HELP_STORE
@@ -139,6 +140,7 @@ def init_db(create=False):
     with DB.connect() as conn:
         MIG.run(conn, DB_PATH, after={1: repair_data})
         v = MIG.version(conn)
+        CUSTOM.load_all(conn)                # customer data sheets set up in Tools
     print(f"  [DB]   ready (version {v}) → {DB_PATH}")
 
 
@@ -411,6 +413,8 @@ def _read_new_job(data) -> SimpleNamespace:
         cfg = DATA_SHEETS.get(s.data_sheet)
         if not cfg:
             raise refuse("Unknown data sheet.", 400)
+        if cfg.get("retired"):
+            raise refuse(f"The {cfg['customer']} data sheet is retired. Turn it back on in Tools > Customer data sheets.", 400)
         if s.job_type != "special" or s.customer != cfg["customer"]:
             raise refuse(f"The {cfg['customer']} data sheet is only for special (no UPC) jobs for customer {cfg['customer']}.", 400)
     if s.job_type == "special":
@@ -846,6 +850,9 @@ def _load_job_for_addition(a, job_id):
         a.kind = "standard" if job["upc"] else job["data_sheet"] if job["data_sheet"] in DATA_SHEETS else None
         if not a.kind:
             raise refuse("This job has no encoded data (no UPC, no data sheet), so there is nothing to add to.", 400)
+        if DATA_SHEETS.get(a.kind, {}).get("retired"):
+            raise refuse(f"The {job['customer']} data sheet is retired, so it gives out no more numbers. "
+                         "Turn it back on in Tools > Customer data sheets.", 409)
         a.folder = job["folder_path"]
         if not a.folder or not os.path.isdir(a.folder):
             raise refuse("The job folder isn't reachable from the host PC. Nothing was added.", 503)
@@ -1073,10 +1080,11 @@ def api_meta():
         "names": _recent_names(), "serials": {**SS.health(), "registry_gaps": _registry_gap_count["n"]},
         "settings": get_settings(), "backup": backup_health(),
         "data_sheets": [{"key": k, "customer": c["customer"], "label": c["label"], "detail": c["detail"],
-                         "sequential": c["sequential"], "epc_note": c["epc_note"]} for k, c in DATA_SHEETS.items()],
+                         "sequential": c["sequential"], "epc_note": c["epc_note"],
+                         "retired": bool(c.get("retired"))} for k, c in list(DATA_SHEETS.items())],
         "cdo_next": SHEETS_SEQ.next_start(CDO_SHEET),
         "roll_print_host": ROLLPRINT.host_prints(),
-        "seq_next": {k: SHEETS_SEQ.next_start(k) for k in SEQ_SHEET_KEYS},
+        "seq_next": {k: SHEETS_SEQ.next_start(k) for k in list(SEQ_SHEET_KEYS) if not DATA_SHEETS[k].get("retired")},
     })
 
 
@@ -2271,6 +2279,9 @@ def _roll_detail(conn, o, serial=None):
 
 def _seq_serial(sheet, epc):
     """The serial number inside a sequential-sheet EPC (CDO / Venture / Excelta), or None if it doesn't parse."""
+    serial_of = SEQ_FORMATS.get(sheet, {}).get("serial_of")     # sheets set up in Tools (custom_sheets.py)
+    if serial_of:
+        return serial_of(epc)
     try:
         if sheet == CDO_SHEET:
             return int(epc, 16)
@@ -2285,13 +2296,14 @@ def _lookup_sequential(conn, t, job_id, res):
     """A tag from a CDO / Venture / Excelta job. Those EPCs aren't SGTIN, so they're matched against each
     roll's stored epc_start..epc_end (fixed-width, upper-case, so a plain string compare is a range test).
     Returns a result dict when the tag belongs to one of those jobs, else None."""
+    sheets = tuple(SEQ_SHEET_KEYS)
     owners = [dict(o) for o in conn.execute(
         """SELECT r.*, j.job_number, j.job_ticket, j.customer, j.title, j.upc, j.archived_at, j.data_sheet
            FROM job_rolls r JOIN jobs j ON j.id=r.job_id
            WHERE j.data_sheet IN (%s) AND r.epc_start IS NOT NULL AND LENGTH(r.epc_start)=?
                  AND r.epc_start<=? AND r.epc_end>=? AND j.status!='Cancelled'
-           ORDER BY (j.archived_at IS NULL) DESC, j.id DESC""" % ",".join("?" * len(SEQ_SHEET_KEYS)),
-        (*SEQ_SHEET_KEYS, len(t), t, t))]
+           ORDER BY (j.archived_at IS NULL) DESC, j.id DESC""" % ",".join("?" * len(sheets)),
+        (*sheets, len(t), t, t))]
     if not owners:
         return None
 
@@ -2545,6 +2557,59 @@ def api_job_find_proof(job_id):
         log_activity(conn, "proof", job_id, f"{job_label(job)}: proof {p['proof_id']} copied to the job")
         conn.commit()
     return jsonify({"success": True, "proof_id": p["proof_id"], "warnings": p["warnings"] + ([f"Ribbon: {clash}"] if clash else [])})
+
+
+# ── Customer data sheets (set up in Tools) ───────────────────────────────────
+@app.route("/api/custom-sheets")
+def api_custom_sheets():
+    with DB.connect() as conn:
+        CUSTOM.init_schema(conn)
+        sheets = CUSTOM.list_sheets(conn)
+    built_in = [{"customer": c["customer"], "label": c["label"]} for c in list(DATA_SHEETS.values()) if not c.get("custom")]
+    return jsonify({"sheets": sheets, "built_in": built_in})
+
+
+@app.route("/api/custom-sheets/preview", methods=["POST"])
+def api_custom_sheet_preview():
+    try:
+        return jsonify(CUSTOM.preview(json_body()))
+    except CUSTOM.SheetError as e:
+        return err(e.args[0])
+
+
+def _custom_sheet_change(change, message, code=200):
+    """Run one change to the customer data sheets and log it under the name that was typed."""
+    data = json_body()
+    who = (text_of(data, "operator") or actor() or "")[:40] or None
+    try:
+        sheet = change(data, who)
+    except CUSTOM.SheetError as e:
+        return err(e.args[0])
+    with DB.connect() as conn:
+        log_activity(conn, "data_sheet", None, message(sheet), who)
+        conn.commit()
+    return jsonify({"success": True, "sheet": sheet}), code
+
+
+@app.route("/api/custom-sheets", methods=["POST"])
+def api_custom_sheet_add():
+    return _custom_sheet_change(lambda d, who: CUSTOM.save(d, who=who), lambda s: f"{s['customer']} data sheet added", 201)
+
+
+@app.route("/api/custom-sheets/<key>", methods=["PUT"])
+def api_custom_sheet_change(key):
+    return _custom_sheet_change(lambda d, who: CUSTOM.save(d, who=who, key=key), lambda s: f"{s['customer']} data sheet changed")
+
+
+@app.route("/api/custom-sheets/<key>/retire", methods=["POST"])
+def api_custom_sheet_retire(key):
+    return _custom_sheet_change(lambda d, who: CUSTOM.set_retired(key, d.get("retired", True) is not False, who=who),
+                                lambda s: f"{s['customer']} data sheet {'retired' if s['retired'] else 'turned back on'}")
+
+
+@app.route("/api/custom-sheets/<key>", methods=["DELETE"])
+def api_custom_sheet_delete(key):
+    return _custom_sheet_change(lambda d, who: {"customer": CUSTOM.delete(key)}, lambda s: f"{s['customer']} data sheet deleted")
 
 
 @app.route("/api/jobs/<int:job_id>/template", methods=["POST"])
