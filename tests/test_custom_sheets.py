@@ -164,6 +164,31 @@ def test_scan_and_printed_sample_find_the_label(jm):
     assert epc_sample.find({"data_sheet": key}, rng, "12345") is None
 
 
+@pytest.mark.parametrize("digits,first,raised", [(16, 500, 5000), (0, 10 ** 15, 10 ** 15 + 5000)], ids=["padded", "not padded"])
+def test_raising_the_first_serial_keeps_older_labels_readable(jm, digits, first, raised):
+    cl = _client(jm)
+    cols = [{"header": "Serial", "type": "serial", "digits": 16, "base": "dec"},
+            {"header": "Number", "type": "serial", "digits": digits, "base": "dec"},
+            {"header": "EPC", "type": "combine", "template": "AC0FFEE0{Number}"}]
+    defn = {"customer": "Acme Tags", "first_serial": first, "epc_column": "EPC", "columns": cols}
+    r = cl.post("/api/custom-sheets", json=defn).get_json()
+    key = r["sheet"]["sheet_key"]
+
+    def job(ticket):
+        _, code = jm.app.create_job({"customer": "Acme Tags", "title": "T", "job_ticket": ticket, "job_type": "special",
+                                     "data_sheet": key, "quantity": 40, "lpr": 20})
+        assert code == 201
+
+    def label(serial):
+        hit = cl.post("/api/rewind/lookup", json={"raw": f"AC0FFEE0{serial:016d}"}).get_json()
+        return hit["result"], hit["roll"]["job_ticket"], hit["roll"].get("serial"), hit["roll"].get("label_no")
+    job("F1")
+    assert cl.put(f"/api/custom-sheets/{key}", json={**defn, "first_serial": raised}).status_code == 200
+    job("F2")
+    assert label(first + 5) == ("found", "F1", first + 5, 6)
+    assert label(raised + 5) == ("found", "F2", raised + 5, 6)
+
+
 def test_changes_are_logged_with_the_name(jm):
     cl = _client(jm)
     key = cl.post("/api/custom-sheets", json={**ACME, "operator": "Dana"}).get_json()["sheet"]["sheet_key"]

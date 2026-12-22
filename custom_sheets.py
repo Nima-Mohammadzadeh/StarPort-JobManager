@@ -230,18 +230,20 @@ def _check_cells(defn):
 
 
 def serial_fn(defn):
-    """EPC -> serial (or None). EPCs sort like serials, so a binary search over the series finds it."""
-    f, lo0, hi0 = epc_fn(defn), defn["first_serial"], max_serial(defn)
+    """EPC -> serial (or None). EPCs sort like serials, so a binary search over the series finds it. Numbers below the
+    first serial come second: it can be raised after labels were made, and those labels are still scanned."""
+    f, first, top = epc_fn(defn), defn["first_serial"], max_serial(defn)
 
     def serial_of(epc):
         t = (epc or "").upper()
-        lo, hi = lo0, hi0
-        while lo <= hi:
-            mid = (lo + hi) // 2
-            e = f(mid)
-            if e == t:
-                return mid
-            lo, hi = (mid + 1, hi) if e < t else (lo, mid - 1)
+        for lo, hi in ((first, top), (1, first - 1)):
+            while lo <= hi:
+                mid = (lo + hi) // 2
+                e = f(mid)
+                if e == t:
+                    return mid
+                # shorter first: a serial without leading zeros makes a shorter EPC when it is small
+                lo, hi = (mid + 1, hi) if (len(e), e) < (len(t), t) else (lo, mid - 1)
         return None
     return serial_of
 
