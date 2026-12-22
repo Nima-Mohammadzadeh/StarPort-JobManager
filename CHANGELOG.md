@@ -14,12 +14,15 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ## [Unreleased]
 
 ### Added
+- Roll tracking: a job split into several database files shows a section for each file (DB1, DB2, added data), and every roll shows which file it prints from. A roll that runs from one file into the next shows both record ranges.
 - `[printing] roll_sheet = off` in `config.ini` stops roll sheets printing by themselves, on the host PC and in browsers. The demo sandbox and the tests use it.
 - Each job remembers which proof version it got and shows it in Job info. If a newer version is approved, or the approval is undone, open jobs with the old one show a warning in the job, Roll tracking, the handheld page and Needs attention, with Get approved proof and Keep this proof. A job that hasn't started can't start until one of them is done; a running job is only warned. Jobs made before this are filled in from their history where possible.
 - The Approved proof check stays open until someone confirms it when the proof is for another customer, UPC, size or inlay than the job, or its PDF was changed after it was saved. Blanks and different spellings don't count. Only proofs copied from now on are compared.
 - Editing the UPC, size or inlay on an approved proof sends it back for approval. Filling in a blank one doesn't.
 
 ### Changed
+- Roll tracking: jobs with over 100 rolls fold into hundreds, then tens. Only the groups with a running roll or the selected roll start open.
+- Roll tracking: the Left in progress button on a roll now says In progress, so it fits beside roll numbers of 100 and up.
 - Ready to run checklist: the checks are numbered 1 to 6. A check keeps its number when only the open ones are shown.
 - When the connection drops, messages say "No answer from the server" and what to check, instead of "Failed to fetch". If something was being saved, the message says to check whether it was saved before trying again.
 
