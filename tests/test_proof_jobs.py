@@ -133,3 +133,19 @@ def test_print_proof_prints_the_newest_pdf_in_the_job(jm, lib, api):  # noqa: F8
     assert lib.printed == []                                                   # choosing never prints
     assert api.post(f"/api/jobs/{jid}/print-proof").status_code == 200
     assert len(lib.printed) == 1 and lib.printed[0].endswith(pane(api, jid)["file"])
+
+
+def test_a_proof_that_does_not_match_the_job_says_so(jm, lib, api):  # noqa: F811
+    upc, other = jm.upc(1), jm.upc(2)
+    p = add(api, upc)
+    api.patch(f"/api/proofs/{p['proof_id']}", json={"width": "2", "height": "3"})
+    assert look(api, upc=upc, customer="Acme", size="3 x 2.01")["differs"] == []       # turned round, or rounded
+    for unknown in ("", "Hang tag", "2"):
+        assert look(api, upc=upc, customer="Acme", size=unknown)["differs"] == []
+    said = look(api, upc=upc, customer="Acme", size="4 x 2")["differs"]
+    assert len(said) == 1 and "2.00 x 3.00" in said[0] and "4.00 x 2.00" in said[0]
+    said = look(api, upc=other, customer="Acme", proof_id=p["proof_id"])["differs"]
+    assert len(said) == 1 and upc in said[0] and other in said[0]
+    job = special(api, label_size="4 x 2")["job"]["id"]
+    choose(api, job, p["proof_id"])
+    assert len(pane(api, job)["differs"]) == 1

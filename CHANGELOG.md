@@ -19,6 +19,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Proofs: a Follow-ups tab lists what needs chasing, most urgent first, each with a status, owner, next date and note. Track items adds something a customer orders that has no proof yet, one at a time or from a CSV file.
 - Proofs: Reports for follow-ups, follow-up history, artwork age and what is missing, as CSV files.
 - New job: a Proof line shows whether the proof is approved, waiting for the customer, a draft or missing before the job is made.
+- New job and the job pane warn when the proof's UPC or label size doesn't match the job.
 - Jobs with no UPC can have a proof. Choose proof picks one from the Proofs screen, and Job Manager offers it again for the next job with that customer and item code.
 - Job pane: a Proof section to open, build, choose or get the job's proof. Print proof is in the ⋯ menu.
 - Proofs: search by job number or ticket number.

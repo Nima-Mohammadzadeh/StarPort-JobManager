@@ -1216,7 +1216,7 @@ def api_proof_for_job():
     upc = a.get("upc", "").strip()
     with DB.connect() as conn:
         return jsonify(PJOBS.state(conn, datetime.now(), upc if validate_upc(upc)["valid"] else "", a.get("customer", ""), a.get("part", ""),
-                                   a.get("proof_id", type=int)))
+                                   a.get("proof_id", type=int), a.get("size", "")))
 
 
 @app.route("/api/proofs/<int:pid>")

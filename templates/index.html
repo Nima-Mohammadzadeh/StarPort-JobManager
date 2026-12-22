@@ -3708,10 +3708,11 @@ function renderDrawer(keepRoll) {
   if (NOTE_DRAFTS[j.id] && $('#d-note-body')) $('#d-note-body').value = NOTE_DRAFTS[j.id];
 }
 /* ───────────────────────── a job's proof ───────────────────────── */
+const proofDiffers = s => (s && s.differs || []).map(d => `<p class="bad">${esc(d)}</p>`).join('');
 function jobProofHtml(s) {
   const t = jobProofText(s, localIso()), ok = ['found', 'revising'].includes(s.status), archived = !!CURRENT.job.archived_at;
   const b = (label, fn) => `<button type="button" class="btn sm" onclick="${fn}">${label}</button>`;
-  return `<div class="pj"><p class="${t.tone}">${esc(t.text)}</p>${t.who ? `<p>${esc(t.who)}</p>` : ''}${s.suggested ? '<p class="sub">Used for this customer and item before. Choose it to use it here.</p>' : ''}
+  return `<div class="pj"><p class="${t.tone}">${esc(t.text)}</p>${t.who ? `<p>${esc(t.who)}</p>` : ''}${proofDiffers(s)}${s.suggested ? '<p class="sub">Used for this customer and item before. Choose it to use it here.</p>' : ''}
     ${ok && !['found', 'revising', 'added'].includes(s.job_status) ? '<p class="sub">It is not in this job\'s Proof folder yet.</p>' : ''}
     <div class="acts">${s.proof_id ? b('Open proof', `openProof(${s.proof_id})`) : ''}${s.suggested ? b('Use this proof', `jobProofSet(${s.proof_id})`) : ''}
       ${s.proof_id || archived ? '' : b('Build a proof', 'jobProofBuild()')}${archived ? '' : b(s.chosen ? 'Change proof' : 'Choose proof', 'jobProofChoose()')}
@@ -4520,7 +4521,7 @@ async function njProofNow() {
   const req = ++N_JREQ, upc = N('upc').value.trim(), good = upc && !upcProblem(upc) ? upc : '', customer = N('customer').value.trim(), part = N('part').value.trim();
   let s = null;
   if (N_JPICK || good || (customer && part && !N_JNONE)) {
-    const q = new URLSearchParams({upc: good, customer, part: N_JNONE ? '' : part}); if (N_JPICK) q.set('proof_id', N_JPICK);
+    const q = new URLSearchParams({upc: good, customer, part: N_JNONE ? '' : part, size: N('size').value.trim()}); if (N_JPICK) q.set('proof_id', N_JPICK);
     try { s = await api('/api/proofs/for-job?' + q); } catch (_) {}
     if (req !== N_JREQ) return;
   }
@@ -4529,13 +4530,13 @@ async function njProofNow() {
 function njProofDraw() {
   const s = N_JP, t = jobProofText(s && {...s, chosen: !!N_JPICK}, localIso()) || {text: N_TYPE === 'standard' ? 'Enter the UPC to find its proof, or choose one.' : "This job has no UPC. Choose its proof if it has one.", tone: 'sub', who: ''};
   const used = s && s.proof_id && (N_JPICK || s.suggested);
-  $('#n-proof').innerHTML = `<p class="${t.tone}">${esc(t.text)}</p>${t.who ? `<p>${esc(t.who)}</p>` : ''}${s && s.suggested ? '<p class="sub">Used before for this customer and item code.</p>' : ''}
+  $('#n-proof').innerHTML = `<p class="${t.tone}">${esc(t.text)}</p>${t.who ? `<p>${esc(t.who)}</p>` : ''}${proofDiffers(s)}${s && s.suggested ? '<p class="sub">Used before for this customer and item code.</p>' : ''}
     <div class="acts"><button type="button" class="btn sm" onclick="njProofChoose()">${used ? 'Change proof' : 'Choose proof'}</button>${used ? '<button type="button" class="btn sm" onclick="njProofNone()">Don\'t use this proof</button>' : ''}</div>`;
 }
 function njProofChoose() { proofPick(N('customer').value.trim(), N('upc').value.trim() ? 'This proof is used for this job instead of the one with its UPC.' : '', p => { N_JPICK = p.id; N_JNONE = false; njProofNow(); }); }
 function njProofNone() { if (!N_JPICK) N_JNONE = true; N_JPICK = null; njProofNow(); }
 ['customer', 'part'].forEach(k => N(k).addEventListener('input', () => { N_JNONE = false; }));
-['upc', 'customer', 'part'].forEach(k => ['input', 'change'].forEach(ev => N(k).addEventListener(ev, njProofLoad)));
+['upc', 'customer', 'part', 'size'].forEach(k => ['input', 'change'].forEach(ev => N(k).addEventListener(ev, njProofLoad)));
 ['upc', 'customer', 'size', 'part'].forEach(k => N(k).addEventListener('input', runMatch));
 N('customer').addEventListener('change', runMatch);
 N('tq').addEventListener('input', debounce(() => {
@@ -6195,7 +6196,7 @@ N('part').addEventListener('input', debounce(checkStock, 300));
 function pickStock(p) { N('part').value = p; checkStock(); runMatch(); }
 function useStock() {
   if (!N_STOCK) return;
-  N('size').value = N_STOCK_FILLED.size = N_STOCK.label_size; N('inlay').value = N_STOCK_FILLED.inlay = N_STOCK.inlay;
+  N('size').value = N_STOCK_FILLED.size = N_STOCK.label_size; njProofLoad(); N('inlay').value = N_STOCK_FILLED.inlay = N_STOCK.inlay;
   checkStock();
 }
 function openStock(row, fromForm) {
