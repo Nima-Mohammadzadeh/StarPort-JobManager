@@ -53,6 +53,8 @@ PROOF_AUTO_PRINT    = _get("proofs", "auto_print", "1").lower() not in ("0", "no
 ROLL_SHEET_PRINT    = "browser" if _get("printing", "roll_sheet", "host").lower() == "browser" else "host"
 PRINT_BROWSER       = _norm(_get("printing", "browser"))       # blank = find Edge or Chrome by itself
 PROOF_PRINT_COMMAND = _get("proofs", "print_command")      # blank = the PDF app's own Print; else e.g. SumatraPDF with {file}
+# New jobs get the Ready to run checklist, which keeps them from starting until its lines are closed.
+READY_NEW_JOBS      = _get("checklist", "new_jobs", "yes").lower() not in ("0", "no", "false", "off")
 Z_IS_DEFAULT        = not _zdr          # no job-folder location set: folders stay on this PC
 
 HOST = _get("server", "host", "0.0.0.0")

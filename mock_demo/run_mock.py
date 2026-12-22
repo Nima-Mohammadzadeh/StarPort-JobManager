@@ -5,7 +5,7 @@ job folders or backups: everything lives under mock_demo/site/.
     python mock_demo/run_mock.py            # http://127.0.0.1:5051
     python mock_demo/run_mock.py --reset    # throw the demo data away and re-seed
 
-Code and templates are copied fresh on every start, so edits to templates/index.html show up
+Code, templates and static files are copied fresh on every start, so edits to templates/index.html show up
 after a restart. Demo data is only seeded when the demo database doesn't exist yet.
 """
 import os
@@ -24,8 +24,9 @@ os.makedirs(SITE, exist_ok=True)
 for f in os.listdir(ROOT):
     if f.endswith(".py"):
         shutil.copy2(os.path.join(ROOT, f), SITE)
-shutil.rmtree(os.path.join(SITE, "templates"), ignore_errors=True)
-shutil.copytree(os.path.join(ROOT, "templates"), os.path.join(SITE, "templates"))
+for d in ("templates", "static"):
+    shutil.rmtree(os.path.join(SITE, d), ignore_errors=True)
+    shutil.copytree(os.path.join(ROOT, d), os.path.join(SITE, d))
 
 for d in ("customers", "serial_registry", "backups"):
     os.makedirs(os.path.join(SITE, d), exist_ok=True)
@@ -41,6 +42,12 @@ port = {PORT}
 
 [proofs]
 registry = {os.path.join(SITE, 'proofs', '_Proof_Registry', 'Proof_Registry.xlsx')}
+# The sandbox never prints: "rem" does nothing, and roll sheets are left to the browser.
+auto_print = 0
+print_command = rem
+
+[printing]
+roll_sheet = browser
 """)
 
 env = dict(os.environ, JM_NO_BROWSER="1")

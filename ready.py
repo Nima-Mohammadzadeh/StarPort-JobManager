@@ -1,0 +1,152 @@
+"""
+ready.py — the Ready to run checklist
+=====================================
+Six checks on each new job. The job can't start until all six are closed. The app closes proof, layout and
+template by itself, worked out from the job each time; people close the rest, and each tick is one row in job_ready.
+
+jobs.ready_state is empty for a job without a checklist, 'open' until it starts, then 'passed'. When a job
+passes, the app's own lines are saved too, so later edits don't change what was checked.
+"""
+import epc_sample as SAMPLE
+import ribbon as RIBBON
+
+LOCATIONS = ["Stage 1", "Stage 2", "Shelf"]
+# key, title, hold reason, answers a person picks from (None = a plain tick; app lines list their by-hand answers), app line
+LINES = [
+    ("material", "Material counted", "Material", None, False),
+    ("location", "Material location", "Material", LOCATIONS, False),
+    ("proof", "Approved proof", "Proof", ["Proof is in the folder", "No proof needed"], True),
+    ("layout", "Layout", "Missing info", None, True),
+    ("encoding", "Encoding", "Missing info", None, False),          # a person types the last 5 of a printed sample
+    ("template", "Template", "Missing info", ["Made a new template", "No template needed"], True),
+]
+BY_KEY = {l[0]: l for l in LINES}
+
+
+class ReadyError(ValueError):
+    pass
+
+
+def init_schema(conn):
+    """Also used by the restore tool, so a backup made before this existed gets the table and columns too."""
+    conn.execute("""CREATE TABLE IF NOT EXISTS job_ready (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, job_id INTEGER NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+        line TEXT NOT NULL, answer TEXT, done_by TEXT, done_at TEXT NOT NULL, UNIQUE(job_id, line))""")
+    have = {r[1] for r in conn.execute("PRAGMA table_info(jobs)")}
+    for col in ("ready_state", "ready_at"):
+        if col not in have:
+            conn.execute(f"ALTER TABLE jobs ADD COLUMN {col} TEXT")
+
+
+# ---------------------------------------------------------------- reading
+def _app_line(key, job):
+    """(closed, words) for a line the app works out from the job."""
+    if key == "encoding":
+        return not SAMPLE.has_epcs(job), "No serials to check"
+    if key == "proof":
+        if not job.get("upc"):
+            return True, "No UPC, no proof to match"
+        if job.get("proof_status") in ("found", "revising"):
+            return True, "The approved proof is in the job folder"
+        return False, ("A file was added to the Proof folder. Is it the approved proof?" if job.get("proof_status") == "added"
+                       else "No approved proof was found")
+    if key == "layout":
+        ribbon = RIBBON.with_ribbon(dict(job)).get("ribbon")
+        missing = [n for n, v in (("label size", job.get("label_size")), ("inlay", job.get("inlay_type"))) if not v]
+        if missing:
+            return False, "Missing: " + ", ".join(missing)
+        return True, f"{job['label_size']}, {job['inlay_type']}" + (f", {ribbon['text']}" if ribbon else ", no ribbon set")
+    return bool(job.get("template_path")), ("Copied into the job" if job.get("template_path") else "No template in the job yet")
+
+
+def _ticks(conn, job_id):
+    return {r["line"]: r for r in conn.execute("SELECT * FROM job_ready WHERE job_id=?", (job_id,))}
+
+
+def view(conn, job, total=None, serials="", ticks=None):
+    """The checklist as the pages show it, or None for a job without one."""
+    state = job.get("ready_state")
+    if not state:
+        return None
+    ticks = _ticks(conn, job["id"]) if ticks is None else ticks
+    stock = (job.get("part_number") or "").strip()
+    detail = {"material": (f"Stock {stock}. " if stock else "No stock number set. ") + (f"Needs {total:,} labels" if total else "No quantity set"),
+              "location": "Where is it?", "encoding": "Type the last 5 of a printed sample's EPC" + (f". {serials}" if serials else "")}
+    lines = []
+    for key, title, reason, options, auto in LINES:
+        t = ticks.get(key)
+        closed, words = (False, detail.get(key, "")) if not auto or state == "passed" else _app_line(key, job)
+        if key == "encoding" and state != "passed" and _app_line(key, job)[0]:
+            closed, words = _app_line(key, job)
+        elif key == "encoding" and t:
+            words = serials                         # checked: no need to ask for the sample any more
+        by_app = closed or bool(t and state == "passed" and not t["done_by"])
+        lines.append({"key": key, "title": title, "detail": words, "done": closed or bool(t), "app": auto, "by_app": by_app,
+                      "answer": t["answer"] if t and not closed else None, "by": t["done_by"] if t and not closed else None,
+                      "at": t["done_at"] if t and not closed else None, "options": options, "input": key == "encoding" and not closed, "hold_reason": reason})
+    return {"state": state, "at": job.get("ready_at"), "done": sum(l["done"] for l in lines), "total": len(lines), "lines": lines}
+
+
+def attach(conn, jobs):
+    """Adds {"done", "total"} to each listed job that still has to pass, for the lists."""
+    rows = {r["id"]: dict(r) for r in conn.execute("SELECT * FROM jobs WHERE ready_state='open' AND archived_at IS NULL")}
+    ticks = {}
+    for r in conn.execute("SELECT r.* FROM job_ready r JOIN jobs j ON j.id=r.job_id WHERE j.ready_state='open'"):
+        ticks.setdefault(r["job_id"], {})[r["line"]] = r
+    for j in jobs:
+        v = view(conn, rows[j["id"]], ticks=ticks.get(j["id"], {})) if j["id"] in rows else None
+        j["ready"] = {"done": v["done"], "total": v["total"]} if v else None
+    return jobs
+
+
+def open_titles(v):
+    return [l["title"] for l in v["lines"] if not l["done"]]
+
+
+# ---------------------------------------------------------------- changing
+def tick(conn, job, line, answer, who, now, sample=None):
+    """Close a line. Returns the words for the activity log. Raises ReadyError when the answer doesn't fit.
+    sample(typed) checks a printed sample's EPC: the words to save, or a ReadyError."""
+    if not isinstance(line, str) or line not in BY_KEY:
+        raise ReadyError("Unknown checklist line")
+    _, title, _, options, auto = BY_KEY[line]
+    if auto and not options:
+        raise ReadyError("Fill in the label size and inlay with Edit. The app closes this line by itself.")
+    if (auto or line == "encoding") and _app_line(line, job)[0]:
+        raise ReadyError(f"{title} is already filled in by the app")
+    if options and answer not in options:
+        raise ReadyError(f"{title}: choose {', '.join(options[:-1])} or {options[-1]}")
+    answer = sample(answer) if line == "encoding" else answer if options else None
+    conn.execute("INSERT OR REPLACE INTO job_ready (job_id, line, answer, done_by, done_at) VALUES (?,?,?,?,?)",
+                 (job["id"], line, answer, who, f"{now:%Y-%m-%d %H:%M:%S}"))
+    return f"{title} checked" + (f" ({answer})" if answer else "")
+
+
+def untick(conn, job, line):
+    """Open a line again. Returns the words for the activity log, '' when it was not ticked."""
+    if not isinstance(line, str) or line not in BY_KEY:
+        raise ReadyError("Unknown checklist line")
+    n = conn.execute("DELETE FROM job_ready WHERE job_id=? AND line=?", (job["id"], line)).rowcount
+    return f"{BY_KEY[line][1]} unchecked" if n else ""
+
+
+def reopen(conn, job_id, lines):
+    """A change made these checks untrue. Returns the titles that were ticked; does nothing once the job has started."""
+    row = conn.execute("SELECT ready_state FROM jobs WHERE id=?", (job_id,)).fetchone()
+    if not row or row["ready_state"] != "open":
+        return []
+    return [BY_KEY[l][1] for l in lines
+            if conn.execute("DELETE FROM job_ready WHERE job_id=? AND line=?", (job_id, l)).rowcount]
+
+
+def passed(conn, job, now):
+    """The job starts: keep the checklist as it is now. Call only when every line is closed."""
+    if job.get("ready_state") != "open":
+        return
+    ts = f"{now:%Y-%m-%d %H:%M:%S}"
+    for key, *_, auto in LINES:
+        closed, words = _app_line(key, job) if auto or key == "encoding" else (False, "")
+        if closed:
+            conn.execute("INSERT OR REPLACE INTO job_ready (job_id, line, answer, done_by, done_at) VALUES (?,?,?,NULL,?)",
+                         (job["id"], key, words, ts))
+    conn.execute("UPDATE jobs SET ready_state='passed', ready_at=? WHERE id=?", (ts, job["id"]))

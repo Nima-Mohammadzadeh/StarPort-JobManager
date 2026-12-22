@@ -48,6 +48,17 @@ for cust, sheet, tk in (("CDO", "cdo_seq", "40180"), ("GO2", "go2_rand", "40181"
     ids.append((r.get("job") or {}).get("id") or r.get("id"))
 
 
+def ready(j, skip=()):
+    """Close the Ready to run checklist, except the lines in skip."""
+    d = c.get(f"/api/jobs/{j}").get_json()
+    lines = d["job"]["ready"]["lines"]
+    if not next(l for l in lines if l["key"] == "layout")["done"]:
+        c.patch(f"/api/jobs/{j}", json={"inlay_type": "Dogbone", "ribbon": "R110"})
+    for l in lines:
+        if not l["done"] and l["key"] != "layout" and l["key"] not in skip:
+            post(f"/api/jobs/{j}/ready", {"line": l["key"], "answer": d["rolls"][0]["epc_start"][-5:] if l["input"] else (l["options"] or [None])[-1], "done": True, "operator": "Dana"})
+
+
 def roll(j, n, status, who, note=""):
     post(f"/api/jobs/{j}/rolls/{n}", {"status": status, "operator": who, "note": note})
 
@@ -57,7 +68,14 @@ def note(j, body, who, rn=None, imp=False):
 
 
 def status(j, s):
+    if s == "In Progress":
+        ready(j)
     c.patch(f"/api/jobs/{j}", json={"status": s, "operator": "Dana"})
+
+
+def hold(j, reason, waiting_on, note=""):
+    c.patch(f"/api/jobs/{j}", json={"status": "On Hold", "operator": "Dana",
+                                    "hold": {"reason": reason, "waiting_on": waiting_on, "note": note}})
 
 
 # Job 1: in progress, mixed roll states.
@@ -91,7 +109,7 @@ printer(b, 9, "P2", "Sam")
 printer(b, 10, "P3", "Priya")
 
 # Job 3: on hold. Job 4: all rolls done (shows the Mark complete prompt). Job 5, 6: queued.
-status(ids[2], "In Progress"); roll(ids[2], 1, "complete", "Sam"); status(ids[2], "On Hold")
+status(ids[2], "In Progress"); roll(ids[2], 1, "complete", "Sam"); hold(ids[2], "Proof", "Dana", "New artwork approval")
 note(ids[2], "Waiting on new artwork approval.", "Dana", imp=True)
 status(ids[3], "In Progress")
 for n in (1, 2, 3):
@@ -119,8 +137,13 @@ for i in range(50):
         status(jid, "In Progress")
         for n in range(1, random.randint(2, 4)):
             roll(jid, n, "complete", random.choice(["Sam", "Priya"]))
+    elif k == 4 and jid and i % 10 == 4:
+        ready(jid)                                       # ready to run
+    elif k == 4 and jid:
+        ready(jid, ("material", "location"))             # 4 of 6
     elif k == 2 and jid:
-        status(jid, "On Hold")
+        hold(jid, *[("Material", "Purchasing", "Short 400 labels"), ("Missing info", "Customer service"),
+                    ("Customer change", "Prepress", "New UPC coming"), ("Equipment", "Sam")][i // 5 % 4])
     elif k == 3 and jid:
         status(jid, "In Progress")
         for n in range(1, qty // lpr + 1):
@@ -224,4 +247,28 @@ upload(f"/api/proofs/{pid}/versions", tiny_pdf(["Northwind Retail", "Hang tag", 
 if up1:
     post(f"/api/proofs/versions/{up1['version_id']}/approve",
          {"on": "2026-12-15", "by": "Kim Alvarez", "reference": "Email from Kim, 15 Dec"}, headers={"X-Operator": "Dana"})
+
+from datetime import datetime, timedelta  # noqa: E402
+
+
+# Two proofs from the builder: a draft still waiting on the customer, and one with its PDF.
+def built(customer, upc, desc, item, request=None, **more):
+    spec = {"v": 1, "size": "L", "w": 1.764, "h": 0.718,
+            "fields": {"customer": customer, "desc": desc, "item": item, "upc": upc, "scheme": "SGTIN-96", "gcp": "0" + upc[:6],
+                       "serial": "26000000001", "inlay": "EOS-241-M830", "dmnumber": "N/A", "locking": "Permalock",
+                       "printcolor": "Black", "clientcode": item, "qty": "5000", "ref": "", "offs": "", "xtra": "", **more},
+            "checks": {"sd": True, "sn": True, "su": True, "sb": False, "se": True, "nsItem": not item}}
+    return post("/api/proofs/drafts", {"spec": spec, "request": request}, headers={"X-Operator": "Dana"})
+
+
+built("Contoso Footwear", "042100000054", "Trail runner insole", "", locking="", request={
+    "asked_by": "Maria", "needed_by": f"{datetime.now() + timedelta(days=2):%Y-%m-%d}",
+    "request": "Hi, Contoso wants a proof for the new insole tag, 5,000 pcs.\nThe item number is still to come."})
+made = built("Northwind Retail", "036000200034", "Shelf talker", "NW-20")
+if made:
+    import proof_library  # noqa: E402
+    db = A.get_db()
+    proof_library.file_draft(db, made["version_id"], made["spec"], tiny_pdf(["Northwind Retail", "Shelf talker", "NW-20", "036000200034"]),
+                             "Dana", datetime.now())
+    db.commit(); db.close()
 print("proofs seeded")

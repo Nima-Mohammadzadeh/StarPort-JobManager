@@ -11,7 +11,9 @@ import json
 import re
 from datetime import datetime, timedelta
 
-HOLD_DAYS = 2                    # on hold longer than this with no note since
+import holds as HOLDS
+from holds import next_working_day
+
 KINDS = ["running", "complete", "hold", "due", "proof", "late"]
 OPEN = "j.status IN ('Pending','In Progress','On Hold') AND j.archived_at IS NULL"
 DONE = ("complete", "verified")
@@ -35,13 +37,6 @@ def due_iso(s):
     except ValueError:
         return None
     return iso
-
-
-def next_working_day(day):
-    d = day + timedelta(days=1)
-    while d.weekday() >= 5:
-        d += timedelta(days=1)
-    return d
 
 
 def _ts(s):
@@ -134,21 +129,23 @@ def _complete(jobs, rolls, conn, now):
 
 
 def _hold(jobs, rolls, conn, now):
+    """On hold for a working day or more. A note doesn't hide it: only Later, or ending the hold, does."""
     out = []
     for j in jobs:
-        if j["status"] != "On Hold":
+        h = HOLDS.view(conn, j)
+        start = h and _ts(h["held_at"])
+        days = HOLDS.working_days(start, now) if start else 0
+        if not days:
             continue
-        row = conn.execute("""SELECT ts, actor FROM activity WHERE job_id=? AND kind='status'
-                              AND message LIKE '%set to On Hold' ORDER BY ts DESC, id DESC LIMIT 1""", (j["id"],)).fetchone()
-        held_at, who = (row["ts"], row["actor"]) if row else (j["updated_at"], None)
-        if not _ts(held_at) or now - _ts(held_at) <= timedelta(days=HOLD_DAYS):
-            continue
-        if conn.execute("SELECT 1 FROM job_notes WHERE job_id=? AND created_at >= ?", (j["id"], held_at)).fetchone():
-            continue
-        days = (now - _ts(held_at)).days
-        out.append(_item("hold", j, f"On hold for {days} days with no note saying why",
-                         _join(j["customer"], f"held by {who} {_ts(held_at):%m/%d}" if who else f"held {_ts(held_at):%m/%d}"),
-                         {"type": "note"}, [held_at]))
+        span = f"{days} working day{'s' if days > 1 else ''}"
+        by = f"held by {h['held_by']} {start:%m/%d}" if h["held_by"] else f"held {start:%m/%d}"
+        if h["reason"]:
+            text, action = f"Waiting on {h['waiting_on']} for {span}", "hold"
+            detail = _join(j["customer"], h["reason"], h["note"], by)
+        else:
+            text, action, detail = f"On hold for {span} with no reason", "hold_add", _join(j["customer"], by)
+        out.append(_item("hold", j, text, detail, {"type": action},
+                         [h["held_at"], h["reason"], h["waiting_on"], h["note"]]))
     return out
 
 

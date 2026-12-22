@@ -47,10 +47,12 @@ import config                                  # noqa: E402
 import serial_registry as R                    # noqa: E402
 import serial_store as SS                      # noqa: E402
 import sheet_serials as SHEETS                 # noqa: E402
+import holds as HOLDS                          # noqa: E402
+import ready as READY                          # noqa: E402
 import backup                                  # noqa: E402
 from import_old import merge_registry          # noqa: E402
 
-JOB_TABLES = ("job_additions", "job_rolls", "job_notes")      # job_additions first: rolls point at it
+JOB_TABLES = ("job_additions", "job_rolls", "job_notes", "job_holds", "job_ready")      # job_additions first: rolls point at it
 
 
 class RestoreError(Exception):
@@ -133,6 +135,9 @@ def _job_snapshot(conn, job_number):
         return None
     j = dict(j)
     jid = j.pop("id")
+    for k in ("ready_state", "ready_at"):
+        if not j.get(k):
+            j.pop(k, None)                      # no checklist: the same as a backup made before there was one
     rolls = [tuple(dict(r).get(k) for k in ("roll_number", "status", "completed_at", "completed_by",
                                              "started_at", "paused_at"))
              for r in conn.execute("SELECT * FROM job_rolls WHERE job_id=? ORDER BY roll_number", (jid,))]
@@ -143,7 +148,17 @@ def _job_snapshot(conn, job_number):
                 for r in conn.execute("SELECT * FROM job_additions WHERE job_id=? ORDER BY seq", (jid,))]
     except sqlite3.Error:
         adds = []                               # a backup made before data could be added
-    return {"job": j, "rolls": rolls, "notes": notes, "additions": adds}
+    try:
+        holds = [tuple(r[k] for k in ("reason", "waiting_on", "note", "held_at", "ended_at"))
+                 for r in conn.execute("SELECT * FROM job_holds WHERE job_id=? ORDER BY id", (jid,))]
+    except sqlite3.Error:
+        holds = []                              # a backup made before holds had a reason
+    try:
+        ready = [tuple(r[k] for k in ("line", "answer", "done_by", "done_at"))
+                 for r in conn.execute("SELECT * FROM job_ready WHERE job_id=? ORDER BY line", (jid,))]
+    except sqlite3.Error:
+        ready = []                              # a backup made before the checklist
+    return {"job": j, "rolls": rolls, "notes": notes, "additions": adds, "holds": holds, "ready": ready}
 
 
 def compare_jobs(cur, old):
@@ -348,6 +363,8 @@ def _build_db(tmp, keep, plan):
     SS.init_schema(new)                           # very old backups may lack the serial table
     SS.init_additions_schema(new)                 # ...or the table for data added to jobs
     SHEETS.init_schema(new)                       # ...or the data sheet series table
+    HOLDS.init_schema(new)                        # ...or the reasons for holds
+    READY.init_schema(new)                        # ...or the Ready to run checklist
     cur = None
     if plan["current_readable"]:
         cur = sqlite3.connect(config.DB_PATH); cur.row_factory = sqlite3.Row

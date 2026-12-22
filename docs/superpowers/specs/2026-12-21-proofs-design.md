@@ -132,6 +132,11 @@ Slimming, before any screen work:
 The screen, built with Job Manager's styling, sidebar and themes:
 - Opened by **New proof**, **Revise**, or from a job (stage 3). Three steps, as in the prototype: Label, Encoding,
   Review and proof.
+- **Spec sheet:** the prototype's catalog of standard layouts (each size with its layouts 1 to 3 and inlay) comes
+  across. A **Spec sheet** button in step 1 opens it, drawn by the label engine so it always matches; clicking a
+  layout applies its size, inlay and what prints, and returns to the builder. It can be printed, as now.
+- **First serial:** filled with Job Manager's standard start (`SERIAL_START_DEFAULT`, `26000000001`), not the
+  prototype's `26000000000`, so the proof shows the serials a job would use. It can still be changed.
 - Added to what the prototype asks for: client item code, Data Matrix number (default N/A), **locking status**
   (Permalock, Locked, Not locked; no default, so the encoder must choose) and **print colour** (default Black).
   Print colour is internal: it is saved with the spec for the ribbon check and never shown on the PDF.
@@ -145,7 +150,7 @@ The screen, built with Job Manager's styling, sidebar and themes:
 - **Size arrows:** width above the label and height to its right, each in inches and millimetres.
 
 The PDF, in the MCC layout (measured from `MCC Central Proof (UPC 719195001340)`):
-- Page 5.75 x 5.5 in, one page.
+- One US Letter page (8.5 x 11 in) with 0.4 in margins, filled across its width. It was 5.75 x 5.5 in at first.
 - A grey bar across the top: "RFID Tag: EOS 241".
 - The label drawing, centred, with the antenna behind the print and the size arrows.
 - One line in bold italic capitals: "TAG PLACEMENT AS SEEN THROUGH THE FACE OF THE LABEL. TAG ORIENTATION MAY
@@ -220,6 +225,22 @@ Three stages, each its own plan, branch and pull request: library, then builder,
 - Jobs with no UPC get their proof from a picker, and the choice is remembered per customer and part number.
 - A job never has its proof swapped by itself. **Get approved proof** on the job does it when someone asks.
 - The MCC sample PDF and the registry workbook hold customer data and are not added to the repo.
+
+## Built differently in stage 2
+- A missing number of labels is a reminder. It does not stop the PDF.
+- UPC-A codes show as "UPC Number" on the proof, EAN-13 as "EAN Number", and other data formats show their own parts.
+- A new proof starts on size L, not S.
+- Picking a layout from the spec sheet puts items back in their usual places.
+- There is no SAMPLE mark on the label. Make PDF still refuses while anything on the label is a placeholder, and says what.
+- Edit details also corrects an open draft, and Revise starts with the proof's current details.
+- Saving a new label for an item that already has a proof offers to make it that proof's next version.
+- All six antennas come from Tageos's datasheets, EOS-241 too (not the MCC sample). EOS-430 is the M730 version.
+  EOS-261-M730 is 21 mm tall as Tageos draws it; the datasheet's text says 20. The files are in `static/proofs/inlays/`. A drawing with a size in mm is shown at that size.
+- The spec sheet shows each size's antenna too.
+- The label preview is always twice its real size. There are no size buttons.
+- Drawing on the label is its own file, `static/proofs/label-editor.js`.
+- `rollprint.to_pdf` now waits for the finished PDF and closes the browser itself. On some PCs Edge restarts itself, and
+  the old code gave up before the PDF existed. Roll sheets use the same code.
 
 ## Left to the builder
 - Table and column names, and how the page code is split into files and loaded.

@@ -13,9 +13,21 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Changed
+- Holds show in Needs attention after 1 working day, even if the job has a note, and the line says who the job is waiting on. Resume puts a job that never started back to Pending.
+- Themes: Ocean is now the default. The button at the top switches between light and dark, and the other themes moved to Settings -> Appearance. The phone pages keep the light/dark button and follow the theme last used on that device.
+
 ### Added
-- Proofs: a new Proofs screen under Jobs. Search every proof by customer, UPC, item or proof number, preview and print its PDF, add a proof or a new version from a PDF, and mark a version approved with the date, who approved it and a reference. Older versions stay viewable and every change is logged. Import old registry brings in the Excel proof registry once, and Export writes it back out as a workbook.
-- Jobs: a Needs attention list at the top shows rolls left running overnight, jobs with every roll done but not completed, holds with no note after 2 days, jobs due soon that haven't started, jobs whose proof wasn't found, and how many jobs are late. Each line has one button to deal with it, and Later hides it for everyone until tomorrow, for 3 days, or until something changes. New jobs now record whether their proof was found.
+- Proofs opens on what you are working on: drafts, proofs with the customer and jobs with no proof, with the selected one beside the list. New request saves an emailed request as a draft, with who asked, when it is needed and the email. The full list is under Archive. A draft that is no longer needed can be deleted.
+- Proof builder: pick a layout, type the label and Job Manager makes the proof PDF.
+- Settings has an Inlays list: each inlay's label size and the antenna drawing shown on proofs. The antennas of the six Tageos inlays are included.
+- Ready to run checklist: a new job can't start until six checks are closed (material counted with its stock number, material location, approved proof, layout, encoding, template). Encoding is closed by typing the last 5 of a printed sample's EPC, which is checked against the job's serials. The app fills in proof, layout and template; people close the rest and their name is saved. A button on the job, in Roll tracking and in the jobs table shows how many are closed and opens the checklist in its own window. Jobs made before this are not affected. `[checklist] new_jobs = no` in `config.ini` stops giving it to new jobs.
+- Hold asks why: putting a job on hold now asks for a reason, who it is waiting on and your name. The reason shows on the job, in the jobs table, in Roll tracking and on the handheld, and it can be changed later. Jobs can be put on hold before they start. Starting a roll on a held job shows the reason and asks first.
+- Proofs: a new Proofs screen under Jobs. Search every proof by any of its details (customer, UPC, item, size, inlay, notes, proof number), with small typos in words forgiven, filter with one entry per size however it was typed, preview and print its PDF, add a proof or a new version from a PDF, and mark a version approved with the date, who approved it and a reference. Older versions stay viewable and every change is logged. Import old registry brings in the Excel proof registry once, and Export writes it back out as a workbook.
+- Jobs: a Needs attention list beside the job table, above Priority and Activity (above the table on narrow windows), shows rolls left running overnight, jobs with every roll done but not completed, holds with no note after 2 days, jobs due soon that haven't started, jobs whose proof wasn't found, and how many jobs are late. It shows 3 lines until Show all is pressed. Each line has one button to deal with it, and Later hides it for everyone until tomorrow, for 3 days, or until something changes. New jobs now record whether their proof was found.
+
+### Fixed
+- Roll sheets: on some PCs Edge closed before the PDF was ready, so the sheet did not print. Job Manager now waits for it.
 
 ## [3.8.0] - 2026-12-18
 

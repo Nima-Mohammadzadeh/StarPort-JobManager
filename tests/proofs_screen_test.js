@@ -7,8 +7,8 @@ const path = require('node:path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'templates', 'index.html'), 'utf8');
 const m = html.match(/\/\* proofs-logic:start \*\/([\s\S]*?)\/\* proofs-logic:end \*\//);
 assert.ok(m, 'proofs-logic markers not found in templates/index.html');
-const {proofStateText, proofStateClass, proofDay, proofPickVersion, proofVersionLine, proofApprovalLine, proofLogText, proofImportSummary, proofUndoText, proofSizeProblem} =
-  new Function(m[1] + '; return {proofStateText, proofStateClass, proofDay, proofPickVersion, proofVersionLine, proofApprovalLine, proofLogText, proofImportSummary, proofUndoText, proofSizeProblem};')();
+const {proofStateText, proofStateClass, proofDay, proofPickVersion, proofVersionLine, proofApprovalLine, proofLogText, proofImportSummary, proofUndoText, proofSizeProblem, proofInbox} =
+  new Function(m[1] + '; return {proofStateText, proofStateClass, proofDay, proofPickVersion, proofVersionLine, proofApprovalLine, proofLogText, proofImportSummary, proofUndoText, proofSizeProblem, proofInbox};')();
 
 const p = (approved_n, pending_n, pending_state, versions) => ({approved_n, pending_n, pending_state, versions});
 
@@ -93,4 +93,23 @@ test('proofSizeProblem: width and height go together', () => {
   assert.strictEqual(proofSizeProblem('', ''), '');
   assert.strictEqual(proofSizeProblem('4', ''), 'Enter both width and height, or neither.');
   assert.strictEqual(proofSizeProblem('', '2'), 'Enter both width and height, or neither.');
+});
+
+test('the builder log lines read plainly', () => {
+  assert.strictEqual(proofLogText({kind: 'saved'}), 'Draft saved');
+  assert.strictEqual(proofLogText({kind: 'pdf'}), 'PDF made');
+});
+
+test('proofInbox', () => {
+  const base = {id: 1, customer: 'Acme', description: 'Hang tag', item: 'x', n: 1, waiting: [], since: '2026-12-20 09:00:00', by: 'Dana', when: null, needed_by: null, asked_by: null, late: false, soon: false};
+  const g = proofInbox({
+    need: [{job_id: 5, ticket: '40121', jobs: 1, due: '2026-10-31', late: true, customer: 'Acme', description: 'Care label'}, {job_id: 6, ticket: '40130', jobs: 3, due: null, late: false, customer: 'Acme', description: ''}],
+    drafts: [{...base, asked_by: 'Maria', needed_by: '2026-12-22', when: '2026-12-22', soon: true, waiting: ['item number']}, {...base, id: 2, when: '2026-12-19', late: true, n: 2}, {...base, id: 3}],
+    awaiting: [{...base, id: 4, days: 0, slow: false}, {...base, id: 7, days: 1, slow: false, asked_by: 'Joe'}, {...base, id: 8, days: 6, slow: true, n: 2}]}, '2026-12-21');
+  assert.deepStrictEqual(g.map(x => [x.title, x.rows.length]), [['Drafts', 3], ['With the customer', 3], ['Jobs with no proof', 2]]);
+  assert.deepStrictEqual(g.flatMap(x => x.rows.map(r => [r.key, r.chip, r.tone, r.sub])), [
+    ['p1', 'Needed 12/22', 'warn', 'Asked by Maria · needs item number'], ['p2', 'Job due 12/19', 'bad', 'v2 · Saved 12/20 by Dana'], ['p3', '', '', 'Saved 12/20 by Dana'],
+    ['p4', 'Today', '', ''], ['p7', '1 day', '', 'Asked by Joe'], ['p8', '6 days', 'warn', 'v2'],
+    ['j5', 'Due 10/31', 'bad', 'Job 40121'], ['j6', '', '', 'Job 40130 and 2 more']]);
+  assert.deepStrictEqual(proofInbox({need: [], drafts: [], awaiting: []}, '2026-12-21'), []);
 });

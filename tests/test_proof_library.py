@@ -24,9 +24,9 @@ def test_migration_adds_proof_tables(jm):
                               "width", "height", "inlay", "created_at", "updated_at"]
     assert cols("proof_versions") == ["id", "proof_id", "n", "pf_number", "state", "source", "pdf_path", "sha256",
                                       "spec", "proof_date", "notes", "approved_by", "approved_on", "approval_ref",
-                                      "made_by", "created_at", "superseded_at"]
+                                      "made_by", "created_at", "superseded_at", "asked_by", "needed_by", "request"]
     assert cols("proof_log") == ["id", "ts", "proof_id", "version_id", "kind", "actor", "detail"]
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == jm.migrations.LATEST == 6
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == jm.migrations.LATEST >= 6
 
 
 def test_proof_root_defaults_beside_the_registry(jm):
@@ -113,6 +113,48 @@ def test_search_words_filters_and_paging(lib):
     assert (d["total"], d["page"], d["pages"]) == (3, 1, 1)
     assert d["customers"] == ["AB&R", "Central", "Jakes Lures"] and "3.00 x 1.00" in d["sizes"]
     assert lib.open_count(lib.conn) == 3
+
+
+def test_search_looks_at_every_property(lib):
+    _add(lib, customer="Jakes Lures", item="052702100021", label_size="2.91 x 0.47", inlay="EOS-430")
+    x = _add(lib, customer="AB&R", item="Purple Square", width="3", height="1")
+    lib.approve(lib.conn, x["version_id"], "2026-12-20", "Kim", "Kim said go", "Dana", NOW)
+    s = lambda q: [p["item"] for p in lib.search(lib.conn, q=q)["proofs"]]
+    for q in ("jakes 2.91", "jake's lures", "eos430", "2.91x.47", "2.91 X 0.47"):
+        assert s(q) == ["052702100021"], q
+    for q in ("abr", "3x1", "3 x 1", "kim said", "approved purple", x["pf_number"]):
+        assert s(q) == ["Purple Square"], q
+    assert s("jakes 12.91") == [] and s("052702100022") == []          # numbers are never guessed
+
+
+def test_search_forgives_a_typo_only_when_nothing_matches_exactly(lib):
+    _add(lib, customer="Jakes Lures", item="052702100021", label_size="2.91 x 0.47")
+    _add(lib, customer="Jaks Tackle", item="Bin tag")
+    d = lib.search(lib.conn, q="jaks")
+    assert [p["item"] for p in d["proofs"]] == ["Bin tag"] and d["close"] is False
+    d = lib.search(lib.conn, q="lurse 2.91")
+    assert [p["item"] for p in d["proofs"]] == ["052702100021"] and d["close"] is True
+    assert lib.search(lib.conn, q="zebra")["total"] == 0
+
+
+def test_one_size_typed_differently_is_one_size(lib):
+    spellings = ["3.00 x 1.00", "3.00 x1.00", "3.000 x 1.000 in", '3" X 1"', "1.77 x 0.72", "3 in round"]
+    for i, text in enumerate(spellings):
+        _add(lib, item=f"Tag {i}", label_size=text)
+    d = lib.search(lib.conn, label_size="3.00 x 1.00")
+    assert d["total"] == 4 and {p["label_size"] for p in d["proofs"]} == {"3.00 x 1.00"}
+    assert d["sizes"] == ["1.77 x 0.72", "3 in round", "3.00 x 1.00"]
+    assert lib.get(lib.conn, d["proofs"][0]["id"])["proof"]["label_size"] == "3.00 x 1.00"
+    stored = {r[0] for r in lib.conn.execute("SELECT label_size FROM proofs")}
+    assert stored == set(spellings)                                    # what was typed is kept, for Export
+
+
+def test_sizes_the_team_counts_as_one(lib):
+    for i, text in enumerate(["1.76 x 0.71", "1.764 x 0.7188", "3.81 x 0.500 in", "4.00 x 6.00", "6.00 x 4.00"]):
+        _add(lib, item=f"Tag {i}", label_size=text)
+    assert lib.search(lib.conn)["sizes"] == ["1.76 x 0.71", "3.825 x 0.50", "4.00 x 6.00", "6.00 x 4.00"]
+    assert lib.search(lib.conn, label_size="1.76 x 0.71")["total"] == 2
+    assert lib.search(lib.conn, q="1.76x0.71")["total"] == 2 and lib.search(lib.conn, q="3.825")["total"] == 1
 
 
 def test_update_proof_logs_what_changed(lib):

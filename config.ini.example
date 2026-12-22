@@ -35,3 +35,8 @@ print_command =
 roll_sheet = host
 # Blank = find Microsoft Edge or Chrome by itself.
 browser =
+
+[checklist]
+# yes = every new job gets the Ready to run checklist and can't start until all its lines are closed.
+# no  = new jobs don't get it. Jobs that already have one keep it.
+new_jobs = yes

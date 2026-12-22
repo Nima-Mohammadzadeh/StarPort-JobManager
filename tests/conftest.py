@@ -11,7 +11,7 @@ import pytest
 
 SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP_MODULES = ("config", "db", "migrations", "job_build", "serial_registry", "serial_store", "sheet_serials", "generators", "checklist_generator",
-               "lists", "stock_parts", "proofs", "rollprint", "attention", "proof_library", "app", "backup", "restore_backup", "import_old")
+               "lists", "stock_parts", "proofs", "rollprint", "holds", "ready", "epc_sample", "attention", "proof_library", "proof_todo", "proof_pdf", "app", "backup", "restore_backup", "import_old")
 
 
 def _upc(n):
@@ -90,6 +90,7 @@ def jm(tmp_path):
     os.makedirs(h.customers)
     with open(os.path.join(root, "config.ini"), "w") as fh:
         fh.write(f"[paths]\ndatabase =\nserial_registry =\nz_drive_base = {h.customers}\n"
+                 "[checklist]\nnew_jobs = no\n"          # most tests start a job straight away; test_ready.py turns it on
                  "[server]\nhost = 127.0.0.1\nport = 5999\n")
     h.load()
     h.set_backup_dir()

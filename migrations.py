@@ -19,9 +19,13 @@ Adding a change to the database
     the END of MIGRATIONS with the next number. Never edit or reorder a step that
     has shipped: a database that already ran it will not run it again.
 """
+import base64
+import os
 import sqlite3
 from datetime import datetime
 
+import holds as HOLDS
+import ready as READY
 import serial_store as SS
 import sheet_serials as SHEETS_SEQ
 import stock_parts as STOCK
@@ -146,6 +150,44 @@ def _v6_proofs(conn):
     conn.execute("CREATE INDEX IF NOT EXISTS idx_proof_versions_proof ON proof_versions(proof_id)")
 
 
+INLAY_ART = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "proofs", "inlays")
+
+
+def _inlay_art(name):
+    """The antenna drawing that comes with the app (from Tageos's datasheets, in mm), or None."""
+    try:
+        with open(os.path.join(INLAY_ART, name + ".svg"), "rb") as fh:
+            return "data:image/svg+xml;base64," + base64.b64encode(fh.read()).decode()
+    except OSError:
+        return None
+
+
+def _v7_inlays(conn):
+    """Inlays: the label size each one fits (a key in the proof builder) and its antenna drawing, a data URL."""
+    conn.execute("CREATE TABLE IF NOT EXISTS inlays (name TEXT PRIMARY KEY, size_key TEXT, drawing TEXT)")
+    conn.executemany("INSERT OR IGNORE INTO inlays (name, size_key, drawing) VALUES (?, ?, ?)", [(n, k, _inlay_art(n)) for n, k in (
+        ("EOS-241-M830", "L"), ("EOS-261-M830", "Y"), ("EOS-261-M730", "Y"),
+        ("EOS-430", "S"), ("EOS-300-M730", "B"), ("EOS-450-M730", "W"))])
+
+
+def _v8_holds(conn):
+    """Hold asks why (holds.py): one row per hold, with its reason and who it is waiting on."""
+    HOLDS.init_schema(conn)
+
+
+def _v9_ready(conn):
+    """Ready to run checklist (ready.py): one row per tick. Jobs made before this have no checklist."""
+    READY.init_schema(conn)
+
+
+def _v10_requests(conn):
+    """Who asked for a proof version, when it is needed, and the email's text."""
+    have = {r[1] for r in conn.execute("PRAGMA table_info(proof_versions)")}
+    for c in ("asked_by", "needed_by", "request"):
+        if c not in have:
+            conn.execute(f"ALTER TABLE proof_versions ADD COLUMN {c} TEXT")
+
+
 # (version, what it does, function). Add new steps at the end; never change one that has shipped.
 MIGRATIONS = [
     (1, "tables and columns as of Job Manager 3.3", _v1_baseline),
@@ -154,6 +196,10 @@ MIGRATIONS = [
     (4, "label material and ribbon color on jobs", _v4_material),
     (5, "needs attention: proof result on jobs, hidden lines", _v5_attention),
     (6, "proofs library: proofs, versions, log", _v6_proofs),
+    (7, "inlays: label size and antenna drawing", _v7_inlays),
+    (8, "holds: reason and who the job is waiting on", _v8_holds),
+    (9, "ready to run checklist: ticks, and when a job passed", _v9_ready),
+    (10, "proof requests: who asked, needed by, and the email", _v10_requests),
 ]
 LATEST = MIGRATIONS[-1][0]
 

@@ -4,6 +4,10 @@ Picked from the idea board (https://claude.ai/artifact/RfBeFhx7rbrYrP2DztaZyT) a
 (https://claude.ai/artifact/Kh8L5y6pDTve2tp11pvJYv). Each one gets its own design before it is built. Listed in the
 suggested order.
 
+**Built:** Hold asks why and the Ready to run checklist (12/21).
+
+Next, in the suggested order:
+
 1. **Ctrl+K: type a ticket, act on it** (like Linear). From any screen, open a box, type or scan a ticket, then open
    the job, jump to a roll, hold it or print its roll sheet. Small.
 2. **Job progress line** (like parcel tracking). Steps at the top of the job pane: created, proof printed, roll sheet

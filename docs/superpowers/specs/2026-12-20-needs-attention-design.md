@@ -20,14 +20,14 @@ never changes a job by itself: only its buttons do, and each button does just wh
   timer job, and the stored alerts could drift from the real job state.
 
 ## Where and how it looks
-- A panel at the top of the Jobs screen, above search. Its header reads "Needs attention" with the count, and it
+- A panel to the right of the job table, above Priority and Activity (above the table on narrow windows). Its header reads "Needs attention" with the count, and it
   folds down to that one line. Each PC remembers whether it is folded.
 - When nothing needs attention, the panel is not shown.
 - The Jobs item in the sidebar shows the count in an amber badge.
 - Each line has a kind label, the ticket number, one sentence, a smaller detail line, one main button and **Later**.
   Clicking the ticket opens the job pane.
-- Lines are ordered by rule, in the table order below, then by due date. After 8 lines, a "Show all (N)" link
-  shows the rest.
+- Lines are ordered by rule, in the table order below, then by due date. After 3 lines, a "Show all (N)" link
+  shows the rest, and "Show less" folds them back.
 - The panel refreshes when Jobs loads and whenever the 15-second check refreshes the job list.
 
 ## The six lines

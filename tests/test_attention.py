@@ -121,18 +121,41 @@ def _note(jm, job_id, ts):
     _sql(jm, "INSERT INTO job_notes (job_id, author, body, created_at) VALUES (?,?,?,?)", (job_id, "Sam", "why", ts))
 
 
-def test_hold_threshold_and_note(jm):
+def _reason(jm, job_id, ts, who="Dana", note="New artwork"):
+    _sql(jm, "INSERT INTO job_holds (job_id, reason, waiting_on, note, held_at, held_by) VALUES (?,?,?,?,?,?)",
+         (job_id, "Proof", who, note, ts, "Sam"))
+
+
+def test_hold_shows_after_a_working_day_even_with_a_note(jm):
     a = _mk(jm, 1, [], status="On Hold")
-    _hold(jm, a, "2026-12-15 09:00:00")
+    _reason(jm, a, "2026-12-16 09:00:00")
+    _note(jm, a, "2026-12-17 10:00:00")
+    b = _mk(jm, 2, [], status="On Hold")
+    _reason(jm, b, "2026-12-17 09:01:00")
     got = [i for i in _items(jm) if i["kind"] == "hold"]
     assert [i["job_id"] for i in got] == [a]
-    assert got[0]["text"] == "On hold for 3 days with no note saying why"
-    assert "held by Dana 12/15" in got[0]["detail"]
-    _note(jm, a, "2026-12-16 10:00:00")
-    assert not [i for i in _items(jm) if i["kind"] == "hold"]
-    b = _mk(jm, 2, [], status="On Hold")
-    _hold(jm, b, "2026-12-17 09:00:00")
-    assert not [i for i in _items(jm) if i["kind"] == "hold"]
+    assert got[0]["text"] == "Waiting on Dana for 2 working days"
+    assert got[0]["action"] == {"type": "hold"}
+    assert "Proof" in got[0]["detail"] and "New artwork" in got[0]["detail"] and "held by Sam 12/16" in got[0]["detail"]
+
+
+def test_hold_without_a_reason(jm):
+    a = _mk(jm, 1, [], status="On Hold")
+    _hold(jm, a, "2026-12-17 09:00:00")
+    got = [i for i in _items(jm) if i["kind"] == "hold"]
+    assert got[0]["text"] == "On hold for 1 working day with no reason"
+    assert got[0]["action"] == {"type": "hold_add"} and "held by Dana 12/17" in got[0]["detail"]
+
+
+def test_hold_later_ignores_the_day_count_but_not_a_new_reason(jm):
+    a = _mk(jm, 1, [], status="On Hold")
+    _reason(jm, a, "2026-12-16 09:00:00")
+    line = lambda now: next(i for i in _items(jm, now) if i["kind"] == "hold")
+    monday = datetime(2026, 12, 21, 9, 0)
+    assert line(NOW)["text"] != line(monday)["text"] and line(NOW)["facts"] == line(monday)["facts"]
+    was = line(NOW)["facts"]
+    _sql(jm, "UPDATE job_holds SET waiting_on='Prepress' WHERE job_id=?", (a,))
+    assert line(NOW)["facts"] != was
 
 
 def test_hold_counts_from_latest_hold(jm):

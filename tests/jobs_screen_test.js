@@ -19,10 +19,10 @@ test('nothing saved or a bad value falls back to Priority', () => {
   assert.strictEqual(jsSideTab('bogus'), 'priority');
 });
 
-test('the attention list shows 8 lines, then Show all', () => {
+test('the attention list shows 3 lines, then Show all', () => {
   const items = Array.from({length: 10}, (_, i) => ({key: 'k' + i}));
   const a = jsAttnVisible(items, false);
-  assert.strictEqual(a.shown.length, 8); assert.strictEqual(a.more, 2);
+  assert.strictEqual(a.shown.length, 3); assert.strictEqual(a.more, 7);
   const b = jsAttnVisible(items, true);
   assert.strictEqual(b.shown.length, 10); assert.strictEqual(b.more, 0);
   assert.strictEqual(jsAttnVisible(items.slice(0, 3), false).more, 0);

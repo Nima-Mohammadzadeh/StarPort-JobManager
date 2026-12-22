@@ -77,17 +77,54 @@ def test_sheets_print_one_after_another(jm, host):
     assert len(host.printed) == 3 and len(set(host.printed)) == 3
 
 
+def fake_browser(monkeypatch, body):
+    """Run a small Python program in place of Edge; `out` in it is the file it was asked to write. Returns what was started."""
+    import subprocess
+    import sys
+    import rollprint
+    ran, real = [], subprocess.Popen
+    def popen(cmd, **k):
+        if cmd[0] != "edge.exe":
+            return real(cmd, **k)
+        out = next(c for c in cmd if c.startswith("--print-to-pdf=")).split("=", 1)[1]
+        ran.append((cmd, k, real([sys.executable, "-c", f"import time\nout = {out!r}\n" + body], **k)))
+        return ran[-1][2]
+    monkeypatch.setattr(rollprint, "find_browser", lambda: "edge.exe")
+    monkeypatch.setattr(rollprint.subprocess, "Popen", popen)
+    return ran
+
+
+WRITE = "open(out, 'wb').write(b'%PDF-1.4' + b'0' * 200 + b'%%EOF\\n')\n"
+
+
 def test_to_pdf_runs_headless_with_its_own_profile(monkeypatch, tmp_path):
     import rollprint
-    seen = {}
-    monkeypatch.setattr(rollprint, "find_browser", lambda: "edge.exe")
+    monkeypatch.setenv("__COMPAT_LAYER", "DetectorsAppHealth")
+    ran = fake_browser(monkeypatch, WRITE)
     html = tmp_path / "s.html"; html.write_text("<p>x</p>")
-    def fake_run(cmd, **k):
-        seen["cmd"] = cmd
-        open(next(c for c in cmd if c.startswith("--print-to-pdf=")).split("=", 1)[1], "wb").write(b"%PDF-1.4" + b"0" * 200)
-    monkeypatch.setattr(rollprint.subprocess, "run", fake_run)
     out = tmp_path / "Roll sheet.pdf"
     assert rollprint.to_pdf(str(html), str(out)) is None and out.read_bytes().startswith(b"%PDF-")
-    cmd = seen["cmd"]
+    cmd, k, _ = ran[0]
     assert "--headless=new" in cmd and any(c.startswith("--user-data-dir=") for c in cmd) and cmd[-1].startswith("file://")
+    assert "__COMPAT_LAYER" not in k["env"]             # with it, Edge restarts itself and the first process ends at once
     assert not (tmp_path / "Roll sheet.pdf.part").exists()
+
+
+def test_to_pdf_closes_a_browser_that_stays_open(monkeypatch, tmp_path):
+    import time
+    import rollprint
+    ran = fake_browser(monkeypatch, WRITE + "time.sleep(60)")
+    html = tmp_path / "s.html"; html.write_text("<p>x</p>")
+    t = time.time()
+    assert rollprint.to_pdf(str(html), str(tmp_path / "a.pdf")) is None and time.time() - t < 20
+    assert ran[0][2].poll() is not None
+
+
+def test_to_pdf_says_what_went_wrong(monkeypatch, tmp_path):
+    import rollprint
+    html = tmp_path / "s.html"; html.write_text("<p>x</p>")
+    fake_browser(monkeypatch, "")
+    assert rollprint.to_pdf(str(html), str(tmp_path / "a.pdf")) == "The browser did not produce a PDF of the roll sheet."
+    ran = fake_browser(monkeypatch, "time.sleep(60)")
+    assert rollprint.to_pdf(str(html), str(tmp_path / "a.pdf"), timeout=2, what="proof") == "Making the proof PDF took longer than 2 seconds."
+    assert ran[0][2].poll() is not None and not (tmp_path / "a.pdf").exists()

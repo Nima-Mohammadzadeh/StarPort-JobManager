@@ -1,0 +1,148 @@
+// Tests for the proof builder's logic that doesn't touch the page (static/proofs/builder.js).
+const test = require('node:test');
+const assert = require('node:assert');
+const E = require('../static/proofs/label-engine.js');
+const B = require('../static/proofs/builder.js');
+
+E.setMeasurer((t, fs) => t.length * fs * 0.55);
+const full = () => { const s = E.newSpec('L'); Object.assign(s.fields, {customer: 'Central', desc: 'FINCH', item: '134-A', upc: '719195001340', gcp: '0719195', locking: 'Permalock'}); return s; };
+
+test('a new label is filled from a proof that has none', () => {
+  const s = B.specFromProof({customer: 'Central', kind: 'upc', item: '719195001340', description: 'FINCH', client_item_code: '134-A', width: 1.764, height: 0.718, inlay: 'EOS-241-M830'});
+  assert.strictEqual(s.size, 'L');
+  assert.deepStrictEqual([s.fields.customer, s.fields.upc, s.fields.item, s.fields.desc, s.fields.clientcode, s.fields.inlay],
+    ['Central', '719195001340', '', 'FINCH', '134-A', 'EOS-241-M830']);
+});
+test('an old registry inlay name finds its full name, and an unknown one is kept', () => {
+  assert.strictEqual(B.specFromProof({kind: 'item', item: 'x', inlay: 'EOS-430'}).fields.inlay, 'EOS-430');
+  assert.strictEqual(B.specFromProof({kind: 'item', item: 'x', inlay: 'EOS-241'}).fields.inlay, 'EOS-241-M830');
+  assert.strictEqual(B.specFromProof({kind: 'item', item: 'x', inlay: 'Odd one'}).fields.inlay, 'Odd one');
+});
+test('a size that is not a standard one becomes a custom size', () => {
+  const s = B.specFromProof({customer: 'A', kind: 'item', item: 'Hang tag', width: 4, height: 2});
+  assert.deepStrictEqual([s.size, s.fields.cw, s.fields.ch, s.fields.item, s.fields.upc], ['C', '4', '2', 'Hang tag', '']);
+});
+test('revise starts from the newest version that has a label', () => {
+  const p = {customer: 'Central', kind: 'item', item: 'x', description: 'FINCH'}, text = JSON.stringify(full());
+  const from = versions => B.startFrom({proof: {id: 7, ...p}, versions});
+  const draft = from([{id: 3, n: 2, state: 'draft', spec: text}, {id: 1, n: 1, state: 'approved', spec: null}]);
+  assert.deepStrictEqual([draft.proofId, draft.versionId, draft.base], [7, 3, text]);
+  const revise = from([{id: 3, n: 2, state: 'awaiting', spec: null}, {id: 1, n: 1, state: 'superseded', spec: text}]);
+  assert.deepStrictEqual([revise.versionId, revise.base, revise.spec.fields.desc], [null, null, 'FINCH']);
+  assert.strictEqual(from([{id: 1, n: 1, state: 'approved', spec: null}]).spec.fields.customer, 'Central');
+});
+test('a spec file saved by the prototype opens with the new fields filled in', () => {
+  const s = B.readSpecFile('\uFEFF' + JSON.stringify({app: 'Label Spec Builder', format: 1, state: {v: 1, size: 'S', fields: {customer: 'Acme', desc: 'Tag', serial: '26000000000'}, checks: {sd: true}}}));
+  assert.deepStrictEqual([s.size, s.fields.customer, s.fields.serial, s.fields.dmnumber, s.fields.printcolor, s.fields.locking], ['S', 'Acme', '26000000000', 'N/A', 'Black', '']);
+});
+test('any other file is refused', () => {
+  for (const t of ['', 'x', '[]', 'null', '{}', '{"app":"Other","state":{"fields":{}}}', '{"app":"Label Spec Builder","state":{}}', '{"app":"Label Spec Builder"}'])
+    assert.throws(() => B.readSpecFile(t), {message: 'That is not a Label Spec Builder file.'});
+});
+test('what stops the PDF', () => {
+  const why = (f = {}, c = {}) => { const s = full(); Object.assign(s.fields, f); Object.assign(s.checks, c); return B.pdfBlock(E.render(s)); };
+  assert.strictEqual(why(), '');
+  assert.strictEqual(why({locking: ''}), '1 thing to fix first.');
+  assert.strictEqual(why({}, {nsPlen: true}), 'Waiting on the customer.');
+  assert.match(why({xtra: '[{"id":"x1","k":"desc","t":""}]'}), /placeholder/);
+});
+test('undo and redo', () => {
+  let t = 0;
+  const h = B.history(() => t);
+  h.push('a'); t += 1000; h.push('b'); t += 1000; h.push('c');
+  assert.deepStrictEqual([h.go(-1), h.go(-1), h.go(-1), h.go(1)], ['b', 'a', null, 'b']);
+  t += 1000; h.push('d');
+  assert.deepStrictEqual([h.can(1), h.go(-1)], [false, 'b']);
+});
+test('typing quickly is one undo step, and the first state is never lost', () => {
+  let t = 0;
+  const h = B.history(() => t);
+  h.push('a'); t += 100; h.push('ab'); t += 100; h.push('abc');
+  assert.strictEqual(h.go(-1), 'a');
+  assert.strictEqual(h.go(-1), null);
+});
+test('revise keeps what was corrected with Edit details', () => {
+  const old = JSON.stringify(full());
+  const from = p => B.startFrom({proof: {id: 7, customer: 'Central', kind: 'upc', item: '719195001340', description: 'FINCH', client_item_code: null, width: 1.764, height: 0.718, inlay: 'EOS-241-M830', ...p},
+    versions: [{id: 1, n: 1, state: 'approved', spec: old}]}).spec;
+  assert.deepStrictEqual(from({}), E.cleanSpec(JSON.parse(old)));
+  const s = from({customer: 'Central Pet', description: 'FINCH CLUB', client_item_code: 'NEW', item: '036000291452', width: 1.85, height: 0.91, inlay: 'EOS-261-M830'});
+  assert.deepStrictEqual([s.fields.customer, s.fields.desc, s.fields.clientcode, s.fields.upc, s.size, s.fields.inlay], ['Central Pet', 'FINCH CLUB', 'NEW', '036000291452', 'Y', 'EOS-261-M830']);
+  const plain = from({kind: 'item', item: 'Tray tag', width: 4, height: 2});
+  assert.deepStrictEqual([plain.fields.item, plain.fields.upc, plain.size, plain.fields.cw, plain.fields.ch], ['Tray tag', '', 'C', '4', '2']);
+});
+test('a draft whose size was corrected with Edit details opens at that size', () => {
+  const s = {...full(), w: 3, h: 1};
+  const d = B.startFrom({proof: {id: 7}, versions: [{id: 3, n: 1, state: 'draft', spec: JSON.stringify(s)}]});
+  assert.deepStrictEqual([d.spec.size, d.spec.fields.customer], ['W', 'Central']);
+});
+
+/* The screen itself, on a stand-in page: only what the person's actions send to the server. */
+function screen(answers = {}) {
+  const vm = require('node:vm'), fs = require('node:fs'), path = require('node:path');
+  const node = () => ({value: '', dataset: {}, style: {}, on: {}, classList: {toggle() {}, add() {}, remove() {}, contains: () => false}, setAttribute() {}, getAttribute: () => null, removeAttribute() {},
+    hasAttribute: () => false, addEventListener(t, f) { this.on[t] = f; }, querySelectorAll: () => [], querySelector: () => null, closest: () => null, focus() {}, scrollIntoView() {}, appendChild() {}, insertAdjacentElement() {}});
+  const nodes = {}, w = {calls: [], confirms: [], names: 0, LabelEngine: E, LabelEditor: () => ({reset() {}, drawn() {}, disarm() {}, remove() {}}), META: {}, setTimeout, console,
+    addEventListener() {}, scrollTo() {}, toast() {}, showView() {}, openProof() {}, proofWho: async () => { w.names++; return true; }, confirm: t => { w.confirms.push(t); return answers.confirm !== false; },
+    api: async (url, o) => {
+      if (url === '/api/inlays') return [{name: 'EOS-241-M830', size_key: 'L', drawing: 'data:image/png;base64,AAAA'}, {name: 'EOS-261-M830', size_key: 'Y'}];
+      if (o) w.calls.push([url, o.body]);
+      const a = answers[url]; if (typeof a === 'function') return a(o && o.body);
+      return a || {proof_id: 1, version_id: 2, spec: 'saved', pf_number: 'PF-1'};
+    },
+    document: {addEventListener() {}, getElementById: id => nodes[id] || (nodes[id] = node()), createElement: node, body: node(), head: node()}};
+  w.window = w.self = w; vm.createContext(w);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'static', 'proofs', 'builder.js'), 'utf8'), w);
+  w.type = (f, value) => nodes['v-proofbuilder'].on.input({target: {value, dataset: {f}}});
+  w.node = id => w.document.getElementById('pb-' + id);
+  return w;
+}
+const plain = x => JSON.parse(JSON.stringify(x));
+
+test('an opened spec file is a new label, whatever proof was open', async () => {
+  const w = screen(), spec = full(); spec.fields.customer = 'Beta';
+  await w.builderOpen({proofId: 7, versionId: 3, base: 'alpha', spec: full(), title: 'Alpha 719195001340'});
+  await w.builderOpenFile({files: [{name: 'beta.json', text: async () => JSON.stringify({app: 'Label Spec Builder', state: spec})}], value: ''});
+  assert.strictEqual(w.node('title').textContent, 'New proof');
+  assert.strictEqual(w.builderDirty(), true);
+  await w.builderSave();
+  assert.deepStrictEqual([w.calls[0][1].proof_id, w.calls[0][1].base, w.calls[0][1].spec.fields.customer], [null, null, 'Beta']);
+});
+test('a custom size keeps its inlay, and an inlay can be picked for it', async () => {
+  const w = screen();
+  await w.builderOpen({spec: full()});
+  w.type('cw', '2'); w.type('ch', '1');
+  assert.deepStrictEqual([w.builderSpec().size, w.builderSpec().fields.inlay], ['C', 'EOS-241-M830']);
+  w.type('inlay', 'EOS-261-M830');
+  assert.deepStrictEqual([w.builderSpec().size, w.builderSpec().fields.cw, w.builderSpec().fields.inlay], ['C', '2', 'EOS-261-M830']);
+});
+test('a new label for an item that has a proof can become its next version', async () => {
+  const taken = b => { if (b.proof_id === null) throw Object.assign(new Error('taken'), {status: 409, data: {proof_id: 9}}); return {proof_id: 9, version_id: 4, spec: 'saved'}; };
+  const yes = screen({'/api/proofs/drafts': taken, '/api/proofs/9': {proof: {id: 9}, versions: [{state: 'approved'}]}});
+  await yes.builderOpen({spec: full()}); await yes.builderSave();
+  assert.deepStrictEqual(plain(yes.calls.map(c => c[1].proof_id)), [null, 9]);
+  const no = screen({confirm: false, '/api/proofs/drafts': taken, '/api/proofs/9': {proof: {id: 9}, versions: [{state: 'approved'}]}});
+  await no.builderOpen({spec: full()}); await no.builderSave();
+  assert.deepStrictEqual([no.calls.length, no.node('msg').textContent], [1, 'taken']);
+  const draft = screen({'/api/proofs/drafts': taken, '/api/proofs/9': {proof: {id: 9}, versions: [{state: 'draft'}]}});
+  await draft.builderOpen({spec: full()}); await draft.builderSave();
+  assert.deepStrictEqual([draft.calls.length, draft.confirms.length], [1, 0]);
+  assert.match(draft.node('msg').textContent, /already has a draft/);
+});
+test('Make PDF asks who is doing it, even when the draft is already saved', async () => {
+  const w = screen();
+  await w.builderOpen({proofId: 7, versionId: 3, base: 'x', spec: full()});
+  await w.builderMakePdf();
+  assert.deepStrictEqual([w.names, w.calls[0][0]], [1, '/api/proofs/versions/3/make-pdf']);
+});
+test('the spec sheet shows the antenna of each size that has a drawing', async () => {
+  const w = screen();
+  await w.builderOpen();
+  w.document.getElementById('v-proofbuilder').on.click({target: {closest: () => ({id: 'pb-sheetbtn', dataset: {}})}});
+  const rows = w.node('sheetrows').innerHTML.split('<section').slice(1);
+  assert.deepStrictEqual(rows.map(r => r.split('class="antenna"').length - 1), [3, 0, 0, 0, 0]);
+});
+test("a label started from a job keeps the job's first serial", () => {
+  assert.strictEqual(B.specFromProof({kind: 'upc', item: '036000291452', serial: '26000005001'}).fields.serial, '26000005001');
+  assert.strictEqual(B.specFromProof({kind: 'upc', item: '036000291452', serial: null}).fields.serial, '26000000001');
+});

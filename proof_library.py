@@ -3,6 +3,7 @@
 Plain functions taking `conn` and `now`; the caller commits. PROOF_ROOT is read as a module global at call
 time so tests can point it elsewhere."""
 
+import difflib
 import hashlib
 import io
 import json
@@ -14,7 +15,7 @@ import shutil
 from datetime import datetime
 
 from config import PROOF_ROOT, PROOF_REGISTRY
-from generators import safe_folder_name
+from generators import safe_folder_name, upc_check_digit
 
 STATE_LABEL = {"draft": "Draft", "awaiting": "Awaiting approval", "approved": "Approved", "superseded": "Superseded"}
 FIELDS = ("customer", "kind", "item", "description", "client_item_code", "label_size", "width", "height", "inlay")
@@ -26,13 +27,13 @@ _SORTS = {
             "p.customer COLLATE NOCASE, p.item COLLATE NOCASE",
     "updated": "p.updated_at {d}, p.customer COLLATE NOCASE, p.item COLLATE NOCASE",
 }
-DUPLICATE = "This customer already has a proof for that item. Add a version to it instead."
+DUPLICATE = "This customer already has a proof for that item. Open that proof and use Revise or Add PDF instead."
 
 
 class ProofError(Exception):
-    def __init__(self, message, code=400):
+    def __init__(self, message, code=400, **extra):
         super().__init__(message)
-        self.code = code
+        self.code, self.extra = code, extra          # extra goes out with the error, e.g. which proof is in the way
 
 
 def _ts(now):
@@ -84,15 +85,36 @@ def size_label(width, height):
     return f"{num(width)} x {num(height)}"
 
 
+_PLAIN_SIZE = re.compile(r'\s*(\d*\.?\d+)\s*(?:"|in)?\s*[x×]\s*(\d*\.?\d+)\s*(?:"|in)?\s*', re.I)
+
+
+# Sizes the old registry measured differently that are one label (decided by the team). Swapped width and height are not.
+_SAME_SIZE = {
+    **dict.fromkeys(("1.76 x 0.718", "1.76 x 0.7188", "1.764 x 0.7188", "1.765 x 0.718"), "1.76 x 0.71"),
+    **dict.fromkeys(("3.80 x 0.50", "3.81 x 0.50"), "3.825 x 0.50"),
+}
+
+
+def shown_size(text):
+    """One spelling for one size: "3.00 x1.00" and '3" x 1" in' read "3.00 x 1.00". Other text is left alone.
+    Only for showing, filtering and searching: the stored text is kept as it was typed."""
+    m = _PLAIN_SIZE.fullmatch(text or "")
+    if not m:
+        return text
+    size = size_label(float(m[1]), float(m[2]))
+    return _SAME_SIZE.get(size, size)
+
+
 def _check_pdf(pdf):
     if not isinstance(pdf, (bytes, bytearray)) or not bytes(pdf[:4]) == b"%PDF":
         raise ProofError("That file is not a PDF.")
 
 
 def _taken(conn, customer, item, except_id=None):
+    """The id of the proof this customer already has for the item, or None."""
     r = conn.execute("SELECT id FROM proofs WHERE lower(customer)=lower(?) AND lower(item)=lower(?) AND id IS NOT ?",
                      (customer, item, except_id)).fetchone()
-    return r is not None
+    return r["id"] if r else None
 
 
 def _customer_folder(conn, customer, name):
@@ -293,6 +315,226 @@ def update_proof(conn, proof_id, fields, who, now):
     log(conn, "edited", now, proof_id, None, who, "Changed " + ", ".join(f))
 
 
+# --- drafts: labels made in the builder ---------------------------------------------------------------------------
+
+SPEC_LIMIT = 2_000_000
+REQUEST = ("asked_by", "needed_by", "request")
+_CHANGED = "Someone else changed this proof just now. Reload it and try again."
+
+
+def _upc_digits(text):
+    """The digits of a UPC, EAN or GTIN with a right check digit (11 digits get theirs added, as on the label), or ""."""
+    d = re.sub(r"\D", "", str(text or ""))
+    if len(d) == 11:
+        return d + str(upc_check_digit(d))
+    if not 12 <= len(d) <= 14:
+        return ""
+    body = [int(c) for c in reversed(d[:-1])]
+    return d if (10 - (sum(body[0::2]) * 3 + sum(body[1::2])) % 10) % 10 == int(d[-1]) else ""
+
+
+def fields_from_spec(spec):
+    """A proof's own details (FIELDS) from the label's spec. Blank ones are None."""
+    f, checks = spec["fields"], spec.get("checks") or {}
+    text = lambda k: str(f.get(k) if f.get(k) is not None else "").strip()
+    upc = "" if checks.get("nsUpc") else _upc_digits(text("upc"))
+    return _clean({"customer": text("customer"), "kind": "upc" if upc else "item",
+                   "item": upc or text("item") or text("desc"), "description": text("desc"),
+                   "client_item_code": text("clientcode"), "width": spec.get("w"), "height": spec.get("h"),
+                   "inlay": text("inlay")})
+
+
+def _spec_text(spec):
+    if not isinstance(spec, dict) or not isinstance(spec.get("fields"), dict) or not isinstance(spec.get("checks") or {}, dict):
+        raise ProofError("That is not a label spec.")
+    text = json.dumps(spec, ensure_ascii=False, separators=(",", ":"))
+    if len(text.encode("utf-8", "replace")) > SPEC_LIMIT:
+        raise ProofError("The images on this label are too big. Use smaller ones.")
+    return text
+
+
+def edit_details(conn, proof_id, fields, who, now):
+    """Edit details on the pane. An open draft gets the same corrections, or its next save would undo them."""
+    row = lambda: dict(conn.execute("SELECT * FROM proofs WHERE id=?", (proof_id,)).fetchone() or {})
+    old = row()
+    update_proof(conn, proof_id, fields, who, now)
+    new = row()
+    v = conn.execute("SELECT id, spec FROM proof_versions WHERE proof_id=? AND state='draft' AND spec IS NOT NULL", (proof_id,)).fetchone()
+    changed = [k for k in FIELDS if new[k] != old[k]]
+    if not v or not changed:
+        return
+    spec = json.loads(v["spec"])
+    f = spec["fields"]
+    for k, name in (("customer", "customer"), ("description", "desc"), ("client_item_code", "clientcode"), ("inlay", "inlay")):
+        if k in changed:
+            f[name] = new[k] or ""
+    if "item" in changed:
+        if new["kind"] != "item" and _upc_digits(new["item"]):
+            f["upc"] = new["item"]
+            spec["checks"] = {**(spec.get("checks") or {}), "nsUpc": False}
+        else:
+            f["item"], f["upc"] = new["item"], ""
+    if ("width" in changed or "height" in changed) and new["width"] and new["height"]:
+        spec["w"], spec["h"] = new["width"], new["height"]      # the builder picks the matching size when it opens
+    conn.execute("UPDATE proof_versions SET spec=? WHERE id=?", (_spec_text(spec), v["id"]))
+
+
+def _take_details(conn, proof_id, spec, who, now):
+    """Give the proof the label's details. A blank on the label leaves what the proof already says."""
+    update_proof(conn, proof_id, {k: v for k, v in fields_from_spec(spec).items() if v is not None}, who, now)
+
+
+def clean_request(d):
+    """{asked_by, needed_by, request} as they are stored: trimmed, blank is None. Only the ones that were sent."""
+    if not isinstance(d, dict) or not all(isinstance(d.get(k, ""), (str, type(None))) for k in REQUEST):
+        raise ProofError("That request could not be read.")
+    out = {k: "\n".join((d[k] or "").splitlines()).strip() or None for k in REQUEST if k in d}
+    if len(out.get("request") or "") > 20_000:
+        raise ProofError("The request is too long. Paste only the part about this proof.")
+    if len(out.get("asked_by") or "") > 80:
+        raise ProofError("Asked by is too long.")
+    if out.get("needed_by"):
+        try:
+            datetime.strptime(out["needed_by"], "%Y-%m-%d")
+        except ValueError:
+            raise ProofError("Needed by is not a date.")
+    return out
+
+
+def set_request(conn, version_id, d, who, now):
+    v = conn.execute("SELECT * FROM proof_versions WHERE id=?", (version_id,)).fetchone()
+    if not v:
+        raise ProofError("That version no longer exists.", 404)
+    d = {k: x for k, x in clean_request(d).items() if x != v[k]}
+    if d:
+        conn.execute(f"UPDATE proof_versions SET {', '.join(k + '=?' for k in d)} WHERE id=?", (*d.values(), version_id))
+        log(conn, "request", now, v["proof_id"], version_id, who, "Changed " + ", ".join(d))
+
+
+def save_draft(conn, proof_id, spec, base, who, now, request=None):
+    """Save the builder's label. `base` is the stored spec text the editor started from, None when it had no draft yet;
+    anything else means another PC got there first."""
+    text = _spec_text(spec)
+    asked = {} if request is None else clean_request(request)
+    f = fields_from_spec(spec)
+    if not f.get("customer") or not f.get("item"):
+        raise ProofError("Enter the customer and a UPC, item number or description before saving.")
+    ts = _ts(now)
+    if proof_id is None:
+        other = _taken(conn, f["customer"], f["item"])
+        if other:
+            raise ProofError(DUPLICATE, 409, proof_id=other)
+        f = {k: f.get(k) for k in FIELDS}
+        if f["width"] is not None and f["height"] is not None:
+            f["label_size"] = size_label(f["width"], f["height"])
+        proof_id = conn.execute(f"INSERT INTO proofs ({', '.join(FIELDS)}, created_at, updated_at) "
+                                f"VALUES ({', '.join('?' * len(FIELDS))}, ?, ?)", (*f.values(), ts, ts)).lastrowid
+        log(conn, "created", now, proof_id, None, who, f"{f['customer']} / {f['item']}")
+    elif not conn.execute("SELECT 1 FROM proofs WHERE id=?", (proof_id,)).fetchone():
+        raise ProofError("That proof no longer exists.", 404)
+    v = conn.execute("SELECT * FROM proof_versions WHERE proof_id=? AND state='draft' ORDER BY n DESC LIMIT 1", (proof_id,)).fetchone()
+    if (v["spec"] if v else None) != base:
+        raise ProofError(_CHANGED, 409)
+    if v:
+        vid, pf, n = v["id"], v["pf_number"], v["n"]
+        # Checked again in the UPDATE: another PC may have saved since the read above.
+        if not conn.execute("UPDATE proof_versions SET spec=?, made_by=? WHERE id=? AND state='draft' AND spec IS ?",
+                            (text, who, vid, base)).rowcount:
+            raise ProofError(_CHANGED, 409)
+    else:
+        pf = new_pf_number(conn)
+        n = conn.execute("SELECT COALESCE(MAX(n), 0) + 1 FROM proof_versions WHERE proof_id=?", (proof_id,)).fetchone()[0]
+        vid = conn.execute("""INSERT INTO proof_versions (proof_id, n, pf_number, state, source, spec, made_by, created_at)
+                              VALUES (?,?,?,'draft','builder',?,?,?)""", (proof_id, n, pf, text, who, ts)).lastrowid
+    if asked:
+        conn.execute(f"UPDATE proof_versions SET {', '.join(k + '=?' for k in asked)} WHERE id=?", (*asked.values(), vid))
+    # Until a proof has its first PDF the draft is all there is to it, so a corrected name shows in the list at once.
+    if not conn.execute("SELECT 1 FROM proof_versions WHERE proof_id=? AND id != ?", (proof_id, vid)).fetchone():
+        _take_details(conn, proof_id, spec, who, now)
+    conn.execute("UPDATE proofs SET updated_at=? WHERE id=?", (ts, proof_id))
+    log(conn, "saved", now, proof_id, vid, who, f"Version {n}")
+    return {"proof_id": proof_id, "version_id": vid, "pf_number": pf, "n": n, "spec": text}
+
+
+def draft(conn, version_id, base):
+    """The draft whose stored spec text is still `base`, or a 409."""
+    v = conn.execute("SELECT * FROM proof_versions WHERE id=?", (version_id,)).fetchone()
+    if not v:
+        raise ProofError("That version no longer exists.", 404)
+    if v["state"] != "draft":
+        raise _stale(v)
+    if v["spec"] != base:
+        raise ProofError(_CHANGED, 409)
+    return v
+
+
+def pdf_blocker(spec):
+    """Why this label can't have its PDF made yet, or None."""
+    names = {"nsDesc": "item description", "nsItem": "item number", "nsUpc": "UPC / EAN", "nsPlen": "company prefix",
+             "nsPfx": "customer EPC prefix"}
+    waiting = [n for k, n in names.items() if (spec.get("checks") or {}).get(k)]
+    if waiting:
+        return f"Waiting on the customer: {', '.join(waiting)}."
+    if spec["fields"].get("locking") not in ("Permalock", "Locked", "Not locked"):
+        return "Choose the locking status"
+    return None
+
+
+def delete_draft(conn, version_id, since, who, now):
+    """Delete a draft, and its proof when that was all there was to it. `since` is the proof's updated_at as the person
+    saw it, so a draft someone has just saved again isn't deleted unseen. Only the log keeps a trace."""
+    v = conn.execute("SELECT v.*, p.customer, p.item, p.updated_at FROM proof_versions v JOIN proofs p ON p.id=v.proof_id "
+                     "WHERE v.id=?", (version_id,)).fetchone()
+    if not v:
+        raise ProofError("That draft no longer exists.", 404)
+    if v["state"] != "draft":
+        raise _stale(v)
+    if since and since != v["updated_at"]:
+        raise ProofError("Someone changed this draft just now. Look at it again before deleting it.", 409)
+    if not conn.execute("DELETE FROM proof_versions WHERE id=? AND state='draft' AND spec IS ?", (version_id, v["spec"])).rowcount:
+        raise ProofError(_CHANGED, 409)
+    pid = v["proof_id"]
+    gone = not conn.execute("SELECT 1 FROM proof_versions WHERE proof_id=?", (pid,)).fetchone()
+    if gone:
+        conn.execute("DELETE FROM proofs WHERE id=?", (pid,))
+    else:
+        conn.execute("UPDATE proofs SET updated_at=? WHERE id=?", (_ts(now), pid))
+    log(conn, "deleted", now, pid, version_id, who, f"Draft v{v['n']} of {v['customer']} / {v['item']}")
+    return {"proof_id": pid, "proof_deleted": gone}
+
+
+def file_draft(conn, version_id, base, pdf, who, now):
+    """Turn the draft into the version awaiting approval, with its PDF filed."""
+    _need_root()
+    v = draft(conn, version_id, base)
+    _check_pdf(pdf)
+    spec = json.loads(v["spec"])
+    pid = v["proof_id"]
+    customer = fields_from_spec(spec).get("customer")
+    folder = _customer_folder(conn, customer, safe_folder_name(customer))
+    try:
+        os.makedirs(folder, exist_ok=True)      # an unreachable Z: is slow to fail, so find out before the claim locks the database
+    except OSError as e:
+        raise ProofError(f"The PDF could not be saved to {folder}: {e}")
+    # Claimed before the file is written: a second press of Make PDF stops here, so it can't touch the first one's file.
+    if not conn.execute("UPDATE proof_versions SET state='awaiting' WHERE id=? AND state='draft' AND spec IS ?",
+                        (version_id, base)).rowcount:
+        raise _lost_race(conn, version_id)
+    _take_details(conn, pid, spec, who, now)
+    path, sha = _file_pdf(conn, customer, bytes(pdf), v["pf_number"], now)
+    try:
+        conn.execute("UPDATE proof_versions SET pdf_path=?, sha256=?, proof_date=?, notes=?, made_by=? WHERE id=?",
+                     (path, sha, f"{now:%Y-%m-%d}", str(spec["fields"].get("notes") or "").strip() or None, who, version_id))
+        conn.execute("UPDATE proofs SET updated_at=? WHERE id=?", (_ts(now), pid))
+        log(conn, "pdf", now, pid, version_id, who, f"Version {v['n']}: {path} (SHA-256 {sha})")
+        _supersede_older(conn, pid, version_id, who, now)
+    except Exception:
+        try: os.remove(path)
+        except OSError: pass
+        raise
+    return {"proof_id": pid, "version_id": version_id, "pf_number": v["pf_number"]}
+
+
 # Each proof with its approved and pending versions worked out. "Pending" is the newest draft or awaiting
 # version above the approved one (any, when nothing is approved).
 _BASE = """SELECT t.*, pv.state AS pending_state,
@@ -315,30 +557,104 @@ def get(conn, proof_id):
     for r in conn.execute("SELECT * FROM proof_versions WHERE proof_id=? ORDER BY n DESC", (proof_id,)):
         v = dict(r)
         v["file_ok"] = bool(v["pdf_path"]) and os.path.isfile(v["pdf_path"])
+        if any(x["spec"] for x in versions):
+            v["spec"] = None                # Revise needs only the newest label, and each can hold 2 MB of pictures
         versions.append(v)
     entries = [dict(r) for r in conn.execute("SELECT * FROM proof_log WHERE proof_id=? ORDER BY id DESC", (proof_id,))]
-    return {"proof": dict(p), "versions": versions, "log": entries}
+    return {"proof": {**dict(p), "label_size": shown_size(p["label_size"])}, "versions": versions, "log": entries}
 
 
-def _like(word):
-    return "%" + word.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+# --- search: every word typed must be found somewhere in the proof's own details or those of its versions --------
+
+_NUM = r"(?:\d+(?:\.\d+)?|\.\d+)"
+_SIZE = re.compile(rf"({_NUM})\s*[x×]\s*({_NUM})")
+
+
+def _norm(text):
+    """Lower case, apostrophes dropped, punctuation turned into spaces; a decimal point stays."""
+    t = re.sub(r"['’]", "", str(text).lower())
+    t = re.sub(r"\.(?!\d)", " ", t)
+    return " ".join(re.sub(r'[-/\\&,#():;"{}\[\]]', " ", t).split())
+
+
+def _documents(conn):
+    """{proof id: what a search can match}."""
+    docs = {}
+
+    def add(doc, *values):
+        for v in values:
+            if v not in (None, ""):
+                doc["text"].append(_norm(v))
+                doc["sizes"].update((float(a), float(b)) for a, b in _SIZE.findall(str(v).lower()))
+
+    for p in conn.execute("SELECT * FROM proofs"):
+        doc = docs[p["id"]] = {"text": [], "sizes": set(), "pf": []}
+        add(doc, *(p[k] for k in FIELDS if k != "kind"), shown_size(p["label_size"]), _KIND_TO_SHEET.get(p["kind"]),
+            p["updated_at"][:10])
+        if p["width"] is not None and p["height"] is not None:
+            doc["sizes"].add((p["width"], p["height"]))
+            add(doc, f"{p['width']:g}", f"{p['height']:g}")
+    for v in conn.execute("SELECT * FROM proof_versions"):
+        doc = docs.get(v["proof_id"])
+        if doc is None:
+            continue
+        doc["pf"].append(_norm(v["pf_number"]))
+        folder = re.split(r"[\\/]", v["pdf_path"] or "")[-2:-1]
+        add(doc, STATE_LABEL[v["state"]], v["proof_date"], v["notes"], v["approved_by"], v["approval_ref"],
+            v["approved_on"], v["made_by"], *(f for f in folder if not f.startswith("PF-")))
+    for doc in docs.values():
+        doc["words"] = {w for t in doc["text"] for w in t.split()}
+    return docs
+
+
+def _found(word, doc, typos):
+    size = _SIZE.fullmatch(word)
+    if size and (float(size[1]), float(size[2])) in doc["sizes"]:
+        return True
+    w = _norm(word)
+    if not w:
+        return True
+    if re.fullmatch(_NUM, w) and "." in w:              # 2.91 must not be found inside 12.91
+        return any(re.search(rf"(?<![\d.]){re.escape(w)}", t) for t in doc["text"])
+    if any(w in t for t in doc["text"]):
+        return True
+    if len(w) >= 6 or w.startswith("pf"):               # short numbers would hit PF numbers by chance
+        if any(w in pf for pf in doc["pf"]):
+            return True
+    if not re.search("[a-z]", w):
+        return False
+    squashed = w.replace(" ", "")                       # "abr" finds AB&R, "eos430" finds EOS-430
+    if any(squashed in t.replace(" ", "") for t in doc["text"]):
+        return True
+    # A typo, in words of letters only: a near miss on a number or a code could pick the wrong proof.
+    return typos and len(w) >= 4 and w.isalpha() and bool(difflib.get_close_matches(w, doc["words"], 1, 0.8))
+
+
+def _matching(conn, q):
+    """(ids of the proofs matching q, True when only close spellings matched)."""
+    words = _SIZE.sub(r"\1x\2", q.lower()).split()
+    docs = _documents(conn)
+    for typos in (False, True):
+        ids = [i for i, doc in docs.items() if all(_found(w, doc, typos) for w in words)]
+        if ids:
+            return ids, typos
+    return [], False
 
 
 def search(conn, q="", state="", customer="", label_size="", kind="", sort="customer", desc=False, page=1, per=50):
-    where, args = [], []
-    for w in (q or "").split():
-        like = _like(w)
-        where.append("(p.customer LIKE ? ESCAPE '\\' OR p.item LIKE ? ESCAPE '\\' OR p.description LIKE ? ESCAPE '\\' "
-                     "OR p.client_item_code LIKE ? ESCAPE '\\' OR EXISTS (SELECT 1 FROM proof_versions v "
-                     "WHERE v.proof_id=p.id AND v.pf_number LIKE ? ESCAPE '\\'))")
-        args += [like] * 5
+    where, args, close = [], [], False
+    if (q or "").strip():
+        ids, close = _matching(conn, q)
+        where.append("p.id IN (SELECT value FROM json_each(?))")
+        args.append(json.dumps(ids))
     if state:
         where.append("EXISTS (SELECT 1 FROM proof_versions v WHERE v.proof_id=p.id AND v.state=? AND v.state != 'superseded')")
         args.append(state)
     if customer:
         where.append("lower(p.customer)=lower(?)"); args.append(customer)
     if label_size:
-        where.append("lower(p.label_size)=lower(?)"); args.append(label_size)
+        conn.create_function("shown_size", 1, shown_size, deterministic=True)
+        where.append("lower(shown_size(p.label_size))=lower(shown_size(?))"); args.append(label_size)
     if kind:
         where.append("p.kind=?"); args.append(kind)
     cond = (" WHERE " + " AND ".join(where)) if where else ""
@@ -352,8 +668,10 @@ def search(conn, q="", state="", customer="", label_size="", kind="", sort="cust
     distinct = lambda col: [r[0] for r in conn.execute(
         f"SELECT MIN({col}) FROM proofs WHERE {col} IS NOT NULL AND {col} != '' "
         f"GROUP BY lower({col}) ORDER BY lower({col})")]
-    return {"proofs": [dict(r) for r in rows], "total": total, "page": page, "pages": pages, "per": per,
-            "customers": distinct("customer"), "sizes": distinct("label_size")}
+    return {"proofs": [{**dict(r), "label_size": shown_size(r["label_size"])} for r in rows],
+            "total": total, "page": page, "pages": pages, "per": per, "customers": distinct("customer"),
+            "sizes": sorted({shown_size(s) for s in distinct("label_size")}, key=str.lower),
+            "close": close and total > 0}
 
 
 def open_count(conn):
@@ -568,7 +886,7 @@ def export_workbook(conn, who, now):
     _append_text(ws, EXPORT_HEADER)
     rows = conn.execute("""SELECT p.*, v.pf_number, v.pdf_path, v.sha256, v.proof_date, v.notes, v.state
         FROM proofs p JOIN proof_versions v ON v.id = (
-            SELECT id FROM proof_versions WHERE proof_id = p.id AND state != 'superseded'
+            SELECT id FROM proof_versions WHERE proof_id = p.id AND state NOT IN ('superseded', 'draft')
             ORDER BY (state = 'approved') DESC, n DESC LIMIT 1)
         ORDER BY p.customer COLLATE NOCASE, p.item COLLATE NOCASE, p.id""").fetchall()
     for p in rows:
