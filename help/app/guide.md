@@ -170,6 +170,12 @@ Nothing here creates a job.
 - **Roll tracker from data file:** cuts a job's data file into rolls. Check the preview before you replace the tracker.
 - **Serial numbers:** look up every range used for a UPC. Only the Encoding Lead reserves or records serials.
 
+**Fill from ticket #** copies an existing job's details into the form. The job doesn't change.
+
+In **Ribbon inventory**, press **+ In** when rolls arrive and **− Out** when they're used.
+
+Send an idea or a problem from the **Suggestions box**. **Open suggestions hub** lists them all.
+
 ### Handheld floor page {#floor}
 
 1. Scan the floor page QR sign and pick your name.

@@ -59,6 +59,8 @@ from checklist_generator import generate_checklist_html
 from lists import CUSTOMERS, LABEL_SIZES, RIBBONS
 import stock_parts as STOCK
 import ribbon as RIBBON
+import ribbon_stock as RSTOCK
+import suggestions as SUGGEST
 import data_rolls as DATA_ROLLS
 import template_groups as TGROUPS
 import template_zip as TZIP
@@ -216,6 +218,33 @@ def _number_setting(s, key):
         return default
 
 
+# Ribbon settings, which can have decimals: name, lowest, highest, default.
+RIBBON_SETTINGS = {"ribbon_roll_m": ("Ribbon roll length", 1, 5000, RIBBON.DEFAULT_ROLL_M),
+                   "ribbon_gap_in": ("Gap between labels", 0, 5, RIBBON.DEFAULT_GAP_IN),
+                   "ribbon_waste_pct": ("Ribbon setup and waste %", 0, 100, RIBBON.DEFAULT_WASTE_PCT)}
+
+
+def _ribbon_setting(value, key) -> float:
+    """A ribbon setting as a number; blank is the default. Raises ValueError with a message."""
+    label, low, high, default = RIBBON_SETTINGS[key]
+    if value is None or value == "":
+        return default
+    try:
+        n = low - 1 if isinstance(value, bool) else float(value)
+    except (TypeError, ValueError, OverflowError):
+        n = low - 1
+    if not low <= n <= high:
+        raise ValueError(f"{label} must be between {low} and {high}")
+    return n
+
+
+def _saved_ribbon_setting(s, key) -> float:
+    try:
+        return _ribbon_setting(s.get(key), key)
+    except ValueError:
+        return RIBBON_SETTINGS[key][3]
+
+
 def _overage(value) -> float:
     """An overage % from 0 to 100; blank is 0. Raises ValueError with a message."""
     try:
@@ -242,6 +271,7 @@ def get_settings() -> dict:
         "encoders":              s.get("encoders", ""),
         "auto_archive_hours":    _number_setting(s, "auto_archive_hours"),
         "auto_archive_cancelled": s.get("auto_archive_cancelled", "1") == "1",
+        **{k: _saved_ribbon_setting(s, k) for k in RIBBON_SETTINGS},
     }
 
 
@@ -1655,6 +1685,7 @@ def api_job_detail(job_id):
         job["resume_to"] = HOLDS.resume_to(conn, job) if job["hold"] else None
         job["ready"] = _ready_view(conn, job)
     RIBBON.with_ribbon(job)
+    job["ribbon_use"] = RSTOCK.job_estimate(job, total, get_settings())
     return jsonify({"job": job, "rolls": rolls, "notes": notes, "files": _list_files(job["folder_path"]),
                     "total_qty": total, "additions": additions, "serial_ranges": ranges,
                     "end_serial": ranges[-1]["end"] if ranges else None,
@@ -4265,7 +4296,7 @@ def api_settings_save():
     data = json_body()
     allowed = {"btw_template_dir", "default_overage_pct", "backup_dir",
                "backup_interval_hours", "backup_auto", "backup_keep", "rewind_base_url", "printers",
-               "encoders", "auto_archive_hours", "auto_archive_cancelled"}
+               "encoders", "auto_archive_hours", "auto_archive_cancelled", *RIBBON_SETTINGS}
     for k, label in (("backup_interval_hours", "Hours between backups"), ("backup_keep", "Backups to keep")):
         if data.get(k) not in (None, ""):
             try:
@@ -4276,6 +4307,7 @@ def api_settings_save():
                 return err(str(e))
     try:
         _overage(data.get("default_overage_pct"))
+        data.update({k: _ribbon_setting(data[k], k) for k in RIBBON_SETTINGS if k in data})
     except ValueError as e:
         return err(str(e))
     for k in ("btw_template_dir", "backup_dir", "rewind_base_url"):
@@ -4823,6 +4855,100 @@ def _tool_job(a):
             "label_size": g("label_size"), "due_date": g("due_date"), "quantity": n("quantity"),
             "lpr": n("lpr"), "qty_db": n("qty_db") or None, "start_serial": n("start_serial") or None,
             "overage_pct": overage, "job_number": g("job_ticket") or "TOOL"}
+
+
+TOOL_FILL_FIELDS = ("customer", "job_ticket", "title", "upc", "start_serial", "label_size", "quantity",
+                    "overage_pct", "lpr", "inlay_type", "po_number", "part_number")
+
+
+@app.route("/api/tools/from-ticket")
+def api_tools_from_ticket():
+    """Fill from ticket #: a copy of the newest job with this ticket, for the Tools forms. Changes nothing."""
+    ticket = request.args.get("ticket", "").strip()
+    if not ticket:
+        return err("Enter a ticket number")
+    with DB.connect() as conn:
+        same = _same_ticket(conn, ticket)
+        if not same:
+            return err(f"No job has ticket {ticket}. Check the number, or type the details yourself.", 404)
+        job = _load_job(conn, same[-1]["id"])
+        added = sum(a["quantity"] for a in job_additions(conn, job["id"]))
+    missing = [k for k in ("customer", "quantity", "lpr", "label_size") if not job[k]]
+    if job["upc"] and not job["start_serial"]:
+        missing.append("start_serial")
+    return jsonify({"job_id": job["id"], "job_number": job["job_number"], "status": job["status"],
+                    "archived": bool(job["archived_at"]), "fields": {k: job[k] for k in TOOL_FILL_FIELDS},
+                    "missing": missing, "added": added, "has_serials": bool(job["upc"] and job["start_serial"]),
+                    "others": [j["job_number"] for j in same[:-1]]})
+
+
+# ── Tools: ribbon inventory (ribbon_stock.py) ─────────────────────────────────
+@app.route("/api/ribbon/inventory")
+def api_ribbon_inventory():
+    with DB.connect() as conn:
+        out = RSTOCK.inventory(conn, get_settings(), job_total_qty)
+        conn.commit()
+    return jsonify(out)
+
+
+@app.route("/api/ribbon/inventory", methods=["POST"])
+def api_ribbon_inventory_save():
+    data = json_body()
+    code, width = text_of(data, "code")[:80], text_of(data, "width")[:12]
+    who = text_of(data, "operator")[:40] or actor()
+    with DB.connect() as conn:
+        try:
+            r = RSTOCK.change(conn, code, width, data, who)
+        except RSTOCK.RibbonStockError as e:
+            return err(e.args[0])
+        if r["on_hand"] != r["before"]:
+            log_activity(conn, "ribbon", None, f"Ribbon {code} {width}: {r['before']:g} to {r['on_hand']:g} rolls ({r['why']})", who)
+        conn.commit()
+    return jsonify({"success": True, "on_hand": r["on_hand"]})
+
+
+# ── Tools: suggestions box and hub (suggestions.py) ───────────────────────────
+def _suggestion_call(fn, *args, **kw):
+    """Run fn(conn, ...), save, and answer with the lists and what fn returned."""
+    with DB.connect() as conn:
+        try:
+            result = fn(conn, *args, **kw)
+        except SUGGEST.SuggestionError as e:
+            conn.rollback()
+            return err(e.args[0], e.status)
+        out = SUGGEST.listing(conn)
+        conn.commit()
+    return jsonify({"success": True, "result": result, **out})
+
+
+@app.route("/api/suggestions")
+def api_suggestions():
+    return _suggestion_call(lambda conn: None)
+
+
+@app.route("/api/suggestions", methods=["POST"])
+def api_suggestion_add():
+    data = json_body()
+    return _suggestion_call(SUGGEST.add, text_of(data, "text"), text_of(data, "name"))
+
+
+@app.route("/api/suggestions/clear", methods=["POST"])
+def api_suggestions_clear():
+    """Clear the suggestions in ids; restore=true puts cleared ones back."""
+    data = json_body()
+    return _suggestion_call(SUGGEST.clear, data.get("ids"), actor(), restore=data.get("restore") is True)
+
+
+@app.route("/api/suggestions/<int:sid>/complete", methods=["POST"])
+def api_suggestion_complete(sid):
+    data = json_body()
+    names = [n for n in get_setting("encoders", "").split("\n") if n.strip()]
+    return _suggestion_call(SUGGEST.complete, sid, text_of(data, "by"), text_of(data, "on"), names)
+
+
+@app.route("/api/suggestions/<int:sid>/reopen", methods=["POST"])
+def api_suggestion_reopen(sid):
+    return _suggestion_call(SUGGEST.reopen, sid)
 
 
 @app.route("/tools/roll-sheet")

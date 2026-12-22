@@ -781,6 +781,7 @@ input.i.combo-in{padding-right:26px;background-image:url("data:image/svg+xml,%3C
 /* Tools: side by side on wide screens; on narrow ones a left menu shows one tool at a time. */
 .tools-layout{grid-template-columns:minmax(0,1fr)}
 .tools-layout #tool-nav{display:none}
+@container app (min-width:1600.1px){.tools .panel[data-tool=ribbon]{grid-column:span 2}}
 @container app (max-width:1600px){
   .tools-layout{grid-template-columns:220px minmax(0,1fr)}
   .tools-layout #tool-nav{display:flex}
@@ -788,6 +789,20 @@ input.i.combo-in{padding-right:26px;background-image:url("data:image/svg+xml,%3C
   #v-tools .panel[data-tool]:not(.show){display:none}
 }
 @container app (max-width:900px){.tools-layout{grid-template-columns:minmax(0,1fr)}}
+.fill-row{display:flex;gap:8px;align-items:flex-end}.fill-row .f{flex:0 1 220px;min-width:0}.fill-row+.fieldmsg{margin:4px 0 8px}
+.i.filled{background:var(--blue-soft)}
+.rinv-wrap{overflow:auto}
+.dtab.rinv td{padding:4px 8px;vertical-align:middle}.rinv th.num,.rinv td.num{text-align:right}
+.rinv .i{width:68px;padding:3px 6px;height:30px}.rinv .nw{white-space:nowrap}
+.rinv tr.short td{background:var(--red-soft)}.rinv tr.low td{background:var(--amber-soft)}
+#rinv details{margin-top:10px;font-size:13px}#rinv summary{cursor:pointer}#rinv a{color:var(--accent);cursor:pointer;text-decoration:underline}
+.sgh-list{display:flex;flex-direction:column;gap:10px;max-height:60vh;overflow:auto}
+.sgh-item{border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.sgh-item p{margin:0 0 6px;white-space:pre-wrap;overflow-wrap:anywhere}
+.sgh-meta{display:flex;align-items:center;flex-wrap:wrap;gap:10px;font-size:12.5px;color:var(--muted)}
+.sgh-acts{margin-left:auto;display:flex;gap:6px}
+.sgh-complete{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.sgh-complete .f{min-width:190px}
 .serhealth{font-size:13px;display:flex;flex-direction:column;gap:3px}
 .serhealth .bad{color:var(--red);font-weight:600}.serhealth .ok{color:var(--green);font-weight:600}
 .sertable{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
@@ -1817,11 +1832,16 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <button data-tool="db" onclick="setToolsSection('db')">Encoding database</button>
       <button data-tool="rolls" onclick="setToolsSection('rolls')">Roll tracker from data file</button>
       <button data-tool="serial" onclick="setToolsSection('serial')">Serial numbers</button>
+      <button data-tool="ribbon" onclick="setToolsSection('ribbon')">Ribbon inventory</button>
+      <button data-tool="suggest" onclick="setToolsSection('suggest')">Suggestions box</button>
     </nav>
     <div class="tools">
       <div class="panel tool" data-tool="roll">
         <h2>Roll tracker and checklist</h2>
-        <p class="d">Print a roll tracker (QC sheet) or an encoding checklist from details you type in. For a job that already exists, use its own Print roll sheet button instead.</p>
+        <p class="d">Print a roll tracker (QC sheet) or an encoding checklist from details you type in or fill from a job's ticket. Nothing here changes the job.</p>
+        <div class="fill-row"><label class="f">Fill from ticket #<input class="i" id="t-fill" autocomplete="off" placeholder="e.g. 40121" onkeydown="if(event.key==='Enter')toolFill('t')"></label>
+          <button class="btn" onclick="toolFill('t')">Fill</button><button class="btn quiet" onclick="toolClear()">Clear</button></div>
+        <div class="fieldmsg" id="t-fill-msg" aria-live="polite"></div>
         <div class="grid3">
           <label class="f">Customer<input class="i" id="t-customer" list="dl-customers"></label>
           <label class="f">Job ticket #<input class="i" id="t-job_ticket"></label>
@@ -1843,6 +1863,9 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <div class="panel tool" data-tool="db">
         <h2>Encoding database</h2>
         <p class="d">Download Serial # / UPC / EPC files. A new range is recorded in the serial registry like a job, so it can never be reused.</p>
+        <div class="fill-row"><label class="f">Fill from ticket #<input class="i" id="db-fill" autocomplete="off" placeholder="e.g. 40121" onkeydown="if(event.key==='Enter')toolFill('db')"></label>
+          <button class="btn" onclick="toolFill('db')">Fill</button></div>
+        <div class="fieldmsg" id="db-fill-msg" aria-live="polite"></div>
         <div class="seg sm" id="db-mode" style="width:max-content;margin-bottom:12px"><button class="on" data-m="new">New serial range</button><button data-m="job">For an existing job</button></div>
         <div id="db-new" class="grid3">
           <label class="f">UPC<input class="i data" id="db-upc" maxlength="12"></label>
@@ -1870,6 +1893,22 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
           <label class="f" style="flex:0 1 240px">UPC<input class="i data" id="ser-upc" maxlength="12" onkeydown="if(event.key==='Enter')serialLookup()"></label>
           <button class="btn" onclick="serialLookup()">Look up</button></div>
         <div id="ser-out"></div>
+      </div>
+      <div class="panel tool" data-tool="ribbon">
+        <h2>Ribbon inventory</h2>
+        <p class="d">Rolls on hand, what the open jobs still need, and what that leaves. Reorder shows when fewer rolls than the reorder point are left (12 unless changed). Finishing a job doesn't take rolls off: press Out when you use them.</p>
+        <div id="rinv" aria-live="polite"><p class="d">Loading…</p></div>
+      </div>
+      <div class="panel tool" data-tool="suggest">
+        <h2>Suggestions box</h2>
+        <p class="d">An idea, a problem, anything that would make the work easier. Your name is optional.</p>
+        <div class="stack">
+          <label class="f">Suggestion<textarea class="i" id="sg-text" rows="4" maxlength="2000" placeholder="What would you change?"></textarea></label>
+          <label class="f" style="max-width:260px">Your name<input class="i" id="sg-name" maxlength="40" autocomplete="off" list="dl-names" placeholder="Leave blank to stay anonymous"></label>
+        </div>
+        <div class="fieldmsg" id="sg-msg" role="status"></div>
+        <div style="display:flex;gap:8px;margin-top:4px;flex-wrap:wrap"><button class="btn primary" id="sg-go" onclick="suggestSubmit(this)">Submit suggestion</button>
+          <button class="btn" onclick="openSuggestHub()">Open suggestions hub <span class="chip" id="sg-count">0</span></button></div>
       </div>
     </div>
     </div>
@@ -2033,6 +2072,9 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
         <div class="grid3"><label class="f">Default overage %<input class="i" id="s-ovg" type="number" min="0" max="100" step="0.5"></label>
           <label class="f">Archive completed jobs after (hours)<input class="i" id="s-autoarch" type="number" min="0" max="8760" step="1"><span class="hint">0 turns it off. Jobs marked Complete move to the Archive by themselves.</span></label>
           <label class="f"><span><input type="checkbox" id="s-autoarch-cx"> Archive cancelled jobs too</span><span class="hint">Cancelled jobs move to the Archive after the same number of hours without a change.</span></label></div>
+        <div class="grid3"><label class="f">Standard ribbon roll length (m)<input class="i" id="s-rroll" type="number" min="1" max="5000" step="1"><span class="hint">AWXFH, AXR1 and AWR1. Colored ribbons are 300 m.</span></label>
+          <label class="f">Gap between labels (in)<input class="i" id="s-rgap" type="number" min="0" max="5" step="0.005"><span class="hint">For the ribbon estimate. Hang tags use no gap.</span></label>
+          <label class="f">Ribbon setup and waste %<input class="i" id="s-rwaste" type="number" min="0" max="100" step="0.5"></label></div>
         <div><button class="btn primary" onclick="saveShared(this)">Save shared settings</button></div>
       </div>
     </div>
@@ -2277,6 +2319,26 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
   <div class="m-body stack"><p id="nm-sub" style="margin:0;color:var(--muted);font-size:13.5px"></p>
     <label class="f">Name<input class="i" id="nm-input" list="dl-names" maxlength="40" autocomplete="off"></label></div>
   <div class="m-foot"><span class="msg" id="nm-msg"></span><button class="btn" id="nm-cancel">Cancel</button><button class="btn primary" id="nm-ok">OK</button></div>
+</div></div>
+
+<!-- Ribbon rolls received or used -->
+<div class="ov" id="ov-rinv"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="ri-title">
+  <div class="m-head"><h2 id="ri-title"></h2></div>
+  <div class="m-body stack"><p id="ri-sub" style="margin:0;color:var(--muted);font-size:13.5px"></p>
+    <label class="f">How many rolls?<input class="i" id="ri-n" type="number" min="0" step="0.5" onkeydown="if(event.key==='Enter')rinvMove()"></label>
+    <label class="f">Your name<input class="i" id="ri-who" list="dl-names" maxlength="40" autocomplete="off" onkeydown="if(event.key==='Enter')rinvMove()"></label></div>
+  <div class="m-foot"><span class="msg" id="ri-msg" role="alert"></span><button class="btn" onclick="closeOv('ov-rinv')">Cancel</button><button class="btn primary" id="ri-ok" onclick="rinvMove()"></button></div>
+</div></div>
+
+<!-- Suggestions hub -->
+<div class="ov" id="ov-suggest"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="sgh-title">
+  <div class="m-head"><h2 id="sgh-title">Suggestions hub</h2><button class="btn quiet x" onclick="closeOv('ov-suggest')" aria-label="Close">✕</button></div>
+  <div class="m-body">
+    <div class="seg sm" id="sgh-tabs" style="width:max-content;margin-bottom:12px"></div>
+    <p id="sgh-note" style="margin:0 0 10px;color:var(--muted);font-size:13px"></p>
+    <div id="sgh-list" class="sgh-list"></div>
+  </div>
+  <div class="m-foot"><span class="msg" id="sgh-msg" role="status"></span><button class="btn" id="sgh-all" onclick="suggestAll()"></button><button class="btn primary" onclick="closeOv('ov-suggest')">Done</button></div>
 </div></div>
 
 <!-- Why is this job on hold? -->
@@ -3388,7 +3450,7 @@ function renderDrawer(keepRoll) {
   $('#d-top').innerHTML = `
     <div class="d-title">
       <div class="dt-main"><h2 id="jm-title"><span class="tk data">${esc(j.job_ticket || '—')}</span> ${esc(j.customer)}</h2>
-      <div class="sub">${sub}</div>${j.ribbon ? `<div class="sub">Ribbon: ${ribbonHtml(j.ribbon)}</div>` : ''}</div>
+      <div class="sub">${sub}</div>${j.ribbon ? `<div class="sub">Ribbon: ${ribbonHtml(j.ribbon)}${j.ribbon_use ? ` · pull <b>${rollCount(j.ribbon_use.pull)}</b>` : ''}</div>` : ''}</div>
       <span class="pill ${stc(j.status)}">${esc(j.status)}</span>
       <span class="jp-nav"><a class="help-q" href="#help/guide/job-details" title="Help for this screen" aria-label="Help for this screen">?</a>${(document.querySelector(`#jobs-body tr[data-id="${j.id}"]`) || {}).offsetParent ? `<button class="btn quiet" onclick="stepJob(-1)" title="Previous job (K)" aria-label="Previous job">‹</button><button class="btn quiet" onclick="stepJob(1)" title="Next job (J)" aria-label="Next job">›</button>` : ''}
       <button class="btn quiet x" onclick="closeDrawer()" aria-label="Close job details" title="Close (Esc)">✕</button></span>
@@ -3427,6 +3489,7 @@ function renderDrawer(keepRoll) {
     kv('DB files', baseQty ? dbSplit(baseQty, j.qty_db).map(fmt).join(' + ') + adds.map(a => `; added #${a.seq}: ` + dbSplit(a.quantity, j.qty_db).map(fmt).join(' + ')).join('') : '', 'num wide')
   ];
   info.push(kv('Material', esc(j.material || '')), kv('Ribbon', ribbonHtml(j.ribbon), 'wide'));
+  if (j.ribbon) info.push(kv('Ribbon use', j.ribbon_use ? esc(j.ribbon_use.text) : '<span class="rb-miss">Needs a quantity and a label size like 4 x 2</span>', 'wide'));
   info.push(kv('PO #', esc(j.po_number || '')), kv('Item code', esc(j.part_number || '')),
     kv('Created', esc(j.created_at)), kv('Updated', esc(j.updated_at)), kv('Template', j.template_path ? esc(j.template_path.split(/[\\/]/).pop()) : '', 'wide'));
   const special = j.job_type === 'special' ? `<span class="chip-special">${j.data_sheet ? 'No UPC, ' + esc((sheetDef(j.data_sheet) || {customer: ''}).customer) + ' data sheet' : 'No UPC, no serials'}</span>` : '';
@@ -4067,6 +4130,18 @@ function ribbonFor(material, size, color) {
   const width = lw ? META.ribbon_widths[lw <= META.ribbon_narrow_max ? 0 : 1] : null;
   return {code: m.ribbon, width, color: null, colored: false, material: m.name};
 }
+/* ribbon-use:start */
+/* About how many ribbon rolls a new job uses: the same sum as ribbon.estimate (tests/ribbon_use_test.js). null when it can't be worked out. */
+function ribbonUse(code, size, labels, item, meta) {
+  const nums = String(size || '').match(/\d+(?:\.\d+)?|\.\d+/g) || [], len = +nums[1] || 0, st = meta.settings;
+  if (!code || !len || !(labels > 0)) return null;
+  const c = (meta.colored_ribbons || []).find(x => x.name.toLowerCase() === code.toLowerCase());
+  const gap = /hang[\s_-]*tags?\b/i.test(item) ? 0 : +st.ribbon_gap_in;
+  const rolls = labels * (len + gap) * 0.0254 * (1 + st.ribbon_waste_pct / 100) / (c ? c.roll_m : +st.ribbon_roll_m);
+  return {rolls: rolls.toFixed(2), pull: Math.max(1, Math.ceil(Math.round(rolls * 1000) / 1000))};
+}
+/* ribbon-use:end */
+const rollCount = n => `${n} roll${n === 1 ? '' : 's'}`;
 function ribbonHtml(r) {
   if (!r) return '';
   if (typeof r === 'string') return `<b class="data">${esc(r)}</b>`;
@@ -4116,7 +4191,8 @@ function ribbonPreview(p) {
     r = {code: typed, width: r ? r.width : (lw ? META.ribbon_widths[lw <= META.ribbon_narrow_max ? 0 : 1] : null),
          colored: !!(r && r.colored), color: r && r.color, too_narrow: !!(r && r.too_narrow)};
   }
-  $('#' + p + '-rcall').innerHTML = r ? 'Ribbon for this job: ' + ribbonHtml(r) : '<span class="rb-miss">Pick the material to see which ribbon this job needs.</span>';
+  const use = p === 'n' && r && ribbonUse(r.code, size, prodQty(N('qty').value, N('ov').value), N('title').value + ' ' + N('part').value, META);
+  $('#' + p + '-rcall').innerHTML = r ? 'Ribbon for this job: ' + ribbonHtml(r) + (use ? ` · about ${use.rolls} rolls, pull <b>${use.pull}</b>` : '') : '<span class="rb-miss">Pick the material to see which ribbon this job needs.</span>';
 }
 function setRibbonFields(p, material, color) {
   $('#' + p + '-material').value = material || ''; $('#' + p + '-colored').checked = !!color;
@@ -4126,7 +4202,7 @@ function setRibbonFields(p, material, color) {
     sel.insertAdjacentHTML('beforeend', `<option data-old value="${esc(color)}">${esc(color)}</option>`);
   sel.value = color || ''; if (p !== 'n') sel.hidden = !color; ribbonPreview(p);
 }
-['n-size', 'n-material', 'n-rcolor', 'n-ribbon'].forEach(id => ['input', 'change'].forEach(ev => $('#' + id).addEventListener(ev, () => ribbonPreview('n'))));
+['n-size', 'n-material', 'n-rcolor', 'n-ribbon', 'n-qty', 'n-ov', 'n-title', 'n-part'].forEach(id => ['input', 'change'].forEach(ev => $('#' + id).addEventListener(ev, () => ribbonPreview('n'))));
 ['e-label_size', 'e-material', 'e-rcolor', 'e-ribbon'].forEach(id => ['input', 'change'].forEach(ev => $('#' + id).addEventListener(ev, () => ribbonPreview('e'))));
 
 function openNewJob() {
@@ -4932,6 +5008,7 @@ async function syncTemplates(btn) {
 async function loadSettings() {
   await loadMeta(); const s = META.settings;
   $('#s-operator').value = operator(); $('#s-btw').value = s.btw_template_dir; $('#s-ovg').value = s.default_overage_pct; $('#s-autoarch').value = s.auto_archive_hours; $('#s-autoarch-cx').checked = s.auto_archive_cancelled;
+  $('#s-rroll').value = s.ribbon_roll_m; $('#s-rgap').value = s.ribbon_gap_in; $('#s-rwaste').value = s.ribbon_waste_pct;
   $('#s-bdir').value = s.backup_dir; $('#s-bint').value = s.backup_interval_hours; $('#s-bkeep').value = s.backup_keep; $('#s-bauto').value = s.backup_auto ? '1' : '0';
   $('#s-printers').value = s.printers || ''; $('#s-encoders').value = s.encoders || '';
   loadDataPanel(); loadBackups(); showHelperState(); showPrintState(); loadRewind(); loadFloorLink();
@@ -4959,6 +5036,7 @@ function setToolsSection(k) {
   setPref('toolsec', k);
   document.querySelectorAll('#tool-nav button').forEach(b => { const on = b.dataset.tool === k; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
   document.querySelectorAll('#v-tools .panel[data-tool]').forEach(el => el.classList.toggle('show', el.dataset.tool === k));
+  if (k === 'ribbon' && META) loadRibbonInventory();
 }
 setToolsSection(pref('toolsec', ''));
 function setSettingsSection(k) {
@@ -4971,7 +5049,8 @@ function setSettingsSection(k) {
 }
 async function saveShared(btn) {
   btn.disabled = true;
-  try { await api('/api/settings', {method: 'POST', body: {btw_template_dir: $('#s-btw').value.trim(), default_overage_pct: $('#s-ovg').value || 0, auto_archive_hours: $('#s-autoarch').value === '' ? 32 : $('#s-autoarch').value, auto_archive_cancelled: $('#s-autoarch-cx').checked}}); await loadMeta(); toast('Shared settings saved'); }
+  try { await api('/api/settings', {method: 'POST', body: {btw_template_dir: $('#s-btw').value.trim(), default_overage_pct: $('#s-ovg').value || 0, auto_archive_hours: $('#s-autoarch').value === '' ? 32 : $('#s-autoarch').value, auto_archive_cancelled: $('#s-autoarch-cx').checked,
+    ribbon_roll_m: $('#s-rroll').value, ribbon_gap_in: $('#s-rgap').value, ribbon_waste_pct: $('#s-rwaste').value}}); await loadMeta(); toast('Shared settings saved'); }
   catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
 }
 async function saveEncoders() {
@@ -5496,7 +5575,7 @@ function renderWork() {
     <div class="w-head">
       <span class="wh-dot ${stc(j.status)}" role="img" aria-label="Job status: ${esc(j.status)}" title="${esc(j.status)}"></span>
       <div class="wh-l1"><h2>${esc(j.customer)}</h2>
-        <span class="wh-tk">ticket <b>${esc(j.job_ticket || '\u2014')}</b> ${j.inlay_type ? ' \u00b7 ' + esc(j.inlay_type) : ''}${j.ribbon ? ' \u00b7 ribbon ' + ribbonHtml(j.ribbon) : ''}</span>
+        <span class="wh-tk">ticket <b>${esc(j.job_ticket || '\u2014')}</b> ${j.inlay_type ? ' \u00b7 ' + esc(j.inlay_type) : ''}${j.ribbon ? ' \u00b7 ribbon ' + ribbonHtml(j.ribbon) : ''}${j.ribbon_use ? ' \u00b7 pull ' + rollCount(j.ribbon_use.pull) : ''}</span>
         ${qtyTxt}<span class="grow"></span>${j.ready && j.ready.state === 'open' ? readyBtn(j, 'w') : ''}${statusBtns}
         <button class="btn" onclick="openFolder(${j.id}, ${esc(JSON.stringify(j.folder_path || ''))})" ${j.folder_path ? '' : 'disabled'}>Open folder</button>
         <button class="btn" onclick="window.open('/jobs/${j.id}/roll-sheet?print=1','_blank')" ${rolls.length ? '' : 'disabled'}>Print roll sheet</button>
@@ -5928,6 +6007,7 @@ function priorityAddFromInput() {
 const TF = ['customer', 'job_ticket', 'title', 'upc', 'start_serial', 'label_size', 'quantity', 'overage_pct', 'lpr', 'inlay_type', 'po_number', 'part_number'];
 let DB_MODE = 'new';
 async function loadTools() {
+  loadRibbonInventory(); loadSuggestions();
   try { const h = await api('/api/serials/health'); renderSerialHealth(h); } catch (_) {}
   const active = (await api('/api/jobs?view=active')).jobs;
   RFD_JOBS = active.filter(j => j.folder_path);
@@ -6091,6 +6171,42 @@ document.querySelectorAll('#db-mode button').forEach(b => b.onclick = () => {
   DB_MODE = b.dataset.m; document.querySelectorAll('#db-mode button').forEach(x => x.classList.toggle('on', x === b));
   $('#db-new').hidden = DB_MODE !== 'new'; $('#db-job').hidden = DB_MODE !== 'job'; $('#db-msg').textContent = '';
 });
+/* Fill from ticket #: copies a job's details into a Tools form. The job itself never changes. The encoding database
+   goes to "For an existing job", so filling never leads to a new serial range for work that already has one. */
+let DB_FILLED = null;      // the job picked by ticket for the encoding database; it can be a finished or archived one
+const TOOL_FILL_NAMES = {customer: 'customer', quantity: 'quantity', lpr: 'labels per roll', label_size: 'label size', start_serial: 'start serial'};
+async function toolFill(p) {
+  const box = $('#' + p + '-fill'), msg = $('#' + p + '-fill-msg'), ticket = box.value.trim();
+  const say = (text, bad) => { msg.className = 'fieldmsg ' + (bad ? 'bad' : 'ok'); msg.textContent = text; };
+  if (!ticket) { say('Enter a ticket number', true); box.focus(); return; }
+  let d;
+  try { d = await api('/api/tools/from-ticket?ticket=' + encodeURIComponent(ticket)); }
+  catch (e) { return say(e.status ? e.message : "Couldn't reach Job Manager. Try again, or type the details yourself.", true); }
+  if (box.value.trim() !== ticket) return;           // another ticket was typed meanwhile
+  const where = `${d.job_number} (${d.fields.customer || 'no customer'}, ${d.status}${d.archived ? ', archived' : ''})`
+    + (d.others.length ? `, the newest job with this ticket (also ${d.others.join(', ')})` : '');
+  const added = d.added ? ` ${fmt(d.added)} labels were added to this job later and are not included.` : '';
+  if (p === 't') {
+    TF.forEach(k => { const v = d.fields[k] ?? ''; $('#t-' + k).value = v; $('#t-' + k).classList.toggle('filled', v !== ''); });
+    $('#t-check').textContent = '';
+    const miss = d.missing.map(k => TOOL_FILL_NAMES[k]);
+    say(`Filled from ${where}. Changes here are for this printout only.${added}`
+      + (miss.length ? ` Not on the job: ${miss.join(', ')}. Type ${miss.length > 1 ? 'them' : 'it'} before printing.` : ''), miss.length || d.added);
+  } else if (!d.has_serials) {
+    say(`${where} has no serial range, so it has no encoding database.`, true);
+  } else {
+    document.querySelector('#db-mode button[data-m="job"]').click();
+    DB_FILLED = {id: d.job_id, job_number: d.job_number};
+    $('#db-jobq').value = toolJobLabel({...d.fields, job_number: d.job_number}); $('#db-jobq').classList.add('filled');
+    say(`Picked ${where}. Download gives its recorded serials; no new ones are taken.${added}`, d.added);
+  }
+}
+function toolClear() {
+  TF.forEach(k => { $('#t-' + k).value = ''; $('#t-' + k).classList.remove('filled'); });
+  $('#t-fill').value = ''; $('#t-fill-msg').textContent = ''; $('#t-check').textContent = '';
+}
+TF.forEach(k => $('#t-' + k).addEventListener('input', e => e.target.classList.remove('filled')));
+$('#db-jobq').addEventListener('input', e => { e.target.classList.remove('filled'); DB_FILLED = null; $('#db-fill-msg').textContent = ''; });
 async function toolPrint(kind) {
   const q = new URLSearchParams({print: '1'});
   TF.forEach(k => { const v = $('#t-' + k).value.trim(); if (v) q.set(k, v.replace(/,/g, k === 'start_serial' ? '' : ',')); });
@@ -6113,7 +6229,7 @@ async function toolDatabase(btn) {
   let body;
   if (DB_MODE === 'job') {
     const v = $('#db-jobq').value.trim(), jn = v.split(' — ').pop().trim();
-    const j = TOOL_JOBS.find(x => x.job_number === jn || x.job_ticket === v || x.job_number === v);
+    const j = DB_FILLED || TOOL_JOBS.find(x => x.job_number === jn || x.job_ticket === v || x.job_number === v);
     if (!j) { msg.className = 'fieldmsg bad'; msg.textContent = 'Pick a job from the list'; return; }
     body = {mode: 'job', job_id: j.id};
   } else {
@@ -6135,6 +6251,125 @@ async function toolDatabase(btn) {
     if (DB_MODE === 'new') { $('#db-note').value = ''; }
   } catch (e) { msg.className = 'fieldmsg bad'; msg.textContent = e.message; }
   finally { btn.disabled = false; }
+}
+/* ───────────── ribbon inventory (ribbon_stock.py) ───────────── */
+let RINV = null, RINV_MOVE = null;
+async function loadRibbonInventory() {
+  const box = $('#rinv');
+  let d; try { d = await api('/api/ribbon/inventory'); } catch (e) { box.innerHTML = `<p class="fieldmsg bad">${esc(e.message)}</p><button class="btn sm" onclick="loadRibbonInventory()">Retry</button>`; return; }
+  RINV = d.ribbons;
+  const ST = {short: ['bad', 'Short'], low: ['warn', 'Reorder'], ok: ['ok', 'OK']};
+  const jobLink = x => `<a onclick="openJob(${x.id})">${esc(x.job)}</a>`;
+  const rows = RINV.map((g, i) => { const what = esc(`${g.code} ${g.width}`); return `<tr class="${g.state}">
+    <td>${g.color ? `<span class="rb-color" style="margin:0 6px 0 0">${esc(g.color)}</span>` : ''}<span class="data">${esc(g.code)}</span></td><td class="nw">${esc(g.width)}</td>
+    <td><input class="i" id="ri-oh-${i}" type="number" min="0" step="0.5" value="${g.on_hand}" aria-label="Rolls on hand, ${what}" onchange="rinvSave(${i}, 'on_hand', this)"></td>
+    <td class="nw"><button class="btn sm" onclick="rinvAsk(${i}, 1)" aria-label="Rolls received, ${what}">+ In</button> <button class="btn sm" onclick="rinvAsk(${i}, -1)" aria-label="Rolls used, ${what}">− Out</button></td>
+    <td class="num nw">${g.jobs.length ? `${fmt(g.needed)} <small>(${g.jobs.length} job${g.jobs.length > 1 ? 's' : ''})</small>` : '—'}</td><td class="num"><b>${fmt(g.after)}</b></td>
+    <td><input class="i" type="number" min="0" step="0.5" value="${g.reorder_at}" aria-label="Reorder point, ${what}" onchange="rinvSave(${i}, 'reorder_at', this)"></td>
+    <td><span class="st ${ST[g.state][0]}">${ST[g.state][1]}</span></td></tr>`; }).join('');
+  const needed = RINV.filter(g => g.jobs.length);
+  box.innerHTML = `<div class="rinv-wrap"><table class="dtab rinv"><thead><tr><th>Ribbon</th><th>Width</th><th>On hand</th><th></th><th class="num">Jobs need</th><th class="num">Left</th><th>Reorder at</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>`
+    + (needed.length ? `<details><summary>What each open job needs</summary><table class="dtab"><tbody>${needed.map(g => g.jobs.map(x =>
+        `<tr><td>${jobLink(x)}</td><td class="data">${esc(g.code)} ${esc(g.width)}</td><td>${fmt(x.rolls)} rolls for ${fmt(x.labels_left)} labels left</td></tr>`).join('')).join('')}</tbody></table></details>` : '')
+    + (d.missing.length ? `<details><summary>${d.missing.length} open job${d.missing.length > 1 ? 's are' : ' is'} not counted: no material or label size</summary><p>${d.missing.map(x => `${jobLink(x)} (${esc(x.why)})`).join(', ')}</p></details>` : '')
+    + (d.log.length ? `<details><summary>Recent changes</summary><table class="dtab"><tbody>${d.log.map(l =>
+        `<tr><td class="nw">${esc(l.ts.slice(0, 16))}</td><td class="data">${esc(l.code)} ${esc(l.width)}</td><td>${l.change > 0 ? '+' : ''}${fmt(l.change)} ${esc(l.note)}, ${fmt(l.on_hand)} on hand</td><td>${esc(l.who || '')}</td></tr>`).join('')}</tbody></table></details>` : '');
+}
+async function rinvSave(i, field, inp) {      // typing over a count or a reorder point saves it
+  const g = RINV[i];
+  if (field === 'on_hand' && inp.value === '') { inp.value = g.on_hand; return; }
+  const who = operator() || await askName('Who counted the ribbon?', 'Every change is kept with a name.');
+  if (!who) { inp.value = g[field]; return; }
+  try { await api('/api/ribbon/inventory', {method: 'POST', body: {code: g.code, width: g.width, [field]: inp.value, operator: who}}); toast('Ribbon inventory saved'); }
+  catch (e) { toast(e.message, true); }
+  loadRibbonInventory();
+}
+function rinvAsk(i, sign) {
+  const g = RINV[i]; RINV_MOVE = {g, sign};
+  $('#ri-title').textContent = sign > 0 ? 'Rolls received' : 'Rolls used';
+  $('#ri-sub').textContent = `${g.code} ${g.width}. On hand now: ${fmt(g.on_hand)}.`;
+  $('#ri-ok').textContent = sign > 0 ? 'Add rolls' : 'Take off rolls';
+  $('#ri-n').value = 1; $('#ri-who').value = operator(); $('#ri-msg').textContent = '';
+  openOv('ov-rinv'); setTimeout(() => $('#ri-n').select(), 30);
+}
+async function rinvMove() {
+  const {g, sign} = RINV_MOVE, n = +$('#ri-n').value, who = $('#ri-who').value.trim(), btn = $('#ri-ok');
+  if (btn.disabled) return;
+  if (!(n > 0)) return $('#ri-msg').textContent = 'Type how many rolls';
+  if (!who) return $('#ri-msg').textContent = 'Enter your name';
+  btn.disabled = true;
+  try {
+    await api('/api/ribbon/inventory', {method: 'POST', body: {code: g.code, width: g.width, add: sign * n, operator: who}});
+    localStorage.setItem('jm_operator', who); closeOv('ov-rinv'); toast('Ribbon inventory saved'); loadRibbonInventory();
+  } catch (e) { $('#ri-msg').textContent = e.message; } finally { btn.disabled = false; }
+}
+/* ───────────── suggestions box and hub (suggestions.py) ───────────── */
+let SUGG = {open: [], completed: [], cleared: [], keep_days: 30}, SUGG_TAB = 'open', SUGG_DOING = null;
+function setSuggestions(d) { SUGG = d; $('#sg-count').textContent = d.open.length; }
+async function loadSuggestions() { try { setSuggestions(await api('/api/suggestions')); } catch (_) { /* the hub says so when opened */ } }
+async function suggestSubmit(btn) {
+  const msg = $('#sg-msg');
+  if (!$('#sg-text').value.trim()) { msg.className = 'fieldmsg bad'; msg.textContent = 'Type a suggestion first.'; $('#sg-text').focus(); return; }
+  btn.disabled = true;
+  try {
+    setSuggestions(await api('/api/suggestions', {method: 'POST', body: {text: $('#sg-text').value, name: $('#sg-name').value}}));
+    $('#sg-text').value = ''; $('#sg-name').value = '';
+    msg.className = 'fieldmsg ok'; msg.textContent = 'Thanks! Your suggestion was recorded.';
+  } catch (e) { msg.className = 'fieldmsg bad'; msg.textContent = e.message; }
+  finally { btn.disabled = false; }
+}
+async function openSuggestHub() {
+  loadEncoders();
+  try { setSuggestions(await api('/api/suggestions')); } catch (e) { return toast(e.message, true); }
+  suggestTab('open'); openOv('ov-suggest');
+}
+function suggestTab(t) { SUGG_TAB = t; SUGG_DOING = null; $('#sgh-msg').textContent = ''; renderSuggestHub(); }
+function renderSuggestHub() {
+  const tab = SUGG_TAB, rows = SUGG[tab], today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  $('#sgh-tabs').innerHTML = [['open', 'Open'], ['completed', 'Completed'], ['cleared', 'Cleared']].map(([k, l]) =>
+    `<button class="${k === tab ? 'on' : ''}" aria-pressed="${k === tab}" onclick="suggestTab('${k}')">${l} ${SUGG[k].length}</button>`).join('');
+  $('#sgh-note').textContent = {open: 'Newest first. Complete one when it has been taken care of, or Clear it to drop it.',
+    completed: 'What was taken care of, by whom and when.',
+    cleared: `Kept for ${SUGG.keep_days} days in case one was cleared by mistake, then removed.`}[tab];
+  $('#sgh-all').hidden = tab === 'completed' || !rows.length; $('#sgh-all').textContent = tab === 'cleared' ? 'Put all back' : 'Clear all';
+  const item = r => {
+    const acts = {open: r.id === SUGG_DOING ? '' : `<button class="btn sm quiet" onclick="suggestClear([${r.id}])">Clear</button><button class="btn sm" onclick="suggestDoing(${r.id})">Complete</button>`,
+      completed: `<button class="btn sm quiet" onclick="suggestSend('/api/suggestions/${r.id}/reopen', {}, 'Moved back to Open.')">Reopen</button>`,
+      cleared: `<button class="btn sm" onclick="suggestClear([${r.id}], true)">Put back</button>`}[tab];
+    const did = {open: '', completed: `<b style="color:var(--green)">✓ Done by ${esc(r.completed_by)} on ${esc(r.completed_on)}</b>`,
+      cleared: `<span>Cleared ${esc((r.cleared_at || '').slice(0, 16))}${r.cleared_by ? ' by ' + esc(r.cleared_by) : ''}</span>`}[tab];
+    const by = ENCODERS.length ? `<select class="i" id="sgc-by"><option value="">Pick a name</option>${ENCODERS.map(n => `<option>${esc(n)}</option>`).join('')}</select>`
+      : '<input class="i" id="sgc-by" maxlength="40" autocomplete="off" list="dl-names">';
+    return `<div class="sgh-item"><p>${esc(r.text)}</p><div class="sgh-meta"><span>${esc(r.name || 'Anonymous')}</span><span>${esc(r.created_at.slice(0, 16))}</span>${did}<span class="sgh-acts">${acts}</span></div>
+      ${tab === 'open' && r.id === SUGG_DOING ? `<div class="sgh-complete"><label class="f">Worked on by${by}</label>
+        <label class="f">Date taken care of<input class="i" id="sgc-on" type="date" value="${today}" max="${today}"></label>
+        <span class="sgh-acts"><button class="btn sm" onclick="suggestDoing(null)">Cancel</button><button class="btn sm primary" onclick="suggestComplete(${r.id})">Mark complete</button></span></div>` : ''}</div>`;
+  };
+  $('#sgh-list').innerHTML = rows.map(item).join('')
+    || `<div class="empty">${tab === 'open' ? 'No open suggestions.' : tab === 'completed' ? 'Nothing completed yet.' : 'Nothing cleared.'}</div>`;
+}
+async function suggestDoing(id) {
+  await loadEncoders(); SUGG_DOING = id; $('#sgh-msg').textContent = ''; renderSuggestHub();
+  if (id !== null) $('#sgc-by').focus();
+}
+async function suggestSend(url, body, done) {
+  try { setSuggestions(await api(url, {method: 'POST', body})); SUGG_DOING = null; renderSuggestHub(); $('#sgh-msg').textContent = done; }
+  catch (e) {
+    $('#sgh-msg').textContent = e.message;
+    if (e.status === 409) { await loadSuggestions(); SUGG_DOING = null; renderSuggestHub(); }      // dealt with on another PC
+  }
+}
+function suggestComplete(id) {
+  const by = $('#sgc-by').value.trim(), on = $('#sgc-on').value;
+  if (!by) { $('#sgh-msg').textContent = 'Pick who worked on it.'; $('#sgc-by').focus(); return; }
+  if (!on) { $('#sgh-msg').textContent = 'Pick the date it was taken care of.'; $('#sgc-on').focus(); return; }
+  suggestSend(`/api/suggestions/${id}/complete`, {by, on}, `Done by ${by}. It is under Completed.`);
+}
+const suggestClear = (ids, restore = false) => suggestSend('/api/suggestions/clear', {ids, restore}, restore ? 'Put back under Open.' : 'Cleared. You can put it back from Cleared.');
+function suggestAll() {
+  const back = SUGG_TAB === 'cleared', ids = SUGG[SUGG_TAB].map(r => r.id);
+  if (!back && !confirm(`Clear all ${ids.length} open suggestion${ids.length === 1 ? '' : 's'}?\n\nThey stay under Cleared for ${SUGG.keep_days} days.`)) return;
+  suggestClear(ids, back);
 }
 /* ───────────── roll tracker from the job's data file ───────────── */
 let RFD = null, RFD_JOB = null;
