@@ -14,10 +14,17 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ## [Unreleased]
 
 ### Added
+- `[printing] roll_sheet = off` in `config.ini` stops roll sheets printing by themselves, on the host PC and in browsers. The demo sandbox and the tests use it.
+- Each job remembers which proof version it got and shows it in Job info. If a newer version is approved, or the approval is undone, open jobs with the old one show a warning in the job, Roll tracking, the handheld page and Needs attention, with Get approved proof and Keep this proof. A job that hasn't started can't start until one of them is done; a running job is only warned. Jobs made before this are filled in from their history where possible.
+- The Approved proof check stays open until someone confirms it when the proof is for another customer, UPC, size or inlay than the job, or its PDF was changed after it was saved. Blanks and different spellings don't count. Only proofs copied from now on are compared.
+- Editing the UPC, size or inlay on an approved proof sends it back for approval. Filling in a blank one doesn't.
 - Tools > Suggestions box: anyone can send an idea or a problem, with or without a name. The suggestions hub lists the open ones. Complete saves who worked on it and when. Clear drops one, and it can be put back for 30 days.
 - Tools > Ribbon inventory: rolls on hand for every stocked ribbon, what the open jobs still need, and what is left after them. Reorder shows when fewer than 12 rolls are left (each ribbon's reorder point can be changed), and Short when the jobs need more than there is. In, Out and typed counts are kept with a name.
 - Ribbon estimate: New job, the job's details and Roll tracking show how many ribbon rolls to pull. Roll length, gap between labels and waste are in Settings > Shared settings. Colored ribbons count as 300 m rolls and hang tags as no gap.
 - Tools: Fill from ticket # copies a job's details into Print roll sheet, or picks the job in Encoding database so its recorded serials are used. The job doesn't change.
+
+### Changed
+- Ready to run checklist: the checks are numbered 1 to 6. A check keeps its number when only the open ones are shown.
 
 ## [3.11.0] - 2026-12-22
 

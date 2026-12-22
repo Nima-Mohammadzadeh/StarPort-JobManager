@@ -460,7 +460,8 @@ def _build_db(tmp, keep, plan):
     READY.init_schema(new)                        # ...or the Ready to run checklist
     RSTOCK.init_schema(new)                       # ...or the ribbon count
     SUGGEST.init_schema(new)                      # ...or the suggestions box
-    for step in (MIG._v5_attention, MIG._v6_proofs, MIG._v7_inlays, MIG._v10_requests):
+    for step in (MIG._v5_attention, MIG._v6_proofs, MIG._v7_inlays, MIG._v10_requests, MIG._v11_job_proof,
+                 MIG._v12_proof_facts):
         step(new)                                 # ...or proofs; each is safe to run again at the next start
     cur, proofs_added = None, 0
     if plan["current_readable"]:
