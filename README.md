@@ -1,4 +1,4 @@
-# Job Manager 3.10.0 — encoding team edition
+# Job Manager 3.11.0 — encoding team edition
 
 One host PC runs the app. Everyone else uses it in a browser at `http://<host-ip>:5050`.
 The full guide (how it works, where everything is stored, how it compares with the old
@@ -19,10 +19,18 @@ app, and a test checklist) is the separate **Job Manager 3.0 documentation**.
 
 ## Updating the app
 
-Close the app, copy the new files over the existing Job Manager folder, and start `run.bat`.
-`local.db`, `serial_registry`, `config.ini` and `backups` are yours and are not part of the app files,
-so they stay as they are. The first start after an update brings the database up to date by itself
-(it prints `updated to version N`).
+On the host PC, double-click **`update.bat`**. It shows the latest release and what's new, asks once, waits for you to close
+the Job Manager window, makes a backup, installs the release and starts it. `local.db`, `serial_registry`, `config.ini` and
+`backups` are yours and are never replaced.
+
+To go back to the version before, double-click **`revert.bat`**. If the update changed the database and work was entered
+since, it stops and says so, because going back would lose that work. Publish a fixed release and run `update.bat` instead.
+
+- Only tagged releases (`3.10.0` or `v3.10.0`) are offered. A version on `main` without a tag is not.
+- The old files are kept in `backups\before-update-...`, for the last 5 updates.
+- First time only: copy `update.bat`, `revert.bat` and `update.py` into the Job Manager folder.
+- By hand, without the updater: close the app, copy the new files over the folder, and start `run.bat`. `revert.bat` can't
+  undo an update made this way.
 
 Job Manager never creates a database by itself. If it is started from a folder that has no database
 (for example a new copy unzipped somewhere else), it stops and says so instead of quietly starting
@@ -38,6 +46,8 @@ a second, empty one. A database newer than the app is refused the same way.
 - **Data sheets** (Special jobs, own customer only): GO2 (random EPC), CDO, Venture Research and Excelta get a data
   sheet written as values, with one never-repeating serial series per customer. Typing the customer selects it;
   **None** skips it. Layouts, start numbers and limits: [docs/data-sheets.md](docs/data-sheets.md).
+- **Other customers' data sheets**: set up in Tools > Customer data sheets, no code needed. See
+  [docs/data-sheets.md](docs/data-sheets.md#sheets-set-up-in-tools).
 - **Add data to a job**: **Add data** on a standard, CDO or GO2 job (not archived) adds labels after the fact. The preview
   shows the new serial range, rolls and files before anything is taken. New serials are never reused (they may not sit
   next to the original range), rolls continue the numbering and files are named `_ADD<n>`; existing files and rolls
@@ -47,7 +57,9 @@ a second, empty one. A database newer than the app is refused the same way.
   sheet Proof Registry, path in `config.ini` under `[proofs]`) for proofs that were never imported. It copies the PDF to the
   job's `Proof` folder, checks it against the saved SHA-256 and prints it on the host PC's default printer. With several proofs,
   this customer's newest is used and a warning shows. A job made before its proof is approved is listed in Needs attention,
-  with **Get approved proof** once it is. No match, an unreachable `Z:` or a missing PDF only adds a warning.
+  with **Get approved proof** once it is. Each job remembers the version it got: if a newer one is approved, or the approval is
+  undone, or it is for another customer, UPC, size or inlay than the job, open jobs show a warning, and one that hasn't started can't start until someone gets the new proof or keeps the old one.
+  No match, an unreachable `Z:` or a missing PDF only adds a warning.
   The registry is read-only. `auto_print = 0` copies without printing; `print_command` can name SumatraPDF.
 - **Label fonts**: the proof builder offers Bogle, Bogle Bold and Bogle Black when `Bogle-Regular.otf`, `Bogle-Bold.otf` and
   `Bogle-Black.otf` are in a `label_fonts` folder next to `app.py` on the host PC. Bogle is licensed, so the files are never in
@@ -57,7 +69,7 @@ a second, empty one. A database newer than the app is refused the same way.
   own PC. Printing uses SumatraPDF if installed, else Adobe Reader, else Windows Print, one sheet at a time in the
   background. A failed print is logged in the job's activity and never affects the job. `config.ini` `[printing]`
   `roll_sheet = browser` returns to each PC's own browser printing; it is also used if the host has neither Edge nor Chrome.
-- **Roll tracking**: pick a roll; Complete, Left in progress (with a note), Reopen. The app asks who did it each time;
+- **Roll tracking**: pick a roll; Complete, In progress (stopped partway, with a note), Reopen. The app asks who did it each time;
   nobody signs in.
 - **Data and backups** (Settings, first panel): shows where each kind of data lives (app database, serial registry,
   serial journal, job folders, Master Templates, `config.ini`), whether it is reachable and whether backups cover it,
