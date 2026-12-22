@@ -282,12 +282,14 @@ def test_revert_stops_when_work_would_be_lost(U, site, change, capsys):
     assert site.calls[-1] == "start" and "lose" in capsys.readouterr().out
 
 
-def test_revert_stops_when_it_cannot_tell(U, site):
+def test_revert_stops_when_it_cannot_tell(U, site, capsys):
     U.update(site.root)
     with open(os.path.join(site.root, ".update.json"), encoding="utf-8") as fh:
         saved = json.load(fh)["saved"]
     os.remove(os.path.join(site.root, saved, "after.db"))
+    capsys.readouterr()
     assert U.revert(site.root) == 1
+    assert "can't tell" in capsys.readouterr().out
     assert sql(site.db, "PRAGMA user_version") == [(2,)]
 
 
@@ -324,6 +326,94 @@ def test_update_again_after_a_revert(U, site):
     U.update(site.root); U.revert(site.root)
     assert U.update(site.root) == 0
     assert open(os.path.join(site.root, "VERSION")).read().strip() == "1.1.0"
+
+
+class Killed(BaseException):
+    """The window was closed or the power went."""
+
+
+@pytest.mark.parametrize("n", [1, 5, 8])
+def test_interrupted_update_asks_for_revert_first(U, site, monkeypatch, capsys, n):
+    before, real, count = tree(site.root), U.place, []
+
+    def place(src, dest):
+        count.append(dest)
+        if os.path.basename(os.path.dirname(dest)) != "files" and os.path.exists(os.path.join(site.root, ".update.json")):
+            site.calls.append("placed")
+            if site.calls.count("placed") == n:
+                raise Killed()
+        real(src, dest)
+    site.release = {**site.release, **{f"m{i}.py": "x" for i in range(8)}}
+    monkeypatch.setattr(U, "place", place)
+    with pytest.raises(Killed):
+        U.update(site.root)
+    monkeypatch.setattr(U, "place", real)
+    assert U.update(site.root) == 1 and "revert.bat" in capsys.readouterr().out
+    assert U.revert(site.root) == 0 and tree(site.root) == before
+
+
+def test_interrupted_revert_asks_for_revert_again(U, site, monkeypatch, capsys):
+    before, real, site.new_db_version = tree(site.root), U.place, 1
+    U.update(site.root)
+
+    def place(src, dest):
+        if dest.endswith("run.bat"):
+            raise Killed()
+        real(src, dest)
+    monkeypatch.setattr(U, "place", place)
+    with pytest.raises(Killed):
+        U.revert(site.root)
+    monkeypatch.setattr(U, "place", real)
+    assert U.update(site.root) == 1 and "revert.bat" in capsys.readouterr().out
+    assert U.revert(site.root) == 0 and tree(site.root) == before
+
+
+@pytest.mark.parametrize("action", ["update", "revert"])
+def test_second_window_stops_when_the_first_one_finished(U, site, monkeypatch, action):
+    """Both windows were answered and waited for the app to close; the other one did its work first."""
+    if action == "revert":
+        U.update(site.root)
+    hold, seen = U.hold_port, {}
+
+    def other_window_first(host, port):
+        monkeypatch.setattr(U, "hold_port", hold)
+        assert getattr(U, action)(site.root) == 0
+        seen["tree"], seen["state"] = tree(site.root), U.read_state(site.root)
+        return hold(host, port)
+    monkeypatch.setattr(U, "hold_port", other_window_first)
+    assert getattr(U, action)(site.root) == 1
+    assert tree(site.root) == seen["tree"] and U.read_state(site.root) == seen["state"]
+
+
+def test_revert_refuses_after_an_update_by_hand(U, site):
+    U.update(site.root)
+    write(site.root, app_files("1.2.0"))
+    after = tree(site.root)
+    assert U.revert(site.root) == 1 and tree(site.root) == after
+
+
+def test_a_locked_file_that_never_changed_does_not_block_going_back(U, site, monkeypatch, capsys):
+    before, real = tree(site.root), U.place
+
+    def place(src, dest):
+        if dest == os.path.join(site.root, "app.py"):
+            raise PermissionError("in use")
+        real(src, dest)
+    monkeypatch.setattr(U, "place", place)
+    assert U.update(site.root) == 1
+    assert tree(site.root) == before and site.calls[-1] == "start"
+    assert "did not finish" not in capsys.readouterr().out
+
+
+def test_dropped_download_is_a_plain_message(U, monkeypatch, tmp_path):
+    import http.client
+
+    class Dropped(io.BytesIO):
+        def read(self, *a):
+            raise http.client.IncompleteRead(b"x")
+    monkeypatch.setattr(U.urllib.request, "urlopen", lambda *a, **k: Dropped())
+    with pytest.raises(U.UpdateError, match="GitHub"):
+        U.download("1.0.0", str(tmp_path))
 
 
 # ── Against the real app ──────────────────────────────────────────────────────

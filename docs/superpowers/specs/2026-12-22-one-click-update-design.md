@@ -45,4 +45,7 @@ rebuilds from the folders. When there is no copy to compare with, revert stops.
 ## If it stops partway
 Before the files are replaced, nothing has changed. If replacing them or upgrading the database fails, the old files and
 database go back straight away, which is safe because the app hasn't been opened. After that, `revert.bat` is the way back.
-The updater holds the app's port while it works, so nobody can use the app, or run a second updater, in the middle.
+
+If the window is closed or the power goes in the middle, `update.bat` refuses until `revert.bat` has put the old version back.
+The updater holds the app's port while it works, so nobody can use the app in the middle. Don't open `run.bat` during an
+update: it can't serve anyone, but it would still run its start-up steps on the database.

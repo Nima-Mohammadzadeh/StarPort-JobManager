@@ -12,6 +12,7 @@ Going back is easy while the database version is the same. If the update changed
 saved copy goes back only when nothing was entered since; otherwise revert stops, because it would
 lose jobs and the record of their serials.
 """
+import http.client
 import json
 import os
 import re
@@ -25,6 +26,7 @@ import time
 import urllib.error
 import urllib.request
 import zipfile
+import zlib
 from contextlib import closing
 
 REPO = "Nima-Mohammadzadeh/StarPort-JobManager"
@@ -62,7 +64,7 @@ def get_json(url):
     try:
         with _open(url) as r:
             return json.load(r)
-    except (OSError, ValueError) as e:
+    except (OSError, ValueError, http.client.HTTPException) as e:
         raise _offline(e) from e
 
 
@@ -81,7 +83,7 @@ def download(tag, dest):
     try:
         with _open(f"{API}/zipball/refs/tags/{tag}") as r, open(path, "wb") as fh:
             shutil.copyfileobj(r, fh)
-    except OSError as e:
+    except (OSError, http.client.HTTPException) as e:
         raise _offline(e) from e
     return path
 
@@ -119,7 +121,7 @@ def unpack(zip_path, dest, version, protected):
                 with z.open(info) as src, open(target, "wb") as out:
                     shutil.copyfileobj(src, out)
             return sorted(files)
-    except (zipfile.BadZipFile, EOFError) as e:
+    except (zipfile.BadZipFile, zlib.error, EOFError) as e:
         raise UpdateError("The download is damaged. Nothing was changed. Try again.") from e
 
 
@@ -208,7 +210,8 @@ def start(root, host, port):
         return True
     subprocess.Popen(["cmd", "/c", r".\run.bat"], cwd=root, creationflags=subprocess.CREATE_NEW_CONSOLE)
     target = "127.0.0.1" if host in ("0.0.0.0", "") else host
-    for _ in range(90):
+    deadline = time.time() + 120
+    while time.time() < deadline:
         try:
             socket.create_connection((target, port), timeout=1).close()
             return True
@@ -281,6 +284,13 @@ def read_state(root):
         return None
 
 
+def write_state(root, state):
+    part = os.path.join(root, STATE + ".part")
+    with open(part, "w", encoding="utf-8") as fh:
+        json.dump(state, fh, indent=1)
+    os.replace(part, os.path.join(root, STATE))
+
+
 def apply_files(root, release, files, saved, old, new, protected):
     """Save every file that changes, write down what changes, then change it."""
     before = read_state(root)
@@ -294,10 +304,7 @@ def apply_files(root, release, files, saved, old, new, protected):
         shutil.copyfile(os.path.join(root, STATE), os.path.join(saved, "state.json"))
     state = {"from": old, "to": new, "saved": os.path.relpath(saved, root).replace("\\", "/"),
              "replaced": replaced, "added": added, "removed": removed, "files": files}
-    part = os.path.join(saved, "new-state.json")
-    with open(part, "w", encoding="utf-8") as fh:
-        json.dump(state, fh, indent=1)
-    place(part, os.path.join(root, STATE))
+    write_state(root, state)                     # without "done": until the update finishes, only revert.bat may run
     for n in replaced + added:
         place(_path(release, n), _path(root, n))
     for n in removed:
@@ -307,10 +314,13 @@ def apply_files(root, release, files, saved, old, new, protected):
 def put_back(root, state, db=None):
     """Undo apply_files. With db, the saved database goes back too. Safe to run again if it is interrupted."""
     saved = _path(root, state["saved"])
+    write_state(root, {**state, "done": False})
     if db:
         copy_db(os.path.join(saved, "database.db"), db)
     for n in state["replaced"] + state["removed"]:
-        place(_path(os.path.join(saved, "files"), n), _path(root, n))
+        old = _path(os.path.join(saved, "files"), n)
+        if not os.path.exists(_path(root, n)) or not _same_file(old, _path(root, n)):      # an untouched file may be in use
+            place(old, _path(root, n))
     for n in state["added"]:
         if os.path.exists(_path(root, n)):
             os.remove(_path(root, n))
@@ -319,6 +329,12 @@ def put_back(root, state, db=None):
         place(earlier, os.path.join(root, STATE))
     else:
         os.remove(os.path.join(root, STATE))
+
+
+def still_the_same(root, version, state):
+    """After waiting for the app to close: stop if another update window did its work meanwhile."""
+    if installed_version(root) != version or read_state(root) != state:
+        raise UpdateError("Another update window changed this install meanwhile. Nothing more was changed.")
 
 
 # ── The two buttons ───────────────────────────────────────────────────────────
@@ -378,7 +394,7 @@ def finish(root, paths, version):
     if start(root, paths["host"], paths["port"]):
         print(f"\nDone. Job Manager {version} is running.")
         return 0
-    print(f"\nJob Manager {version} is installed but did not start. Its window says why.")
+    print(f"\nJob Manager {version} is installed but has not answered yet. Look at its window, or start run.bat.")
     return 1
 
 
@@ -389,6 +405,9 @@ def _reason(e):
 def update(root):
     try:
         old, paths = check_folder(root)
+        state = read_state(root)
+        if state and not state.get("done"):
+            raise UpdateError("The last update or revert did not finish. Run revert.bat first, then update.bat.")
         print("Looking for the latest release...")
         tag, new = latest_release()
         print(f"\n  Installed: {old}\n  Latest:    {new}")
@@ -410,6 +429,7 @@ def update(root):
                 return 0
             port = hold_port(paths["host"], paths["port"])
             try:
+                still_the_same(root, old, state)
                 return _update_closed(root, paths, release, files, old, new, protected, port)
             finally:
                 port.close()
@@ -431,6 +451,7 @@ def _update_closed(root, paths, release, files, old, new, protected, port):
         apply_files(root, release, files, saved, old, new, protected)
         upgrade_database(root)
         copy_db(db, os.path.join(saved, "after.db"))
+        write_state(root, {**read_state(root), "done": True})
     except (UpdateError, OSError, sqlite3.Error) as e:
         print(f"\nThe update stopped: {_reason(e)}")
         state = read_state(root)
@@ -457,13 +478,16 @@ def revert(root):
         state = read_state(root)
         if not state or not os.path.isfile(os.path.join(_path(root, state["saved"]), "database.db")):
             raise UpdateError("There is no saved version to go back to.")
-        _, paths = check_folder(root)
+        version, paths = check_folder(root)
+        if version not in (state["from"], state["to"]):
+            raise UpdateError(f"Version {version} was not installed by update.bat, so revert.bat can't undo it.")
         print(f"\n  Installed: {state['to']}\n  Go back to: {state['from']}")
         if not ask(f"Go back to {state['from']}? Everyone is disconnected while it runs."):
             print("Nothing was changed.")
             return 0
         port = hold_port(paths["host"], paths["port"])
         try:
+            still_the_same(root, version, state)
             return _revert_closed(root, paths, state, port)
         finally:
             port.close()
@@ -478,7 +502,9 @@ def _revert_closed(root, paths, state, port):
     if restore_db:
         after = os.path.join(saved, "after.db")
         if not os.path.isfile(after) or not same_data(after, db):
-            print(f"\nCan't go back to {state['from']}: this update changed the database, and work was entered since."
+            why = ("work was entered since" if os.path.isfile(after)
+                   else "the update did not finish, so it can't tell whether work was entered since")
+            print(f"\nCan't go back to {state['from']}: this update changed the database, and {why}."
                   "\nGoing back would lose that work and the record of its serials. Nothing was changed."
                   "\nPublish a fixed release and run update.bat instead.")
             port.close()
@@ -498,4 +524,7 @@ def _revert_closed(root, paths, state, port):
 
 if __name__ == "__main__":
     action = revert if "revert" in sys.argv[2:] else update
-    sys.exit(action(os.path.abspath(sys.argv[1])))
+    try:
+        sys.exit(action(os.path.abspath(sys.argv[1])))
+    except KeyboardInterrupt:
+        sys.exit("\nStopped.")
