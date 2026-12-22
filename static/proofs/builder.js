@@ -61,6 +61,11 @@
     if (bad) return `${bad} thing${bad > 1 ? 's' : ''} to fix first.`;
     return r.placeholders.length ? `The ${r.placeholders.join(', ')} on the label ${r.placeholders.length > 1 ? 'are placeholders' : 'is a placeholder'}.` : '';
   }
+  /* Adds what is wrong when the label's font isn't loaded: a proof must not go out in another one. */
+  function withFont(r, font, ready) {
+    if (font && !ready) r.issues.push({lv: 'bad', text: `The ${font} font is not on the host PC. Add its file to the label_fonts folder, or choose Standard.`, step: 1, field: 'font'});
+    return r;
+  }
   /* Undo and redo. Changes less than 0.6 s apart are one step. */
   function history(now = Date.now) {
     let list = [], at = -1, last = 0;
@@ -76,7 +81,7 @@
       go(d) { if (!this.can(d)) return null; at += d; last = 0; return list[at]; },
     };
   }
-  return {specFromProof, startFrom, readSpecFile, pdfBlock, history};
+  return {specFromProof, startFrom, readSpecFile, pdfBlock, withFont, history};
 });
 
 /* ---------------------------------------------------------------- the screen ---------------------------------------------------------------- */
@@ -88,6 +93,7 @@ if (typeof document !== 'undefined') (function () {
   /* B: the open label. saved is the label as last saved or opened (null: never), base the draft text the server has. */
   let B = null, R = null, INLAYS = [], HIST = null, qrAsked = false;
   const text = () => JSON.stringify(B.spec), dirty = () => !!B && text() !== B.saved;
+  const fonts = window.LabelFonts, render = spec => L.withFont(E.render(spec), spec.fields.font, fonts.ready(spec.fields.font));
   const F = () => B.spec.fields, inlayRow = () => INLAYS.find(i => i.name === F().inlay) || {};
   const options = (list, cur) => list.map(([v, t]) => `<option value="${esc(v)}"${String(v) === String(cur) ? ' selected' : ''}>${esc(t)}</option>`).join('');
 
@@ -100,6 +106,7 @@ if (typeof document !== 'undefined') (function () {
     B = b; HIST = L.history(); editor.reset(); sizeMsg(''); say(''); lock(false); sheet(false);
     showView('proofbuilder'); fillForm(); showStep(1); showRequest(request);
     window.scrollTo(0, 0);
+    fonts.list().then(() => { if (B === b) fillFonts(); }).catch(() => {});
     try { const rows = await api('/api/inlays'); if (B !== b) return; INLAYS = rows; fillInlays(); draw(); if (!el('sheet').hidden) sheetRows(); } catch (e) { toast(e.message, true); }
     api('/api/proofs?per=1').then(d => { document.getElementById('dl-pr-customers').innerHTML = (d.customers || []).map(c => `<option value="${esc(c)}">`).join(''); }).catch(() => {});
   }
@@ -148,12 +155,12 @@ if (typeof document !== 'undefined') (function () {
     if (!B || B.busy || L.pdfBlock(R)) return;
     if (!(await proofWho()) || !B || B.busy) return;
     if ((dirty() || !B.versionId) && !(await save())) return;
-    const b = B, spec = E.cleanSpec(b.spec), r = E.render(spec);
+    const b = B, spec = E.cleanSpec(b.spec), r = render(spec);
     if (L.pdfBlock(r)) return;
     lock(true); say('Making the PDF…', false);
     try {
       const d = await api(`/api/proofs/versions/${b.versionId}/make-pdf`, {method: 'POST',
-        body: {base: b.base, art: E.proofArt(r, inlayRow().drawing), rows: E.pdfRows(spec, r)}});
+        body: {base: b.base, art: E.proofArt(r, inlayRow().drawing, fonts.css(spec.fields.font)), rows: E.pdfRows(spec, r)}});
       toast(`Proof ${d.pf_number} made`);
       if (B === b) showView('proofs');
     } catch (e) { if (B === b) { lock(false); say(e.message); } else toast(e.message, true); }
@@ -174,11 +181,25 @@ if (typeof document !== 'undefined') (function () {
     if (F().inlay && !names.includes(F().inlay)) names.push(F().inlay);
     el('inlay').innerHTML = options(names.map(n => [n, n]), F().inlay);
   }
+  /* Fonts the host PC has, and the label's own even when it hasn't. */
+  function fillFonts() {
+    fonts.list().catch(() => []).then(have => {
+      if (!B) return;
+      const show = E.LABEL_FONTS.filter(n => have.includes(n) || n === F().font);
+      el('font').innerHTML = options([['', 'Standard'], ...show.map(n => [n, have.includes(n) ? n : n + ' (not on the host PC)'])], F().font);
+      el('fontbox').hidden = !show.length;
+    });
+  }
+  let fontAsked = '';
+  function needFont() {
+    const f = F().font; if (fonts.ready(f) || fontAsked === f) return;
+    fontAsked = f; fonts.load(f).then(ok => { if (ok && B && F().font === f) draw(); }).finally(() => { fontAsked = ''; });
+  }
   function fillForm() {
     const colours = ['Black', ...((META && META.colored_ribbons) || []).map(c => c.color)];
     if (F().printcolor && !colours.includes(F().printcolor)) colours.push(F().printcolor);
     el('printcolor').innerHTML = options(colours.map(c => [c, c]), F().printcolor);
-    fillInlays();
+    fillInlays(); fillFonts();
     view.querySelectorAll('[data-f]').forEach(i => { i.value = F()[i.dataset.f]; });
     view.querySelectorAll('[data-c]').forEach(i => { i.checked = B.spec.checks[i.dataset.c]; });
   }
@@ -265,8 +286,8 @@ if (typeof document !== 'undefined') (function () {
     document.head.appendChild(s);
   }
   function draw() {
-    needQr();
-    R = E.render(B.spec);
+    needQr(); needFont();
+    R = render(B.spec);
     syncForm();
     const {W, H, size} = R, mm = x => (x * 25.4).toFixed(1), href = inlayRow().drawing, px = 2 * 0.96;      // shown at twice its real size
     el('stage').innerHTML = `<div class="pb-sized"><div class="pb-dimw"><span>${size.w} in (${mm(size.w)} mm)</span></div>

@@ -162,3 +162,31 @@ test('an antenna drawn in mm is shown at its real size, whatever the label', () 
   assert.deepStrictEqual(box('C', {cw: '4', ch: '2'}, svg(42, 16)).slice(2), [165.35, 62.99]);
   assert.deepStrictEqual(box('L', {}, svg(80, 16)), box('L', {}, null));      // too big for the label: fitted, as before
 });
+
+// ---- fonts ----
+test('a label font is put on the text and measured, and the barcode digits stay standard', () => {
+  const seen = new Set();
+  E.setMeasurer((t, fs, face) => { seen.add(face); return t.length * fs * 0.55; });
+  try {
+    const r = E.render(specFor('L', 3, {font: 'Bogle Bold'}));
+    const texts = k => (r.inner.match(new RegExp(`<g data-obj="${k}"[^>]*>(.*?)</g>`)) || ['', ''])[1];
+    assert.match(texts('desc'), /<text [^>]*font-family="'Bogle Bold', Helvetica, Arial, sans-serif"/);
+    assert.match(texts('item'), /Bogle Bold/);
+    assert.doesNotMatch(texts('bc'), /Bogle/);
+    assert.ok(seen.has("'Bogle Bold', Helvetica, Arial, sans-serif"));
+  } finally { E.setMeasurer((t, fs) => t.length * fs * 0.55); }
+});
+test('added text takes the label font too', () => {
+  const r = E.render(specFor('L', 1, {font: 'Bogle', xtra: JSON.stringify([{id: 'x1', k: 'desc', t: 'NEW'}])}));
+  assert.match(r.inner, /<g data-obj="x1"><text [^>]*font-family="'Bogle', /);
+});
+test('the standard font changes nothing, and an unknown one is dropped', () => {
+  assert.strictEqual(E.render(specFor('L', 1, {font: ''})).inner, E.render(specFor('L', 1)).inner);
+  assert.strictEqual(E.cleanSpec(specFor('L', 1, {font: '"><script>'})).fields.font, '');
+  assert.strictEqual(E.cleanSpec(specFor('L', 1, {font: 'Bogle Black'})).fields.font, 'Bogle Black');
+});
+test('the proof drawing carries the font inside it', () => {
+  const r = E.render(specFor('L', 1, {font: 'Bogle'}));
+  assert.match(E.proofArt(r, null, '@font-face{x}'), /^<svg [^>]*><style>@font-face\{x\}<\/style>/);
+  assert.doesNotMatch(E.proofArt(r, null), /<style>/);
+});

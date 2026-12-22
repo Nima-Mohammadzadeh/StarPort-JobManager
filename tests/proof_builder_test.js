@@ -82,7 +82,7 @@ function screen(answers = {}) {
   const vm = require('node:vm'), fs = require('node:fs'), path = require('node:path');
   const node = () => ({value: '', dataset: {}, style: {}, on: {}, classList: {toggle() {}, add() {}, remove() {}, contains: () => false}, setAttribute() {}, getAttribute: () => null, removeAttribute() {},
     hasAttribute: () => false, addEventListener(t, f) { this.on[t] = f; }, querySelectorAll: () => [], querySelector: () => null, closest: () => null, focus() {}, scrollIntoView() {}, appendChild() {}, insertAdjacentElement() {}});
-  const nodes = {}, w = {calls: [], confirms: [], names: 0, LabelEngine: E, LabelEditor: () => ({reset() {}, drawn() {}, disarm() {}, remove() {}}), META: {}, setTimeout, console,
+  const nodes = {}, w = {calls: [], confirms: [], names: 0, LabelEngine: E, LabelFonts: {list: async () => [], load: async () => false, ready: n => !n, css: () => ''}, LabelEditor: () => ({reset() {}, drawn() {}, disarm() {}, remove() {}}), META: {}, setTimeout, console,
     addEventListener() {}, scrollTo() {}, toast() {}, showView() {}, openProof() {}, proofWho: async () => { w.names++; return true; }, confirm: t => { w.confirms.push(t); return answers.confirm !== false; },
     api: async (url, o) => {
       if (url === '/api/inlays') return [{name: 'EOS-241-M830', size_key: 'L', drawing: 'data:image/png;base64,AAAA'}, {name: 'EOS-261-M830', size_key: 'Y'}];
@@ -145,4 +145,12 @@ test('the spec sheet shows the antenna of each size that has a drawing', async (
 test("a label started from a job keeps the job's first serial", () => {
   assert.strictEqual(B.specFromProof({kind: 'upc', item: '036000291452', serial: '26000005001'}).fields.serial, '26000005001');
   assert.strictEqual(B.specFromProof({kind: 'upc', item: '036000291452', serial: null}).fields.serial, '26000000001');
+});
+test('a font whose file is not on the host PC stops the PDF', () => {
+  const s = full(); s.fields.font = 'Bogle';
+  const missing = B.withFont(E.render(s), 'Bogle', false);
+  assert.match(missing.issues.find(i => i.field === 'font').text, /Bogle/);
+  assert.notStrictEqual(B.pdfBlock(missing), '');
+  assert.strictEqual(B.pdfBlock(B.withFont(E.render(s), 'Bogle', true)), B.pdfBlock(E.render(full())));
+  assert.strictEqual(B.withFont(E.render(full()), '', false).issues.some(i => i.field === 'font'), false);
 });

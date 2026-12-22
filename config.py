@@ -42,6 +42,7 @@ DB_PATH             = _db  or os.path.join(HERE, "local.db")
 SERIAL_REGISTRY_DIR = _reg or os.path.join(HERE, "serial_registry")
 Z_DRIVE_BASE        = _zdr or os.path.join(str(Path.home()), "Documents", "JobManager", "Customers")
 THUMBNAIL_DIR       = os.path.join(HERE, "template_thumbnails")
+LABEL_FONTS_DIR     = os.path.join(HERE, "label_fonts")         # licensed label fonts, put here by hand; never in the repo
 
 # Proof library: new jobs with a UPC copy their approved proof into the job's Proof folder and print it.
 PROOF_REGISTRY      = _norm(_get("proofs", "registry", r"Z:\Proofs\_Proof_Registry\Proof_Registry.xlsx"))
