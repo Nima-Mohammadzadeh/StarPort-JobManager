@@ -87,7 +87,7 @@ def find(upc, customer=None):
     with DB.connect() as conn:
         own = PLIB.for_job(PLIB.by_upc(conn), upc, customer)
         known = {r[0] for r in conn.execute("SELECT pf_number FROM proof_versions")}
-    hits = [{"id": v["pf_number"], "customer": p["customer"], "kind": "UPC", "item": v["item"], "size": v["label_size"] or "",
+    hits = [{"id": v["pf_number"], "customer": p["customer"], "kind": "UPC", "item": v["item"], "size": v["label_size"] or "", "inlay": v["inlay"] or "",
              "date": v["date"], "pdf": v["pdf_path"] or "", "src": "", "sha": v["sha256"] or "", "desc": v["description"] or "",
              "color": v["color"] or "", "waiting": p["waiting"], "own": True} for p in own if (v := p["approved"])]
     book = bool(PROOF_REGISTRY) and os.path.isfile(PROOF_REGISTRY)      # no workbook on this PC: quietly nothing from it
@@ -229,8 +229,9 @@ def print_pdf(path):
 
 
 def attach(upc, customer, job_dir, print_it=None, printer=None):
-    """Everything above for one new job. Returns {"found", "status", "proof_id", "file", "printed", "warnings"} and never raises."""
-    out = {"found": False, "status": "missing", "proof_id": None, "color": "", "file": None, "printed": False, "warnings": []}
+    """Everything above for one new job. Returns {"found", "status", "proof_id", "file", "printed", "warnings",
+    "facts"} and never raises. facts: what the proof said when it was copied (see job_proof.py)."""
+    out = {"found": False, "status": "missing", "proof_id": None, "color": "", "file": None, "printed": False, "warnings": [], "facts": None}
     try:
         r = find(upc, customer)
         if r["note"]:
@@ -246,6 +247,8 @@ def attach(upc, customer, job_dir, print_it=None, printer=None):
         if not dest:
             return out
         out["file"], out["status"] = dest, r["status"]
+        out["facts"] = {"customer": p["customer"], "item": p["item"], "size": p["size"], "inlay": p.get("inlay", ""),
+                        "altered": bool(warn)}          # copied, but not the file its checksum was made from
         if PROOF_AUTO_PRINT if print_it is None else print_it:
             err = (printer or print_pdf)(dest)
             if err:

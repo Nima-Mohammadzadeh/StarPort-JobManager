@@ -159,13 +159,14 @@ table.jobs{width:100%;border-collapse:collapse}
 .hold-band>div{flex:1;min-width:0;overflow-wrap:anywhere}.hold-band b{display:block;font-size:14.5px}
 .hold-why{font-size:12.5px;color:var(--muted);max-width:190px;overflow-wrap:anywhere;margin-top:2px;white-space:normal}.hold-alt{display:none}.jobs.g-status .hold-alt{display:block;max-width:none}
 .d-head .hold-band{margin:0 0 10px}
+.hold-band.proof-band{background:var(--amber-soft);color:var(--amber);flex-wrap:wrap}.proof-band>div{min-width:200px}
 .rdy-n{display:flex;align-items:center;gap:10px}
 .rdy-epc.i{width:112px;text-transform:uppercase}.rdy-epc::placeholder{text-transform:none}.rdy-bad{grid-column:2/-1;color:var(--red);font-size:13px;font-weight:600}.rdy-bad:empty{display:none}
 .rdy-btn{gap:7px}.rdy-t{display:block;border:0;background:none;font:inherit;font-size:12.5px;color:var(--muted);padding:0;margin-top:2px;cursor:pointer;text-align:left;text-decoration:underline dotted;text-underline-offset:3px}.rdy-t:hover{color:var(--accent)}
 #ov-ready .modal{width:min(680px,100%)}@media (min-width:640px){ #ov-ready .rdy-a{max-width:none;flex-wrap:nowrap}}#ov-ready .m-body{max-height:calc(100vh - 210px);overflow:auto}
 .rdy-c{font-size:12.5px;font-weight:600;border-radius:9px;padding:1px 9px;background:var(--amber-soft);color:var(--amber)}.rdy-c.ok{background:var(--green-soft);color:var(--green)}
 .rdy-n{border-top:1px solid var(--line);color:var(--muted);padding:6px 12px}.rdy-n .i{flex:0 1 200px;min-width:0}
-.rdy-l{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:4px 10px;align-items:center;border-top:1px solid var(--line);padding:7px 12px}
+.rdy-ol{list-style:none;margin:0;padding:0}.rdy-l{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:4px 10px;align-items:center;border-top:1px solid var(--line);padding:7px 12px}
 .rdy-l b{display:block}.rdy-l small{color:var(--muted);font-size:12.5px;overflow-wrap:anywhere}.rdy-l.open small{color:var(--ink)}
 .rdy-m{width:20px;height:20px;border-radius:50%;border:2px solid var(--line-strong);display:grid;place-items:center;font-size:12px;font-weight:700;line-height:1}.rdy-l:not(.open) .rdy-m{background:var(--green);border-color:var(--green);color:var(--surface)}
 .rdy-a{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;max-width:300px}.rdy-hand{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;color:var(--muted);font-size:12.5px}
@@ -3062,7 +3063,9 @@ async function proofFormOpen(mode) {
   const p = mode === 'edit' ? PROOF.proof : {}, set = (id, x) => $(id).value = x == null ? '' : x;
   $('#pf-title').textContent = {add: 'Add a proof PDF', version: 'Add a PDF as a new version', edit: 'Edit details'}[mode];
   $('#pf-ok').textContent = {add: 'Add PDF', version: 'Add PDF', edit: 'Save'}[mode];
-  $('#pf-sub').hidden = mode !== 'version';
+  const approved = mode === 'edit' && PROOF.versions.some(v => v.state === 'approved');
+  $('#pf-sub').hidden = mode !== 'version' && !approved;
+  if (approved) $('#pf-sub').textContent = 'Changing the UPC, size or inlay sends this approved proof back for approval.';
   if (mode === 'version') $('#pf-sub').textContent = `${PROOF.proof.customer} · ${PROOF.proof.item}`;
   $('#pf-details').hidden = mode === 'version';
   $('#pf-kind-f').hidden = mode !== 'edit';
@@ -3095,7 +3098,7 @@ async function proofFormSave(btn) {
   btn.disabled = true;
   let r; try { r = await api(url, opts); } catch (e) { msg.textContent = e.message; btn.disabled = false; return; }
   btn.disabled = false; closeOv('ov-pform');
-  toast({add: `Proof ${r.pf_number} added`, version: `Version ${r.pf_number} added`, edit: 'Details saved'}[mode]);
+  toast({add: `Proof ${r.pf_number} added`, version: `Version ${r.pf_number} added`, edit: r.reapprove ? 'Details saved. The proof needs approval again' : 'Details saved'}[mode]);
   loadProofs();
   openProof(mode === 'add' ? r.proof_id : PROOF.proof.id, mode === 'edit');
 }
@@ -3305,7 +3308,7 @@ function renderDrawer(keepRoll) {
       <button class="btn quiet x" onclick="closeDrawer()" aria-label="Close job details" title="Close (Esc)">✕</button></span>
     </div>`;
   $('#d-head').innerHTML = `
-    ${holdBand(j, 'holdEdit()')}
+    ${holdBand(j, 'holdEdit()')}${proofBand(j)}
     <dl class="jm-tiles">
       ${tile('Due', j.due_date ? dueHtml(j, localIso()) : '<span class="sub">Not set</span>')}
       ${tile(j.job_type === 'special' ? 'Quantity' : 'To encode', fmt(total_qty || j.quantity), (j.overage_pct ? `<small>incl. +${j.overage_pct}% overage</small>` : '') + (addedQty ? `<small>${fmt(baseQty)} + ${fmt(addedQty)} added</small>` : ''))}
@@ -3338,6 +3341,7 @@ function renderDrawer(keepRoll) {
     kv('DB files', baseQty ? dbSplit(baseQty, j.qty_db).map(fmt).join(' + ') + adds.map(a => `; added #${a.seq}: ` + dbSplit(a.quantity, j.qty_db).map(fmt).join(' + ')).join('') : '', 'num wide')
   ];
   info.push(kv('Material', esc(j.material || '')), kv('Ribbon', ribbonHtml(j.ribbon), 'wide'));
+  if (j.proof) info.push(kv('Proof', esc(proofWords(j.proof)), 'wide'));
   info.push(kv('PO #', esc(j.po_number || '')), kv('Item code', esc(j.part_number || '')),
     kv('Created', esc(j.created_at)), kv('Updated', esc(j.updated_at)), kv('Template', j.template_path ? esc(j.template_path.split(/[\\/]/).pop()) : '', 'wide'));
   const special = j.job_type === 'special' ? `<span class="chip-special">${j.data_sheet ? 'No UPC, ' + esc((sheetDef(j.data_sheet) || {customer: ''}).customer) + ' data sheet' : 'No UPC, no serials'}</span>` : '';
@@ -3392,7 +3396,9 @@ function readyBtn(j, w, cls = '') {
 /* The jobs table's list has only the counts, so the window fetches the job. */
 const readyShort = j => j.ready && ['Pending', 'On Hold'].includes(j.status) ? `<button type="button" class="rdy-t" aria-haspopup="dialog" onclick="event.stopPropagation(); readyOpen('t', ${j.id})">${j.ready.done === j.ready.total ? 'Ready to run' : `${j.ready.done} of ${j.ready.total} ready`}</button>` : '';
 /* ready-logic:end */
+/* A line keeps its number when only the open ones are shown. */
 function readyLine(j, l, w) {
+  const n = j.ready.lines.indexOf(l) + 1;
   const open = j.ready.state === 'open', go = (fn, ...a) => `${fn}('${w}','${l.key}'${a.map(x => `,'${x}'`).join('')})`;
   const btn = (label, fn, cls = '') => `<button type="button" class="btn sm ${cls}" onclick="${esc(fn)}">${label}</button>`;
   let words = l.detail, acts = '';
@@ -3408,7 +3414,7 @@ function readyLine(j, l, w) {
   }
   const hand = open && !l.done && RDY_HAND === w + l.key ? `<div class="rdy-hand">Why? ${l.options.map(o => btn(esc(o), go('readyTick', o))).join('')}</div>` : '';
   const wrong = open && !l.done && l.input ? `<div class="rdy-bad" id="rdy-epc-msg" role="alert">${esc(RB.epcMsg || '')}</div>` : '';
-  return `<div class="rdy-l ${l.done ? '' : 'open'}"><span class="rdy-m" role="img" aria-label="${l.done ? 'Closed' : 'Open'}">${l.done ? '✓' : ''}</span><div><b>${esc(l.title)}</b><small>${esc(words)}</small></div><div class="rdy-a">${acts}</div>${hand}${wrong}</div>`;
+  return `<li class="rdy-l ${l.done ? '' : 'open'}"><span class="rdy-m" role="img" aria-label="${l.done ? 'Closed' : 'Open'}">${l.done ? '✓' : ''}</span><div><b>${n}. ${esc(l.title)}</b><small>${esc(words)}</small></div><div class="rdy-a">${acts}</div>${hand}${wrong}</li>`;
 }
 const readyName = w => `<label class="rdy-n">Your name <input class="i" id="rdy-name-${w}" list="dl-names" maxlength="40" autocomplete="off" value="${esc(operator())}" onchange="localStorage.setItem('jm_operator', this.value.trim())"></label>`;
 /* Show the job again everywhere it is open. */
@@ -3483,11 +3489,11 @@ function rbDraw() {
   $('#rb-hold').hidden = !!RB.all || !left.length || j.status === 'On Hold';
   if (RB.all) {
     $('#rb-title').innerHTML = `Ready to run <span class="rdy-c ${t.ok ? 'ok' : ''}">${open ? esc(t.count) : 'Checked ' + esc(t.count)}</span>`;
-    $('#rb-body').innerHTML = `<div class="sub" style="color:var(--muted)">${esc(tk)} · ${esc(j.customer)}</div>${open ? readyName('b') : ''}<div>${r.lines.map(l => readyLine(j, l, 'b')).join('')}</div>`;
+    $('#rb-body').innerHTML = `<div class="sub" style="color:var(--muted)">${esc(tk)} · ${esc(j.customer)}</div>${open ? readyName('b') : ''}<ol class="rdy-ol">${r.lines.map(l => readyLine(j, l, 'b')).join('')}</ol>`;
     return;
   }
   $('#rb-title').textContent = left.length ? `${tk} can't start yet` : `${tk} is ready to run`;
-  $('#rb-body').innerHTML = left.length ? `<div>${readyName('b')}${left.map(l => readyLine(j, l, 'b')).join('')}</div>` : '<p style="margin:0">All the checks are closed. Close this window and start it again.</p>';
+  $('#rb-body').innerHTML = left.length ? `<div>${readyName('b')}<ol class="rdy-ol">${left.map(l => readyLine(j, l, 'b')).join('')}</ol></div>` : '<p style="margin:0">All the checks are closed. Close this window and start it again.</p>';
 }
 function rbClose() {
   const from = RB && RB.from; RB = null; closeOv('ov-ready');
@@ -3495,6 +3501,26 @@ function rbClose() {
 }
 $('#rb-close').onclick = rbClose;
 $('#rb-hold').onclick = () => readyHold('b', '', '');
+/* ───────────────────────── is the job's proof still the approved one? ───────────────────────── */
+/* proof-band:start */
+function proofBand(j) {
+  const p = j.proof; if (!p || !p.stale) return '';
+  return `<div class="hold-band proof-band" role="status"><div><b>${esc(p.title)}</b>${esc(p.text)}.</div>
+    ${p.state === 'outdated' ? `<button type="button" class="btn sm" onclick="proofGet(${j.id}, this)">Get approved proof</button>` : ''}
+    <button type="button" class="btn sm" onclick="proofKeep(${j.id}, this)">Keep this proof</button></div>`;
+}
+/* The Proof line in Job info: what the job ran with, also once it is finished. */
+function proofWords(p) { return !p ? '' : p.kept ? `${p.text}. Kept for this job` : p.text; }
+/* proof-band:end */
+async function proofGet(id, btn) { btn.disabled = true; await getProof(id); await readyRefresh(id); loadAttention(); }
+async function proofKeep(id, btn) {
+  const who = await askName('Who is keeping this proof?', 'The warning comes back if the proof changes again.');
+  if (!who) return;
+  btn.disabled = true;
+  try { await api(`/api/jobs/${id}/proof/keep`, {method: 'POST', body: {operator: who}}); toast('Proof kept for this job'); }
+  catch (e) { toast(e.message, true); }
+  await readyRefresh(id); loadAttention();
+}
 /* ───────────────────────── why is it on hold? ───────────────────────── */
 let HD = null, HS_RESOLVE = null, FR_RESOLVE = null;
 const holdText = h => h.reason ? `${h.reason}, waiting on ${h.waiting_on}` : 'No reason yet';
@@ -5289,7 +5315,7 @@ function renderWork() {
         <button class="btn" onclick="openFolder(${j.id}, ${esc(JSON.stringify(j.folder_path || ''))})" ${j.folder_path ? '' : 'disabled'}>Open folder</button>
         <button class="btn" onclick="window.open('/jobs/${j.id}/roll-sheet?print=1','_blank')" ${rolls.length ? '' : 'disabled'}>Print roll sheet</button>
         <button class="btn" onclick="openJob(${j.id})">Job details</button></div>
-      ${holdBand(j, "workStatus('On Hold')")}
+      ${holdBand(j, "workStatus('On Hold')")}${proofBand(j)}
       <div class="wh-l2">${importantNotesHtml()}</div>
     </div>
     <div class="w-body2 ${PANEL_OPEN || !currentRoll() ? '' : 'closed'}">
@@ -5606,7 +5632,7 @@ const silentPrint = () => lsGet('jm_silentprint') === '1';
 const PRINT_Q = []; let PRINT_BUSY = false;
 function printRollSheets(jobs) {
   if (META && META.roll_print_host) return;          // the host PC prints it, silently
-  if (!autoPrintOn() || !jobs.length) return;
+  if (!META || META.roll_print_off || !autoPrintOn() || !jobs.length) return;
   PRINT_Q.push(...jobs); pumpPrint();
 }
 function pumpPrint() {
@@ -5632,6 +5658,8 @@ function pumpPrint() {
 function showPrintState() {
   if (META && META.roll_print_host) { $('#s-autoprint').checked = false; $('#s-autoprint').disabled = true;
     $('#print-state').innerHTML = '<span class="pill st-complete">Host PC prints</span> New roll sheets and proofs print silently on the host PC. Nothing to set up on this PC.'; return; }
+  if (META && META.roll_print_off) { $('#s-autoprint').checked = false; $('#s-autoprint').disabled = true;
+    $('#print-state').innerHTML = '<span class="pill st-cancelled">Off</span> Automatic printing is turned off in config.ini. Print roll sheets from the job when you need them.'; return; }
   $('#s-autoprint').checked = autoPrintOn();
   $('#print-state').innerHTML = !autoPrintOn()
     ? '<span class="pill st-cancelled">Off on this PC</span> Print roll sheets from the job when you need them.'

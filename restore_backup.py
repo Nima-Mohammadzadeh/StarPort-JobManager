@@ -442,7 +442,8 @@ def _build_db(tmp, keep, plan):
     SHEETS.init_schema(new)                       # ...or the data sheet series table
     HOLDS.init_schema(new)                        # ...or the reasons for holds
     READY.init_schema(new)                        # ...or the Ready to run checklist
-    for step in (MIG._v5_attention, MIG._v6_proofs, MIG._v7_inlays, MIG._v10_requests):
+    for step in (MIG._v5_attention, MIG._v6_proofs, MIG._v7_inlays, MIG._v10_requests, MIG._v11_job_proof,
+                 MIG._v12_proof_facts):
         step(new)                                 # ...or proofs; each is safe to run again at the next start
     cur, proofs_added = None, 0
     if plan["current_readable"]:
