@@ -58,3 +58,22 @@ test('in-app dropdown: starts-with first, then contains, then the hint text; bla
   assert.deepStrictEqual(comboMatches(parts, 'm730').map(x => x.value), ['106-STK006E']);
   assert.strictEqual(comboMatches(o, '', 2).length, 2);
 });
+
+const rib = html.match(/\/\* ribbon-pick:start \*\/([\s\S]*?)\/\* ribbon-pick:end \*\//);
+assert.ok(rib, 'ribbon-pick markers not found in templates/index.html');
+const {ribbonChoices, ribbonFields, ribbonPicked} = new Function(rib[1] + '; return {ribbonChoices, ribbonFields, ribbonPicked};')();
+
+test('the Ribbon list: the automatic ribbon, each colored one, then Other', () => {
+  const blue = {name: 'RL GENIUS CSO RC3 110mmx300m', color: 'Blue'};
+  assert.deepStrictEqual(ribbonChoices({code: 'AWXFH', width: '4.33"'}, [blue]).map(c => c.label),
+    ['Automatic: AWXFH 4.33"', 'Blue: RL GENIUS CSO RC3 110mmx300m', 'Other (type it)']);
+  assert.strictEqual(ribbonChoices({code: 'AXR1', width: null}, [])[0].label, 'Automatic: AXR1');
+  assert.strictEqual(ribbonChoices(null, [])[0].label, 'Automatic (from the material)');
+});
+test('a ribbon choice fills one field only, and the list shows it again', () => {
+  assert.deepStrictEqual(ribbonFields('', 'AXR7+'), {color: '', typed: ''});
+  assert.deepStrictEqual(ribbonFields('c:H-GLD-80-Z', 'AXR7+'), {color: 'H-GLD-80-Z', typed: ''});
+  assert.deepStrictEqual(ribbonFields('other', 'AXR7+'), {color: '', typed: 'AXR7+'});
+  assert.deepStrictEqual([ribbonPicked('', '', false), ribbonPicked('H-GLD-80-Z', '', false), ribbonPicked('', 'AXR7+', false), ribbonPicked('', '', true)],
+    ['', 'c:H-GLD-80-Z', 'other', 'other']);
+});

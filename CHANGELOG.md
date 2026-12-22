@@ -42,6 +42,11 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Handheld Help starts with "Job can't start yet" and "Job is on hold" too.
 - Archive: sorting by ticket, customer or item is much faster on a large archive.
 - New job and Batch add no longer pick an older version of a template by themselves. The newest file for the same label ranks first, even when the older one was used last time.
+- New job: one Ribbon list instead of the Ribbon box and the Colored ribbon list. It shows the automatic ribbon for the material and label size, each stocked colored ribbon, and Other to pick or type one.
+- Job details: the main button follows the job. It says Start job before any roll starts, Roll tracking while rolls are left, Mark complete once every roll is done, and View completed job after that. Reopen job is in the ⋯ menu.
+- Questions like "Delete this note?" open in the app's own window, in your theme, and say what will happen. Esc cancels, and Cancel is the one selected when something would be lost.
+- Jobs and Roll tracking remember the status you filter by on each PC. An empty list says why and offers Show all jobs.
+- Roll tracking: the job list is wider on larger screens, a desktop opens the job at the top of the list, and the job's header shows its status, due date and whether it is late.
 
 ### Fixed
 - Editing a job no longer clears a due date stored like 10/31/26. The box shows the date, and it is only saved when you change it.
