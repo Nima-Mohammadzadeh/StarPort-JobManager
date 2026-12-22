@@ -19,6 +19,8 @@ Rules it never breaks
   • Job numbers never go backwards, so a job number is never used twice.
   • Proofs are never lost. The proofs, versions, approvals and inlays here now are kept whatever is
     chosen for jobs, and proofs only the backup has are added.
+  • Customer data sheets set up in Tools here now are kept. One only the backup has is added,
+    retired if there are any here.
   • Before changing anything it copies the current database, registry, previews and
     config.ini into a restore_safety_<date> folder next to the app.
   • It refuses while Job Manager is running, and refuses a backup that fails its check
@@ -46,9 +48,12 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import config                                  # noqa: E402
+import db as DB                                # noqa: E402
 import serial_registry as R                    # noqa: E402
 import serial_store as SS                      # noqa: E402
 import sheet_serials as SHEETS                 # noqa: E402
+import custom_sheets as CUSTOM                 # noqa: E402
+from generators import DATA_SHEETS             # noqa: E402
 import holds as HOLDS                          # noqa: E402
 import ready as READY                          # noqa: E402
 import migrations as MIG                       # noqa: E402
@@ -122,6 +127,8 @@ def sheet_next_starts():
     """Next free number of every data sheet series from every record the app reads right now.
     With a missing or damaged database only the logs and the journal can be read."""
     if _db_readable(config.DB_PATH):
+        with DB.connect() as c:
+            CUSTOM.register_all(c)                # the sheets set up in Tools count too
         return {sh: SHEETS.next_start(sh) for sh in SHEETS.SEQ_SHEETS}
     out = {}
     for sh, cfg in SHEETS.SEQ_SHEETS.items():
@@ -239,7 +246,7 @@ def print_plan(p):
         print(f"  Jobs now        : {p['current_jobs']:,}")
     print(f"  Serial registry : {p['upcs']:,} UPCs; {p['registry_lines_added']:,} line(s) from the backup are missing "
           "here and will be added. Nothing is removed.")
-    print("  Data sheets     : " + ", ".join(f"{k} next {v:,}" for k, v in sorted(p["sheet_next_before"].items()))
+    print("  Data sheets     : " + ", ".join(f"{DATA_SHEETS.get(k, {}).get('customer', k)} next {v:,}" for k, v in sorted(p["sheet_next_before"].items()))
           + ". Their logs are merged; no number is reused.")
     print("  Proofs          : all proofs here are kept, and any only the backup has are added.")
     if p["conflict"]:
@@ -481,6 +488,7 @@ def _build_db(tmp, keep, plan):
     SS.init_schema(new)                           # very old backups may lack the serial table
     SS.init_additions_schema(new)                 # ...or the table for data added to jobs
     SHEETS.init_schema(new)                       # ...or the data sheet series table
+    CUSTOM.init_schema(new)                       # ...or the customer data sheets set up in Tools
     HOLDS.init_schema(new)                        # ...or the reasons for holds
     READY.init_schema(new)                        # ...or the Ready to run checklist
     for step in (MIG._v5_attention, MIG._v6_proofs, MIG._v7_inlays, MIG._v10_requests, MIG._v11_job_proof,
@@ -504,6 +512,7 @@ def _build_db(tmp, keep, plan):
                 for r in cur.execute("SELECT * FROM sheet_serials"):
                     new.execute(f"INSERT OR IGNORE INTO sheet_serials ({', '.join(hcols)}) "
                                 f"VALUES ({', '.join('?' * len(hcols))})", [r[c] for c in hcols])
+            CUSTOM.restore(cur, new)              # the sheets those numbers belong to
             if keep:
                 job_cols = [c for c in _cols(new, "jobs") if c in _cols(cur, "jobs")]
                 for j in plan["new_jobs"] + plan["changed_jobs"]:

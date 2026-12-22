@@ -321,3 +321,13 @@ if up1:
     post(f"/api/proofs/versions/{up3['version_id']}/approve",
          {"on": f"{datetime.now():%Y-%m-%d}", "by": "Kim Alvarez", "reference": "Email from Kim, new price line"}, headers={"X-Operator": "Dana"})
 print("proofs seeded")
+
+# Tools > Customer data sheets: one that a job uses.
+key = post("/api/custom-sheets", {"customer": "Northline Labs", "first_serial": 1201, "epc_column": "EPC", "operator": "Dana", "columns": [
+    {"header": "Prefix", "type": "text", "value": "4E4C5200000000"}, {"header": "Serial", "type": "serial", "digits": 10, "base": "dec"},
+    {"header": "Barcode", "type": "combine", "template": "NL-{Serial:last 6}"}, {"header": "EPC", "type": "combine", "template": "{Prefix}{Serial}"}]})["sheet"]["sheet_key"]
+post("/api/jobs", {"customer": "Northline Labs", "title": "Sample kit label", "job_ticket": "40190", "job_type": "special",
+                   "data_sheet": key, "quantity": 500, "lpr": 250, "label_size": "2 x 1", "created_by": "Dana"})
+# One made without its data sheet: the job's menu > Add data sheet.
+post("/api/jobs", {"customer": "Northline Labs", "title": "Reagent label", "job_ticket": "40191", "job_type": "special",
+                   "quantity": 1000, "lpr": 300, "label_size": "2 x 1", "created_by": "Dana"})
