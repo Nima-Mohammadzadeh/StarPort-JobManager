@@ -33,6 +33,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Roll tracking: the Left in progress button on a roll now says In progress, so it fits beside roll numbers of 100 and up.
 - Ready to run checklist: the checks are numbered 1 to 6. A check keeps its number when only the open ones are shown.
 
+### Fixed
+- Restoring a backup over a damaged database works on Windows. It could stop with "The process cannot access the file because it is being used by another process". The damaged files now go into the safety copy exactly as they were, including the newest work in `local.db-wal`.
+
 ## [3.11.0] - 2026-12-22
 
 ### Added

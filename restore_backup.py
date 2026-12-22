@@ -43,7 +43,9 @@ import sqlite3
 import zipfile
 import argparse
 import tempfile
+from contextlib import closing
 from datetime import datetime
+from urllib.parse import quote
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -80,15 +82,23 @@ def app_is_running():
         return False
 
 
+def _look(path):
+    """Open a database only to read it. Closing a normal connection to a damaged database folds local.db-wal
+    into it and deletes the -wal, which can hold the newest work; a read-only one leaves both files alone."""
+    if os.path.isfile(path + "-journal"):          # a write cut short: only a normal connection can undo it
+        return sqlite3.connect(path)
+    p = os.path.abspath(path).replace(os.sep, "/")
+    return sqlite3.connect("file://" + ("" if p.startswith("/") else "/") + quote(p, safe="/:") + "?mode=ro", uri=True)
+
+
 def _db_readable(path):
     if not os.path.isfile(path):
         return False
     try:
-        c = sqlite3.connect(path)
-        ok = c.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
-        c.execute("SELECT COUNT(*) FROM jobs")
-        c.close()
-        return ok
+        with closing(_look(path)) as c:            # left open, it locks the file on Windows
+            ok = c.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+            c.execute("SELECT COUNT(*) FROM jobs")
+            return ok
     except sqlite3.Error:
         return False
 
@@ -202,10 +212,10 @@ def plan_restore(zip_path):
         fd, tmp = tempfile.mkstemp(suffix=".db"); os.close(fd)
         with z.open("local.db") as src, open(tmp, "wb") as dst:
             shutil.copyfileobj(src, dst)
-    old = sqlite3.connect(tmp)
     cur_ok = _db_readable(config.DB_PATH)
-    cur = sqlite3.connect(config.DB_PATH) if cur_ok else None
+    old, cur = sqlite3.connect(tmp), None
     try:
+        cur = sqlite3.connect(config.DB_PATH) if cur_ok else None
         new, changed = compare_jobs(cur, old) if cur else ([], [])
         upcs = _all_upcs(cur, old) | set(zreg)
         before = next_starts(upcs)
@@ -266,17 +276,26 @@ def print_plan(p):
 
 
 # ── applying ──────────────────────────────────────────────────────────────────
-def _safety_copy():
+def _copy_db(src_path, dst_path):
+    with closing(sqlite3.connect(src_path)) as src, closing(sqlite3.connect(dst_path)) as dst:
+        src.backup(dst)
+
+
+def _safety_copy(readable):
     base = os.path.join(HERE, f"restore_safety_{datetime.now():%Y%m%d-%H%M%S}")
     dest, n = base, 2
     while os.path.exists(dest):
         dest, n = f"{base}_{n}", n + 1
     os.makedirs(dest)
     if os.path.isfile(config.DB_PATH):
-        try:
-            src, dst = sqlite3.connect(config.DB_PATH), sqlite3.connect(os.path.join(dest, "local.db"))
-            src.backup(dst); dst.close(); src.close()
-        except sqlite3.Error:                      # damaged: copy the raw files instead
+        copied = False
+        if readable:
+            try:
+                _copy_db(config.DB_PATH, os.path.join(dest, "local.db"))
+                copied = True
+            except sqlite3.Error:
+                pass
+        if not copied:                             # damaged: copy the raw files as they are
             for ext in ("", "-wal", "-shm"):
                 if os.path.isfile(config.DB_PATH + ext):
                     shutil.copy2(config.DB_PATH + ext, os.path.join(dest, "local.db" + ext))
@@ -460,21 +479,21 @@ def _renumber(entry, version_ids):
 def _build_db(tmp, keep, plan):
     """Turn the backup's database (at tmp) into the one to install."""
     new = sqlite3.connect(tmp); new.row_factory = sqlite3.Row
-    SS.init_schema(new)                           # very old backups may lack the serial table
-    SS.init_additions_schema(new)                 # ...or the table for data added to jobs
-    SHEETS.init_schema(new)                       # ...or the data sheet series table
-    CUSTOM.init_schema(new)                       # ...or the customer data sheets set up in Tools
-    HOLDS.init_schema(new)                        # ...or the reasons for holds
-    READY.init_schema(new)                        # ...or the Ready to run checklist
-    RSTOCK.init_schema(new)                       # ...or the ribbon count
-    SUGGEST.init_schema(new)                      # ...or the suggestions box
-    for step in (MIG._v5_attention, MIG._v6_proofs, MIG._v7_inlays, MIG._v10_requests, MIG._v11_job_proof,
-                 MIG._v12_proof_facts):
-        step(new)                                 # ...or proofs; each is safe to run again at the next start
     cur, proofs_added = None, 0
-    if plan["current_readable"]:
-        cur = sqlite3.connect(config.DB_PATH); cur.row_factory = sqlite3.Row
     try:
+        SS.init_schema(new)                       # very old backups may lack the serial table
+        SS.init_additions_schema(new)             # ...or the table for data added to jobs
+        SHEETS.init_schema(new)                   # ...or the data sheet series table
+        CUSTOM.init_schema(new)                   # ...or the customer data sheets set up in Tools
+        HOLDS.init_schema(new)                    # ...or the reasons for holds
+        READY.init_schema(new)                    # ...or the Ready to run checklist
+        RSTOCK.init_schema(new)                   # ...or the ribbon count
+        SUGGEST.init_schema(new)                  # ...or the suggestions box
+        for step in (MIG._v5_attention, MIG._v6_proofs, MIG._v7_inlays, MIG._v10_requests, MIG._v11_job_proof,
+                     MIG._v12_proof_facts):
+            step(new)                             # ...or proofs; each is safe to run again at the next start
+        if plan["current_readable"]:
+            cur = sqlite3.connect(config.DB_PATH); cur.row_factory = sqlite3.Row
         kept = []
         if cur:
             # Serial ranges: every one in the current database survives, whatever is chosen.
@@ -532,8 +551,7 @@ def _build_db(tmp, keep, plan):
 
 def _install_db(tmp, readable):
     if readable:
-        src, dst = sqlite3.connect(tmp), sqlite3.connect(config.DB_PATH)
-        src.backup(dst); dst.close(); src.close()
+        _copy_db(tmp, config.DB_PATH)
         return
     for ext in ("", "-wal", "-shm"):
         if os.path.isfile(config.DB_PATH + ext):
@@ -556,7 +574,7 @@ def apply_restore(zip_path, keep=None, allow_unverified=False, ask=None):
             raise RestoreError("There is work since this backup. Choose --keep-new-work or --drop-new-work.")
         keep = bool(ask(plan))
     keep = bool(keep) if plan["conflict"] else False
-    safety = _safety_copy()
+    safety = _safety_copy(plan["current_readable"])
 
     with zipfile.ZipFile(zip_path) as z:
         reg = _merge_registry_from_zip(z)
@@ -598,13 +616,13 @@ def apply_restore(zip_path, keep=None, allow_unverified=False, ask=None):
                         if sheet_after.get(sh, 0) < n}
     dropped = [] if keep else plan["new_jobs"] + plan["changed_jobs"]
 
-    conn = sqlite3.connect(config.DB_PATH)
     choice = "no work since the backup" if not plan["conflict"] else ("kept work since the backup" if keep
                                                                        else f"dropped {len(dropped)} job(s) made or changed since the backup")
-    conn.execute("INSERT INTO activity (ts, job_id, kind, actor, message) VALUES (?,?,?,?,?)",
-                 (datetime.now().strftime("%Y-%m-%d %H:%M:%S"), None, "restore", "Restore",
-                  f"Restored from {os.path.basename(zip_path)} ({choice}). Safety copy: {safety}"))
-    conn.commit(); conn.close()
+    with closing(sqlite3.connect(config.DB_PATH)) as conn:
+        conn.execute("INSERT INTO activity (ts, job_id, kind, actor, message) VALUES (?,?,?,?,?)",
+                     (datetime.now().strftime("%Y-%m-%d %H:%M:%S"), None, "restore", "Restore",
+                      f"Restored from {os.path.basename(zip_path)} ({choice}). Safety copy: {safety}"))
+        conn.commit()
 
     result = {"safety_copy": safety, "registry": reg, "kept_jobs": kept, "proofs_added": proofs_added, "dropped_jobs": dropped,
               "thumbnails_added": thumbs, "config": config_note, "serials_went_back": went_back,
