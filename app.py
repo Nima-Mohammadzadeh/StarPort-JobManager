@@ -1643,7 +1643,7 @@ def api_job_edit(job_id):
             hold = HOLDS.clean(data.get("hold"))
         except HOLDS.HoldError as e:
             return err(str(e))
-    sets, vals = [], []
+    sets, vals, saved = [], [], {}
     for f in EDITABLE:
         if f in data:
             v = data[f].strip() if isinstance(data[f], str) else data[f]
@@ -1656,7 +1656,8 @@ def api_job_edit(job_id):
                     return stop.answer
             if f == "ribbon_color" and v:
                 v = _ribbon_name(v)
-            sets.append(f"{f}=?"); vals.append(v or None)
+            saved[f] = v or None
+            sets.append(f"{f}=?"); vals.append(saved[f])
     if not sets:
         return err("Nothing to update")
     sets.append("updated_at=?"); vals += [now_str(), job_id]
@@ -1676,6 +1677,16 @@ def api_job_edit(job_id):
         starting = before and data.get("status") in ("In Progress", "Complete")
         if starting and (stop := _not_ready(conn, before)):
             return stop
+        if before and data.get("status") == "Complete" and before["status"] != "Complete" and (left := _open_rolls(conn, job_id)):
+            finish, names = data.get("finish_rolls"), f"{'rolls' if len(left) > 1 else 'roll'} {_ranges(left)}"
+            if finish is True:
+                _finish_open_rolls(conn, before, left, who)
+            elif finish is False:                                  # the person chose to leave them as they are
+                log_activity(conn, "roll", job_id, f"{job_label(before)}: {names} left not complete when the job was completed", who)
+            else:
+                running = [r[0] for r in conn.execute(
+                    "SELECT roll_number FROM job_rolls WHERE job_id=? AND status='running' ORDER BY roll_number", (job_id,))]
+                return err(f"{names.capitalize()} {'are' if len(left) > 1 else 'is'} not done yet.", 409, open_rolls=left, running_rolls=running)
         cur = conn.execute(f"UPDATE jobs SET {', '.join(sets)} WHERE id=?", vals)
         if before:
             if starting:
@@ -1688,8 +1699,7 @@ def api_job_edit(job_id):
                                  + HOLDS.end(conn, job_id, who, datetime.now()), who)
                 conn.execute("UPDATE jobs SET completed_at=? WHERE id=?",
                              (now_str() if data["status"] == "Complete" else None, job_id))
-            changed = [f.replace("_", " ") for f in EDITABLE if f != "status" and f in data
-                       and (data[f] or None) != (before.get(f) or None)]
+            changed = [f.replace("_", " ") for f in saved if f != "status" and saved[f] != (before.get(f) or None)]
             if changed:
                 again = READY.reopen(conn, job_id, ["material", "location"]) if {"material", "label size", "inlay type", "part number"} & set(changed) else []
                 log_activity(conn, "edited", job_id, f"{job_label(before)}: changed {', '.join(changed)}"
@@ -1901,6 +1911,20 @@ def _reopen_if_rolls_unfinished(conn, job, who):
     conn.execute("UPDATE jobs SET status='In Progress', completed_at=NULL WHERE id=?", (job["id"],))
     log_activity(conn, "status", job["id"], f"{job_label(job)} set to In Progress (a roll was reopened)", who)
     return True
+
+
+def _open_rolls(conn, job_id):
+    """Numbers of the job's rolls that are not done, in order."""
+    return [r["roll_number"] for r in conn.execute(
+        "SELECT roll_number FROM job_rolls WHERE job_id=? AND status NOT IN ('complete','verified') ORDER BY roll_number", (job_id,))]
+
+
+def _finish_open_rolls(conn, job, nums, who):
+    """Mark the rolls still open done along with their job, after the person said yes. The caller commits."""
+    conn.execute("""UPDATE job_rolls SET status='complete', completed_at=?, completed_by=?, paused_at=NULL, paused_by=NULL
+                    WHERE job_id=? AND status NOT IN ('complete','verified')""", (now_str(), who, job["id"]))
+    log_activity(conn, "roll", job["id"], f"{job_label(job)}: roll{'s' if len(nums) > 1 else ''} {_ranges(nums)} "
+                 "marked done when the job was completed", who)
 
 
 def _lock_job(conn, job_id):
@@ -3669,7 +3693,16 @@ def api_template_upload():
     return jsonify({"success": True, "id": nid})
 
 
+_template_sync_lock = threading.Lock()
+
+
 def sync_templates() -> dict:
+    """Read the Master Templates folder, one scan at a time: two at once could register the same file twice."""
+    with _template_sync_lock:
+        return _sync_templates()
+
+
+def _sync_templates() -> dict:
     """Register every .btw under the Master Templates folder that isn't known yet,
     and hide entries whose file is gone. Runs at startup, every 6 hours, and when a UPC
     isn't found.
@@ -4358,7 +4391,16 @@ def _backup_overdue(interval_hours):
     return age is None or age >= interval_hours
 
 
+_sched_lock = threading.Lock()
+
+
 def start_backup_scheduler():
+    """(Re)start the backup timer, one restart at a time: two Settings saves at once would leave two timers running."""
+    with _sched_lock:
+        _start_backup_scheduler()
+
+
+def _start_backup_scheduler():
     _sched["stop"].set()
     if _sched["thread"]:
         _sched["thread"].join(timeout=2)
