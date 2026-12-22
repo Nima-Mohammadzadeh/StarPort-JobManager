@@ -33,6 +33,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Removed the hidden Roll Runner game and its leaderboard.
 
 ### Fixed
+- Restoring a backup keeps the proofs, approvals and inlays added since it was made.
 - Roll sheets: on some PCs Edge closed before the PDF was ready, so the sheet did not print. Job Manager now waits for it.
 
 ## [3.9.0] - 2026-12-20

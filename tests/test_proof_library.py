@@ -289,7 +289,8 @@ def test_editing_an_imported_proof_keeps_its_size_text(lib, tmp_path):
     d = _page_edit(lib, pid, description="Finch 5LB", label_size="4 x 2")       # label_size as the old page sent it
     assert d["proof"]["label_size"] == "4.00 x 2.00" and d["log"][0]["detail"] == "Changed description"
     odd = _imported(lib, tmp_path, item="719195001357", size="1.764 x 0.7188", w=1.764, h=0.7188)
-    assert _page_edit(lib, odd, description="Tray")["proof"]["label_size"] == "1.764 x 0.7188"
+    assert _page_edit(lib, odd, description="Tray")["proof"]["label_size"] == "1.76 x 0.71"       # shown as one size
+    assert lib.conn.execute("SELECT label_size FROM proofs WHERE id=?", (odd,)).fetchone()[0] == "1.764 x 0.7188"
 
 
 def test_changing_width_or_height_rewrites_the_size_text(lib, tmp_path):
