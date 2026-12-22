@@ -51,6 +51,8 @@ a second, empty one. A database newer than the app is refused the same way.
   An approved proof is good for two years from its artwork date, or from the approval if that is earlier (`proof_renewals.py`);
   the Follow-ups tab lists what needs renewing. The check warns, it doesn't stop a job.
   A job with no UPC uses the proof a person chose for it (`jobs.proof_id`, `proof_jobs.py`), offered again for that customer and item code.
+  The New PDFs tab lists files in the customer folders under `[proofs] folder` that aren't on the Proofs screen (`proof_files.py`). It only reads them;
+  filing saves Job Manager's own copy.
   The registry is read-only. `auto_print = 0` copies without printing; `print_command` can name SumatraPDF.
 - **Template pictures**: read from the Template Pictures folder beside Master Templates (same subfolders and names, set in Settings).
   With BarTender Automation or Enterprise on the host PC, Job Manager can make missing ones: 300 dpi, database use off, nothing

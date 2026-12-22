@@ -281,4 +281,19 @@ post("/api/proofs/tracked", {"customer": "Contoso Footwear", "item": "0421000000
 seal = (c.get("/api/proofs?q=Gift+seal").get_json()["proofs"] or [{}])[0].get("id")
 post("/api/jobs", {"job_type": "special", "customer": "Fabrikam Goods", "title": "Gift box seal", "job_ticket": "40190", "part_number": "GS-10",
                    "quantity": 900, "lpr": 300, "label_size": '2" x 1"', "proof_id": seal})
+
+# New PDFs in the customer folders: art for a new item, a signed copy of a proof that is waiting, and one that can't be read.
+def drop(folder, name, data):
+    path = os.path.join(proof_root, folder, name)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as f:
+        f.write(data)
+
+
+drop("Contoso Footwear", "Trail runner swing tag.pdf", tiny_pdf(["Contoso Footwear", "Item Description: Trail runner swing tag", "UPC Number: 042100000078", "Label Size: 2 x 1 in"]))
+if made:
+    drop("Northwind Retail", "Shelf talker signed.pdf", tiny_pdf([made["pf_number"], "Approved By: Kim Lee", f"Approval Date: {datetime.now():%Y-%m-%d}"]))
+drop("Northwind Retail", "Broken scan.pdf", b"%PDF-1.4 cut off")
+import proof_files  # noqa: E402
+proof_files.scan()
 print("proofs seeded")

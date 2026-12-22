@@ -26,11 +26,14 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Templates: pictures come from the Template Pictures folder. When a template has none, Make it with BarTender makes one on the host PC. Settings can do this by itself for new templates; it is off until you switch it on.
 - Proof builder: kill and access passwords, a Permanently unlocked choice, and print settings (font, print method, speed, darkness, rewind, human readable). They print on a second page of the proof when filled in, and show in the proof's details.
 - Proof builder: a page for the customer to sign, with boxes they can fill in on the PDF or on paper. It is ticked for new labels. The notes can be shown on that page too.
+- Proofs: a New PDFs tab lists proof PDFs found in the customer folders that are not on the Proofs screen, checked every 30 minutes (Settings can switch it off). File one as a new proof or a new version, or hide it. A signed copy that comes back can approve its proof.
+- Proofs: a proof can replace another item's proof when an item number changes. The old one is superseded when the new one is approved, and undoing the approval brings it back.
+- Proofs: opening a proof warns when its PDF was changed after it was filed. A changed PDF is not printed.
 - Proof builder: bold, italic, underline and a font for one text item. Click the item, then Aa.
 
 ### Changed
 - Ready to run: a job with no UPC and no proof now shows an open Proof line. Choose its proof, or close it with No proof needed.
-- The first start after this update upgrades the database to version 12 and saves a copy of it first. 3.10.0 can't open the upgraded database.
+- The first start after this update upgrades the database to version 13 and saves a copy of it first. 3.10.0 can't open the upgraded database.
 
 ## [3.10.0] - 2026-12-22
 

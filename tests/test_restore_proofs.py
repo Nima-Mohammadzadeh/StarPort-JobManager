@@ -292,3 +292,19 @@ def test_restored_jobs_keep_the_proof_chosen_for_them(jm, RB, api):
     _tagged(api, "NEW", b["proof_id"])
     RB.apply_restore(z, keep=True)
     assert _sql(jm, "SELECT j.job_ticket, p.item FROM jobs j JOIN proofs p ON p.id=j.proof_id ORDER BY 1") == [("NEW", "Tag B"), ("OLD", "Tag A")]
+
+
+def test_what_a_proof_replaces_and_hidden_files_survive(jm, RB, api):
+    a, b = _add(api, "Old item"), _add(api, "New item")
+    assert api.post(f"/api/proofs/{b['proof_id']}/replaces", json={"proof_id": a["proof_id"]}).status_code == 200
+    _approve(api, a["version_id"]); _approve(api, b["version_id"])
+    z = _zip(jm)
+    _forget_proofs(jm)
+    _add(api, "Other")                                              # takes the old item's id
+    _sql(jm, "INSERT INTO proof_files (path, sha256, found_at, hidden_by, hidden_at) VALUES ('x.pdf', 'ab', 't', 'Dana', 't')")
+    RB.apply_restore(z)
+    assert _sql(jm, "SELECT p.item, r.item FROM proofs p JOIN proofs r ON r.id=p.replaces_id") == [("New item", "Old item")]
+    assert _sql(jm, "SELECT path, hidden_by FROM proof_files") == [("x.pdf", "Dana")]
+    new = _sql(jm, "SELECT v.id FROM proof_versions v JOIN proofs p ON p.id=v.proof_id WHERE p.item='New item'")[0][0]
+    assert api.post(f"/api/proofs/versions/{new}/unapprove").status_code == 200
+    assert [s for _, _, s in _states(jm, "Old item")] == ["approved"]             # undo still finds the one it replaced

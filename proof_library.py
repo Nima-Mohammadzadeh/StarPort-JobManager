@@ -187,6 +187,36 @@ def _supersede_older(conn, proof_id, keep_id, who, now, states=("draft", "awaiti
     return before
 
 
+def _retire(conn, old_id, who, now):
+    """Supersede every version of a proof that another item's proof replaces. Returns what each was, like _supersede_older."""
+    return _supersede_older(conn, old_id, 0, who, now, ("draft", "awaiting", "approved")) if old_id else []
+
+
+def set_replaces(conn, proof_id, old_id, who, now):
+    """Say which proof this one replaces, for an item whose number changed. The old one stays in use until this one is approved."""
+    p = conn.execute(f"SELECT * FROM ({_BASE}) WHERE id=?", (proof_id,)).fetchone()
+    old = conn.execute("SELECT * FROM proofs WHERE id=?", (old_id,)).fetchone() if old_id is not None else None
+    if not p or old_id is not None and not old:
+        raise ProofError("That proof no longer exists.", 404)
+    if old_id == p["replaces_id"]:
+        return
+    if p["approved_n"] and p["replaces_id"]:
+        raise ProofError("This proof has already replaced another one. Undo its approval first.")
+    at, seen = old, {proof_id}
+    while at:                                   # a chain back to this proof would leave nothing in use
+        if at["id"] in seen:
+            raise ProofError("Those two proofs would replace each other.")
+        seen.add(at["id"])
+        at = conn.execute("SELECT * FROM proofs WHERE id=?", (at["replaces_id"],)).fetchone()
+    other = conn.execute("SELECT customer, item FROM proofs WHERE replaces_id=? AND id!=?", (old_id, proof_id)).fetchone()
+    if other:
+        raise ProofError(f"That proof is already replaced by {other['customer']} / {other['item']}.")
+    conn.execute("UPDATE proofs SET replaces_id=?, updated_at=? WHERE id=?", (old_id, _ts(now), proof_id))
+    log(conn, "file", now, proof_id, None, who, f"Replaces {old['customer']} / {old['item']}" if old else "No longer replaces another proof")
+    if old and p["approved_n"]:
+        log(conn, "replaced", now, proof_id, p["approved_version_id"], who, json.dumps({"superseded": _retire(conn, old_id, who, now)}))
+
+
 def _need_root():
     # A blank root would file PDFs under the app's own folder with a relative path.
     if not PROOF_ROOT:
@@ -236,7 +266,7 @@ def _lost_race(conn, version_id):
     return _stale(v) if v else ProofError("That version no longer exists.", 404)
 
 
-def approve(conn, version_id, on, by, reference, who, now):
+def clean_approval(on, by, reference):
     on, by, reference = (on or "").strip(), (by or "").strip(), (reference or "").strip()
     try:
         if not on or datetime.strptime(on, "%Y-%m-%d").strftime("%Y-%m-%d") != on:
@@ -247,6 +277,11 @@ def approve(conn, version_id, on, by, reference, who, now):
         raise ProofError("Enter who approved it")
     if not reference:
         raise ProofError("Enter a reference (email subject or ticket)")
+    return on, by, reference
+
+
+def approve(conn, version_id, on, by, reference, who, now):
+    on, by, reference = clean_approval(on, by, reference)
     v = conn.execute("SELECT * FROM proof_versions WHERE id=?", (version_id,)).fetchone()
     if not v:
         raise ProofError("That version no longer exists.", 404)
@@ -257,6 +292,7 @@ def approve(conn, version_id, on, by, reference, who, now):
                         "WHERE id=? AND state='awaiting'", (on, by, reference, version_id)).rowcount:
         raise _lost_race(conn, version_id)
     replaced = _supersede_older(conn, v["proof_id"], version_id, who, now, ("draft", "awaiting", "approved"), v["n"])
+    replaced += _retire(conn, conn.execute("SELECT replaces_id FROM proofs WHERE id=?", (v["proof_id"],)).fetchone()[0], who, now)
     conn.execute("UPDATE proofs SET updated_at=? WHERE id=?", (_ts(now), v["proof_id"]))
     log(conn, "approved", now, v["proof_id"], version_id, who,
         json.dumps({"on": on, "by": by, "reference": reference, "superseded": replaced}))
@@ -271,12 +307,13 @@ def unapprove(conn, version_id, who, now):
     if not conn.execute("""UPDATE proof_versions SET state='awaiting', approved_on=NULL, approved_by=NULL,
                            approval_ref=NULL WHERE id=? AND state='approved'""", (version_id,)).rowcount:
         raise _lost_race(conn, version_id)
-    row = conn.execute("SELECT detail FROM proof_log WHERE version_id=? AND kind='approved' ORDER BY id DESC LIMIT 1",
-                       (version_id,)).fetchone()
-    try:
-        replaced = json.loads(row["detail"])["superseded"] if row else []
-    except (ValueError, KeyError, TypeError):
-        replaced = []
+    replaced = []
+    for row in conn.execute("""SELECT detail FROM proof_log WHERE version_id=? AND kind IN ('approved', 'replaced') AND id >=
+                               (SELECT COALESCE(MAX(id), 0) FROM proof_log WHERE version_id=? AND kind='approved')""", (version_id, version_id)).fetchall():
+        try:
+            replaced += json.loads(row["detail"])["superseded"]
+        except (ValueError, KeyError, TypeError):
+            pass
     for old in replaced:
         o = conn.execute("SELECT * FROM proof_versions WHERE id=?", (old["id"],)).fetchone()
         if not o or o["state"] != "superseded":
@@ -285,7 +322,7 @@ def unapprove(conn, version_id, who, now):
         # Only a file that approval moved goes back, and only to a free spot.
         if (o["source"] != "registry" and old["pdf_path"] and o["pdf_path"] != old["pdf_path"]
                 and os.path.isfile(o["pdf_path"]) and not os.path.exists(old["pdf_path"])):
-            _move_file(conn, o, old["pdf_path"], v["proof_id"], who, now, "back to its proof folder")
+            _move_file(conn, o, old["pdf_path"], o["proof_id"], who, now, "back to its proof folder")
     conn.execute("UPDATE proofs SET updated_at=? WHERE id=?", (_ts(now), v["proof_id"]))
     log(conn, "unapproved", now, v["proof_id"], version_id, who, f"Version {v['n']} is awaiting approval again")
 
@@ -505,6 +542,7 @@ def delete_draft(conn, version_id, since, who, now):
     gone = not conn.execute("SELECT 1 FROM proof_versions WHERE proof_id=?", (pid,)).fetchone()
     if gone:
         conn.execute("DELETE FROM proofs WHERE id=?", (pid,))
+        conn.execute("UPDATE proofs SET replaces_id=NULL WHERE replaces_id=?", (pid,))
         conn.execute("DELETE FROM proof_followups WHERE proof_id=?", (pid,))
     else:
         conn.execute("UPDATE proofs SET updated_at=? WHERE id=?", (_ts(now), pid))
@@ -571,7 +609,23 @@ def get(conn, proof_id, now=None):
         v["renewal"] = RENEW.assess(v, now or datetime.now())
         versions.append(v)
     entries = [dict(r) for r in conn.execute("SELECT * FROM proof_log WHERE proof_id=? ORDER BY id DESC", (proof_id,))]
-    return {"proof": {**dict(p), "label_size": shown_size(p["label_size"])}, "versions": versions, "log": entries}
+    near = lambda sql, x: [dict(r) for r in conn.execute(f"SELECT id, customer, item FROM proofs WHERE {sql}=?", (x,))]
+    return {"proof": {**dict(p), "label_size": shown_size(p["label_size"])}, "versions": versions, "log": entries,
+            "replaces": (near("id", p["replaces_id"]) or [None])[0], "replaced_by": (near("replaces_id", proof_id) or [None])[0]}
+
+
+def check_file(v):
+    """Is a version's PDF still the file that was filed? "same", "changed", "missing", or "unknown" when it was never fingerprinted."""
+    if not v["pdf_path"]:
+        return "missing"
+    try:
+        sha = hashlib.sha256()
+        with open(v["pdf_path"], "rb") as f:
+            for block in iter(lambda: f.read(1 << 20), b""):
+                sha.update(block)
+    except OSError:
+        return "missing"
+    return "unknown" if not v["sha256"] else "same" if sha.hexdigest() == v["sha256"].lower() else "changed"
 
 
 # --- search: every word typed must be found somewhere in the proof's own details or those of its versions --------

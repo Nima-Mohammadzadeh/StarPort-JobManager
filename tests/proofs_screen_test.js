@@ -7,8 +7,8 @@ const path = require('node:path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'templates', 'index.html'), 'utf8');
 const m = html.match(/\/\* proofs-logic:start \*\/([\s\S]*?)\/\* proofs-logic:end \*\//);
 assert.ok(m, 'proofs-logic markers not found in templates/index.html');
-const {proofStateText, proofStateClass, proofDay, proofPickVersion, proofVersionLine, proofApprovalLine, proofLogText, proofImportSummary, proofUndoText, proofSizeProblem, proofInbox, renewalText, renewalTone, followRow, jobProofText} =
-  new Function(m[1] + '; return {proofStateText, proofStateClass, proofDay, proofPickVersion, proofVersionLine, proofApprovalLine, proofLogText, proofImportSummary, proofUndoText, proofSizeProblem, proofInbox, renewalText, renewalTone, followRow, jobProofText};')();
+const {proofStateText, proofStateClass, proofDay, proofPickVersion, proofVersionLine, proofApprovalLine, proofLogText, proofImportSummary, proofUndoText, proofSizeProblem, proofInbox, renewalText, renewalTone, followRow, jobProofText, newFile, filesState} =
+  new Function(m[1] + '; return {proofStateText, proofStateClass, proofDay, proofPickVersion, proofVersionLine, proofApprovalLine, proofLogText, proofImportSummary, proofUndoText, proofSizeProblem, proofInbox, renewalText, renewalTone, followRow, jobProofText, newFile, filesState};')();
 
 const p = (approved_n, pending_n, pending_state, versions) => ({approved_n, pending_n, pending_state, versions});
 
@@ -142,4 +142,27 @@ test("a job's proof in one line", () => {
   assert.deepStrictEqual(t({status: 'missing', proof_id: null}), ['No proof found', 'bad']);
   assert.deepStrictEqual(t({status: 'missing', proof_id: null, chosen: true}), ['The chosen proof was deleted', 'bad']);
   assert.deepStrictEqual(t({status: null}), ['No proof chosen', 'sub']);
+});
+
+test('a found PDF says what it is and offers the right step', () => {
+  const r = {problem: null, signed: null, proof: null, changes: null}, act = x => { const n = newFile({...r, ...x}); return [n.chip, n.act]; };
+  const signed = {pf_number: 'PF-1', n: 2, customer: 'Acme', item: 'A', state: 'awaiting'};
+  assert.deepStrictEqual(act({}), ['', 'file']);
+  assert.deepStrictEqual(act({problem: 'Locked with a password'}), ["Can't file", '']);
+  assert.deepStrictEqual(act({signed}), ['Signed copy', 'approve']);
+  assert.deepStrictEqual(act({signed, changes: 'Bigger logo'}), ['Changes', 'revise']);
+  assert.match(newFile({...r, signed: {...signed, state: 'approved'}}).text, /PF-1 v2, Acme A, which is approved already/);
+  assert.deepStrictEqual(act({proof: {customer: 'Acme', item: 'A'}}), ['New version?', 'file']);
+});
+test('what the New PDFs tab says about looking', () => {
+  const d = (scan, more) => filesState({scan: {running: false, done: 0, total: 0, at: null, error: null, ...scan}, rows: [], total: 0, import_first: false, ...more}, '2026-12-22');
+  assert.strictEqual(d({}), '');
+  assert.strictEqual(d({running: true, done: 2, total: 9}), 'Reading 3 of 9 new files…');
+  assert.strictEqual(d({error: 'The proofs folder can\'t be reached: Z'}), "The proofs folder can't be reached: Z");
+  assert.strictEqual(d({at: '2026-12-22 09:30:00'}), 'Last looked 12/22 09:30.');
+  assert.match(d({}, {import_first: true}), /^Import the old registry first/);
+});
+test('a job whose proof was replaced says so', () => {
+  assert.strictEqual(jobProofText({status: 'missing', proof_id: 4, note: 'The proof chosen for this job was replaced. Choose another.', chosen: true}, '2026-12-22').text,
+    'The proof chosen for this job was replaced. Choose another.');
 });

@@ -40,6 +40,8 @@ A proof is good for two years. **Renewal required** means don't encode from it y
 
 Follow-ups lists the proofs to renew and the items with no proof. Click a line to set who is chasing it and when.
 
+New PDFs lists proofs saved in the customer folders by hand. File each one, or hide it. A signed copy approves the proof it belongs to.
+
 A job with no UPC can't find its proof by itself. Open the job, press **Choose proof** and pick it. The next job for the same customer and item code is offered the same one.
 
 In the proof builder, click a text item and press **Aa** to change its size, font, bold, italic or underline.

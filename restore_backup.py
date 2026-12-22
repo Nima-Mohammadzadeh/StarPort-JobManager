@@ -376,6 +376,10 @@ def _restore_proofs(cur, new, kept=()):
         for r in cur.execute("SELECT * FROM inlays"):
             new.execute("DELETE FROM inlays WHERE name=?", (r["name"],))
             _insert(new, "inlays", r)
+    if _cols(cur, "proof_files"):                 # what is in the folder now, and what was hidden here
+        for r in cur.execute("SELECT * FROM proof_files ORDER BY id"):
+            new.execute("DELETE FROM proof_files WHERE path=?", (r["path"],))
+            _insert(new, "proof_files", r, id=None)
     if not _cols(cur, "proof_log") or not cur.execute("SELECT 1 FROM proof_log").fetchone():
         return 0                                  # no proof was ever made here: the backup's stay as they are
     tables = ("proofs", "proof_versions", "proof_log")
@@ -423,6 +427,9 @@ def _restore_proofs(cur, new, kept=()):
     moved = {p["id"]: proof_ids.get(p["id"]) or next(
         (here[v["pf_number"]] for v in old["proof_versions"] if v["proof_id"] == p["id"] and v["pf_number"] in here), None)
         or joined.get(p["id"]) for p in old["proofs"]}
+    for p in old["proofs"]:                       # a proof only the backup has still names the one it replaces by the backup's id
+        if p["id"] in proof_ids and p["replaces_id"]:
+            new.execute("UPDATE proofs SET replaces_id=? WHERE id=?", (moved.get(p["replaces_id"]), proof_ids[p["id"]]))
     _restore_followups(cur, new, moved)
     for j in new.execute("SELECT id, job_number, proof_id FROM jobs WHERE proof_id IS NOT NULL").fetchall():
         if j["job_number"] not in kept:           # the backup's own jobs still name proofs by the backup's ids
@@ -458,7 +465,7 @@ def _restore_followups(cur, new, proof_ids):
 
 def _renumber(entry, version_ids):
     """An approval's log line lists the versions it replaced by id, and undoing it reads them: point them at the new ids."""
-    if entry["kind"] != "approved":
+    if entry["kind"] not in ("approved", "replaced"):
         return entry["detail"]
     try:
         d = json.loads(entry["detail"])
@@ -476,7 +483,7 @@ def _build_db(tmp, keep, plan):
     SHEETS.init_schema(new)                       # ...or the data sheet series table
     HOLDS.init_schema(new)                        # ...or the reasons for holds
     READY.init_schema(new)                        # ...or the Ready to run checklist
-    for step in (MIG._v5_attention, MIG._v6_proofs, MIG._v7_inlays, MIG._v10_requests, MIG._v11_followups, MIG._v12_job_proof):
+    for step in (MIG._v5_attention, MIG._v6_proofs, MIG._v7_inlays, MIG._v10_requests, MIG._v11_followups, MIG._v12_job_proof, MIG._v13_proof_files):
         step(new)                                 # ...or proofs; each is safe to run again at the next start
     cur, proofs_added = None, 0
     if plan["current_readable"]:

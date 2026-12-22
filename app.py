@@ -51,6 +51,7 @@ import proof_pdf as PROOF_PDF
 import proof_todo as PTODO
 import proof_followups as FOLLOW
 import proof_jobs as PJOBS
+import proof_files as PFILES
 import template_pictures as PICS
 import rollprint as ROLLPRINT
 import holds as HOLDS
@@ -235,6 +236,7 @@ def get_settings() -> dict:
         "btw_template_dir":      s.get("btw_template_dir") or DEFAULT_TEMPLATE_DIR,
         "template_pictures_dir": s.get("template_pictures_dir", ""),
         "template_pictures_make": s.get("template_pictures_make", "0") == "1",      # off until someone has tried it on this host PC
+        "proof_files_look":      s.get("proof_files_look", "1") == "1",
         "default_overage_pct":   s.get("default_overage_pct", "0"),
         "backup_dir":            s.get("backup_dir", ""),
         "backup_interval_hours": _number_setting(s, "backup_interval_hours"),
@@ -1202,6 +1204,7 @@ def api_proofs_todo():
         out = PTODO.todo(conn, datetime.now())
         out["archive"] = conn.execute("SELECT COUNT(*) FROM proofs").fetchone()[0]
         out["followups"] = FOLLOW.overdue_count(conn, datetime.now())
+        out["files"] = PFILES.count(conn)
     return jsonify(out)
 
 
@@ -1316,6 +1319,73 @@ def api_proof_untrack(tid):
     return out if isinstance(out, tuple) else jsonify({"success": True})
 
 
+@app.route("/api/proofs/<int:pid>/replaces", methods=["POST"])
+def api_proof_replaces(pid):
+    """Which other item's proof this one replaces ({"proof_id": null} for none)."""
+    old = json_body().get("proof_id")
+    if type(old) not in (int, type(None)):
+        return err("Choose a proof")
+    out = _proof_write(lambda c, now, who: PLIB.set_replaces(c, pid, old, who, now))
+    return out if isinstance(out, tuple) else jsonify({"success": True})
+
+
+# New PDFs: files in the proofs folder that are not on the Proofs screen yet.
+@app.route("/api/proofs/files")
+def api_proof_files():
+    with DB.connect() as conn:
+        return jsonify(PFILES.listing(conn, request.args.get("hidden") == "1"))
+
+
+@app.route("/api/proofs/files/scan", methods=["POST"])
+def api_proof_files_scan():
+    PFILES.start_scan()
+    return jsonify(PFILES.status())
+
+
+@app.route("/api/proofs/files/hide", methods=["POST"])
+def api_proof_files_hide():
+    d = json_body()
+    out = _proof_write(lambda c, now, who: PFILES.hide(c, d.get("ids"), d.get("hidden", True), who, now))
+    return out if isinstance(out, tuple) else jsonify(out)
+
+
+@app.route("/api/proofs/files/<int:fid>", methods=["POST"])
+def api_proof_file(fid):
+    """File a found PDF as a new proof, as a new version, or as the signed copy that approves one."""
+    d = json_body()
+    out = _proof_write(lambda c, now, who: PFILES.file(c, fid, d, who, now))
+    return out if isinstance(out, tuple) else (jsonify(out), 201)
+
+
+@app.route("/api/proofs/files/<int:fid>/pdf")
+def api_proof_file_pdf(fid):
+    try:
+        with DB.connect() as conn:
+            path = PFILES.path_of(conn, fid)["path"]
+    except PLIB.ProofError as e:
+        return err(str(e), e.code)
+    if not path.lower().endswith(".pdf") or not os.path.isfile(path):
+        return err("This PDF can't be read right now.", 404, path=path)
+    return send_file(path, mimetype="application/pdf", max_age=0)
+
+
+def start_proof_files():
+    """Look in the proofs folder a minute after the start, then every half hour, when Settings says so."""
+    def run():
+        wait = 60
+        while True:
+            time.sleep(wait)
+            wait = PROOF_FILES_EVERY
+            try:
+                with DB.connect() as conn:
+                    early = PFILES.import_first(conn)
+                if PLIB.PROOF_ROOT and get_settings()["proof_files_look"] and not early:
+                    PFILES.start_scan()
+            except Exception as e:
+                print(f"  [PROOFS] looking for new PDFs failed: {e}")
+    threading.Thread(target=run, daemon=True, name="proof-files-timer").start()
+
+
 PROOF_REPORTS = {"artwork-age": ("Proof artwork age", FOLLOW.report_age), "coverage": ("Proof coverage", FOLLOW.report_coverage),
                  "follow-ups": ("Proof follow-ups", FOLLOW.report_followups), "history": ("Proof follow-up history", FOLLOW.report_history)}
 
@@ -1343,6 +1413,13 @@ def api_proof_pdf(vid):
     return send_file(path, mimetype="application/pdf", max_age=0)
 
 
+@app.route("/api/proofs/versions/<int:vid>/check")
+def api_proof_check(vid):
+    """Whether the PDF on disk is still the one that was filed."""
+    v = _proof_version(vid)
+    return jsonify({"file": PLIB.check_file(v)}) if v else err("Proof version not found", 404)
+
+
 @app.route("/api/proofs/versions/<int:vid>/print", methods=["POST"])
 def api_proof_print(vid):
     v = _proof_version(vid)
@@ -1350,6 +1427,8 @@ def api_proof_print(vid):
         return err("Proof version not found", 404)
     if not v["pdf_path"] or not os.path.isfile(v["pdf_path"]):
         return err("This PDF can't be read right now.", 404, path=v["pdf_path"])
+    if PLIB.check_file(v) == "changed":
+        return err("This PDF was changed after it was filed, so it was not printed. Open it and check it first.", 409)
     msg = PROOFS.print_pdf(v["pdf_path"])
     # print_pdf's messages are worded for job creation (a copied proof, a job folder), so they aren't shown here.
     return err("This proof could not be printed. Open the PDF and print it from there.", detail=msg) if msg \
@@ -4182,7 +4261,7 @@ def api_settings_save():
     data = json_body()
     allowed = {"btw_template_dir", "default_overage_pct", "backup_dir",
                "backup_interval_hours", "backup_auto", "backup_keep", "rewind_base_url", "printers",
-               "encoders", "auto_archive_hours", "template_pictures_dir", "template_pictures_make"}
+               "encoders", "auto_archive_hours", "template_pictures_dir", "template_pictures_make", "proof_files_look"}
     for k, label in (("backup_interval_hours", "Hours between backups"), ("backup_keep", "Backups to keep")):
         if data.get(k) not in (None, ""):
             try:
@@ -4202,7 +4281,7 @@ def api_settings_save():
         for k, v in data.items():
             if k in allowed:
                 v = "" if v is None else v
-                if k in ("backup_auto", "template_pictures_make"):
+                if k in ("backup_auto", "template_pictures_make", "proof_files_look"):
                     v = "1" if v in (True, "1", 1, "true") else "0"
                 if k == "printers":
                     v = clean_printers(v)
@@ -4222,6 +4301,7 @@ def api_settings_save():
 
 _backup_lock = threading.Lock()
 BACKUP_DEFAULT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "backups")
+PROOF_FILES_EVERY = 1800             # seconds between looks for new proof PDFs
 BACKUP_STARTUP_DELAY = 30            # seconds after start before an overdue backup is taken
 _STARTED = time.time()
 _backup_state = {"last_ok_at": None, "last_file": None, "last_error": None, "last_error_at": None, "verify": None}
@@ -4864,6 +4944,7 @@ if __name__ == "__main__":
     start_template_sync()
     start_serial_keeper()
     start_auto_archive()
+    start_proof_files()
     print(f"[APP] Job Manager {APP_VERSION} is running.")
     print(f"      On this PC open:   http://localhost:{PORT}")
     for ip in _lan_ips():

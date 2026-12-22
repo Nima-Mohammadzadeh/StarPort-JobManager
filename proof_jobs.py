@@ -23,7 +23,8 @@ def remembered(conn, customer, part):
     if not who or not code:
         return None
     r = conn.execute("""SELECT j.proof_id FROM jobs j JOIN proofs p ON p.id=j.proof_id
-                         WHERE lower(j.customer)=? AND lower(j.part_number)=? AND COALESCE(j.upc,'')='' ORDER BY j.id DESC LIMIT 1""", (who, code)).fetchone()
+                         WHERE lower(j.customer)=? AND lower(j.part_number)=? AND COALESCE(j.upc,'')=''
+                           AND EXISTS (SELECT 1 FROM proof_versions v WHERE v.proof_id=p.id AND v.state != 'superseded') ORDER BY j.id DESC LIMIT 1""", (who, code)).fetchone()
     if r:
         return r[0]
     rows = conn.execute("""SELECT id FROM proofs p WHERE lower(customer)=? AND (lower(item)=? OR lower(client_item_code)=?)
@@ -64,7 +65,7 @@ def state(conn, now, upc="", customer="", part="", proof_id=None):
         out.update(proof_id=x["id"], customer=x["customer"], item=x["item"], description=x["description"])
         out["renewal"] = RENEW.by_proof(conn, now, [x["id"]]).get(x["id"])
         if not p:
-            out.update(status="draft" if x["pending_state"] == "draft" else "unapproved", pf_number=x["current_pf"])
+            out.update(status={"draft": "draft", None: "missing"}.get(x["pending_state"], "unapproved"), pf_number=x["current_pf"])
     return out
 
 

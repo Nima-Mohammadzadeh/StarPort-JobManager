@@ -93,11 +93,13 @@ def _chosen(proof_id):
     with DB.connect() as conn:
         p = next(iter(PLIB.for_job(PLIB.by_upc(conn), None, None, proof_id)), None)
         there = conn.execute("SELECT 1 FROM proofs WHERE id=?", (proof_id,)).fetchone()
+        live = conn.execute("SELECT 1 FROM proof_versions WHERE proof_id=? AND state != 'superseded'", (proof_id,)).fetchone()
     if p and p["approved"]:
         note = f"Proof {p['approved']['pf_number']} is approved, but a newer version is waiting for approval." if p["waiting"] else ""
         return {"proof": _hit(p), "others": 0, "note": note, "status": "revising" if p["waiting"] else "found"}
-    return {"proof": None, "others": 0, "status": "unapproved" if there else "missing",
-            "note": "The proof chosen for this job is not approved yet." if there else "The proof chosen for this job was deleted. Choose another."}
+    return {"proof": None, "others": 0, "status": "unapproved" if live else "missing",
+            "note": "The proof chosen for this job is not approved yet." if live
+                    else f"The proof chosen for this job was {'replaced' if there else 'deleted'}. Choose another."}
 
 
 def find(upc, customer=None, proof_id=None):
