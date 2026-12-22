@@ -24,6 +24,7 @@ The list on **Jobs** shows what is stuck: rolls left running overnight, finished
 Click a job to open it on the right.
 
 - The main button starts, resumes, completes or reopens the job.
+- Completing a job with rolls not done? Pick **Mark rolls complete** or **Leave not complete**. **✕** goes back.
 - **Edit** changes the ticket details.
 - **⋯** has Put on hold, Print roll sheet, Add data, Add to priority, Archive and Set status.
 - **Notes** are for the next person. Tick **Important** to show one at the top of Roll tracking.

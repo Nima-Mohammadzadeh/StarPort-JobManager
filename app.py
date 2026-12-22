@@ -1647,10 +1647,15 @@ def api_job_edit(job_id):
         if starting and (stop := _not_ready(conn, before)):
             return stop
         if before and data.get("status") == "Complete" and before["status"] != "Complete" and (left := _open_rolls(conn, job_id)):
-            if data.get("finish_rolls") is not True:
-                n = len(left)
-                return err(f"Roll{'s' if n > 1 else ''} {_ranges(left)} {'are' if n > 1 else 'is'} not done yet.", 409, open_rolls=left)
-            _finish_open_rolls(conn, before, left, who)
+            finish, names = data.get("finish_rolls"), f"{'rolls' if len(left) > 1 else 'roll'} {_ranges(left)}"
+            if finish is True:
+                _finish_open_rolls(conn, before, left, who)
+            elif finish is False:                                  # the person chose to leave them as they are
+                log_activity(conn, "roll", job_id, f"{job_label(before)}: {names} left not complete when the job was completed", who)
+            else:
+                running = [r[0] for r in conn.execute(
+                    "SELECT roll_number FROM job_rolls WHERE job_id=? AND status='running' ORDER BY roll_number", (job_id,))]
+                return err(f"{names.capitalize()} {'are' if len(left) > 1 else 'is'} not done yet.", 409, open_rolls=left, running_rolls=running)
         cur = conn.execute(f"UPDATE jobs SET {', '.join(sets)} WHERE id=?", vals)
         if before:
             if starting:
