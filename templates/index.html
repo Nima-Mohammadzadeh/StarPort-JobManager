@@ -5421,7 +5421,7 @@ function rollPanelHtml() {
   const sub = st === 'running' ? [r.printer && esc(r.printer), lastBy && esc(lastBy), lastAt && t(lastAt)].filter(Boolean).join(' \u00b7 ')
     : st === 'done' ? `Done ${t(r.completed_at)}${r.completed_by ? ' by ' + esc(r.completed_by) : ''}` : 'Not started';
   const acts = st === 'running' ? `<button class="rp-link" onclick="rollAction('pending', 'Reset roll ${n} to not started?')">Reset</button>
-      <button class="rp-btn" onclick="showLeft()">Left in progress\u2026</button>`
+      <button class="rp-btn" onclick="showLeft()" title="Stopped partway: leave roll ${n} in progress and note where" aria-label="In progress: leave roll ${n} unfinished and note where it stopped">In progress</button>`
     : st === 'done' ? `<button class="rp-btn" onclick="rollAction('running', 'Reopen roll ${n}? It goes back to in progress.')">Reopen</button>` : '';
   const cp = (v, what) => `<button class="rp-copy" data-copy="${esc(String(v))}" onclick="copyRaw(this)" title="Copy ${what}" aria-label="Copy ${what}">${COPY_ICON}</button>`;
   const tags = r.serial_start ? `<div class="rp-kv"><span>Serials</span><span class="data rp-ser">${fmt(r.serial_start)}\u2013${fmt(r.serial_end)}</span>${cp(r.serial_start + '-' + r.serial_end, 'serial range')}</div>

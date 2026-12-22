@@ -85,7 +85,7 @@ If the job has more than one database file, rolls are listed under their file (*
 
 Click a roll number to see its serials, first and last EPC and notes.
 
-Stopping before a roll is done? Open the roll, press **Left in progress…** and say where it stopped.
+Stopping before a roll is done? Open the roll, press **In progress** and say where it stopped.
 
 **Reopen** and **Reset** undo a roll. Ask your Encoding Lead first.
 

@@ -18,6 +18,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ### Changed
 - Roll tracking: jobs with over 100 rolls fold into hundreds, then tens. Only the groups with a running roll or the selected roll start open.
+- Roll tracking: the Left in progress button on a roll now says In progress, so it fits beside roll numbers of 100 and up.
 
 ## [3.11.0] - 2026-12-22
 
