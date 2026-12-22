@@ -13,6 +13,11 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Archive: when the list can't be loaded, a message says so with a Retry button. The jobs already on screen stay there.
+- Templates: Remove added picture takes a picture off a template. The template file isn't changed.
+- Templates: Other files for the same label lists files with the same customer and label, newest first. Click one to open it.
+
 ## [3.10.0] - 2026-12-22
 
 ### Added

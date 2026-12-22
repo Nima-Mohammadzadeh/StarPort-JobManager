@@ -32,9 +32,15 @@ Open the job, choose **⋯ > Add data**, type how many more labels and why, and 
 
 Finished jobs move to **Archive**. **Move back to jobs** brings one back.
 
+If the list can't be loaded, press **Retry**.
+
 ### Templates {#templates}
 
 Search for a BarTender template by customer, UPC or name.
+
+Open a template to see **Other files for the same label**, newest first.
+
+**Remove added picture** takes off a wrong picture. The template file isn't changed.
 
 ### Tools {#tools}
 
