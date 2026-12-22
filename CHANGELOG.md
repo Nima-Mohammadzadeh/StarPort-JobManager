@@ -13,8 +13,15 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Four new themes: Lilac and Rose (light), Graphite and Pine (dark).
+
+### Changed
+- Settings > Appearance shows each theme in its own colors, with a small picture of the app.
+- Vice theme: its icon is now a beach (palm tree, sun and waves) in plain lines, like the other theme icons.
+
 ### Fixed
-- Themes: text is easier to read in all eight themes, on every screen and on the handhelds. This covers status labels, main buttons, small grey text, hint text in boxes and switched-off buttons.
+- Themes: text is easier to read in every theme, on every screen and on the handhelds. This covers status labels, main buttons, small grey text, hint text in boxes and switched-off buttons.
 - Themes: error messages stand out in the dark themes. In Midnight, Ember and Vice they looked like ordinary messages, and in Dark the text was hard to see.
 
 ## [3.10.0] - 2026-12-22

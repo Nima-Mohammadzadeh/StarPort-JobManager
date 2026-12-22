@@ -10,7 +10,9 @@ ROOT = Path(__file__).resolve().parent.parent
 TEMPLATES = ROOT / "templates"
 AA = 4.5
 THEMES = {"light": "light", "ocean": "light", "forest": "light", "sunset": "light",
-          "dark": "dark", "midnight": "dark", "ember": "dark", "vice": "dark"}
+          "lilac": "light", "rose": "light",
+          "dark": "dark", "midnight": "dark", "ember": "dark", "vice": "dark",
+          "graphite": "dark", "pine": "dark"}
 
 
 def css(name):
@@ -101,9 +103,11 @@ def test_handheld_text_is_readable(page, theme):
 
 
 def test_every_theme_is_checked():
-    """A theme added to the picker has to be added here too."""
+    """A theme added to the picker has to be added here, and to the script that sets it before the page paints."""
     picker = (TEMPLATES / "_theme_picker.html").read_text(encoding="utf-8")
     assert dict(re.findall(r"\{id: '(\w+)',\s*name: '[^']*',\s*mode: '(\w+)'", picker)) == THEMES
+    first_paint = (TEMPLATES / "_theme_init.html").read_text(encoding="utf-8")
+    assert dict(re.findall(r"(\w+):'(light|dark)'", first_paint)) == THEMES
 
 
 @pytest.mark.parametrize("page", ["index.html", "floor.html", "rewind.html", "help_mobile.html"])
