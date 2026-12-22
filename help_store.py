@@ -9,6 +9,7 @@ migration step). Nothing here touches jobs, rolls or serials.
     help_images        photos for tips, stored as bytes (PNG, JPEG, GIF or WEBP, up to 5 MB)
     help_feedback      yes / no per page, with an optional note
 """
+import re
 from datetime import datetime
 
 import db as DB
@@ -51,6 +52,14 @@ def _clean(text, limit, field):
     return text
 
 
+def _page_id(page_id):
+    """A Help page's address, like guide/jobs or news/3.10.0. It ends up in links, so nothing else is kept."""
+    page_id = _clean(page_id, 80, "Page")
+    if page_id and not re.fullmatch(r"[a-z0-9][a-z0-9./-]*", page_id):
+        raise HelpError("That isn't a Help page.")
+    return page_id
+
+
 def _name(name):
     name = " ".join(str(name or "").split())[:NAME_MAX]
     if not name:
@@ -75,7 +84,7 @@ def list_tips():
 def save_tip(tip_id, title, body, page_id, name):
     title = _clean(title, TITLE_MAX, "Title")
     body = _clean(body, BODY_MAX, "Text")
-    page_id = _clean(page_id, 80, "Page")
+    page_id = _page_id(page_id)
     name = _name(name)
     if not title:
         raise HelpError("Give the tip a title.")
@@ -191,7 +200,7 @@ def get_image(image_id):
 
 # ── Did this help? ────────────────────────────────────────────────────────────
 def add_feedback(page_id, helpful, note, name):
-    page_id = _clean(page_id, 80, "Page")
+    page_id = _page_id(page_id)
     if not page_id:
         raise HelpError("Which page?")
     note = _clean(note, NOTE_MAX, "Note")

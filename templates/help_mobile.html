@@ -57,7 +57,7 @@ html[data-theme=dark] header{border-bottom:1px solid var(--line)}
 <script>
 {% include '_help_md.html' %}
 /* Help for the handhelds and rewind tablets: one page at a time, big text, ?p=<page id>. */
-const HANDY = ['jm/handheld-scan', 'jm/rewind-scan', 'jm/roll-needs-name', 'jm/lost-page', 'jm/server', 'guide/floor', 'guide/rewind'];
+const HANDY = ['jm/handheld-scan', 'jm/rewind-scan', 'jm/roll-needs-name', 'jm/cant-start', 'jm/on-hold', 'jm/lost-page', 'jm/server', 'guide/floor', 'guide/rewind'];
 let PAGES = [], BY = {}, NOTES = {};
 const $ = s => document.querySelector(s);
 const label = p => p.title.replace(/^WI-ENC-\d{3}:\s*/, '');
