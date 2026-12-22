@@ -39,7 +39,7 @@
 | `reprint_file.py` (new) | Finds rows by EPC and writes a verified file. No database access |
 | `static/rewind_core.js` (new) | Pure page logic: verdicts, burst rule, range, outbox |
 | `app.py` | Routes, settings, worker thread, archive and roll rules |
-| `migrations.py`, `restore_backup.py` | Step 11, and running it on restored backups |
+| `migrations.py`, `restore_backup.py` | Step 13, and running it on restored backups |
 | `templates/rewind.html`, `templates/index.html` | Operator screens; desktop screens |
 | `mock_demo/` | Rewinder names, demo reprints, `--lan` |
 
@@ -226,5 +226,26 @@
 - [ ] **Step 3:** Run `python mock_demo/run_mock.py --reset` and confirm the seeded items show on `/rewind` and the desktop.
 - [ ] **Step 4:** Run the full suite with Node on PATH. Expected: no failures, and no Node tests skipped.
 - [ ] **Step 5: Commit** `Rewind: add demo data, help and changelog`.
+
+### Task 10: Restore keeps rewind work
+
+Run this after Task 5 and before Task 6.
+
+**Files:** Modify `restore_backup.py`. Test `tests/test_restore.py`.
+
+**Interfaces**
+- Consumes: Task 1 tables and columns, statuses from Tasks 2 and 4.
+- Produces: no new names for later tasks.
+
+- [ ] **Step 1: Write failing tests**
+  - `test_rewind_work_counts_as_new_work`: after a backup, only finishing a roll, only adding a mark, only sending a request or only marking one printed each make the plan list that job as changed.
+  - `test_keep_new_work_keeps_reprints`: with "keep new work", a job made since the backup and a job changed since it both keep their drafts, requests, items (same `uid`), numbers, statuses and `rewound_at`. No request is doubled.
+  - `test_drop_new_work_drops_reprints`: with "drop new work" the backup's requests are back exactly.
+  - `test_db_id_kept`: restoring a version 12 backup over a readable database keeps that database's `db_id`; with no readable current database a new one is made.
+  - Extend Task 1's version 12 restore test: after `init_db()`, `user_version` is 13 and `db_id` is unchanged by that start.
+- [ ] **Step 2:** Run `tests/test_restore.py`. Expected: the new tests fail.
+- [ ] **Step 3: Implement** by extending the existing job snapshot and copy functions, giving copied requests and items new row IDs when needed so they never clash.
+- [ ] **Step 4:** Run `tests/test_restore.py tests/test_restore_proofs.py tests/test_reprints.py`. Expected: pass.
+- [ ] **Step 5: Commit** `Restore: keep reprint marks and rewound rolls`.
 
 Not covered here: a real scanner, a real tablet and live data. Say so in the pull request.
