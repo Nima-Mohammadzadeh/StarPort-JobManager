@@ -31,7 +31,7 @@ from types import SimpleNamespace
 
 from flask import Flask, jsonify, render_template, request, send_file, abort, Response
 
-from config import (DB_PATH, Z_DRIVE_BASE, Z_IS_DEFAULT, SERIAL_REGISTRY_DIR, THUMBNAIL_DIR, CONFIG_INI,
+from config import (DB_PATH, Z_DRIVE_BASE, Z_IS_DEFAULT, SERIAL_REGISTRY_DIR, THUMBNAIL_DIR, LABEL_FONTS_DIR, CONFIG_INI,
                     HOST, PORT, SYSTEM, PROOF_AUTO_PRINT, READY_NEW_JOBS, validate_and_prepare)
 from serial_registry import (allocate_serials, peek_next_start, get_upc_history,
                              SERIAL_START_DEFAULT)
@@ -1334,6 +1334,23 @@ def api_inlay_remove(name):
         gone = conn.execute("DELETE FROM inlays WHERE name=?", (name,)).rowcount
         conn.commit()
     return jsonify({"success": True}) if gone else err("That inlay is no longer on the list.", 404)
+
+
+# ── Label fonts: licensed, so the files are only on the host PC (label_fonts/) ─
+LABEL_FONTS = {"Bogle": "Bogle-Regular.otf", "Bogle Bold": "Bogle-Bold.otf", "Bogle Black": "Bogle-Black.otf"}
+
+
+@app.route("/api/label-fonts")
+def api_label_fonts():
+    return jsonify([n for n, f in LABEL_FONTS.items() if os.path.isfile(os.path.join(LABEL_FONTS_DIR, f))])
+
+
+@app.route("/api/label-fonts/<name>")
+def api_label_font(name):
+    path = os.path.join(LABEL_FONTS_DIR, LABEL_FONTS[name]) if name in LABEL_FONTS else ""
+    if not os.path.isfile(path):
+        return err("That font is not on the host PC.", 404)
+    return send_file(path, mimetype="font/otf", max_age=86400)
 
 
 @app.route("/api/proofs/import")

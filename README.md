@@ -49,6 +49,9 @@ a second, empty one. A database newer than the app is refused the same way.
   this customer's newest is used and a warning shows. A job made before its proof is approved is listed in Needs attention,
   with **Get approved proof** once it is. No match, an unreachable `Z:` or a missing PDF only adds a warning.
   The registry is read-only. `auto_print = 0` copies without printing; `print_command` can name SumatraPDF.
+- **Label fonts**: the proof builder offers Bogle, Bogle Bold and Bogle Black when `Bogle-Regular.otf`, `Bogle-Bold.otf` and
+  `Bogle-Black.otf` are in a `label_fonts` folder next to `app.py` on the host PC. Bogle is licensed, so the files are never in
+  the repo or in backups: keep a copy, and add the folder again on a new PC.
 - **Silent printing on the host PC**: when a job with rolls is created, the host turns the roll sheet into a PDF with Edge
   or Chrome (no window), saves it as `Print\Roll sheet.pdf`, prints it, then prints the proof. Nobody needs setup on their
   own PC. Printing uses SumatraPDF if installed, else Adobe Reader, else Windows Print, one sheet at a time in the

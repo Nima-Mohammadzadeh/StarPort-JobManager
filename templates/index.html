@@ -1559,6 +1559,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 </style>
 <link rel="stylesheet" href="/static/proofs/builder.css">
 <script src="/static/proofs/label-engine.js"></script>
+<script src="/static/proofs/label-fonts.js"></script>
 </head>
 <body>
 <aside class="sidenav" id="sidenav" aria-label="Main">
@@ -2855,6 +2856,8 @@ async function proofInboxOne(r) {
     const v = d.versions.find(y => y.id === r.version_id);
     if (PT_ONE !== sig || !v || !v.spec) return;
     const E = LabelEngine, spec = E.cleanSpec(JSON.parse(v.spec));
+    await LabelFonts.load(spec.fields.font);
+    if (PT_ONE !== sig) return;
     $('#pi-art').innerHTML = E.proofArt(E.render(spec), (inlays.find(i => i.name === spec.fields.inlay) || {}).drawing); $('#pi-art').hidden = false;
   } catch (e) { if (PT_ONE === sig) toast('The label could not be drawn: ' + e.message, true); }
 }

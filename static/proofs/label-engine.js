@@ -244,8 +244,12 @@ function parseCode(raw){const d=String(raw||"").replace(/\D/g,"");
 
 /* ---------- text fitting (wrap first, then shrink) ---------- */
 /* text widths come from the browser's canvas; tests give their own measurer */
-let _cx=null,_measure=(t,fs)=>{_cx=_cx||document.createElement("canvas").getContext("2d");_cx.font=fs+"px "+FONT;return _cx.measureText(t).width};
-const setMeasurer=fn=>{_measure=fn},meas=(t,fs)=>_measure(t,fs);
+let _cx=null,_measure=(t,fs,face)=>{_cx=_cx||document.createElement("canvas").getContext("2d");_cx.font=fs+"px "+face;return _cx.measureText(t).width};
+/* licensed fonts a label can use; the files are on the host PC (label-fonts.js). _face is the font of the label being drawn. */
+const LABEL_FONTS=["Bogle","Bogle Bold","Bogle Black"],faceOf=name=>LABEL_FONTS.includes(name)?`'${name}', ${FONT}`:FONT;
+let _face=FONT;
+const faceAttr=()=>_face===FONT?"":` font-family="${_face}"`;
+const setMeasurer=fn=>{_measure=fn},meas=(t,fs,face=_face)=>_measure(t,fs,face);
 const PT=100/72;
 function wrapText(t,fs,maxW,maxLines){
   const words=t.split(/\s+/).filter(Boolean);let lines=[];let cur="";
@@ -286,7 +290,7 @@ function makeArt(L,show,W,H,f,notes){
       if(bl.some(b=>b.over))continue;
       if(stackH(bl)+extra(bl)<=maxH)return bl}
     const bl=items.map(([t,ml])=>fitBlock(t,MIN,MIN,mw,ml));bl.forEach(b=>b.over=true);return bl};
-  const text=(cx,y,bl)=>{bl.forEach((b,i)=>{let s="";for(const ln of b.lines){s+=`<text x="${cx.toFixed(1)}" y="${(y+b.fs*0.9).toFixed(2)}" font-size="${b.fs.toFixed(2)}" text-anchor="middle" fill="${INK}">${esc(ln)}</text>`;y+=b.fs*LH+GAP}o.push(G(items[i][2],s))});return y};
+  const text=(cx,y,bl)=>{bl.forEach((b,i)=>{let s="";for(const ln of b.lines){s+=`<text x="${cx.toFixed(1)}" y="${(y+b.fs*0.9).toFixed(2)}" font-size="${b.fs.toFixed(2)}" text-anchor="middle" fill="${INK}"${faceAttr()}>${esc(ln)}</text>`;y+=b.fs*LH+GAP}o.push(G(items[i][2],s))});return y};
   const note=(bl,FS)=>{if(!bl.length)return;const minFs=Math.min(...bl.map(b=>b.fs));
     if(L==="L")notes.L={descPt:(bl[0].fs)/PT,descLines:D?bl[0].lines.length:0,over:bl.some(b=>b.over),minPt:minFs/PT};
     else minRatio=Math.min(minRatio,minFs/FS)};
@@ -343,7 +347,7 @@ function extraArt(list,off,W,H,c){
       body=`<image href="${esc(x.src||"")}" x="${(W/2-iw/2).toFixed(2)}" y="${(H/2-ih/2).toFixed(2)}" width="${iw.toFixed(2)}" height="${ih.toFixed(2)}" preserveAspectRatio="xMidYMid meet"/>`}
     else if(x.k==="epc"){const mk=c.epcmark==="none"?"tm":c.epcmark,sz=26-PT;
       body=`<svg x="${(W/2-sz/2).toFixed(1)}" y="${(H/2-sz/2).toFixed(1)}" width="${sz}" height="${sz}" viewBox="${EPC_VEC[mk].vb.join(" ")}">${EPC_VEC[mk].inner}</svg>`}
-    else{const fs=Math.min(7.2,H*0.22);body=`<text x="${(W/2).toFixed(1)}" y="${(H/2+fs*0.35).toFixed(2)}" font-size="${fs.toFixed(2)}" text-anchor="middle" fill="${INK}">${esc(x.t||"Text")}</text>`}
+    else{const fs=Math.min(7.2,H*0.22);body=`<text x="${(W/2).toFixed(1)}" y="${(H/2+fs*0.35).toFixed(2)}" font-size="${fs.toFixed(2)}" text-anchor="middle" fill="${INK}"${faceAttr()}>${esc(x.t||"Text")}</text>`}
     return body?`<g data-obj="${x.id}"${tf}>${body}</g>`:""}).join("")}
 /* what the barcode holds on the first label; per-label kinds change on every label */
 function barcodeSpec(type,src,c){
@@ -369,7 +373,7 @@ function codeDrawer(spec,notes){
     if(spec.kind==="upca"){notes.xdim=m;return barcode(cx,y,h,spec.data,ds,m,gp)}
     if(spec.kind==="ean13"){notes.xdim=m;return barcodeEAN(cx,y,h,spec.data,ds,m,gp)}
     if(spec.kind==="c128"){const bits=code128Modules(spec.data)||"",mm=Math.min(109*m/bits.length,1.2*m),bw=bits.length*mm,x=cx-bw/2;notes.xdim=mm;
-      let fs=0.8*ds;const tw=meas(spec.data,fs);if(tw>bw)fs=Math.max(3,fs*bw/tw);
+      let fs=0.8*ds;const tw=meas(spec.data,fs,FONT);if(tw>bw)fs=Math.max(3,fs*bw/tw);
       return barsSvg(x,y,bits,mm,h+g*0.5)+`<text x="${cx.toFixed(2)}" y="${(y+tot).toFixed(2)}" font-size="${fs.toFixed(2)}" text-anchor="middle" fill="${INK}">${esc(spec.data)}</text>`}
     const G=spec.kind==="qr"?qrMatrix(spec.data):dataMatrix(spec.data,spec.gs1);
     if(!G){notes.tooLong=true;return""}
@@ -380,7 +384,7 @@ function codeDrawer(spec,notes){
 const parseJ=(s,def)=>{try{const v=JSON.parse(s||"null");return v??def}catch(e){return def}};
 const FIELD_DEFAULTS={customer:"",ref:"",qty:"",desc:"",item:"",upc:"",bctype:"upca",bcsrc:"",bctext:"",scheme:"SGTIN-96",filter:"1",gcp:"",plen:"",
   ssccext:"0",assettype:"",hexprefix:"",epcbits:"96",serfmt:"hex",sertext:"",serial:"26000000001",notes:"",inlay:"",epcmark:"tm",offs:"",xtra:"",cw:"",ch:"",
-  clientcode:"",dmnumber:"N/A",locking:"",printcolor:"Black"};
+  clientcode:"",dmnumber:"N/A",locking:"",printcolor:"Black",font:""};
 const CHECK_KEYS=["sd","sn","su","sb","nsDesc","nsItem","nsUpc","nsPlen","nsPfx"];
 const LOCKING=["Permalock","Locked","Not locked"];
 const showChecks=p=>({sd:!!p.d,sn:!!p.n,su:!!p.u,sb:!!p.b});
@@ -394,6 +398,7 @@ function cleanSpec(s){
   CHECK_KEYS.forEach(k=>{if(s.checks&&k in s.checks)out.checks[k]=!!s.checks[k]});
   if(!EPC_VEC[out.fields.epcmark]&&out.fields.epcmark!=="none")out.fields.epcmark=SIZES.find(x=>x.k===out.size).epc;
   if(out.fields.locking&&!LOCKING.includes(out.fields.locking))out.fields.locking="";
+  if(!LABEL_FONTS.includes(out.fields.font))out.fields.font="";
   return out}
 /* hand moves: {item: [dx,dy] or [dx,dy,scale,originX,originY]}. They go into the drawing unescaped, so only numbers get through. */
 const isOff=o=>Array.isArray(o)&&(o.length===2||o.length===5)&&o.every(n=>n!==""&&n!==null&&typeof n!=="boolean"&&Number.isFinite(+n));
@@ -508,7 +513,8 @@ function drawLabel(c,issues){
 function render(spec){
   const c=readInputs(spec),issues=[],open=[];
   workOutEncoding(c,issues,open);
-  drawLabel(c,issues);
+  _face=faceOf(spec.fields.font);
+  try{drawLabel(c,issues)}finally{_face=FONT}
   return{inner:c.inner,W:c.W,H:c.H,lcode:c.lcode,encoding:c.first?{first:c.first,last:c.last,plan:c.plan}:null,issues,open,placeholders:c.ph,
     v:c.v,show:c.show,size:c.s,fam:c.fam,scheme:c.sch,filter:c.filter,bcsrc:c.bcs,plen:c.pf.plen,fromPrefix:c.pf.fromPrefix,prefix:c.pf.prefix,
     code:c.code,opts:c.o,serial:c.serialOk?c.serial.toString():null,firstSerial:c.firstSerial,off:c.off,xtra:c.xtra,hints:c.hints}}
@@ -530,13 +536,14 @@ function antenna(W,H,href){const m=Math.min(6,H*0.08),real=drawnSize(href),fits=
 /* the label's content with the antenna between its white background and the print */
 function artInner(r,href){const cut=r.inner.indexOf("/>")+2;return r.inner.slice(0,cut)+antenna(r.W,r.H,href)+r.inner.slice(cut)}
 const num=n=>String(Math.round(n*1000)/1000);
-function proofArt(r,href){
+/* fontCss: the label font's @font-face, for the PDF */
+function proofArt(r,href,fontCss){
   const {W,H}=r,L=56,T=26,VW=W+2*L,VH=H+T+8,a="#444",mm=x=>(x*25.4).toFixed(1);
   const line=(x1,y1,x2,y2)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${a}" stroke-width="0.7"/>`;
   const tip=(x,y,dx,dy)=>`<path d="M${x} ${y}l${-4*dx-1.6*dy} ${-4*dy-1.6*dx}l${3.2*dy} ${3.2*dx}z" fill="${a}"/>`;
   const text=(x,y,t,anchor)=>`<text x="${x}" y="${y}" font-size="8" text-anchor="${anchor}" fill="${a}">${t}</text>`;
   const x2=L+W,y2=T+H,ay=T-8,ax=x2+8,my=T+H/2;
-  return`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${num(VW)} ${num(VH)}" width="${num(VW/100)}in" height="${num(VH/100)}in" font-family="${FONT}">`
+  return`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${num(VW)} ${num(VH)}" width="${num(VW/100)}in" height="${num(VH/100)}in" font-family="${FONT}">${fontCss?`<style>${fontCss}</style>`:""}`
     +line(L,ay,x2,ay)+tip(x2,ay,1,0)+tip(L,ay,-1,0)+text(L+W/2,ay-5,`${num(r.size.w)} in (${mm(r.size.w)} mm)`,"middle")
     +line(ax,T,ax,y2)+tip(ax,y2,0,1)+tip(ax,T,0,-1)+text(ax+5,my-1,`${num(r.size.h)} in`,"start")+text(ax+5,my+9,`(${mm(r.size.h)} mm)`,"start")
     +`<svg x="${L}" y="${T}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${artInner(r,href)}</svg></svg>`}
@@ -557,7 +564,7 @@ function pdfRows(spec,r){
   if(r.fam!=="pfx")rows.push(["Filter Value",String(r.filter)]);
   return rows}
 
-return{EPC_VEC,SIZES,INLAYS,INLAY_SIZE,VARS,SCHEMES,FILTERS,PRESETS,BC_NAMES,BC_SRC,LOCKING,FONT,PT,layoutName,esc,fmtBig,offTf,
+return{EPC_VEC,SIZES,INLAYS,INLAY_SIZE,VARS,SCHEMES,FILTERS,PRESETS,BC_NAMES,BC_SRC,LOCKING,LABEL_FONTS,FONT,PT,layoutName,esc,fmtBig,offTf,
   parseCode,prefixCheck,epcPlan,gtinCheck,upcModules,eanModules,code128Modules,dataMatrix,setMeasurer,setQr,usesQr,
   newSpec,cleanSpec,showChecks,isPicture,render,artInner,proofArt,pdfRows};
 });
