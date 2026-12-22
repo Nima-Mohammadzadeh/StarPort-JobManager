@@ -288,7 +288,7 @@ post("/api/proofs/tracked", {"customer": "Contoso Footwear", "item": "0421000000
 
 # A job with no UPC that uses a proof chosen by hand.
 seal = (c.get("/api/proofs?q=Gift+seal").get_json()["proofs"] or [{}])[0].get("id")
-post("/api/jobs", {"job_type": "special", "customer": "Fabrikam Goods", "title": "Gift box seal", "job_ticket": "40190", "part_number": "GS-10",
+post("/api/jobs", {"job_type": "special", "customer": "Fabrikam Goods", "title": "Gift box seal", "job_ticket": "40193", "part_number": "GS-10",
                    "quantity": 900, "lpr": 300, "label_size": '2" x 1"', "proof_id": seal})
 
 # New PDFs in the customer folders: art for a new item, a signed copy of a proof that is waiting, and one that can't be read.
@@ -324,5 +324,5 @@ key = post("/api/custom-sheets", {"customer": "Northline Labs", "first_serial": 
 post("/api/jobs", {"customer": "Northline Labs", "title": "Sample kit label", "job_ticket": "40192", "job_type": "special",
                    "data_sheet": key, "quantity": 500, "lpr": 250, "label_size": "2 x 1", "created_by": "Dana"})
 # One made without its data sheet: the job's menu > Add data sheet.
-post("/api/jobs", {"customer": "Northline Labs", "title": "Reagent label", "job_ticket": "40191", "job_type": "special",
+post("/api/jobs", {"customer": "Northline Labs", "title": "Reagent label", "job_ticket": "40194", "job_type": "special",
                    "quantity": 1000, "lpr": 300, "label_size": "2 x 1", "created_by": "Dana"})
