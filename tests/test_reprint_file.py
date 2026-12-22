@@ -205,6 +205,24 @@ def test_no_heading_row_and_only_one_row(job):
         build(job, [1])
 
 
+@pytest.mark.parametrize("save", [xlsx, text])
+@pytest.mark.parametrize("cell", ["", "3034ABC?"])
+def test_no_heading_row_with_a_bad_epc_in_row_one(job, save, cell):
+    name = "bare.xlsx" if save is xlsx else "bare.csv"
+    save(job, name, rows(2, 5), header=[1, UPC, cell])
+    with pytest.raises(RF.ReprintFileError) as e:
+        build(job, [3])
+    assert str(e.value) == f"{name} has no heading row, so its labels can't be copied safely."
+    assert reprints(job) == []
+
+
+def test_heading_row_with_an_unnamed_epc_column(job):
+    header = ["Serial #", "UPC", "Tag"]
+    text(job, "a.csv", rows(1, 3), header=header)
+    with open(build(job, [2])[0], newline="", encoding="utf-8") as fh:
+        assert list(csv.reader(fh)) == [header, [str(v) for v in row(2)]]
+
+
 def test_no_heading_row_without_a_wanted_label_is_ignored(job):
     text(job, "bare.csv", rows(21, 25), header=row(20))
     xlsx(job, "a.xlsx", rows(1, 5))

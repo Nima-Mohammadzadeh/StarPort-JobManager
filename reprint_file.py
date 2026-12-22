@@ -81,7 +81,8 @@ def _head(rows):
     col = data_rolls.guess_columns(text(first), [text(r) for r in sample or [first]], "EPC")["epc"]
     if col is None:
         return None
-    headed = not (col < len(first[1]) and data_rolls._HEX.fullmatch(text(first)[col]))
+    # An EPC or a UPC in any column marks a data row, even when its own EPC cell is blank or damaged.
+    headed = not any(data_rolls._HEX.fullmatch(v) for v in text(first))
     return first, col, headed, itertools.chain([] if headed else [first], sample, rows)
 
 
@@ -91,11 +92,12 @@ def _formats(cells):
 
 def _uncalculated(path, blanks):
     """Whether any of these blank cells, {row number: [column indexes]}, holds a formula."""
+    last = max(blanks)
     with closing(_raw_rows(path, {}, formulas=True)) as rows:
         for number, _, cells in rows:
             if any(cells[i].data_type == "f" for i in blanks.get(number, ())):
                 return True
-            if number >= max(blanks):
+            if number >= last:
                 return False
     return False
 
