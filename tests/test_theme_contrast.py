@@ -1,6 +1,8 @@
 """Text must stay readable in every theme: at least 4.5 to 1 contrast (WCAG AA) for each text color on the
 backgrounds it is used on. Reads the color tokens straight from the templates, so a new theme or a changed
 color is checked without a browser."""
+import itertools
+import math
 import re
 from pathlib import Path
 
@@ -9,10 +11,8 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 TEMPLATES = ROOT / "templates"
 AA = 4.5
-THEMES = {"light": "light", "ocean": "light", "forest": "light", "sunset": "light",
-          "lilac": "light", "rose": "light",
-          "dark": "dark", "midnight": "dark", "ember": "dark", "vice": "dark",
-          "graphite": "dark", "pine": "dark"}
+THEMES = {"light": "light", "ocean": "light", "forest": "light",
+          "dark": "dark", "midnight": "dark", "vice": "dark"}
 
 
 def css(name):
@@ -114,3 +114,24 @@ def test_every_theme_is_checked():
 def test_placeholders_use_the_theme(page):
     """The browser's own grey is too dark to read on the dark themes."""
     assert "::placeholder{color:var(--muted);opacity:1}" in css(page)
+
+
+def oklab(color):
+    """Color as (lightness, a, b), where distance matches how different two colors look."""
+    r, g, b = (int(color[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    r, g, b = (x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4 for x in (r, g, b))
+    l = (.4122214708 * r + .5363325363 * g + .0514459929 * b) ** (1 / 3)
+    m = (.2119034982 * r + .6806995451 * g + .1073969566 * b) ** (1 / 3)
+    s = (.0883024619 * r + .2817188376 * g + .6299787005 * b) ** (1 / 3)
+    return (.2104542553 * l + .793617785 * m - .0040720468 * s,
+            1.9779984951 * l - 2.428592205 * m + .4505937099 * s,
+            .0259040371 * l + .7827717662 * m - .808675766 * s)
+
+
+@pytest.mark.parametrize("theme", THEMES)
+def test_statuses_look_different(theme):
+    """In progress, on hold, pending, complete and late must not be near the same color."""
+    t = tokens(css("index.html"), theme)
+    close = [f"{a} {t[a]} and {b} {t[b]}" for a, b in itertools.combinations(STATUS, 2)
+             if math.dist(oklab(t[a]), oklab(t[b])) < .08]
+    assert not close

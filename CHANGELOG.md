@@ -13,16 +13,17 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
-### Added
-- Four new themes: Lilac and Rose (light), Graphite and Pine (dark).
-
 ### Changed
 - Settings > Appearance shows each theme in its own colors, with a small picture of the app.
+- Forest and Vice: job statuses and late dates are easier to tell apart. Several of them were close to the same color.
 - Vice theme: its icon is now a beach (palm tree, sun and waves) in plain lines, like the other theme icons.
+
+### Removed
+- The Sunset and Ember themes. A PC that used Sunset now gets Ocean, and one that used Ember gets Dark.
 
 ### Fixed
 - Themes: text is easier to read in every theme, on every screen and on the handhelds. This covers status labels, main buttons, small grey text, hint text in boxes and switched-off buttons.
-- Themes: error messages stand out in the dark themes. In Midnight, Ember and Vice they looked like ordinary messages, and in Dark the text was hard to see.
+- Themes: error messages stand out in the dark themes. In Midnight and Vice they looked like ordinary messages, and in Dark the text was hard to see.
 
 ## [3.10.0] - 2026-12-22
 

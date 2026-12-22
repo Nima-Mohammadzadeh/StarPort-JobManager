@@ -1,2 +1,3 @@
-{# Sets the saved theme before the page paints. Shared by every page; the list must match THEMES in _theme_picker.html. #}
-<script>try{var t=localStorage.getItem('jm-theme'),m={light:'light',dark:'dark',ocean:'light',forest:'light',sunset:'light',lilac:'light',rose:'light',midnight:'dark',ember:'dark',vice:'dark',graphite:'dark',pine:'dark'},h=document.documentElement;if(!m[t])t='ocean';h.dataset.theme=m[t];if(t!==m[t])h.dataset.palette=t}catch(e){}</script>
+{# Sets the saved theme before the page paints. Shared by every page; the list must match THEMES in _theme_picker.html.
+   Ember was removed, so a PC that used it gets Dark; any other unknown name gets Ocean. #}
+<script>try{var t=localStorage.getItem('jm-theme'),m={light:'light',dark:'dark',ocean:'light',forest:'light',midnight:'dark',vice:'dark'},h=document.documentElement;if(!m[t])t=t==='ember'?'dark':'ocean';h.dataset.theme=m[t];if(t!==m[t])h.dataset.palette=t}catch(e){}</script>

@@ -32,28 +32,16 @@ const THEME_ICON = {
   moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
   wave: '<path d="M2.5 9c2.4 0 2.4-2 4.8-2s2.4 2 4.7 2 2.4-2 4.7-2 2.4 2 4.8 2M2.5 13.5c2.4 0 2.4-2 4.8-2s2.4 2 4.7 2 2.4-2 4.7-2 2.4 2 4.8 2M2.5 18c2.4 0 2.4-2 4.8-2s2.4 2 4.7 2 2.4-2 4.7-2 2.4 2 4.8 2"/>',
   leaf: '<path d="M5 19c0-8 5-14 15-15-.5 10-6.5 15-14 15"/><path d="M5 19c3-4 6-6.5 9.5-8.5"/>',
-  sunset: '<path d="M7 16a5 5 0 0 1 10 0M2.5 16h19M5 20h14M12 3.5v3.5M9.5 5.5 12 3l2.5 2.5M4.6 9.6l1.5 1.5M19.4 9.6l-1.5 1.5"/>',
   star: '<path d="m12 3 2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 17l-5.4 2.8 1.1-6.1-4.5-4.3 6.1-.8z"/>',
-  flame: '<path d="M12 21.5c-3.9 0-7-2.8-7-6.6 0-3.2 2.2-5.3 3.6-7.2.4 1.8 1.4 3 2.6 3.6C11 7.6 12.5 4.6 15 2.5c.3 3.5 4 6.3 4 11.2 0 4.4-3.1 7.8-7 7.8z"/><path d="M12 21.5c-1.7 0-3-1.3-3-3 0-1.9 1.6-3 3-4.8 1.4 1.8 3 2.9 3 4.8 0 1.7-1.3 3-3 3z"/>',
-  sparkle: '<path d="M11 3c.6 4.2 2.8 6.4 7 7-4.2.6-6.4 2.8-7 7-.6-4.2-2.8-6.4-7-7 4.2-.6 6.4-2.8 7-7z"/><path d="M19 15.5c.2 1.4.9 2.1 2.3 2.3-1.4.2-2.1.9-2.3 2.3-.2-1.4-.9-2.1-2.3-2.3 1.4-.2 2.1-.9 2.3-2.3z"/>',
-  heart: '<path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.4a4.2 4.2 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20z"/>',
-  pencil: '<path d="M4 20l1.2-4.6L15.6 5a2 2 0 0 1 2.8 0l.6.6a2 2 0 0 1 0 2.8L8.6 18.8 4 20z"/><path d="M14 6.6l3.4 3.4"/>',
-  tree: '<path d="M12 2.5 6.5 10h3L5.5 15.5h4L6 20.5h12l-3.5-5h4L14.5 10h3z"/><path d="M12 20.5v2"/>',
   beach: '<circle cx="4.6" cy="4" r="1.7"/><path d="M11 19.5c.2-3.4.6-6.7 1.5-10"/><path d="M12.5 9.5C11 7.4 8.6 7 6.3 8.4M12.5 9.5c-.3-2.4 1-4.4 3.4-5.2M12.5 9.5c2.3-1.3 5-.8 6.6 1.3M12.5 9.5c-2.4.3-4.3 1.9-5 4.2"/><path d="M2.5 20.5c1.6 0 1.6-1 3.2-1s1.6 1 3.2 1 1.6-1 3.1-1 1.6 1 3.2 1 1.6-1 3.2-1 1.6 1 3.1 1"/>',
 };
 const THEMES = [
   {id: 'light',    name: 'Light',    mode: 'light', icon: 'sun'},
   {id: 'ocean',    name: 'Ocean',    mode: 'light', icon: 'wave'},
   {id: 'forest',   name: 'Forest',   mode: 'light', icon: 'leaf'},
-  {id: 'sunset',   name: 'Sunset',   mode: 'light', icon: 'sunset'},
-  {id: 'lilac',    name: 'Lilac',    mode: 'light', icon: 'sparkle'},
-  {id: 'rose',     name: 'Rose',     mode: 'light', icon: 'heart'},
   {id: 'dark',     name: 'Dark',     mode: 'dark',  icon: 'moon'},
   {id: 'midnight', name: 'Midnight', mode: 'dark',  icon: 'star'},
-  {id: 'ember',    name: 'Ember',    mode: 'dark',  icon: 'flame'},
   {id: 'vice',     name: 'Vice',     mode: 'dark',  icon: 'beach'},
-  {id: 'graphite', name: 'Graphite', mode: 'dark',  icon: 'pencil'},
-  {id: 'pine',     name: 'Pine',     mode: 'dark',  icon: 'tree'},
 ];
 function themeSvg(k) {
   return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + THEME_ICON[k] + '</svg>';
@@ -113,7 +101,8 @@ function themeRowStyle(t) {
 function toggleTheme() {
   const cur = currentTheme(), mode = cur.mode === 'dark' ? 'light' : 'dark';
   themePref('jm-theme-' + cur.mode, cur.id);
-  setTheme(themePref('jm-theme-' + mode) || (mode === 'light' ? 'ocean' : 'dark'));
+  const last = THEMES.find(t => t.mode === mode && t.id === themePref('jm-theme-' + mode));   // skips a theme that was removed
+  setTheme(last ? last.id : mode === 'light' ? 'ocean' : 'dark');
 }
 function renderThemePicker() {
   const cur = currentTheme(), btn = document.getElementById('theme-btn'), dark = cur.mode === 'dark';
