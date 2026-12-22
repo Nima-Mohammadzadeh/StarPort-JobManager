@@ -31,6 +31,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Settings > Appearance shows each theme in its own colors, with a small picture of the app.
 - Forest and Vice: job statuses and late dates are easier to tell apart. Several of them were close to the same color.
 - Vice theme: its icon is now a beach (palm tree, sun and waves) in plain lines, like the other theme icons.
+- When the connection drops, messages say "No answer from the server" and what to check, instead of "Failed to fetch". If something was being saved, the message says to check whether it was saved before trying again.
 
 ### Fixed
 - Restoring a backup over a damaged database works on Windows. It could stop with "The process cannot access the file because it is being used by another process". The damaged files now go into the safety copy exactly as they were, including the newest work in `local.db-wal`.

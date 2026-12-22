@@ -2423,17 +2423,24 @@ const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = n => (n === null || n === undefined || n === '') ? '—' : Number(n).toLocaleString();
 const day = s => s ? s.slice(0, 10) : '';
+/* api:start */
+/* The browser's own text for a dropped connection is "Failed to fetch". Say it plainly, and warn when something may have been saved. */
+const noAnswer = (saves, check) => new Error('No answer from the server. ' + (!saves ? 'Check the network, then try again.'
+  : check || 'Check the network and whether this was saved before you try again.'));
 async function api(url, opts = {}) {
   const who = (localStorage.getItem('jm_operator') || '').replace(/[^\x20-\x7E]/g, '');
   const o = {...opts, headers: {'Content-Type': 'application/json', 'X-Operator': who, ...(opts.headers || {})}};
   if (o.body && typeof o.body !== 'string' && !(o.body instanceof FormData)) o.body = JSON.stringify(o.body);
   if (o.body instanceof FormData) delete o.headers['Content-Type'];
-  const r = await fetch(url, o);
-  let d = {};
-  try { d = await r.json(); } catch (_) {}
+  const saves = (o.method || 'GET') !== 'GET';
+  let r, d = {};
+  try { r = await fetch(url, o); } catch (_) { throw noAnswer(saves); }
+  try { d = await r.json(); }
+  catch (e) { if (r.ok && !(e instanceof SyntaxError)) throw noAnswer(saves); }   // dropped partway through the answer
   if (!r.ok) { const e = new Error(d.error || `Request failed (${r.status})`); e.data = d; e.status = r.status; throw e; }
   return d;
 }
+/* api:end */
 /* sticky: stays until its Dismiss button is pressed (warnings that must not be missed). */
 function toast(msg, bad = false, sticky = false) {
   const t = document.createElement('div'); t.className = 'toast' + (bad ? ' bad' : '') + (sticky ? ' sticky' : '');
@@ -6158,10 +6165,11 @@ async function toolDatabase(btn) {
     body = {mode: 'new', upc, quantity: $('#db-qty').value, overage_pct: $('#db-ov').value, qty_db: $('#db-qtydb').value, note: $('#db-note').value.trim(), operator: who};
   }
   btn.disabled = true;
+  const lost = () => { throw noAnswer(DB_MODE === 'new', 'The serials may already be taken. Look this UPC up under Serial numbers before you try again.'); };
   try {
-    const r = await fetch('/api/tools/database', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Operator': operator()}, body: JSON.stringify(body)});
+    const r = await fetch('/api/tools/database', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Operator': operator()}, body: JSON.stringify(body)}).catch(lost);
     if (!r.ok) { let d = {}; try { d = await r.json(); } catch (_) {} throw new Error(d.error || `Failed (${r.status})`); }
-    const blob = await r.blob(), name = r.headers.get('X-File-Name') || 'database.xlsx', range = r.headers.get('X-Serial-Range');
+    const blob = await r.blob().catch(lost), name = r.headers.get('X-File-Name') || 'database.xlsx', range = r.headers.get('X-Serial-Range');
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
     msg.className = 'fieldmsg ok';
     msg.textContent = `Downloaded ${name}` + (range ? `, serials ${range.split('-').map(Number).map(fmt).join(' – ')}` : '') + (DB_MODE === 'new' ? '. Recorded in the serial registry.' : '');
@@ -6634,8 +6642,7 @@ $('#tip-photo').addEventListener('change', async e => {
   const fd = new FormData(); fd.append('file', f); fd.append('name', who);
   $('#tip-msg').textContent = 'Uploading…';
   try {
-    const r = await fetch('/api/help/photos', {method: 'POST', body: fd}), d = await r.json();
-    if (!r.ok) throw new Error(d.error || 'Upload failed');
+    const d = await api('/api/help/photos', {method: 'POST', body: fd});
     const ta = $('#tip-b'), at = ta.selectionStart ?? ta.value.length, alt = f.name.replace(/\.[^.]+$/, '').replace(/[\[\]]/g, '');
     const ins = (at && ta.value[at - 1] !== '\n' ? '\n\n' : '') + `![${alt}](upload/${+d.id})` + '\n\n';
     ta.value = ta.value.slice(0, at) + ins + ta.value.slice(at); tipPreview();
