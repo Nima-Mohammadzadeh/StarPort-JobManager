@@ -13,6 +13,10 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Every desktop screen shows "Update required" with what's new when a newer release is out. `[updates] check = no` in `config.ini` turns it off.
+- After an update, pages left open say Job Manager was updated and offer Reload.
+
 ## [3.12.0] - 2026-12-22
 
 ### Added
