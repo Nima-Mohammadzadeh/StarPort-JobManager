@@ -7,7 +7,7 @@ import pytest
 
 LINES = ["material", "location", "proof", "layout", "encoding", "template"]
 ANSWER = {"location": "Shelf", "proof": "No proof needed", "template": "Made a new template"}
-STARTS = [("patch", "", {"status": "In Progress"}), ("patch", "", {"status": "Complete"}),
+STARTS = [("patch", "", {"status": "In Progress"}), ("patch", "", {"status": "Complete", "finish_rolls": True}),
           ("post", "/rolls/1", {"status": "running"}), ("post", "/rolls/1", {"status": "paused"}), ("post", "/rolls/1", {"status": "complete"}),
           ("post", "/rolls/1/printer", {"printer": "P1"}), ("post", "/rolls/bulk", {"roll_numbers": [1, 2], "status": "complete"}),
           ("post", "/rolls/bulk", {"roll_numbers": [1], "status": "running", "hold_ok": True}), ("post", "/rolls/done-through", {"roll_number": 2})]
