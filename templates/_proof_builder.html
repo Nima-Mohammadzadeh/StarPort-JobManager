@@ -1,7 +1,7 @@
   <!-- Proof builder: static/proofs/builder.js fills it in. data-f is a field of the label's spec, data-c a tick. -->
   <section class="view" id="v-proofbuilder">
     <div class="bar" id="pb-head">
-      <h2 id="pb-title">New proof</h2><span id="pb-state" role="status"></span>
+      <h2 id="pb-title">New proof</h2><a class="help-q" href="#help/guide/proof-builder" title="Help for this screen" aria-label="Help for this screen">?</a><span id="pb-state" role="status"></span>
       <div class="tl-acts">
         <button class="btn" type="button" id="pb-sheetbtn">Spec sheet</button>
         <label class="btn" title="A .json file saved by the Label Spec Builder">Open spec file<input type="file" accept=".json,application/json" hidden onchange="builderOpenFile(this)"></label>
