@@ -288,7 +288,7 @@ post("/api/proofs/tracked", {"customer": "Contoso Footwear", "item": "0421000000
 
 # A job with no UPC that uses a proof chosen by hand.
 seal = (c.get("/api/proofs?q=Gift+seal").get_json()["proofs"] or [{}])[0].get("id")
-post("/api/jobs", {"job_type": "special", "customer": "Fabrikam Goods", "title": "Gift box seal", "job_ticket": "40190", "part_number": "GS-10",
+post("/api/jobs", {"job_type": "special", "customer": "Fabrikam Goods", "title": "Gift box seal", "job_ticket": "40193", "part_number": "GS-10",
                    "quantity": 900, "lpr": 300, "label_size": '2" x 1"', "proof_id": seal})
 
 # New PDFs in the customer folders: art for a new item, a signed copy of a proof that is waiting, and one that can't be read.
