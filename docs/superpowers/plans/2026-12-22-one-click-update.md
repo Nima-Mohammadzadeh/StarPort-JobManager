@@ -14,8 +14,8 @@ installed app for its paths, backup and database upgrade through short child pro
 - No version bump; one line under Unreleased in `CHANGELOG.md`.
 
 ## Tasks
-- [ ] **1. Get a release:** `latest_release`, `download`, `unpack` (refuses damaged, wrong version, protected files, paths outside).
-- [ ] **2. Replace and put back:** `apply_files`, `put_back`, `same_data`, the saved folder and `.update.json`.
-- [ ] **3. Update and revert:** `update(root)`, `revert(root)`, `update.bat`, `revert.bat`.
-- [ ] **4. Rehearse** on a throwaway install on port 5052: update, revert, and a revert that must stop.
-- [ ] **5. Docs:** README, `CHANGELOG.md`, `CLAUDE.md`. Full suite, review, commit.
+- [x] **1. Get a release:** `latest_release`, `download`, `unpack` (refuses damaged, wrong version, protected files, paths outside).
+- [x] **2. Replace and put back:** `apply_files`, `put_back`, `same_data`, the saved folder and `.update.json`.
+- [x] **3. Update and revert:** `update(root)`, `revert(root)`, `update.bat`, `revert.bat`.
+- [x] **4. Rehearse** on a throwaway install on port 5052: update, revert, and a revert that must stop.
+- [x] **5. Docs:** README, `CHANGELOG.md`, `CLAUDE.md`. Full suite, review, commit.
