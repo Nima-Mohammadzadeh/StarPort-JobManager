@@ -168,3 +168,12 @@ def test_a_failed_proof_copy_doesnt_show_folders(jm, monkeypatch):
     os.makedirs(job_dir)
     path, said = proofs.copy_into({"id": "PF-1", "pdf": src, "src": None, "sha": ""}, job_dir)
     assert path is None and "isn't allowed" in said and "private" not in said
+
+
+def test_a_very_long_size_is_read_quickly(jm):
+    import proof_library as P
+    assert P.shown_size('3" x 1" in') == '3" x 1" in' and P.shown_size('3" x .5 in') == "3.00 x 0.50"
+    t = time.time()
+    for text in ("9" * 100_000, "9" + " " * 100_000, "9 x 9" + " " * 100_000 + "y"):
+        assert P.shown_size(text) == text
+    assert time.time() - t < 2

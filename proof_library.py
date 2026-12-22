@@ -87,7 +87,8 @@ def size_label(width, height):
     return f"{num(width)} x {num(height)}"
 
 
-_PLAIN_SIZE = re.compile(r'\s*(\d*\.?\d+)\s*(?:"|in)?\s*[x×]\s*(\d*\.?\d+)\s*(?:"|in)?\s*', re.I)
+# Written so each character is read once: a very long text can't tie up the server.
+_PLAIN_SIZE = re.compile(r'\s*(\d+(?:\.\d+)?|\.\d+)\s*(?:(?:"|in)\s*)?[x×]\s*(\d+(?:\.\d+)?|\.\d+)\s*(?:(?:"|in)\s*)?', re.I)
 
 
 # Sizes the old registry measured differently that are one label (decided by the team). Swapped width and height are not.
