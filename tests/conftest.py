@@ -6,12 +6,53 @@ import os
 import sys
 import shutil
 import importlib
+import subprocess
 
 import pytest
 
 SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP_MODULES = ("config", "db", "migrations", "job_build", "serial_registry", "serial_store", "sheet_serials", "generators", "checklist_generator", "data_rolls",
-               "lists", "stock_parts", "proofs", "rollprint", "holds", "ready", "epc_sample", "attention", "proof_library", "proof_todo", "proof_pdf", "help_pages", "help_store", "app", "backup", "restore_backup", "import_old")
+               "lists", "stock_parts", "proofs", "rollprint", "holds", "job_proof", "ready", "epc_sample", "attention", "proof_library", "proof_todo", "proof_pdf", "help_pages", "help_store", "app", "backup", "restore_backup", "import_old")
+
+
+# No test may reach a real printer. The test config turns printing off; this is the backstop, in place for the whole run
+# so a background print worker can't outlive it. Tests of the print code put their own fakes on top.
+BLOCKED_PRINTS = []
+
+
+def _is_print(cmd):
+    if isinstance(cmd, (str, bytes, os.PathLike)):
+        text = os.fsdecode(cmd).lower()
+        return "sumatra" in text or "acro" in text or "-print-to" in text or text.split()[:1] == ["lp"]
+    args = [os.fsdecode(c).lower() for c in cmd]
+    exe = os.path.basename(args[0]) if args else ""
+    return exe in ("lp", "lpr") or "sumatra" in exe or "acro" in exe or any(a.startswith("-print-to") for a in args)
+
+
+class _NoPrintPopen(subprocess.Popen):
+    def __init__(self, args, *a, **k):
+        if _is_print(args):
+            BLOCKED_PRINTS.append(args)
+            raise RuntimeError("Tests must not print")
+        super().__init__(args, *a, **k)
+
+
+def _no_startfile(path, *a, **k):
+    BLOCKED_PRINTS.append((path, *a))
+    raise RuntimeError("Tests must not print or open files")
+
+
+subprocess.Popen = _NoPrintPopen
+os.startfile = _no_startfile
+
+
+@pytest.fixture(autouse=True)
+def no_printing():
+    """Fail the test that tried to print."""
+    BLOCKED_PRINTS.clear()
+    yield
+    tried, BLOCKED_PRINTS[:] = list(BLOCKED_PRINTS), []
+    assert not tried, f"Tried to print: {tried}"
 
 
 def _upc(n):
@@ -90,6 +131,8 @@ def jm(tmp_path):
     os.makedirs(h.customers)
     with open(os.path.join(root, "config.ini"), "w") as fh:
         fh.write(f"[paths]\ndatabase =\nserial_registry =\nz_drive_base = {h.customers}\n"
+                 f"[proofs]\nregistry = {os.path.join(root, 'no_proofs', 'Proof_Registry.xlsx')}\n"      # never the real one on the share
+                 "auto_print = 0\n[printing]\nroll_sheet = off\n"      # never print from a test
                  "[checklist]\nnew_jobs = no\n"          # most tests start a job straight away; test_ready.py turns it on
                  "[server]\nhost = 127.0.0.1\nport = 5999\n")
     h.load()
