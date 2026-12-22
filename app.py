@@ -4619,7 +4619,7 @@ def api_ribbon_inventory_save():
         try:
             r = RSTOCK.change(conn, code, width, data, who)
         except RSTOCK.RibbonStockError as e:
-            return err(str(e))
+            return err(e.args[0])
         if r["on_hand"] != r["before"]:
             log_activity(conn, "ribbon", None, f"Ribbon {code} {width}: {r['before']:g} to {r['on_hand']:g} rolls ({r['why']})", who)
         conn.commit()
@@ -4634,7 +4634,7 @@ def _suggestion_call(fn, *args, **kw):
             result = fn(conn, *args, **kw)
         except SUGGEST.SuggestionError as e:
             conn.rollback()
-            return err(str(e), e.status)
+            return err(e.args[0], e.status)
         out = SUGGEST.listing(conn)
         conn.commit()
     return jsonify({"success": True, "result": result, **out})
