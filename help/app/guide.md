@@ -8,11 +8,41 @@ Type a ticket number, customer or UPC in the search box on **Jobs**, then click 
 
 The job's main button is the next step: **Start job**, **Roll tracking**, then **Mark complete** once every roll is done. To reopen a completed job, choose **⋯ > Reopen job**.
 
+- **Status** shows only some jobs. Set it back to **All** if a job seems to be missing.
+- **Group by** sorts the list by status, customer or due date.
+- **Priority** on the right is what runs next. Type a ticket there to add it, and drag to change the order.
+
+### Needs attention {#attention}
+
+The list on **Jobs** shows what is stuck: rolls left running overnight, finished jobs not marked complete, holds, jobs due soon, missing proofs and late jobs.
+
+1. Press the button on a line to deal with it.
+2. Not now? Press **Later**. That hides the line for everyone, so pick how long.
+
+**Hidden** brings a line back early.
+
+### Job details {#job-details}
+
+Click a job to open it on the right.
+
+- The main button is the job's next step.
+- Completing a job with rolls not done? Pick **Mark rolls complete** or **Leave not complete**. **✕** goes back.
+- **Edit** changes the ticket details.
+- **⋯** has Put on hold, Print roll sheet, Add data, Add to priority, Archive and Set status.
+- **Notes** are for the next person. Tick **Important** to show one at the top of Roll tracking.
+- **Files** has the job's files. Click a path to copy it for BarTender.
+
 ### Create a job {#new-job}
 
 1. Press **New job**.
-2. Fill in the ticket details. **Ribbon** is automatic from the material and label size. Pick a colored ribbon or **Other** only when the job needs it.
-3. Pick your name and press **Create job**.
+2. Fill in the ticket details. A stock item code fills in the label size and inlay. **Ribbon** is automatic from the material and label size. Pick a colored ribbon or **Other** only when the job needs it.
+3. Type the UPC and leave serials on **Automatic: next free**. No UPC? Pick **Special: no UPC**.
+4. Check the BarTender template it picked.
+5. Pick your name and press **Create job**.
+
+GO2, CDO, Venture Research and Excelta jobs get their customer data sheet by themselves.
+
+Then close the [Ready to run](#help/guide/ready) checks.
 
 ### Add many jobs at once {#batch-add}
 
@@ -20,11 +50,60 @@ The job's main button is the next step: **Start job**, **Roll tracking**, then *
 2. Paste rows from Excel.
 3. Fix anything marked, then press **Create jobs**.
 
+Rows that weren't created stay there to fix and try again.
+
+### Ready to run checklist {#ready}
+
+A new job can't start until six checks are closed. Press **Ready to run** on the job to see them.
+
+| Check | How to close it |
+|---|---|
+| Material counted | Count it, then press **Check** |
+| Material location | Pick Stage 1, Stage 2 or Shelf |
+| Approved proof | The app finds it. Press **Find proof** if it was approved later |
+| Layout | The app closes it once the job has a label size and inlay |
+| Encoding | Print a sample and type the last 5 of its EPC |
+| Template | The app closes it once a template is in the job |
+
+Your name is saved with each check. **Undo** opens one again. If something is missing, press **Hold for this**.
+
+Job needs no proof or template? Press **Close by hand** on that line and pick why.
+
+### Put a job on hold {#hold}
+
+1. Open the job and choose **⋯ > Put on hold**, or press **Hold job** on Roll tracking.
+2. Pick the reason and type who it is waiting on.
+3. Say what is missing, enter your name and press **Put on hold**.
+
+Everyone sees the reason, also on the handheld. **Change** updates it. **Resume job** ends the hold.
+
 ### Track rolls {#rolls}
 
 1. Open **Roll tracking** and pick the job.
 2. Press **Start** when a roll goes on the printer.
 3. Press **Complete** when it's done and checked.
+
+Click a roll number to see its serials, first and last EPC and notes.
+
+Stopping before a roll is done? Open the roll, press **Left in progress…** and say where it stopped.
+
+**Reopen** and **Reset** undo a roll. Ask your Encoding Lead first.
+
+### What the statuses mean {#statuses}
+
+| Job | Means |
+|---|---|
+| Pending | Created, not started |
+| In Progress | Running in encoding |
+| On Hold | Waiting on something. The reason is on the job |
+| Complete | Finished. Moves to Archive by itself |
+| Cancelled | Stopped for good. Its serials are never used again |
+
+| Roll | Means |
+|---|---|
+| Not started | Waiting for a printer |
+| In progress | On a printer, or left with a note |
+| Done | Encoded and checked |
 
 ### Add labels to a job {#add-data}
 
@@ -34,22 +113,76 @@ Open the job, choose **⋯ > Add data**, type how many more labels and why, and 
 
 Finished jobs move to **Archive**. **Move back to jobs** brings one back.
 
+### Proofs {#proofs}
+
+**Working on** lists drafts, proofs with the customer and jobs with no proof. **Archive** has every proof.
+
+- **Find a proof:** search by customer, UPC, item, size or proof number. Small typos are fine.
+- **New request:** save a customer's email as a draft, with who asked and when it's needed.
+- **New proof:** make the label. See [Make a proof](#help/guide/proof-builder).
+- **Add PDF:** add a proof that was made somewhere else.
+
+**Customer said yes?** Press **Mark approved**, then enter the date, who approved it and the email subject or ticket. New jobs with that UPC use the approved proof. Older versions stay in the history.
+
+**Changes needed?** Press **Revise** to start a new version.
+
+### Make a proof {#proof-builder}
+
+1. On **Proofs**, press **New proof**, or **Make proof** on a job that has none.
+2. **Label:** type the item, UPC and inlay. Pick a size and layout. Drag items to move them.
+3. **Encoding:** pick the scheme and fill in what it asks for.
+4. **Review and proof:** enter the customer and fix anything listed.
+5. Press **Make PDF**, then send it to the customer.
+
+Don't have a detail yet? Tick **Waiting on customer** and press **Save draft**. The PDF can be made once everything is filled in.
+
 ### Templates {#templates}
 
 Search for a BarTender template by customer, UPC or name.
 
+To change one:
+
+1. Open it and press **Download .btw to edit in BarTender**.
+2. Change it in BarTender and save it.
+3. Press **Replace file**. The old one is kept under **Previous versions**.
+
+**Add template** adds a new one. **Rescan folder** finds files added on the shared drive.
+
 ### Tools {#tools}
 
-Print a roll sheet, get an encoding database, build a roll tracker from a data file or look up serial numbers.
+Nothing here creates a job.
+
+- **Print roll sheet:** a roll tracker or checklist from details you type in.
+- **Encoding database:** Serial, UPC and EPC files. A new range is recorded, so it's never used again.
+- **Roll tracker from data file:** cuts a job's data file into rolls. Check the preview before you replace the tracker.
+- **Serial numbers:** look up every range used for a UPC. Only the Encoding Lead reserves or records serials.
 
 ### Handheld floor page {#floor}
 
-Scan the floor page QR sign, pick your name, then pull the trigger on a tag.
+1. Scan the floor page QR sign and pick your name.
+2. Pull the trigger on a tag. Its roll opens with one big button for the next step.
+3. No tag? Press **Browse jobs**, or scan the ticket's barcode.
+
+**Checks still open** means the job can't start yet. Tap it to close the ones you can. The rest are fixed on a PC.
 
 ### Rewind page {#rewind}
 
-Scan the rewind QR sign, pick the job, then scan a tag to see its roll.
+Scan the rewind QR sign, pick the job, then scan a tag to see its roll and which label it is.
+
+This page only shows information. It never changes a job.
 
 ### Settings {#settings}
 
-Backups, printers, names, handhelds and the stock list. Mostly for the Encoding Lead.
+Mostly for the Encoding Lead.
+
+| Section | What's there |
+|---|---|
+| Backups | Back up now, check the latest backup, and the schedule |
+| Printers | Printer names for Roll tracking |
+| This PC | Your name, roll sheet printing and Open folder setup |
+| Appearance | Themes |
+| Tablets and handhelds | Encoder names and the QR signs |
+| Stock list | Item codes with their label size and inlay |
+| Inlays | Label size and antenna drawing for proofs |
+| Shared settings | Templates folder, default overage and when jobs archive |
+| Import old app | Bringing data over from the old app |
