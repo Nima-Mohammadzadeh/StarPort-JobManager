@@ -13,6 +13,18 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Changed
+- Marking a job Complete while rolls are not done asks first. OK marks those rolls done with the job, Cancel leaves the job as it is.
+
+### Fixed
+- Editing a job no longer clears a due date stored like 10/31/26. The box shows the date, and it is only saved when you change it.
+- Batch add: a paste with a header row goes in the columns the header names, in any order. It used to go in from left to right, so a customer could land under Ticket. Names it doesn't know are listed as left out.
+- Editing a job no longer logs a change, or reopens a Ready to run check, when only spaces differ.
+- Two Settings saves close together can't leave two backup timers running, and two template scans can't run at once.
+- Print checklist in Tools works for a ticket number with a slash in it, and the file can only be saved in its own folder.
+- A UPC typed in non-English digits is refused.
+- A very long label size no longer freezes the Proofs screen.
+
 ## [3.10.0] - 2026-12-22
 
 ### Added
