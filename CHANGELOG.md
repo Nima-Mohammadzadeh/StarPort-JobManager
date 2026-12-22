@@ -54,7 +54,6 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Roll tracking: a job split into several database files shows a section for each file (DB1, DB2, added data), and every roll shows which file it prints from. A roll that runs from one file into the next shows both record ranges.
 
 ### Changed
-- Marking a job Complete while rolls are not done asks first. OK marks those rolls done with the job, Cancel leaves the job as it is.
 - Help: the pages for finding and creating jobs, rolls, templates, tools, the handheld and rewind pages and Settings say more.
 - Help search: the page that matches best comes first, and release notes come last.
 - Handheld Help starts with "Job can't start yet" and "Job is on hold" too.
@@ -72,6 +71,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Ready to run: a job with no UPC and no proof now shows an open Proof line. Choose its proof, or close it with No proof needed.
 - The first start after this update upgrades the database to version 13 and saves a copy of it first. 3.10.0 can't open the upgraded database.
 - Roll tracking: jobs with over 100 rolls fold into hundreds, then tens. Only the groups with a running roll or the selected roll start open.
+- Marking a job Complete while rolls are not done asks what to do with them: Mark rolls complete, or Leave not complete. It says when one is still running. Closing the question leaves the job as it is.
 
 ### Fixed
 - Editing a job no longer clears a due date stored like 10/31/26. The box shows the date, and it is only saved when you change it.

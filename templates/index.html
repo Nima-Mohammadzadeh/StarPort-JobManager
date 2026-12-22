@@ -2443,6 +2443,13 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
   <div class="m-foot"><button class="btn" id="hs-back">Go back</button><button class="btn primary" id="hs-go">Start anyway</button></div>
 </div></div>
 
+<!-- Completing a job that still has rolls open -->
+<div class="ov" id="ov-finish"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="fr-title" aria-describedby="fr-text">
+  <div class="m-head"><h2 id="fr-title"></h2><button class="btn quiet x" id="fr-x" aria-label="Close" title="Go back without completing the job (Esc)">✕</button></div>
+  <div class="m-body stack" id="fr-text"></div>
+  <div class="m-foot"><button class="btn" id="fr-leave">Leave not complete</button><button class="btn primary" id="fr-mark"></button></div>
+</div></div>
+
 <!-- Template library: one small dialog for rename, move, duplicate and new folder -->
 <div class="ov" id="ov-tpl"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="tp2-title">
   <div class="m-head"><h2 id="tp2-title"></h2></div>
@@ -4128,7 +4135,7 @@ function rbClose() {
 $('#rb-close').onclick = rbClose;
 $('#rb-hold').onclick = () => readyHold('b', '', '');
 /* ───────────────────────── why is it on hold? ───────────────────────── */
-let HD = null, HS_RESOLVE = null;
+let HD = null, HS_RESOLVE = null, FR_RESOLVE = null;
 const holdText = h => h.reason ? `${h.reason}, waiting on ${h.waiting_on}` : 'No reason yet';
 function holdWhen(h) {
   const d = h.held_at ? day(h.held_at) : '';
@@ -4184,18 +4191,32 @@ async function startRollApi(j, n, url, body) {
 function hsDone(go) { closeOv('ov-hstart'); const r = HS_RESOLVE; HS_RESOLVE = null; if (r) r(go); }
 $('#hs-go').onclick = () => hsDone(true);
 $('#hs-back').onclick = () => hsDone(false);
-/* Change a job's status. Completing a job with rolls still open asks first: OK marks them done with the job.
-   Returns false when the person said no, and nothing has changed. */
+/* Change a job's status. Completing a job with rolls still open asks what to do with them: mark them complete too, or leave them.
+   Returns false when the person closed the question, and nothing has changed. */
 async function patchStatus(id, s, who) {
   const save = more => api('/api/jobs/' + id, {method: 'PATCH', body: {status: s, operator: who, ...more}});
   try { await save(); return true; }
   catch (e) {
     const left = (e.data || {}).open_rolls; if (e.status !== 409 || !left) throw e;
-    const one = left.length === 1;
-    if (!confirm(`${one ? 'Roll' : 'Rolls'} ${rangesText(left)} ${one ? 'is' : 'are'} not done yet.\n\nOK marks ${one ? 'it' : 'them'} done and completes the job. Cancel leaves the job as it is.`)) return false;
-    await save({finish_rolls: true}); return true;
+    const finish = await askOpenRolls(left, e.data.running_rolls || []);
+    if (finish === null) return false;
+    await save({finish_rolls: finish}); return true;
   }
 }
+/* true: mark the open rolls complete, false: leave them, null: closed without an answer */
+function askOpenRolls(left, running) {
+  const one = left.length === 1, n = running.length;
+  $('#fr-title').textContent = `${one ? 'Roll' : 'Rolls'} ${rangesText(left)} ${one ? 'is' : 'are'} not complete`;
+  $('#fr-text').innerHTML = (n ? `<div class="warnbox">${n === 1 ? 'Roll' : 'Rolls'} ${rangesText(running)} ${n === 1 ? 'is' : 'are'} still running.</div>` : '')
+    + `<p style="margin:0">The job will be completed. What about the ${one ? 'roll' : 'rolls'}?</p>`
+    + `<p class="sub" style="margin:0">A job with rolls left not complete stays out of the Archive until they are done or you archive it.</p>`;
+  $('#fr-mark').textContent = one ? 'Mark roll complete' : 'Mark rolls complete';
+  return new Promise(r => { FR_RESOLVE = r; openOv('ov-finish'); setTimeout(() => $('#fr-leave').focus(), 30); });
+}
+function frDone(finish) { closeOv('ov-finish'); const r = FR_RESOLVE; FR_RESOLVE = null; if (r) r(finish); }
+$('#fr-mark').onclick = () => frDone(true);
+$('#fr-leave').onclick = () => frDone(false);
+$('#fr-x').onclick = () => frDone(null);
 async function setStatus(s, btn, reason) {
   if (s === 'On Hold') {
     const j = CURRENT.job, a = await askHold(j, reason);
@@ -4360,7 +4381,7 @@ function closeOv(id) { $('#' + id).classList.remove('on'); }
 /* Leave a window without answering it: Esc, or a Help link in it. */
 function dismissOv(id) {
   if (id === 'ov-name') nmDone(false); else if (id === 'ov-hold') hdDone(false); else if (id === 'ov-hstart') hsDone(false);
-  else if (id === 'ov-ready') rbClose(); else if (id === 'ov-ask') askDone(false); else closeOv(id);
+  else if (id === 'ov-ready') rbClose(); else if (id === 'ov-ask') askDone(false); else if (id === 'ov-finish') frDone(null); else closeOv(id);
 }
 /* The app's own question box, instead of the browser's pop-ups. Resolves true for OK, false for Cancel or Esc.
    text: what will happen. html: a small form instead. danger: a red button, and Cancel has the focus.

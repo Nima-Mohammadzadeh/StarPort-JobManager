@@ -44,9 +44,10 @@ def test_complete_with_open_rolls_changes_nothing_until_confirmed(jm, cl):
     jid = jm.job(1, qty=200)["job"]["id"]                      # 204 labels at 50 per roll: 5 rolls
     cl.post(f"/api/jobs/{jid}/rolls/1", json={"status": "complete", "operator": "Sam"})
     before = _rolls(jm, jid)
-    for body in ({}, {"finish_rolls": False}, {"finish_rolls": "yes"}):
+    for body in ({}, {"finish_rolls": None}, {"finish_rolls": "yes"}):
         r = cl.patch(f"/api/jobs/{jid}", json={"status": "Complete", "operator": "Sam", "notes": "x", **body})
         assert r.status_code == 409 and r.get_json()["open_rolls"] == [2, 3, 4, 5]
+        assert r.get_json()["running_rolls"] == []
     assert _status(cl, jid) == "In Progress" and _rolls(jm, jid) == before
     assert not cl.get(f"/api/jobs/{jid}").get_json()["job"]["notes"]
 
@@ -61,6 +62,18 @@ def test_confirmed_complete_marks_the_open_rolls_done(jm, cl):
     assert [x["status"] for x in rolls] == ["complete"] * 5 and [x["completed_by"] for x in rolls] == ["Sam"] + ["Priya"] * 4
     assert rolls[1]["paused_at"] is None
     assert any("rolls 2–5 marked done" in m for m in _acts(cl, jid))
+
+
+def test_complete_can_leave_the_open_rolls_as_they_are(jm, cl):
+    jid = jm.job(1, qty=200)["job"]["id"]
+    cl.post(f"/api/jobs/{jid}/rolls/1", json={"status": "complete", "operator": "Sam"})
+    cl.post(f"/api/jobs/{jid}/rolls/2", json={"status": "running", "operator": "Sam"})
+    before = _rolls(jm, jid)
+    assert cl.patch(f"/api/jobs/{jid}", json={"status": "Complete"}).get_json()["running_rolls"] == [2]
+    r = cl.patch(f"/api/jobs/{jid}", json={"status": "Complete", "operator": "Priya", "finish_rolls": False})
+    assert r.status_code == 200 and _status(cl, jid) == "Complete"
+    assert _rolls(jm, jid) == before
+    assert any("rolls 2–5 left not complete" in m for m in _acts(cl, jid))
 
 
 def test_no_question_when_every_roll_is_done_or_the_job_is_already_complete(jm, cl):
