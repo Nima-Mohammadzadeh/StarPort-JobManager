@@ -1691,7 +1691,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
   <!-- Proofs -->
   <section class="view" id="v-proofs">
     <div class="bar">
-      <h1>Proofs</h1>
+      <h1>Proofs</h1><a class="help-q" href="#help/guide/proofs" title="Help for this screen" aria-label="Help for this screen">?</a>
       <div class="seg" role="group" aria-label="Show">
         <button type="button" class="pt-tab" id="pt-todo" onclick="proofsTab('todo')">Working on <span class="n" id="pt-todo-n" hidden></span></button>
         <button type="button" class="pt-tab" id="pt-archive" onclick="proofsTab('archive')">Archive <span class="n" id="pt-archive-n" hidden></span></button>
@@ -2045,7 +2045,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 
 <!-- Roll tracker from data file -->
 <div class="ov" id="ov-rfd"><div class="modal wide">
-  <div class="m-head"><h2 id="rfd-title">Build roll tracker from data file</h2><button class="btn quiet x" onclick="closeOv('ov-rfd')" aria-label="Close">✕</button></div>
+  <div class="m-head"><h2 id="rfd-title">Build roll tracker from data file</h2><a class="help-q" href="#help/guide/tools" title="Help for this screen" aria-label="Help for this screen">?</a><button class="btn quiet x" onclick="closeOv('ov-rfd')" aria-label="Close">✕</button></div>
   <div class="m-body">
     <p class="sub" style="margin:0 0 10px">Reads the file(s) in this job's Data folder and makes one roll per <i>labels per roll</i> rows, with each roll's first and last EPC taken from the file. It replaces the current roll tracker.</p>
     <div id="rfd-state"></div>
@@ -2142,7 +2142,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 
 <!-- Edit job -->
 <div class="ov" id="ov-edit"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="e-title">
-  <div class="m-head"><h2 id="e-title">Edit job</h2><button class="btn quiet x" onclick="closeOv('ov-edit')" aria-label="Close">✕</button></div>
+  <div class="m-head"><h2 id="e-title">Edit job</h2><a class="help-q" href="#help/jm/wrong-details" title="Help for this screen" aria-label="Help for this screen">?</a><button class="btn quiet x" onclick="closeOv('ov-edit')" aria-label="Close">✕</button></div>
   <div class="m-body">
     <div class="warnbox">Changing customer, label size, PO or ticket updates the record only. The folder on Z: keeps its name. UPC and quantities can't change after creation because the serials are already allocated.</div>
     <div class="grid3" style="margin-top:12px">
@@ -2236,7 +2236,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 
 <!-- Why is this job on hold? -->
 <div class="ov" id="ov-hold"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="hd-title">
-  <div class="m-head"><h2 id="hd-title"></h2></div>
+  <div class="m-head"><h2 id="hd-title"></h2><a class="help-q" href="#help/guide/hold" title="Help for this screen" aria-label="Help for this screen">?</a></div>
   <div class="m-body stack">
     <div role="group" aria-labelledby="hd-rl"><span class="f" id="hd-rl">Reason</span><div class="hold-rs" id="hd-reasons"></div></div>
     <label class="f">Waiting on<input class="i" id="hd-who" maxlength="60" autocomplete="off" placeholder="A person or team"></label>
@@ -2247,7 +2247,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 
 <!-- The Ready to run checklist: opened from its buttons, or because a job can't start yet -->
 <div class="ov" id="ov-ready"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="rb-title">
-  <div class="m-head"><h2 id="rb-title"></h2></div>
+  <div class="m-head"><h2 id="rb-title"></h2><a class="help-q" href="#help/guide/ready" title="Help for this screen" aria-label="Help for this screen">?</a></div>
   <div class="m-body stack" id="rb-body"></div>
   <div class="m-foot"><button class="btn" id="rb-hold">Put on hold</button><button class="btn primary" id="rb-close">Close</button></div>
 </div></div>
@@ -3294,7 +3294,7 @@ function renderDrawer(keepRoll) {
       <div class="dt-main"><h2 id="jm-title"><span class="tk data">${esc(j.job_ticket || '—')}</span> ${esc(j.customer)}</h2>
       <div class="sub">${sub}</div>${j.ribbon ? `<div class="sub">Ribbon: ${ribbonHtml(j.ribbon)}</div>` : ''}</div>
       <span class="pill ${stc(j.status)}">${esc(j.status)}</span>
-      <span class="jp-nav">${(document.querySelector(`#jobs-body tr[data-id="${j.id}"]`) || {}).offsetParent ? `<button class="btn quiet" onclick="stepJob(-1)" title="Previous job (K)" aria-label="Previous job">‹</button><button class="btn quiet" onclick="stepJob(1)" title="Next job (J)" aria-label="Next job">›</button>` : ''}
+      <span class="jp-nav"><a class="help-q" href="#help/guide/job-details" title="Help for this screen" aria-label="Help for this screen">?</a>${(document.querySelector(`#jobs-body tr[data-id="${j.id}"]`) || {}).offsetParent ? `<button class="btn quiet" onclick="stepJob(-1)" title="Previous job (K)" aria-label="Previous job">‹</button><button class="btn quiet" onclick="stepJob(1)" title="Next job (J)" aria-label="Next job">›</button>` : ''}
       <button class="btn quiet x" onclick="closeDrawer()" aria-label="Close job details" title="Close (Esc)">✕</button></span>
     </div>`;
   $('#d-head').innerHTML = `
@@ -3663,10 +3663,15 @@ const stc = s => 'st-' + String(s || '').toLowerCase().replace(/\s+/g, '-');
 const isDone = r => r.status === 'complete' || r.status === 'verified';
 const isRunning = r => r.status === 'running';
 function closeOv(id) { $('#' + id).classList.remove('on'); }
+/* Leave a window without answering it: Esc, or a Help link in it. */
+function dismissOv(id) {
+  if (id === 'ov-name') nmDone(false); else if (id === 'ov-hold') hdDone(false); else if (id === 'ov-hstart') hsDone(false);
+  else if (id === 'ov-ready') rbClose(); else closeOv(id);
+}
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   const open = [...document.querySelectorAll('.ov.on')].pop();
-  if (open) { if (open.id === 'ov-name') nmDone(false); else if (open.id === 'ov-hold') hdDone(false); else if (open.id === 'ov-hstart') hsDone(false); else if (open.id === 'ov-ready') rbClose(); else open.classList.remove('on'); return; }
+  if (open) { dismissOv(open.id); return; }
   const more = $('#jm-more');
   if (more && more.open) { more.open = false; more.querySelector('summary').focus(); return; }
   if (jobOpen()) closeDrawer();
@@ -6056,7 +6061,7 @@ function renderAttention() {
         <p>The line comes back if the job changes again.</p></div></details></div>`).join('');
   const hid = ATTN_HID && hidden.length ? `<div class="attn-hid">${hidden.map(it => `<div class="attn-row" data-key="${esc(it.key)}" title="${esc(`Hidden by ${it.hidden_by || 'someone'} ${attnUntil(it.until)}`)}">${attnLine(it)}
       <button class="btn sm" onclick="attnShowAgain(this.closest('.attn-row').dataset.key)">Show again</button></div>`).join('')}</div>` : '';
-  box.innerHTML = `<div class="attn-hd"><button class="attn-fold" aria-expanded="${!folded}" onclick="attnFold()"><span aria-hidden="true">${folded ? '▸' : '▾'}</span>Needs attention ${n ? `<span class="attn-ct">${n}</span>` : ''}</button><span class="sp"></span>
+  box.innerHTML = `<div class="attn-hd"><button class="attn-fold" aria-expanded="${!folded}" onclick="attnFold()"><span aria-hidden="true">${folded ? '▸' : '▾'}</span>Needs attention ${n ? `<span class="attn-ct">${n}</span>` : ''}</button><a class="help-q" href="#help/guide/attention" title="Help for this screen" aria-label="Help for this screen">?</a><span class="sp"></span>
       ${hidden.length ? `<button class="attn-link" aria-expanded="${ATTN_HID}" onclick="ATTN_HID=!ATTN_HID;if(ATTN_HID&&pref('attn_folded','0')==='1')setPref('attn_folded','0');renderAttention()">Hidden (${hidden.length})</button>` : ''}</div>
     ${folded ? '' : rows + (more ? `<div class="attn-more"><button class="attn-link" onclick="ATTN_ALL=true;renderAttention()">Show all (${n})</button></div>`
       : ATTN_ALL && jsAttnVisible(items, false).more ? `<div class="attn-more"><button class="attn-link" onclick="ATTN_ALL=false;renderAttention()">Show less</button></div>` : '') + hid}`;
@@ -6248,7 +6253,7 @@ document.addEventListener('click', e => {
   if (!$('#v-help').classList.contains('on')) showView('help');
   loadHelp(id);
 });
-function closeAnyOverlay() { document.querySelectorAll('.ov.on').forEach(o => closeOv(o.id)); }
+function closeAnyOverlay() { document.querySelectorAll('.ov.on').forEach(o => dismissOv(o.id)); }
 /* A small "What to do" link to a Help page, for messages elsewhere in the app. */
 function helpLink(id, text = 'What to do') { return `<a class="help-link" href="#help/${id}">${text}</a>`; }
 
@@ -6289,7 +6294,7 @@ async function helpFeedbackPage(el) {
     ${d.pages.length ? `<div class="md-table"><table class="fb-table"><thead><tr><th>Page</th><th>Yes</th><th>No</th><th>Notes</th><th></th></tr></thead><tbody>
       ${d.pages.map(p => `<tr><td>${title(p.page_id)}</td><td class="num">${p.yes}</td><td class="num">${p.no}</td>
         <td>${p.notes.map(n => `<div class="fb-note">${esc(n.note)} <small>${esc(n.name || 'someone')}, ${esc(day(n.at))}</small></div>`).join('') || '<span class="sub">—</span>'}</td>
-        <td><button class="btn sm" onclick="helpFeedbackDone('${esc(p.page_id)}')">Mark read</button></td></tr>`).join('')}
+        <td><button class="btn sm" data-page="${esc(p.page_id)}" onclick="helpFeedbackDone(this.dataset.page)">Mark read</button></td></tr>`).join('')}
       </tbody></table></div>` : '<p class="hp-lede">Nothing new. Answers show here as operators use Help.</p>'}`;
 }
 async function helpFeedbackDone(pageId) {

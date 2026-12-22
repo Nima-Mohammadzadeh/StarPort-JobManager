@@ -13,6 +13,18 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Help: new pages for Needs attention, job details, the Ready to run checklist, holds, statuses, Proofs and the proof builder, and 17 more fixes, such as "Job can't start yet", "Can't find a job" and "Template not found".
+- "?" buttons on Proofs, the proof builder, job details, Needs attention, Edit job, the hold window, the Ready to run checklist and Roll tracker from data file.
+
+### Changed
+- Help: the pages for finding and creating jobs, rolls, templates, tools, the handheld and rewind pages and Settings say more.
+- Help search: the page that matches best comes first, and release notes come last.
+- Handheld Help starts with "Job can't start yet" and "Job is on hold" too.
+
+### Fixed
+- Help: a made-up page name sent as page feedback could run script when the feedback list was opened. Page names are now checked.
+
 ## [3.10.0] - 2026-12-22
 
 ### Added
