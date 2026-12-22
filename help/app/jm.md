@@ -117,7 +117,7 @@ Not on the list? Your Encoding Lead adds printers and names in **Settings**.
 
 1. Don't send the job to the printer again.
 2. Find the last good label and write down its EPC.
-3. Open the roll, press **Left in progress…** and put that EPC in the note.
+3. Open the roll, press **In progress** and put that EPC in the note.
 4. Call your Encoding Lead, who says where to start again.
 
 ### Roll sheet didn't print {#roll-sheet}

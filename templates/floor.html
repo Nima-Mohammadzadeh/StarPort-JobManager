@@ -298,6 +298,8 @@ async function refresh() {
 }
 const dialogOpen = () => !$('#dlg').hidden;
 const holdHtml = h => !h ? '' : `<div class="held"><b>${h.reason ? `On hold: ${esc(h.reason)}, waiting on ${esc(h.waiting_on)}` : 'On hold, no reason yet'}</b>${h.note ? esc(h.note) : ''}</div>`;
+/* The job's proof is no longer the approved one: it is fixed or kept on a PC. */
+const proofHtml = p => !p || !p.stale ? '' : `<div class="held"><b>${esc(p.title)}</b>${esc(p.text)}. Check on a PC.</div>`;
 /* The Ready to run checklist: a button with what is open, and a window that closes the lines a person can check here. */
 const readyHtml = r => !r || r.state !== 'open' || r.done === r.total ? '' : `<button class="held rdyb" onclick="openReady()"><b>${r.total - r.done} check${r.total - r.done > 1 ? 's' : ''} still open</b>${esc(r.lines.filter(l => !l.done).map(l => l.title).join(', '))}</button>`;
 const rstate = r => (r.status === 'complete' || r.status === 'verified') ? 'done' : r.status === 'running' ? 'running' : r.status === 'paused' ? 'paused' : 'pending';
@@ -422,7 +424,7 @@ function drawJob() {
   if (!S.d || S.d.job.id !== route().job) { $('#jhead').innerHTML = '<div class="empty">Loading job...</div>'; $('#rolls').innerHTML = ''; return; }
   const {job: j, rolls} = S.d;
   $('#jhead').innerHTML = `<div class="hit"><div class="tk">${esc(j.job_ticket || j.job_number)}</div><div class="cu">${esc(j.customer)}</div><div class="it">${esc(j.title)}</div>${j.ribbon ? `<div class="it rb">Ribbon: <b>${esc(j.ribbon.code)}</b>${j.ribbon.colored ? (j.ribbon.color && j.ribbon.color !== j.ribbon.code ? ' · <b>' + esc(j.ribbon.color) + '</b>' : ' · colored') : j.ribbon.width ? ' <b>' + esc(j.ribbon.width) + '</b>' : ''}${j.ribbon.too_narrow ? ' · label is wider than this ribbon' : ''}</div>` : ''}</div>
-    ${holdHtml(j.hold)}${readyHtml(j.ready)}
+    ${holdHtml(j.hold)}${proofHtml(j.proof)}${readyHtml(j.ready)}
     <div class="jhint">Scan a tag or tap a roll</div>`;
   $('#rolls').innerHTML = rolls.length ? rolls.map(r => { const st = rstate(r);
     return `<button class="roll s-${st}" onclick="showCard(${j.id}, ${r.roll_number}, null)"><span class="n">${r.roll_number}</span><span class="body">
@@ -446,7 +448,7 @@ function drawCard() {
   const label = sc && sc.label_no ? `<div class="lab2">Label ${fmt(sc.label_no)} <small>of ${fmt(r.quantity)}</small><span class="pos">${esc(String(sc.position).toUpperCase())}</span></div>` : '';
   $('#rview').innerHTML = `<div class="hit st-${st}"><div class="line1"><span class="tk">${esc(j.job_ticket || j.job_number)}</span> · <span class="cu">${esc(j.customer)}</span></div>
     <div class="rowline"><div class="roll-no">Roll ${r.roll_number}</div><span class="pill ${st}">${RLAB[st]}</span></div>
-    ${holdHtml(j.hold)}${readyHtml(j.ready)}${label}
+    ${holdHtml(j.hold)}${proofHtml(j.proof)}${readyHtml(j.ready)}${label}
     <div class="it">${S.d.rolls.length} rolls · ${r.printer ? 'On ' + esc(r.printer) : 'No printer'}${who(r, st) ? ' · ' + esc(who(r, st)) : ''}</div>
     <div class="ser"><div class="kv"><div class="k">First serial</div><div class="v">${fmt(r.serial_start)}</div></div>
       <div class="kv"><div class="k">Last serial</div><div class="v">${fmt(r.serial_end)}</div></div></div></div>

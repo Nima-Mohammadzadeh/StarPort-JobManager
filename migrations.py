@@ -25,6 +25,7 @@ import sqlite3
 from datetime import datetime
 
 import holds as HOLDS
+import job_proof as JPROOF
 import ready as READY
 import serial_store as SS
 import sheet_serials as SHEETS_SEQ
@@ -189,7 +190,18 @@ def _v10_requests(conn):
             conn.execute(f"ALTER TABLE proof_versions ADD COLUMN {c} TEXT")
 
 
-def _v11_followups(conn):
+def _v11_job_proof(conn):
+    """Which proof version each job got (job_proof.py), so an outdated one can be noticed."""
+    JPROOF.init_schema(conn)
+
+
+def _v12_proof_facts(conn):
+    """What a job's proof said when it was copied (job_proof.py), to compare with the job. Older jobs stay empty and are not compared."""
+    if "proof_facts" not in {r[1] for r in conn.execute("PRAGMA table_info(jobs)")}:
+        conn.execute("ALTER TABLE jobs ADD COLUMN proof_facts TEXT")
+
+
+def _v13_followups(conn):
     """Follow-ups on proofs, tracked items that may not have a proof yet, and the follow-up history (proof_followups.py)."""
     conn.execute("""CREATE TABLE IF NOT EXISTS proof_tracked (
         id INTEGER PRIMARY KEY AUTOINCREMENT, customer TEXT NOT NULL, item TEXT NOT NULL, label_size TEXT,
@@ -203,12 +215,12 @@ def _v11_followups(conn):
         label_size TEXT, status TEXT, owner TEXT, next_date TEXT, note TEXT, actor TEXT)""")
 
 
-def _v12_job_proof(conn):
+def _v14_chosen_proof(conn):
     """The proof a person chose for a job (proof_jobs.py)."""
     _add_col(conn, "jobs", "proof_id", "proof_id INTEGER")
 
 
-def _v13_proof_files(conn):
+def _v15_proof_files(conn):
     """PDFs found in the proofs folder that are not on the Proofs screen (proof_files.py), and which proof a proof replaces."""
     conn.execute("""CREATE TABLE IF NOT EXISTS proof_files (
         id INTEGER PRIMARY KEY AUTOINCREMENT, path TEXT NOT NULL UNIQUE, size INTEGER, mtime REAL, sha256 TEXT, problem TEXT, hints TEXT,
@@ -228,9 +240,11 @@ MIGRATIONS = [
     (8, "holds: reason and who the job is waiting on", _v8_holds),
     (9, "ready to run checklist: ticks, and when a job passed", _v9_ready),
     (10, "proof requests: who asked, needed by, and the email", _v10_requests),
-    (11, "proof follow-ups, tracked items and their history", _v11_followups),
-    (12, "the proof chosen for a job", _v12_job_proof),
-    (13, "new proof PDFs found in the folder, and proofs that replace another item's", _v13_proof_files),
+    (11, "the proof version each job got", _v11_job_proof),
+    (12, "what each job's proof said when it was copied", _v12_proof_facts),
+    (13, "proof follow-ups, tracked items and their history", _v13_followups),
+    (14, "the proof chosen for a job", _v14_chosen_proof),
+    (15, "new proof PDFs found in the folder, and proofs that replace another item's", _v15_proof_files),
 ]
 LATEST = MIGRATIONS[-1][0]
 

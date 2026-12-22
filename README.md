@@ -49,7 +49,9 @@ a second, empty one. A database newer than the app is refused the same way.
   sheet Proof Registry, path in `config.ini` under `[proofs]`) for proofs that were never imported. It copies the PDF to the
   job's `Proof` folder, checks it against the saved SHA-256 and prints it on the host PC's default printer. With several proofs,
   this customer's newest is used and a warning shows. A job made before its proof is approved is listed in Needs attention,
-  with **Get approved proof** once it is. No match, an unreachable `Z:` or a missing PDF only adds a warning.
+  with **Get approved proof** once it is. Each job remembers the version it got: if a newer one is approved, or the approval is
+  undone, or it is for another customer, UPC, size or inlay than the job, open jobs show a warning, and one that hasn't started can't start until someone gets the new proof or keeps the old one.
+  No match, an unreachable `Z:` or a missing PDF only adds a warning.
   An approved proof is good for two years from its artwork date, or from the approval if that is earlier (`proof_renewals.py`);
   the Follow-ups tab lists what needs renewing. The check warns, it doesn't stop a job.
   A job with no UPC uses the proof a person chose for it (`jobs.proof_id`, `proof_jobs.py`), offered again for that customer and item code.
@@ -67,7 +69,7 @@ a second, empty one. A database newer than the app is refused the same way.
   own PC. Printing uses SumatraPDF if installed, else Adobe Reader, else Windows Print, one sheet at a time in the
   background. A failed print is logged in the job's activity and never affects the job. `config.ini` `[printing]`
   `roll_sheet = browser` returns to each PC's own browser printing; it is also used if the host has neither Edge nor Chrome.
-- **Roll tracking**: pick a roll; Complete, Left in progress (with a note), Reopen. The app asks who did it each time;
+- **Roll tracking**: pick a roll; Complete, In progress (stopped partway, with a note), Reopen. The app asks who did it each time;
   nobody signs in.
 - **Data and backups** (Settings, first panel): shows where each kind of data lives (app database, serial registry,
   serial journal, job folders, Master Templates, `config.ini`), whether it is reachable and whether backups cover it,
