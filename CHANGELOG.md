@@ -16,12 +16,16 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ### Added
 - Help: new pages for Needs attention, job details, the Ready to run checklist, holds, statuses, Proofs and the proof builder, and 17 more fixes, such as "Job can't start yet", "Can't find a job" and "Template not found".
 - "?" buttons on Proofs, the proof builder, job details, Needs attention, Edit job, the hold window, the Ready to run checklist and Roll tracker from data file.
+- Archive: tick jobs and move them all back to jobs with one button.
+- Archive: Export CSV downloads every archived job that matches the search and filters, for Excel.
+- Cancelled jobs move to the Archive by themselves after the same hours as completed jobs. Turn it off in Settings, Shared settings.
 
 ### Changed
 - Marking a job Complete while rolls are not done asks first. OK marks those rolls done with the job, Cancel leaves the job as it is.
 - Help: the pages for finding and creating jobs, rolls, templates, tools, the handheld and rewind pages and Settings say more.
 - Help search: the page that matches best comes first, and release notes come last.
 - Handheld Help starts with "Job can't start yet" and "Job is on hold" too.
+- Archive: sorting by ticket, customer or item is much faster on a large archive.
 
 ### Fixed
 - Editing a job no longer clears a due date stored like 10/31/26. The box shows the date, and it is only saved when you change it.

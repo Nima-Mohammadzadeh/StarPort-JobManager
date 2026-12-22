@@ -110,6 +110,10 @@ Open the job, choose **⋯ > Add data**, type how many more labels and why, and 
 
 Finished jobs move to **Archive**. **Move back to jobs** brings one back.
 
+- **Several at once:** tick them, then press **Move … back to jobs** at the top.
+- **Export CSV** downloads every job that matches the search and filters, for Excel.
+- Cancelled jobs move here by themselves too, unless that is turned off in Settings.
+
 ### Proofs {#proofs}
 
 **Working on** lists drafts, proofs with the customer and jobs with no proof. **Archive** has every proof.
