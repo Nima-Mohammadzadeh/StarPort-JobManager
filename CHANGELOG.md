@@ -77,6 +77,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - The first start after this update upgrades the database to version 15 and saves a copy of it first. 3.11.0 can't open the upgraded database.
 
 ### Fixed
+- Restoring a backup over a damaged database works on Windows. It could stop with "The process cannot access the file because it is being used by another process". The damaged files now go into the safety copy exactly as they were, including the newest work in `local.db-wal`.
 - Themes: text is easier to read in every theme, on every screen and on the handhelds. This covers status labels, main buttons, small grey text, hint text in boxes and switched-off buttons.
 - Themes: error messages stand out in the dark themes. In Midnight and Vice they looked like ordinary messages, and in Dark the text was hard to see.
 - Error messages say what went wrong in plain words. The technical detail goes to the Job Manager window on the host PC.
