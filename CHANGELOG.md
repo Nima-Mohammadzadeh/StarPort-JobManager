@@ -34,6 +34,23 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Job > ⋯ > Add data sheet: gives an existing job without a UPC its customer's data sheet. It takes the next numbers, writes the data file and makes the roll tracker, with a preview first. A customer with no sheet yet can be set up from there. Refused once a roll has been started.
 - New job shows what is saved for the customer: each column of its data sheet, such as the prefix, and the next label's values. A customer with nothing saved can be set up from there once.
 - Restoring a backup keeps the customer data sheets that are there now.
+- Proofs: a two-year renewal check. An approved proof whose artwork or approval is over two years old shows Renewal required, one with 90 days left shows its renew by date, and one with no approval date shows Approval not documented. The Archive has a Renewal filter, and the proof says what to do.
+- Proofs: Record approval writes down the date a customer approved an imported proof. It doesn't renew a proof that is over two years old.
+- Proofs: a Follow-ups tab lists what needs chasing, most urgent first, each with a status, owner, next date and note. Track items adds something a customer orders that has no proof yet, one at a time or from a CSV file.
+- Proofs: Reports for follow-ups, follow-up history, artwork age and what is missing, as CSV files.
+- New job: a Proof line shows whether the proof is approved, waiting for the customer, a draft or missing before the job is made.
+- New job and the job pane warn when the proof's UPC or label size doesn't match the job.
+- Jobs with no UPC can have a proof. Choose proof picks one from the Proofs screen, and Job Manager offers it again for the next job with that customer and item code.
+- Job pane: a Proof section to open, build, choose or get the job's proof. Print proof is in the ⋯ menu.
+- Proofs: search by job number or ticket number.
+- Proof builder: a proof started from a job shows the print preview of the job's BarTender template beside the label.
+- Templates: pictures come from the Template Pictures folder. When a template has none, Make it with BarTender makes one on the host PC. Settings can do this by itself for new templates; it is off until you switch it on.
+- Proof builder: kill and access passwords, a Permanently unlocked choice, and print settings (font, print method, speed, darkness, rewind, human readable). They print on a second page of the proof when filled in, and show in the proof's details.
+- Proof builder: a page for the customer to sign, with boxes they can fill in on the PDF or on paper. It is ticked for new labels. The notes can be shown on that page too.
+- Proofs: a New PDFs tab lists proof PDFs found in the customer folders that are not on the Proofs screen, checked every 30 minutes (Settings can switch it off). File one as a new proof or a new version, or hide it. A signed copy that comes back can approve its proof.
+- Proofs: a proof can replace another item's proof when an item number changes. The old one is superseded when the new one is approved, and undoing the approval brings it back.
+- Proofs: opening a proof warns when its PDF was changed after it was filed. A changed PDF is not printed.
+- Proof builder: bold, italic, underline and a font for one text item. Click the item, then Aa.
 
 ### Changed
 - Marking a job Complete while rolls are not done asks first. OK marks those rolls done with the job, Cancel leaves the job as it is.
@@ -51,6 +68,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Forest and Vice: job statuses and late dates are easier to tell apart. Several of them were close to the same color.
 - Vice theme: its icon is now a beach (palm tree, sun and waves) in plain lines, like the other theme icons.
 - When the connection drops, messages say "No answer from the server" and what to check, instead of "Failed to fetch". If something was being saved, the message says to check whether it was saved before trying again.
+- Ready to run: a job with no UPC and no proof now shows an open Proof line. Choose its proof, or close it with No proof needed.
+- The first start after this update upgrades the database to version 13 and saves a copy of it first. 3.10.0 can't open the upgraded database.
 
 ### Fixed
 - Editing a job no longer clears a due date stored like 10/31/26. The box shows the date, and it is only saved when you change it.
@@ -63,6 +82,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Help: a made-up page name sent as page feedback could run script when the feedback list was opened. Page names are now checked.
 - Themes: text is easier to read in every theme, on every screen and on the handhelds. This covers status labels, main buttons, small grey text, hint text in boxes and switched-off buttons.
 - Themes: error messages stand out in the dark themes. In Midnight and Vice they looked like ordinary messages, and in Dark the text was hard to see.
+- Error messages say what went wrong in plain words. The technical detail goes to the Job Manager window on the host PC.
 
 ### Removed
 - The Sunset and Ember themes. A PC that used Sunset now gets Ocean, and one that used Ember gets Dark.

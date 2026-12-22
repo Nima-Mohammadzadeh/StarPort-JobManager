@@ -167,12 +167,16 @@ def test_jobs_brought_in_by_the_import_tool_are_repaired(jm, tmp_path, monkeypat
               "'2025-01-02 08:00:00', '2025-01-03 09:00:00')", (jm.upc(7),))
     c.execute("INSERT INTO jobs VALUES (2, 'JOB-0902', 'OLD2', 'No UPC item', 'Acme', 'Pending', NULL, NULL, NULL, NULL, 0, "
               "'2025-01-02 08:00:00', '2025-01-03 09:00:00')")
+    c.execute("CREATE TABLE btw_templates (id INTEGER PRIMARY KEY, name TEXT, file_path TEXT, description TEXT, notes TEXT, active INTEGER, created_at TEXT)")
+    c.execute("INSERT INTO btw_templates VALUES (7, 'Acme label', 'Z:/Acme label.btw', '', '', 1, '2025-01-02 08:00:00')")
     c.commit(); c.close()
     sys.path.insert(0, jm.root)
     try:
         imp = importlib.import_module("import_old")
     finally:
         sys.path.remove(jm.root)
+    os.makedirs(old / "template_thumbnails")
+    (old / "template_thumbnails" / "7.png").write_bytes(b"picture")
     monkeypatch.setattr(sys, "argv", ["import_old.py", str(old)])
     imp.main()
     with jm.db.connect() as conn:
@@ -183,3 +187,6 @@ def test_jobs_brought_in_by_the_import_tool_are_repaired(jm, tmp_path, monkeypat
     assert plain["job_type"] == "special"
     assert rolls == 2
     assert _version(jm) == jm.migrations.LATEST
+    with jm.db.connect() as conn:
+        tid = conn.execute("SELECT id FROM btw_templates WHERE name='Acme label'").fetchone()[0]
+    assert tid in jm.app.PICS.added()

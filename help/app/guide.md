@@ -133,6 +133,13 @@ If the list can't be loaded, press **Retry**.
 
 **Changes needed?** Press **Revise** to start a new version.
 
+A proof is good for two years. **Renewal required** means don't encode from it yet: ask your lead.
+
+- **Follow-ups** lists the proofs to renew and the items with no proof. Click a line to set who is chasing it and when.
+- **New PDFs** lists proofs saved in the customer folders by hand. File each one, or hide it. A signed copy approves the proof it belongs to.
+
+A job with no UPC can't find its proof by itself. Open the job, press **Choose proof** and pick it. The next job for the same customer and item code is offered the same one.
+
 ### Make a proof {#proof-builder}
 
 1. On **Proofs**, press **New proof**, or **Make proof** on a job that has none.
@@ -140,6 +147,8 @@ If the list can't be loaded, press **Retry**.
 3. **Encoding:** pick the scheme and fill in what it asks for.
 4. **Review and proof:** enter the customer and fix anything listed.
 5. Press **Make PDF**, then send it to the customer.
+
+To change a text item's size, font, bold, italic or underline, click it and press **Aa**.
 
 Don't have a detail yet? Tick **Waiting on customer** and press **Save draft**. The PDF can be made once everything is filled in.
 
@@ -164,6 +173,8 @@ To change one:
 Open a template to see **Other files for the same label**, newest first.
 
 **Remove added picture** takes off a wrong picture. The template file isn't changed.
+
+A template with no picture can get one: open it and press **Make it with BarTender**. It works when the host PC has BarTender.
 
 ### Tools {#tools}
 

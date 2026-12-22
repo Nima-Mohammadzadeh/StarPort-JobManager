@@ -29,9 +29,10 @@ import ready as READY
 import serial_store as SS
 import sheet_serials as SHEETS_SEQ
 import stock_parts as STOCK
+from safe import PlainError
 
 
-class SchemaError(Exception):
+class SchemaError(PlainError):
     """The database can't be brought to the version this app needs."""
 
 
@@ -188,6 +189,33 @@ def _v10_requests(conn):
             conn.execute(f"ALTER TABLE proof_versions ADD COLUMN {c} TEXT")
 
 
+def _v11_followups(conn):
+    """Follow-ups on proofs, tracked items that may not have a proof yet, and the follow-up history (proof_followups.py)."""
+    conn.execute("""CREATE TABLE IF NOT EXISTS proof_tracked (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, customer TEXT NOT NULL, item TEXT NOT NULL, label_size TEXT,
+        added_by TEXT, added_at TEXT NOT NULL)""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS proof_followups (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, proof_id INTEGER UNIQUE, tracked_id INTEGER UNIQUE,
+        status TEXT NOT NULL, owner TEXT, next_date TEXT, note TEXT, rev INTEGER NOT NULL DEFAULT 1,
+        updated_by TEXT, updated_at TEXT NOT NULL)""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS proof_followup_log (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, event TEXT NOT NULL, customer TEXT, item TEXT,
+        label_size TEXT, status TEXT, owner TEXT, next_date TEXT, note TEXT, actor TEXT)""")
+
+
+def _v12_job_proof(conn):
+    """The proof a person chose for a job (proof_jobs.py)."""
+    _add_col(conn, "jobs", "proof_id", "proof_id INTEGER")
+
+
+def _v13_proof_files(conn):
+    """PDFs found in the proofs folder that are not on the Proofs screen (proof_files.py), and which proof a proof replaces."""
+    conn.execute("""CREATE TABLE IF NOT EXISTS proof_files (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, path TEXT NOT NULL UNIQUE, size INTEGER, mtime REAL, sha256 TEXT, problem TEXT, hints TEXT,
+        found_at TEXT NOT NULL, hidden_by TEXT, hidden_at TEXT)""")
+    _add_col(conn, "proofs", "replaces_id", "replaces_id INTEGER")
+
+
 # (version, what it does, function). Add new steps at the end; never change one that has shipped.
 MIGRATIONS = [
     (1, "tables and columns as of Job Manager 3.3", _v1_baseline),
@@ -200,6 +228,9 @@ MIGRATIONS = [
     (8, "holds: reason and who the job is waiting on", _v8_holds),
     (9, "ready to run checklist: ticks, and when a job passed", _v9_ready),
     (10, "proof requests: who asked, needed by, and the email", _v10_requests),
+    (11, "proof follow-ups, tracked items and their history", _v11_followups),
+    (12, "the proof chosen for a job", _v12_job_proof),
+    (13, "new proof PDFs found in the folder, and proofs that replace another item's", _v13_proof_files),
 ]
 LATEST = MIGRATIONS[-1][0]
 

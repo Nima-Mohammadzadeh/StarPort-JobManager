@@ -7,8 +7,8 @@ const path = require('node:path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'templates', 'index.html'), 'utf8');
 const m = html.match(/\/\* proofs-logic:start \*\/([\s\S]*?)\/\* proofs-logic:end \*\//);
 assert.ok(m, 'proofs-logic markers not found in templates/index.html');
-const {proofStateText, proofStateClass, proofDay, proofPickVersion, proofVersionLine, proofApprovalLine, proofLogText, proofImportSummary, proofUndoText, proofSizeProblem, proofInbox} =
-  new Function(m[1] + '; return {proofStateText, proofStateClass, proofDay, proofPickVersion, proofVersionLine, proofApprovalLine, proofLogText, proofImportSummary, proofUndoText, proofSizeProblem, proofInbox};')();
+const {proofStateText, proofStateClass, proofDay, proofPickVersion, proofVersionLine, proofApprovalLine, proofLogText, proofImportSummary, proofUndoText, proofSizeProblem, proofInbox, renewalText, renewalTone, followRow, jobProofText, newFile, filesState} =
+  new Function(m[1] + '; return {proofStateText, proofStateClass, proofDay, proofPickVersion, proofVersionLine, proofApprovalLine, proofLogText, proofImportSummary, proofUndoText, proofSizeProblem, proofInbox, renewalText, renewalTone, followRow, jobProofText, newFile, filesState};')();
 
 const p = (approved_n, pending_n, pending_state, versions) => ({approved_n, pending_n, pending_state, versions});
 
@@ -112,4 +112,57 @@ test('proofInbox', () => {
     ['p4', 'Today', '', ''], ['p7', '1 day', '', 'Asked by Joe'], ['p8', '6 days', 'warn', 'v2'],
     ['j5', 'Due 10/31', 'bad', 'Job 40121'], ['j6', '', '', 'Job 40130 and 2 more']]);
   assert.deepStrictEqual(proofInbox({need: [], drafts: [], awaiting: []}, '2026-12-21'), []);
+});
+
+test('renewal and follow-up lines', () => {
+  const r = (status, due, label) => ({status, due, label});
+  assert.strictEqual(renewalText(null, '2026-12-22'), '');
+  assert.strictEqual(renewalText(r('current', '2028-01-01', 'Current'), '2026-12-22'), '');
+  assert.strictEqual(renewalText(r('soon', '2027-01-05', 'Renew soon'), '2026-12-22'), 'Renew by 1/5/27');
+  assert.strictEqual(renewalText(r('required', '2025-01-05', 'Renewal required'), '2026-12-22'), 'Renewal required');
+  assert.deepStrictEqual(['current', 'soon', 'required', 'missing', 'undocumented'].map(s => renewalTone(r(s))), ['ok', '', 'bad', 'bad', '']);
+  assert.deepStrictEqual(followRow({proof_id: 4, tracked_id: 2, overdue: true, renewal: r('current'), followup: {status: 'Sent to customer', owner: 'Sam', next_date: '2026-12-20', note: null}}, '2026-12-22'),
+    {key: 'p4', proof: 'Current', tone: 'ok', status: 'Sent to customer', owner: 'Sam', next: '12/20', late: true, note: ''});
+  assert.strictEqual(followRow({proof_id: null, tracked_id: 2, renewal: r('new', null, 'New customer, proof needed'), followup: null}, '2026-12-22').key, 't2');
+  assert.strictEqual(proofLogText({kind: 'followup', detail: 'Follow-up: To do'}), 'Follow-up: To do');
+  assert.strictEqual(proofLogText({kind: 'documented'}), 'Approval recorded');
+});
+
+test("a job's proof in one line", () => {
+  const t = s => { const r = jobProofText(s, '2026-12-22'); return r && [r.text, r.tone]; };
+  const s = {status: 'found', proof_id: 4, pf_number: 'PF-900001', customer: 'Acme', item: 'HT-1', description: 'HT-1', date: '2026-12-01', renewal: {status: 'current'}};
+  assert.strictEqual(jobProofText(null, '2026-12-22'), null);
+  assert.deepStrictEqual(t(s), ['PF-900001 approved 12/1', 'ok']);
+  assert.strictEqual(jobProofText(s, '2026-12-22').who, 'Acme · HT-1');
+  assert.deepStrictEqual(t({...s, status: 'revising'}), ['PF-900001 approved 12/1, newer version waiting for approval', 'wait']);
+  assert.deepStrictEqual(t({...s, renewal: {status: 'required', label: 'Renewal required'}}), ['PF-900001 approved 12/1. Renewal required', 'bad']);
+  assert.deepStrictEqual(t({...s, renewal: {status: 'undocumented', label: 'Approval not documented'}}), ['PF-900001 approved. Approval not documented', 'wait']);
+  assert.deepStrictEqual(t({...s, status: 'draft'}), ['Draft, not sent to the customer yet', 'wait']);
+  assert.deepStrictEqual(t({...s, status: 'unapproved'}), ['Waiting for the customer to approve it', 'wait']);
+  assert.deepStrictEqual(t({status: 'missing', proof_id: null}), ['No proof found', 'bad']);
+  assert.deepStrictEqual(t({status: 'missing', proof_id: null, chosen: true}), ['The chosen proof was deleted', 'bad']);
+  assert.deepStrictEqual(t({status: null}), ['No proof chosen', 'sub']);
+});
+
+test('a found PDF says what it is and offers the right step', () => {
+  const r = {problem: null, signed: null, proof: null, changes: null}, act = x => { const n = newFile({...r, ...x}); return [n.chip, n.act]; };
+  const signed = {pf_number: 'PF-1', n: 2, customer: 'Acme', item: 'A', state: 'awaiting'};
+  assert.deepStrictEqual(act({}), ['', 'file']);
+  assert.deepStrictEqual(act({problem: 'Locked with a password'}), ["Can't file", '']);
+  assert.deepStrictEqual(act({signed}), ['Signed copy', 'approve']);
+  assert.deepStrictEqual(act({signed, changes: 'Bigger logo'}), ['Changes', 'revise']);
+  assert.match(newFile({...r, signed: {...signed, state: 'approved'}}).text, /PF-1 v2, Acme A, which is approved already/);
+  assert.deepStrictEqual(act({proof: {customer: 'Acme', item: 'A'}}), ['New version?', 'file']);
+});
+test('what the New PDFs tab says about looking', () => {
+  const d = (scan, more) => filesState({scan: {running: false, done: 0, total: 0, at: null, error: null, ...scan}, rows: [], total: 0, import_first: false, ...more}, '2026-12-22');
+  assert.strictEqual(d({}), '');
+  assert.strictEqual(d({running: true, done: 2, total: 9}), 'Reading 3 of 9 new files…');
+  assert.strictEqual(d({error: 'The proofs folder can\'t be reached: Z'}), "The proofs folder can't be reached: Z");
+  assert.strictEqual(d({at: '2026-12-22 09:30:00'}), 'Last looked 12/22 09:30.');
+  assert.match(d({}, {import_first: true}), /^Import the old registry first/);
+});
+test('a job whose proof was replaced says so', () => {
+  assert.strictEqual(jobProofText({status: 'missing', proof_id: 4, note: 'The proof chosen for this job was replaced. Choose another.', chosen: true}, '2026-12-22').text,
+    'The proof chosen for this job was replaced. Choose another.');
 });

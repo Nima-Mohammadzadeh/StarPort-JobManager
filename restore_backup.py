@@ -380,14 +380,18 @@ def _insert(conn, table, row, **changes):
                         list(vals.values())).lastrowid
 
 
-def _restore_proofs(cur, new):
+def _restore_proofs(cur, new, kept=()):
     """Put the current proofs in the restored database, then add the ones only the backup has.
     The current ones win: their PDFs have been filed and moved since, so the backup's paths can be out of date.
-    Returns how many versions came from the backup only."""
+    kept: the jobs copied from the current database. Returns how many versions came from the backup only."""
     if _cols(cur, "inlays"):
         for r in cur.execute("SELECT * FROM inlays"):
             new.execute("DELETE FROM inlays WHERE name=?", (r["name"],))
             _insert(new, "inlays", r)
+    if _cols(cur, "proof_files"):                 # what is in the folder now, and what was hidden here
+        for r in cur.execute("SELECT * FROM proof_files ORDER BY id"):
+            new.execute("DELETE FROM proof_files WHERE path=?", (r["path"],))
+            _insert(new, "proof_files", r, id=None)
     if not _cols(cur, "proof_log") or not cur.execute("SELECT 1 FROM proof_log").fetchone():
         return 0                                  # no proof was ever made here: the backup's stay as they are
     tables = ("proofs", "proof_versions", "proof_log")
@@ -402,7 +406,7 @@ def _restore_proofs(cur, new):
                     ((cur.execute("SELECT seq FROM sqlite_sequence WHERE name=?", (t,)).fetchone() or [0])[0], t))
     here = {r["pf_number"]: r["proof_id"] for r in cur.execute("SELECT pf_number, proof_id FROM proof_versions")}
     deleted = {(r["proof_id"], r["version_id"]) for r in cur.execute("SELECT * FROM proof_log WHERE kind='deleted'")}
-    proof_ids, version_ids, stamp = {}, {}, f"{datetime.now():%Y-%m-%d %H:%M:%S}"
+    proof_ids, joined, version_ids, stamp = {}, {}, {}, f"{datetime.now():%Y-%m-%d %H:%M:%S}"
     for p in old["proofs"]:
         versions = [v for v in old["proof_versions"] if v["proof_id"] == p["id"]]
         missing = [v for v in versions if v["pf_number"] not in here
@@ -414,6 +418,7 @@ def _restore_proofs(cur, new):
         pid = next((here[v["pf_number"]] for v in versions if v["pf_number"] in here), same and same["id"])
         joins = pid is not None
         if joins:                                 # the backup's versions go below the ones here, as older ones
+            joined[p["id"]] = pid
             new.execute("UPDATE proof_versions SET n=-n WHERE proof_id=?", (pid,))
             new.execute("UPDATE proof_versions SET n=?-n WHERE proof_id=?", (len(missing), pid))
         else:
@@ -431,6 +436,16 @@ def _restore_proofs(cur, new):
             continue
         _insert(new, "proof_log", e, id=None, version_id=vid, proof_id=owner[vid] if vid else proof_ids[e["proof_id"]],
                 detail=_renumber(e, version_ids))
+    moved = {p["id"]: proof_ids.get(p["id"]) or next(
+        (here[v["pf_number"]] for v in old["proof_versions"] if v["proof_id"] == p["id"] and v["pf_number"] in here), None)
+        or joined.get(p["id"]) for p in old["proofs"]}
+    for p in old["proofs"]:                       # a proof only the backup has still names the one it replaces by the backup's id
+        if p["id"] in proof_ids and p["replaces_id"]:
+            new.execute("UPDATE proofs SET replaces_id=? WHERE id=?", (moved.get(p["replaces_id"]), proof_ids[p["id"]]))
+    _restore_followups(cur, new, moved)
+    for j in new.execute("SELECT id, job_number, proof_id FROM jobs WHERE proof_id IS NOT NULL").fetchall():
+        if j["job_number"] not in kept:           # the backup's own jobs still name proofs by the backup's ids
+            new.execute("UPDATE jobs SET proof_id=? WHERE id=?", (moved.get(j["proof_id"]), j["id"]))
     return len(version_ids)
 
 
@@ -445,9 +460,35 @@ def _keep_tools(cur, new):
                 _insert(new, t, r)
 
 
+def _restore_followups(cur, new, proof_ids):
+    """Follow-ups and tracked items: the ones here now, plus what only the backup has. proof_ids: {a proof's id in the
+    backup: its id in the restored database}."""
+    tables = ("proof_tracked", "proof_followups", "proof_followup_log")
+    old = {t: new.execute(f"SELECT * FROM {t} ORDER BY id").fetchall() for t in tables}
+    here = {t: cur.execute(f"SELECT * FROM {t} ORDER BY id").fetchall() if _cols(cur, t) else [] for t in tables}
+    for t in tables:
+        new.execute(f"DELETE FROM {t}")
+        for r in here[t]:
+            _insert(new, t, r)
+    what = lambda r: tuple(str(r[k] or "").lower() for k in ("customer", "item", "label_size"))
+    items = {what(r): r["id"] for r in here["proof_tracked"]}
+    dropped = {what(e) for e in here["proof_followup_log"] if e["event"] == "Stopped tracking"}
+    tracked = {}
+    for t in old["proof_tracked"]:
+        tracked[t["id"]] = items.get(what(t)) or (None if what(t) in dropped else _insert(new, "proof_tracked", t, id=None))
+    for f in old["proof_followups"]:
+        ids = {"proof_id": proof_ids.get(f["proof_id"]), "tracked_id": tracked.get(f["tracked_id"])}
+        if any(ids.values()) and not new.execute("SELECT 1 FROM proof_followups WHERE proof_id=? OR tracked_id=?", tuple(ids.values())).fetchone():
+            _insert(new, "proof_followups", f, id=None, **ids)
+    known = {tuple(e)[1:] for e in here["proof_followup_log"]}
+    for e in old["proof_followup_log"]:
+        if tuple(e)[1:] not in known:
+            _insert(new, "proof_followup_log", e, id=None)
+
+
 def _renumber(entry, version_ids):
     """An approval's log line lists the versions it replaced by id, and undoing it reads them: point them at the new ids."""
-    if entry["kind"] != "approved":
+    if entry["kind"] not in ("approved", "replaced"):
         return entry["detail"]
     try:
         d = json.loads(entry["detail"])
@@ -468,7 +509,7 @@ def _build_db(tmp, keep, plan):
     READY.init_schema(new)                        # ...or the Ready to run checklist
     RSTOCK.init_schema(new)                       # ...or the ribbon count
     SUGGEST.init_schema(new)                      # ...or the suggestions box
-    for step in (MIG._v5_attention, MIG._v6_proofs, MIG._v7_inlays, MIG._v10_requests):
+    for step in (MIG._v5_attention, MIG._v6_proofs, MIG._v7_inlays, MIG._v10_requests, MIG._v11_followups, MIG._v12_job_proof, MIG._v13_proof_files):
         step(new)                                 # ...or proofs; each is safe to run again at the next start
     cur, proofs_added = None, 0
     if plan["current_readable"]:
@@ -501,7 +542,7 @@ def _build_db(tmp, keep, plan):
                 for a in cur.execute("SELECT * FROM activity WHERE ts > ? ORDER BY id", (last,)):
                     new.execute("INSERT INTO activity (ts, job_id, kind, actor, message) VALUES (?,?,?,?,?)",
                                 (a["ts"], id_map.get(a["job_id"]), a["kind"], a["actor"], a["message"]))
-            proofs_added = _restore_proofs(cur, new)
+            proofs_added = _restore_proofs(cur, new, kept)
             _keep_tools(cur, new)
             # Settings: the current ones win (folder paths, schedule), job numbers never go back.
             for r in cur.execute("SELECT key, value FROM app_settings"):
