@@ -83,9 +83,11 @@ Everyone sees the reason, also on the handheld. **Change** updates it. **Resume 
 2. Press **Start** when a roll goes on the printer.
 3. Press **Complete** when it's done and checked.
 
+If the job has more than one database file, rolls are listed under their file (**DB1**, **DB2**). Record numbers start again at 1 in each file, so load the file shown on the roll. Jobs with over 100 rolls fold into groups; press a group to open it.
+
 Click a roll number to see its serials, first and last EPC and notes.
 
-Stopping before a roll is done? Open the roll, press **Left in progress…** and say where it stopped.
+Stopping before a roll is done? Open the roll, press **In progress** and say where it stopped.
 
 **Reopen** and **Reset** undo a roll. Ask your Encoding Lead first.
 
