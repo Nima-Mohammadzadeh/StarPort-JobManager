@@ -19,10 +19,18 @@ app, and a test checklist) is the separate **Job Manager 3.0 documentation**.
 
 ## Updating the app
 
-Close the app, copy the new files over the existing Job Manager folder, and start `run.bat`.
-`local.db`, `serial_registry`, `config.ini` and `backups` are yours and are not part of the app files,
-so they stay as they are. The first start after an update brings the database up to date by itself
-(it prints `updated to version N`).
+On the host PC, double-click **`update.bat`**. It shows the latest release and what's new, asks once, waits for you to close
+the Job Manager window, makes a backup, installs the release and starts it. `local.db`, `serial_registry`, `config.ini` and
+`backups` are yours and are never replaced.
+
+To go back to the version before, double-click **`revert.bat`**. If the update changed the database and work was entered
+since, it stops and says so, because going back would lose that work. Publish a fixed release and run `update.bat` instead.
+
+- Only tagged releases (`3.10.0` or `v3.10.0`) are offered. A version on `main` without a tag is not.
+- The old files are kept in `backups\before-update-...`, for the last 5 updates.
+- First time only: copy `update.bat`, `revert.bat` and `update.py` into the Job Manager folder.
+- By hand, without the updater: close the app, copy the new files over the folder, and start `run.bat`. `revert.bat` can't
+  undo an update made this way.
 
 Job Manager never creates a database by itself. If it is started from a folder that has no database
 (for example a new copy unzipped somewhere else), it stops and says so instead of quietly starting
