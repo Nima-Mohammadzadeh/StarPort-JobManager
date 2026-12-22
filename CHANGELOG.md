@@ -23,11 +23,15 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Each job remembers which proof version it got and shows it in Job info. If a newer version is approved, or the approval is undone, open jobs with the old one show a warning in the job, Roll tracking, the handheld page and Needs attention, with Get approved proof and Keep this proof. A job that hasn't started can't start until one of them is done; a running job is only warned. Jobs made before this are filled in from their history where possible.
 - The Approved proof check stays open until someone confirms it when the proof is for another customer, UPC, size or inlay than the job, or its PDF was changed after it was saved. Blanks and different spellings don't count. Only proofs copied from now on are compared.
 - Editing the UPC, size or inlay on an approved proof sends it back for approval. Filling in a blank one doesn't.
+- Archive: tick jobs and move them all back to jobs with one button.
+- Archive: Export CSV downloads every archived job that matches the search and filters, for Excel.
+- Cancelled jobs move to the Archive by themselves after the same hours as completed jobs. Turn it off in Settings, Shared settings.
 
 ### Changed
 - Roll tracking: jobs with over 100 rolls fold into hundreds, then tens. Only the groups with a running roll or the selected roll start open.
 - Roll tracking: the Left in progress button on a roll now says In progress, so it fits beside roll numbers of 100 and up.
 - Ready to run checklist: the checks are numbered 1 to 6. A check keeps its number when only the open ones are shown.
+- Archive: sorting by ticket, customer or item is much faster on a large archive.
 
 ### Fixed
 - Restoring a backup over a damaged database works on Windows. It could stop with "The process cannot access the file because it is being used by another process". The damaged files now go into the safety copy exactly as they were, including the newest work in `local.db-wal`.
