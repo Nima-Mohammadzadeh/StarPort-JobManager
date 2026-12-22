@@ -32,6 +32,7 @@ print_command =
 # Who prints the roll tracking sheet when a job is created:
 #   host    = this PC, silently, to its default printer (needs Edge or Chrome; the proof prints the same way)
 #   browser = each operator's own browser (a print dialog unless that PC uses the Job Manager shortcut)
+#   off     = no roll sheet prints by itself; print it from the job
 roll_sheet = host
 # Blank = find Microsoft Edge or Chrome by itself.
 browser =

@@ -120,6 +120,39 @@ def shown_size(text):
     return _SAME_SIZE.get(size, size)
 
 
+# --- does a proof fit a job? A blank, or text that can't be read as a size, never counts as different. ---
+
+def sizes_fit(a, b):
+    """The same label size, up to the small differences in how sizes are measured. Swapped width and height are not."""
+    a, b = plain_size(shown_size(a)), plain_size(shown_size(b))
+    return not (a and b) or all(abs(x - y) <= 0.03 for x, y in zip(a, b))
+
+
+def _inlay_words(text):
+    t = str(text or "").strip().upper()
+    return set() if t in ("N/A", "NA", "NONE", "TBD") else set(re.findall(r"[A-Z]+|\d+", t))
+
+
+def inlays_fit(a, b):
+    """EOS-241 and "eos 241 M830" fit: one may just say more than the other."""
+    a, b = _inlay_words(a), _inlay_words(b)
+    return not (a and b) or a <= b or b <= a
+
+
+_COMPANY = {"inc", "llc", "ltd", "co", "corp", "corporation", "company", "incorporated", "limited"}
+
+
+def customers_fit(a, b):
+    """The same customer, whatever the capitals, punctuation or Inc. / LLC at the end."""
+    def name(x):
+        w = re.findall(r"[^\W_]+", str(x or "").lower())
+        while len(w) > 1 and w[-1] in _COMPANY:
+            w.pop()
+        return "".join(w)
+    a, b = name(a), name(b)
+    return not (a and b) or a == b
+
+
 def _check_pdf(pdf):
     if not isinstance(pdf, (bytes, bytearray)) or not bytes(pdf[:4]) == b"%PDF":
         raise ProofError("That file is not a PDF.")
@@ -368,16 +401,40 @@ def _spec_text(spec):
     return text
 
 
+def _needs_approval_again(old, new):
+    """What changed that the approval was about: the UPC, size or inlay. Another spelling, or filling in a blank, is not a change."""
+    item = lambda p: upc_key(p["item"]) or p["item"].strip().lower()
+    plain = lambda x: re.sub(r"[^a-z0-9]", "", (x or "").lower())
+    out = [("UPC / item", item(old) != item(new))]
+    out.append(("size", bool(old["label_size"]) and shown_size(old["label_size"]) != shown_size(new["label_size"])))
+    out.append(("inlay", bool(old["inlay"]) and plain(old["inlay"]) != plain(new["inlay"])))
+    return [name for name, changed in out if changed]
+
+
+def _back_to_awaiting(conn, proof_id, what, who, now):
+    """The approved version waits for approval again. Unlike unapprove, the version it replaced stays replaced: the edit
+    changed the details of both. Returns whether there was one."""
+    vs = conn.execute("SELECT id, n FROM proof_versions WHERE proof_id=? AND state='approved'", (proof_id,)).fetchall()
+    for v in vs:
+        conn.execute("""UPDATE proof_versions SET state='awaiting', approved_on=NULL, approved_by=NULL, approval_ref=NULL
+                        WHERE id=?""", (v["id"],))
+        log(conn, "unapproved", now, proof_id, v["id"], who, f"Version {v['n']} needs approval again: the {' and '.join(what)} changed")
+    return bool(vs)
+
+
 def edit_details(conn, proof_id, fields, who, now):
-    """Edit details on the pane. An open draft gets the same corrections, or its next save would undo them."""
+    """Edit details on the pane. An open draft gets the same corrections, or its next save would undo them.
+    Returns True when the edit sent an approved version back for approval."""
     row = lambda: dict(conn.execute("SELECT * FROM proofs WHERE id=?", (proof_id,)).fetchone() or {})
     old = row()
     update_proof(conn, proof_id, fields, who, now)
     new = row()
     v = conn.execute("SELECT id, spec FROM proof_versions WHERE proof_id=? AND state='draft' AND spec IS NOT NULL", (proof_id,)).fetchone()
     changed = [k for k in FIELDS if new[k] != old[k]]
+    what = _needs_approval_again(old, new) if changed else []
+    again = bool(what) and _back_to_awaiting(conn, proof_id, what, who, now)
     if not v or not changed:
-        return
+        return again
     spec = json.loads(v["spec"])
     f = spec["fields"]
     for k, name in (("customer", "customer"), ("description", "desc"), ("client_item_code", "clientcode"), ("inlay", "inlay")):
@@ -392,6 +449,7 @@ def edit_details(conn, proof_id, fields, who, now):
     if ("width" in changed or "height" in changed) and new["width"] and new["height"]:
         spec["w"], spec["h"] = new["width"], new["height"]      # the builder picks the matching size when it opens
     conn.execute("UPDATE proof_versions SET spec=? WHERE id=?", (_spec_text(spec), v["id"]))
+    return again
 
 
 def _take_details(conn, proof_id, spec, who, now):
@@ -699,7 +757,7 @@ def by_upc(conn):
     """{UPC key: its proofs}, each {"customer", "approved": version or None, "waiting": bool}. Waiting: a version newer
     than the approved one is awaiting approval. Drafts don't count, and a proof with neither is left out."""
     proofs = {}
-    for v in conn.execute("""SELECT p.id, p.customer, p.item, p.label_size, p.description, v.pf_number, v.state, v.pdf_path, v.sha256,
+    for v in conn.execute("""SELECT p.id, p.customer, p.item, p.label_size, p.inlay, p.description, v.pf_number, v.state, v.pdf_path, v.sha256,
                                     COALESCE(v.approved_on, v.proof_date, '') AS date, json_extract(v.spec, '$.fields.printcolor') AS color
                                FROM proofs p JOIN proof_versions v ON v.proof_id=p.id
                               WHERE v.state IN ('approved','awaiting') ORDER BY p.id, v.n"""):

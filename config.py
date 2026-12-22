@@ -50,8 +50,10 @@ PROOF_REGISTRY      = _norm(_get("proofs", "registry", r"Z:\Proofs\_Proof_Regist
 PROOF_ROOT          = _norm(_get("proofs", "folder", "")) or os.path.dirname(os.path.dirname(PROOF_REGISTRY))
 PROOF_AUTO_PRINT    = _get("proofs", "auto_print", "1").lower() not in ("0", "no", "false", "off")
 # Roll tracking sheets: "host" = printed silently by this PC when a job is created (needs Edge or Chrome here);
-# "browser" = each operator's own browser prints it (needs the per-PC shortcut for no dialog).
-ROLL_SHEET_PRINT    = "browser" if _get("printing", "roll_sheet", "host").lower() == "browser" else "host"
+# "browser" = each operator's own browser prints it (needs the per-PC shortcut for no dialog);
+# "off" = no sheet prints by itself anywhere. Tests and the sandbox use this.
+_sheet = _get("printing", "roll_sheet", "host").lower()
+ROLL_SHEET_PRINT    = _sheet if _sheet in ("browser", "off") else "host"
 PRINT_BROWSER       = _norm(_get("printing", "browser"))       # blank = find Edge or Chrome by itself
 PROOF_PRINT_COMMAND = _get("proofs", "print_command")      # blank = the PDF app's own Print; else e.g. SumatraPDF with {file}
 # New jobs get the Ready to run checklist, which keeps them from starting until its lines are closed.

@@ -46,12 +46,12 @@ port = {PORT}
 
 [proofs]
 registry = {os.path.join(SITE, 'proofs', '_Proof_Registry', 'Proof_Registry.xlsx')}
-# The sandbox never prints: "rem" does nothing, and roll sheets are left to the browser.
+# The sandbox never prints by itself: "rem" does nothing, and roll sheets are off on the host and in the browser.
 auto_print = 0
 print_command = rem
 
 [printing]
-roll_sheet = browser
+roll_sheet = off
 
 [updates]
 folder = {os.path.join(SITE, 'updates')}

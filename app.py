@@ -51,6 +51,7 @@ import proof_pdf as PROOF_PDF
 import proof_todo as PTODO
 import rollprint as ROLLPRINT
 import holds as HOLDS
+import job_proof as JPROOF
 import ready as READY
 import epc_sample as SAMPLE
 import attention as ATTN
@@ -670,13 +671,14 @@ def _print_proof(s, result):
     if code != 201 or not (p and p["found"]):
         return                                  # no proof: the answer is exactly what it was before proofs existed
     body["proof"] = {"proof_id": p["proof_id"], "file": p["file"], "printed": False}
-    if not p["file"] or not PROOF_AUTO_PRINT:
+    if not p["file"]:
         return
-    err = PROOFS.print_pdf(p["file"])
-    if err:
-        body["warnings"].append(err)
-    else:
-        body["proof"]["printed"] = True
+    if PROOF_AUTO_PRINT:
+        err = PROOFS.print_pdf(p["file"])
+        if err:
+            body["warnings"].append(err)
+        else:
+            body["proof"]["printed"] = True
     try:
         with DB.connect() as conn:
             log_activity(conn, "proof", s.job_id, f"Proof {p['proof_id']} copied to the job"
@@ -730,6 +732,8 @@ def _save_new_job(build, s):
                 (s.ticket, s.po, s.part, s.due, s.notes, s.upc, s.quantity, s.lpr, s.qty_db, s.start_serial, s.overage,
                  s.label_size, s.inlay, s.ribbon, s.job_dir, s.template_path, s.job_type, s.created_by,
                  s.material, s.ribbon_color, _proof_status(s), now_str(), s.job_id))
+            if getattr(s, "proof", None) and s.proof["file"]:
+                JPROOF.got(conn, s.job_id, s.proof, now_str())
             _insert_rolls(conn, s.job_id, s.rolls)
             log_activity(conn, "created", s.job_id,
                          f"Created {s.job_number} for {s.customer}"
@@ -1083,6 +1087,7 @@ def api_meta():
                          "sequential": c["sequential"], "epc_note": c["epc_note"]} for k, c in DATA_SHEETS.items()],
         "cdo_next": SHEETS_SEQ.next_start(CDO_SHEET),
         "roll_print_host": ROLLPRINT.host_prints(),
+        "roll_print_off": ROLLPRINT.ROLL_SHEET_PRINT == "off",
         "seq_next": {k: SHEETS_SEQ.next_start(k) for k in SEQ_SHEET_KEYS},
     })
 
@@ -1224,7 +1229,7 @@ def api_proof_update(pid):
     data = json_body()
     out = _proof_write(lambda c, now, who: PLIB.edit_details(
         c, pid, {k: data[k] for k in PLIB.FIELDS if k in data}, who, now))
-    return out if isinstance(out, tuple) else jsonify({"success": True})
+    return out if isinstance(out, tuple) else jsonify({"success": True, "reapprove": bool(out)})
 
 
 @app.route("/api/proofs/versions/<int:vid>", methods=["DELETE"])
@@ -1590,6 +1595,9 @@ def api_job_detail(job_id):
         total = job_total_qty(conn, job) if job["quantity"] else None
         job["hold"] = HOLDS.view(conn, job)
         job["resume_to"] = HOLDS.resume_to(conn, job) if job["hold"] else None
+        if JPROOF.from_folder(conn, job):
+            conn.commit()
+        job["proof"] = JPROOF.view(conn, job)
         job["ready"] = _ready_view(conn, job)
     RIBBON.with_ribbon(job)
     return jsonify({"job": job, "rolls": rolls, "notes": notes, "files": _list_files(job["folder_path"]),
@@ -2273,6 +2281,7 @@ def api_rewind_job(job_id):
         job = RIBBON.with_ribbon(dict(row))
         full = _load_job(conn, job_id)
         job["hold"] = HOLDS.view(conn, full)
+        job["proof"] = JPROOF.view(conn, full)
         job["ready"] = _ready_view(conn, full)
         rolls = ensure_rolls(conn, full)
         notes = _notes(conn, job_id)
@@ -2568,14 +2577,37 @@ def api_job_find_proof(job_id):
     if not (p["found"] and p["file"]):
         return err("No approved proof was found" + (f": {'; '.join(p['warnings'])}" if p["warnings"] else "."), 404)
     folder, name = os.path.split(p["file"])
-    if job["proof_status"] == "revising" and any(f.lower().endswith(".pdf") and f != name for f in os.listdir(folder)):
+    if (job["proof_status"] == "revising" or job["proof_pf"] not in (None, p["proof_id"])) and any(f.lower().endswith(".pdf") and f != name for f in os.listdir(folder)):
         p["warnings"].append("Proof copied. The older proof is still in the job's Proof folder, so remove it if it shouldn't be used.")
     clash = RIBBON.proof_mismatch(p.get("color"), job["ribbon_color"])
     with DB.connect() as conn:
         conn.execute("UPDATE jobs SET proof_status=?, updated_at=? WHERE id=?", (p["status"], now_str(), job_id))
+        JPROOF.got(conn, job_id, p, now_str())
         log_activity(conn, "proof", job_id, f"{job_label(job)}: proof {p['proof_id']} copied to the job")
         conn.commit()
     return jsonify({"success": True, "proof_id": p["proof_id"], "warnings": p["warnings"] + ([f"Ribbon: {clash}"] if clash else [])})
+
+
+@app.route("/api/jobs/<int:job_id>/proof/keep", methods=["POST"])
+def api_job_keep_proof(job_id):
+    """The job's proof is outdated or no longer approved, but someone says it is right for this job."""
+    who = text_of(json_body(), "operator")[:40]
+    if not who:
+        return err("Enter your name first")
+    with DB.connect() as conn:
+        job = _lock_job(conn, job_id)
+        if not job:
+            return err("Job not found", 404)
+        if job["ready_state"] == "open" and (JPROOF.view(conn, job) or {}).get("stale"):       # closes the checklist line too
+            conn.execute("INSERT OR REPLACE INTO job_ready (job_id, line, answer, done_by, done_at) VALUES (?,'proof',?,?,?)",
+                         (job_id, JPROOF.OPTIONS[0], who, now_str()))
+        words = JPROOF.keep(conn, job)
+        if not words:
+            return err("This job's proof is already up to date or kept. Reload the job.", 409)
+        conn.execute("UPDATE jobs SET updated_at=? WHERE id=?", (now_str(), job_id))
+        log_activity(conn, "proof", job_id, f"{job_label(job)}: {words}", who)
+        conn.commit()
+    return jsonify({"success": True})
 
 
 @app.route("/api/jobs/<int:job_id>/template", methods=["POST"])

@@ -184,7 +184,7 @@ class Host:
         write(os.path.join(self.root, "config.ini"),
               f"[paths]\ndatabase =\nserial_registry =\nz_drive_base = {tmp_path / 'customers'}\n"
               f"[server]\nhost = 127.0.0.1\nport = {self.port}\n[proofs]\nregistry = {tmp_path / 'none.xlsx'}\nauto_print = 0\n"
-              f"[printing]\nroll_sheet = browser\n[updates]\nfolder = {self.share}\n")
+              f"[printing]\nroll_sheet = off\n[updates]\nfolder = {self.share}\n")
         self.env = dict(os.environ, JM_NO_BROWSER="1", PYTHONIOENCODING="utf-8")
         self.have = UP.installed_version(self.root)
         self.db = os.path.join(self.root, "local.db")

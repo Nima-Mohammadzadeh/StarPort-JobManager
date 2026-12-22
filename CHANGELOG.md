@@ -17,6 +17,13 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Every desktop screen shows "Update required" with what's new when a newer version is in the Updates folder on the share.
 - `update.bat` on the host PC watches that folder and installs the new version when you answer Y. It saves the current version and database first, and puts them back if the new version doesn't start.
 - After an update, pages left open say Job Manager was updated and offer Reload.
+- `[printing] roll_sheet = off` in `config.ini` stops roll sheets printing by themselves, on the host PC and in browsers. The demo sandbox and the tests use it.
+- Each job remembers which proof version it got and shows it in Job info. If a newer version is approved, or the approval is undone, open jobs with the old one show a warning in the job, Roll tracking, the handheld page and Needs attention, with Get approved proof and Keep this proof. A job that hasn't started can't start until one of them is done; a running job is only warned. Jobs made before this are filled in from their history where possible.
+- The Approved proof check stays open until someone confirms it when the proof is for another customer, UPC, size or inlay than the job, or its PDF was changed after it was saved. Blanks and different spellings don't count. Only proofs copied from now on are compared.
+- Editing the UPC, size or inlay on an approved proof sends it back for approval. Filling in a blank one doesn't.
+
+### Changed
+- Ready to run checklist: the checks are numbered 1 to 6. A check keeps its number when only the open ones are shown.
 
 ## [3.11.0] - 2026-12-22
 
