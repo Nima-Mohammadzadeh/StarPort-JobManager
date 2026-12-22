@@ -32,6 +32,11 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Forest and Vice: job statuses and late dates are easier to tell apart. Several of them were close to the same color.
 - Vice theme: its icon is now a beach (palm tree, sun and waves) in plain lines, like the other theme icons.
 - When the connection drops, messages say "No answer from the server" and what to check, instead of "Failed to fetch". If something was being saved, the message says to check whether it was saved before trying again.
+- New job: one Ribbon list instead of the Ribbon box and the Colored ribbon list. It shows the automatic ribbon for the material and label size, each stocked colored ribbon, and Other to pick or type one.
+- Job details: the main button follows the job. It says Start job before any roll starts, Roll tracking while rolls are left, Mark complete once every roll is done, and View completed job after that. Reopen job is in the ⋯ menu.
+- Questions like "Delete this note?" open in the app's own window, in your theme, and say what will happen. Esc cancels, and Cancel is the one selected when something would be lost.
+- Jobs and Roll tracking remember the status you filter by on each PC. An empty list says why and offers Show all jobs.
+- Roll tracking: the job list is wider on larger screens, a desktop opens the job at the top of the list, and the job's header shows its status, due date and whether it is late.
 
 ### Fixed
 - Restoring a backup over a damaged database works on Windows. It could stop with "The process cannot access the file because it is being used by another process". The damaged files now go into the safety copy exactly as they were, including the newest work in `local.db-wal`.
