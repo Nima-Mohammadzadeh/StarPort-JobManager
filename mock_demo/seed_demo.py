@@ -244,8 +244,8 @@ r = c.post("/api/proofs/import", headers={"X-Operator": "Dana"})
 if r.status_code >= 400 or r.get_json().get("problems"):
     print("FAILED /api/proofs/import", r.status_code, r.get_json())
 
-up1 = upload("/api/proofs", tiny_pdf(["Tailspin Outdoor", "Swing tag", "UPC: 049000000052", "Awaiting approval"]),
-             {"customer": "Tailspin Outdoor", "item": "049000000052", "kind": "upc", "description": "Swing tag",
+up1 = upload("/api/proofs", tiny_pdf(["Tailspin Outdoor", "Swing tag", "UPC: 049000000054", "Awaiting approval"]),
+             {"customer": "Tailspin Outdoor", "item": "049000000054", "kind": "upc", "description": "Swing tag",
               "label_size": '2" x 3"', "note": "First draft from the customer's artwork"})
 up2 = upload("/api/proofs", tiny_pdf(["Fabrikam Goods", "Gift box seal", "Item: Gift seal", "Awaiting approval"]),
              {"customer": "Fabrikam Goods", "item": "Gift seal", "kind": "item", "description": "Gift box seal",
@@ -280,4 +280,19 @@ if made:
     proof_library.file_draft(db, made["version_id"], made["spec"], tiny_pdf(["Northwind Retail", "Shelf talker", "NW-20", "036000200034"]),
                              "Dana", datetime.now())
     db.commit(); db.close()
+
+# Two jobs made with v1 of the Swing tag proof, then v2 is approved: one hasn't started, one is running.
+if up1:
+    swing = {"customer": "Tailspin Outdoor", "title": "Swing tag", "upc": "049000000054", "quantity": 1500, "lpr": 500,
+             "label_size": "2 x 3", "inlay_type": "EOS-430"}
+    waiting_job = post("/api/jobs", {**swing, "job_ticket": "41901"})
+    post("/api/jobs", {**swing, "job_ticket": "41903", "label_size": "2 x 1"})      # not the proof's size: someone has to confirm it
+    running_job = post("/api/jobs", {**swing, "job_ticket": "41902"})
+    if waiting_job and running_job:
+        ready(waiting_job["job"]["id"]); ready(running_job["job"]["id"])
+        post(f"/api/jobs/{running_job['job']['id']}/rolls/1", {"status": "running", "operator": "Sam"})
+    up3 = upload(f"/api/proofs/{up1['proof_id']}/versions", tiny_pdf(["Tailspin Outdoor", "Swing tag", "Version 2", "New price line"]),
+                 {"note": "Price line added"})
+    post(f"/api/proofs/versions/{up3['version_id']}/approve",
+         {"on": f"{datetime.now():%Y-%m-%d}", "by": "Kim Alvarez", "reference": "Email from Kim, new price line"}, headers={"X-Operator": "Dana"})
 print("proofs seeded")
