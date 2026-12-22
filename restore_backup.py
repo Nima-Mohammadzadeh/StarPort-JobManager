@@ -472,8 +472,8 @@ def _build_db(tmp, keep, plan):
         HOLDS.init_schema(new)                    # ...or the reasons for holds
         READY.init_schema(new)                    # ...or the Ready to run checklist
         for step in (MIG._v5_attention, MIG._v6_proofs, MIG._v7_inlays, MIG._v10_requests, MIG._v11_job_proof,
-                     MIG._v12_proof_facts):
-            step(new)                             # ...or proofs; each is safe to run again at the next start
+                     MIG._v12_proof_facts, MIG._v13_reprints):
+            step(new)                             # ...or proofs and reprints; each is safe to run again at the next start
         if plan["current_readable"]:
             cur = sqlite3.connect(config.DB_PATH); cur.row_factory = sqlite3.Row
         kept = []

@@ -1973,6 +1973,12 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
         </div>
       </div>
     </div>
+    <div class="panel" data-sec="tablets" id="rewinders-panel">
+      <h2>Rewinders (rewind page)</h2>
+      <p class="d">One name per line. These are the rewind operators' names, kept apart from the encoder names.</p>
+      <label class="f">Rewinder names<textarea class="i" id="s-rewinders" rows="5" placeholder="Dana&#10;Lee"></textarea></label>
+      <div style="display:flex;gap:8px;margin-top:10px"><button class="btn primary" onclick="saveRewinders()">Save names</button></div>
+    </div>
     <div class="panel" data-sec="tablets" id="encoders-panel">
       <h2>Encoders (floor page)</h2>
       <p class="d">One name per line. On the floor page, an encoder picks their name from this list, and it is recorded against every roll action they take.</p>
@@ -4867,7 +4873,7 @@ async function loadSettings() {
   await loadMeta(); const s = META.settings;
   $('#s-operator').value = operator(); $('#s-btw').value = s.btw_template_dir; $('#s-ovg').value = s.default_overage_pct; $('#s-autoarch').value = s.auto_archive_hours;
   $('#s-bdir').value = s.backup_dir; $('#s-bint').value = s.backup_interval_hours; $('#s-bkeep').value = s.backup_keep; $('#s-bauto').value = s.backup_auto ? '1' : '0';
-  $('#s-printers').value = s.printers || ''; $('#s-encoders').value = s.encoders || '';
+  $('#s-printers').value = s.printers || ''; $('#s-encoders').value = s.encoders || ''; $('#s-rewinders').value = s.rewinders || '';
   loadDataPanel(); loadBackups(); showHelperState(); showPrintState(); loadRewind(); loadFloorLink();
   setSettingsSection(pref('setsec', 'data'));
 }
@@ -4910,6 +4916,10 @@ async function saveShared(btn) {
 }
 async function saveEncoders() {
   try { await api('/api/settings', {method: 'POST', body: {encoders: $('#s-encoders').value}}); await loadMeta(); $('#s-encoders').value = META.settings.encoders; toast('Encoder names saved'); ENCODERS_LOADED = false; await loadEncoders(); if (WORK) renderWorkKeep(); }
+  catch (e) { toast(e.message, true); }
+}
+async function saveRewinders() {
+  try { await api('/api/settings', {method: 'POST', body: {rewinders: $('#s-rewinders').value}}); await loadMeta(); $('#s-rewinders').value = META.settings.rewinders; toast('Rewinder names saved'); }
   catch (e) { toast(e.message, true); }
 }
 async function savePrinters() {

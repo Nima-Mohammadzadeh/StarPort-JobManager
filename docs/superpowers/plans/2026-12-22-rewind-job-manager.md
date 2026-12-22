@@ -57,13 +57,13 @@
 - `GET /api/rewind/config` returns `{"rewinders": [...], "db_id": "..."}`.
 
 - [ ] **Step 1: Write failing tests**
-  - `test_schema`: both tables and both columns exist; `PRAGMA user_version` is 11; deleting a job removes its requests and items.
+  - `test_schema`: both tables and both columns exist; `PRAGMA user_version` is 13; deleting a job removes its requests and items.
   - `test_one_draft_per_rewinder`: a second `draft` for the same job and `created_by` raises `sqlite3.IntegrityError`; another name, differing by more than case, is allowed.
-  - `test_db_id_survives`: `_v11_reprints` run twice leaves `db_id` unchanged.
+  - `test_db_id_survives`: `_v13_reprints` run twice leaves `db_id` unchanged.
   - `test_rewinder_names`: saving `"Dana\n dana ,Lee"` through `/api/settings` gives `rewinders == ["Dana", "Lee"]`; encoder names are unchanged.
-  - In `tests/test_restore.py`, `test_restore_keeps_reprints`: a sent request, its items and `rewound_at` survive backup and restore; a version 10 backup restores and gains the tables.
+  - In `tests/test_restore.py`, `test_restore_keeps_reprints`: a sent request, its items and `rewound_at` survive backup and restore; a version 12 backup restores and gains the tables.
 - [ ] **Step 2:** Run `tests/test_reprints.py tests/test_restore.py`. Expected: the new tests fail.
-- [ ] **Step 3: Implement.** Add `(11, "rewind: reprint requests and rewound rolls", _v11_reprints)`. If 11 is taken when this is built, use the next free number. Both foreign keys use `ON DELETE CASCADE`. Enforce one draft with a partial unique index on `(job_id, created_by COLLATE NOCASE) WHERE status='draft'`. Add `_v11_reprints` to the restore loop. The `rewinders` setting reuses `clean_encoders`. Copy the Encoders panel for a "Rewinders (rewind page)" panel.
+- [ ] **Step 3: Implement.** Add `(13, "rewind: reprint requests and rewound rolls", _v13_reprints)`. If 13 is taken when this is built, use the next free number. Both foreign keys use `ON DELETE CASCADE`. Enforce one draft with a partial unique index on `(job_id, created_by COLLATE NOCASE) WHERE status='draft'`. Add `_v13_reprints` to the restore loop. The `rewinders` setting reuses `clean_encoders`. Copy the Encoders panel for a "Rewinders (rewind page)" panel.
 - [ ] **Step 4:** Run the same files plus `tests/test_migrations.py`. Expected: pass.
 - [ ] **Step 5: Commit** `Rewind: add reprint tables and rewinder names`.
 

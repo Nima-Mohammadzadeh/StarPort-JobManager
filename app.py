@@ -55,6 +55,7 @@ import rollprint as ROLLPRINT
 import holds as HOLDS
 import job_proof as JPROOF
 import ready as READY
+import reprints as REPRINTS
 import epc_sample as SAMPLE
 import attention as ATTN
 from generators import decode_epc
@@ -243,6 +244,7 @@ def get_settings() -> dict:
         "rewind_base_url":       s.get("rewind_base_url", ""),
         "printers":              s.get("printers", DEFAULT_PRINTERS),
         "encoders":              s.get("encoders", ""),
+        "rewinders":             s.get("rewinders", ""),
         "auto_archive_hours":    _number_setting(s, "auto_archive_hours"),
     }
 
@@ -2007,6 +2009,14 @@ def api_floor_config():
     s = get_settings()
     return jsonify({"encoders": [n for n in s["encoders"].split("\n") if n.strip()],
                     "printers": [n for n in s["printers"].split("\n") if n.strip()]})
+
+
+@app.route("/api/rewind/config")
+def api_rewind_config():
+    """What the rewind page needs to start: who can mark labels, and which database a mark belongs to."""
+    with DB.connect() as conn:
+        db_id = conn.execute("SELECT value FROM _meta WHERE key='db_id'").fetchone()[0]
+    return jsonify({"rewinders": [n for n in get_settings()["rewinders"].split("\n") if n.strip()], "db_id": db_id})
 
 
 @app.route("/api/jobs/<int:job_id>/rolls/bulk", methods=["POST"])
@@ -4321,7 +4331,7 @@ def api_settings_save():
     data = json_body()
     allowed = {"btw_template_dir", "default_overage_pct", "backup_dir",
                "backup_interval_hours", "backup_auto", "backup_keep", "rewind_base_url", "printers",
-               "encoders", "auto_archive_hours"}
+               "encoders", "rewinders", "auto_archive_hours"}
     for k, label in (("backup_interval_hours", "Hours between backups"), ("backup_keep", "Backups to keep")):
         if data.get(k) not in (None, ""):
             try:
@@ -4345,7 +4355,7 @@ def api_settings_save():
                     v = "1" if v in (True, "1", 1, "true") else "0"
                 if k == "printers":
                     v = clean_printers(v)
-                if k == "encoders":
+                if k in ("encoders", "rewinders"):
                     v = clean_encoders(v)
                 if k == "auto_archive_hours":
                     try:

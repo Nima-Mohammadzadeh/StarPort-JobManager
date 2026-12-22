@@ -27,6 +27,7 @@ from datetime import datetime
 import holds as HOLDS
 import job_proof as JPROOF
 import ready as READY
+import reprints as REPRINTS
 import serial_store as SS
 import sheet_serials as SHEETS_SEQ
 import stock_parts as STOCK
@@ -200,6 +201,11 @@ def _v12_proof_facts(conn):
         conn.execute("ALTER TABLE jobs ADD COLUMN proof_facts TEXT")
 
 
+def _v13_reprints(conn):
+    """Rewind marks and reprints (reprints.py): the requests, rewound rolls and the database ID."""
+    REPRINTS.init_schema(conn)
+
+
 # (version, what it does, function). Add new steps at the end; never change one that has shipped.
 MIGRATIONS = [
     (1, "tables and columns as of Job Manager 3.3", _v1_baseline),
@@ -214,6 +220,7 @@ MIGRATIONS = [
     (10, "proof requests: who asked, needed by, and the email", _v10_requests),
     (11, "the proof version each job got", _v11_job_proof),
     (12, "what each job's proof said when it was copied", _v12_proof_facts),
+    (13, "rewind: reprint requests and rewound rolls", _v13_reprints),
 ]
 LATEST = MIGRATIONS[-1][0]
 

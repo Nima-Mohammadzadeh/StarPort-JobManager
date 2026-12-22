@@ -277,3 +277,45 @@ def test_preview_changes_nothing(jm, RB, capsys):
     assert RB.main([z]) == 0
     assert "Preview only" in capsys.readouterr().out
     assert _jobs(jm) == {"JOB-0001", "JOB-0002"}
+
+
+def test_restore_keeps_reprints(jm, RB):
+    job = jm.job(1)["job"]
+    with jm.db.connect() as c:
+        rid = c.execute("INSERT INTO reprint_requests (job_id, seq, status, created_by, created_at, sent_by) "
+                        "VALUES (?, 1, 'ready', 'Dana', '2026-12-22 10:00:00', 'Dana')", (job["id"],)).lastrowid
+        c.execute("INSERT INTO reprint_items (request_id, uid, roll_number, serial_from, serial_to, marked_by, marked_at) "
+                  "VALUES (?, 'u1', 1, 5, 7, 'Dana', '2026-12-22 10:00:00')", (rid,))
+        c.execute("UPDATE job_rolls SET rewound_at='2026-12-22 11:00:00', rewound_by='Dana' WHERE roll_number=1")
+        c.commit()
+    z = _zip(jm)
+    with jm.db.connect() as c:
+        c.execute("DELETE FROM reprint_requests")
+        c.execute("UPDATE job_rolls SET rewound_at=NULL, rewound_by=NULL")
+        c.commit()
+    RB.apply_restore(z, keep=False)
+    with jm.db.connect() as c:
+        assert [tuple(r) for r in c.execute("SELECT job_id, seq, status, sent_by FROM reprint_requests")] == \
+            [(job["id"], 1, "ready", "Dana")]
+        assert [tuple(r) for r in c.execute("SELECT uid, serial_from, serial_to FROM reprint_items")] == [("u1", 5, 7)]
+        assert tuple(c.execute("SELECT rewound_at, rewound_by FROM job_rolls WHERE roll_number=1").fetchone()) == \
+            ("2026-12-22 11:00:00", "Dana")
+
+
+def test_restoring_a_version_12_backup_adds_the_reprint_tables(jm, RB):
+    jm.job(1)
+    with jm.db.connect() as c:
+        for s in ("DROP TABLE reprint_items", "DROP TABLE reprint_requests",
+                  "ALTER TABLE job_rolls DROP COLUMN rewound_at", "ALTER TABLE job_rolls DROP COLUMN rewound_by",
+                  "DELETE FROM _meta WHERE key='db_id'", "PRAGMA user_version=12"):
+            c.execute(s)
+        c.commit()
+    z = _zip(jm)
+    RB.apply_restore(z)
+    with jm.db.connect() as c:           # before the app's own upgrade: the restore tool added them
+        assert c.execute("SELECT COUNT(*) FROM reprint_requests").fetchone()[0] == 0
+        assert c.execute("SELECT COUNT(*) FROM reprint_items").fetchone()[0] == 0
+        assert {"rewound_at", "rewound_by"} <= {r[1] for r in c.execute("PRAGMA table_info(job_rolls)")}
+        assert c.execute("SELECT value FROM _meta WHERE key='db_id'").fetchone()
+    jm.app.init_db()
+    assert _jobs(jm) == {"JOB-0001"}
