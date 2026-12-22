@@ -1,16 +1,12 @@
 @echo off
-title Job Manager - updater
-cd /d "%~dp0"
-rem The brackets matter: an update can replace this file while it runs, and Windows reads a bracketed block in one go.
-(
-    python --version >nul 2>&1
-    if errorlevel 1 (
-        echo Python is not installed or not on PATH. Install Python 3.10+ from python.org
-        echo and tick "Add Python to PATH" during setup.
-        pause
-        exit /b 1
-    )
-    python updater.py %*
+title Job Manager - update
+python --version >nul 2>&1
+if errorlevel 1 (
+    echo Python is not installed or not on PATH.
     pause
-    exit /b
+    exit /b 1
 )
+if not exist "%TEMP%\jobmanager_update" mkdir "%TEMP%\jobmanager_update"
+copy /y "%~dp0update.py" "%TEMP%\jobmanager_update\update.py" >nul
+rem One line, because this file may be replaced while it runs.
+python -I "%TEMP%\jobmanager_update\update.py" "%~dp0." & pause & exit /b

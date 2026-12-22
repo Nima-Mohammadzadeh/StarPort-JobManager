@@ -14,6 +14,10 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ## [Unreleased]
 
 ### Added
+- Double-click `update.bat` on the host PC to install the latest release. It makes a backup first and keeps your data and settings.
+- Double-click `revert.bat` to go back to the version before. It stops if that would lose work entered since the update.
+- Every desktop screen shows "Update required" with what's new when a newer release is out. `[updates] check = no` in `config.ini` turns it off.
+- After an update, pages left open say Job Manager was updated and offer Reload.
 - Tools > Customer data sheets: set up a customer's own data sheet without code. Columns are fixed text, a serial that counts up, or other columns joined; pick the EPC column and the first serial, and see the first rows before saving. New job, Batch add, Add data, tag scans and the sample check then treat it like CDO, Venture Research and Excelta. A sheet whose EPCs could repeat another's is refused. One that jobs have used can only be retired, and its EPC can't change.
 - Job > ⋯ > Add data sheet: gives an existing job without a UPC its customer's data sheet. It takes the next numbers, writes the data file and makes the roll tracker, with a preview first. A customer with no sheet yet can be set up from there. Refused once a roll has been started.
 - New job shows what is saved for the customer: each column of its data sheet, such as the prefix, and the next label's values. A customer with nothing saved can be set up from there once.
@@ -23,9 +27,6 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Each job remembers which proof version it got and shows it in Job info. If a newer version is approved, or the approval is undone, open jobs with the old one show a warning in the job, Roll tracking, the handheld page and Needs attention, with Get approved proof and Keep this proof. A job that hasn't started can't start until one of them is done; a running job is only warned. Jobs made before this are filled in from their history where possible.
 - The Approved proof check stays open until someone confirms it when the proof is for another customer, UPC, size or inlay than the job, or its PDF was changed after it was saved. Blanks and different spellings don't count. Only proofs copied from now on are compared.
 - Editing the UPC, size or inlay on an approved proof sends it back for approval. Filling in a blank one doesn't.
-- Every desktop screen shows "Update required" with what's new when a newer version is in the Updates folder on the share.
-- `update.bat` on the host PC watches that folder and installs the new version when you answer Y. It saves the current version and database first, and puts them back if the new version doesn't start.
-- After an update, pages left open say Job Manager was updated and offer Reload.
 
 ### Changed
 - Roll tracking: jobs with over 100 rolls fold into hundreds, then tens. Only the groups with a running roll or the selected roll start open.

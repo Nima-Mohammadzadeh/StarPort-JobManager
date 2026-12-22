@@ -43,5 +43,5 @@ browser =
 new_jobs = yes
 
 [updates]
-# Where new versions are put (zip files). Blank = 3 Encoding and Printing Files\Operations\Updates on the share.
-folder =
+# yes = this PC asks GitHub every half hour whether a newer release is out, and every screen shows "Update required".
+check = yes

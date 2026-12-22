@@ -6705,7 +6705,7 @@ async function tipPutBack(id) {
 
 /* ───────────────────────── update alert ───────────────────────── */
 /* update-logic:start */
-/* '' = nothing to say. The server was updated while this page was open, or a newer version is in the Updates folder. */
+/* '' = nothing to say. The server was updated while this page was open, or a newer release is out. */
 function updateAlertHtml(server, update, page, esc) {
   if (server && server !== page) return `<div class="upd-row"><b>Job Manager was updated to ${esc(server)}</b><span>Finish what you are typing, then reload this page.</span><button class="btn sm" onclick="location.reload()">Reload</button></div>`;
   if (!update) return '';
