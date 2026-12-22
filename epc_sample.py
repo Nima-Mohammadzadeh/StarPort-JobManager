@@ -30,12 +30,13 @@ def find(job, ranges, typed):
     sheet = None if job.get("upc") else job.get("data_sheet")
     epc = SEQ_FORMATS[sheet]["epc"] if sheet in SEQ_FORMATS else lambda s: generate_epc(job["upc"], s)
     # The end of an EPC is the end of its serial: in hex, except on the sheets that write the serial in decimal.
-    base = 16 if sheet in (None, CDO_SHEET) else 10
+    # Sheets set up in Tools say how their EPC ends (custom_sheets.py).
+    base, digits = SEQ_FORMATS.get(sheet, {}).get("tail") or (16 if sheet in (None, CDO_SHEET) else 10, MIN)
     try:
-        end = int(t[-MIN:], base)
+        end = int(t[-digits:], base)
     except ValueError:
         return None
-    step = base ** MIN
+    step = base ** digits
     for r in ranges:
         for serial in range(r["start"] + (end - r["start"]) % step, r["end"] + 1, step):
             if epc(serial).upper().endswith(t):
