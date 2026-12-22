@@ -11,6 +11,7 @@ import csv
 import itertools
 import os
 import uuid
+from collections import Counter
 from contextlib import closing
 
 from openpyxl import Workbook, load_workbook
@@ -43,18 +44,20 @@ def _delimiter(header_line):
     return max(",\t;|", key=lambda d: len(next(csv.reader([header_line], delimiter=d), [])))
 
 
-def _raw_rows(path, info):
-    """Every non-blank row of the first sheet with its values as stored, header first.
-    `info` receives what a copy needs: the sheet's title, or the delimiter and byte order mark."""
+def _raw_rows(path, info, formulas=False):
+    """(row number, values as stored, Excel cells) for every non-blank row of the first sheet.
+    `info` receives what a copy needs: the sheet's title, or the delimiter and byte order mark.
+    With `formulas`, Excel cells hold formulas rather than their saved values."""
     if path.lower().endswith(EXCEL_EXTS):
-        wb = load_workbook(path, read_only=True, data_only=True)
+        wb = load_workbook(path, read_only=True, data_only=not formulas)
         try:
             ws = wb.worksheets[0]
             ws.reset_dimensions()       # some programs store a wrong sheet size, which would cut off columns
             info["title"] = ws.title
-            for row in ws.iter_rows(values_only=True):
-                if any(v not in (None, "") for v in row):
-                    yield list(row)
+            for number, cells in enumerate(ws.iter_rows(), start=1):
+                values = [c.value for c in cells]
+                if any(v not in (None, "") for v in values):
+                    yield number, values, cells
         finally:
             wb.close()
     else:
@@ -63,37 +66,76 @@ def _raw_rows(path, info):
         with open(path, "r", encoding="utf-8-sig", newline="") as fh:
             info["delimiter"] = _delimiter(next((line for line in fh if line.strip()), ""))
             fh.seek(0)
-            for row in csv.reader(fh, delimiter=info["delimiter"]):
+            for number, row in enumerate(csv.reader(fh, delimiter=info["delimiter"]), start=1):
                 if any(v.strip() for v in row):
-                    yield row
+                    yield number, row, None
+
+
+def _head(rows):
+    """(first row, EPC column, whether that row is a heading, the data rows), or None without an EPC column."""
+    first = next(rows, None)
+    if first is None:
+        return None
+    sample = list(itertools.islice(rows, 3))
+    text = lambda r: [data_rolls._cell(v) for v in r[1]]
+    col = data_rolls.guess_columns(text(first), [text(r) for r in sample or [first]], "EPC")["epc"]
+    if col is None:
+        return None
+    headed = not (col < len(first[1]) and data_rolls._HEX.fullmatch(text(first)[col]))
+    return first, col, headed, itertools.chain([] if headed else [first], sample, rows)
+
+
+def _formats(cells):
+    return None if cells is None else [c.number_format for c in cells]
+
+
+def _uncalculated(path, blanks):
+    """Whether any of these blank cells, {row number: [column indexes]}, holds a formula."""
+    with closing(_raw_rows(path, {}, formulas=True)) as rows:
+        for number, _, cells in rows:
+            if any(cells[i].data_type == "f" for i in blanks.get(number, ())):
+                return True
+            if number >= max(blanks):
+                return False
+    return False
 
 
 def _find_in_file(path, wanted, found):
     """{EPC: row} for the wanted labels this file holds that `found` does not have yet.
-    Raises when a row differs from another one for the same label."""
+    Raises when a wanted row can't be copied as it is, or differs from another one for the same label."""
     name, new, info = os.path.basename(path), {}, {}
+    ext = os.path.splitext(name)[1].lower()
+    blanks, conflict = {}, None
     with closing(_raw_rows(path, info)) as rows:
-        header = next(rows, None)
-        if header is None:
+        head = _head(rows)
+        if head is None:
             return new
-        sample = list(itertools.islice(rows, 3))
-        text = lambda r: [data_rolls._cell(v) for v in r]
-        col = data_rolls.guess_columns(text(header), [text(r) for r in sample], "EPC")["epc"]
-        if col is None:
-            return new
+        (_, header, header_cells), col, headed, data = head
         columns = _trimmed(header)
-        for row in itertools.chain(sample, rows):
+        for number, row, cells in data:
             epc = _key(row[col]) if col < len(row) else ""
             if epc not in wanted:
                 continue
+            if not headed:
+                raise ReprintFileError(f"{name} has no heading row, so its labels can't be copied safely.")
+            # A formula with no saved value reads as blank. One that gave empty text is typed "str".
+            empty = [i for i, c in enumerate(cells or ()) if c.value is None and c.data_type != "str"]
+            if empty:
+                blanks[number] = empty
             same = (columns, _trimmed(row))
             other = found.get(epc) or new.get(epc)
             if other is None:
-                new[epc] = {"same": same, "header": header, "row": row, "col": col, "file": name, "info": info}
+                new[epc] = {"same": same, "header": header, "header_formats": _formats(header_cells), "row": row,
+                            "formats": _formats(cells), "col": col, "file": name,
+                            "ext": ".xlsx" if ext == ".xlsm" else ext, "info": info}
             elif other["same"] != same:
-                where = f"{name}" if other["file"] == name else f"{other['file']} and {name}"
-                raise ReprintFileError(f"Label …{epc[-5:]} has two different rows in {where}. "
-                                       "Fix the Data folder, then Retry.")
+                where = name if other["file"] == name else f"{other['file']} and {name}"
+                conflict = conflict or (f"Label …{epc[-5:]} has two different rows in {where}. "
+                                        "Fix the Data folder, then Retry.")
+    if blanks and _uncalculated(path, blanks):      # first: it is often why two rows differ
+        raise ReprintFileError(f"{name} has formulas that were never calculated. Open it in Excel, save it, then Retry.")
+    if conflict:
+        raise ReprintFileError(conflict)
     return new
 
 
@@ -124,15 +166,17 @@ def _find(job_dir, wanted):
     return found
 
 
-def _write_xlsx(path, header, rows, title):
+def _write_xlsx(path, rows, formats, title):
     wb = Workbook()
     ws = wb.active
     ws.title = title or "Reprint"
-    for r, row in enumerate([header, *rows], start=1):
-        for c, value in enumerate(row, start=1):
+    for r, (row, row_formats) in enumerate(zip(rows, formats), start=1):
+        for c, (value, number_format) in enumerate(zip(row, row_formats), start=1):
             cell = ws.cell(row=r, column=c, value=value)
             if isinstance(value, str):
                 cell.data_type = "s"            # text that starts with "=" is not a formula
+            if number_format:
+                cell.number_format = number_format
     wb.save(path)
 
 
@@ -153,42 +197,44 @@ def _stem(seq, rolls):
 
 
 def _write_checked(path, epcs, items):
-    """Write one group of rows to `path`, read it back and compare its EPCs with `epcs`."""
+    """Write one group of rows to `path`, read it back and compare its heading row and EPCs."""
     first = items[0]
     header, rows, info = first["header"], [i["row"] for i in items], first["info"]
-    if path.lower().endswith(EXCEL_EXTS):
-        _write_xlsx(path, header, rows, info.get("title"))
+    if first["ext"] == ".xlsx":
+        _write_xlsx(path, [header, *rows], [first["header_formats"], *(i["formats"] for i in items)], info["title"])
     else:
         _write_text(path, header, rows, info["delimiter"], info["bom"])
     with closing(_raw_rows(path, {})) as back:
-        next(back, None)
+        _, written, _ = next(back, (0, [], None))
+        if _trimmed(written) != first["same"][0]:
+            raise ValueError("the heading row read back is not the original one")
         col = first["col"]
-        if [_key(r[col]) if col < len(r) else "" for r in back] != epcs:
+        if [_key(r[col]) if col < len(r) else "" for _, r, _ in back] != epcs:
             raise ValueError("the labels read back are not the marked ones")
 
 
 def build(job_dir: str, seq: int, epcs: list, rolls: list) -> list:
     """Write the reprint file(s) for `epcs` (in label order) and return their full paths.
-    Labels whose files have different columns go to separate files."""
+    Labels whose files differ in columns or type go to separate files."""
     wanted = [_key(e) for e in epcs]
     if not wanted or not all(wanted):
         raise ReprintFileError("There are no labels to reprint, or one has no EPC.")
     wanted = dict.fromkeys(wanted)                      # in order, each label once
     found = _find(job_dir, wanted)
 
-    groups = {}                                         # header -> EPCs; ordered by each group's first label
+    groups = {}                                         # (columns, type) -> EPCs; ordered by each group's first label
     for epc in wanted:
-        groups.setdefault(found[epc]["same"][0], []).append(epc)
+        groups.setdefault((found[epc]["same"][0], found[epc]["ext"]), []).append(epc)
 
     out_dir = os.path.join(job_dir, "Reprints")
     stem, outputs, done, name = _stem(seq, rolls), [], [], "Reprints"
     try:
         os.makedirs(out_dir, exist_ok=True)
         # Write and check every file first, then give them their names.
-        for n, group in enumerate(groups.values(), start=1):
-            ext = os.path.splitext(found[group[0]]["file"])[1].lower()
-            ext = ".xlsx" if ext == ".xlsm" else ext
-            name = stem + (f" ({n})" if n > 1 else "") + ext
+        counts = Counter()
+        for (_, ext), group in groups.items():
+            counts[ext] += 1
+            name = stem + (f" ({counts[ext]})" if counts[ext] > 1 else "") + ext
             temp = os.path.join(out_dir, f"~{uuid.uuid4().hex}{ext}")
             outputs.append((temp, os.path.join(out_dir, name)))
             _write_checked(temp, group, [found[e] for e in group])
