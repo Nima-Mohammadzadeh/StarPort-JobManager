@@ -30,6 +30,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Ready to run checklist: the checks are numbered 1 to 6. A check keeps its number when only the open ones are shown.
 - When the connection drops, messages say "No answer from the server" and what to check, instead of "Failed to fetch". If something was being saved, the message says to check whether it was saved before trying again.
 
+### Fixed
+- Restoring a backup over a damaged database works on Windows. It could stop with "The process cannot access the file because it is being used by another process". The damaged files now go into the safety copy exactly as they were, including the newest work in `local.db-wal`.
+
 ## [3.11.0] - 2026-12-22
 
 ### Added
