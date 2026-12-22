@@ -137,7 +137,9 @@ function helpSearch(pages, q, max = 40) {
       score += t * 8 + Math.min(b, 12);
     }
     if (!ok && !exact.includes(p)) continue;
-    if (words.length > 1 && text.includes(q)) score += 20;    // the whole phrase, as typed
+    if (words.length > 1 && title.includes(q)) score += 40;   // the whole phrase, as typed
+    if (words.length > 1 && text.includes(q)) score += 20;
+    if (p.area && p.area.id === 'news') score -= 500;         // how-tos and fixes come before release notes
     hits.push({page: p, score, snippet: helpSnippet(p.text || '', words.length > 1 && text.includes(q) ? [q] : words)});
   }
   return hits.sort((a, b) => b.score - a.score).slice(0, max);

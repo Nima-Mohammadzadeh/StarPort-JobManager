@@ -105,3 +105,10 @@ test('photos added in the app show from the app, and only by number', () => {
   assert.match(h, /<figure><img src="\/help\/upload\/12" alt="Loading path"/);
   assert.ok(!/src="\/help\/upload\/\.\./.test(h));
 });
+
+test('the page named like the search comes first and release notes come last', () => {
+  const page = (id, area, title, text) => ({id, num: '', title, wi: '', text, area: {id: area, title: area}});
+  const hits = helpSearch([page('news/1', 'news', 'Version 1', "can't start ".repeat(9)), page('guide/ready', 'guide', 'Ready', "A job can't start, start, start."),
+    page('jm/cant-start', 'jm', "Job can't start yet", 'Close the checks.')], "can't start");
+  assert.deepStrictEqual(hits.map(h => h.page.id), ['jm/cant-start', 'guide/ready', 'news/1']);
+});
