@@ -5,22 +5,16 @@ Worked out from the database on every request: open jobs that need a proof, draf
 A job and a proof belong together when their UPC is the same. Customer names often differ, so they aren't compared.
 """
 import json
-import re
 from datetime import timedelta
 
 import proof_library as PLIB
+from proof_library import upc_key as _key
 from attention import OPEN, due_iso
 
 SLOW_DAYS = 5          # with the customer longer than this turns amber
 SOON_DAYS = 2          # a draft needed today or within this many days turns amber
 _WAITING = {"nsDesc": "description", "nsItem": "item number", "nsUpc": "UPC / EAN", "nsPlen": "company prefix",
             "nsPfx": "EPC prefix"}
-
-
-def _key(upc):
-    """A UPC as its digits without leading zeros, so 12, 13 and 14 digit spellings match. "" when it isn't one."""
-    d = re.sub(r"[\s-]", "", str(upc or ""))
-    return d.lstrip("0") if re.fullmatch(r"\d{11,14}", d) else ""
 
 
 def _jobs_by_upc(conn, today):

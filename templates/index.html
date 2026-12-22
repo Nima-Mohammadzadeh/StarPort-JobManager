@@ -3430,13 +3430,16 @@ function readyHand(w, line) {
   rbDraw();
   const b = document.querySelector('.rdy-hand .btn'); if (b) b.focus({preventScroll: true});
 }
+async function getProof(id) {
+  try { const r = await api(`/api/jobs/${id}/proof`, {method: 'POST'}); toast(r.warnings.length ? r.warnings[0] : 'Proof copied into the job', !!r.warnings.length); }
+  catch (e) { toast(e.message, true); }
+}
 async function readyFix(w, line) {
   const j = RB.job;
   if (line === 'proof') {
     if (RDY_BUSY) return;
     RDY_BUSY = true;
-    try { const r = await api(`/api/jobs/${j.id}/proof`, {method: 'POST'}); toast(r.warnings.length ? r.warnings[0] : 'Proof copied into the job', !!r.warnings.length); }
-    catch (e) { toast(e.message, true); }
+    await getProof(j.id);
     RDY_BUSY = false;
     return readyRefresh(j.id, w);
   }
@@ -6015,7 +6018,7 @@ async function saveRewind(btn) {
 /* Lines worked out by the server (attention.py); each has one button that deals with it, and Later. */
 let ATTN = {items: [], hidden: []}, ATTN_ALL = false, ATTN_HID = false;
 const ATTN_KIND = {running: 'Left running', complete: 'All rolls done', hold: 'On hold', due: 'Due soon', proof: 'No proof', late: 'Late'};
-const ATTN_ACT = {roll: 'Open roll', complete: 'Mark complete', hold: 'Update', hold_add: 'Add reason', priority: 'Add to Priority', open: 'Open job', folder: 'Open folder', late: 'Show them'};
+const ATTN_ACT = {roll: 'Open roll', complete: 'Mark complete', hold: 'Update', hold_add: 'Add reason', priority: 'Add to Priority', open: 'Open job', folder: 'Open folder', getproof: 'Get approved proof', late: 'Show them'};
 async function loadAttention() {
   try { ATTN = await api('/api/attention'); } catch (_) { return; }
   renderAttention();
@@ -6062,6 +6065,12 @@ async function attnAct(key, btn) {
   else if (a.type === 'priority') { await priorityChange('add', id); loadAttention(); }
   else if (a.type === 'open') openJob(id);
   else if (a.type === 'folder') openFolder(id, it.folder_path);
+  else if (a.type === 'getproof') {
+    btn.disabled = true;
+    await getProof(id);
+    if (jobOpen() && CURRENT && CURRENT.job.id === id) openJob(id, true);
+    refreshList(); loadAttention();
+  }
   else if (a.type === 'late') { STATUS_FILTER = 'late'; renderJobs(); $('#jobs-table').scrollIntoView({block: 'nearest'}); }
 }
 async function attnLater(key, mode) {

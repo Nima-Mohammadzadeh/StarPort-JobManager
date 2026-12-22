@@ -49,6 +49,7 @@ def _app_line(key, job):
         if job.get("proof_status") in ("found", "revising"):
             return True, "The approved proof is in the job folder"
         return False, ("A file was added to the Proof folder. Is it the approved proof?" if job.get("proof_status") == "added"
+                       else "The proof was not approved yet. Press Find proof once it is" if job.get("proof_status") == "unapproved"
                        else "No approved proof was found")
     if key == "layout":
         ribbon = RIBBON.with_ribbon(dict(job)).get("ribbon")

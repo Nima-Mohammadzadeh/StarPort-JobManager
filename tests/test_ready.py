@@ -192,7 +192,7 @@ def test_find_proof(jm, cl, monkeypatch):
     monkeypatch.setattr(jm.app.PROOFS, "attach", lambda *a, **k: calls.append(k) or dict(out))
     r = cl.post(f"/api/jobs/{jid}/proof")
     assert r.status_code == 404 and "not in the registry" in r.get_json()["error"] and not _line(cl, jid, "proof")["done"]
-    out.update(found=True, proof_id="PF-1", file="a.pdf", warnings=[])
+    out.update(found=True, status="found", proof_id="PF-1", file="a.pdf", warnings=[])
     assert cl.post(f"/api/jobs/{jid}/proof").status_code == 200
     assert _line(cl, jid, "proof")["by_app"] and all(k["print_it"] is False for k in calls)
 

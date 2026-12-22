@@ -12,6 +12,7 @@ import re
 from datetime import datetime, timedelta
 
 import holds as HOLDS
+import proof_library as PLIB
 from holds import next_working_day
 
 KINDS = ["running", "complete", "hold", "due", "proof", "late"]
@@ -172,9 +173,26 @@ def _due(jobs, rolls, conn, now):
 
 
 def _proof(jobs, rolls, conn, now):
-    return [_item("proof", j, "No approved proof was found when the job was made", j["customer"],
-                  {"type": "folder"}, ["missing"])
-            for j in jobs if j["proof_status"] == "missing"]
+    """Jobs whose proof wasn't found, wasn't approved, or was being revised. Says what the Proofs screen knows now."""
+    out, proofs = [], None
+    for j in jobs:
+        status = j["proof_status"]
+        if status not in ("missing", "unapproved", "revising"):
+            continue
+        proofs = PLIB.by_upc(conn) if proofs is None else proofs
+        mine = PLIB.for_job(proofs, j["upc"], j["customer"])
+        waiting, approved = any(p["waiting"] for p in mine), any(p["approved"] for p in mine)
+        if status == "revising":
+            words, act = (("A newer version of its proof is waiting for approval", "open") if waiting
+                          else ("A newer version of its proof is approved", "getproof"))
+        elif approved:
+            words, act = "The proof is approved now, but isn't in the job yet", "getproof"
+        elif waiting:
+            words, act = "The proof is not approved yet", "open"
+        else:
+            words, act = "No approved proof was found when the job was made", "folder"
+        out.append(_item("proof", j, words, j["customer"], {"type": act}, ["missing" if act == "folder" else words]))
+    return out
 
 
 def _late(jobs, rolls, conn, now):

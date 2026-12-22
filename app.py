@@ -674,11 +674,12 @@ def _print_roll_sheet(s, result):
 
 
 def _proof_status(s):
-    """What the Needs attention list knows about this job's proof: found, missing, or None (no UPC, Special job)."""
+    """What the Needs attention list knows about this job's proof: found, revising (a newer version awaits
+    approval), unapproved, missing, or None (no UPC, Special job)."""
     p = getattr(s, "proof", None)
     if p is None:
         return None
-    return "found" if p["found"] and p["file"] else "missing"
+    return p["status"]
 
 
 def _save_new_job(build, s):
@@ -703,7 +704,7 @@ def _save_new_job(build, s):
                          + (f" — {s.total_qty:,} labels in {len(s.rolls)} rolls" if s.rolls else "")
                          + (f"; serials {s.alloc['start']:,}–{s.alloc['end']:,} ({'specified by user' if s.manual_start else 'automatic'})"
                             if s.alloc else ""), s.created_by)
-            if _proof_status(s) == "missing":
+            if _proof_status(s) in ("missing", "unapproved"):
                 why = "; ".join(s.proof["warnings"]) or "the proof registry wasn't reachable"
                 log_activity(conn, "proof_missing", s.job_id, f"{s.ticket or s.job_number}: no proof found — {why}", s.created_by)
             conn.commit()
@@ -2460,7 +2461,7 @@ def api_job_ready(job_id):
 
 @app.route("/api/jobs/<int:job_id>/proof", methods=["POST"])
 def api_job_find_proof(job_id):
-    """Look for the approved proof again and copy it into the job. Never prints."""
+    """Find proof / Get approved proof: copy the approved proof into the job. Never prints, and never deletes an older one."""
     with DB.connect() as conn:
         job = _load_job(conn, job_id)
     if not job:
@@ -2472,9 +2473,12 @@ def api_job_find_proof(job_id):
     p = PROOFS.attach(job["upc"], job["customer"], job["folder_path"], print_it=False)
     if not (p["found"] and p["file"]):
         return err("No approved proof was found" + (f": {'; '.join(p['warnings'])}" if p["warnings"] else "."), 404)
+    folder, name = os.path.split(p["file"])
+    if job["proof_status"] == "revising" and any(f.lower().endswith(".pdf") and f != name for f in os.listdir(folder)):
+        p["warnings"].append("Proof copied. The older proof is still in the job's Proof folder, so remove it if it shouldn't be used.")
     clash = RIBBON.proof_mismatch(p.get("color"), job["ribbon_color"])
     with DB.connect() as conn:
-        conn.execute("UPDATE jobs SET proof_status='found', updated_at=? WHERE id=?", (now_str(), job_id))
+        conn.execute("UPDATE jobs SET proof_status=?, updated_at=? WHERE id=?", (p["status"], now_str(), job_id))
         log_activity(conn, "proof", job_id, f"{job_label(job)}: proof {p['proof_id']} copied to the job")
         conn.commit()
     return jsonify({"success": True, "proof_id": p["proof_id"], "warnings": p["warnings"] + ([f"Ribbon: {clash}"] if clash else [])})
@@ -2544,7 +2548,7 @@ def api_job_upload(job_id):
                          f"{job_label(job)}: added {', '.join(saved[:3])}{' and more' if len(saved) > 3 else ''} to {sub or 'job folder'}")
             conn.execute("UPDATE jobs SET updated_at=? WHERE id=?", (now_str(), job_id))
             if sub == "Proof":
-                conn.execute("UPDATE jobs SET proof_status='added' WHERE id=? AND proof_status='missing'", (job_id,))
+                conn.execute("UPDATE jobs SET proof_status='added' WHERE id=? AND proof_status IN ('missing','unapproved')", (job_id,))
             conn.commit()
     return jsonify({"success": True, "saved": saved})
 

@@ -674,6 +674,44 @@ def search(conn, q="", state="", customer="", label_size="", kind="", sort="cust
             "close": close and total > 0}
 
 
+def upc_key(upc):
+    """A UPC as its digits without leading zeros, so 12, 13 and 14 digit spellings match. "" when it isn't one."""
+    d = re.sub(r"[\s-]", "", str(upc or ""))
+    return d.lstrip("0") if re.fullmatch(r"\d{11,14}", d) else ""
+
+
+def by_upc(conn):
+    """{UPC key: its proofs}, each {"customer", "approved": version or None, "waiting": bool}. Waiting: a version newer
+    than the approved one is awaiting approval. Drafts don't count, and a proof with neither is left out."""
+    proofs = {}
+    for v in conn.execute("""SELECT p.id, p.customer, p.item, p.label_size, p.description, v.pf_number, v.state, v.pdf_path, v.sha256,
+                                    COALESCE(v.approved_on, v.proof_date, '') AS date, json_extract(v.spec, '$.fields.printcolor') AS color
+                               FROM proofs p JOIN proof_versions v ON v.proof_id=p.id
+                              WHERE v.state IN ('approved','awaiting') ORDER BY p.id, v.n"""):
+        p = proofs.setdefault(v["id"], {"item": v["item"], "customer": v["customer"], "approved": None, "waiting": False})
+        if v["state"] == "approved":
+            p.update(approved=dict(v), waiting=False)
+        else:
+            p["waiting"] = True
+    out = {}
+    for p in proofs.values():
+        if upc_key(p["item"]):
+            out.setdefault(upc_key(p["item"]), []).append(p)
+    return out
+
+
+def for_job(proofs, upc, customer):
+    """A job's proofs out of by_upc(): this customer's when they have one, approved or not, else anyone's for that UPC
+    (customer names often differ between a job and its proof)."""
+    mine = proofs.get(upc_key(upc), [])
+    return [p for p in mine if same_customer(p, customer)] or mine
+
+
+def same_customer(p, customer):
+    who = str(customer or "").strip().lower()
+    return bool(who) and (p["customer"] or "").strip().lower() == who
+
+
 def open_count(conn):
     return conn.execute("SELECT COUNT(DISTINCT proof_id) FROM proof_versions WHERE state IN ('draft','awaiting')").fetchone()[0]
 
