@@ -102,7 +102,7 @@ document.addEventListener('click', e => {
   e.preventDefault(); history.pushState(null, '', a.getAttribute('href')); render();
 });
 window.addEventListener('popstate', render);
-fetch('/api/help').then(r => r.ok ? r.json() : Promise.reject(new Error('Server said ' + r.status))).then(d => {
+fetch('/api/help').catch(() => { throw new Error('no answer from the server'); }).then(r => r.ok ? r.json() : Promise.reject(new Error('Server said ' + r.status))).then(d => {
   for (const a of d.areas) for (const p of a.pages) { p.area = a; p.text = mdPlain(p.md); PAGES.push(p); BY[p.id] = p; }
   const team = {id: 'team', num: '', title: 'Team tips', short: 'Team tips'};
   for (const t of d.tips || []) {
