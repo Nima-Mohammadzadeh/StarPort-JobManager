@@ -25,6 +25,7 @@ import sqlite3
 from datetime import datetime
 
 import holds as HOLDS
+import job_proof as JPROOF
 import ready as READY
 import serial_store as SS
 import sheet_serials as SHEETS_SEQ
@@ -188,6 +189,17 @@ def _v10_requests(conn):
             conn.execute(f"ALTER TABLE proof_versions ADD COLUMN {c} TEXT")
 
 
+def _v11_job_proof(conn):
+    """Which proof version each job got (job_proof.py), so an outdated one can be noticed."""
+    JPROOF.init_schema(conn)
+
+
+def _v12_proof_facts(conn):
+    """What a job's proof said when it was copied (job_proof.py), to compare with the job. Older jobs stay empty and are not compared."""
+    if "proof_facts" not in {r[1] for r in conn.execute("PRAGMA table_info(jobs)")}:
+        conn.execute("ALTER TABLE jobs ADD COLUMN proof_facts TEXT")
+
+
 # (version, what it does, function). Add new steps at the end; never change one that has shipped.
 MIGRATIONS = [
     (1, "tables and columns as of Job Manager 3.3", _v1_baseline),
@@ -200,6 +212,8 @@ MIGRATIONS = [
     (8, "holds: reason and who the job is waiting on", _v8_holds),
     (9, "ready to run checklist: ticks, and when a job passed", _v9_ready),
     (10, "proof requests: who asked, needed by, and the email", _v10_requests),
+    (11, "the proof version each job got", _v11_job_proof),
+    (12, "what each job's proof said when it was copied", _v12_proof_facts),
 ]
 LATEST = MIGRATIONS[-1][0]
 
