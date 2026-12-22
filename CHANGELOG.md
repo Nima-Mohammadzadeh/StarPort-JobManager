@@ -34,6 +34,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Jobs and Roll tracking remember the status you filter by on each PC. An empty list says why and offers Show all jobs.
 - Roll tracking: the job list is wider on larger screens, a desktop opens the job at the top of the list, and the job's header shows its status, due date and whether it is late.
 
+### Fixed
+- Restoring a backup over a damaged database works on Windows. It could stop with "The process cannot access the file because it is being used by another process". The damaged files now go into the safety copy exactly as they were, including the newest work in `local.db-wal`.
+
 ## [3.11.0] - 2026-12-22
 
 ### Added
