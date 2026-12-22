@@ -137,11 +137,6 @@ def submit(html_path, job_dir, label, note):
     _q.put((html_path, job_dir, label, note))
 
 
-def busy():
-    """True while a sheet is waiting or being printed."""
-    return _q.unfinished_tasks > 0
-
-
 def wait_idle():
     """Block until everything queued has been handled (tests)."""
     _q.join()

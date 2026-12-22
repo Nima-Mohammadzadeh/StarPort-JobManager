@@ -25,16 +25,6 @@ The Lead checks it in **Tools > Serial numbers**. Never edit the serial files by
 
 Click the note in the header and read what it says. If it stays, tell your Encoding Lead.
 
-### Update required {#update}
-
-A new version of Job Manager is ready. Keep working. Whoever looks after the host PC installs it:
-
-1. Pick a time when nobody is adding jobs. Job Manager closes for a minute or two.
-2. On the host PC, open **update.bat** in the Job Manager folder and answer **Y**.
-3. When your page says Job Manager was updated, click **Reload**.
-
-If the update can't be installed, the old version comes back by itself. Tell your Encoding Lead.
-
 ### Can't find a job {#job-missing}
 
 1. Clear the search box and set **Status** to **All**.

@@ -14,6 +14,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ## [Unreleased]
 
 ### Added
+- Double-click `update.bat` on the host PC to install the latest release. It makes a backup first and keeps your data and settings.
+- Double-click `revert.bat` to go back to the version before. It stops if that would lose work entered since the update.
 - Tools > Customer data sheets: set up a customer's own data sheet without code. Columns are fixed text, a serial that counts up, or other columns joined; pick the EPC column and the first serial, and see the first rows before saving. New job, Batch add, Add data, tag scans and the sample check then treat it like CDO, Venture Research and Excelta. A sheet whose EPCs could repeat another's is refused. One that jobs have used can only be retired, and its EPC can't change.
 - Job > ⋯ > Add data sheet: gives an existing job without a UPC its customer's data sheet. It takes the next numbers, writes the data file and makes the roll tracker, with a preview first. A customer with no sheet yet can be set up from there. Refused once a roll has been started.
 - New job shows what is saved for the customer: each column of its data sheet, such as the prefix, and the next label's values. A customer with nothing saved can be set up from there once.
@@ -54,9 +56,6 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Proofs: a proof can replace another item's proof when an item number changes. The old one is superseded when the new one is approved, and undoing the approval brings it back.
 - Proofs: opening a proof warns when its PDF was changed after it was filed. A changed PDF is not printed.
 - Proof builder: bold, italic, underline and a font for one text item. Click the item, then Aa.
-- Every desktop screen shows "Update required" with what's new when a newer version is in the Updates folder on the share.
-- `update.bat` on the host PC watches that folder and installs the new version when you answer Y. It saves the current version and database first, and puts them back if the new version doesn't start.
-- After an update, pages left open say Job Manager was updated and offer Reload.
 
 ### Changed
 - Roll tracking: jobs with over 100 rolls fold into hundreds, then tens. Only the groups with a running roll or the selected roll start open.
@@ -64,15 +63,15 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Ready to run checklist: the checks are numbered 1 to 6. A check keeps its number when only the open ones are shown.
 - Archive: sorting by ticket, customer or item is much faster on a large archive.
 - New job and Batch add no longer pick an older version of a template by themselves. The newest file for the same label ranks first, even when the older one was used last time.
+- Settings > Appearance shows each theme in its own colors, with a small picture of the app.
+- Forest and Vice: job statuses and late dates are easier to tell apart. Several of them were close to the same color.
+- Vice theme: its icon is now a beach (palm tree, sun and waves) in plain lines, like the other theme icons.
+- When the connection drops, messages say "No answer from the server" and what to check, instead of "Failed to fetch". If something was being saved, the message says to check whether it was saved before trying again.
 - New job: one Ribbon list instead of the Ribbon box and the Colored ribbon list. It shows the automatic ribbon for the material and label size, each stocked colored ribbon, and Other to pick or type one.
 - Job details: the main button follows the job. It says Start job before any roll starts, Roll tracking while rolls are left, Mark complete once every roll is done, and View completed job after that. Reopen job is in the ⋯ menu.
 - Questions like "Delete this note?" open in the app's own window, in your theme, and say what will happen. Esc cancels, and Cancel is the one selected when something would be lost.
 - Jobs and Roll tracking remember the status you filter by on each PC. An empty list says why and offers Show all jobs.
 - Roll tracking: the job list is wider on larger screens, a desktop opens the job at the top of the list, and the job's header shows its status, due date and whether it is late.
-- Settings > Appearance shows each theme in its own colors, with a small picture of the app.
-- Forest and Vice: job statuses and late dates are easier to tell apart. Several of them were close to the same color.
-- Vice theme: its icon is now a beach (palm tree, sun and waves) in plain lines, like the other theme icons.
-- When the connection drops, messages say "No answer from the server" and what to check, instead of "Failed to fetch". If something was being saved, the message says to check whether it was saved before trying again.
 - Ready to run: a job with no UPC and no proof now shows an open Proof line. Choose its proof, or close it with No proof needed.
 - The first start after this update upgrades the database to version 15 and saves a copy of it first. 3.11.0 can't open the upgraded database.
 

@@ -19,23 +19,18 @@ app, and a test checklist) is the separate **Job Manager 3.0 documentation**.
 
 ## Updating the app
 
-1. Put the new version's zip in `3 Encoding and Printing Files\Operations\Updates` on the share. GitHub's
-   **Download ZIP** of the release works as it is. It must have a higher version number than the one installed.
-2. Within a minute, everyone's screen shows **Update required** with what's new.
-3. On the host PC, open `update.bat` and answer **Y**. It closes the app when it is idle, saves a copy of the current
-   version and the database in `update_backups`, installs the new files, starts the app and checks that it runs.
-   If anything fails, the old version is put back.
+On the host PC, double-click **`update.bat`**. It shows the latest release and what's new, asks once, waits for you to close
+the Job Manager window, makes a backup, installs the release and starts it. `local.db`, `serial_registry`, `config.ini` and
+`backups` are yours and are never replaced.
 
-`update.bat` keeps watching the folder while its window is open. To have it always on, put a shortcut to it in the host
-PC's Startup folder (`shell:startup`). `config.ini` `[updates]` `folder` can name another folder. Anyone who can write to
-that folder can change the app, so keep it limited to the people who release updates.
+To go back to the version before, double-click **`revert.bat`**. If the update changed the database and work was entered
+since, it stops and says so, because going back would lose that work. Publish a fixed release and run `update.bat` instead.
 
-**First time only** (3.11.0 and older): copy `update.bat`, `updater.py` and `updates.py` into the Job Manager folder. That
-version can't close by itself, so the updater asks you to close its window.
-
-By hand, if ever needed: close the app, copy the new files over the existing Job Manager folder, and start `run.bat`.
-`local.db`, `serial_registry`, `config.ini` and `backups` are never part of the app files, so they stay as they are. The
-first start after an update brings the database up to date by itself (it prints `updated to version N`).
+- Only tagged releases (`3.10.0` or `v3.10.0`) are offered. A version on `main` without a tag is not.
+- The old files are kept in `backups\before-update-...`, for the last 5 updates.
+- First time only: copy `update.bat`, `revert.bat` and `update.py` into the Job Manager folder.
+- By hand, without the updater: close the app, copy the new files over the folder, and start `run.bat`. `revert.bat` can't
+  undo an update made this way.
 
 Job Manager never creates a database by itself. If it is started from a folder that has no database
 (for example a new copy unzipped somewhere else), it stops and says so instead of quietly starting
@@ -145,8 +140,6 @@ is flagged as a conflict.
 | `templates/rewind.html` | The rewind operators' page (tablets, phones) |
 | `templates/floor.html` | The encoders' page for Zebra RFID handhelds |
 | `run.bat`, `run.sh` | Start the app |
-| `update.bat`, `updater.py` | Install a new version from the Updates folder |
-| `updates.py` | Finds the newest version in the Updates folder (used by the alert and the updater) |
 | `new_install.bat` | Make the empty database for a brand-new install (once) |
 | `import_old.py`, `.bat` | Bring data over from the old app |
 | `seed_serials.py`, `.bat` | Find serials used before the app and reserve them |

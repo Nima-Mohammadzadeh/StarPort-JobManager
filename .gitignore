@@ -8,9 +8,7 @@ local.db*
 backups/
 serial_registry/
 template_thumbnails/
-update_backups/
-update.lock
-update.stop
+.update.json
 # licensed fonts: on the host PC only
 label_fonts/
 *.otf
