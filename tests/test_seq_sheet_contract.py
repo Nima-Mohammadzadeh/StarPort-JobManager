@@ -28,9 +28,24 @@ def _sheets():
         sys.modules.pop("generators", None)
 
 
-SHEETS = _sheets()
+# A sheet set up in Tools (custom_sheets.py) must keep the same rules. The fixture below saves it into each test's own app.
+CUSTOM_KEY, CUSTOM_CUSTOMER = "custom_1", "Contract Custom Co"
+CUSTOM_DEFN = {"customer": CUSTOM_CUSTOMER, "first_serial": 4_200, "epc_column": "EPC",
+               "columns": [{"header": "Prefix", "type": "text", "value": "AC0FFEE0AC0FFEE0"},
+                           {"header": "Serial", "type": "serial", "digits": 8, "base": "dec"},
+                           {"header": "EPC", "type": "combine", "template": "{Prefix}{Serial}"}]}
+SHEETS = _sheets() + [(CUSTOM_KEY, CUSTOM_CUSTOMER)]
 ids = [k for k, _ in SHEETS]
 each = pytest.mark.parametrize("sheet,customer", SHEETS, ids=ids)
+
+
+@pytest.fixture(autouse=True)
+def _custom_sheet(request, monkeypatch):
+    if "sheet" in request.fixturenames and request.getfixturevalue("sheet") == CUSTOM_KEY:
+        request.getfixturevalue("jm")
+        custom = sys.modules["custom_sheets"]
+        monkeypatch.setattr(custom, "_new_key", lambda: CUSTOM_KEY)
+        custom.save(CUSTOM_DEFN, who="test")
 
 
 # ── helpers ───────────────────────────────────────────────────────────────────
