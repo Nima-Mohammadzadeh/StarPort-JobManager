@@ -13,6 +13,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+## [3.10.0] - 2026-12-22
+
 ### Added
 - Proofs opens on what you are working on: drafts, proofs with the customer and jobs with no proof, with the selected one beside the list. New request saves an emailed request as a draft, with who asked, when it is needed and the email. The full list is under Archive. A draft that is no longer needed can be deleted.
 - Proof builder: pick a layout, type the label and Job Manager makes the proof PDF.
@@ -22,7 +24,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - New jobs use the proof approved on the Proofs screen, and the Excel registry for proofs that were never imported. If the proof is approved after the job was made, or a newer version is, Needs attention offers Get approved proof.
 - Hold asks why: putting a job on hold now asks for a reason, who it is waiting on and your name. The reason shows on the job, in the jobs table, in Roll tracking and on the handheld, and it can be changed later. Jobs can be put on hold before they start. Starting a roll on a held job shows the reason and asks first.
 - Proofs: a new Proofs screen under Jobs. Search every proof by any of its details (customer, UPC, item, size, inlay, notes, proof number), with small typos in words forgiven, filter with one entry per size however it was typed, preview and print its PDF, add a proof or a new version from a PDF, and mark a version approved with the date, who approved it and a reference. Older versions stay viewable and every change is logged. Import old registry brings in the Excel proof registry once, and Export writes it back out as a workbook.
-- Jobs: a Needs attention list beside the job table, above Priority and Activity (above the table on narrow windows), shows rolls left running overnight, jobs with every roll done but not completed, holds with no note after 2 days, jobs due soon that haven't started, jobs whose proof wasn't found, and how many jobs are late. It shows 3 lines until Show all is pressed. Each line has one button to deal with it, and Later hides it for everyone until tomorrow, for 3 days, or until something changes. New jobs now record whether their proof was found.
+- Jobs: a Needs attention list beside the job table, above Priority and Activity (above the table on narrow windows), shows rolls left running overnight, jobs with every roll done but not completed, holds after 1 working day and who they are waiting on, jobs due soon that haven't started, jobs whose proof wasn't found, and how many jobs are late. It shows 3 lines until Show all is pressed. Each line has one button to deal with it, and Later hides it for everyone until tomorrow, for 3 days, or until something changes. New jobs now record whether their proof was found.
 - Help at the bottom of the left menu: short how-tos and fixes, with search.
 - "?" buttons on each screen, the floor page and the rewind tablet open Help.
 - Team tips: anyone can add one, with photos. Tips show in search.
@@ -30,7 +32,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Tools > Roll tracker from data file: build a job's rolls from its Excel or CSV file, with a preview.
 
 ### Changed
-- Holds show in Needs attention after 1 working day, even if the job has a note, and the line says who the job is waiting on. Resume puts a job that never started back to Pending.
+- The first start after this update upgrades the database to version 10 and saves a copy of it first. 3.9.0 can't open the upgraded database. When updating, copy the `static` folder too.
+- Resume puts a job that never started back to Pending.
 - Themes: Ocean is now the default. The button at the top switches between light and dark, and the other themes moved to Settings -> Appearance. The phone pages keep the light/dark button and follow the theme last used on that device.
 - Removed the hidden Roll Runner game and its leaderboard.
 
