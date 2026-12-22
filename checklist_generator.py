@@ -6,6 +6,8 @@ from html import escape as _esc
 from datetime import datetime
 
 import ribbon as RIBBON
+from generators import safe_folder_name
+from safe import explain, inside
 
 
 def generate_checklist_html(job_dir, job_data):
@@ -403,13 +405,13 @@ header{{
 </html>"""
 
         os.makedirs(job_dir, exist_ok=True)
-        out_path = os.path.join(job_dir, f"Encoding Checklist - {job_number}.html")
+        out_path = inside(job_dir, f"Encoding Checklist - {safe_folder_name(job_data.get('job_number'))}.html")
         with open(out_path, "w", encoding="utf-8") as f:
             f.write(html)
         result["success"] = True
         result["path"]    = out_path
 
     except Exception as e:
-        result["error"] = str(e)
+        result["error"] = explain(e)
 
     return result
