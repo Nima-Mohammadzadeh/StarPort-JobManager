@@ -1707,6 +1707,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
         <button class="btn sm" onclick="archiveExport()" title="Download every archived job that matches the filters, for Excel">Export CSV</button>
       </span>
     </div>
+    <div class="loaderr" id="ar-err" role="alert" hidden></div>
     <div class="tablewrap archive-wrap" id="archive-wrap"><table class="jobs" id="archive-table">
       <thead><tr id="archive-head"></tr></thead>
       <tbody id="archive-body"></tbody>
@@ -2723,8 +2724,9 @@ async function loadArchive(refresh) {
   const req = ++AR_REQ, wrap = $('#archive-wrap');
   wrap.setAttribute('aria-busy', 'true'); wrap.classList.add('loading');
   const p = archiveParams(); if (!AR_META) p.set('meta', '1');   // filter choices once per visit
-  let d; try { d = await api('/api/archive?' + p); } catch (e) { if (req === AR_REQ) { wrap.classList.remove('loading'); toast(e.message, true); } return; }
+  let d; try { d = await api('/api/archive?' + p); } catch (e) { if (req === AR_REQ) archiveFailed(e); return; }
   if (req !== AR_REQ) return;                       // a newer request is already on its way
+  loadErr('ar-err');
   wrap.classList.remove('loading'); wrap.setAttribute('aria-busy', 'false');
   AR.page = d.page;
   if (d.customers) { AR_META = {customers: d.customers, statuses: d.statuses};
@@ -2750,6 +2752,12 @@ async function loadArchive(refresh) {
   archiveSelUi();
   archivePager(d);
   if (!refresh) wrap.scrollTop = 0;
+}
+/* The jobs already on screen stay there, under the message and its Retry button. */
+function archiveFailed(e) {
+  const wrap = $('#archive-wrap'); wrap.classList.remove('loading'); wrap.setAttribute('aria-busy', 'false');
+  loadErr('ar-err', 'the archive', e, () => loadArchive());
+  if (!$('#archive-head').children.length) $('#archive-body').innerHTML = '<tr><td><div class="empty">The archive could not be loaded.</div></td></tr>';
 }
 function fillSelect(sel, items, allLabel) {
   const el = $(sel), cur = el.value;
@@ -4804,7 +4812,8 @@ function tlRenderDetail(t) {
     ${t.missing ? '<div class="td-warn" role="alert">The file is no longer on disk. Rescan the folder, or replace it with a new file.</div>' : ''}
     <div class="td-img">${t.has_thumb ? `<img src="${thumbUrl(t.id)}" alt="Preview of ${esc(t.name)}">` : 'No preview yet'}</div>
     <div style="margin-top:6px"><label class="btn sm quiet" style="display:inline-block">${t.has_thumb ? 'Change preview image' : 'Add preview image'}
-      <input type="file" accept="image/*" hidden onchange="tlPreview(${t.id}, this)"></label></div>
+      <input type="file" accept="image/*" hidden onchange="tlPreview(${t.id}, this)"></label>
+      ${t.added_picture ? `<button type="button" class="btn sm quiet" onclick="tlPictureRemove()">Remove added picture</button>` : ''}</div>
     <h2>${esc(t.name)}</h2>
     <div class="td-path"><span>${esc(t.file_path)}</span><button type="button" class="btn sm quiet" onclick="tlCopyPath()">Copy path</button></div>
     <dl class="td-meta"><dt>Folder</dt><dd>${esc(t.folder || 'Top level')}</dd><dt>Size</dt><dd>${kb(t.size)}</dd>
@@ -4817,6 +4826,7 @@ function tlRenderDetail(t) {
       <button type="button" class="btn" onclick="tlDuplicate()">Duplicate</button>
       <button type="button" class="btn danger full" onclick="tlRemove()">Remove from library</button></div>
     <p class="td-note">BarTender files can't be edited in the browser. Download, change it in BarTender, then use Replace file. The old file is kept under Previous versions.</p>
+    ${t.same_label.length ? `<div class="td-sec"><h3>Other files for the same label</h3><ul>${t.same_label.map(f => `<li><a role="button" tabindex="0" onclick="tlSelect(${f.id})" onkeydown="if(event.key==='Enter')tlSelect(${f.id})" title="${esc(f.folder || 'Top level')}">${esc(f.name)}</a><span class="sub" style="white-space:nowrap">${esc(day(f.modified))}</span></li>`).join('')}</ul></div>` : ''}
     <div class="td-sec"><h3>Used on jobs</h3>${t.jobs.length ? `<ul>${t.jobs.map(j => `<li><a onclick="openJob(${j.id})">${esc(j.customer || '')} ${esc(j.job_ticket || j.job_number)}</a><span class="sub">${esc(j.status)}</span></li>`).join('')}</ul>${jobsMore > 0 ? `<p class="td-note">and ${fmt(jobsMore)} more</p>` : ''}` : '<p class="td-note">No job has copied this template yet.</p>'}</div>
     <div class="td-sec"><h3>Previous versions</h3>${t.versions.length ? `<ul>${t.versions.map(v => `<li><a href="/api/templates/${t.id}/versions/${encodeURIComponent(v.file)}">${esc(v.modified)}</a><span class="sub">${kb(v.size)}</span></li>`).join('')}</ul>` : '<p class="td-note">None. Replacing the file saves the old one here.</p>'}</div>`;
 }
@@ -4871,6 +4881,13 @@ async function tlReplace(id, input) {
   if (!await tlWho()) return;
   const fd = new FormData(); fd.append('file', f);
   try { await api(`/api/templates/${id}/replace`, {method: 'POST', body: fd}); toast('File replaced'); await tlRefresh(id); }
+  catch (e) { toast(e.message, true); }
+}
+async function tlPictureRemove() {
+  const t = TL.cur;
+  if (!confirm(`Remove the added picture from "${t.name}"?\n\nThe template file isn't changed.`)) return;
+  if (!await tlWho()) return;
+  try { await api(`/api/templates/${t.id}/thumbnail`, {method: 'DELETE'}); toast('Added picture removed'); TL.v = Date.now(); await tlRefresh(t.id); }
   catch (e) { toast(e.message, true); }
 }
 async function tlRemove() {

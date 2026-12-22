@@ -119,6 +119,8 @@ Finished jobs move to **Archive**. **Move back to jobs** brings one back.
 - **Export CSV** downloads every job that matches the search and filters, for Excel.
 - Cancelled jobs move here by themselves too, unless that is turned off in Settings.
 
+If the list can't be loaded, press **Retry**.
+
 ### Proofs {#proofs}
 
 **Working on** lists drafts, proofs with the customer and jobs with no proof. **Archive** has every proof.
@@ -145,6 +147,10 @@ Don't have a detail yet? Tick **Waiting on customer** and press **Save draft**. 
 ### Templates {#templates}
 
 Search for a BarTender template by customer, UPC or name.
+
+Open a template to see **Other files for the same label**, newest first.
+
+**Remove added picture** takes off a wrong picture. The template file isn't changed.
 
 To change one:
 

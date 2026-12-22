@@ -64,6 +64,7 @@ import stock_parts as STOCK
 import ribbon as RIBBON
 import custom_sheets as CUSTOM
 import data_rolls as DATA_ROLLS
+import template_groups as TGROUPS
 import help_pages as HELP
 import help_store as HELP_STORE
 
@@ -3763,7 +3764,27 @@ def api_template_detail(tid):
     t["missing"] = not os.path.isfile(row["file_path"])
     t["jobs"] = jobs
     t["versions"] = _tpl_versions(root, os.path.splitext(base)[0])
+    t["added_picture"] = bool(_added_pictures(tid))
+    t["same_label"] = _tpl_same_label(root, tid)
     return jsonify(t)
+
+
+def _tpl_same_label(root, tid):
+    """The other files for this template's label, newest first."""
+    with DB.connect() as conn:
+        rows = [dict(r, folder=_tpl_rel_dir(root, r["file_path"])) for r in
+                conn.execute("SELECT id, name, file_path, file_mtime FROM btw_templates WHERE active=1")]
+    group = next((g for g in TGROUPS.by_label(rows).values() if any(r["id"] == tid for r in g)), [])
+    return [{"id": r["id"], "name": r["name"], "folder": r["folder"], "modified": r["file_mtime"]}
+            for r in group if r["id"] != tid and os.path.isfile(r["file_path"])]
+
+
+def _added_pictures(tid):
+    """The picture files people added to this template on the Templates page."""
+    try:
+        return [os.path.join(THUMBNAIL_DIR, f) for f in os.listdir(THUMBNAIL_DIR) if os.path.splitext(f)[0] == str(tid)]
+    except OSError:
+        return []
 
 
 def _tpl_versions(root, stem):
@@ -4110,6 +4131,26 @@ def start_template_sync():
 def api_thumb_get(tid):
     p = _thumb_for(tid)
     return send_file(p, max_age=0) if p else abort(404)
+
+
+@app.route("/api/templates/<int:tid>/thumbnail", methods=["DELETE"])
+def api_thumb_delete(tid):
+    row = _tpl_get(tid)
+    if not row:
+        return err("Template not found", 404)
+    pics = _added_pictures(tid)
+    if not pics:
+        return err("This template has no added picture", 404)
+    try:
+        for p in pics:
+            os.remove(p)
+    except OSError:
+        return err("The picture couldn't be removed. Close it if it is open somewhere, then try again.")
+    with DB.connect() as conn:
+        conn.execute("UPDATE btw_templates SET thumbnail_path=NULL, updated_at=? WHERE id=?", (now_str(), tid))
+        _tpl_log(conn, f"Added picture removed from template {row['name']}")
+        conn.commit()
+    return jsonify({"success": True})
 
 
 @app.route("/api/templates/<int:tid>/thumbnail", methods=["POST"])
