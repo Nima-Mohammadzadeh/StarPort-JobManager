@@ -2017,7 +2017,7 @@ def api_floor_config():
 def api_rewind_config():
     """What the rewind page needs to start: who can mark labels, and which database a mark belongs to."""
     with DB.connect() as conn:
-        db_id = conn.execute("SELECT value FROM _meta WHERE key='db_id'").fetchone()[0]
+        db_id = REPRINTS.db_id(conn)
     return jsonify({"rewinders": [n for n in get_settings()["rewinders"].split("\n") if n.strip()], "db_id": db_id})
 
 
@@ -2045,34 +2045,50 @@ def api_reprints(job_id):
         return jsonify({"requests": REPRINTS.view(conn, job)})
 
 
+def _saved_mark(conn, job_id, uid):
+    """The answer for a uid that was saved before, or None."""
+    saved = REPRINTS.find_mark(conn, uid)
+    if not saved:
+        return None
+    if saved[0] != job_id:
+        return err("That mark ID was already used on a different job.", 409)
+    return jsonify(saved[1])
+
+
+def _markable_roll(conn, job, number):
+    """(the roll as a dict, None), or (None, why its labels can't be marked). Reads the database only."""
+    if (blocked := _reprint_blocked(job)):
+        return None, blocked
+    row = conn.execute("SELECT * FROM job_rolls WHERE job_id=? AND roll_number=?", (job["id"], number)).fetchone()
+    if not row:
+        return None, err("That roll isn't in this job")
+    if not REPRINTS.can_mark(job, dict(row)):
+        return None, err("Labels can't be marked on this roll, because its label numbers aren't certain.", 409)
+    return dict(row), None
+
+
 @app.route("/api/jobs/<int:job_id>/reprints/marks", methods=["POST"])
 def api_reprint_mark(job_id):
-    """Mark one label, or a range of them, on a roll. uid is made on the device, so a retry saves nothing new."""
+    """Mark one label, or a range of them, on a roll. uid is made on the device, so a retry saves nothing new.
+    The tags are looked up before the write lock is taken: a lookup can read the share and the serial registry."""
     data = json_body()
     uid, who = text_of(data, "uid"), _reprint_who(data)
-    if not uid:
-        return err("The mark has no ID. Reload the page.")
+    if not re.fullmatch(r"[A-Za-z0-9-]{1,64}", uid):
+        return err("The mark has no usable ID. Reload the page.")
+    number = text_of(data, "roll_number")
     with DB.connect() as conn:
-        job = _load_job(conn, job_id)
-        if job:
-            ensure_rolls(conn, job)
-        job = _lock_job(conn, job_id)
-        if (saved := REPRINTS.find_mark(conn, uid)):                 # before every other check: a retry never fails
-            if saved[0] != job_id:
-                return err("That mark ID was already used on a different job.", 409)
-            return jsonify(saved[1])
+        if (answer := _saved_mark(conn, job_id, uid)):               # before every other check: a retry never fails
+            return answer
         if not who:
             return err("Enter your name first")
-        if text_of(data, "db_id") != conn.execute("SELECT value FROM _meta WHERE key='db_id'").fetchone()[0]:
+        if text_of(data, "db_id") != REPRINTS.db_id(conn):
             return err("This mark was made on a different Job Manager database, so it wasn't saved.", 409)
-        if (blocked := _reprint_blocked(job)):
-            return blocked
-        number = text_of(data, "roll_number")
-        roll = conn.execute("SELECT * FROM job_rolls WHERE job_id=? AND roll_number=?", (job_id, number)).fetchone()
-        if not roll:
-            return err("That roll isn't in this job")
-        if not REPRINTS.can_mark(job, dict(roll)):
-            return err("Labels can't be marked on this roll, because its label numbers aren't certain.", 409)
+        job = _load_job(conn, job_id)
+        if job and not _reprint_blocked(job):
+            ensure_rolls(conn, job)
+        roll, refusal = _markable_roll(conn, job, number)
+        if refusal:
+            return refusal
         serials = []
         for epc in (text_of(data, "epc_from"), text_of(data, "epc_to") or text_of(data, "epc_from")):
             hit = _lookup(conn, epc, job_id)
@@ -2082,8 +2098,17 @@ def api_reprint_mark(job_id):
             if tag["roll_number"] != roll["roll_number"]:
                 return err(f"Label {tag['label_no']} is from roll {tag['roll_number']}, not roll {roll['roll_number']}.", 409)
             serials.append(tag["serial"])
+
+        job = _lock_job(conn, job_id)                                # from here on, nothing that touches files
+        if (answer := _saved_mark(conn, job_id, uid)):
+            return answer
+        roll, refusal = _markable_roll(conn, job, number)
+        if refusal:
+            return refusal
+        if not all(roll["serial_start"] <= n <= roll["serial_end"] for n in serials):
+            return err("That roll changed while the tag was being checked. Scan it again.", 409)
         try:
-            mark = REPRINTS.add_mark(conn, job, dict(roll), uid, *serials, text_of(data, "reason"), who, datetime.now())
+            mark = REPRINTS.add_mark(conn, job, roll, uid, *serials, text_of(data, "reason"), who, datetime.now())
         except REPRINTS.ReprintError as e:
             return err(str(e), 409)
         conn.commit()

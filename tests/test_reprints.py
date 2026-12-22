@@ -306,3 +306,90 @@ def test_stamp_changes(jm):
     d.sql("DELETE FROM activity WHERE kind='reprint'")                       # the marks alone must move the stamp
     seen.append(stamp())
     assert len(set(seen)) == len(seen), seen
+
+
+def test_tags_are_checked_without_the_write_lock(jm, monkeypatch):
+    """Reading the share or the serial registry can be slow, and must not hold up other writers."""
+    d = Desk(jm)
+    res, code = jm.app.create_job({"customer": "GO2", "title": "Tags", "job_ticket": "G1", "job_type": "special",
+                                   "data_sheet": "go2_rand", "quantity": 10, "lpr": 50})
+    assert code == 201, res
+    free = []
+
+    def watched(real):
+        def call(*a, **kw):
+            with jm.db.connect() as c:
+                c.execute("PRAGMA busy_timeout=0")
+                try:
+                    c.execute("BEGIN IMMEDIATE")
+                    c.rollback()
+                    free.append(real.__name__)
+                except sqlite3.OperationalError:
+                    free.append("LOCKED in " + real.__name__)
+            return real(*a, **kw)
+        return call
+
+    monkeypatch.setattr(jm.app, "read_go2_epcs", watched(jm.app.read_go2_epcs))
+    monkeypatch.setattr(jm.app.SS, "check_range", watched(jm.app.SS.check_range))
+    _refused(d.post(d.body("u1", 1, epc_from="E2004" + "A" * 19)))           # looked for in the GO2 sheets
+    _refused(d.post(d.body("u2", 1, epc_from=d.epc(1, 90_000))))             # looked for in the registry
+    assert free == ["read_go2_epcs", "check_range"]
+
+
+def test_roll_changed_after_the_tag_was_checked(jm, monkeypatch):
+    d = Desk(jm)
+    real, calls = jm.app._lookup, []
+
+    def then_the_roll_moves(*a, **kw):
+        hit = real(*a, **kw)
+        calls.append(1)
+        if len(calls) == 2:                                   # after the last tag, before the lock
+            d.sql("UPDATE job_rolls SET serial_start=serial_start+1000, serial_end=serial_end+1000 "
+                  "WHERE job_id=? AND roll_number=1", d.id)
+        return hit
+
+    monkeypatch.setattr(jm.app, "_lookup", then_the_roll_moves)
+    _refused(d.post(d.body("u1", 1)), "changed")
+    assert d.rows() == (0, 0)
+
+
+def test_refused_mark_makes_no_rolls(jm):
+    d = Desk(jm)
+    good = d.body("u1", 1)
+    d.sql("DELETE FROM job_rolls WHERE job_id=?", d.id)
+    _refused(d.post({**good, "operator": ""}), "name")
+    _refused(d.post({**good, "db_id": "another"}), "database")
+    d.sql("UPDATE jobs SET status='Cancelled' WHERE id=?", d.id)
+    _refused(d.post(good), "cancelled")
+    assert d.sql("SELECT COUNT(*) FROM job_rolls WHERE job_id=?", d.id) == [(0,)]
+
+
+def test_uid_shape(jm):
+    d = Desk(jm)
+    for uid in ("", "a b", "a/b", "a_b", "é1", "x" * 65):
+        r = d.post(d.body(uid, 1))
+        assert r.status_code == 400 and r.get_json()["error"], uid
+    assert d.rows() == (0, 0)
+    d.mark(str(uuid.uuid4()), 1)
+    d.mark("x" * 64, 2)
+
+
+def test_accented_names_share_one_draft(jm):
+    d = Desk(jm)
+    d.mark("u1", 1, who="José")
+    _refused(d.post(d.body("u2", 1, who="JOSÉ")), "already")
+    d.mark("u3", 2, who="JOSÉ")
+    assert d.rows() == (1, 2)
+    assert d.remove("u1", "josé").status_code == 200
+    assert d.send("JOSÉ").status_code == 200
+
+
+def test_can_mark_needs_every_condition(jm):
+    can_mark = jm.app.REPRINTS.can_mark
+    job = {"job_type": "standard", "upc": "081000000001", "data_sheet": None}
+    roll = {"serial_start": 101, "serial_end": 150, "quantity": 50}
+    assert can_mark(job, roll) is True
+    for change in ({"job_type": "special"}, {"upc": None}, {"upc": ""}, {"data_sheet": "cdo"}):
+        assert can_mark({**job, **change}, roll) is False, change
+    for change in ({"serial_start": None}, {"serial_end": None}, {"quantity": 49}, {"quantity": 51}):
+        assert can_mark(job, {**roll, **change}) is False, change

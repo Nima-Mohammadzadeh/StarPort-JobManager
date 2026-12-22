@@ -43,6 +43,10 @@ def init_schema(conn):
 
 
 # ---------------------------------------------------------------- reading
+def db_id(conn):
+    return conn.execute("SELECT value FROM _meta WHERE key='db_id'").fetchone()[0]
+
+
 def can_mark(job, roll):
     """Label numbers are only right on a standard UPC job whose roll has one serial per label."""
     start, end = roll["serial_start"], roll["serial_end"]
@@ -100,8 +104,9 @@ def view(conn, job):
 
 # ---------------------------------------------------------------- changing
 def _draft(conn, job_id, who):
-    return conn.execute("""SELECT * FROM reprint_requests WHERE job_id=? AND status='draft'
-                           AND created_by=? COLLATE NOCASE""", (job_id, who)).fetchone()
+    """This rewinder's draft. Compared here because SQLite only ignores the case of ASCII letters."""
+    rows = conn.execute("SELECT * FROM reprint_requests WHERE job_id=? AND status='draft' ORDER BY id", (job_id,))
+    return next((r for r in rows if r["created_by"].lower() == who.lower()), None)
 
 
 def _reason(reason):
