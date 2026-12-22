@@ -306,3 +306,13 @@ sent = [post("/api/suggestions", {"text": t, "name": who})["result"] for t, who 
     ("Put the label size on the roll sheet in bigger type.", "Priya"), ("A second scanner at the rewind table.", ""),
     ("Show the due date on the floor page.", "Sam"))]
 post(f"/api/suggestions/{sent[0]}/complete", {"by": "Dana"})
+
+# Tools > Customer data sheets: one that a job uses.
+key = post("/api/custom-sheets", {"customer": "Northline Labs", "first_serial": 1201, "epc_column": "EPC", "operator": "Dana", "columns": [
+    {"header": "Prefix", "type": "text", "value": "4E4C5200000000"}, {"header": "Serial", "type": "serial", "digits": 10, "base": "dec"},
+    {"header": "Barcode", "type": "combine", "template": "NL-{Serial:last 6}"}, {"header": "EPC", "type": "combine", "template": "{Prefix}{Serial}"}]})["sheet"]["sheet_key"]
+post("/api/jobs", {"customer": "Northline Labs", "title": "Sample kit label", "job_ticket": "40190", "job_type": "special",
+                   "data_sheet": key, "quantity": 500, "lpr": 250, "label_size": "2 x 1", "created_by": "Dana"})
+# One made without its data sheet: the job's menu > Add data sheet.
+post("/api/jobs", {"customer": "Northline Labs", "title": "Reagent label", "job_ticket": "40191", "job_type": "special",
+                   "quantity": 1000, "lpr": 300, "label_size": "2 x 1", "created_by": "Dana"})
