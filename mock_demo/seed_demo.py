@@ -276,4 +276,9 @@ first = (c.get("/api/proofs/followups?scope=all&q=Northwind").get_json()["rows"]
 post("/api/proofs/followups", {"proof_id": first.get("proof_id"), "rev": 0, "status": "Sent to customer", "owner": "Dana",
                                "next_date": f"{datetime.now():%Y-%m-%d}", "note": "Asked Kim for a renewed approval"}, headers={"X-Operator": "Dana"})
 post("/api/proofs/tracked", {"customer": "Contoso Footwear", "item": "042100000061", "label_size": '2" x 1"'}, headers={"X-Operator": "Dana"})
+
+# A job with no UPC that uses a proof chosen by hand.
+seal = (c.get("/api/proofs?q=Gift+seal").get_json()["proofs"] or [{}])[0].get("id")
+post("/api/jobs", {"job_type": "special", "customer": "Fabrikam Goods", "title": "Gift box seal", "job_ticket": "40190", "part_number": "GS-10",
+                   "quantity": 900, "lpr": 300, "label_size": '2" x 1"', "proof_id": seal})
 print("proofs seeded")

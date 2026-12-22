@@ -44,11 +44,10 @@ def _app_line(key, job):
     if key == "encoding":
         return not SAMPLE.has_epcs(job), "No serials to check"
     if key == "proof":
-        if not job.get("upc"):
-            return True, "No UPC, no proof to match"
         if job.get("proof_status") in ("found", "revising"):
             return True, "The approved proof is in the job folder"
         return False, ("A file was added to the Proof folder. Is it the approved proof?" if job.get("proof_status") == "added"
+                       else "No proof is chosen for this job" if not job.get("upc") and not job.get("proof_id")
                        else "The proof was not approved yet. Press Find proof once it is" if job.get("proof_status") == "unapproved"
                        else "No approved proof was found")
     if key == "layout":

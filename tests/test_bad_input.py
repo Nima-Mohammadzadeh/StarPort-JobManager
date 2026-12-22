@@ -53,7 +53,7 @@ def test_fields_of_the_wrong_kind(app, value):
 
 
 def test_query_values_that_are_not_numbers(app):
-    names = "limit page per size start end qty upc customer ticket q folder sort dir state kind view name job_id quantity lpr overage_pct scope renewal".split()
+    names = "limit page per size start end qty upc customer ticket q folder sort dir state kind view name job_id quantity lpr overage_pct scope renewal first part proof_id".split()
     assert _server_errors(app, ((m, u, {"query_string": {n: v for n in names}}, v) for m, u in _routes(app, "GET") for v in ("abc", "-1", "1e999", ""))) == {}
 
 

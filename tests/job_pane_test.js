@@ -36,6 +36,11 @@ test('in priority offers remove, not add', () => {
   assert.ok(!a.menu.includes('priority_add'));
 });
 
+test('Print proof is offered when the job has a proof PDF', () => {
+  assert.deepStrictEqual(jpActions({status: 'Complete', archived_at: '2026-12-01'}, 3, true).menu, ['roll_sheet', 'print_proof', 'unarchive', 'set_status', 'delete']);
+  assert.ok(!jpActions({status: 'Pending'}, 1, false).menu.includes('print_proof'));
+});
+
 test('each status label', () => {
   assert.deepStrictEqual(jpActions({status: 'On Hold'}, 1).primary, {label: 'Resume job', status: 'In Progress'});
   assert.deepStrictEqual(jpActions({status: 'On Hold', resume_to: 'Pending'}, 1).primary, {label: 'Resume job', status: 'Pending'});

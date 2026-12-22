@@ -7,8 +7,8 @@ const path = require('node:path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'templates', 'index.html'), 'utf8');
 const m = html.match(/\/\* proofs-logic:start \*\/([\s\S]*?)\/\* proofs-logic:end \*\//);
 assert.ok(m, 'proofs-logic markers not found in templates/index.html');
-const {proofStateText, proofStateClass, proofDay, proofPickVersion, proofVersionLine, proofApprovalLine, proofLogText, proofImportSummary, proofUndoText, proofSizeProblem, proofInbox, renewalText, renewalTone, followRow} =
-  new Function(m[1] + '; return {proofStateText, proofStateClass, proofDay, proofPickVersion, proofVersionLine, proofApprovalLine, proofLogText, proofImportSummary, proofUndoText, proofSizeProblem, proofInbox, renewalText, renewalTone, followRow};')();
+const {proofStateText, proofStateClass, proofDay, proofPickVersion, proofVersionLine, proofApprovalLine, proofLogText, proofImportSummary, proofUndoText, proofSizeProblem, proofInbox, renewalText, renewalTone, followRow, jobProofText} =
+  new Function(m[1] + '; return {proofStateText, proofStateClass, proofDay, proofPickVersion, proofVersionLine, proofApprovalLine, proofLogText, proofImportSummary, proofUndoText, proofSizeProblem, proofInbox, renewalText, renewalTone, followRow, jobProofText};')();
 
 const p = (approved_n, pending_n, pending_state, versions) => ({approved_n, pending_n, pending_state, versions});
 
@@ -126,4 +126,20 @@ test('renewal and follow-up lines', () => {
   assert.strictEqual(followRow({proof_id: null, tracked_id: 2, renewal: r('new', null, 'New customer, proof needed'), followup: null}, '2026-12-22').key, 't2');
   assert.strictEqual(proofLogText({kind: 'followup', detail: 'Follow-up: To do'}), 'Follow-up: To do');
   assert.strictEqual(proofLogText({kind: 'documented'}), 'Approval recorded');
+});
+
+test("a job's proof in one line", () => {
+  const t = s => { const r = jobProofText(s, '2026-12-22'); return r && [r.text, r.tone]; };
+  const s = {status: 'found', proof_id: 4, pf_number: 'PF-900001', customer: 'Acme', item: 'HT-1', description: 'HT-1', date: '2026-12-01', renewal: {status: 'current'}};
+  assert.strictEqual(jobProofText(null, '2026-12-22'), null);
+  assert.deepStrictEqual(t(s), ['PF-900001 approved 12/1', 'ok']);
+  assert.strictEqual(jobProofText(s, '2026-12-22').who, 'Acme · HT-1');
+  assert.deepStrictEqual(t({...s, status: 'revising'}), ['PF-900001 approved 12/1, newer version waiting for approval', 'wait']);
+  assert.deepStrictEqual(t({...s, renewal: {status: 'required', label: 'Renewal required'}}), ['PF-900001 approved 12/1. Renewal required', 'bad']);
+  assert.deepStrictEqual(t({...s, renewal: {status: 'undocumented', label: 'Approval not documented'}}), ['PF-900001 approved. Approval not documented', 'wait']);
+  assert.deepStrictEqual(t({...s, status: 'draft'}), ['Draft, not sent to the customer yet', 'wait']);
+  assert.deepStrictEqual(t({...s, status: 'unapproved'}), ['Waiting for the customer to approve it', 'wait']);
+  assert.deepStrictEqual(t({status: 'missing', proof_id: null}), ['No proof found', 'bad']);
+  assert.deepStrictEqual(t({status: 'missing', proof_id: null, chosen: true}), ['The chosen proof was deleted', 'bad']);
+  assert.deepStrictEqual(t({status: null}), ['No proof chosen', 'sub']);
 });

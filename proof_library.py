@@ -605,12 +605,17 @@ def _documents(conn):
         folder = re.split(r"[\\/]", v["pdf_path"] or "")[-2:-1]
         add(doc, STATE_LABEL[v["state"]], v["proof_date"], v["notes"], v["approved_by"], v["approval_ref"],
             v["approved_on"], v["made_by"], *(f for f in folder if not f.startswith("PF-")))
-    for doc in docs.values():
+    import proof_jobs                                   # it needs this module first
+    jobs = proof_jobs.tickets(conn)
+    for pid, doc in docs.items():
+        doc["jobs"] = jobs.get(pid, set())
         doc["words"] = {w for t in doc["text"] for w in t.split()}
     return docs
 
 
 def _found(word, doc, typos):
+    if word in doc["jobs"]:                             # a whole job or ticket number only: part of one would hit UPCs
+        return True
     size = _SIZE.fullmatch(word)
     if size and (float(size[1]), float(size[2])) in doc["sizes"]:
         return True
@@ -644,7 +649,7 @@ def _matching(conn, q):
     return [], False
 
 
-def search(conn, q="", state="", customer="", label_size="", kind="", sort="customer", desc=False, page=1, per=50, renewal="", now=None):
+def search(conn, q="", state="", customer="", label_size="", kind="", sort="customer", desc=False, page=1, per=50, renewal="", now=None, first=""):
     where, args, close = [], [], False
     if (q or "").strip():
         ids, close = _matching(conn, q)
@@ -670,8 +675,8 @@ def search(conn, q="", state="", customer="", label_size="", kind="", sort="cust
     pages = max(1, math.ceil(total / per))
     page = min(pages, max(1, int(page or 1)))
     order = _SORTS.get(sort, _SORTS["customer"]).format(d="DESC" if desc else "ASC")
-    rows = conn.execute(f"SELECT * FROM ({_BASE}) p{cond} ORDER BY {order}, p.id LIMIT ? OFFSET ?",
-                        (*args, per, (page - 1) * per)).fetchall()
+    rows = conn.execute(f"SELECT * FROM ({_BASE}) p{cond} ORDER BY lower(p.customer)=lower(?) DESC, {order}, p.id LIMIT ? OFFSET ?",
+                        (*args, first.strip(), per, (page - 1) * per)).fetchall()
     distinct = lambda col: [r[0] for r in conn.execute(
         f"SELECT MIN({col}) FROM proofs WHERE {col} IS NOT NULL AND {col} != '' "
         f"GROUP BY lower({col}) ORDER BY lower({col})")]
@@ -689,28 +694,31 @@ def upc_key(upc):
 
 
 def by_upc(conn):
-    """{UPC key: its proofs}, each {"customer", "approved": version or None, "waiting": bool}. Waiting: a version newer
+    """{UPC key: its proofs, ("id", proof id): that proof}, each {"id", "customer", "approved": version or None, "waiting": bool}. Waiting: a version newer
     than the approved one is awaiting approval. Drafts don't count, and a proof with neither is left out."""
     proofs = {}
     for v in conn.execute("""SELECT p.id, p.customer, p.item, p.label_size, p.description, v.pf_number, v.state, v.pdf_path, v.sha256,
                                     COALESCE(v.approved_on, v.proof_date, '') AS date, json_extract(v.spec, '$.fields.printcolor') AS color
                                FROM proofs p JOIN proof_versions v ON v.proof_id=p.id
                               WHERE v.state IN ('approved','awaiting') ORDER BY p.id, v.n"""):
-        p = proofs.setdefault(v["id"], {"item": v["item"], "customer": v["customer"], "approved": None, "waiting": False})
+        p = proofs.setdefault(v["id"], {"id": v["id"], "item": v["item"], "customer": v["customer"], "approved": None, "waiting": False})
         if v["state"] == "approved":
             p.update(approved=dict(v), waiting=False)
         else:
             p["waiting"] = True
     out = {}
     for p in proofs.values():
+        out["id", p["id"]] = [p]
         if upc_key(p["item"]):
             out.setdefault(upc_key(p["item"]), []).append(p)
     return out
 
 
-def for_job(proofs, upc, customer):
-    """A job's proofs out of by_upc(): this customer's when they have one, approved or not, else anyone's for that UPC
+def for_job(proofs, upc, customer, proof_id=None):
+    """A job's proofs out of by_upc(): the one chosen for it, else this customer's when they have one, approved or not, else anyone's for that UPC
     (customer names often differ between a job and its proof)."""
+    if proof_id:
+        return proofs.get(("id", proof_id), [])
     mine = proofs.get(upc_key(upc), [])
     return [p for p in mine if same_customer(p, customer)] or mine
 

@@ -18,9 +18,14 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Proofs: Record approval writes down the date a customer approved an imported proof. It doesn't renew a proof that is over two years old.
 - Proofs: a Follow-ups tab lists what needs chasing, most urgent first, each with a status, owner, next date and note. Track items adds something a customer orders that has no proof yet, one at a time or from a CSV file.
 - Proofs: Reports for follow-ups, follow-up history, artwork age and what is missing, as CSV files.
+- New job: a Proof line shows whether the proof is approved, waiting for the customer, a draft or missing before the job is made.
+- Jobs with no UPC can have a proof. Choose proof picks one from the Proofs screen, and Job Manager offers it again for the next job with that customer and item code.
+- Job pane: a Proof section to open, build, choose or get the job's proof. Print proof is in the ⋯ menu.
+- Proofs: search by job number or ticket number.
 
 ### Changed
-- The first start after this update upgrades the database to version 11 and saves a copy of it first. 3.10.0 can't open the upgraded database.
+- Ready to run: a job with no UPC and no proof now shows an open Proof line. Choose its proof, or close it with No proof needed.
+- The first start after this update upgrades the database to version 12 and saves a copy of it first. 3.10.0 can't open the upgraded database.
 
 ## [3.10.0] - 2026-12-22
 

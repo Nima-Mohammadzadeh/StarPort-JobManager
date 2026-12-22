@@ -180,14 +180,14 @@ def _proof(jobs, rolls, conn, now):
         if status not in ("missing", "unapproved", "revising"):
             continue
         proofs = PLIB.by_upc(conn) if proofs is None else proofs
-        mine = PLIB.for_job(proofs, j["upc"], j["customer"])
+        mine = PLIB.for_job(proofs, j["upc"], j["customer"], j["proof_id"])
         waiting, approved = any(p["waiting"] for p in mine), any(p["approved"] for p in mine)
         if status == "revising":
             words, act = (("A newer version of its proof is waiting for approval", "open") if waiting
                           else ("A newer version of its proof is approved", "getproof"))
         elif approved:
             words, act = "The proof is approved now, but isn't in the job yet", "getproof"
-        elif waiting:
+        elif waiting or j["proof_id"]:
             words, act = "The proof is not approved yet", "open"
         else:
             words, act = "No approved proof was found when the job was made", "folder"

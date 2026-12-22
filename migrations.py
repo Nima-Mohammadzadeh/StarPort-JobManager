@@ -202,6 +202,11 @@ def _v11_followups(conn):
         label_size TEXT, status TEXT, owner TEXT, next_date TEXT, note TEXT, actor TEXT)""")
 
 
+def _v12_job_proof(conn):
+    """The proof a person chose for a job (proof_jobs.py)."""
+    _add_col(conn, "jobs", "proof_id", "proof_id INTEGER")
+
+
 # (version, what it does, function). Add new steps at the end; never change one that has shipped.
 MIGRATIONS = [
     (1, "tables and columns as of Job Manager 3.3", _v1_baseline),
@@ -215,6 +220,7 @@ MIGRATIONS = [
     (9, "ready to run checklist: ticks, and when a job passed", _v9_ready),
     (10, "proof requests: who asked, needed by, and the email", _v10_requests),
     (11, "proof follow-ups, tracked items and their history", _v11_followups),
+    (12, "the proof chosen for a job", _v12_job_proof),
 ]
 LATEST = MIGRATIONS[-1][0]
 

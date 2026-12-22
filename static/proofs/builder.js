@@ -100,8 +100,8 @@ if (typeof document !== 'undefined') (function () {
   /* ---------- open, leave, save ---------- */
   function builderSpec() { const s = E.cleanSpec(B.spec), z = E.render(s).size; return {...s, w: z.w, h: z.h}; }
   function builderApply(spec) { B.spec = E.cleanSpec(spec); fillForm(); draw(); }
-  async function builderOpen({proofId = null, versionId = null, spec = null, base = null, title = '', request = null} = {}) {
-    const b = {proofId, versionId, base, title, spec: spec ? E.cleanSpec(spec) : E.newSpec('L'), step: 1, touched: new Set(), visited: new Set(), busy: false};
+  async function builderOpen({proofId = null, versionId = null, spec = null, base = null, title = '', request = null, jobId = null} = {}) {
+    const b = {proofId, versionId, base, title, jobId, spec: spec ? E.cleanSpec(spec) : E.newSpec('L'), step: 1, touched: new Set(), visited: new Set(), busy: false};
     b.saved = JSON.stringify(b.spec);
     B = b; HIST = L.history(); editor.reset(); sizeMsg(''); say(''); lock(false); sheet(false);
     showView('proofbuilder'); fillForm(); showStep(1); showRequest(request);
@@ -132,7 +132,7 @@ if (typeof document !== 'undefined') (function () {
     let again = false;
     lock(true); say('Saving…', false);
     try {
-      const d = await api('/api/proofs/drafts', {method: 'POST', body: {proof_id: b.proofId, spec: builderSpec(), base: b.base}});
+      const d = await api('/api/proofs/drafts', {method: 'POST', body: {proof_id: b.proofId, spec: builderSpec(), base: b.base, ...(b.jobId ? {job_id: b.jobId} : {})}});
       Object.assign(b, {proofId: d.proof_id, versionId: d.version_id, base: d.spec, saved: sent, title: b.title || 'Draft'});
       if (B === b) say(''); return B === b;
     } catch (e) {

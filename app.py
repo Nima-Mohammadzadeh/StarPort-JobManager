@@ -50,6 +50,7 @@ import proof_library as PLIB
 import proof_pdf as PROOF_PDF
 import proof_todo as PTODO
 import proof_followups as FOLLOW
+import proof_jobs as PJOBS
 import rollprint as ROLLPRINT
 import holds as HOLDS
 import ready as READY
@@ -447,6 +448,14 @@ def _read_new_job(data) -> SimpleNamespace:
         if too_big:
             raise refuse(too_big, 400)
     s.template_id = data.get("template_id")
+    s.proof_id = data.get("proof_id")                   # chosen by a person, for a job whose UPC doesn't lead to its proof
+    if s.proof_id is not None and type(s.proof_id) is not int:
+        raise refuse("Choose a proof from the list.", 400)
+    with DB.connect() as conn:
+        if s.proof_id and not PJOBS.exists(conn, s.proof_id):
+            raise refuse("That proof no longer exists. Choose another.", 400)
+        if "proof_id" not in data and not upc:          # batch add: the one used for this item last time
+            s.proof_id = PJOBS.remembered(conn, s.customer, s.part)
     s.kind = "standard" if upc else data_sheet          # what gets encoded: "standard", a data sheet, or None
     return s
 
@@ -650,11 +659,11 @@ def _copy_job_template(build, s):
 
 
 def _copy_proof(build, s):
-    """Standard (UPC) jobs: copy the customer's approved proof from the proof library into the job's Proof folder.
+    """Jobs with a UPC or a chosen proof: copy the approved proof into the job's Proof folder.
     Never stops the job: anything wrong becomes a warning. Printing waits until the job is saved."""
     s.proof = None
-    if s.kind == "standard" and s.upc:
-        s.proof = PROOFS.attach(s.upc, s.customer, s.job_dir, print_it=False)
+    if (s.kind == "standard" and s.upc) or s.proof_id:
+        s.proof = PROOFS.attach(s.upc, s.customer, s.job_dir, print_it=False, proof_id=s.proof_id)
         for w in s.proof["warnings"]:
             build.warn(w)
         if s.proof["found"]:
@@ -726,10 +735,10 @@ def _save_new_job(build, s):
             conn.execute("""UPDATE jobs SET job_ticket=?, po_number=?, part_number=?, due_date=?,
                 notes=?, upc=?, quantity=?, lpr=?, qty_db=?, start_serial=?, overage_pct=?,
                 label_size=?, inlay_type=?, ribbon=?, folder_path=?, template_path=?, job_type=?, created_by=?,
-                material=?, ribbon_color=?, proof_status=?, updated_at=? WHERE id=?""",
+                material=?, ribbon_color=?, proof_status=?, proof_id=?, updated_at=? WHERE id=?""",
                 (s.ticket, s.po, s.part, s.due, s.notes, s.upc, s.quantity, s.lpr, s.qty_db, s.start_serial, s.overage,
                  s.label_size, s.inlay, s.ribbon, s.job_dir, s.template_path, s.job_type, s.created_by,
-                 s.material, s.ribbon_color, _proof_status(s), now_str(), s.job_id))
+                 s.material, s.ribbon_color, _proof_status(s), s.proof_id or None, now_str(), s.job_id))
             _insert_rolls(conn, s.job_id, s.rolls)
             log_activity(conn, "created", s.job_id,
                          f"Created {s.job_number} for {s.customer}"
@@ -1178,7 +1187,7 @@ def api_proofs():
         return err("Bad page or size")
     with DB.connect() as conn:
         out = PLIB.search(conn, a.get("q", ""), a.get("state", ""), a.get("customer", ""), a.get("label_size", ""),
-                          a.get("kind", ""), a.get("sort", "customer"), a.get("dir") == "desc", page, per, a.get("renewal", ""))
+                          a.get("kind", ""), a.get("sort", "customer"), a.get("dir") == "desc", page, per, a.get("renewal", ""), first=a.get("first", ""))
         out["open"] = PTODO.todo(conn, datetime.now())["total"]
     return jsonify(out)
 
@@ -1191,6 +1200,16 @@ def api_proofs_todo():
         out["archive"] = conn.execute("SELECT COUNT(*) FROM proofs").fetchone()[0]
         out["followups"] = FOLLOW.overdue_count(conn, datetime.now())
     return jsonify(out)
+
+
+@app.route("/api/proofs/for-job")
+def api_proof_for_job():
+    """What New job shows about the proof before the job is made."""
+    a = request.args
+    upc = a.get("upc", "").strip()
+    with DB.connect() as conn:
+        return jsonify(PJOBS.state(conn, datetime.now(), upc if validate_upc(upc)["valid"] else "", a.get("customer", ""), a.get("part", ""),
+                                   a.get("proof_id", type=int)))
 
 
 @app.route("/api/proofs/<int:pid>")
@@ -1351,10 +1370,16 @@ def api_proof_open_folder(vid):
 def api_proof_save_draft():
     d = request.get_json(silent=True)
     d = d if isinstance(d, dict) else {}
-    pid, base = d.get("proof_id"), d.get("base")
+    pid, base, job_id = d.get("proof_id"), d.get("base"), d.get("job_id")
     if type(pid) not in (int, type(None)) or not isinstance(base, (str, type(None))):
         return err("That is not a label spec.")
-    out = _proof_write(lambda c, now, who: PLIB.save_draft(c, pid, d.get("spec"), base, who, now, d.get("request")))
+
+    def save(c, now, who):
+        saved = PLIB.save_draft(c, pid, d.get("spec"), base, who, now, d.get("request"))
+        if type(job_id) is int:                          # built from this job
+            PJOBS.link(c, job_id, saved["proof_id"], now)
+        return saved
+    out = _proof_write(save)
     return out if isinstance(out, tuple) else jsonify(out)
 
 
@@ -1647,8 +1672,9 @@ def api_job_detail(job_id):
         job["hold"] = HOLDS.view(conn, job)
         job["resume_to"] = HOLDS.resume_to(conn, job) if job["hold"] else None
         job["ready"] = _ready_view(conn, job)
+        proof = PJOBS.for_pane(conn, job, datetime.now())
     RIBBON.with_ribbon(job)
-    return jsonify({"job": job, "rolls": rolls, "notes": notes, "files": _list_files(job["folder_path"]),
+    return jsonify({"job": job, "proof": proof, "rolls": rolls, "notes": notes, "files": _list_files(job["folder_path"]),
                     "total_qty": total, "additions": additions, "serial_ranges": ranges,
                     "end_serial": ranges[-1]["end"] if ranges else None,
                     "folder_exists": bool(job["folder_path"] and os.path.isdir(job["folder_path"]))})
@@ -2587,27 +2613,63 @@ def api_job_ready(job_id):
 
 @app.route("/api/jobs/<int:job_id>/proof", methods=["POST"])
 def api_job_find_proof(job_id):
-    """Find proof / Get approved proof: copy the approved proof into the job. Never prints, and never deletes an older one."""
+    """Find proof / Get approved proof: copy the approved proof into the job. Never prints, and never deletes an older one.
+    With proof_id, that proof becomes the job's first (null: no chosen proof)."""
+    data = json_body()
+    choose, pick = "proof_id" in data, data.get("proof_id")
+    if type(pick) not in (int, type(None)):
+        return err("Choose a proof from the list")
     with DB.connect() as conn:
         job = _load_job(conn, job_id)
-    if not job:
-        return err("Job not found", 404)
-    if not job["upc"]:
-        return err("This job has no UPC, so there is no proof to match")
+        if not job:
+            return err("Job not found", 404)
+        if choose:
+            if pick and not PJOBS.exists(conn, pick):
+                return err("That proof no longer exists. Choose another.", 404)
+            conn.execute("UPDATE jobs SET proof_id=?, proof_status=?, updated_at=? WHERE id=?",
+                         (pick, "unapproved" if pick else "missing" if job["upc"] else None, now_str(), job_id))
+            log_activity(conn, "proof", job_id, f"{job_label(job)}: proof {'chosen' if pick else 'choice removed'}")
+            conn.commit()
+            job = _load_job(conn, job_id)
+            if not pick:
+                return jsonify({"success": True, "copied": False, "warnings": []})
+    if not job["upc"] and not job["proof_id"]:
+        return err("This job has no UPC. Choose its proof.")
     if not job["folder_path"] or not os.path.isdir(job["folder_path"]):
         return err("The job folder isn't reachable")
-    p = PROOFS.attach(job["upc"], job["customer"], job["folder_path"], print_it=False)
+    p = PROOFS.attach(job["upc"], job["customer"], job["folder_path"], print_it=False, proof_id=job["proof_id"])
     if not (p["found"] and p["file"]):
+        if choose and p["status"] == "unapproved":        # saved: it is copied once the customer approves it
+            return jsonify({"success": True, "copied": False, "warnings": p["warnings"]})
         return err("No approved proof was found" + (f": {'; '.join(p['warnings'])}" if p["warnings"] else "."), 404)
     folder, name = os.path.split(p["file"])
-    if job["proof_status"] == "revising" and any(f.lower().endswith(".pdf") and f != name for f in os.listdir(folder)):
+    if (choose or job["proof_status"] == "revising") and os.path.isdir(folder) and any(f.lower().endswith(".pdf") and f != name for f in os.listdir(folder)):
         p["warnings"].append("Proof copied. The older proof is still in the job's Proof folder, so remove it if it shouldn't be used.")
     clash = RIBBON.proof_mismatch(p.get("color"), job["ribbon_color"])
     with DB.connect() as conn:
         conn.execute("UPDATE jobs SET proof_status=?, updated_at=? WHERE id=?", (p["status"], now_str(), job_id))
         log_activity(conn, "proof", job_id, f"{job_label(job)}: proof {p['proof_id']} copied to the job")
         conn.commit()
-    return jsonify({"success": True, "proof_id": p["proof_id"], "warnings": p["warnings"] + ([f"Ribbon: {clash}"] if clash else [])})
+    return jsonify({"success": True, "copied": True, "proof_id": p["proof_id"], "warnings": p["warnings"] + ([f"Ribbon: {clash}"] if clash else [])})
+
+
+@app.route("/api/jobs/<int:job_id>/print-proof", methods=["POST"])
+def api_job_print_proof(job_id):
+    """Print the newest PDF in the job's Proof folder on the host PC."""
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+    if not job:
+        return err("Job not found", 404)
+    path = PJOBS.newest_pdf(job["folder_path"])
+    if not path:
+        return err("There is no PDF in this job's Proof folder", 404)
+    problem = PROOFS.print_pdf(path)
+    if problem:
+        return err("The proof could not be printed. Open the PDF and print it from there.", detail=problem)
+    with DB.connect() as conn:
+        log_activity(conn, "print", job_id, f"{job_label(job)}: proof {os.path.basename(path)} sent to the printer")
+        conn.commit()
+    return jsonify({"success": True, "file": os.path.basename(path)})
 
 
 @app.route("/api/jobs/<int:job_id>/template", methods=["POST"])
@@ -2678,7 +2740,8 @@ def api_job_upload(job_id):
                          f"{job_label(job)}: added {', '.join(saved[:3])}{' and more' if len(saved) > 3 else ''} to {sub or 'job folder'}")
             conn.execute("UPDATE jobs SET updated_at=? WHERE id=?", (now_str(), job_id))
             if sub == "Proof":
-                conn.execute("UPDATE jobs SET proof_status='added' WHERE id=? AND proof_status IN ('missing','unapproved')", (job_id,))
+                conn.execute("UPDATE jobs SET proof_status='added' WHERE id=? AND (proof_status IN ('missing','unapproved') "
+                             "OR (proof_status IS NULL AND COALESCE(upc,'')=''))", (job_id,))
             conn.commit()
     return jsonify({"success": True, "saved": saved})
 

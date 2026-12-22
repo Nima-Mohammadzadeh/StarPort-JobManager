@@ -50,6 +50,7 @@ a second, empty one. A database newer than the app is refused the same way.
   with **Get approved proof** once it is. No match, an unreachable `Z:` or a missing PDF only adds a warning.
   An approved proof is good for two years from its artwork date, or from the approval if that is earlier (`proof_renewals.py`);
   the Follow-ups tab lists what needs renewing. The check warns, it doesn't stop a job.
+  A job with no UPC uses the proof a person chose for it (`jobs.proof_id`, `proof_jobs.py`), offered again for that customer and item code.
   The registry is read-only. `auto_print = 0` copies without printing; `print_command` can name SumatraPDF.
 - **Label fonts**: the proof builder offers Bogle, Bogle Bold and Bogle Black when `Bogle-Regular.otf`, `Bogle-Bold.otf` and
   `Bogle-Black.otf` are in a `label_fonts` folder next to `app.py` on the host PC. Bogle is licensed, so the files are never in

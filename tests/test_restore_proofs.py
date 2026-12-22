@@ -276,3 +276,19 @@ def test_the_backups_follow_ups_go_to_the_right_proofs(jm, RB, api):
     _follow(api, proof_id=b["proof_id"], owner="Mia"); _follow(api, tracked_id=1, owner="Zed")
     RB.apply_restore(z)
     assert _owners(jm) == [("Tag A", "Sam"), ("Tag B", "Mia"), ("Tag C", "Kit"), ("Tag X", "Lee"), ("Tag Z", "Zed")]
+
+
+def _tagged(api, ticket, proof_id):
+    r = api.post("/api/jobs", json={"job_type": "special", "customer": "Acme", "title": "Tag", "job_ticket": ticket, "quantity": 10,
+                                    "lpr": 10, "created_by": "Dana", "proof_id": proof_id})
+    assert r.status_code == 201, r.get_json()
+
+
+def test_restored_jobs_keep_the_proof_chosen_for_them(jm, RB, api):
+    _tagged(api, "OLD", _add(api, "Tag A")["proof_id"])
+    z = _zip(jm)
+    _forget_proofs(jm)
+    b = _add(api, "Tag B")                                          # takes Tag A's id
+    _tagged(api, "NEW", b["proof_id"])
+    RB.apply_restore(z, keep=True)
+    assert _sql(jm, "SELECT j.job_ticket, p.item FROM jobs j JOIN proofs p ON p.id=j.proof_id ORDER BY 1") == [("NEW", "Tag B"), ("OLD", "Tag A")]

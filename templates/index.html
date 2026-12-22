@@ -1143,6 +1143,9 @@ html[data-theme=dark] .job-pane .d-sec,html[data-theme=dark] .job-pane .jp-top,h
 .pl .t{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .pl .w{color:var(--ink-2);overflow-wrap:anywhere}
 .pl .s{overflow-wrap:anywhere}
+.pj{font-size:13px}.job-pane .pj{padding-bottom:10px}.pj p{margin:0;overflow-wrap:anywhere}.pj .ok{color:var(--green);font-weight:600}.pj .bad{color:var(--red);font-weight:600}.pj .wait{color:var(--amber);font-weight:600}.pj .sub{color:var(--muted)}
+.pj .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.pk-list{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.pk-list button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:8px 12px;font:inherit;color:inherit;cursor:pointer}.pk-list button:last-child{border-bottom:0}.pk-list button:hover,.pk-list button:focus-visible{background:var(--sunk)}.pk-list .sub{color:var(--muted);font-size:12.5px}
 .pp-renew{margin:10px 0 0}.pp-renew b{font-weight:650}.pp-renew .btn{display:block;margin-top:6px}.warnbox.bad{background:var(--red-soft);color:var(--red)}
 .fu-links{display:flex;gap:8px;flex-wrap:wrap}.renew{display:block;margin-top:2px;font-size:12px;color:var(--amber)}.renew.bad{color:var(--red)}.renew.ok{color:var(--green)}
 #follow-table td .renew{margin-top:0;font-size:13px}#pr-reports .menu a.btn{color:inherit}
@@ -2148,6 +2151,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       </div>
       <div id="n-attach-row" hidden><label class="f">Attach files<input class="i" type="file" id="n-files" multiple>
         <span class="hint">Optional: customer data, art or instructions, saved in the job's Data folder.</span></label></div>
+      <div class="tpl-box"><div class="tpl-head"><p class="nj-sec">Proof</p></div><div class="pj" id="n-proof" aria-live="polite"></div></div>
       <div class="tpl-box">
         <div class="tpl-head"><p class="nj-sec">BarTender template</p><span id="n-tstat" class="tstat"></span></div>
         <div class="tlist" id="n-tlist"></div>
@@ -2403,6 +2407,13 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     </div>
     <label class="f">Or a CSV file<span class="hint">Columns: Customer, UPC / Item Number, Label Size</span><input class="i" id="tk-file" type="file" accept=".csv,text/csv"></label></div>
   <div class="m-foot"><span class="msg" id="tk-msg" role="alert"></span><button class="btn" onclick="closeOv('ov-ptrack')">Cancel</button><button class="btn primary" id="tk-ok" onclick="trackSave(this)">Track</button></div>
+</div></div>
+<div class="ov" id="ov-ppick"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="pk-title">
+  <div class="m-head"><h2 id="pk-title">Choose the proof</h2><button class="btn quiet x" onclick="closeOv('ov-ppick')" aria-label="Close">✕</button></div>
+  <div class="m-body stack"><p id="pk-hint" style="margin:0;color:var(--muted);font-size:13.5px"></p>
+    <label class="f">Search<input class="i" id="pk-q" placeholder="Customer, item, description, proof or job number" autocomplete="off"></label>
+    <div class="pk-list" id="pk-list" aria-live="polite"></div></div>
+  <div class="m-foot"><span class="msg" id="pk-msg" role="alert"></span><button class="btn" onclick="closeOv('ov-ppick')">Cancel</button></div>
 </div></div>
 <div class="ov" id="ov-pundo"><div class="modal narrow" role="alertdialog" aria-modal="true" aria-labelledby="pu-title" aria-describedby="pu-text">
   <div class="m-head"><h2 id="pu-title">Undo approval</h2></div>
@@ -2819,6 +2830,20 @@ function renewalText(r, today) {
   return r.status === 'soon' ? 'Renew by ' + proofDay(r.due, today) : r.label;
 }
 const renewalTone = r => !r || r.status === 'current' ? 'ok' : ['required', 'new', 'missing', 'size', 'many'].includes(r.status) ? 'bad' : '';
+/* What a job's proof is, for New job and the job pane. s comes from proof_jobs.state; null: nothing to say yet. */
+function jobProofText(s, today) {
+  if (!s) return null;
+  const who = [s.customer, s.item, s.description !== s.item && s.description].filter(Boolean).join(' · ');
+  if (!s.status) return {text: 'No proof chosen', tone: 'sub', who: ''};
+  if (s.status === 'found' || s.status === 'revising') {
+    const late = renewalText(s.renewal, today), due = !!s.renewal && s.renewal.status === 'required';
+    const undated = !!s.renewal && s.renewal.status === 'undocumented';      // s.date is then the artwork's, not the approval's
+    return {text: `${s.pf_number} approved${s.date && !undated ? ' ' + proofDay(s.date, today) : ''}` + (s.status === 'revising' ? ', newer version waiting for approval' : '') + (late ? `. ${late}` : ''),
+      tone: due ? 'bad' : late || s.status === 'revising' ? 'wait' : 'ok', who};
+  }
+  return {draft: {text: 'Draft, not sent to the customer yet', tone: 'wait', who}, unapproved: {text: 'Waiting for the customer to approve it', tone: 'wait', who},
+    unknown: {text: s.note, tone: 'wait', who: ''}}[s.status] || {text: s.proof_id === null && s.chosen ? 'The chosen proof was deleted' : 'No proof found', tone: 'bad', who: ''};
+}
 /* One line of the Follow-ups table. */
 function followRow(r, today) {
   const f = r.followup || {};
@@ -2937,7 +2962,7 @@ async function proofDeleteDraft(r) {
   toast('Draft deleted'); if (proofOpen()) closeProof(false); loadProofs();
 }
 const proofInboxRow = key => proofInboxRows().find(r => r.key === key);
-function proofFromJob(r) { builderOpen({spec: BuilderLogic.specFromProof(r.proof)}); }
+function proofFromJob(r) { builderOpen({spec: BuilderLogic.specFromProof(r.proof), jobId: r.job_id}); }
 /* New request, or changing the one a version has. */
 let RQ = null;
 async function proofReqOpen(r = null) {
@@ -3402,13 +3427,14 @@ document.addEventListener('click', e => { const m = $('#jm-more'); if (m && m.op
 /* Which job pane actions sit out front and which go in the ⋯ menu (tests/job_pane_test.js). */
 const JP_NEXT_STATUS = {'Pending': ['Start job', 'In Progress'], 'In Progress': ['Mark complete', 'Complete'],
   'On Hold': ['Resume job', 'In Progress'], 'Complete': ['Reopen job', 'In Progress'], 'Cancelled': ['Reopen job', 'Pending']};
-function jpActions(job, rollCount) {
+function jpActions(job, rollCount, hasProof) {
   const archived = !!job.archived_at, next = JP_NEXT_STATUS[job.status];
   const primary = archived || !next ? null : {label: next[0], status: (job.status === 'On Hold' && job.resume_to) || next[1]};
   const front = [rollCount ? 'roll_tracking' : null, 'open_folder', 'edit'].filter(Boolean);
   const menu = [
     ['Pending', 'In Progress'].includes(job.status) && !archived ? 'hold' : null,
     'roll_sheet',
+    hasProof ? 'print_proof' : null,
     !archived && (job.upc || job.data_sheet) ? 'add_data' : null,
     archived ? null : job.priority_rank ? 'priority_remove' : 'priority_add',
     archived ? 'unarchive' : 'archive',
@@ -3423,13 +3449,14 @@ function renderDrawer(keepRoll) {
   const rangeHtml = ranges.map(r => `${ranges.length > 1 ? `<small>${esc(r.label)}</small> ` : ''}${fmt(r.start)} – ${fmt(r.end)}`).join('<br>');
   const done = rolls.filter(r => r.status === 'complete' || r.status === 'verified').length;
   const archived = !!j.archived_at;
-  const acts = jpActions(j, rolls.length);
+  const acts = jpActions(j, rolls.length, !!(CURRENT.proof && CURRENT.proof.file));
   const actHtml = {
     roll_tracking: `<button class="btn" onclick="trackJob(${j.id})">Roll tracking</button>`,
     open_folder: `<button class="btn" onclick="openFolder()" ${j.folder_path ? '' : 'disabled'}>Open folder</button>`,
     edit: `<button class="btn" onclick="openEdit()" title="Edit details" aria-label="Edit details">Edit</button>`,
     hold: `<button class="btn sm" onclick="setStatus('On Hold')">Put on hold</button>`,
     roll_sheet: `<button class="btn sm" onclick="window.open('/jobs/${j.id}/roll-sheet?print=1','_blank')" ${rolls.length ? '' : 'disabled'}>Print roll sheet</button>`,
+    print_proof: `<button class="btn sm" onclick="jobProofPrint(this)">Print proof</button>`,
     add_data: `<button class="btn sm" onclick="openAddData()">Add data</button>`,
     priority_add: `<button class="btn sm" onclick="priorityChange('add', ${j.id})">Add to priority</button>`,
     priority_remove: `<button class="btn sm" onclick="priorityChange('remove', ${j.id})">Remove from priority (#${j.priority_rank})</button>`,
@@ -3474,6 +3501,8 @@ function renderDrawer(keepRoll) {
   if (j.folder_path && !folder_exists) h += `<div class="warnbox">The job folder can't be reached from the server right now.</div>`;
   if (j.notes) h += `<div class="ticketnote"><b>Notes from the ticket</b>${esc(j.notes)}</div>`;
 
+  if (CURRENT.proof) h += `<section class="d-sec"><h3 class="pp-h">Proof</h3>${jobProofHtml(CURRENT.proof)}</section>`;
+
   h += fold('notes', `Notes <span class="cnt">${CURRENT.notes.length}</span>`, '', `${composerHtml('d', rolls)}<div id="d-notes">${notesHtml(CURRENT.notes)}</div>`);
 
   const info = j.job_type === 'special' ? [
@@ -3505,6 +3534,50 @@ function renderDrawer(keepRoll) {
   $('#d-body').dataset.job = j.id;
   if (NOTE_DRAFTS[j.id] && $('#d-note-body')) $('#d-note-body').value = NOTE_DRAFTS[j.id];
 }
+/* ───────────────────────── a job's proof ───────────────────────── */
+function jobProofHtml(s) {
+  const t = jobProofText(s, localIso()), ok = ['found', 'revising'].includes(s.status), archived = !!CURRENT.job.archived_at;
+  const b = (label, fn) => `<button type="button" class="btn sm" onclick="${fn}">${label}</button>`;
+  return `<div class="pj"><p class="${t.tone}">${esc(t.text)}</p>${t.who ? `<p>${esc(t.who)}</p>` : ''}${s.suggested ? '<p class="sub">Used for this customer and item before. Choose it to use it here.</p>' : ''}
+    ${ok && !['found', 'revising', 'added'].includes(s.job_status) ? '<p class="sub">It is not in this job\'s Proof folder yet.</p>' : ''}
+    <div class="acts">${s.proof_id ? b('Open proof', `openProof(${s.proof_id})`) : ''}${s.suggested ? b('Use this proof', `jobProofSet(${s.proof_id})`) : ''}
+      ${s.proof_id || archived ? '' : b('Build a proof', 'jobProofBuild()')}${archived ? '' : b(s.chosen ? 'Change proof' : 'Choose proof', 'jobProofChoose()')}
+      ${s.chosen && !archived ? b("Don't use this proof", 'jobProofSet(null)') : ''}
+      ${ok && !archived && !s.suggested && !['found', 'added'].includes(s.job_status) ? b('Get approved proof', 'jobProofGet(this)') : ''}</div></div>`;
+}
+async function jobProofGet(btn) { const id = CURRENT.job.id; btn.disabled = true; await getProof(id); await openJob(id, true); refreshList(); }
+function jobProofBuild() { const j = CURRENT.job; builderOpen({spec: BuilderLogic.specFromProof(CURRENT.proof.prefill), jobId: j.id}); }
+async function jobProofPrint(btn) {
+  btn.disabled = true;
+  try { await api(`/api/jobs/${CURRENT.job.id}/print-proof`, {method: 'POST'}); toast('Proof sent to the printer'); } catch (e) { toast(e.message, true); }
+  btn.disabled = false;
+}
+function jobProofChoose(job = CURRENT.job) { proofPick(job.customer, job.upc ? 'This proof is used for this job instead of the one with its UPC.' : '', p => jobProofSet(p.id, job.id)); }
+async function jobProofSet(proof_id, id = CURRENT.job.id) {
+  let r; try { r = await api(`/api/jobs/${id}/proof`, {method: 'POST', body: {proof_id}}); } catch (e) { toast(e.message, true); if (jobOpen() && CURRENT && CURRENT.job.id === id) openJob(id, true); return; }
+  toast(r.warnings.length ? r.warnings[0] : proof_id === null ? 'Proof choice removed' : 'Proof copied into the job', r.copied && !!r.warnings.length);
+  if (RB && RB.job.id === id) return readyRefresh(id, RB.from);
+  if (jobOpen() && CURRENT && CURRENT.job.id === id) await openJob(id, true);
+  refreshList();
+}
+/* The proof picker, for New job and the job pane: this customer's proofs first. */
+let PK = null, PK_REQ = 0;
+function proofPick(customer, hint, done) {
+  PK = {customer, done}; $('#pk-q').value = ''; $('#pk-msg').textContent = ''; $('#pk-list').innerHTML = '';
+  $('#pk-hint').textContent = hint || 'It is remembered for the next job with this customer and item code that has no UPC.';
+  openOv('ov-ppick'); proofPickLoad(); setTimeout(() => $('#pk-q').focus(), 30);
+}
+async function proofPickLoad() {
+  const req = ++PK_REQ, q = $('#pk-q').value.trim();
+  let d; try { d = await api('/api/proofs?' + new URLSearchParams({q, first: PK.customer || '', per: 30})); } catch (e) { if (req === PK_REQ) $('#pk-msg').textContent = e.message; return; }
+  if (req !== PK_REQ) return;
+  $('#pk-msg').textContent = ''; PK.rows = d.proofs;
+  $('#pk-list').innerHTML = d.proofs.map((p, i) => `<button type="button" onclick="proofPicked(${i})"><b>${esc(p.customer)}</b> <span class="data">${esc(p.item)}</span>
+    <div class="sub">${esc([p.description !== p.item && p.description, p.label_size, proofStateText(p), p.current_pf].filter(Boolean).join(' · '))}</div></button>`).join('')
+    || `<div class="empty">${q ? 'No proofs match.' : 'No proofs yet.'}</div>`;
+}
+function proofPicked(i) { const p = PK.rows[i], done = PK.done; closeOv('ov-ppick'); done(p); }
+$('#pk-q').addEventListener('input', debounce(proofPickLoad, 250));
 function fullPath(folder, rel) {                       // as the host PC sees it (same note as Open folder)
   const sep = folder.includes('\\') ? '\\' : '/';
   return folder.replace(/[\\/]+$/, '') + sep + rel.split('/').join(sep);
@@ -3525,6 +3598,7 @@ function groupFiles(files, id, folder) {
    It opens in its own window (ov-ready); pages only carry a button. RB is the job in the window: from 'd' the job pane,
    'w' Roll tracking, 't' the jobs table; all shows every line, else only what stopped a start. The server decides what is closed. */
 let RDY_HAND = '', RB = null, RDY_BUSY = false;
+const readyPicks = j => !j.upc && !j.proof_id;          // no UPC to find a proof by: a person chooses it
 const RDY_FIX = {proof: 'Find proof', layout: 'Edit job', template: 'Add template'};
 /* ready-logic:start */
 function readyWords(r) {
@@ -3548,7 +3622,7 @@ function readyLine(j, l, w) {
       : [l.answer, l.key === 'material' || l.key === 'encoding' ? l.detail : '', `${l.by}, ${String(l.at || '').slice(5, 16).replace('-', '/')}`].filter(Boolean).join('. ');
     if (open && !l.by_app) acts = btn('Undo', go('readyTick', '', 'undo'), 'quiet');
   } else if (open) {
-    if (l.app) acts = btn(RDY_FIX[l.key], go('readyFix')) + (l.options ? btn('Close by hand', go('readyHand'), 'quiet') : '');
+    if (l.app) acts = btn(l.key === 'proof' && readyPicks(j) ? 'Choose proof' : RDY_FIX[l.key], go('readyFix')) + (l.options ? btn('Close by hand', go('readyHand'), 'quiet') : '');
     else if (l.input) acts = `<input class="i data rdy-epc" id="rdy-epc" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Last 5" aria-label="Last 5 of the sample's EPC" aria-describedby="rdy-epc-msg" value="${esc(RB.epc || '')}" oninput="RB.epc=this.value" onkeydown="if(event.key==='Enter'){event.preventDefault();readyTick('${w}','${l.key}',this.value)}">` + btn('Check', `readyTick('${w}','${l.key}',$('#rdy-epc').value)`);
     else acts = l.options ? l.options.map(o => btn(esc(o), go('readyTick', o))).join('') : btn('Check', go('readyTick', ''));
     if (j.status !== 'On Hold') acts += btn('Hold for this', go('readyHold', l.hold_reason), 'quiet');
@@ -3594,6 +3668,7 @@ async function getProof(id) {
 async function readyFix(w, line) {
   const j = RB.job;
   if (line === 'proof') {
+    if (readyPicks(j)) return jobProofChoose(j);
     if (RDY_BUSY) return;
     RDY_BUSY = true;
     await getProof(j.id);
@@ -3891,7 +3966,7 @@ function setJobType(t) {
   sheetChanged();
   $('#n-type-note').textContent = std ? '' : 'Folder, checklist, template and rolls. No serials or encoding database.';
   if (!std) { N('upc').value = ''; setSerialMode(''); checkNewUpc(); }
-  updateSummary(); runMatch();
+  updateSummary(); runMatch(); njProofLoad();
 }
 /* Customer data sheets. The sheet picker always shows on Special jobs. Typing a customer that has a sheet (GO2, CDO,
    any capitalization) switches to Special and selects that customer's sheet. */
@@ -4170,7 +4245,7 @@ function setRibbonFields(p, material, color) {
 function openNewJob() {
   ['ticket', 'due', 'customer', 'title', 'size', 'inlay', 'part', 'ribbon', 'po', 'notes', 'upc', 'qty', 'lpr', 'qtydb', 'tq', 'start'].forEach(k => N(k).value = '');
   N_STOCK = null; N_STOCK_FILLED = {size: '', inlay: ''}; $('#n-part-msg').textContent = ''; $('#n-part-msg').className = 'fieldmsg stockmsg';
-  N_PROOF = null; setRibbonFields('n', '', ''); setRibbonKind('n', false, true);
+  N_PROOF = null; N_JP = N_JPICK = null; N_JNONE = false; njProofDraw(); setRibbonFields('n', '', ''); setRibbonKind('n', false, true);
   fillSheetOptions(); N('sheet').value = ''; N_SHEET_AUTO = ''; N_AUTO_SPECIAL = false;
   N('ov').value = META.settings.default_overage_pct && +META.settings.default_overage_pct ? META.settings.default_overage_pct : '';
   N_TEMPLATE = null; N_UPC_INFO = null; N_TMANUAL = false; N_MATCH = null; N_LAST_UPC = ''; N_START_UPC = ''; setSerialMode(''); $('#n-msg').textContent = ''; $('#n-upc-msg').textContent = ''; N('upc').classList.remove('bad');
@@ -4225,7 +4300,7 @@ function fillFromLast() {
   const l = N_UPC_INFO.last_job;
   const map = {customer: 'customer', size: 'label_size', inlay: 'inlay_type', lpr: 'lpr', title: 'title', part: 'part_number', ribbon: 'ribbon'};
   Object.entries(map).forEach(([k, f]) => { if (!N(k).value && l[f]) N(k).value = l[f]; });
-  updateSummary(); runMatch(); if (N('part').value) checkStock();
+  updateSummary(); runMatch(); njProofLoad(); if (N('part').value) checkStock();
 }
 async function searchTemplates(q, listEl, selectedId, name) {
   if (!q.trim()) { listEl.innerHTML = '<div class="none">Type to search templates.</div>'; return; }
@@ -4265,6 +4340,29 @@ function renderTemplateMatch() {
       <span><span class="tn">${esc(t.file_name)}</span><span class="why">${t.reasons.map(r => `<i class="${strong(r) ? 'k' : ''}">${esc(r)}</i>`).join('')}</span><small title="${esc(t.file_path)}">${esc(tplWhere(t.file_path))}</small></span></label>`).join('')
     + `<label class="${!N_TEMPLATE ? 'sel' : ''}"><input type="radio" name="ntpl" value="" ${!N_TEMPLATE ? 'checked' : ''}><span>No template</span></label>`;
 }
+/* New job's proof. N_JPICK: chosen here; N_JNONE: the person said not to use the remembered one. */
+let N_JP = null, N_JPICK = null, N_JNONE = false, N_JREQ = 0;
+const njProofLoad = debounce(njProofNow, 250);
+async function njProofNow() {
+  const req = ++N_JREQ, upc = N('upc').value.trim(), good = upc && !upcProblem(upc) ? upc : '', customer = N('customer').value.trim(), part = N('part').value.trim();
+  let s = null;
+  if (N_JPICK || good || (customer && part && !N_JNONE)) {
+    const q = new URLSearchParams({upc: good, customer, part: N_JNONE ? '' : part}); if (N_JPICK) q.set('proof_id', N_JPICK);
+    try { s = await api('/api/proofs/for-job?' + q); } catch (_) {}
+    if (req !== N_JREQ) return;
+  }
+  N_JP = s; njProofDraw();
+}
+function njProofDraw() {
+  const s = N_JP, t = jobProofText(s && {...s, chosen: !!N_JPICK}, localIso()) || {text: N_TYPE === 'standard' ? 'Enter the UPC to find its proof, or choose one.' : "This job has no UPC. Choose its proof if it has one.", tone: 'sub', who: ''};
+  const used = s && s.proof_id && (N_JPICK || s.suggested);
+  $('#n-proof').innerHTML = `<p class="${t.tone}">${esc(t.text)}</p>${t.who ? `<p>${esc(t.who)}</p>` : ''}${s && s.suggested ? '<p class="sub">Used before for this customer and item code.</p>' : ''}
+    <div class="acts"><button type="button" class="btn sm" onclick="njProofChoose()">${used ? 'Change proof' : 'Choose proof'}</button>${used ? '<button type="button" class="btn sm" onclick="njProofNone()">Don\'t use this proof</button>' : ''}</div>`;
+}
+function njProofChoose() { proofPick(N('customer').value.trim(), N('upc').value.trim() ? 'This proof is used for this job instead of the one with its UPC.' : '', p => { N_JPICK = p.id; N_JNONE = false; njProofNow(); }); }
+function njProofNone() { if (!N_JPICK) N_JNONE = true; N_JPICK = null; njProofNow(); }
+['customer', 'part'].forEach(k => N(k).addEventListener('input', () => { N_JNONE = false; }));
+['upc', 'customer', 'part'].forEach(k => ['input', 'change'].forEach(ev => N(k).addEventListener(ev, njProofLoad)));
 ['upc', 'customer', 'size', 'part'].forEach(k => N(k).addEventListener('input', runMatch));
 N('customer').addEventListener('change', runMatch);
 N('tq').addEventListener('input', debounce(() => {
@@ -4310,7 +4408,7 @@ async function submitNewJob(allowDup = false, offline = null) {
     notes: N('notes').value, upc: N('upc').value.trim(), quantity: N('qty').value, overage_pct: N('ov').value,
     lpr: N('lpr').value, qty_db: N('qtydb').value, template_id: N_TEMPLATE,
     start_serial: startValue() || '', serial_mode: body_mode(),
-    data_sheet: N_TYPE === 'special' ? N('sheet').value : '',
+    data_sheet: N_TYPE === 'special' ? N('sheet').value : '', proof_id: N_JP && N_JP.proof_id && (N_JPICK || N_JP.suggested) ? N_JP.proof_id : null,
   };
   const msg = $('#n-msg'); njMark([]);
   if (N_TICKET_DUP) return msg.textContent = `Ticket ${body.job_ticket.trim()} already has ${N_TICKET_DUP[0].job_number}. A ticket can only have one job.`, N('ticket').focus();

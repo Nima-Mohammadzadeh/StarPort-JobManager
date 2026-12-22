@@ -278,7 +278,7 @@ def test_a_started_job_keeps_its_checklist(jm, cl):
 def test_special_job_with_no_upc_and_no_rolls(jm, cl):
     jid = _new(jm, upc="", job_type="special", quantity="", lpr="")
     l = _line(cl, jid, "proof")
-    assert l["by_app"] and l["detail"] == "No UPC, no proof to match"
+    assert not l["done"] and l["detail"] == "No proof is chosen for this job"
     assert _line(cl, jid, "material")["detail"] == "No stock number set. No quantity set" and _line(cl, jid, "encoding")["detail"] == "No serials to check" and _line(cl, jid, "encoding")["by_app"]
     assert _patch(cl, jid, status="In Progress").status_code == 409
     _close(cl, jid)

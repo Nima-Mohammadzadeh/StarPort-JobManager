@@ -368,10 +368,10 @@ def _insert(conn, table, row, **changes):
                         list(vals.values())).lastrowid
 
 
-def _restore_proofs(cur, new):
+def _restore_proofs(cur, new, kept=()):
     """Put the current proofs in the restored database, then add the ones only the backup has.
     The current ones win: their PDFs have been filed and moved since, so the backup's paths can be out of date.
-    Returns how many versions came from the backup only."""
+    kept: the jobs copied from the current database. Returns how many versions came from the backup only."""
     if _cols(cur, "inlays"):
         for r in cur.execute("SELECT * FROM inlays"):
             new.execute("DELETE FROM inlays WHERE name=?", (r["name"],))
@@ -420,9 +420,13 @@ def _restore_proofs(cur, new):
             continue
         _insert(new, "proof_log", e, id=None, version_id=vid, proof_id=owner[vid] if vid else proof_ids[e["proof_id"]],
                 detail=_renumber(e, version_ids))
-    _restore_followups(cur, new, {p["id"]: proof_ids.get(p["id"]) or next(
+    moved = {p["id"]: proof_ids.get(p["id"]) or next(
         (here[v["pf_number"]] for v in old["proof_versions"] if v["proof_id"] == p["id"] and v["pf_number"] in here), None)
-        or joined.get(p["id"]) for p in old["proofs"]})
+        or joined.get(p["id"]) for p in old["proofs"]}
+    _restore_followups(cur, new, moved)
+    for j in new.execute("SELECT id, job_number, proof_id FROM jobs WHERE proof_id IS NOT NULL").fetchall():
+        if j["job_number"] not in kept:           # the backup's own jobs still name proofs by the backup's ids
+            new.execute("UPDATE jobs SET proof_id=? WHERE id=?", (moved.get(j["proof_id"]), j["id"]))
     return len(version_ids)
 
 
@@ -472,7 +476,7 @@ def _build_db(tmp, keep, plan):
     SHEETS.init_schema(new)                       # ...or the data sheet series table
     HOLDS.init_schema(new)                        # ...or the reasons for holds
     READY.init_schema(new)                        # ...or the Ready to run checklist
-    for step in (MIG._v5_attention, MIG._v6_proofs, MIG._v7_inlays, MIG._v10_requests, MIG._v11_followups):
+    for step in (MIG._v5_attention, MIG._v6_proofs, MIG._v7_inlays, MIG._v10_requests, MIG._v11_followups, MIG._v12_job_proof):
         step(new)                                 # ...or proofs; each is safe to run again at the next start
     cur, proofs_added = None, 0
     if plan["current_readable"]:
@@ -504,7 +508,7 @@ def _build_db(tmp, keep, plan):
                 for a in cur.execute("SELECT * FROM activity WHERE ts > ? ORDER BY id", (last,)):
                     new.execute("INSERT INTO activity (ts, job_id, kind, actor, message) VALUES (?,?,?,?,?)",
                                 (a["ts"], id_map.get(a["job_id"]), a["kind"], a["actor"], a["message"]))
-            proofs_added = _restore_proofs(cur, new)
+            proofs_added = _restore_proofs(cur, new, kept)
             # Settings: the current ones win (folder paths, schedule), job numbers never go back.
             for r in cur.execute("SELECT key, value FROM app_settings"):
                 new.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)", (r["key"], r["value"]))

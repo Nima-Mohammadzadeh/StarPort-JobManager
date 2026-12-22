@@ -40,6 +40,8 @@ A proof is good for two years. **Renewal required** means don't encode from it y
 
 Follow-ups lists the proofs to renew and the items with no proof. Click a line to set who is chasing it and when.
 
+A job with no UPC can't find its proof by itself. Open the job, press **Choose proof** and pick it. The next job for the same customer and item code is offered the same one.
+
 ### Templates {#templates}
 
 Search for a BarTender template by customer, UPC or name.
