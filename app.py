@@ -37,7 +37,7 @@ from serial_registry import (allocate_serials, peek_next_start, get_upc_history,
                              SERIAL_START_DEFAULT)
 from generators import (validate_upc, production_qty, roll_plan, roll_plan_plain, db_file_split,
                         generate_db_files, generate_go2_files, generate_cdo_files, generate_seq_files, DATA_SHEETS, GO2_SHEET, CDO_SHEET, SEQ_SHEET_KEYS, SEQ_FORMATS,
-                        sheet_customer, qc_file_name, roll_plan_seq, read_go2_epcs, GO2_PREFIX, VENTURE_SHEET, VENTURE_PREFIX, CDO_EPC_LEN, go2_file_names, sheet_size_error, generate_qc_sheet, qc_html, _safe_name, safe_folder_name)
+                        sheet_customer, qc_file_name, roll_plan_seq, read_go2_epcs, GO2_PREFIX, VENTURE_SHEET, VENTURE_PREFIX, CDO_EPC_LEN, go2_file_names, sheet_size_error, generate_qc_sheet, qc_html, _safe_name, safe_folder_name, sheet_for_customer)
 import db as DB
 from job_build import Build, Stop, refuse
 import migrations as MIG
@@ -88,6 +88,18 @@ def actor():
         return (request.headers.get("X-Operator") or "").strip()[:40] or None
     except RuntimeError:
         return None
+
+
+def json_body() -> dict:
+    """What the browser sent. Anything that isn't a JSON object counts as empty, so the route gives its own message."""
+    data = request.get_json(silent=True)
+    return data if isinstance(data, dict) else {}
+
+
+def text_of(data, key) -> str:
+    """data[key] as trimmed text. A number is fine; a list, an object or true/false counts as blank."""
+    v = data.get(key)
+    return str(v).strip() if isinstance(v, (str, int, float)) and not isinstance(v, bool) else ""
 
 
 def log_activity(conn, kind, job_id, message, who=None):
@@ -189,6 +201,30 @@ def get_setting(key, default=""):
     return row["value"] if row else default
 
 
+# Number settings: lowest, highest, and what a blank or unreadable one counts as.
+NUMBER_SETTINGS = {"backup_interval_hours": (1, 8760, 6), "backup_keep": (1, 100000, 60),
+                   "auto_archive_hours": (0, 8760, 32)}
+
+
+def _number_setting(s, key):
+    low, high, default = NUMBER_SETTINGS[key]
+    try:
+        return max(low, min(high, int(float(s.get(key) or default))))
+    except (TypeError, ValueError, OverflowError):
+        return default
+
+
+def _overage(value) -> float:
+    """An overage % from 0 to 100; blank is 0. Raises ValueError with a message."""
+    try:
+        n = float(value or 0)
+    except (TypeError, ValueError, OverflowError):
+        n = -1
+    if isinstance(value, bool) or not 0 <= n <= 100:
+        raise ValueError("Overage must be between 0 and 100")
+    return n
+
+
 def get_settings() -> dict:
     with DB.connect() as conn:
         s = {r["key"]: r["value"] for r in conn.execute("SELECT key, value FROM app_settings")}
@@ -196,13 +232,13 @@ def get_settings() -> dict:
         "btw_template_dir":      s.get("btw_template_dir") or DEFAULT_TEMPLATE_DIR,
         "default_overage_pct":   s.get("default_overage_pct", "0"),
         "backup_dir":            s.get("backup_dir", ""),
-        "backup_interval_hours": int(s.get("backup_interval_hours", "6") or 6),
+        "backup_interval_hours": _number_setting(s, "backup_interval_hours"),
         "backup_auto":           s.get("backup_auto", "1") == "1",
-        "backup_keep":           int(s.get("backup_keep", "60") or 60),
+        "backup_keep":           _number_setting(s, "backup_keep"),
         "rewind_base_url":       s.get("rewind_base_url", ""),
         "printers":              s.get("printers", DEFAULT_PRINTERS),
         "encoders":              s.get("encoders", ""),
-        "auto_archive_hours":    max(0, min(8760, int(s.get("auto_archive_hours", "32") or 0))),
+        "auto_archive_hours":    _number_setting(s, "auto_archive_hours"),
     }
 
 
@@ -386,9 +422,7 @@ def _read_new_job(data) -> SimpleNamespace:
         s.qty_db   = _int(data.get("qty_db"), "Qty per DB file") if (upc or data_sheet) else None
         s.start_override = _int(data.get("start_serial"), "Start serial") if upc else None
         s.offline_start  = _int(data.get("offline_start"), "Start serial") if (upc and data.get("offline_confirm")) else None
-        s.overage  = float(data.get("overage_pct") or 0)
-        if not 0 <= s.overage <= 100:
-            raise ValueError("Overage must be between 0 and 100")
+        s.overage  = _overage(data.get("overage_pct"))
     except ValueError as e:
         raise refuse(str(e), 400)
     if upc:
@@ -1065,8 +1099,8 @@ def api_attention():
 
 @app.route("/api/attention/hide", methods=["POST"])
 def api_attention_hide():
-    data = request.get_json(silent=True) or {}
-    who = (data.get("who") or "").strip()[:40]
+    data = json_body()
+    who = text_of(data, "who")[:40]
     if data.get("mode") not in ATTN.MODES:
         return err("Choose how long to hide it")
     if not who:
@@ -1083,7 +1117,7 @@ def api_attention_hide():
 
 @app.route("/api/attention/unhide", methods=["POST"])
 def api_attention_unhide():
-    data = request.get_json(silent=True) or {}
+    data = json_body()
     with DB.connect() as conn:
         ATTN.unhide(conn, str(data.get("key") or ""))
         conn.commit()
@@ -1180,7 +1214,7 @@ def api_proof_add_version(pid):
 
 @app.route("/api/proofs/<int:pid>", methods=["PATCH"])
 def api_proof_update(pid):
-    data = request.get_json(silent=True) or {}
+    data = json_body()
     out = _proof_write(lambda c, now, who: PLIB.edit_details(
         c, pid, {k: data[k] for k in PLIB.FIELDS if k in data}, who, now))
     return out if isinstance(out, tuple) else jsonify({"success": True})
@@ -1201,9 +1235,9 @@ def api_proof_request(vid):
 
 @app.route("/api/proofs/versions/<int:vid>/approve", methods=["POST"])
 def api_proof_approve(vid):
-    d = request.get_json(silent=True) or {}
+    d = json_body()
     out = _proof_write(lambda c, now, who: PLIB.approve(
-        c, vid, d.get("on"), d.get("by"), d.get("reference"), who, now))
+        c, vid, text_of(d, "on"), text_of(d, "by"), text_of(d, "reference"), who, now))
     return out if isinstance(out, tuple) else jsonify({"success": True})
 
 
@@ -1475,12 +1509,21 @@ def api_batch_create():
         return err("No rows to create")
     if len(rows) > 100:
         return err("Create at most 100 jobs at a time")
+    try:
+        default_overage = _overage(get_settings()["default_overage_pct"])
+    except ValueError:
+        default_overage = 0
     results = []
     for i, row in enumerate(rows):
         if not isinstance(row, dict):
             results.append({"row": i, "ok": False, "job_number": None, "job_id": None, "rolls": 0, "template": None,
                             "error": "This row isn't a job", "duplicate_of": None, "warnings": []})
             continue
+        # As New job does: a blank overage is the one in Settings, and a customer with its own data sheet gets it.
+        if row.get("overage_pct") in (None, ""):
+            row["overage_pct"] = default_overage
+        if not row.get("upc") and not row.get("data_sheet") and row.get("job_type") != "standard":
+            row["data_sheet"] = sheet_for_customer(str(row.get("customer") or ""))
         picked = None
         if not row.get("template_id") and not row.get("no_template"):
             m = match_templates_fresh(row.get("upc", ""), row.get("customer", ""),
@@ -1560,7 +1603,7 @@ def api_job_additions(job_id):
 
 @app.route("/api/jobs/<int:job_id>", methods=["PATCH"])
 def api_job_edit(job_id):
-    data = request.get_json(silent=True) or {}
+    data = json_body()
     if "status" in data and data["status"] not in STATUSES:
         return err("Unknown status")
     hold = None
@@ -1588,7 +1631,7 @@ def api_job_edit(job_id):
     sets.append("updated_at=?"); vals += [now_str(), job_id]
     with DB.connect() as conn:
         before = _lock_job(conn, job_id) if "status" in data else _load_job(conn, job_id)
-        who = (data.get("operator") or "").strip()[:40] or actor()
+        who = text_of(data, "operator")[:40] or actor()
         if before:
             new_ticket = (data["job_ticket"] if "job_ticket" in data else before.get("job_ticket")) or ""
             new_status = data.get("status", before["status"])
@@ -1629,7 +1672,7 @@ def api_job_edit(job_id):
 
 @app.route("/api/jobs/<int:job_id>/archive", methods=["POST"])
 def api_archive(job_id):
-    undo = (request.get_json(silent=True) or {}).get("undo")
+    undo = json_body().get("undo")
     ts = now_str()
     with DB.connect() as conn:
         job = _load_job(conn, job_id)
@@ -1669,19 +1712,19 @@ def api_job_delete(job_id):
 
 @app.route("/api/jobs/<int:job_id>/rolls/<int:roll_number>", methods=["POST"])
 def api_roll_update(job_id, roll_number):
-    data = request.get_json(silent=True) or {}
+    data = json_body()
     return _set_rolls(job_id, [roll_number], data.get("status", "complete"),
-                      (data.get("operator") or "").strip()[:40] or actor(),
-                      (data.get("note") or "").strip()[:2000], data.get("hold_ok") is True)
+                      text_of(data, "operator")[:40] or actor(),
+                      text_of(data, "note")[:2000], data.get("hold_ok") is True)
 
 
 @app.route("/api/jobs/<int:job_id>/rolls/<int:roll_number>/printer", methods=["POST"])
 def api_roll_printer(job_id, roll_number):
     """Put a roll on a printer (or take it off). Assigning a roll that hasn't started also starts it,
     so an encoder only has to say which printer they are loading it on."""
-    data = request.get_json(silent=True) or {}
+    data = json_body()
     printer = " ".join(str(data.get("printer") or "").split())[:30]
-    who = (data.get("operator") or "").strip()[:40] or actor()
+    who = text_of(data, "operator")[:40] or actor()
     with DB.connect() as conn:
         job = _load_job(conn, job_id)
         if not job:
@@ -1754,7 +1797,7 @@ def api_floor_config():
 @app.route("/api/jobs/<int:job_id>/rolls/bulk", methods=["POST"])
 def api_rolls_bulk(job_id):
     """Set any selection of rolls to pending / running / complete in one go."""
-    data = request.get_json(silent=True) or {}
+    data = json_body()
     nums = data.get("roll_numbers") or []
     try:
         nums = sorted({int(n) for n in nums})
@@ -1763,7 +1806,7 @@ def api_rolls_bulk(job_id):
     if not nums:
         return err("Select at least one roll")
     return _set_rolls(job_id, nums, data.get("status", "complete"),
-                      (data.get("operator") or "").strip()[:40] or actor(), hold_ok=data.get("hold_ok") is True)
+                      text_of(data, "operator")[:40] or actor(), hold_ok=data.get("hold_ok") is True)
 
 
 def _ranges(nums):
@@ -1920,10 +1963,10 @@ def _roll_progress(conn, job_id):
 @app.route("/api/jobs/<int:job_id>/rolls/done-through", methods=["POST"])
 def api_rolls_done_through(job_id):
     """Catch-up: mark every unfinished roll up to and including roll N as done."""
-    data = request.get_json(silent=True) or {}
+    data = json_body()
     try:
         upto = int(data.get("roll_number"))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return err("Enter a roll number")
     with DB.connect() as conn:
         job = _load_job(conn, job_id)
@@ -1937,7 +1980,7 @@ def api_rolls_done_through(job_id):
             return err("Job not found", 404)
         if (stop := _not_ready(conn, job)):
             return stop
-        who = (data.get("operator") or "").strip()[:40] or actor()
+        who = text_of(data, "operator")[:40] or actor()
         ts = now_str()
         # started_at/by filled in too so duration reporting works for caught-up rolls.
         cur = conn.execute("""UPDATE job_rolls SET status='complete', completed_at=?, completed_by=?,
@@ -1964,8 +2007,8 @@ def _notes(conn, job_id):
 
 @app.route("/api/jobs/<int:job_id>/notes", methods=["POST"])
 def api_note_add(job_id):
-    data = request.get_json(silent=True) or {}
-    body = (data.get("body") or "").strip()
+    data = json_body()
+    body = text_of(data, "body")
     if not body:
         return err("Write a note first")
     roll = data.get("roll_number") or None
@@ -1974,7 +2017,7 @@ def api_note_add(job_id):
         job = _load_job(conn, job_id)
         if not job:
             return err("Job not found", 404)
-        who = (data.get("author") or "").strip()[:40] or actor()
+        who = text_of(data, "author")[:40] or actor()
         conn.execute("INSERT INTO job_notes (job_id, roll_number, author, body, important, created_at)"
                      " VALUES (?,?,?,?,?,?)", (job_id, roll, who, body[:2000], important, now_str()))
         short = body if len(body) <= 90 else body[:87] + "…"
@@ -1995,7 +2038,7 @@ def api_note_change(note_id):
         if request.method == "DELETE":
             conn.execute("DELETE FROM job_notes WHERE id=?", (note_id,))
         else:
-            imp = 1 if (request.get_json(silent=True) or {}).get("important") else 0
+            imp = 1 if json_body().get("important") else 0
             conn.execute("UPDATE job_notes SET important=? WHERE id=?", (imp, note_id))
         conn.execute("UPDATE jobs SET updated_at=? WHERE id=?", (now_str(), note["job_id"]))
         conn.commit()
@@ -2036,13 +2079,16 @@ def _ts_num(ts):
 
 @app.route("/api/activity")
 def api_activity():
-    limit = min(int(request.args.get("limit", 40) or 40), 200)
-    job_id = request.args.get("job_id")
+    try:
+        limit = min(_int(request.args.get("limit"), "limit") or 40, 200)
+        job_id = _int(request.args.get("job_id"), "job_id")
+    except ValueError as e:
+        return err(str(e))
     sql = """SELECT a.*, j.job_ticket, j.customer, j.job_number FROM activity a
              LEFT JOIN jobs j ON j.id = a.job_id"""
     params = []
     if job_id:
-        sql += " WHERE a.job_id=?"; params.append(int(job_id))
+        sql += " WHERE a.job_id=?"; params.append(job_id)
     sql += " ORDER BY a.id DESC LIMIT ?"; params.append(limit)
     with DB.connect() as conn:
         rows = [dict(r) for r in conn.execute(sql, params)]
@@ -2360,7 +2406,7 @@ def _lookup(conn, raw, job_id=None):
 
 @app.route("/api/rewind/lookup", methods=["POST"])
 def api_rewind_lookup():
-    data = request.get_json(silent=True) or {}
+    data = json_body()
     jid = data.get("job_id")
     with DB.connect() as conn:
         return jsonify(_lookup(conn, str(data.get("raw") or ""), int(jid) if str(jid or "").isdigit() else None))
@@ -2449,8 +2495,8 @@ def _check_sample(conn, job, typed):
 @app.route("/api/jobs/<int:job_id>/ready", methods=["POST"])
 def api_job_ready(job_id):
     """Close (done: true) or open one line of the Ready to run checklist."""
-    data = request.get_json(silent=True) or {}
-    who = (data.get("operator") or "").strip()[:40] if isinstance(data.get("operator"), str) else ""
+    data = json_body()
+    who = text_of(data, "operator")[:40]
     if not who:
         return err("Enter your name first")
     with DB.connect() as conn:
@@ -2503,14 +2549,18 @@ def api_job_find_proof(job_id):
 
 @app.route("/api/jobs/<int:job_id>/template", methods=["POST"])
 def api_job_template(job_id):
-    tid = (request.get_json(silent=True) or {}).get("template_id")
+    tid = json_body().get("template_id")
     with DB.connect() as conn:
         job = _load_job(conn, job_id)
     if not job:
         return err("Job not found", 404)
     if not job["folder_path"] or not os.path.isdir(job["folder_path"]):
         return err("The job folder isn't reachable")
-    res = copy_template(int(tid or 0), job["folder_path"], job["job_number"])
+    try:
+        tid = _int(tid, "Template", required=True)
+    except ValueError:
+        return err("Choose a template")
+    res = copy_template(tid, job["folder_path"], job["job_number"])
     if res.get("error"):
         return err(res["error"])
     with DB.connect() as conn:
@@ -2806,7 +2856,7 @@ def api_stock_lookup():
 
 @app.route("/api/stock", methods=["POST"])
 def api_stock_add():
-    data = request.get_json(silent=True) or {}
+    data = json_body()
     try:
         with DB.connect() as conn:
             row = STOCK.add(conn, data, actor())
@@ -2821,7 +2871,7 @@ def api_stock_add():
 
 @app.route("/api/stock/<int:pid>", methods=["PATCH"])
 def api_stock_edit(pid):
-    data = request.get_json(silent=True) or {}
+    data = json_body()
     try:
         with DB.connect() as conn:
             row = STOCK.update(conn, pid, data, actor())
@@ -2893,7 +2943,7 @@ def api_priority():
 @app.route("/api/priority", methods=["POST"])
 def api_priority_change():
     """{action: add | remove | order, job_id, ids: [...]}"""
-    data = request.get_json(silent=True) or {}
+    data = json_body()
     action, jid = data.get("action"), data.get("job_id")
     with DB.connect() as conn:
         if action in ("add", "remove"):
@@ -3388,7 +3438,7 @@ def api_template_rename(tid):
     row = _tpl_get(tid)
     if not row:
         return err("Template not found", 404)
-    stem, bad = _clean_name((request.get_json(silent=True) or {}).get("name"))
+    stem, bad = _clean_name(json_body().get("name"))
     if bad:
         return err(bad)
     old = row["file_path"]
@@ -3421,7 +3471,7 @@ def api_template_move(tid):
     if not row:
         return err("Template not found", 404)
     root = _tpl_root()
-    parts, bad = _clean_folder((request.get_json(silent=True) or {}).get("folder"))
+    parts, bad = _clean_folder(json_body().get("folder"))
     if bad:
         return err(bad)
     dest_dir = os.path.join(root, *parts)
@@ -3452,7 +3502,7 @@ def api_template_duplicate(tid):
     row = _tpl_get(tid)
     if not row or not os.path.isfile(row["file_path"]):
         return err("Template file not found", 404)
-    stem, bad = _clean_name((request.get_json(silent=True) or {}).get("name") or
+    stem, bad = _clean_name(json_body().get("name") or
                             os.path.splitext(os.path.basename(row["file_path"]))[0] + " copy")
     if bad:
         return err(bad)
@@ -3541,7 +3591,7 @@ def api_template_version_download(tid, fname):
 
 @app.route("/api/templates/folders", methods=["POST"])
 def api_template_folder_create():
-    d = request.get_json(silent=True) or {}
+    d = json_body()
     parts, bad = _clean_folder(f"{d.get('parent') or ''}/{d.get('name') or ''}")
     if bad or not parts:
         return err(bad or "Type a folder name")
@@ -3762,7 +3812,7 @@ def job_total_qty_safe(job_id):
 def api_rolls_from_data(job_id):
     """Preview (apply false) or replace the job's rolls with rolls cut from its data file(s).
     Refused once any roll has been started, so work on the floor is never thrown away."""
-    data = request.get_json(silent=True) or {}
+    data = json_body()
     names = data.get("files") or []
     if not isinstance(names, list) or not names:
         return err("Choose the data file(s) to build from.")
@@ -3852,7 +3902,7 @@ def _help_call(fn, *args):
 
 
 def _hb():
-    return request.get_json(silent=True) or {}
+    return json_body()
 
 
 @app.route("/api/help/tips", methods=["POST"])
@@ -3892,7 +3942,7 @@ def api_help_tip_restore(tip_id):
     d = _hb()
     try:
         hid = int(d.get("history_id"))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return err("Which version?")
     return _help_call(HELP_STORE.restore_version, tip_id, hid, d.get("name"))
 
@@ -3949,13 +3999,29 @@ def help_pdf():
 
 @app.route("/api/settings", methods=["POST"])
 def api_settings_save():
-    data = request.get_json(silent=True) or {}
+    data = json_body()
     allowed = {"btw_template_dir", "default_overage_pct", "backup_dir",
                "backup_interval_hours", "backup_auto", "backup_keep", "rewind_base_url", "printers",
                "encoders", "auto_archive_hours"}
+    for k, label in (("backup_interval_hours", "Hours between backups"), ("backup_keep", "Backups to keep")):
+        if data.get(k) not in (None, ""):
+            try:
+                if isinstance(data[k], bool):
+                    raise ValueError(f"{label} must be a whole number")
+                _int(data[k], label)
+            except ValueError as e:
+                return err(str(e))
+    try:
+        _overage(data.get("default_overage_pct"))
+    except ValueError as e:
+        return err(str(e))
+    for k in ("btw_template_dir", "backup_dir", "rewind_base_url"):
+        if not isinstance(data.get(k, ""), (str, type(None))):
+            return err("Folders and addresses must be text")
     with DB.connect() as conn:
         for k, v in data.items():
             if k in allowed:
+                v = "" if v is None else v
                 if k == "backup_auto":
                     v = "1" if v in (True, "1", 1, "true") else "0"
                 if k == "printers":
@@ -3965,7 +4031,7 @@ def api_settings_save():
                 if k == "auto_archive_hours":
                     try:
                         v = max(0, min(8760, int(float(v))))
-                    except (TypeError, ValueError):
+                    except (TypeError, ValueError, OverflowError):
                         v = 32
                 conn.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)", (k, str(v).strip()))
         conn.commit()
@@ -4400,9 +4466,9 @@ def api_serials_change(upc):
     v = validate_upc(upc)
     if not v["valid"]:
         return err(v["error"])
-    data = request.get_json(silent=True) or {}
-    who = (data.get("operator") or "").strip()[:40] or actor()
-    note = (data.get("note") or "").strip()[:200]
+    data = json_body()
+    who = text_of(data, "operator")[:40] or actor()
+    note = text_of(data, "note")[:200]
     if not who:
         return err("Enter your name")
     if not note:
@@ -4430,9 +4496,9 @@ def api_serials_change(upc):
 
 @app.route("/api/serials/conflicts/<int:row_id>/resolve", methods=["POST"])
 def api_serials_resolve(row_id):
-    data = request.get_json(silent=True) or {}
-    who = (data.get("operator") or "").strip()[:40]
-    note = (data.get("note") or "").strip()[:200]
+    data = json_body()
+    who = text_of(data, "operator")[:40]
+    note = text_of(data, "note")[:200]
     if not who or not note:
         return err("Enter your name and what you checked")
     try:
@@ -4465,13 +4531,17 @@ def _tool_job(a):
     def n(k):
         try:
             return int(float(g(k).replace(",", ""))) if g(k) else 0
-        except ValueError:
+        except (ValueError, OverflowError):
             return 0
+    try:
+        overage = _overage(g("overage_pct"))
+    except ValueError:
+        overage = 0.0
     return {"customer": g("customer"), "job_ticket": g("job_ticket"), "title": g("title"), "upc": g("upc"),
             "po_number": g("po_number"), "part_number": g("part_number"), "inlay_type": g("inlay_type"), "ribbon": g("ribbon"),
             "label_size": g("label_size"), "due_date": g("due_date"), "quantity": n("quantity"),
             "lpr": n("lpr"), "qty_db": n("qty_db") or None, "start_serial": n("start_serial") or None,
-            "overage_pct": float(g("overage_pct") or 0), "job_number": g("job_ticket") or "TOOL"}
+            "overage_pct": overage, "job_number": g("job_ticket") or "TOOL"}
 
 
 @app.route("/tools/roll-sheet")
@@ -4507,33 +4577,34 @@ def tool_checklist():
 def tool_database():
     """mode=new: reserve a NEW range for a UPC (recorded like a job) and download the files.
     mode=job: download the encoding files for an existing job's recorded range."""
-    data = request.get_json(silent=True) or {}
+    data = json_body()
     mode = data.get("mode", "new")
     tmp = tempfile.mkdtemp()
     try:
         if mode == "job":
             with DB.connect() as conn:
-                job = _load_job(conn, int(data.get("job_id") or 0))
+                job = _load_job(conn, int(text_of(data, "job_id"))) if text_of(data, "job_id").isdecimal() else None
             if not job or not job["upc"] or not job["start_serial"]:
                 return err("That job has no serial range (special jobs have no encoding database)")
             upc, start = job["upc"], job["start_serial"]
             total = production_qty(job["quantity"], job["overage_pct"] or 0)
             qty_db, label = job["qty_db"], job["job_number"]
         else:
-            upc = (data.get("upc") or "").strip()
+            upc = text_of(data, "upc")
             v = validate_upc(upc)
             if not v["valid"]:
                 return err(v["error"])
             try:
                 qty = _int(data.get("quantity"), "Quantity", required=True)
                 qty_db = _int(data.get("qty_db"), "Qty per DB file")
+                overage = _overage(data.get("overage_pct"))
             except ValueError as e:
                 return err(str(e))
-            who = (data.get("operator") or "").strip()[:40] or actor()
-            reason = (data.get("note") or "").strip()[:120]
+            who = text_of(data, "operator")[:40] or actor()
+            reason = text_of(data, "note")[:120]
             if not who or not reason:
                 return err("Enter your name and what the file is for")
-            total = production_qty(qty, float(data.get("overage_pct") or 0))
+            total = production_qty(qty, overage)
             label = f"TOOL-{datetime.now():%y%m%d-%H%M%S}"
             try:
                 a = SS.reserve(upc, label, total, f"Tools database: {reason}", who=who)
