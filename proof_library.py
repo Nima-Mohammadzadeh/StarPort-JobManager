@@ -17,6 +17,7 @@ from datetime import datetime
 from config import PROOF_ROOT, PROOF_REGISTRY
 from generators import safe_folder_name, upc_check_digit
 import proof_renewals as RENEW
+from safe import PlainError, explain
 
 STATE_LABEL = {"draft": "Draft", "awaiting": "Awaiting approval", "approved": "Approved", "superseded": "Superseded"}
 FIELDS = ("customer", "kind", "item", "description", "client_item_code", "label_size", "width", "height", "inlay")
@@ -31,7 +32,7 @@ _SORTS = {
 DUPLICATE = "This customer already has a proof for that item. Open that proof and use Revise or Add PDF instead."
 
 
-class ProofError(Exception):
+class ProofError(PlainError):
     def __init__(self, message, code=400, **extra):
         super().__init__(message)
         self.code, self.extra = code, extra          # extra goes out with the error, e.g. which proof is in the way
@@ -140,7 +141,7 @@ def _file_pdf(conn, customer, pdf, pf, now):
     except OSError as e:
         try: os.remove(tmp)
         except OSError: pass
-        raise ProofError(f"The PDF could not be saved to {folder}: {e}")
+        raise ProofError(f"The PDF could not be saved to {folder}: {explain(e)}")
     return path, hashlib.sha256(pdf).hexdigest()
 
 
@@ -167,7 +168,7 @@ def _move_file(conn, v, dest, proof_id, who, now, why):
         shutil.move(v["pdf_path"], dest)
         conn.execute("UPDATE proof_versions SET pdf_path=? WHERE id=?", (dest, v["id"]))
     except OSError as e:
-        log(conn, "file", now, proof_id, v["id"], who, f"Could not move {v['pdf_path']} {why}; it was left where it is. {e}")
+        log(conn, "file", now, proof_id, v["id"], who, f"Could not move {v['pdf_path']} {why}; it was left where it is. {explain(e)}")
 
 
 def _supersede_older(conn, proof_id, keep_id, who, now, states=("draft", "awaiting"), below=None):
@@ -562,7 +563,7 @@ def file_draft(conn, version_id, base, pdf, who, now):
     try:
         os.makedirs(folder, exist_ok=True)      # an unreachable Z: is slow to fail, so find out before the claim locks the database
     except OSError as e:
-        raise ProofError(f"The PDF could not be saved to {folder}: {e}")
+        raise ProofError(f"The PDF could not be saved to {folder}: {explain(e)}")
     # Claimed before the file is written: a second press of Make PDF stops here, so it can't touch the first one's file.
     if not conn.execute("UPDATE proof_versions SET state='awaiting' WHERE id=? AND state='draft' AND spec IS ?",
                         (version_id, base)).rowcount:
@@ -863,7 +864,7 @@ def _read_registry(path):
         finally:
             wb.close()
     except Exception as e:
-        raise ProofError(f"The proof registry at {path} could not be read: {e}")
+        raise ProofError(f"The proof registry at {path} could not be read: {explain(e)}")
     return masters, revs
 
 

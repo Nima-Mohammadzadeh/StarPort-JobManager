@@ -35,6 +35,11 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Ready to run: a job with no UPC and no proof now shows an open Proof line. Choose its proof, or close it with No proof needed.
 - The first start after this update upgrades the database to version 13 and saves a copy of it first. 3.10.0 can't open the upgraded database.
 
+### Fixed
+- Error messages say what went wrong in plain words. The technical detail goes to the Job Manager window on the host PC.
+- Print checklist in Tools works for a ticket number with a slash in it, and the file can only be saved in its own folder.
+- A UPC typed in non-English digits is refused.
+
 ## [3.10.0] - 2026-12-22
 
 ### Added

@@ -15,6 +15,7 @@ import threading
 import time
 
 from config import SYSTEM, THUMBNAIL_DIR
+from safe import PlainError, explain
 
 EXTS = (".png", ".jpg", ".jpeg", ".gif", ".webp")
 FOLDER = "Template Pictures"         # beside Master Templates, unless Settings names another
@@ -30,7 +31,7 @@ _failed = {}                         # {template path: (its modified time, why)}
 _making = set()
 
 
-class PictureError(Exception):
+class PictureError(PlainError):
     """Why no picture was made, in words for the person."""
 
 
@@ -204,7 +205,7 @@ def make_soon(settings, path, replace=False):
         try:
             make(settings, [path], replace)
         except Exception as e:
-            _failed[path] = (_mtime(path), str(e))
+            _failed[path] = (_mtime(path), explain(e))
         finally:
             _making.discard(path)
     threading.Thread(target=run, daemon=True, name="template-picture").start()

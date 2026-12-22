@@ -16,6 +16,7 @@ from datetime import datetime
 import db as DB
 import proof_library as PLIB
 from proof_library import ProofError
+from safe import explain
 
 SIZE_LIMIT = 60_000_000
 _WORD = (".doc", ".docx", ".docm")
@@ -123,7 +124,7 @@ def _look(path, size):
     except OSError:
         return None, "This file can't be opened right now", {}
     except ProofError as e:
-        return sha, str(e), {}
+        return sha, explain(e), {}
 
 
 def scan(progress=lambda done, total: None):
@@ -179,9 +180,9 @@ def start_scan():
         try:
             scan(lambda done, total: _scan.update(done=done, total=total))
         except ProofError as e:
-            _scan["error"] = str(e)
+            _scan["error"] = explain(e)
         except Exception as e:
-            _scan["error"] = f"The folder could not be read: {e}"
+            _scan["error"] = f"The folder could not be read: {explain(e)}"
         finally:
             _scan.update(running=False, at=PLIB._ts(datetime.now()))
     t = threading.Thread(target=run, daemon=True, name="proof-files")
@@ -275,7 +276,7 @@ def _data(r):
         with open(r["path"], "rb") as f:
             data = f.read()
     except OSError as e:
-        raise ProofError(f"The file can't be opened right now: {e}")
+        raise ProofError(f"The file can't be opened right now: {explain(e)}")
     if hashlib.sha256(data).hexdigest() != r["sha256"]:
         raise ProofError("This file has changed since it was found. Press Look now and check it again.", 409)
     return data

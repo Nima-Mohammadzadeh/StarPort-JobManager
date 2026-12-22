@@ -29,9 +29,10 @@ import ready as READY
 import serial_store as SS
 import sheet_serials as SHEETS_SEQ
 import stock_parts as STOCK
+from safe import PlainError
 
 
-class SchemaError(Exception):
+class SchemaError(PlainError):
     """The database can't be brought to the version this app needs."""
 
 

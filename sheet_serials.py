@@ -25,6 +25,7 @@ import db as DB
 import serial_registry as R
 import serial_store as SS
 from config import SERIAL_REGISTRY_DIR
+from safe import PlainError
 
 # sheet → first number and largest number it can ever reach.
 #   cdo_seq: 3768662565…3768677564 was the sample sheet CDO sent (already used), so the
@@ -42,7 +43,7 @@ SEQ_SHEETS = {
 _lock = threading.Lock()
 
 
-class SheetSerialError(Exception):
+class SheetSerialError(PlainError):
     pass
 
 
