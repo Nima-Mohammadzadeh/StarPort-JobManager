@@ -32,7 +32,7 @@ shutil.copy2(os.path.join(ROOT, "CHANGELOG.md"), SITE)          # Help > What's 
 shutil.rmtree(os.path.join(SITE, "help"), ignore_errors=True)
 shutil.copytree(os.path.join(ROOT, "help"), os.path.join(SITE, "help"), ignore=shutil.ignore_patterns("*.py"))
 
-for d in ("customers", "serial_registry", "backups"):
+for d in ("customers", "serial_registry", "backups", "updates"):
     os.makedirs(os.path.join(SITE, d), exist_ok=True)
 with open(os.path.join(SITE, "config.ini"), "w", encoding="utf-8") as fh:
     fh.write(f"""[paths]
@@ -52,6 +52,9 @@ print_command = rem
 
 [printing]
 roll_sheet = off
+
+[updates]
+folder = {os.path.join(SITE, 'updates')}
 """)
 
 env = dict(os.environ, JM_NO_BROWSER="1")

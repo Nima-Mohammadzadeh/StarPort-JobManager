@@ -54,6 +54,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Proofs: a proof can replace another item's proof when an item number changes. The old one is superseded when the new one is approved, and undoing the approval brings it back.
 - Proofs: opening a proof warns when its PDF was changed after it was filed. A changed PDF is not printed.
 - Proof builder: bold, italic, underline and a font for one text item. Click the item, then Aa.
+- Every desktop screen shows "Update required" with what's new when a newer version is in the Updates folder on the share.
+- `update.bat` on the host PC watches that folder and installs the new version when you answer Y. It saves the current version and database first, and puts them back if the new version doesn't start.
+- After an update, pages left open say Job Manager was updated and offer Reload.
 
 ### Changed
 - Roll tracking: jobs with over 100 rolls fold into hundreds, then tens. Only the groups with a running roll or the selected roll start open.

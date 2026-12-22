@@ -134,6 +134,7 @@ def jm(tmp_path):
                  f"[proofs]\nregistry = {os.path.join(root, 'no_proofs', 'Proof_Registry.xlsx')}\n"      # never the real one on the share
                  "auto_print = 0\n[printing]\nroll_sheet = off\n"      # never print from a test
                  "[checklist]\nnew_jobs = no\n"          # most tests start a job straight away; test_ready.py turns it on
+                 f"[updates]\nfolder = {os.path.join(root, 'updates')}\n"
                  "[server]\nhost = 127.0.0.1\nport = 5999\n")
     h.load()
     h.set_backup_dir()

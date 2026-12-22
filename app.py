@@ -75,6 +75,7 @@ import template_zip as TZIP
 import help_pages as HELP
 import help_store as HELP_STORE
 from safe import PathError, explain, inside
+import updates as UPDATES
 
 APP_VERSION = "3.11.0"
 DEFAULT_TEMPLATE_DIR = r"Z:\3 Encoding and Printing Files\Master Templates"
@@ -1256,6 +1257,12 @@ def index():
     return render_template("index.html", version=APP_VERSION)
 
 
+@app.route("/api/version")
+def api_version():
+    """The updater waits for this to answer with the new version."""
+    return jsonify({"version": APP_VERSION})
+
+
 @app.route("/favicon.ico")
 def favicon():
     return Response(status=204)
@@ -1380,7 +1387,7 @@ def api_stamp():
         proofs_open = PTODO.todo(conn, datetime.now())["total"]
     h = {**SS.health(), "registry_gaps": _registry_gap_count["n"]}
     return jsonify({"stamp": f"{r['c']}|{r['m']}|{r['a']}|{r['p']}|{r['h']}|{r['pl']}",
-                    "proofs_open": proofs_open,
+                    "proofs_open": proofs_open, "version": APP_VERSION, "update": UPDATES.available(),
                     "serials_ok": h["registry_ok"] and not h["conflicts"], "serials": h,
                     "backup": backup_health()})
 
@@ -5627,6 +5634,79 @@ def _err500(e):
     return e
 
 
+# ══════════════════════════════════════════════════════════════════════════════
+# Closing for an update (updater.py)
+# ══════════════════════════════════════════════════════════════════════════════
+CLOSE_WAIT = 240                     # give up after this long; updater.py waits a little longer
+_closing = {"on": False, "busy": 0}
+_closing_lock = threading.Lock()
+
+
+@app.before_request
+def _count_request():
+    with _closing_lock:
+        _closing["busy"] += 1
+        on = _closing["on"]
+    if on:
+        return err("Job Manager is being updated. Try again in a minute or two.", 503)
+
+
+@app.teardown_request
+def _uncount_request(_exc):
+    with _closing_lock:
+        _closing["busy"] -= 1
+
+
+def _close_when_idle(wait=CLOSE_WAIT):
+    """Take no new requests, then wait for the ones being answered, the roll sheets being printed, a backup
+    and any serial write. True when all are done; the locks are then kept, so none can start again before
+    the process ends. False (and open again) if that takes too long."""
+    end = time.time() + wait
+    with _closing_lock:
+        _closing["on"] = True
+    held = []
+    try:
+        while _closing["busy"] > 0 or ROLLPRINT.busy():
+            if time.time() > end:
+                return False
+            time.sleep(0.1)
+        for lk in (_backup_lock, SS._lock, SHEETS_SEQ._lock):         # the order make_backup takes them in
+            if not lk.acquire(timeout=max(0.1, end - time.time())):
+                return False
+            held.append(lk)
+        held = []
+        return True
+    finally:
+        for lk in held:
+            lk.release()
+
+
+def start_update_listener():
+    """The updater asks the app to close by writing a file next to app.py, so only this PC can ask."""
+    flag = os.path.join(os.path.dirname(os.path.abspath(__file__)), UPDATES.STOP_FILE)
+
+    def clear():
+        try: os.remove(flag)
+        except OSError: pass
+
+    def run():
+        while True:
+            time.sleep(1)
+            if not os.path.exists(flag):
+                continue
+            print("[APP] Closing for an update...")
+            if _close_when_idle():
+                clear()
+                sys.stdout.flush()
+                os._exit(UPDATES.STOP_CODE)
+            clear()
+            with _closing_lock:
+                _closing["on"] = False
+            print("[APP] Too busy to close, so the update was put off.")
+    clear()                              # left over from an updater that was closed
+    threading.Thread(target=run, daemon=True, name="update-listener").start()
+
+
 def _lan_ips():
     """This PC's network addresses, for the startup message."""
     import socket
@@ -5668,6 +5748,8 @@ if __name__ == "__main__":
     start_serial_keeper()
     start_auto_archive()
     start_proof_files()
+    start_update_listener()
+    UPDATES.start_watch(APP_VERSION)
     print(f"[APP] Job Manager {APP_VERSION} is running.")
     print(f"      On this PC open:   http://localhost:{PORT}")
     for ip in _lan_ips():
