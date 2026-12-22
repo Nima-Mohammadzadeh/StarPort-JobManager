@@ -26,6 +26,8 @@ the Job Manager window, makes a backup, installs the release and starts it. `loc
 To go back to the version before, double-click **`revert.bat`**. If the update changed the database and work was entered
 since, it stops and says so, because going back would lose that work. Publish a fixed release and run `update.bat` instead.
 
+- Every desktop screen shows **Update required** with what's new when a release newer than the installed one is out. The host PC
+  asks GitHub every half hour; `config.ini` `[updates]` `check = no` turns it off.
 - Only tagged releases (`3.10.0` or `v3.10.0`) are offered. A version on `main` without a tag is not.
 - The old files are kept in `backups\before-update-...`, for the last 5 updates.
 - First time only: copy `update.bat`, `revert.bat` and `update.py` into the Job Manager folder.
@@ -140,6 +142,7 @@ is flagged as a conflict.
 | `templates/rewind.html` | The rewind operators' page (tablets, phones) |
 | `templates/floor.html` | The encoders' page for Zebra RFID handhelds |
 | `run.bat`, `run.sh` | Start the app |
+| `update_check.py` | Looks for a newer release, for the alert on the main screen |
 | `new_install.bat` | Make the empty database for a brand-new install (once) |
 | `import_old.py`, `.bat` | Bring data over from the old app |
 | `seed_serials.py`, `.bat` | Find serials used before the app and reserve them |
