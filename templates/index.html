@@ -1143,6 +1143,9 @@ html[data-theme=dark] .job-pane .d-sec,html[data-theme=dark] .job-pane .jp-top,h
 .pl .t{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .pl .w{color:var(--ink-2);overflow-wrap:anywhere}
 .pl .s{overflow-wrap:anywhere}
+.pp-renew{margin:10px 0 0}.pp-renew b{font-weight:650}.pp-renew .btn{display:block;margin-top:6px}.warnbox.bad{background:var(--red-soft);color:var(--red)}
+.fu-links{display:flex;gap:8px;flex-wrap:wrap}.renew{display:block;margin-top:2px;font-size:12px;color:var(--amber)}.renew.bad{color:var(--red)}.renew.ok{color:var(--green)}
+#follow-table td .renew{margin-top:0;font-size:13px}#pr-reports .menu a.btn{color:inherit}
 #proof-pane a.btn{color:inherit;text-decoration:none}
 .path.copy{cursor:pointer}
 #proof-pane .d-title .nw{white-space:nowrap}
@@ -1695,6 +1698,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <div class="seg" role="group" aria-label="Show">
         <button type="button" class="pt-tab" id="pt-todo" onclick="proofsTab('todo')">Working on <span class="n" id="pt-todo-n" hidden></span></button>
         <button type="button" class="pt-tab" id="pt-archive" onclick="proofsTab('archive')">Archive <span class="n" id="pt-archive-n" hidden></span></button>
+        <button type="button" class="pt-tab" id="pt-follow" onclick="proofsTab('follow')">Follow-ups <span class="n" id="pt-follow-n" hidden></span></button>
       </div>
       <div class="search">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -1706,11 +1710,21 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <label class="inline-sel" data-arch>Size <select class="i" id="pr-size" onchange="proofsFilter()"><option value="">All</option></select></label>
       <label class="inline-sel" data-arch>Type <select class="i" id="pr-kind" onchange="proofsFilter()"><option value="">All</option>
         <option value="upc">UPC</option><option value="item">Non-UPC</option><option value="review">To review</option></select></label>
+      <label class="inline-sel" data-arch>Renewal <select class="i" id="pr-renewal" onchange="proofsFilter()"><option value="">All</option>
+        <option value="required">Renewal required</option><option value="soon">Due within 90 days</option><option value="undocumented">Approval not documented</option>
+        <option value="check">Dates need checking</option><option value="current">Current</option></select></label>
+      <label class="inline-sel" data-follow>Show <select class="i" id="fu-scope" onchange="proofsFilter()"></select></label>
       <button class="btn sm quiet" id="pr-clear" onclick="proofsClear()" hidden>Clear filters</button>
       <div class="tl-acts">
         <button class="btn" data-arch onclick="proofImport()">Import old registry</button>
         <a class="btn" data-arch href="/api/proofs/export" download>Export</a>
         <button class="btn" data-arch onclick="proofAdd()">Add PDF</button>
+        <details class="jm-more" id="pr-reports" data-reports><summary class="btn">Reports ▾</summary><div class="menu">
+          <a class="btn" id="pr-rep-follow" download>Follow-ups shown here</a>
+          <a class="btn" href="/api/proofs/reports/history" download>Follow-up history</a>
+          <a class="btn" href="/api/proofs/reports/artwork-age" download>Artwork age</a>
+          <a class="btn" href="/api/proofs/reports/coverage" download>Coverage: what is missing</a></div></details>
+        <button class="btn" data-follow onclick="trackOpen()">Track items</button>
         <button class="btn" onclick="builderOpen()">New proof</button>
         <button class="btn primary" onclick="proofReqOpen()">New request</button>
       </div>
@@ -1721,6 +1735,11 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <tbody id="proofs-body"></tbody>
     </table></div>
     <div class="pager" id="proofs-pager" data-arch role="navigation" aria-label="Proof pages"></div>
+    <div class="tablewrap archive-wrap" id="follow-wrap" data-follow><table class="jobs" id="follow-table">
+      <thead><tr><th>Customer</th><th>Item / UPC</th><th>Size</th><th>Proof</th><th>Follow-up</th><th>Owner</th><th>Next</th><th class="hide-sm">Note</th></tr></thead>
+      <tbody id="follow-body"></tbody>
+    </table></div>
+    <div class="pager" id="follow-pager" data-follow role="navigation" aria-label="Follow-up pages"></div>
   </section>
 
 {% include '_proof_builder.html' %}
@@ -2350,6 +2369,41 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     <label class="f">Reference<input class="i" id="pa-ref" maxlength="200" autocomplete="off" placeholder="Email subject or ticket number"></label></div>
   <div class="m-foot"><span class="msg" id="pa-msg" role="alert"></span><button class="btn" onclick="closeOv('ov-papprove')">Cancel</button><button class="btn primary" id="pa-ok" onclick="proofApprove(this)">Mark approved</button></div>
 </div></div>
+<div class="ov" id="ov-pfollow"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="fu-title">
+  <div class="m-head"><h2 id="fu-title">Follow-up</h2><button class="btn quiet x" onclick="closeOv('ov-pfollow')" aria-label="Close">✕</button></div>
+  <div class="m-body stack">
+    <div id="fu-head"></div>
+    <div class="grid2">
+      <label class="f">Status<select class="i" id="fu-status"><option>To do</option><option>Proof requested</option><option>Proof prepared</option><option>Sent to customer</option>
+        <option>Awaiting approval</option><option>Approval received</option><option>Follow-up needed</option><option>Resolved</option></select></label>
+      <label class="f">Next follow-up<input class="i" id="fu-next" type="date"></label>
+    </div>
+    <label class="f">Owner<input class="i" id="fu-owner" maxlength="100" autocomplete="off"></label>
+    <label class="f">Note<input class="i" id="fu-note" maxlength="500" autocomplete="off"></label>
+    <div class="fu-links"><button class="btn sm" id="fu-open">Open proof</button><button class="btn sm" id="fu-rec">Record approval</button><button class="btn sm danger" id="fu-stop">Stop tracking</button></div>
+  </div>
+  <div class="m-foot"><span class="msg" id="fu-msg" role="alert"></span><button class="btn" onclick="closeOv('ov-pfollow')">Cancel</button><button class="btn primary" id="fu-ok" onclick="followSave(this)">Save</button></div>
+</div></div>
+<div class="ov" id="ov-prec"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="ra-title">
+  <div class="m-head"><h2 id="ra-title">Record approval</h2><button class="btn quiet x" onclick="closeOv('ov-prec')" aria-label="Close">✕</button></div>
+  <div class="m-body stack"><p class="sub" id="ra-sub" style="margin:0;color:var(--muted);font-size:13.5px"></p>
+    <label class="f">Date the customer approved it<input class="i" id="ra-on" type="date"></label>
+    <label class="f">Approved by<span class="hint">Optional</span><input class="i" id="ra-by" maxlength="80" autocomplete="off"></label>
+    <label class="f">Reference<span class="hint">Optional</span><input class="i" id="ra-ref" maxlength="200" autocomplete="off" placeholder="Email subject or ticket number"></label>
+    <label style="display:flex;gap:8px;align-items:flex-start;font-size:13.5px"><input type="checkbox" id="ra-sure"> I checked that the customer approved this exact PDF</label></div>
+  <div class="m-foot"><span class="msg" id="ra-msg" role="alert"></span><button class="btn" onclick="closeOv('ov-prec')">Cancel</button><button class="btn primary" id="ra-ok" onclick="recordApproval(this)">Record approval</button></div>
+</div></div>
+<div class="ov" id="ov-ptrack"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="tk-title">
+  <div class="m-head"><h2 id="tk-title">Track items</h2><button class="btn quiet x" onclick="closeOv('ov-ptrack')" aria-label="Close">✕</button></div>
+  <div class="m-body stack"><p style="margin:0;color:var(--muted);font-size:13.5px">Tracked items show here until they have a proof in date. Tracking doesn't add a proof.</p>
+    <label class="f">Customer<input class="i" id="tk-customer" list="dl-pr-customers" maxlength="120" autocomplete="off"></label>
+    <div class="grid2">
+      <label class="f">UPC or item<input class="i data" id="tk-item" maxlength="80" autocomplete="off"></label>
+      <label class="f">Label size<span class="hint">Optional</span><input class="i" id="tk-size" maxlength="60" autocomplete="off"></label>
+    </div>
+    <label class="f">Or a CSV file<span class="hint">Columns: Customer, UPC / Item Number, Label Size</span><input class="i" id="tk-file" type="file" accept=".csv,text/csv"></label></div>
+  <div class="m-foot"><span class="msg" id="tk-msg" role="alert"></span><button class="btn" onclick="closeOv('ov-ptrack')">Cancel</button><button class="btn primary" id="tk-ok" onclick="trackSave(this)">Track</button></div>
+</div></div>
 <div class="ov" id="ov-pundo"><div class="modal narrow" role="alertdialog" aria-modal="true" aria-labelledby="pu-title" aria-describedby="pu-text">
   <div class="m-head"><h2 id="pu-title">Undo approval</h2></div>
   <div class="m-body"><p id="pu-text" style="margin:0;font-size:13.5px"></p></div>
@@ -2729,8 +2783,8 @@ function proofApprovalLine(v, today) {
   return 'Approved' + (on ? ' ' + on : '') + (v.approved_by ? ' by ' + v.approved_by : '') + (v.approval_ref ? ' · ' + v.approval_ref : '');
 }
 const PR_LOG = {created: 'Proof added', version: 'Version added', approved: 'Approved', unapproved: 'Approval undone',
-  superseded: 'Superseded', saved: 'Draft saved', pdf: 'PDF made', edited: 'Details changed', request: 'Request changed', deleted: 'Draft deleted', imported: 'Imported from the old registry'};
-function proofLogText(l) { return l.kind === 'file' ? (l.detail || '') : PR_LOG[l.kind] || l.kind; }
+  superseded: 'Superseded', saved: 'Draft saved', pdf: 'PDF made', edited: 'Details changed', request: 'Request changed', deleted: 'Draft deleted', imported: 'Imported from the old registry', documented: 'Approval recorded'};
+function proofLogText(l) { return ['file', 'followup'].includes(l.kind) ? (l.detail || '') : PR_LOG[l.kind] || l.kind; }
 function proofImportSummary(r) {
   const s = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   const probs = r.problems || [];
@@ -2759,6 +2813,18 @@ function proofInbox(d, today) {
     {kind: 'need', title: 'Jobs with no proof', rows: d.need.map(r => ({...r, key: 'j' + r.job_id, chip: r.due ? 'Due ' + on(r.due) : '', tone: r.late ? 'bad' : '', sub: `Job ${r.ticket}${r.jobs > 1 ? ` and ${r.jobs - 1} more` : ''}`}))},
   ].filter(g => g.rows.length);
 }
+/* An approved proof's renewal state as shown in lists: '' while it is current. */
+function renewalText(r, today) {
+  if (!r || r.status === 'current') return '';
+  return r.status === 'soon' ? 'Renew by ' + proofDay(r.due, today) : r.label;
+}
+const renewalTone = r => !r || r.status === 'current' ? 'ok' : ['required', 'new', 'missing', 'size', 'many'].includes(r.status) ? 'bad' : '';
+/* One line of the Follow-ups table. */
+function followRow(r, today) {
+  const f = r.followup || {};
+  return {key: r.proof_id ? 'p' + r.proof_id : 't' + r.tracked_id, proof: renewalText(r.renewal, today) || 'Current', tone: renewalTone(r.renewal),
+    status: f.status || 'To do', owner: f.owner || '', next: proofDay(f.next_date, today), late: !!r.overdue, note: f.note || ''};
+}
 /* proofs-logic:end */
 const PR_PILL = {ok: 'st-complete', wait: 'st-pending', draft: 'st-on-hold'};
 const PR_COLS = [['customer', 'Customer', ''], ['item', 'Item / UPC', ''], [null, 'Description', 'hide-sm'], ['size', 'Size', ''],
@@ -2766,12 +2832,12 @@ const PR_COLS = [['customer', 'Customer', ''], ['item', 'Item / UPC', ''], [null
 let PR = {page: 1, sort: pref('pr_sort', 'customer'), dir: pref('pr_dir', 'asc')}, PR_REQ = 0;
 function proofsParams() {
   const p = new URLSearchParams({page: PR.page, per: 50, sort: PR.sort, dir: PR.dir, q: $('#q-proofs').value.trim()});
-  [['state', '#pr-state'], ['customer', '#pr-customer'], ['label_size', '#pr-size'], ['kind', '#pr-kind']].forEach(([k, id]) => { if ($(id).value) p.set(k, $(id).value); });
+  [['state', '#pr-state'], ['customer', '#pr-customer'], ['label_size', '#pr-size'], ['kind', '#pr-kind'], ['renewal', '#pr-renewal']].forEach(([k, id]) => { if ($(id).value) p.set(k, $(id).value); });
   return p;
 }
 function proofsFilter() { PR.page = 1; loadProofs(); }
 function proofsClear() {
-  $('#q-proofs').value = ''; ['#pr-state', '#pr-customer', '#pr-size', '#pr-kind'].forEach(id => $(id).value = ''); proofsFilter();
+  $('#q-proofs').value = ''; ['#pr-state', '#pr-customer', '#pr-size', '#pr-kind', '#pr-renewal'].forEach(id => $(id).value = ''); proofsFilter();
 }
 function proofsSort(k) {
   PR.dir = PR.sort === k ? (PR.dir === 'asc' ? 'desc' : 'asc') : (k === 'updated' ? 'desc' : 'asc'); PR.sort = k;
@@ -2787,19 +2853,20 @@ let PR_TAB = 'todo', PT = [], PT_SEL = null, PT_HTML = '', PT_ONE = '', PT_REQ =
 const proofsOnTodo = () => PR_TAB === 'todo' && !$('#q-proofs').value.trim();
 function proofsTab(t) { PR_TAB = t; if (t === 'todo') $('#q-proofs').value = ''; loadProofs(); }
 function loadProofs() {
-  const todo = proofsOnTodo();
-  document.querySelectorAll('#v-proofs [data-arch]').forEach(e => { e.hidden = todo; });
-  $('#proofs-todo').hidden = !todo;
-  [['#pt-todo', todo], ['#pt-archive', !todo]].forEach(([id, on]) => { $(id).classList.toggle('on', on); $(id).setAttribute('aria-pressed', on); });
-  loadProofTodo(); if (todo) $('#pr-clear').hidden = true; else loadProofTable();
+  const todo = proofsOnTodo(), follow = PR_TAB === 'follow', arch = !todo && !follow;
+  document.querySelectorAll('#v-proofs [data-arch]').forEach(e => { e.hidden = !arch; });
+  document.querySelectorAll('#v-proofs [data-follow]').forEach(e => { e.hidden = !follow; });
+  $('#proofs-todo').hidden = !todo; $('#pr-reports').hidden = todo; $('#pr-rep-follow').hidden = !follow;
+  [['#pt-todo', todo], ['#pt-archive', arch], ['#pt-follow', follow]].forEach(([id, on]) => { $(id).classList.toggle('on', on); $(id).setAttribute('aria-pressed', on); });
+  loadProofTodo(); if (follow) loadFollow(); else if (todo) $('#pr-clear').hidden = true; else loadProofTable();
 }
 async function loadProofTodo() {
   const req = ++PT_REQ;
   let d; try { d = await api('/api/proofs/todo'); } catch (e) { if (req === PT_REQ) toast(e.message, true); return; }
   if (req !== PT_REQ) return;
   PT = proofInbox(d, localIso()); proofsOpenCount(d.total);
-  [['#pt-todo-n', d.total], ['#pt-archive-n', d.archive]].forEach(([id, n]) => { $(id).textContent = fmt(n); $(id).hidden = !n; });
-  $('#pt-todo-n').classList.toggle('w', !!d.total);
+  [['#pt-todo-n', d.total], ['#pt-archive-n', d.archive], ['#pt-follow-n', d.followups]].forEach(([id, n]) => { $(id).textContent = fmt(n); $(id).hidden = !n; });
+  $('#pt-todo-n').classList.toggle('w', !!d.total); $('#pt-follow-n').classList.add('w'); $('#pt-follow').title = d.followups ? `${d.followups} due` : '';
   proofInboxDraw();
 }
 const proofInboxRows = () => PT.flatMap(g => g.rows.map(r => ({...r, kind: g.kind})));
@@ -2920,7 +2987,7 @@ async function loadProofTable() {
     const on = PR.sort === k;
     return `<th class="${c}" aria-sort="${on ? (PR.dir === 'asc' ? 'ascending' : 'descending') : 'none'}"><button class="th-sort ${on ? 'on' : ''}" onclick="proofsSort('${k}')">${l}<span class="arrow" aria-hidden="true">${on ? (PR.dir === 'asc' ? '▲' : '▼') : '↕'}</span></button></th>`;
   }).join('');
-  const filtered = [...proofsParams().entries()].some(([k, v]) => ['q', 'state', 'customer', 'label_size', 'kind'].includes(k) && v);
+  const today = localIso(), filtered = [...proofsParams().entries()].some(([k, v]) => ['q', 'state', 'customer', 'label_size', 'kind', 'renewal'].includes(k) && v);
   $('#pr-clear').hidden = !filtered;
   $('#proofs-body').innerHTML = d.proofs.length ? d.proofs.map(p => `
     <tr data-id="${p.id}" class="${PROOF && proofOpen() && PROOF.proof.id === p.id ? 'sel' : ''}" tabindex="0" onclick="openProof(${p.id})" onkeydown="if(event.key==='Enter')openProof(${p.id})">
@@ -2928,28 +2995,106 @@ async function loadProofTable() {
       <td><div class="item data">${esc(p.item || '')}</div>${p.client_item_code ? `<div class="sub data">${esc(p.client_item_code)}</div>` : ''}</td>
       <td class="hide-sm"><div class="item" title="${esc(p.description || '')}">${esc(p.description || '')}</div></td>
       <td class="nw">${esc(p.label_size || '')}</td><td class="hide-sm data">${esc(p.inlay || '')}</td>
-      <td><span class="pill ${PR_PILL[proofStateClass(p)]}">${esc(proofStateText(p))}</span></td><td class="nw">${day(p.updated_at)}</td>
+      <td><span class="pill ${PR_PILL[proofStateClass(p)]}">${esc(proofStateText(p))}</span>${renewalText(p.renewal, today) ? `<span class="renew ${renewalTone(p.renewal)}">${esc(renewalText(p.renewal, today))}</span>` : ''}</td><td class="nw">${day(p.updated_at)}</td>
     </tr>`).join('')
     : `<tr><td colspan="7"><div class="empty">${filtered ? 'No proofs match these filters.<br><button class="btn" onclick="proofsClear()">Clear filters</button>'
       : 'No proofs yet. Import the old registry or add one.<br><button class="btn" onclick="proofImport()">Import old registry</button> <button class="btn primary" onclick="builderOpen()">New proof</button>'}</div></td></tr>`;
   proofsPager(d); wrap.scrollTop = 0;
 }
-function proofsPager(d) {
+function proofsPager(d, id = '#proofs-pager', what = 'proof', go = 'proofsGo') {
   const from = d.total ? (d.page - 1) * d.per + 1 : 0, to = Math.min(d.total, d.page * d.per);
   const nums = []; const add = n => { if (!nums.includes(n) && n >= 1 && n <= d.pages) nums.push(n); };
   [1, d.page - 1, d.page, d.page + 1, d.pages].forEach(add); nums.sort((a, b) => a - b);
   let btns = '', prev = 0;
   nums.forEach(n => { if (n - prev > 1) btns += '<span class="gap" aria-hidden="true">…</span>';
-    btns += `<button class="pg ${n === d.page ? 'on' : ''}" ${n === d.page ? 'aria-current="page"' : ''} aria-label="Page ${n}" onclick="proofsGo(${n})">${n}</button>`; prev = n; });
-  $('#proofs-pager').innerHTML = `
-    <span class="pg-count" role="status">${d.total ? `Showing <b>${fmt(from)}–${fmt(to)}</b> of <b>${fmt(d.total)}</b> proof${d.total === 1 ? '' : 's'}` : '0 proofs'}${d.close ? ' · <b>No exact match, showing close spellings</b>' : ''}</span>
+    btns += `<button class="pg ${n === d.page ? 'on' : ''}" ${n === d.page ? 'aria-current="page"' : ''} aria-label="Page ${n}" onclick="${go}(${n})">${n}</button>`; prev = n; });
+  $(id).innerHTML = `
+    <span class="pg-count" role="status">${d.total ? `Showing <b>${fmt(from)}–${fmt(to)}</b> of <b>${fmt(d.total)}</b> ${what}${d.total === 1 ? '' : 's'}` : `0 ${what}s`}${d.close ? ' · <b>No exact match, showing close spellings</b>' : ''}</span>
     <span class="pg-ctl">
-      <button class="pg" onclick="proofsGo(${d.page - 1})" ${d.page <= 1 ? 'disabled' : ''} aria-label="Previous page">‹</button>
+      <button class="pg" onclick="${go}(${d.page - 1})" ${d.page <= 1 ? 'disabled' : ''} aria-label="Previous page">‹</button>
       ${btns}
-      <button class="pg" onclick="proofsGo(${d.page + 1})" ${d.page >= d.pages ? 'disabled' : ''} aria-label="Next page">›</button>
+      <button class="pg" onclick="${go}(${d.page + 1})" ${d.page >= d.pages ? 'disabled' : ''} aria-label="Next page">›</button>
     </span>`;
 }
 $('#q-proofs').oninput = debounce(proofsFilter, 250);
+document.addEventListener('click', e => { const m = $('#pr-reports'); if (m.open && (!m.contains(e.target) || e.target.closest('.menu a'))) m.open = false; });
+/* Follow-ups: proofs that need renewing or their approval written down, and tracked items with no proof. */
+let FU = [], FU_ROW = null, FU_REQ = 0, FU_SCOPE = 'actions', RA_VID = null;
+function followGo(n) { PR.page = n; loadProofs(); }
+async function loadFollow() {
+  const req = ++FU_REQ, q = $('#q-proofs').value.trim(), scope = $('#fu-scope').value || FU_SCOPE;
+  const p = new URLSearchParams({q, scope});
+  let d; try { d = await api(`/api/proofs/followups?${p}&page=${PR.page}`); } catch (e) { if (req === FU_REQ) toast(e.message, true); return; }
+  if (req !== FU_REQ) return;
+  FU = d.rows; FU_SCOPE = scope; PR.page = d.page; $('#pr-clear').hidden = !q;
+  $('#fu-scope').innerHTML = Object.entries(d.scopes).map(([k, l]) => `<option value="${k}" ${k === scope ? 'selected' : ''}>${esc(l)} (${fmt(d.counts[k])})</option>`).join('');
+  $('#pr-rep-follow').href = '/api/proofs/reports/follow-ups?' + p;
+  const today = localIso();
+  $('#follow-body').innerHTML = d.rows.length ? d.rows.map((r, i) => { const x = followRow(r, today); return `
+    <tr data-key="${x.key}" tabindex="0" onclick="followOpen(FU[${i}])" onkeydown="if(event.key==='Enter')followOpen(FU[${i}])">
+      <td class="cust">${esc(r.customer)}${r.tracked_id ? '<div class="sub">Tracked</div>' : ''}</td><td><div class="item data">${esc(r.item || '')}</div>${r.description ? `<div class="sub">${esc(r.description)}</div>` : ''}</td>
+      <td class="nw">${esc(r.label_size || '')}</td><td><span class="renew ${x.tone}">${esc(x.proof)}</span></td><td>${esc(x.status)}</td><td>${esc(x.owner)}</td>
+      <td class="nw">${x.late ? `<span class="pi-chip bad">${esc(x.next)}</span>` : esc(x.next)}</td><td class="hide-sm"><div class="item" title="${esc(x.note)}">${esc(x.note)}</div></td></tr>`; }).join('')
+    : `<tr><td colspan="8"><div class="empty">${q ? 'Nothing matches this search.' : 'Nothing to follow up here.'}</div></td></tr>`;
+  proofsPager(d, '#follow-pager', 'item', 'followGo');
+}
+async function followOpen(r) {
+  if (!(await proofWho())) return;
+  FU_ROW = r;
+  const f = r.followup || {}, n = r.renewal, today = localIso(), on = (id, show, fn) => { $(id).hidden = !show; $(id).onclick = fn; };
+  $('#fu-head').innerHTML = `<b>${esc(r.customer)}</b> <span class="data">${esc(r.item || '')}</span>${r.label_size ? ' · ' + esc(r.label_size) : ''}
+    ${n ? `<div class="renew ${renewalTone(n)}">${esc(renewalText(n, today) || 'Current')}${n.due && n.status !== 'soon' ? ', renew by ' + proofDay(n.due, today) : ''}</div>` : ''}
+    ${f.updated_at ? `<div class="sub" style="color:var(--muted);font-size:12.5px">Last saved ${proofDay(f.updated_at, today)}${f.updated_by ? ' by ' + esc(f.updated_by) : ''}</div>` : ''}`;
+  $('#fu-status').value = f.status || 'To do'; $('#fu-owner').value = f.owner || ''; $('#fu-next').value = f.next_date || ''; $('#fu-note').value = f.note || '';
+  on('#fu-open', r.proof_id && !proofOpen(), () => { closeOv('ov-pfollow'); openProof(r.proof_id); });
+  on('#fu-rec', n && n.status === 'undocumented', () => { closeOv('ov-pfollow'); recordApprovalOpen(r.version_id, `${r.customer} ${r.item}`); });
+  on('#fu-stop', r.tracked_id, () => followStop(r));
+  $('#fu-msg').textContent = ''; $('#fu-ok').disabled = false;
+  openOv('ov-pfollow'); setTimeout(() => $('#fu-status').focus(), 30);
+}
+async function followSave(btn) {
+  const r = FU_ROW; btn.disabled = true; $('#fu-msg').textContent = '';
+  try {
+    await api('/api/proofs/followups', {method: 'POST', body: {proof_id: r.proof_id, tracked_id: r.tracked_id, rev: r.followup ? r.followup.rev : 0,
+      status: $('#fu-status').value, owner: $('#fu-owner').value.trim(), next_date: $('#fu-next').value, note: $('#fu-note').value.trim()}});
+  } catch (e) { $('#fu-msg').textContent = e.message; btn.disabled = false; return; }
+  btn.disabled = false; closeOv('ov-pfollow'); toast('Follow-up saved');
+  loadProofs(); if (PROOF) openProof(PROOF.proof.id, true);
+}
+async function followStop(r) {
+  if (!confirm(`Stop tracking this item?\n\n${r.customer}, ${r.item}\n\n${r.proof_id ? 'Its proof is not changed.' : 'Its follow-up is removed from the list. The history keeps it.'}`)) return;
+  try { await api('/api/proofs/tracked/' + r.tracked_id, {method: 'DELETE'}); } catch (e) { $('#fu-msg').textContent = e.message; return; }
+  closeOv('ov-pfollow'); toast('No longer tracked'); loadProofs();
+}
+async function recordApprovalOpen(vid, name) {
+  if (!(await proofWho())) return;
+  RA_VID = vid; $('#ra-sub').textContent = `${name}. This writes down an approval the customer already gave. It doesn't renew the proof.`;
+  ['#ra-on', '#ra-by', '#ra-ref'].forEach(id => { $(id).value = ''; }); $('#ra-sure').checked = false; $('#ra-msg').textContent = ''; $('#ra-ok').disabled = false;
+  openOv('ov-prec'); setTimeout(() => $('#ra-on').focus(), 30);
+}
+async function recordApproval(btn) {
+  const msg = $('#ra-msg'); msg.textContent = '';
+  if (!$('#ra-sure').checked) { msg.textContent = 'Check the PDF first, then tick the box'; return; }
+  btn.disabled = true;
+  try { await api(`/api/proofs/versions/${RA_VID}/approval`, {method: 'POST', body: {on: $('#ra-on').value, by: $('#ra-by').value.trim(), reference: $('#ra-ref').value.trim()}}); }
+  catch (e) { msg.textContent = e.message; btn.disabled = false; return; }
+  btn.disabled = false; closeOv('ov-prec'); toast('Approval recorded'); loadProofs(); if (PROOF) openProof(PROOF.proof.id, true);
+}
+async function trackOpen() {
+  if (!(await proofWho())) return;
+  ['#tk-customer', '#tk-item', '#tk-size', '#tk-file'].forEach(id => { $(id).value = ''; }); $('#tk-msg').textContent = ''; $('#tk-ok').disabled = false;
+  openOv('ov-ptrack'); setTimeout(() => $('#tk-customer').focus(), 30);
+  api('/api/proofs?per=10').then(d => { $('#dl-pr-customers').innerHTML = (d.customers || []).map(c => `<option value="${esc(c)}">`).join(''); }).catch(() => {});
+}
+async function trackSave(btn) {
+  const f = $('#tk-file').files[0], msg = $('#tk-msg'); let body;
+  if (f) { body = new FormData(); body.append('file', f); }
+  else body = {customer: $('#tk-customer').value.trim(), item: $('#tk-item').value.trim(), label_size: $('#tk-size').value.trim()};
+  msg.textContent = ''; btn.disabled = true;
+  let r; try { r = await api('/api/proofs/tracked', {method: 'POST', body}); } catch (e) { msg.textContent = e.message; btn.disabled = false; return; }
+  btn.disabled = false; closeOv('ov-ptrack');
+  toast(`${r.added} item${r.added === 1 ? '' : 's'} tracked` + (r.skipped ? `, ${r.skipped} already there` : '')); loadProofs();
+}
 /* Proof pane: a second .job-pane. It and the job pane are never open together. */
 let PROOF = null, PROOF_VID = null, PROOF_SEQ = 0, PROOF_OPENER = null, PF_MODE = 'add', PA_VID = null;
 const PR_KIND = {upc: 'UPC', item: 'Non-UPC', review: 'To review'};
@@ -2980,7 +3125,7 @@ function closeProof(refocus = true) {
   PROOF = null; PROOF_VID = null;
   document.querySelectorAll('#proofs-body tr.sel').forEach(t => t.classList.remove('sel'));
   if (refocus) {   // the list may have been redrawn since the pane opened: find the row again by its id
-    const row = document.querySelector(proofsOnTodo() ? `.pi-it[data-key="p${id}"]` : `#proofs-body tr[data-id="${id}"]`), to = row && row.offsetParent ? row : PROOF_OPENER;
+    const row = document.querySelector(PR_TAB === 'follow' ? `#follow-body tr[data-key="p${id}"]` : proofsOnTodo() ? `.pi-it[data-key="p${id}"]` : `#proofs-body tr[data-id="${id}"]`), to = row && row.offsetParent ? row : PROOF_OPENER;
     if (to && document.contains(to)) to.focus();
   }
   PROOF_OPENER = null;
@@ -3006,6 +3151,9 @@ function renderProof() {
       ${v.state === 'awaiting' ? '<button class="btn primary" onclick="proofApproveOpen()">Mark approved</button>' : ''}
       ${v.state === 'approved' ? '<button class="btn" onclick="proofUnapproveOpen()">Undo approval</button>' : ''}
     </div>`;
+  const n = v && v.renewal, fu = PROOF.followup;
+  if (n && n.advice) $('#pp-head').innerHTML += `<div class="warnbox pp-renew ${renewalTone(n)}"><b>${esc(renewalText(n, today))}${n.due && n.status !== 'soon' ? (n.status === 'required' ? ', due ' : ', renew by ') + proofDay(n.due, today) : ''}.</b> ${esc(n.advice)}
+    ${n.status === 'undocumented' ? `<button class="btn sm" onclick="recordApprovalOpen(${v.id}, PROOF.proof.customer + ' ' + PROOF.proof.item)">Record approval</button>` : ''}</div>`;
   if (!$('#pp-pdf')) $('#pp-body').innerHTML = `<section class="d-sec pp-pdfsec" id="pp-pdf"></section>
     <section class="d-sec pp-sec" id="pp-details"></section><section class="d-sec pp-sec" id="pp-versions"></section><section class="d-sec pp-sec" id="pp-log"></section>`;
   // Keep the PDF frame when it already shows this version, so a refresh doesn't reload it.
@@ -3016,7 +3164,9 @@ function renderProof() {
   const kv = (k, val, cls = '') => `<div><dt>${k}</dt><dd class="${cls}">${val ? esc(val) : '—'}</dd></div>`;
   const size = p.label_size || (p.width && p.height ? `${p.width} x ${p.height}` : '');
   $('#pp-details').innerHTML = `<h3 class="pp-h">Details<span class="r"><button class="btn sm" onclick="proofFormOpen('edit')">Edit</button></span></h3>
-    <dl class="kv">${kv('Description', p.description)}${kv('Client item code', p.client_item_code, 'data')}${kv('Size', size)}${kv('Inlay', p.inlay, 'data')}${kv('Type', PR_KIND[p.kind] || p.kind)}</dl>${v ? proofReqHtml(v) : ''}`;
+    <dl class="kv">${kv('Description', p.description)}${kv('Client item code', p.client_item_code, 'data')}${kv('Size', size)}${kv('Inlay', p.inlay, 'data')}${kv('Type', PR_KIND[p.kind] || p.kind)}${n && n.due ? kv('Renew by', proofDay(n.due, today)) : ''}</dl>
+    <div class="pi-req"><b>Follow-up</b> <span class="sub">${esc(fu ? [fu.status, fu.owner, fu.next_date && 'next ' + proofDay(fu.next_date, today)].filter(Boolean).join(' · ') : 'None')}</span>
+      ${fu && fu.note ? `<p>${esc(fu.note)}</p>` : ''}<button class="btn sm" style="margin-top:8px" onclick="proofFollow()">${fu ? 'Change' : 'Add a follow-up'}</button></div>${v ? proofReqHtml(v) : ''}`;
   $('#pp-versions').innerHTML = `<h3 class="pp-h">Versions</h3>` + versions.map(x => {
     const appr = proofApprovalLine(x, today);
     return `<button class="pv ${x.id === PROOF_VID ? 'on' : ''}" aria-pressed="${x.id === PROOF_VID}" onclick="proofShow(${x.id})">${esc(proofVersionLine(x, today))}
@@ -3026,6 +3176,10 @@ function renderProof() {
   $('#pp-log').innerHTML = `<h3 class="pp-h">Log</h3>` + (log.length ? log.map(l => `<div class="pl"><span class="t">${esc(proofDay(l.ts, today))} ${esc((l.ts || '').slice(11, 16))}</span>
       <span class="w">${esc(l.actor || '—')}</span><span class="s">${esc(proofLogText(l))}${vn[l.version_id] ? ` <span class="sub">· v${vn[l.version_id]}</span>` : ''}</span></div>`).join('')
     : '<div class="sub">Nothing logged yet.</div>');
+}
+function proofFollow() {
+  const {proof: p, versions, followup} = PROOF, ok = versions.find(v => v.state === 'approved');
+  followOpen({proof_id: p.id, tracked_id: null, version_id: ok && ok.id, customer: p.customer, item: p.item, label_size: p.label_size, renewal: ok && ok.renewal, followup});
 }
 /* Open the builder on this proof: its draft if it has one, else a copy of its newest label. */
 async function proofRevise(id = PROOF.proof.id) {

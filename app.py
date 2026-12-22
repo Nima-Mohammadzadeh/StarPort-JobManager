@@ -49,6 +49,7 @@ import proofs as PROOFS
 import proof_library as PLIB
 import proof_pdf as PROOF_PDF
 import proof_todo as PTODO
+import proof_followups as FOLLOW
 import rollprint as ROLLPRINT
 import holds as HOLDS
 import ready as READY
@@ -1177,7 +1178,7 @@ def api_proofs():
         return err("Bad page or size")
     with DB.connect() as conn:
         out = PLIB.search(conn, a.get("q", ""), a.get("state", ""), a.get("customer", ""), a.get("label_size", ""),
-                          a.get("kind", ""), a.get("sort", "customer"), a.get("dir") == "desc", page, per)
+                          a.get("kind", ""), a.get("sort", "customer"), a.get("dir") == "desc", page, per, a.get("renewal", ""))
         out["open"] = PTODO.todo(conn, datetime.now())["total"]
     return jsonify(out)
 
@@ -1188,6 +1189,7 @@ def api_proofs_todo():
     with DB.connect() as conn:
         out = PTODO.todo(conn, datetime.now())
         out["archive"] = conn.execute("SELECT COUNT(*) FROM proofs").fetchone()[0]
+        out["followups"] = FOLLOW.overdue_count(conn, datetime.now())
     return jsonify(out)
 
 
@@ -1195,6 +1197,8 @@ def api_proofs_todo():
 def api_proof(pid):
     with DB.connect() as conn:
         out = PLIB.get(conn, pid)
+        if out:
+            out["followup"] = (FOLLOW.for_proof(conn, pid, datetime.now()) or {}).get("followup")
     return jsonify(out) if out else err("Proof not found", 404)
 
 
@@ -1245,6 +1249,65 @@ def api_proof_approve(vid):
 def api_proof_unapprove(vid):
     out = _proof_write(lambda c, now, who: PLIB.unapprove(c, vid, who, now))
     return out if isinstance(out, tuple) else jsonify({"success": True})
+
+
+@app.route("/api/proofs/versions/<int:vid>/approval", methods=["POST"])
+def api_proof_record_approval(vid):
+    """The approval a proof from the old registry already had."""
+    d = json_body()
+    out = _proof_write(lambda c, now, who: FOLLOW.record_approval(
+        c, vid, text_of(d, "on"), text_of(d, "by"), text_of(d, "reference"), who, now))
+    return out if isinstance(out, tuple) else jsonify({"success": True})
+
+
+@app.route("/api/proofs/followups")
+def api_proof_followups():
+    a = request.args
+    try:
+        page, per = int(a.get("page", 1)), int(a.get("per", 50))
+    except ValueError:
+        return err("Bad page or size")
+    with DB.connect() as conn:
+        return jsonify(FOLLOW.page(conn, datetime.now(), a.get("q", ""), a.get("scope", "actions"), page, per))
+
+
+@app.route("/api/proofs/followups", methods=["POST"])
+def api_proof_followup_save():
+    d = json_body()
+    ids = [d.get(k) if type(d.get(k)) is int else None for k in ("proof_id", "tracked_id")]
+    out = _proof_write(lambda c, now, who: FOLLOW.save(c, *ids, d, who, now))
+    return out if isinstance(out, tuple) else jsonify({"success": True})
+
+
+@app.route("/api/proofs/tracked", methods=["POST"])
+def api_proof_track():
+    """Track one item (JSON), or every item in a CSV file."""
+    def add(c, now, who):
+        return FOLLOW.track(c, FOLLOW.read_csv(_proof_upload()) if "file" in request.files else [json_body()], who, now)
+    out = _proof_write(add)
+    return out if isinstance(out, tuple) else (jsonify(out), 201)
+
+
+@app.route("/api/proofs/tracked/<int:tid>", methods=["DELETE"])
+def api_proof_untrack(tid):
+    out = _proof_write(lambda c, now, who: FOLLOW.untrack(c, tid, who, now))
+    return out if isinstance(out, tuple) else jsonify({"success": True})
+
+
+PROOF_REPORTS = {"artwork-age": ("Proof artwork age", FOLLOW.report_age), "coverage": ("Proof coverage", FOLLOW.report_coverage),
+                 "follow-ups": ("Proof follow-ups", FOLLOW.report_followups), "history": ("Proof follow-up history", FOLLOW.report_history)}
+
+
+@app.route("/api/proofs/reports/<name>")
+def api_proof_report(name):
+    if name not in PROOF_REPORTS:
+        return err("There is no report with that name", 404)
+    title, make = PROOF_REPORTS[name]
+    now = datetime.now()
+    more = (request.args.get("q", ""), request.args.get("scope", "actions")) if name == "follow-ups" else ()
+    with DB.connect() as conn:
+        data = make(conn, now, *more)
+    return send_file(io.BytesIO(data), as_attachment=True, download_name=f"{title} {now:%Y-%m-%d}.csv", mimetype="text/csv")
 
 
 @app.route("/api/proofs/versions/<int:vid>/pdf")

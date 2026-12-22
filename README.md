@@ -48,6 +48,8 @@ a second, empty one. A database newer than the app is refused the same way.
   job's `Proof` folder, checks it against the saved SHA-256 and prints it on the host PC's default printer. With several proofs,
   this customer's newest is used and a warning shows. A job made before its proof is approved is listed in Needs attention,
   with **Get approved proof** once it is. No match, an unreachable `Z:` or a missing PDF only adds a warning.
+  An approved proof is good for two years from its artwork date, or from the approval if that is earlier (`proof_renewals.py`);
+  the Follow-ups tab lists what needs renewing. The check warns, it doesn't stop a job.
   The registry is read-only. `auto_print = 0` copies without printing; `print_command` can name SumatraPDF.
 - **Label fonts**: the proof builder offers Bogle, Bogle Bold and Bogle Black when `Bogle-Regular.otf`, `Bogle-Bold.otf` and
   `Bogle-Black.otf` are in a `label_fonts` folder next to `app.py` on the host PC. Bogle is licensed, so the files are never in

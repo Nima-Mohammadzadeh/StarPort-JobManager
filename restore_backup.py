@@ -390,7 +390,7 @@ def _restore_proofs(cur, new):
                     ((cur.execute("SELECT seq FROM sqlite_sequence WHERE name=?", (t,)).fetchone() or [0])[0], t))
     here = {r["pf_number"]: r["proof_id"] for r in cur.execute("SELECT pf_number, proof_id FROM proof_versions")}
     deleted = {(r["proof_id"], r["version_id"]) for r in cur.execute("SELECT * FROM proof_log WHERE kind='deleted'")}
-    proof_ids, version_ids, stamp = {}, {}, f"{datetime.now():%Y-%m-%d %H:%M:%S}"
+    proof_ids, joined, version_ids, stamp = {}, {}, {}, f"{datetime.now():%Y-%m-%d %H:%M:%S}"
     for p in old["proofs"]:
         versions = [v for v in old["proof_versions"] if v["proof_id"] == p["id"]]
         missing = [v for v in versions if v["pf_number"] not in here
@@ -402,6 +402,7 @@ def _restore_proofs(cur, new):
         pid = next((here[v["pf_number"]] for v in versions if v["pf_number"] in here), same and same["id"])
         joins = pid is not None
         if joins:                                 # the backup's versions go below the ones here, as older ones
+            joined[p["id"]] = pid
             new.execute("UPDATE proof_versions SET n=-n WHERE proof_id=?", (pid,))
             new.execute("UPDATE proof_versions SET n=?-n WHERE proof_id=?", (len(missing), pid))
         else:
@@ -419,7 +420,36 @@ def _restore_proofs(cur, new):
             continue
         _insert(new, "proof_log", e, id=None, version_id=vid, proof_id=owner[vid] if vid else proof_ids[e["proof_id"]],
                 detail=_renumber(e, version_ids))
+    _restore_followups(cur, new, {p["id"]: proof_ids.get(p["id"]) or next(
+        (here[v["pf_number"]] for v in old["proof_versions"] if v["proof_id"] == p["id"] and v["pf_number"] in here), None)
+        or joined.get(p["id"]) for p in old["proofs"]})
     return len(version_ids)
+
+
+def _restore_followups(cur, new, proof_ids):
+    """Follow-ups and tracked items: the ones here now, plus what only the backup has. proof_ids: {a proof's id in the
+    backup: its id in the restored database}."""
+    tables = ("proof_tracked", "proof_followups", "proof_followup_log")
+    old = {t: new.execute(f"SELECT * FROM {t} ORDER BY id").fetchall() for t in tables}
+    here = {t: cur.execute(f"SELECT * FROM {t} ORDER BY id").fetchall() if _cols(cur, t) else [] for t in tables}
+    for t in tables:
+        new.execute(f"DELETE FROM {t}")
+        for r in here[t]:
+            _insert(new, t, r)
+    what = lambda r: tuple(str(r[k] or "").lower() for k in ("customer", "item", "label_size"))
+    items = {what(r): r["id"] for r in here["proof_tracked"]}
+    dropped = {what(e) for e in here["proof_followup_log"] if e["event"] == "Stopped tracking"}
+    tracked = {}
+    for t in old["proof_tracked"]:
+        tracked[t["id"]] = items.get(what(t)) or (None if what(t) in dropped else _insert(new, "proof_tracked", t, id=None))
+    for f in old["proof_followups"]:
+        ids = {"proof_id": proof_ids.get(f["proof_id"]), "tracked_id": tracked.get(f["tracked_id"])}
+        if any(ids.values()) and not new.execute("SELECT 1 FROM proof_followups WHERE proof_id=? OR tracked_id=?", tuple(ids.values())).fetchone():
+            _insert(new, "proof_followups", f, id=None, **ids)
+    known = {tuple(e)[1:] for e in here["proof_followup_log"]}
+    for e in old["proof_followup_log"]:
+        if tuple(e)[1:] not in known:
+            _insert(new, "proof_followup_log", e, id=None)
 
 
 def _renumber(entry, version_ids):
@@ -442,7 +472,7 @@ def _build_db(tmp, keep, plan):
     SHEETS.init_schema(new)                       # ...or the data sheet series table
     HOLDS.init_schema(new)                        # ...or the reasons for holds
     READY.init_schema(new)                        # ...or the Ready to run checklist
-    for step in (MIG._v5_attention, MIG._v6_proofs, MIG._v7_inlays, MIG._v10_requests):
+    for step in (MIG._v5_attention, MIG._v6_proofs, MIG._v7_inlays, MIG._v10_requests, MIG._v11_followups):
         step(new)                                 # ...or proofs; each is safe to run again at the next start
     cur, proofs_added = None, 0
     if plan["current_readable"]:

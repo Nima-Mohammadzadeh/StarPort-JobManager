@@ -271,4 +271,9 @@ if made:
     proof_library.file_draft(db, made["version_id"], made["spec"], tiny_pdf(["Northwind Retail", "Shelf talker", "NW-20", "036000200034"]),
                              "Dana", datetime.now())
     db.commit(); db.close()
+# Follow-ups: one due today, and a tracked item that has no proof yet.
+first = (c.get("/api/proofs/followups?scope=all&q=Northwind").get_json()["rows"] or [{}])[0]
+post("/api/proofs/followups", {"proof_id": first.get("proof_id"), "rev": 0, "status": "Sent to customer", "owner": "Dana",
+                               "next_date": f"{datetime.now():%Y-%m-%d}", "note": "Asked Kim for a renewed approval"}, headers={"X-Operator": "Dana"})
+post("/api/proofs/tracked", {"customer": "Contoso Footwear", "item": "042100000061", "label_size": '2" x 1"'}, headers={"X-Operator": "Dana"})
 print("proofs seeded")

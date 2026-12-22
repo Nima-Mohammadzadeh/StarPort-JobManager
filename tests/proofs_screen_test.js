@@ -7,8 +7,8 @@ const path = require('node:path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'templates', 'index.html'), 'utf8');
 const m = html.match(/\/\* proofs-logic:start \*\/([\s\S]*?)\/\* proofs-logic:end \*\//);
 assert.ok(m, 'proofs-logic markers not found in templates/index.html');
-const {proofStateText, proofStateClass, proofDay, proofPickVersion, proofVersionLine, proofApprovalLine, proofLogText, proofImportSummary, proofUndoText, proofSizeProblem, proofInbox} =
-  new Function(m[1] + '; return {proofStateText, proofStateClass, proofDay, proofPickVersion, proofVersionLine, proofApprovalLine, proofLogText, proofImportSummary, proofUndoText, proofSizeProblem, proofInbox};')();
+const {proofStateText, proofStateClass, proofDay, proofPickVersion, proofVersionLine, proofApprovalLine, proofLogText, proofImportSummary, proofUndoText, proofSizeProblem, proofInbox, renewalText, renewalTone, followRow} =
+  new Function(m[1] + '; return {proofStateText, proofStateClass, proofDay, proofPickVersion, proofVersionLine, proofApprovalLine, proofLogText, proofImportSummary, proofUndoText, proofSizeProblem, proofInbox, renewalText, renewalTone, followRow};')();
 
 const p = (approved_n, pending_n, pending_state, versions) => ({approved_n, pending_n, pending_state, versions});
 
@@ -112,4 +112,18 @@ test('proofInbox', () => {
     ['p4', 'Today', '', ''], ['p7', '1 day', '', 'Asked by Joe'], ['p8', '6 days', 'warn', 'v2'],
     ['j5', 'Due 10/31', 'bad', 'Job 40121'], ['j6', '', '', 'Job 40130 and 2 more']]);
   assert.deepStrictEqual(proofInbox({need: [], drafts: [], awaiting: []}, '2026-12-21'), []);
+});
+
+test('renewal and follow-up lines', () => {
+  const r = (status, due, label) => ({status, due, label});
+  assert.strictEqual(renewalText(null, '2026-12-22'), '');
+  assert.strictEqual(renewalText(r('current', '2028-01-01', 'Current'), '2026-12-22'), '');
+  assert.strictEqual(renewalText(r('soon', '2027-01-05', 'Renew soon'), '2026-12-22'), 'Renew by 1/5/27');
+  assert.strictEqual(renewalText(r('required', '2025-01-05', 'Renewal required'), '2026-12-22'), 'Renewal required');
+  assert.deepStrictEqual(['current', 'soon', 'required', 'missing', 'undocumented'].map(s => renewalTone(r(s))), ['ok', '', 'bad', 'bad', '']);
+  assert.deepStrictEqual(followRow({proof_id: 4, tracked_id: 2, overdue: true, renewal: r('current'), followup: {status: 'Sent to customer', owner: 'Sam', next_date: '2026-12-20', note: null}}, '2026-12-22'),
+    {key: 'p4', proof: 'Current', tone: 'ok', status: 'Sent to customer', owner: 'Sam', next: '12/20', late: true, note: ''});
+  assert.strictEqual(followRow({proof_id: null, tracked_id: 2, renewal: r('new', null, 'New customer, proof needed'), followup: null}, '2026-12-22').key, 't2');
+  assert.strictEqual(proofLogText({kind: 'followup', detail: 'Follow-up: To do'}), 'Follow-up: To do');
+  assert.strictEqual(proofLogText({kind: 'documented'}), 'Approval recorded');
 });

@@ -16,6 +16,7 @@ from datetime import datetime
 
 from config import PROOF_ROOT, PROOF_REGISTRY
 from generators import safe_folder_name, upc_check_digit
+import proof_renewals as RENEW
 
 STATE_LABEL = {"draft": "Draft", "awaiting": "Awaiting approval", "approved": "Approved", "superseded": "Superseded"}
 FIELDS = ("customer", "kind", "item", "description", "client_item_code", "label_size", "width", "height", "inlay")
@@ -497,6 +498,7 @@ def delete_draft(conn, version_id, since, who, now):
     gone = not conn.execute("SELECT 1 FROM proof_versions WHERE proof_id=?", (pid,)).fetchone()
     if gone:
         conn.execute("DELETE FROM proofs WHERE id=?", (pid,))
+        conn.execute("DELETE FROM proof_followups WHERE proof_id=?", (pid,))
     else:
         conn.execute("UPDATE proofs SET updated_at=? WHERE id=?", (_ts(now), pid))
     log(conn, "deleted", now, pid, version_id, who, f"Draft v{v['n']} of {v['customer']} / {v['item']}")
@@ -549,7 +551,7 @@ _BASE = """SELECT t.*, pv.state AS pending_state,
   LEFT JOIN proof_versions pv ON pv.proof_id=t.id AND pv.n=t.pending_n"""
 
 
-def get(conn, proof_id):
+def get(conn, proof_id, now=None):
     p = conn.execute(f"SELECT * FROM ({_BASE}) p WHERE p.id=?", (proof_id,)).fetchone()
     if not p:
         return None
@@ -559,6 +561,7 @@ def get(conn, proof_id):
         v["file_ok"] = bool(v["pdf_path"]) and os.path.isfile(v["pdf_path"])
         if any(x["spec"] for x in versions):
             v["spec"] = None                # Revise needs only the newest label, and each can hold 2 MB of pictures
+        v["renewal"] = RENEW.assess(v, now or datetime.now())
         versions.append(v)
     entries = [dict(r) for r in conn.execute("SELECT * FROM proof_log WHERE proof_id=? ORDER BY id DESC", (proof_id,))]
     return {"proof": {**dict(p), "label_size": shown_size(p["label_size"])}, "versions": versions, "log": entries}
@@ -641,7 +644,7 @@ def _matching(conn, q):
     return [], False
 
 
-def search(conn, q="", state="", customer="", label_size="", kind="", sort="customer", desc=False, page=1, per=50):
+def search(conn, q="", state="", customer="", label_size="", kind="", sort="customer", desc=False, page=1, per=50, renewal="", now=None):
     where, args, close = [], [], False
     if (q or "").strip():
         ids, close = _matching(conn, q)
@@ -657,6 +660,10 @@ def search(conn, q="", state="", customer="", label_size="", kind="", sort="cust
         where.append("lower(shown_size(p.label_size))=lower(shown_size(?))"); args.append(label_size)
     if kind:
         where.append("p.kind=?"); args.append(kind)
+    now = now or datetime.now()
+    if renewal:
+        where.append("p.id IN (SELECT value FROM json_each(?))")
+        args.append(json.dumps([i for i, r in RENEW.by_proof(conn, now).items() if r["status"] == renewal]))
     cond = (" WHERE " + " AND ".join(where)) if where else ""
     total = conn.execute(f"SELECT COUNT(*) FROM ({_BASE}) p{cond}", args).fetchone()[0]
     per = min(200, max(10, int(per or 50)))
@@ -668,7 +675,8 @@ def search(conn, q="", state="", customer="", label_size="", kind="", sort="cust
     distinct = lambda col: [r[0] for r in conn.execute(
         f"SELECT MIN({col}) FROM proofs WHERE {col} IS NOT NULL AND {col} != '' "
         f"GROUP BY lower({col}) ORDER BY lower({col})")]
-    return {"proofs": [{**dict(r), "label_size": shown_size(r["label_size"])} for r in rows],
+    renewals = RENEW.by_proof(conn, now, [r["id"] for r in rows])
+    return {"proofs": [{**dict(r), "label_size": shown_size(r["label_size"]), "renewal": renewals.get(r["id"])} for r in rows],
             "total": total, "page": page, "pages": pages, "per": per, "customers": distinct("customer"),
             "sizes": sorted({shown_size(s) for s in distinct("label_size")}, key=str.lower),
             "close": close and total > 0}

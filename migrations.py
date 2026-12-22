@@ -188,6 +188,20 @@ def _v10_requests(conn):
             conn.execute(f"ALTER TABLE proof_versions ADD COLUMN {c} TEXT")
 
 
+def _v11_followups(conn):
+    """Follow-ups on proofs, tracked items that may not have a proof yet, and the follow-up history (proof_followups.py)."""
+    conn.execute("""CREATE TABLE IF NOT EXISTS proof_tracked (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, customer TEXT NOT NULL, item TEXT NOT NULL, label_size TEXT,
+        added_by TEXT, added_at TEXT NOT NULL)""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS proof_followups (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, proof_id INTEGER UNIQUE, tracked_id INTEGER UNIQUE,
+        status TEXT NOT NULL, owner TEXT, next_date TEXT, note TEXT, rev INTEGER NOT NULL DEFAULT 1,
+        updated_by TEXT, updated_at TEXT NOT NULL)""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS proof_followup_log (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, event TEXT NOT NULL, customer TEXT, item TEXT,
+        label_size TEXT, status TEXT, owner TEXT, next_date TEXT, note TEXT, actor TEXT)""")
+
+
 # (version, what it does, function). Add new steps at the end; never change one that has shipped.
 MIGRATIONS = [
     (1, "tables and columns as of Job Manager 3.3", _v1_baseline),
@@ -200,6 +214,7 @@ MIGRATIONS = [
     (8, "holds: reason and who the job is waiting on", _v8_holds),
     (9, "ready to run checklist: ticks, and when a job passed", _v9_ready),
     (10, "proof requests: who asked, needed by, and the email", _v10_requests),
+    (11, "proof follow-ups, tracked items and their history", _v11_followups),
 ]
 LATEST = MIGRATIONS[-1][0]
 

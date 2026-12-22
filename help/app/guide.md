@@ -32,6 +32,14 @@ Open the job, choose **⋯ > Add data**, type how many more labels and why, and 
 
 Finished jobs move to **Archive**. **Move back to jobs** brings one back.
 
+### Proofs {#proofs}
+
+Working on shows drafts, proofs with the customer and jobs with no proof. Archive searches every proof.
+
+A proof is good for two years. **Renewal required** means don't encode from it yet: ask your lead.
+
+Follow-ups lists the proofs to renew and the items with no proof. Click a line to set who is chasing it and when.
+
 ### Templates {#templates}
 
 Search for a BarTender template by customer, UPC or name.
