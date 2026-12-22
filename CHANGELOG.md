@@ -14,6 +14,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ## [Unreleased]
 
 ### Added
+- Double-click `update.bat` on the host PC to install the latest release. It makes a backup first and keeps your data and settings.
+- Double-click `revert.bat` to go back to the version before. It stops if that would lose work entered since the update.
 - Tools > Customer data sheets: set up a customer's own data sheet without code. Columns are fixed text, a serial that counts up, or other columns joined; pick the EPC column and the first serial, and see the first rows before saving. New job, Batch add, Add data, tag scans and the sample check then treat it like CDO, Venture Research and Excelta. A sheet whose EPCs could repeat another's is refused. One that jobs have used can only be retired, and its EPC can't change.
 - Job > ⋯ > Add data sheet: gives an existing job without a UPC its customer's data sheet. It takes the next numbers, writes the data file and makes the roll tracker, with a preview first. A customer with no sheet yet can be set up from there. Refused once a roll has been started.
 - New job shows what is saved for the customer: each column of its data sheet, such as the prefix, and the next label's values. A customer with nothing saved can be set up from there once.
