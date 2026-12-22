@@ -154,3 +154,13 @@ test('a font whose file is not on the host PC stops the PDF', () => {
   assert.strictEqual(B.pdfBlock(B.withFont(E.render(s), 'Bogle', true)), B.pdfBlock(E.render(full())));
   assert.strictEqual(B.withFont(E.render(full()), '', false).issues.some(i => i.field === 'font'), false);
 });
+
+test("what is said under a template's picture", () => {
+  const p = {has: false, older: false, making: false, why: null, can_make: true};
+  assert.deepStrictEqual(B.pictureText(p), {text: 'There is no picture of this template yet.', make: true});
+  assert.deepStrictEqual(B.pictureText({...p, can_make: false}), {text: '', make: false});
+  assert.strictEqual(B.pictureText({...p, why: 'The picture is blank.'}).text, 'No picture: The picture is blank.');
+  assert.strictEqual(B.pictureText({...p, making: true}).make, false);
+  assert.deepStrictEqual(B.pictureText({...p, has: true}), {text: '', make: false});
+  assert.match(B.pictureText({...p, has: true, older: true}).text, /changed after/);
+});

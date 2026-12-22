@@ -22,6 +22,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Jobs with no UPC can have a proof. Choose proof picks one from the Proofs screen, and Job Manager offers it again for the next job with that customer and item code.
 - Job pane: a Proof section to open, build, choose or get the job's proof. Print proof is in the ⋯ menu.
 - Proofs: search by job number or ticket number.
+- Proof builder: a proof started from a job shows the print preview of the job's BarTender template beside the label.
+- Templates: pictures come from the Template Pictures folder. When a template has none, Make it with BarTender makes one on the host PC. Settings can do this by itself for new templates; it is off until you switch it on.
 
 ### Changed
 - Ready to run: a job with no UPC and no proof now shows an open Proof line. Choose its proof, or close it with No proof needed.

@@ -81,7 +81,13 @@
       go(d) { if (!this.can(d)) return null; at += d; last = 0; return list[at]; },
     };
   }
-  return {specFromProof, startFrom, readSpecFile, pdfBlock, withFont, history};
+  /* What to say under a template's picture, and whether to offer making one. p comes from /api/templates/<id>/picture. */
+  function pictureText(p) {
+    if (p.making) return {text: 'BarTender is making the picture. This can take a minute.', make: false};
+    if (p.has) return {text: p.older ? 'The template was changed after this picture was made.' : '', make: false};
+    return {text: p.why ? 'No picture: ' + p.why : p.can_make ? 'There is no picture of this template yet.' : '', make: p.can_make};
+  }
+  return {specFromProof, startFrom, readSpecFile, pdfBlock, withFont, history, pictureText};
 });
 
 /* ---------------------------------------------------------------- the screen ---------------------------------------------------------------- */
@@ -100,11 +106,12 @@ if (typeof document !== 'undefined') (function () {
   /* ---------- open, leave, save ---------- */
   function builderSpec() { const s = E.cleanSpec(B.spec), z = E.render(s).size; return {...s, w: z.w, h: z.h}; }
   function builderApply(spec) { B.spec = E.cleanSpec(spec); fillForm(); draw(); }
-  async function builderOpen({proofId = null, versionId = null, spec = null, base = null, title = '', request = null, jobId = null} = {}) {
+  async function builderOpen({proofId = null, versionId = null, spec = null, base = null, title = '', request = null, jobId = null, pictureJob = jobId} = {}) {
     const b = {proofId, versionId, base, title, jobId, spec: spec ? E.cleanSpec(spec) : E.newSpec('L'), step: 1, touched: new Set(), visited: new Set(), busy: false};
     b.saved = JSON.stringify(b.spec);
     B = b; HIST = L.history(); editor.reset(); sizeMsg(''); say(''); lock(false); sheet(false);
-    showView('proofbuilder'); fillForm(); showStep(1); showRequest(request);
+    showView('proofbuilder'); fillForm(); showStep(1); showRequest(request); el('pic').hidden = true;
+    if (pictureJob) showPicture(b, pictureJob);
     window.scrollTo(0, 0);
     fonts.list().then(() => { if (B === b) fillFonts(); }).catch(() => {});
     try { const rows = await api('/api/inlays'); if (B !== b) return; INLAYS = rows; fillInlays(); draw(); if (!el('sheet').hidden) sheetRows(); } catch (e) { toast(e.message, true); }
@@ -114,6 +121,20 @@ if (typeof document !== 'undefined') (function () {
   function showRequest(r) {
     const html = r && window.proofReqHtml ? window.proofReqHtml(r) : '';
     el('req').hidden = !html; el('req').innerHTML = html;
+  }
+  /* What the job's template prints, to copy from. BarTender may still be making the picture, so look again for a while. */
+  async function showPicture(b, job, tries = 0) {
+    let p; try { p = await api(`/api/jobs/${job}/label-picture`); } catch (e) { return; }
+    if (B !== b || !p.id) return;
+    const t = L.pictureText(p);
+    el('pic').hidden = !p.has && !t.text && !t.make;
+    el('picin').innerHTML = (p.has ? `<img src="/api/templates/${p.id}/thumbnail?v=${Date.now()}" alt="Print preview of ${esc(p.name)}">` : '') + `<p>${esc(p.name)}${t.text ? '. ' + esc(t.text) : ''}</p>`
+      + (t.make ? '<button type="button" class="btn sm">Make a picture with BarTender</button>' : '');
+    if (t.make) el('picin').querySelector('button').onclick = async e => {
+      e.stopPropagation(); e.target.disabled = true;
+      try { await api(`/api/templates/${p.id}/picture`, {method: 'POST', body: {}}); showPicture(b, job); } catch (x) { toast(x.message, true); e.target.disabled = false; }
+    };
+    if (p.making && tries < 40) setTimeout(() => { if (B === b) showPicture(b, job, tries + 1); }, 4000);
   }
   /* false when the person chose to stay. Called by showView before it leaves the builder. */
   function builderLeave() {

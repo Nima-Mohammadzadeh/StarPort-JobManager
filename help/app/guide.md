@@ -46,6 +46,8 @@ A job with no UPC can't find its proof by itself. Open the job, press **Choose p
 
 Search for a BarTender template by customer, UPC or name.
 
+A template with no picture can get one: open it and press **Make it with BarTender**. It works when the host PC has BarTender.
+
 ### Tools {#tools}
 
 Print a roll sheet, get an encoding database, build a roll tracker from a data file or look up serial numbers.
