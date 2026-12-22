@@ -1329,10 +1329,12 @@ def api_stamp():
                                (SELECT MAX(id) FROM activity) a,
                                (SELECT value FROM app_settings WHERE key='priority_version') p,
                                (SELECT COUNT(*) || ':' || IFNULL(MAX(hidden_at), '') FROM attention_hidden) h,
-                               (SELECT IFNULL(MAX(id), 0) FROM proof_log) pl""").fetchone()
+                               (SELECT IFNULL(MAX(id), 0) FROM proof_log) pl,
+                               (SELECT COUNT(*) || ':' || IFNULL(MAX(id), 0) FROM reprint_items) ri,
+                               (SELECT IFNULL(SUM(rev), 0) FROM reprint_requests) rv""").fetchone()
         proofs_open = PTODO.todo(conn, datetime.now())["total"]
     h = {**SS.health(), "registry_gaps": _registry_gap_count["n"]}
-    return jsonify({"stamp": f"{r['c']}|{r['m']}|{r['a']}|{r['p']}|{r['h']}|{r['pl']}",
+    return jsonify({"stamp": f"{r['c']}|{r['m']}|{r['a']}|{r['p']}|{r['h']}|{r['pl']}|{r['ri']}|{r['rv']}",
                     "proofs_open": proofs_open,
                     "serials_ok": h["registry_ok"] and not h["conflicts"], "serials": h,
                     "backup": backup_health()})
@@ -2019,6 +2021,110 @@ def api_rewind_config():
     return jsonify({"rewinders": [n for n in get_settings()["rewinders"].split("\n") if n.strip()], "db_id": db_id})
 
 
+def _reprint_who(data):
+    return text_of(data, "operator")[:40].strip()
+
+
+def _reprint_blocked(job):
+    """Why this job takes no reprint changes, or None."""
+    if not job:
+        return err("Job not found", 409)
+    if job["archived_at"]:
+        return err("This job is archived. Restore it in Job Manager first.", 409)
+    if job["status"] == "Cancelled":
+        return err("This job is cancelled. Reopen it in Job Manager first.", 409)
+    return None
+
+
+@app.route("/api/jobs/<int:job_id>/reprints")
+def api_reprints(job_id):
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+        if not job:
+            return err("Job not found", 404)
+        return jsonify({"requests": REPRINTS.view(conn, job)})
+
+
+@app.route("/api/jobs/<int:job_id>/reprints/marks", methods=["POST"])
+def api_reprint_mark(job_id):
+    """Mark one label, or a range of them, on a roll. uid is made on the device, so a retry saves nothing new."""
+    data = json_body()
+    uid, who = text_of(data, "uid"), _reprint_who(data)
+    if not uid:
+        return err("The mark has no ID. Reload the page.")
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+        if job:
+            ensure_rolls(conn, job)
+        job = _lock_job(conn, job_id)
+        if (saved := REPRINTS.find_mark(conn, uid)):                 # before every other check: a retry never fails
+            if saved[0] != job_id:
+                return err("That mark ID was already used on a different job.", 409)
+            return jsonify(saved[1])
+        if not who:
+            return err("Enter your name first")
+        if text_of(data, "db_id") != conn.execute("SELECT value FROM _meta WHERE key='db_id'").fetchone()[0]:
+            return err("This mark was made on a different Job Manager database, so it wasn't saved.", 409)
+        if (blocked := _reprint_blocked(job)):
+            return blocked
+        number = text_of(data, "roll_number")
+        roll = conn.execute("SELECT * FROM job_rolls WHERE job_id=? AND roll_number=?", (job_id, number)).fetchone()
+        if not roll:
+            return err("That roll isn't in this job")
+        if not REPRINTS.can_mark(job, dict(roll)):
+            return err("Labels can't be marked on this roll, because its label numbers aren't certain.", 409)
+        serials = []
+        for epc in (text_of(data, "epc_from"), text_of(data, "epc_to") or text_of(data, "epc_from")):
+            hit = _lookup(conn, epc, job_id)
+            if hit["result"] != "found":
+                return err(hit["message"] or "That isn't a label on this roll.", 409)
+            tag = hit["roll"]
+            if tag["roll_number"] != roll["roll_number"]:
+                return err(f"Label {tag['label_no']} is from roll {tag['roll_number']}, not roll {roll['roll_number']}.", 409)
+            serials.append(tag["serial"])
+        try:
+            mark = REPRINTS.add_mark(conn, job, dict(roll), uid, *serials, text_of(data, "reason"), who, datetime.now())
+        except REPRINTS.ReprintError as e:
+            return err(str(e), 409)
+        conn.commit()
+    return jsonify(mark)
+
+
+@app.route("/api/jobs/<int:job_id>/reprints/marks/<uid>", methods=["DELETE"])
+def api_reprint_unmark(job_id, uid):
+    who = _reprint_who(json_body())
+    if not who:
+        return err("Enter your name first")
+    with DB.connect() as conn:
+        if (blocked := _reprint_blocked(_lock_job(conn, job_id))):
+            return blocked
+        if not REPRINTS.remove_mark(conn, job_id, uid, who):
+            return err("That mark isn't in your draft.", 409)
+        conn.commit()
+    return jsonify({"success": True})
+
+
+@app.route("/api/jobs/<int:job_id>/reprints/send", methods=["POST"])
+def api_reprint_send(job_id):
+    who = _reprint_who(json_body())
+    if not who:
+        return err("Enter your name first")
+    with DB.connect() as conn:
+        job = _lock_job(conn, job_id)
+        if (blocked := _reprint_blocked(job)):
+            return blocked
+        try:
+            sent = REPRINTS.send(conn, job_id, who, datetime.now())
+        except REPRINTS.ReprintError as e:
+            return err(str(e), 409)
+        rolls = ", ".join(str(n) for n in sent["rolls"])
+        log_activity(conn, "reprint", job_id, f"{job_label(job)}: Reprint {sent['seq']} sent, "
+                     f"{sent['labels']} label{'s' if sent['labels'] > 1 else ''} from "
+                     f"roll{'s' if len(sent['rolls']) > 1 else ''} {rolls}", who)
+        conn.commit()
+    return jsonify(sent)
+
+
 @app.route("/api/jobs/<int:job_id>/rolls/bulk", methods=["POST"])
 def api_rolls_bulk(job_id):
     """Set any selection of rolls to pending / running / complete in one go."""
@@ -2487,7 +2593,8 @@ def api_rewind_job(job_id):
         notes = _notes(conn, job_id)
     keep = ("roll_number", "quantity", "serial_start", "serial_end", "epc_start", "epc_end", "status",
             "started_at", "started_by", "paused_at", "paused_by", "completed_at", "completed_by", "printer")
-    return jsonify({"job": job, "rolls": [{k: r.get(k) for k in keep} for r in rolls], "notes": notes,
+    return jsonify({"job": job, "rolls": [{**{k: r.get(k) for k in keep}, "can_mark": REPRINTS.can_mark(full, r)}
+                                          for r in rolls], "notes": notes,
                     "total_qty": production_qty(job["quantity"] or 0, job["overage_pct"] or 0) if job["quantity"] else None})
 
 

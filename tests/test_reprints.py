@@ -1,4 +1,4 @@
-"""reprints.py: the tables for rewind marks and reprints, rewinder names and the database ID."""
+"""reprints.py: rewind marks, drafts and Send, their tables, rewinder names and the database ID."""
 import sqlite3
 import uuid
 
@@ -55,3 +55,254 @@ def test_rewinder_names(jm):
         db_id = _db_id(c)
     assert client.get("/api/rewind/config").get_json() == {"rewinders": ["Dana", "Lee"], "db_id": db_id}
     assert jm.app.get_settings()["encoders"] == "Sam"
+
+
+# ── marks, drafts and Send ───────────────────────────────────────────────────
+class Desk:
+    """One job (300 labels, so 306 in 7 rolls of 50 and less) and the calls the rewind page makes."""
+
+    def __init__(self, jm, n=1, qty=300):
+        self.jm, self.client = jm, jm.app.app.test_client()
+        job = jm.job(n, qty=qty)["job"]
+        self.id, self.upc = job["id"], job["upc"]
+        self.url = f"/api/jobs/{self.id}/reprints"
+        self.rolls = {r["roll_number"]: r for r in self.client.get(f"/api/rewind/jobs/{self.id}").get_json()["rolls"]}
+        self.db_id = self.client.get("/api/rewind/config").get_json()["db_id"]
+
+    def epc(self, roll, label):
+        from generators import generate_epc
+        return generate_epc(self.upc, self.rolls[roll]["serial_start"] + label - 1)
+
+    def body(self, uid, label, to=None, roll=1, who="Dana", **kw):
+        body = {"uid": uid, "db_id": self.db_id, "roll_number": roll, "epc_from": self.epc(roll, label), "operator": who}
+        if to:
+            body["epc_to"] = self.epc(roll, to)
+        return {**body, **kw}
+
+    def post(self, body):
+        return self.client.post(self.url + "/marks", json=body)
+
+    def mark(self, *a, **kw):
+        r = self.post(self.body(*a, **kw))
+        assert r.status_code == 200, r.get_json()
+        return r.get_json()
+
+    def remove(self, uid, who="Dana"):
+        return self.client.delete(f"{self.url}/marks/{uid}", json={"operator": who})
+
+    def send(self, who="Dana"):
+        return self.client.post(self.url + "/send", json={"operator": who})
+
+    def requests(self):
+        return self.client.get(self.url).get_json()["requests"]
+
+    def sql(self, statement, *args):
+        with self.jm.db.connect() as c:
+            rows = [tuple(r) for r in c.execute(statement, args)]
+            c.commit()
+        return rows
+
+    def rows(self):
+        return (self.sql("SELECT COUNT(*) FROM reprint_requests")[0][0],
+                self.sql("SELECT COUNT(*) FROM reprint_items")[0][0])
+
+    def sent_lines(self):
+        return [m for m, in self.sql("SELECT message FROM activity WHERE kind='reprint' ORDER BY id")]
+
+
+def _refused(response, *words):
+    body = response.get_json()
+    assert response.status_code in (400, 409), (response.status_code, body)
+    for w in words:
+        assert w in body["error"], body
+    assert body["error"]
+
+
+def test_mark_one_and_range(jm):
+    d = Desk(jm)
+    start = d.rolls[1]["serial_start"]
+    one = d.mark("u1", 40, reason="No read")
+    assert one == {"uid": "u1", "roll_number": 1, "serial_from": start + 39, "serial_to": start + 39,
+                   "label_from": 40, "label_to": 40, "reason": "No read", "warning": None}
+    ranged = d.mark("u2", 10, to=4, reason="Other: " + "x" * 200)
+    assert (ranged["label_from"], ranged["label_to"]) == (4, 10)
+    assert (ranged["serial_from"], ranged["serial_to"]) == (start + 3, start + 9)
+    assert ranged["reason"].startswith("Other: xxx") and len(ranged["reason"]) == 80
+    assert d.mark("u3", 2, roll=3)["label_from"] == 2                 # label numbers are per roll
+    assert d.mark("u4", 20)["reason"] is None
+    (draft,) = d.requests()
+    assert (draft["status"], draft["seq"], draft["labels"], draft["rolls"]) == ("draft", None, 10, [1, 3])
+    assert (draft["created_by"], draft["files"], draft["error"], draft["rev"]) == ("Dana", [], None, 4)
+    assert draft["items"][0] == one and draft["items"][1] == ranged
+    assert d.sent_lines() == []                                       # a mark logs nothing
+    # A roll of a job on hold or already complete can still be marked.
+    d.sql("UPDATE jobs SET status='On Hold' WHERE id=?", d.id)
+    d.mark("u5", 30)
+    d.sql("UPDATE jobs SET status='Complete' WHERE id=?", d.id)
+    d.mark("u6", 31)
+    assert all(r["can_mark"] is True for r in d.client.get(f"/api/rewind/jobs/{d.id}").get_json()["rolls"])
+
+
+def test_same_uid_once(jm):
+    d = Desk(jm)
+    d.mark("lee", 5, who="Lee")
+    body = d.body("u1", 4, to=6)
+    first = d.post(body).get_json()
+    assert "Lee" in first["warning"]
+    again = d.post(body)
+    assert again.status_code == 200 and again.get_json() == first
+    assert d.rows() == (2, 2)
+    assert d.send().status_code == 200
+    # Whoever retries it, and whatever else is now wrong, a known uid gets its first answer back.
+    retry = d.post({"uid": "u1", "operator": "", "db_id": "another", "epc_from": "junk"})
+    assert retry.status_code == 200 and retry.get_json() == first
+    d.sql("UPDATE jobs SET status='Cancelled' WHERE id=?", d.id)
+    assert d.post(body).get_json() == first
+    assert d.rows() == (2, 2)
+    other = Desk(jm, 2)
+    _refused(other.post(other.body("u1", 1)), "different job")
+    _refused(d.post({**body, "uid": ""}))
+    assert d.rows() == (2, 2)
+
+
+def test_refusals(jm):
+    d, other = Desk(jm), Desk(jm, 2)
+    d.mark("have", 10, to=12)
+    before = d.rows()
+
+    def no(body, *words):
+        _refused(d.post(body), *words)
+        assert d.rows() == before, body
+
+    good = d.body("new", 1)
+    no({**good, "epc_from": d.epc(2, 40)}, "Label 40", "roll 2")             # tag from another roll
+    no({**good, "epc_from": other.epc(1, 1)}, "different job")
+    no({**good, "epc_from": d.epc(1, 90_000)})                               # not issued
+    no({**good, "epc_from": "E28011700000020A12345678"}, "TID")
+    no({**good, "epc_from": ""})
+    no({**good, "epc_from": "T1"})                                           # a job ticket is not a label
+    no({**good, "epc_to": d.epc(2, 1)}, "roll 2")                            # range ends on two rolls
+    no(d.body("new", 11), "already")                                         # label already in own draft
+    no(d.body("new", 12, to=15), "already")                                  # overlapping range
+    no(d.body("new", 9, to=13, who="DANA"), "already")                       # names match without case
+    no({**good, "reason": "Torn"}, "reason")
+    no({**good, "operator": "  "}, "name")
+    no({**good, "db_id": "another"}, "database")
+    no({k: v for k, v in good.items() if k != "db_id"}, "database")
+    no({**good, "roll_number": 99})
+    no({**good, "roll_number": "one"})
+    _refused(d.send("  "), "name")
+    _refused(d.remove("have", ""), "name")
+    _refused(d.remove("have", "Lee"), "your draft")                          # own draft only
+    _refused(d.remove("nothing"), "your draft")
+
+    d.sql("UPDATE job_rolls SET quantity=quantity+1 WHERE job_id=? AND roll_number=1", d.id)
+    assert [r["can_mark"] for r in d.client.get(f"/api/rewind/jobs/{d.id}").get_json()["rolls"]][:2] == [False, True]
+    no(good, "can't be marked")
+    d.sql("UPDATE job_rolls SET quantity=quantity-1 WHERE job_id=? AND roll_number=1", d.id)
+
+    for column, value, word in (("archived_at", "2026-12-22 10:00:00", "archived"), ("status", "Cancelled", "cancelled")):
+        was = d.sql(f"SELECT {column} FROM jobs WHERE id=?", d.id)[0][0]
+        d.sql(f"UPDATE jobs SET {column}=? WHERE id=?", value, d.id)
+        no(good, word)
+        _refused(d.remove("have"), word)
+        _refused(d.send(), word)
+        d.sql(f"UPDATE jobs SET {column}=? WHERE id=?", was, d.id)
+    assert d.requests()[0]["status"] == "draft"
+
+    res, code = jm.app.create_job({"customer": "GO2", "title": "Tags", "job_ticket": "G1", "job_type": "special",
+                                   "data_sheet": "go2_rand", "quantity": 10, "lpr": 50})
+    assert code == 201, res
+    go2 = res["job"]["id"]
+    rolls = d.client.get(f"/api/rewind/jobs/{go2}").get_json()["rolls"]
+    assert rolls and not any(r["can_mark"] for r in rolls)
+    _refused(d.client.post(f"/api/jobs/{go2}/reprints/marks", json=good), "can't be marked")
+    _refused(d.client.post("/api/jobs/9999/reprints/marks", json=good), "not found")
+    assert d.client.get("/api/jobs/9999/reprints").status_code == 404
+    assert d.rows() == before
+
+
+def test_warns_when_elsewhere(jm):
+    d = Desk(jm)
+    assert d.mark("l1", 10, to=20, who="Lee")["warning"] is None
+    assert "Lee's draft" in d.mark("d1", 20, to=22)["warning"]               # accepted, with a warning
+    assert d.mark("d2", 10, roll=2)["warning"] is None                       # same label number, other roll
+    assert d.send("Lee").status_code == 200
+    d.remove("d1")
+    for n, status in enumerate(("building", "ready", "failed")):
+        d.sql("UPDATE reprint_requests SET status=? WHERE seq=1", status)
+        warning = d.mark(f"w{n}", 11 + n)["warning"]
+        assert "Reprint 1" in warning and "draft" not in warning, status
+    d.sql("UPDATE reprint_requests SET status='printed' WHERE seq=1")
+    assert d.mark("p1", 15)["warning"] is None
+
+
+def test_two_rewinders(jm):
+    d = Desk(jm)
+    d.mark("d1", 1)
+    d.mark("l1", 2, who="Lee")
+    sent = d.send("dana")                                                    # the name is matched without case
+    assert sent.status_code == 200, sent.get_json()
+    sent = sent.get_json()
+    assert (sent["seq"], sent["status"], sent["sent_by"], sent["created_by"]) == (1, "building", "dana", "Dana")
+    assert [i["uid"] for i in sent["items"]] == ["d1"] and sent["sent_at"]
+    lee, dana = d.requests()                                                 # newest first
+    assert (lee["created_by"], lee["status"], lee["seq"], lee["labels"]) == ("Lee", "draft", None, 1)
+    assert dana == sent
+    d.mark("d2", 3)                                                          # a new draft after Send
+    assert d.send("Lee").get_json()["seq"] == 2
+    assert [(r["seq"], r["status"]) for r in d.requests()] == [(None, "draft"), (2, "building"), (1, "building")]
+
+
+def test_send_twice(jm):
+    d = Desk(jm)
+    _refused(d.send(), "Nothing to send.")                                   # no draft yet
+    d.mark("gone", 1)
+    assert d.remove("gone", "dana").status_code == 200
+    (draft,) = d.requests()
+    assert (draft["status"], draft["items"], draft["labels"], draft["rev"]) == ("draft", [], 0, 2)
+    _refused(d.send(), "Nothing to send.")                                   # an empty draft
+    assert d.sent_lines() == []
+    d.mark("a", 4, to=10, roll=3)
+    d.mark("b", 1, roll=7)
+    d.mark("c", 2, roll=3)
+    assert d.send().status_code == 200
+    _refused(d.send(), "Nothing to send.")
+    assert [r["status"] for r in d.requests()] == ["building"]
+    job = jm.app.job_label(d.client.get(f"/api/jobs/{d.id}").get_json()["job"])
+    assert d.sent_lines() == [f"{job}: Reprint 1 sent, 9 labels from rolls 3, 7"]
+    d.mark("e", 30)
+    assert d.send().status_code == 200
+    assert d.sent_lines()[1] == f"{job}: Reprint 2 sent, 1 label from roll 1"
+
+
+def test_no_serials_taken(jm):
+    d = Desk(jm)
+
+    def serials():
+        return jm.SS.used_ranges(d.upc), d.sql("SELECT * FROM serial_allocations ORDER BY id")
+
+    before = serials()
+    d.mark("u1", 1, to=50)
+    assert d.send().status_code == 200
+    assert serials() == before
+
+
+def test_stamp_changes(jm):
+    d = Desk(jm)
+
+    def stamp():
+        return d.client.get("/api/stamp").get_json()["stamp"]
+
+    seen = [stamp()]
+    d.mark("u1", 1)
+    seen.append(stamp())
+    d.mark("u2", 2)
+    seen.append(stamp())
+    d.remove("u1")                                                           # not the newest item
+    seen.append(stamp())
+    d.sql("DELETE FROM activity WHERE kind='reprint'")
+    assert d.send().status_code == 200
+    d.sql("DELETE FROM activity WHERE kind='reprint'")                       # the marks alone must move the stamp
+    seen.append(stamp())
+    assert len(set(seen)) == len(seen), seen
