@@ -1,0 +1,164 @@
+// Tests for the label engine (static/proofs/label-engine.js): encoding, drawing and the proof's rows.
+// The expected EPCs come from the unchanged prototype (docs/proofs/Label_Spec_Builder.html).
+// UPDATE_FIXTURES=1 rewrites the saved drawings: do that only when a change to the print look is meant.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const E = require('../static/proofs/label-engine.js');
+
+const ART = path.join(__dirname, 'fixtures', 'label_art');
+E.setMeasurer((t, fs) => t.length * fs * 0.55);
+
+const MCC = {customer: 'Central', qty: '5000', desc: '3D PRO FINCH', item: '134-A', upc: '719195001340',
+             gcp: '0719195', locking: 'Permalock'};
+const SHOW = [{sd: true, sn: true, su: true, sb: false}, {sd: true, sn: false, su: false, sb: true}, {sd: true, sn: true, su: false, sb: true}];
+function specFor(size, v, fields = {}, checks = {}) {
+  const s = E.newSpec(size);
+  const show = size === 'S' && v === 1 ? {sd: true, sn: false, su: true, sb: false} : SHOW[v - 1];
+  Object.assign(s.fields, MCC, fields);
+  Object.assign(s.checks, show, checks);
+  return s;
+}
+function fixture(name, art) {
+  const file = path.join(ART, name + '.svg');
+  if (process.env.UPDATE_FIXTURES) { fs.mkdirSync(ART, {recursive: true}); fs.writeFileSync(file, art); }
+  return fs.readFileSync(file, 'utf8');
+}
+const labels = spec => E.pdfRows(spec, E.render(spec)).map(r => r[0]);
+const row = (spec, name) => (E.pdfRows(spec, E.render(spec)).find(r => r[0] === name) || [])[1];
+const hex = (scheme, o, serial) => E.epcPlan(scheme, o).make(BigInt(serial)).hex;
+
+// ---- encoding ----
+test('MCC sample EPC', () => {
+  const c = E.parseCode('719195001340');
+  const plan = E.epcPlan('SGTIN-96', {filter: 1, plen: 7, prefix: '0719195', gtin14: c.g14});
+  assert.strictEqual(plan.make(26000000001n).hex, '30342BE56C0021860DB88401');
+});
+test('11 digits gets its check digit', () => assert.strictEqual(E.parseCode('71919500134').upc, '719195001340'));
+test('a wrong check digit is named', () => assert.match(E.parseCode('719195001341').bad, /should be 0/));
+test('one EPC per scheme', () => {
+  const p = {filter: 3, plen: 7, prefix: '0614141'};
+  assert.strictEqual(hex('SGTIN-96', {...p, gtin14: '80614141123458'}, 6789), '3074257BF7194E4000001A85');
+  assert.strictEqual(hex('SGTIN-198', {filter: 1, plen: 7, prefix: '0719195', gtin14: '00719195001340', serText: 'A'}, 26000000001),
+    '36342BE56C0021A0B26CC183060C183060C40000000000000000');
+  assert.strictEqual(hex('SSCC-96', {...p, ext: '1'}, 234567890), '3174257BF4499602D2000000');
+  assert.strictEqual(hex('GRAI-96', {...p, assetType: '12345'}, 400), '3374257BF40C0E4000000190');
+  assert.strictEqual(hex('GIAI-96', p, 12345400), '3474257BF400000000BC6038');
+  assert.strictEqual(hex('PFX', {hexPrefix: 'E2801190', bits: 96, fmt: 'hex'}, 26000000001), 'E2801190000000060DB88401');
+  assert.strictEqual(hex('PFX', {hexPrefix: 'E2801190', bits: 128, fmt: 'dec'}, 26000000001), 'E2801190000000000000026000000001');
+});
+
+// ---- drawing ----
+test('each standard layout draws as saved', () => {
+  for (const k of ['L', 'Y', 'S', 'B', 'W']) for (const v of [1, 2, 3]) {
+    const r = E.render(specFor(k, v));
+    assert.strictEqual(r.inner, fixture(k + v, r.inner), k + v);
+    assert.strictEqual(r.lcode, k + v);
+  }
+});
+test('typed markup stays text', () => {
+  const r = E.render(specFor('L', 1, {desc: 'A <b> & "C"'}));
+  assert.ok(r.inner.includes('&lt;b&gt;') && !r.inner.includes('<b>'));
+});
+test('a spec file cannot put markup in the drawing', () => {
+  const bad = '"><script>x</script>';
+  const r = E.render(specFor('L', 1, {
+    epcmark: bad,
+    offs: JSON.stringify({desc: [bad, 1], item: [1, 2, 3], upc: [4, 5]}),
+    xtra: JSON.stringify([{id: 'x1', k: 'img', src: 'https://example.com/a.png', ar: 1}, {id: bad, k: 'desc', t: 'q'}, {id: 'x2', k: 'desc', t: bad}])}));
+  assert.ok(!r.inner.includes('<script>') && !r.inner.includes('example.com'));
+  assert.ok(r.inner.includes('translate(4 5)'));
+  assert.ok(r.inner.includes('&lt;script&gt;'));
+});
+test('a complete label has an encoding and nothing to fix', () => {
+  const r = E.render(specFor('L', 1));
+  assert.strictEqual(r.encoding.first.hex, '30342BE56C0021860DB88401');
+  assert.strictEqual(r.encoding.last.hex, hex('SGTIN-96', {filter: 1, plen: 7, prefix: '0719195', gtin14: '00719195001340'}, 26000005000));
+  assert.deepStrictEqual([r.issues.filter(i => i.lv === 'bad'), r.open, r.placeholders, r.W, r.H], [[], [], [], 176.4, 71.8]);
+});
+test('waiting ticks are listed', () => {
+  assert.ok(E.render(specFor('L', 1, {}, {nsUpc: true})).open.includes('UPC / EAN'));
+  assert.ok(E.render(specFor('L', 1, {}, {nsPlen: true})).open.includes('GS1 company prefix'));
+  assert.ok(E.render(specFor('L', 1, {scheme: 'PFX'}, {nsPfx: true})).open.includes('Customer EPC prefix'));
+});
+test('made-up data is listed, with no mark on the label', () => {
+  const r = E.render(specFor('L', 1, {desc: ''}));
+  assert.deepStrictEqual(r.placeholders, ['description']);
+  assert.ok(!r.inner.includes('SAMPLE'));
+  const extra = E.render(specFor('L', 1, {scheme: 'PFX', hexprefix: 'E280', upc: '', xtra: JSON.stringify([{id: 'x1', k: 'bc', ty: 'upca', t: ''}])}, {su: false}));
+  assert.deepStrictEqual(extra.placeholders, ['barcode']);
+});
+test('problems name the field to fix', () => {
+  const bad = (f, c) => E.render(specFor('L', 1, f, c)).issues.filter(i => i.lv === 'bad').map(i => `${i.step}:${i.field}`);
+  assert.deepStrictEqual(bad({customer: ''}), ['3:customer']);
+  assert.deepStrictEqual(bad({locking: ''}), ['2:locking']);
+  assert.deepStrictEqual(bad({serial: '12x'}), ['2:serial']);
+  assert.deepStrictEqual(bad({gcp: '0614141'}), ['2:gcp']);
+  assert.deepStrictEqual(bad({upc: '719195001341'}), ['1:upc']);
+});
+test('the number of labels is only a reminder', () => {
+  const r = E.render(specFor('L', 1, {qty: ''}));
+  assert.deepStrictEqual(r.issues.filter(i => i.field === 'qty').map(i => i.lv), ['warn']);
+});
+test('a QR label says so until the QR library is loaded', () => {
+  const spec = specFor('L', 2, {bctype: 'qr', bcsrc: 'epc'});
+  E.setQr(null);
+  assert.ok(E.usesQr(spec) && !E.usesQr(specFor('L', 2)));
+  assert.ok(E.render(spec).issues.some(i => i.lv === 'bad' && /QR/.test(i.text)));
+  E.setQr(require('../static/proofs/qr.js'));
+  const r = E.render(spec);
+  assert.ok(!r.issues.some(i => i.lv === 'bad') && r.inner.length > 3000);
+});
+
+// ---- specs ----
+test('a prototype file opens with the new fields at their defaults', () => {
+  const s = E.cleanSpec({v: 1, size: 'W', fields: {customer: 'A', apname: 'Bob', apdate: '2026-01-01', serial: 26000000000}, checks: {sd: true}});
+  assert.strictEqual(s.size, 'W');
+  assert.deepStrictEqual([s.fields.dmnumber, s.fields.printcolor, s.fields.locking, s.fields.serial], ['N/A', 'Black', '', '26000000000']);
+  assert.ok(!('apname' in s.fields) && s.checks.sd === true && s.checks.nsUpc === false);
+  assert.throws(() => E.cleanSpec({hello: 1}));
+});
+test('a new spec starts at the serial jobs start at', () => assert.strictEqual(E.newSpec('L').fields.serial, '26000000001'));
+
+// ---- the proof ----
+test('PDF rows for an SGTIN', () => {
+  const spec = specFor('L', 1);
+  assert.deepStrictEqual(labels(spec),
+    ['Customer', 'UPC Number', 'Datamatrix Number', 'Data Format', 'Company Prefix', 'Item Reference',
+     'Initial Serial No', 'EPC Hex Value', 'Locking Status', 'Filter Value']);
+  assert.deepStrictEqual(E.pdfRows(spec, E.render(spec)).map(r => r[1]),
+    ['Central', '719195001340', 'N/A', 'SGTIN-96', '0719195', '000134', '26000000001', '30342BE56C0021860DB88401', 'Permalock', '1']);
+});
+test('a label with no UPC has an Item row and its own scheme parts', () => {
+  const spec = specFor('L', 1, {upc: '', scheme: 'GIAI-96', gcp: '0614141', serial: '7'}, {su: false});
+  assert.strictEqual(labels(spec)[1], 'Item');
+  assert.strictEqual(row(spec, 'Item'), '134-A');
+  assert.ok(!labels(spec).includes('Item Reference') && labels(spec).includes('Initial Asset Reference'));
+  assert.ok(labels(specFor('L', 1, {scheme: 'SSCC-96', gcp: '0614141', serial: '7'})).includes('Extension Digit'));
+  assert.strictEqual(row(specFor('L', 1, {scheme: 'GRAI-96', gcp: '0614141', assettype: '12345', serial: '7'}), 'Asset Type'), '12345');
+  const pfx = specFor('L', 1, {scheme: 'PFX', hexprefix: 'e280', serial: '7'});
+  assert.ok(!labels(pfx).includes('Filter Value') && row(pfx, 'Customer EPC Prefix') === 'E280');
+});
+test('print colour never reaches the PDF', () => {
+  const red = specFor('L', 1, {printcolor: 'Red'});
+  assert.ok(!JSON.stringify(E.pdfRows(red, E.render(red))).includes('Red'));
+  assert.ok(!E.proofArt(E.render(red), null).includes('Red'));
+});
+test('arrows give inches and millimetres', () =>
+  assert.match(E.proofArt(E.render(specFor('W', 1)), null), /3 in[\s\S]*76\.2 mm/));
+test('the antenna is behind the print; without a drawing it is an outline', () => {
+  const r = E.render(specFor('W', 1)), href = 'data:image/png;base64,AAAA';
+  const art = E.proofArt(r, href);
+  assert.ok(art.indexOf(href) > art.indexOf('fill="#fff" stroke="#333"') && art.indexOf(href) < art.indexOf('data-obj'));
+  assert.match(art, /class="antenna"[^>]* opacity="0\.2"/);
+  assert.ok(!art.includes('stroke-dasharray') && E.proofArt(r, null).includes('stroke-dasharray'));
+  assert.ok(!E.proofArt(r, 'https://example.com/x.png').includes('example.com'));
+});
+test('an antenna drawn in mm is shown at its real size, whatever the label', () => {
+  const svg = (w, h) => 'data:image/svg+xml;base64,' + Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}mm" height="${h}mm"/>`).toString('base64');
+  const box = (size, fields, href) => E.artInner(E.render(specFor(size, 1, fields)), href).match(/class="antenna"[^>]* x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/).slice(1).map(Number);
+  assert.deepStrictEqual(box('L', {}, svg(42, 16)), [5.52, 4.4, 165.35, 62.99]);
+  assert.deepStrictEqual(box('C', {cw: '4', ch: '2'}, svg(42, 16)).slice(2), [165.35, 62.99]);
+  assert.deepStrictEqual(box('L', {}, svg(80, 16)), box('L', {}, null));      // too big for the label: fitted, as before
+});

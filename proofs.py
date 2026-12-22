@@ -1,13 +1,14 @@
 """
 proofs.py — find the customer's approved proof for a UPC, copy it into the job, print it
 =======================================================================================
-The proof library keeps one master workbook (Proof_Registry.xlsx, sheet "Proof Registry"). Each row is
-one approved proof PDF: customer, "UPC / Item Number", label size, "PDF Path", PDF SHA-256 ...
+Approved proofs come from two places: the Proofs screen (proof_library.py) and, for proofs that were never imported
+there, the old master workbook (Proof_Registry.xlsx, sheet "Proof Registry", one approved proof PDF per row).
 
 When a job with a UPC is created:
-  1. find the proof whose "UPC / Item Number" is that UPC (leading zeros ignored),
-  2. copy its PDF into the job's Proof folder and check the copy against the registry's SHA-256,
+  1. find the approved proof for that UPC (leading zeros ignored): this customer's before another's, then the newest,
+  2. copy its PDF into the job's Proof folder and check the copy against the saved SHA-256,
   3. print the copy on the host PC's default printer.
+A workbook row whose proof number is on the Proofs screen is skipped: approving and undoing happen there.
 
 Nothing here can stop a job being made: the registry is only ever read (never written), and every
 problem comes back as a plain message for the job's warnings. No registry file, no proof, no message.
@@ -19,6 +20,8 @@ import hashlib
 import threading
 import subprocess
 
+import db as DB
+import proof_library as PLIB
 from config import PROOF_REGISTRY, PROOF_AUTO_PRINT, PROOF_PRINT_COMMAND, SYSTEM
 
 SHEET = "Proof Registry"
@@ -77,25 +80,44 @@ def _load(path):
 
 
 def find(upc, customer=None):
-    """The proof for this UPC: {"proof": row | None, "others": n, "note": text}. Raises nothing the caller must handle
-    except OSError / ValueError, which mean the registry could not be read."""
-    if not PROOF_REGISTRY or not os.path.isfile(PROOF_REGISTRY):
-        return {"proof": None, "others": 0, "note": ""}      # not set up on this PC: quietly nothing
-    k = _key(upc)
-    hits = _load(PROOF_REGISTRY).get(k, []) if k else []
+    """The proof for this UPC: {"proof": row | None, "others": n, "note": text, "status"}. Status is what the job's
+    proof_status becomes once its PDF is copied: found, revising (a newer version awaits approval), unapproved or missing.
+    Raises nothing the caller must handle except OSError / ValueError, which mean the workbook could not be read
+    and the Proofs screen had nothing for this UPC."""
+    with DB.connect() as conn:
+        own = PLIB.for_job(PLIB.by_upc(conn), upc, customer)
+        known = {r[0] for r in conn.execute("SELECT pf_number FROM proof_versions")}
+    hits = [{"id": v["pf_number"], "customer": p["customer"], "kind": "UPC", "item": v["item"], "size": v["label_size"] or "",
+             "date": v["date"], "pdf": v["pdf_path"] or "", "src": "", "sha": v["sha256"] or "", "desc": v["description"] or "",
+             "color": v["color"] or "", "waiting": p["waiting"], "own": True} for p in own if (v := p["approved"])]
+    book = bool(PROOF_REGISTRY) and os.path.isfile(PROOF_REGISTRY)      # no workbook on this PC: quietly nothing from it
+    if book:
+        try:
+            rows = _load(PROOF_REGISTRY).get(_key(upc), [])
+        except Exception:
+            if not own:
+                raise
+            rows = []
+        # A customer with a proof of their own never gets another customer's, even while theirs waits for approval.
+        theirs = any(PLIB.same_customer(p, customer) for p in own)
+        hits += [p for p in rows if p["id"] not in known and (not theirs or PLIB.same_customer(p, customer))]
+    waiting = any(p["waiting"] for p in own)
     if not hits:
-        return {"proof": None, "others": 0, "note": f"No proof for UPC {upc} in the proof registry."}
-    same = [p for p in hits if customer and p["customer"].lower() == str(customer).strip().lower()]
-    pick = (same or hits)[0]
-    note = ""
+        note = (f"The proof for UPC {upc} is not approved yet." if waiting
+                else f"No proof for UPC {upc} on the Proofs screen or in the proof registry." if book or known else "")
+        return {"proof": None, "others": 0, "note": note, "status": "unapproved" if waiting else "missing"}
+    pick = max(hits, key=lambda p: (PLIB.same_customer(p, customer), p["date"][:10], p.get("own", False), p["date"]))
+    notes = []
     if len(hits) > 1:
-        note = (f"The proof registry has {len(hits)} proofs for UPC {upc}; used the newest "
-                f"({pick['id']}, {pick['date']}). Check it is the right one.")
-    return {"proof": pick, "others": len(hits) - 1, "note": note}
+        notes.append(f"Found {len(hits)} proofs for UPC {upc}; used the newest ({pick['id']}, {pick['date']}). Check it is the right one.")
+    revising = pick.get("waiting", waiting)
+    if revising:
+        notes.append(f"Proof {pick['id']} is approved, but a newer version is waiting for approval.")
+    return {"proof": pick, "others": len(hits) - 1, "note": " ".join(notes), "status": "revising" if revising else "found"}
 
 
 def print_color(proof):
-    """The colored ribbon / print color the proof calls for: the registry's Print Color column if it has one,
+    """The colored ribbon / print color the proof calls for: the one saved with the proof or in the registry's Print Color column,
     else the "Print Color" field of the proof PDF (the fillable proof template). "" when it says nothing
     or can't be read. Never raises."""
     if proof.get("color"):
@@ -135,7 +157,7 @@ def copy_into(proof, job_dir):
     """Copy the proof PDF into <job_dir>/Proof. Returns (dest path or None, warning or None)."""
     src = next((p for p in (proof["pdf"], proof["src"]) if p and os.path.isfile(p)), None)
     if not src:
-        return None, f"Proof {proof['id']} is in the registry but its PDF can't be found at {proof['pdf']}."
+        return None, f"Proof {proof['id']} was found, but its PDF can't be found at {proof['pdf']}."
     if not src.lower().endswith(".pdf"):
         return None, f"Proof {proof['id']} is not a PDF ({os.path.basename(src)}), so it was not copied."
     folder = os.path.join(job_dir, "Proof")
@@ -152,8 +174,8 @@ def copy_into(proof, job_dir):
     warn = None
     want = (proof.get("sha") or "").lower()
     if want and _sha256(dest) != want:
-        warn = (f"Proof {proof['id']} was copied, but the file no longer matches the registry's checksum. "
-                "It may have been edited after it was registered. Check it before it is used.")
+        warn = (f"Proof {proof['id']} was copied, but the file no longer matches its saved checksum. "
+                "It may have been edited since. Check it before it is used.")
     return dest, warn
 
 
@@ -207,14 +229,15 @@ def print_pdf(path):
 
 
 def attach(upc, customer, job_dir, print_it=None, printer=None):
-    """Everything above for one new job. Returns {"found", "proof_id", "file", "printed", "warnings"} and never raises."""
-    out = {"found": False, "proof_id": None, "color": "", "file": None, "printed": False, "warnings": []}
+    """Everything above for one new job. Returns {"found", "status", "proof_id", "file", "printed", "warnings"} and never raises."""
+    out = {"found": False, "status": "missing", "proof_id": None, "color": "", "file": None, "printed": False, "warnings": []}
     try:
         r = find(upc, customer)
         if r["note"]:
             out["warnings"].append(r["note"])
         p = r["proof"]
         if not p:
+            out["status"] = r["status"]
             return out
         out.update(found=True, proof_id=p["id"], color=print_color(p))
         dest, warn = copy_into(p, job_dir)
@@ -222,7 +245,7 @@ def attach(upc, customer, job_dir, print_it=None, printer=None):
             out["warnings"].append(warn)
         if not dest:
             return out
-        out["file"] = dest
+        out["file"], out["status"] = dest, r["status"]
         if PROOF_AUTO_PRINT if print_it is None else print_it:
             err = (printer or print_pdf)(dest)
             if err:

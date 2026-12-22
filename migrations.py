@@ -19,9 +19,13 @@ Adding a change to the database
     the END of MIGRATIONS with the next number. Never edit or reorder a step that
     has shipped: a database that already ran it will not run it again.
 """
+import base64
+import os
 import sqlite3
 from datetime import datetime
 
+import holds as HOLDS
+import ready as READY
 import serial_store as SS
 import sheet_serials as SHEETS_SEQ
 import stock_parts as STOCK
@@ -119,12 +123,83 @@ def _v4_material(conn):
     _add_col(conn, "jobs", "ribbon_color", "ribbon_color TEXT")
 
 
+def _v5_attention(conn):
+    """Needs attention list (attention.py): whether a new job's proof was found, and lines hidden with Later."""
+    _add_col(conn, "jobs", "proof_status", "proof_status TEXT")
+    conn.execute("""CREATE TABLE IF NOT EXISTS attention_hidden (
+        key TEXT PRIMARY KEY, until TEXT, facts TEXT, hidden_by TEXT, hidden_at TEXT NOT NULL)""")
+
+
+def _v6_proofs(conn):
+    """Proofs library (proof_library.py): proofs, their versions, and the log other PCs refresh from."""
+    conn.execute("""CREATE TABLE IF NOT EXISTS proofs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, customer TEXT NOT NULL, kind TEXT NOT NULL, item TEXT NOT NULL,
+        description TEXT, client_item_code TEXT, label_size TEXT, width REAL, height REAL, inlay TEXT,
+        created_at TEXT NOT NULL, updated_at TEXT NOT NULL)""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS proof_versions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        proof_id INTEGER NOT NULL REFERENCES proofs(id) ON DELETE CASCADE,
+        n INTEGER NOT NULL, pf_number TEXT NOT NULL UNIQUE, state TEXT NOT NULL, source TEXT NOT NULL,
+        pdf_path TEXT, sha256 TEXT, spec TEXT, proof_date TEXT, notes TEXT,
+        approved_by TEXT, approved_on TEXT, approval_ref TEXT,
+        made_by TEXT, created_at TEXT NOT NULL, superseded_at TEXT, UNIQUE(proof_id, n))""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS proof_log (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, proof_id INTEGER, version_id INTEGER,
+        kind TEXT NOT NULL, actor TEXT, detail TEXT)""")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_proofs_customer ON proofs(customer)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_proof_versions_proof ON proof_versions(proof_id)")
+
+
+INLAY_ART = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "proofs", "inlays")
+
+
+def _inlay_art(name):
+    """The antenna drawing that comes with the app (from Tageos's datasheets, in mm), or None."""
+    try:
+        with open(os.path.join(INLAY_ART, name + ".svg"), "rb") as fh:
+            return "data:image/svg+xml;base64," + base64.b64encode(fh.read()).decode()
+    except OSError:
+        return None
+
+
+def _v7_inlays(conn):
+    """Inlays: the label size each one fits (a key in the proof builder) and its antenna drawing, a data URL."""
+    conn.execute("CREATE TABLE IF NOT EXISTS inlays (name TEXT PRIMARY KEY, size_key TEXT, drawing TEXT)")
+    conn.executemany("INSERT OR IGNORE INTO inlays (name, size_key, drawing) VALUES (?, ?, ?)", [(n, k, _inlay_art(n)) for n, k in (
+        ("EOS-241-M830", "L"), ("EOS-261-M830", "Y"), ("EOS-261-M730", "Y"),
+        ("EOS-430", "S"), ("EOS-300-M730", "B"), ("EOS-450-M730", "W"))])
+
+
+def _v8_holds(conn):
+    """Hold asks why (holds.py): one row per hold, with its reason and who it is waiting on."""
+    HOLDS.init_schema(conn)
+
+
+def _v9_ready(conn):
+    """Ready to run checklist (ready.py): one row per tick. Jobs made before this have no checklist."""
+    READY.init_schema(conn)
+
+
+def _v10_requests(conn):
+    """Who asked for a proof version, when it is needed, and the email's text."""
+    have = {r[1] for r in conn.execute("PRAGMA table_info(proof_versions)")}
+    for c in ("asked_by", "needed_by", "request"):
+        if c not in have:
+            conn.execute(f"ALTER TABLE proof_versions ADD COLUMN {c} TEXT")
+
+
 # (version, what it does, function). Add new steps at the end; never change one that has shipped.
 MIGRATIONS = [
     (1, "tables and columns as of Job Manager 3.3", _v1_baseline),
     (2, "ribbon saved with each job", _v2_ribbon),
     (3, "stock list: label size and inlay for each stock part number", _v3_stock_parts),
     (4, "label material and ribbon color on jobs", _v4_material),
+    (5, "needs attention: proof result on jobs, hidden lines", _v5_attention),
+    (6, "proofs library: proofs, versions, log", _v6_proofs),
+    (7, "inlays: label size and antenna drawing", _v7_inlays),
+    (8, "holds: reason and who the job is waiting on", _v8_holds),
+    (9, "ready to run checklist: ticks, and when a job passed", _v9_ready),
+    (10, "proof requests: who asked, needed by, and the email", _v10_requests),
 ]
 LATEST = MIGRATIONS[-1][0]
 

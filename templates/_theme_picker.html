@@ -1,30 +1,21 @@
-{# Theme picker: icon button + drop-down. Included in the header of every page.
-   Set theme_btn_class before including to style the button for that page. #}
+{# Light/dark button, included in the header of every page. The other themes are chosen in Settings -> Appearance,
+   which is any element with id="theme-choices". Set theme_btn_class before including to style the button. #}
 <style>
-.theme-pick{position:relative}
-.theme-btn{width:auto;min-width:32px;padding:0 6px;gap:2px;flex:none}
+.theme-btn{width:auto;min-width:32px;padding:0 6px;flex:none}
 .theme-btn svg{width:17px;height:17px}
-.theme-btn .caret{width:10px;height:10px;opacity:.7}
-.theme-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:45;min-width:210px;background:var(--surface);border:1px solid var(--line);border-radius:9px;box-shadow:var(--sh-3,0 12px 32px -6px rgba(0,0,0,.3));padding:6px;display:flex;flex-direction:column;gap:2px}
-.theme-menu[hidden]{display:none}
-.theme-menu .tm-h{font-size:11.5px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding:4px 8px 2px}
-.theme-menu button{display:flex;align-items:center;gap:10px;width:100%;height:34px;padding:0 8px;border:0;border-radius:6px;background:none;cursor:pointer;text-align:left;font-size:13.5px;color:var(--ink)}
-.theme-menu button:hover{background:var(--hover,var(--sunk))}
-.theme-menu button svg{width:18px;height:18px;flex:none;color:var(--muted)}
-.theme-menu button .sw{display:flex;gap:3px;margin-left:auto}
-.theme-menu button .sw i{width:12px;height:12px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
-.theme-menu button.on{background:var(--accent-soft,var(--blue-soft));font-weight:650}
-.theme-menu button.on svg{color:var(--accent,var(--blue))}
+#theme-choices .tm-h{font-size:11.5px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:14px 0 6px}
+#theme-choices .tm-row{display:flex;flex-wrap:wrap;gap:8px}
+#theme-choices button{display:flex;align-items:center;gap:10px;min-width:170px;height:40px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);cursor:pointer;font:inherit;font-size:13.5px;color:var(--ink)}
+#theme-choices button:hover{background:var(--hover,var(--sunk))}
+#theme-choices button svg{width:18px;height:18px;flex:none;color:var(--muted)}
+#theme-choices button .sw{display:flex;gap:3px;margin-left:auto}
+#theme-choices button .sw i{width:12px;height:12px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
+#theme-choices button.on{background:var(--accent-soft,var(--blue-soft));border-color:var(--accent,var(--blue));font-weight:650}
+#theme-choices button.on svg{color:var(--accent,var(--blue))}
 </style>
-<div class="theme-pick" id="theme-pick">
-  <button class="{{ theme_btn_class|default('btn quiet theme-btn') }}" id="theme-btn" type="button" onclick="toggleThemeMenu()" title="Theme" aria-label="Change theme" aria-haspopup="menu" aria-expanded="false">
-    <span id="theme-ico"></span>
-    <svg class="caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-  </button>
-  <div class="theme-menu" id="theme-menu" role="menu" aria-label="Themes" hidden></div>
-</div>
+<button class="{{ theme_btn_class|default('btn quiet theme-btn') }}" id="theme-btn" type="button" onclick="toggleTheme()"></button>
 <script>
-/* ── Color themes: the header icon opens a menu; each theme has its own icon ── */
+/* ── Color themes: Ocean unless another was chosen; the header button flips between a light and a dark one ── */
 const THEME_ICON = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/>',
   moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
@@ -58,44 +49,36 @@ function currentTheme() {
   const h = document.documentElement;
   return THEMES.find(t => t.id === (h.dataset.palette || h.dataset.theme)) || THEMES[0];
 }
+function themePref(k, v) {
+  try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; }
+}
 function setTheme(id) {
-  const t = THEMES.find(x => x.id === id) || THEMES[0], h = document.documentElement;
+  const t = THEMES.find(x => x.id === id) || THEMES.find(x => x.id === 'ocean'), h = document.documentElement;
   h.dataset.theme = t.mode;
   if (t.id === t.mode) delete h.dataset.palette; else h.dataset.palette = t.id;
-  try { localStorage.setItem('jm-theme', t.id); } catch (e) {}
+  themePref('jm-theme', t.id); themePref('jm-theme-' + t.mode, t.id);
   renderThemePicker();
 }
+/* Light goes to the dark theme last used (Dark at first), and back to the light one last used (Ocean at first). */
+function toggleTheme() {
+  const cur = currentTheme(), mode = cur.mode === 'dark' ? 'light' : 'dark';
+  themePref('jm-theme-' + cur.mode, cur.id);
+  setTheme(themePref('jm-theme-' + mode) || (mode === 'light' ? 'ocean' : 'dark'));
+}
 function renderThemePicker() {
-  const cur = currentTheme(), btn = document.getElementById('theme-btn');
-  document.getElementById('theme-ico').innerHTML = themeSvg(cur.icon);
-  btn.title = 'Theme: ' + cur.name;
-  const group = (label, mode) => '<div class="tm-h">' + label + '</div>' + THEMES.filter(t => t.mode === mode).map(t =>
-    '<button type="button" role="menuitemradio" aria-checked="' + (t.id === cur.id) + '" class="' + (t.id === cur.id ? 'on' : '') +
-    '" onclick="setTheme(\'' + t.id + '\');closeThemeMenu()">' + themeSvg(t.icon) + '<span>' + t.name + '</span>' +
-    '<span class="sw"><i style="background:' + t.sw[0] + '"></i><i style="background:' + t.sw[1] + '"></i></span></button>').join('');
-  document.getElementById('theme-menu').innerHTML = group('Light', 'light') + group('Dark', 'dark');
+  const cur = currentTheme(), btn = document.getElementById('theme-btn'), dark = cur.mode === 'dark';
+  btn.innerHTML = themeSvg(dark ? 'sun' : 'moon');
+  btn.title = dark ? 'Switch to light' : 'Switch to dark';
+  btn.setAttribute('aria-label', btn.title);
+  const box = document.getElementById('theme-choices');
+  if (!box) return;
+  const group = (label, mode) => '<div class="tm-h">' + label + '</div><div class="tm-row">' + THEMES.filter(t => t.mode === mode).map(t =>
+    '<button type="button" aria-pressed="' + (t.id === cur.id) + '" class="' + (t.id === cur.id ? 'on' : '') +
+    '" data-theme-id="' + t.id + '" onclick="setTheme(\'' + t.id + '\');document.querySelector(\'[data-theme-id=' + t.id + ']\').focus()">' +
+    themeSvg(t.icon) + '<span>' + t.name + '</span>' +
+    '<span class="sw"><i style="background:' + t.sw[0] + '"></i><i style="background:' + t.sw[1] + '"></i></span></button>').join('') + '</div>';
+  box.innerHTML = group('Light', 'light') + group('Dark', 'dark');
 }
-function toggleThemeMenu() {
-  const m = document.getElementById('theme-menu');
-  if (!m.hidden) return closeThemeMenu();
-  m.hidden = false;
-  document.getElementById('theme-btn').setAttribute('aria-expanded', 'true');
-  (m.querySelector('button.on') || m.querySelector('button')).focus();
-}
-function closeThemeMenu() {
-  const m = document.getElementById('theme-menu');
-  if (m.hidden) return;
-  m.hidden = true;
-  document.getElementById('theme-btn').setAttribute('aria-expanded', 'false');
-}
-// old name kept so any existing caller still flips light/dark
-function toggleTheme() { setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); }
-document.addEventListener('click', e => { if (!e.target.closest('#theme-pick')) closeThemeMenu(); });
-document.addEventListener('keydown', e => {
-  if (!e.target.closest || !e.target.closest('#theme-menu')) return;
-  const items = [...document.querySelectorAll('#theme-menu button')], i = items.indexOf(document.activeElement);
-  if (e.key === 'Escape') { e.stopPropagation(); closeThemeMenu(); document.getElementById('theme-btn').focus(); }
-  else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus(); }
-}, true);
 renderThemePicker();
+document.addEventListener('DOMContentLoaded', renderThemePicker);   // the Settings list comes later in the page
 </script>

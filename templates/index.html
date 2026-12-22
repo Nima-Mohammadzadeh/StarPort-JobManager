@@ -141,6 +141,51 @@ table.jobs{width:100%;border-collapse:collapse}
 .jm-more .menu .btn{border:0;justify-content:flex-start;text-align:left;background:none}
 .jm-more .menu .btn:hover{background:var(--sunk)}
 .jm-more .menu .sep{border-top:1px solid var(--line);margin:4px 0}
+.attn{background:var(--surface);border:1px solid color-mix(in srgb,var(--amber) 38%,var(--line));border-radius:10px;margin:0 0 12px}
+.attn-hd{display:flex;align-items:center;gap:10px;padding:6px 10px 6px 14px;background:var(--amber-soft);border-radius:9px}
+.attn:not(.folded) .attn-hd{border-bottom:1px solid color-mix(in srgb,var(--amber) 28%,var(--line));border-radius:9px 9px 0 0}
+.attn-fold{display:flex;align-items:center;gap:8px;background:none;border:0;padding:4px 0;cursor:pointer;color:var(--ink);font:inherit;font-weight:650;font-size:14.5px}
+.attn-ct{background:var(--amber);color:var(--on-fill,#fff);font-size:12px;font-weight:700;border-radius:9px;padding:0 8px;line-height:18px}
+.attn-hd .sp{flex:1}
+.attn-link{background:none;border:0;color:var(--accent);font:inherit;font-size:13px;cursor:pointer;padding:4px 6px;border-radius:6px}
+.attn-link:hover{background:var(--sunk)}
+.attn-row{display:grid;grid-template-columns:104px minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:7px 14px;border-bottom:1px solid var(--row-line,var(--line))}
+.attn-row:last-child{border-bottom:0}
+.attn-kind{font-size:12px;font-weight:600;border-radius:6px;padding:2px 8px;text-align:center;white-space:nowrap}
+.attn-kind.k-running{background:var(--blue-soft);color:var(--blue)}.attn-kind.k-complete{background:var(--green-soft);color:var(--green)}
+.attn-kind.k-hold{background:var(--violet-soft);color:var(--violet)}.attn-kind.k-due{background:var(--amber-soft);color:var(--amber)}
+.attn-kind.k-proof{background:var(--sunk);color:var(--ink-2,var(--ink))}.attn-kind.k-late{background:var(--red-soft);color:var(--red)}
+.hold-band{display:flex;align-items:flex-start;gap:10px;background:var(--violet-soft);color:var(--violet);border-radius:8px;padding:8px 8px 8px 12px;font-size:13.5px;margin-top:12px}
+.hold-band>div{flex:1;min-width:0;overflow-wrap:anywhere}.hold-band b{display:block;font-size:14.5px}
+.hold-why{font-size:12.5px;color:var(--muted);max-width:190px;overflow-wrap:anywhere;margin-top:2px;white-space:normal}.hold-alt{display:none}.jobs.g-status .hold-alt{display:block;max-width:none}
+.d-head .hold-band{margin:0 0 10px}
+.rdy-n{display:flex;align-items:center;gap:10px}
+.rdy-epc.i{width:112px;text-transform:uppercase}.rdy-epc::placeholder{text-transform:none}.rdy-bad{grid-column:2/-1;color:var(--red);font-size:13px;font-weight:600}.rdy-bad:empty{display:none}
+.rdy-btn{gap:7px}.rdy-t{display:block;border:0;background:none;font:inherit;font-size:12.5px;color:var(--muted);padding:0;margin-top:2px;cursor:pointer;text-align:left;text-decoration:underline dotted;text-underline-offset:3px}.rdy-t:hover{color:var(--accent)}
+#ov-ready .modal{width:min(680px,100%)}@media (min-width:640px){ #ov-ready .rdy-a{max-width:none;flex-wrap:nowrap}}#ov-ready .m-body{max-height:calc(100vh - 210px);overflow:auto}
+.rdy-c{font-size:12.5px;font-weight:600;border-radius:9px;padding:1px 9px;background:var(--amber-soft);color:var(--amber)}.rdy-c.ok{background:var(--green-soft);color:var(--green)}
+.rdy-n{border-top:1px solid var(--line);color:var(--muted);padding:6px 12px}.rdy-n .i{flex:0 1 200px;min-width:0}
+.rdy-l{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:4px 10px;align-items:center;border-top:1px solid var(--line);padding:7px 12px}
+.rdy-l b{display:block}.rdy-l small{color:var(--muted);font-size:12.5px;overflow-wrap:anywhere}.rdy-l.open small{color:var(--ink)}
+.rdy-m{width:20px;height:20px;border-radius:50%;border:2px solid var(--line-strong);display:grid;place-items:center;font-size:12px;font-weight:700;line-height:1}.rdy-l:not(.open) .rdy-m{background:var(--green);border-color:var(--green);color:var(--surface)}
+.rdy-a{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;max-width:300px}.rdy-hand{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;color:var(--muted);font-size:12.5px}
+@media (max-width:560px){.rdy-a{grid-column:2/-1;justify-content:flex-start;max-width:none}}
+.hold-rs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.hold-rs .btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#fff)}
+.attn-w{font-size:13.5px;min-width:0}.attn-w small{display:block;color:var(--muted);font-size:12.5px}
+.attn-tk{background:none;border:0;padding:0;font:inherit;font-weight:700;font-family:var(--data);color:var(--ink);cursor:pointer;text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:2px}
+.attn-tk:hover{color:var(--accent)}
+.attn-more{padding:6px 14px}
+.attn-hid{background:var(--sunk)}
+.attn-hid .attn-row{grid-template-columns:104px minmax(0,1fr) auto}
+.attn-later{position:relative}
+.attn-later summary{list-style:none;cursor:pointer}.attn-later summary::-webkit-details-marker{display:none}
+.attn-later .menu{position:absolute;right:0;top:calc(100% + 4px);z-index:6;min-width:210px;background:var(--surface);border:1px solid var(--line-strong);border-radius:8px;box-shadow:0 10px 28px rgba(27,42,46,.2);padding:6px;display:flex;flex-direction:column}
+.attn-later .menu .btn{border:0;justify-content:flex-start;text-align:left;background:none}
+.attn-later .menu .btn:hover{background:var(--sunk)}
+.attn-later .menu p{margin:4px 10px 2px;font-size:12px;color:var(--muted);border-top:1px solid var(--line);padding-top:6px}
+.sidenav nav .nav-badge{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#E8B04E;color:#2B1D00;font-size:11.5px;font-weight:700;line-height:20px;text-align:center}
+@media (max-width:900px){.sidenav nav .nav-badge{position:absolute;left:30px;top:4px;margin:0;min-width:18px;height:18px;line-height:18px;font-size:11px;padding:0 5px}}
+@media (max-width:700px){.attn-row{grid-template-columns:minmax(0,1fr) auto}.attn-row .attn-kind{display:none}.attn-row .attn-later{grid-column:2}}
 .jm-more .menu label{font-size:12px;color:var(--muted);padding:4px 10px 0}
 .jm-more .menu select{margin:2px 4px 4px;width:calc(100% - 8px)}
 .jm-more .menu .st-row{display:flex;gap:6px;align-items:center;padding:2px 4px 4px}
@@ -314,6 +359,26 @@ table.tl-table{width:100%;border-collapse:collapse}
 .td-acts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .td-acts .btn{display:block;text-align:center;text-decoration:none}
 .td-acts a.btn:not(.primary){color:inherit}
+#v-proofs a.btn{color:inherit;text-decoration:none}
+#v-proofs [hidden]{display:none!important}
+.pt-tab{display:inline-flex;align-items:center;gap:6px}.pt-tab .n{font-size:11.5px;font-weight:600;padding:0 6px;border-radius:9px;background:var(--sunk);color:var(--muted)}
+.pt-tab .n.w{background:var(--amber-soft);color:var(--amber)}
+.pi{display:grid;grid-template-columns:minmax(270px,1fr) minmax(0,2fr);gap:14px;align-items:start}
+.pi-list,.pi-one{background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.pi-list{max-height:calc(100vh - 150px);overflow:auto;padding:0 8px 10px;background:var(--sunk);border-color:var(--line-strong)}
+.pi-list h2{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:8px;margin:12px -8px 8px;padding:8px 14px;background:color-mix(in srgb,var(--line-strong) 60%,var(--sunk));border:solid var(--line-strong);border-width:1px 0;color:var(--ink);font-size:13.5px;font-weight:700}
+.pi-list h2:first-child{margin-top:0;border-top:0}.pi-list h2 span{padding:0 7px;border-radius:9px;background:var(--surface);color:var(--muted);font-size:12px;font-weight:600}
+.pi-it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 8px;width:100%;margin-top:6px;padding:9px 11px;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer;scroll-margin-top:44px}
+.pi-it:hover{background:var(--hover)}.pi-it.on{background:var(--accent-soft);border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}.pi-it:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.pi-it b{font-weight:650}.pi-it>span:nth-child(3){grid-column:1/-1}.pi-it .sub{grid-column:1/-1;font-size:12.5px;color:var(--muted)}
+.pi-chip{font-size:12px;font-weight:600;padding:1px 8px;border-radius:9px;background:var(--sunk);color:var(--muted);white-space:nowrap;align-self:start}
+.pi-chip.warn{background:var(--amber-soft);color:var(--amber)}.pi-chip.bad{background:var(--red-soft);color:var(--red)}
+.pi-one{padding:16px 18px;scroll-margin-top:12px}.pi-one h2{margin:0;font-size:18px;font-weight:650}.pi-one .sub{color:var(--muted)}
+.pi-acts{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.pi-art{margin:12px 0;padding:14px;border:1px solid var(--line);border-radius:8px;background:#fff}.pi-art svg{display:block;width:100%;height:auto;max-height:260px}
+.pi-pdf{display:block;width:100%;height:560px;margin:12px 0;border:1px solid var(--line);border-radius:8px;background:var(--sunk)}
+.pi-req{margin:12px 0;padding:10px 14px;border-radius:8px;background:var(--sunk)}.pi-req b{font-weight:650}.pi-req .btn{display:flex;width:max-content}.pi-req p{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto}
+@media (max-width:860px){.pi{grid-template-columns:1fr}.pi-list{max-height:320px}}
 .tl-table .sub,.td-sec .sub{color:var(--muted);font-size:12.5px}
 .tl-table .th-sort{display:inline-flex;align-items:center;gap:5px;border:0;background:none;padding:0;font:inherit;font-weight:600;color:inherit;cursor:pointer;white-space:nowrap}
 .tl-table .th-sort.on,.tl-table .th-sort:hover{color:var(--ink)}
@@ -478,7 +543,8 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 .uprow select{width:auto;padding:4px 8px}
 
 @container app (max-width:1650px){.hide-lg{display:none}}
-@container app (max-width:1280px){.with-feed{grid-template-columns:1fr}.feed{position:static;max-height:420px}.hide-md{display:none}}
+@container app (max-width:1280px){.hide-md{display:none}}
+@container app (max-width:1000px){.with-feed{grid-template-columns:minmax(0,1fr)}.feed{position:static;max-height:420px}}
 @media (max-width:1100px){.w-body{grid-template-columns:1fr}}
 @container app (max-width:900px){.floor{grid-template-columns:minmax(0,1fr)}}
 
@@ -707,7 +773,22 @@ input.i.combo-in{padding-right:26px;background-image:url("data:image/svg+xml,%3C
 .seracts .box{border:1px solid var(--line);border-radius:7px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
 .seracts h3{font-size:13.5px;margin:0}
 .conn.warn{color:var(--amber);font-weight:600}
-@container app (max-width:1280px){.side{position:static;max-height:none}.pcard{max-height:320px}}
+@container app (max-width:1000px){.side{position:static;max-height:none}.pcard{max-height:320px}}
+/* Home: the job table on the left, Needs attention above Priority / Activity on the right. Narrower than this they
+   stack in the order of the page: attention, jobs, side panel. */
+@container app (min-width:1001px){
+  .with-feed{grid-template-columns:minmax(0,1fr) 340px;grid-template-rows:auto 1fr;row-gap:0}
+  .with-feed>.jobs-wrap{grid-column:1;grid-row:1/span 2}
+  .with-feed>.attn{grid-column:2;grid-row:1;min-width:0}
+  .with-feed>.side{grid-column:2;grid-row:2;position:static;align-self:stretch;max-height:none;min-height:260px;contain:size}
+  .with-feed>.side .pcard,.with-feed>.side .feed{min-height:200px}
+  .with-feed>.side .side-tabs{overflow:hidden}
+  .attn .attn-row{grid-template-columns:minmax(0,1fr) auto;gap:6px;padding:8px 10px}
+  .attn .attn-kind,.attn .attn-w{grid-column:1/-1}
+  .attn .attn-kind{justify-self:start}
+  .attn .attn-row>.btn{justify-self:start}
+  .attn:has(.attn-row~.attn-row~.attn-row~.attn-row){max-height:calc(100vh - 150px);overflow:auto}
+}
 @media (max-width:640px){.tools{grid-template-columns:1fr}.seracts{grid-template-columns:1fr}}
 
 
@@ -1044,6 +1125,28 @@ html[data-theme=dark] .job-pane .d-sec,html[data-theme=dark] .job-pane .jp-top,h
   .job-pane{width:100%;border-left:0;z-index:35}
   .jp-resize{display:none}
 }
+/* ── Proof pane (a second .job-pane) and its dialogs ── */
+.modal.pform{width:min(640px,100%)}
+.pp-pdf{display:block;width:100%;height:420px;border:1px solid var(--line);border-radius:8px;background:var(--sunk)}
+.pp-h{display:flex;align-items:center;gap:8px;padding:10px 0 8px;margin:0 0 8px;border-bottom:1px solid var(--row-line);font-size:11.5px;font-weight:650;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.pp-h .r{margin-left:auto;text-transform:none;letter-spacing:0}
+.job-pane .pp-sec{padding:0 12px 10px}
+.job-pane .pp-pdfsec{padding:12px}
+.pv{display:block;width:100%;text-align:left;padding:6px 8px;margin:0 0 2px;border:1px solid transparent;border-radius:6px;background:none;color:var(--ink);font:inherit;font-size:13px;cursor:pointer;overflow-wrap:anywhere}
+.pv:hover{background:var(--hover)}
+.pv.on{background:var(--accent-soft);border-color:var(--accent)}
+.pv:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.pv small{display:block;color:var(--muted);font-size:12px;margin-top:1px}
+.pv .ok{color:var(--green)}
+.pl{display:grid;grid-template-columns:auto minmax(0,auto) minmax(0,1fr);gap:4px 10px;padding:4px 0;border-bottom:1px solid var(--row-line);font-size:12.5px}
+.pl:last-child{border-bottom:0}
+.pl .t{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.pl .w{color:var(--ink-2);overflow-wrap:anywhere}
+.pl .s{overflow-wrap:anywhere}
+#proof-pane a.btn{color:inherit;text-decoration:none}
+.path.copy{cursor:pointer}
+#proof-pane .d-title .nw{white-space:nowrap}
+.pi-probs{margin:6px 0 0;padding-left:18px;font-size:12.5px;max-height:220px;overflow:auto;color:var(--ink-2)}
 
 /* ── Dark theme (picked from the theme menu in the header; see Color themes below) ── */
 html[data-theme=dark]{
@@ -1240,7 +1343,7 @@ html[data-theme=dark] .rp-file .data{background:var(--sunk-2);color:var(--ink-2)
 html[data-theme=dark] .rp-kv .data b{background:#5A4A12;color:#FFF3C4}
 html[data-theme=dark] .rp-copy{background:var(--sunk-2);color:var(--accent-dark)}
 html[data-theme=dark] .rp-pause{background:var(--blue-soft)}
-/* ── Color themes (picker in the header; choice saved in localStorage as jm-theme).
+/* ── Color themes (chosen in Settings; choice saved in localStorage as jm-theme).
    Each theme is light or dark (data-theme, so every dark rule above still applies)
    plus an optional palette (data-palette) that recolors the neutrals, side bar and accent.
    Status colors (blue/amber/violet/green/red) stay the same in every theme. ── */
@@ -1313,7 +1416,7 @@ html[data-palette=vice]{
 }
 html[data-palette=vice] header{border-bottom:2px solid transparent;border-image:linear-gradient(90deg,#2EE6D6,#FF5FAE) 1}
 html[data-palette=vice] .sidenav nav button.on{color:#fff}
-html[data-palette=vice] .theme-menu button.on{box-shadow:inset 3px 0 0 var(--pink)}
+html[data-palette=vice] #theme-choices button.on{box-shadow:inset 3px 0 0 var(--pink)}
 html[data-palette=vice] .sidenav{background:linear-gradient(180deg,#0C0618 55%,#1E0B2E)}
 /* job and roll statuses follow the palette (fixed hex colors above are the Light theme's) */
 html[data-palette] .st-in-progress{border-color:color-mix(in srgb,var(--blue) 30%,transparent)}
@@ -1454,6 +1557,8 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
   body.print-help .md{max-width:none}
 }
 </style>
+<link rel="stylesheet" href="/static/proofs/builder.css">
+<script src="/static/proofs/label-engine.js"></script>
 </head>
 <body>
 <aside class="sidenav" id="sidenav" aria-label="Main">
@@ -1462,7 +1567,8 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     <span class="bt">Job Manager</span>
   </div>
   <nav>
-    <button data-view="jobs" class="on" title="Jobs" aria-label="Jobs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12h6M9 16h4"/></svg><span class="lbl">Jobs</span></button>
+    <button data-view="jobs" class="on" title="Jobs" aria-label="Jobs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12h6M9 16h4"/></svg><span class="lbl">Jobs</span><span class="nav-badge" id="attn-count" hidden></span></button>
+    <button data-view="proofs" title="Proofs" aria-label="Proofs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 14l2 2 4-4"/></svg><span class="lbl">Proofs</span><span class="nav-badge" id="proofs-count" hidden></span></button>
     <button data-view="rolls" title="Roll tracking" aria-label="Roll tracking"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="11" r="6.5"/><circle cx="10" cy="11" r="2"/><path d="M15 16l5 4.5h-9"/></svg><span class="lbl">Roll tracking</span></button>
     <div class="nav-sep" role="separator"></div>
     <button data-view="archive" title="Archive" aria-label="Archive"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1.2"/><path d="M5 9v10h14V9M10 13h4"/></svg><span class="lbl">Archive</span></button>
@@ -1513,6 +1619,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     </div>
     <div class="loaderr" id="jobs-err" role="alert" hidden></div>
     <div class="with-feed">
+      <div class="attn" id="attn" hidden></div>
       <div class="tablewrap jobs-wrap"><table class="jobs" id="jobs-table">
         <thead><tr><th class="c-tk">Ticket</th><th class="c-cust">Customer</th><th>Item</th><th class="hide-md">Label size</th><th class="num">Qty</th><th>Due</th><th>Rolls</th><th class="c-stat">Status</th><th class="hide-lg">Created</th></tr></thead>
         <tbody id="jobs-body"><tr><td colspan="9"><div class="empty">Loading jobs…</div></td></tr></tbody>
@@ -1579,6 +1686,43 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     </table></div>
     <div class="pager" id="archive-pager" role="navigation" aria-label="Archive pages"></div>
   </section>
+
+  <!-- Proofs -->
+  <section class="view" id="v-proofs">
+    <div class="bar">
+      <h1>Proofs</h1>
+      <div class="seg" role="group" aria-label="Show">
+        <button type="button" class="pt-tab" id="pt-todo" onclick="proofsTab('todo')">Working on <span class="n" id="pt-todo-n" hidden></span></button>
+        <button type="button" class="pt-tab" id="pt-archive" onclick="proofsTab('archive')">Archive <span class="n" id="pt-archive-n" hidden></span></button>
+      </div>
+      <div class="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input class="i" id="q-proofs" placeholder="Customer, UPC, item, size, proof number…" autocomplete="off" aria-label="Search proofs">
+      </div>
+      <label class="inline-sel" data-arch>State <select class="i" id="pr-state" onchange="proofsFilter()"><option value="">All</option>
+        <option value="draft">Draft</option><option value="awaiting">Awaiting approval</option><option value="approved">Approved</option></select></label>
+      <label class="inline-sel" data-arch>Customer <select class="i" id="pr-customer" onchange="proofsFilter()"><option value="">All</option></select></label>
+      <label class="inline-sel" data-arch>Size <select class="i" id="pr-size" onchange="proofsFilter()"><option value="">All</option></select></label>
+      <label class="inline-sel" data-arch>Type <select class="i" id="pr-kind" onchange="proofsFilter()"><option value="">All</option>
+        <option value="upc">UPC</option><option value="item">Non-UPC</option><option value="review">To review</option></select></label>
+      <button class="btn sm quiet" id="pr-clear" onclick="proofsClear()" hidden>Clear filters</button>
+      <div class="tl-acts">
+        <button class="btn" data-arch onclick="proofImport()">Import old registry</button>
+        <a class="btn" data-arch href="/api/proofs/export" download>Export</a>
+        <button class="btn" data-arch onclick="proofAdd()">Add PDF</button>
+        <button class="btn" onclick="builderOpen()">New proof</button>
+        <button class="btn primary" onclick="proofReqOpen()">New request</button>
+      </div>
+    </div>
+    <div id="proofs-todo"></div>
+    <div class="tablewrap archive-wrap" id="proofs-wrap" data-arch><table class="jobs" id="proofs-table">
+      <thead><tr id="proofs-head"></tr></thead>
+      <tbody id="proofs-body"></tbody>
+    </table></div>
+    <div class="pager" id="proofs-pager" data-arch role="navigation" aria-label="Proof pages"></div>
+  </section>
+
+{% include '_proof_builder.html' %}
 
   <!-- Templates -->
   <section class="view" id="v-templates">
@@ -1710,12 +1854,19 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <button data-sec="data" onclick="setSettingsSection('data')">Backups</button>
       <button data-sec="printers" onclick="setSettingsSection('printers')">Printers</button>
       <button data-sec="pc" onclick="setSettingsSection('pc')">This PC</button>
+      <button data-sec="look" onclick="setSettingsSection('look')">Appearance</button>
       <button data-sec="tablets" onclick="setSettingsSection('tablets')">Tablets and handhelds</button>
       <button data-sec="stock" onclick="setSettingsSection('stock')">Stock list</button>
+      <button data-sec="inlays" onclick="setSettingsSection('inlays')">Inlays</button>
       <button data-sec="shared" onclick="setSettingsSection('shared')">Shared settings</button>
       <button data-sec="import" onclick="setSettingsSection('import')">Import old app</button>
     </nav>
     <div class="set-body">
+    <div class="panel" data-sec="look">
+      <h2>Appearance</h2>
+      <p class="d">The theme for this PC. The sun and moon button at the top switches between your light and your dark theme.</p>
+      <div id="theme-choices"></div>
+    </div>
     <div class="panel show" data-sec="data" id="data-panel">
       <h2>Backups</h2>
       <details class="more"><summary>About this</summary><p class="d">Each backup zips the database, serial registry, serial journal, template previews and config.ini, then checks that the serial history in the zip is complete. With no folder set, backups go to a <b>backups</b> folder next to the app: that is this PC only, so set a folder on the share. A folder here also switches on the serial journal. To restore in an emergency, close the app and drag a backup zip onto <b>restore_backup.bat</b> (see RESTORE.md). A restore never moves serial numbers backwards.</p></details>
@@ -1855,6 +2006,17 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <div class="fieldmsg" id="stk-msg"></div>
       <div id="stk-out" style="overflow:auto;max-height:420px"></div>
     </div>
+    <div class="panel" data-sec="inlays">
+      <h2>Inlays</h2>
+      <p class="d">The antenna drawing shows behind the print on a proof. An inlay without one shows a dashed outline. Drawings are SVG or PNG, up to 500 KB.</p>
+      <div id="inl-list"></div>
+      <div class="stk-tools" style="margin-top:12px">
+        <label class="f" style="flex:0 1 220px">New inlay<input class="i" id="inl-name" maxlength="60" placeholder="e.g. EOS-300-M730" autocomplete="off"></label>
+        <label class="f" style="flex:0 1 200px">Fits label size<select class="i" id="inl-size"></select></label>
+        <button class="btn primary" onclick="inlayAdd()">Add inlay</button>
+      </div>
+      <div class="fieldmsg bad" id="inl-msg" role="alert"></div>
+    </div>
     <div class="panel" data-sec="import">
       <h2>Bring data over from the old app</h2>
       <details class="more"><summary>About this</summary><p class="d">On the host PC, stop Job Manager and drag the old app's folder onto <b>import_old.bat</b> in this app's folder.
@@ -1867,12 +2029,17 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 </div>
 
 <!-- Job pane: docked on the right so the job list stays visible and clickable beside it -->
-<div class="jp-scrim" id="jp-scrim" onclick="closeDrawer()" aria-hidden="true"></div>
+<div class="jp-scrim" id="jp-scrim" onclick="closeDrawer(); closeProof()" aria-hidden="true"></div>
 <aside class="job-pane" id="job-pane" aria-labelledby="jm-title" tabindex="-1">
   <div class="jp-resize" id="jp-resize" role="separator" aria-orientation="vertical" aria-label="Resize job details" title="Drag to resize, double-click to reset"></div>
   <div class="jp-top" id="d-top"></div>
   <div class="d-head" id="d-head"></div>
   <div class="jm-body" id="d-body"></div>
+</aside>
+<aside class="job-pane" id="proof-pane" aria-labelledby="pp-title" tabindex="-1">
+  <div class="jp-top" id="pp-top"></div>
+  <div class="d-head" id="pp-head"></div>
+  <div class="jm-body" id="pp-body"></div>
 </aside>
 
 <!-- Roll tracker from data file -->
@@ -2066,6 +2233,31 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
   <div class="m-foot"><span class="msg" id="nm-msg"></span><button class="btn" id="nm-cancel">Cancel</button><button class="btn primary" id="nm-ok">OK</button></div>
 </div></div>
 
+<!-- Why is this job on hold? -->
+<div class="ov" id="ov-hold"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="hd-title">
+  <div class="m-head"><h2 id="hd-title"></h2></div>
+  <div class="m-body stack">
+    <div role="group" aria-labelledby="hd-rl"><span class="f" id="hd-rl">Reason</span><div class="hold-rs" id="hd-reasons"></div></div>
+    <label class="f">Waiting on<input class="i" id="hd-who" maxlength="60" autocomplete="off" placeholder="A person or team"></label>
+    <label class="f">What is missing (optional)<textarea class="i" id="hd-note" rows="2" maxlength="500"></textarea></label>
+    <label class="f">Your name<input class="i" id="hd-name" list="dl-names" maxlength="40" autocomplete="off"></label></div>
+  <div class="m-foot"><button class="btn" id="hd-cancel">Cancel</button><button class="btn primary" id="hd-ok"></button></div>
+</div></div>
+
+<!-- The Ready to run checklist: opened from its buttons, or because a job can't start yet -->
+<div class="ov" id="ov-ready"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="rb-title">
+  <div class="m-head"><h2 id="rb-title"></h2></div>
+  <div class="m-body stack" id="rb-body"></div>
+  <div class="m-foot"><button class="btn" id="rb-hold">Put on hold</button><button class="btn primary" id="rb-close">Close</button></div>
+</div></div>
+
+<!-- Starting a roll on a job that is on hold -->
+<div class="ov" id="ov-hstart"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="hs-title">
+  <div class="m-head"><h2 id="hs-title"></h2></div>
+  <div class="m-body stack"><div id="hs-why"></div></div>
+  <div class="m-foot"><button class="btn" id="hs-back">Go back</button><button class="btn primary" id="hs-go">Start anyway</button></div>
+</div></div>
+
 <!-- Template library: one small dialog for rename, move, duplicate and new folder -->
 <div class="ov" id="ov-tpl"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="tp2-title">
   <div class="m-head"><h2 id="tp2-title"></h2></div>
@@ -2102,6 +2294,74 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     <p class="hint" id="stk-hint" style="margin:0">Don't know the size or inlay yet? Leave them blank. The item code is saved and shows as waiting for details under Settings, Stock list.</p>
   </div>
   <div class="m-foot"><span class="msg" id="stk-emsg"></span><button class="btn" onclick="closeOv('ov-stock')">Cancel</button><button class="btn primary" id="stk-save" onclick="saveStock(this)">Save to stock list</button></div>
+</div></div>
+<!-- Proofs: add a proof, add a version or edit details (one dialog), approve, undo, import -->
+<div class="ov" id="ov-pform"><div class="modal pform" role="dialog" aria-modal="true" aria-labelledby="pf-title">
+  <div class="m-head"><h2 id="pf-title">Add a proof PDF</h2><button class="btn quiet x" onclick="closeOv('ov-pform')" aria-label="Close">✕</button></div>
+  <div class="m-body stack">
+    <p class="sub" id="pf-sub" style="margin:0;color:var(--muted);font-size:13.5px" hidden></p>
+    <div class="stack" id="pf-details">
+      <div class="grid2">
+        <label class="f">Customer<input class="i" id="pf-customer" list="dl-pr-customers" maxlength="120" autocomplete="off"></label>
+        <label class="f">UPC or item<input class="i data" id="pf-item" maxlength="80" autocomplete="off"></label>
+      </div>
+      <label class="f">Description<input class="i" id="pf-desc" maxlength="200" autocomplete="off"></label>
+      <div class="grid2">
+        <label class="f">Client item code<input class="i data" id="pf-code" maxlength="80" autocomplete="off"></label>
+        <label class="f">Inlay<input class="i" id="pf-inlay" list="dl-pr-inlays" maxlength="60" autocomplete="off"></label>
+      </div>
+      <div class="grid2">
+        <label class="f">Width (in)<input class="i data" id="pf-w" inputmode="decimal" autocomplete="off"></label>
+        <label class="f">Height (in)<input class="i data" id="pf-h" inputmode="decimal" autocomplete="off"></label>
+      </div>
+      <label class="f" id="pf-kind-f">Type<select class="i" id="pf-kind"><option value="upc">UPC</option><option value="item">Non-UPC</option><option value="review">To review</option></select></label>
+    </div>
+    <label class="f" id="pf-note-f">Note<span class="hint">Optional, shown with the version</span><input class="i" id="pf-note" maxlength="300" autocomplete="off"></label>
+    <label class="f" id="pf-file-f">PDF file<input class="i" id="pf-file" type="file" accept="application/pdf,.pdf"></label>
+  </div>
+  <div class="m-foot"><span class="msg" id="pf-msg" role="alert"></span><button class="btn" onclick="closeOv('ov-pform')">Cancel</button><button class="btn primary" id="pf-ok" onclick="proofFormSave(this)">Add PDF</button></div>
+</div></div>
+<datalist id="dl-pr-customers"></datalist>
+<datalist id="dl-pr-inlays"><option value="EOS-241-M830"><option value="EOS-261-M830"><option value="EOS-261-M730"><option value="EOS-430"><option value="EOS-300-M730"><option value="EOS-450-M730"></datalist>
+<div class="ov" id="ov-preq"><div class="modal pform" role="dialog" aria-modal="true" aria-labelledby="rq-title">
+  <div class="m-head"><h2 id="rq-title">New request</h2><button class="btn quiet x" onclick="closeOv('ov-preq')" aria-label="Close">✕</button></div>
+  <div class="m-body stack">
+    <div class="stack" id="rq-what">
+      <div class="grid2">
+        <label class="f">Customer<input class="i" id="rq-customer" list="dl-pr-customers" maxlength="120" autocomplete="off"></label>
+        <label class="f">UPC or item<input class="i data" id="rq-item" maxlength="80" autocomplete="off"></label>
+      </div>
+      <label class="f">Description<input class="i" id="rq-desc" maxlength="200" autocomplete="off"></label>
+    </div>
+    <div class="grid2">
+      <label class="f">Asked by<input class="i" id="rq-by" maxlength="80" autocomplete="off"></label>
+      <label class="f">Needed by<input class="i" id="rq-need" type="date"></label>
+    </div>
+    <label class="f">Email<textarea class="i" id="rq-text" rows="7" maxlength="20000" placeholder="Paste the request here"></textarea></label>
+  </div>
+  <div class="m-foot"><span class="msg" id="rq-msg" role="alert"></span><button class="btn" onclick="closeOv('ov-preq')">Cancel</button><button class="btn" id="rq-open" onclick="proofReqSave(true)">Save and open label</button><button class="btn primary" id="rq-ok" onclick="proofReqSave(false)">Save draft</button></div>
+</div></div>
+<div class="ov" id="ov-papprove"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="pa-title">
+  <div class="m-head"><h2 id="pa-title">Mark approved</h2><button class="btn quiet x" onclick="closeOv('ov-papprove')" aria-label="Close">✕</button></div>
+  <div class="m-body stack"><p class="sub" id="pa-sub" style="margin:0;color:var(--muted);font-size:13.5px"></p>
+    <label class="f">Date<input class="i" id="pa-on" type="date"></label>
+    <label class="f">Approved by<input class="i" id="pa-by" maxlength="80" autocomplete="off"></label>
+    <label class="f">Reference<input class="i" id="pa-ref" maxlength="200" autocomplete="off" placeholder="Email subject or ticket number"></label></div>
+  <div class="m-foot"><span class="msg" id="pa-msg" role="alert"></span><button class="btn" onclick="closeOv('ov-papprove')">Cancel</button><button class="btn primary" id="pa-ok" onclick="proofApprove(this)">Mark approved</button></div>
+</div></div>
+<div class="ov" id="ov-pundo"><div class="modal narrow" role="alertdialog" aria-modal="true" aria-labelledby="pu-title" aria-describedby="pu-text">
+  <div class="m-head"><h2 id="pu-title">Undo approval</h2></div>
+  <div class="m-body"><p id="pu-text" style="margin:0;font-size:13.5px"></p></div>
+  <div class="m-foot"><span class="msg" id="pu-msg" role="alert"></span><button class="btn" onclick="closeOv('ov-pundo')">Cancel</button><button class="btn primary" id="pu-ok" onclick="proofUnapprove(this)">Undo</button></div>
+</div></div>
+<div class="ov" id="ov-pimport"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="pi-title">
+  <div class="m-head"><h2 id="pi-title">Import old registry</h2><button class="btn quiet x" onclick="closeOv('ov-pimport')" aria-label="Close">✕</button></div>
+  <div class="m-body stack">
+    <div class="path" id="pi-path"></div>
+    <p id="pi-text" style="margin:0;font-size:13.5px"></p>
+    <div id="pi-result" aria-live="polite"></div>
+  </div>
+  <div class="m-foot"><span class="msg" id="pi-msg" role="alert"></span><button class="btn" id="pi-close" onclick="closeOv('ov-pimport')">Cancel</button><button class="btn primary" id="pi-ok" onclick="proofImportRun(this)">Import</button></div>
 </div></div>
 <datalist id="dl-parts"></datalist><datalist id="dl-ribbons"></datalist><datalist id="dl-customers"></datalist><datalist id="dl-sizes"></datalist><datalist id="dl-inlays"></datalist>
 <div id="toasts" role="status" aria-live="polite"></div>
@@ -2177,15 +2437,17 @@ async function loadMeta() {
 }
 
 /* ───────────────────────── navigation ───────────────────────── */
-document.querySelectorAll('.sidenav nav button').forEach(b => b.onclick = () => showView(b.dataset.view));
-const VIEW_TITLES = {jobs: 'Jobs', rolls: 'Roll tracking', archive: 'Archive', templates: 'Templates', tools: 'Tools', settings: 'Settings', help: 'Help'};
+document.querySelectorAll('.sidenav nav button').forEach(b => b.onclick = () => { if (b.dataset.view === 'proofs') { PR_TAB = 'todo'; $('#q-proofs').value = ''; } showView(b.dataset.view); });
+const VIEW_TITLES = {jobs: 'Jobs', rolls: 'Roll tracking', archive: 'Archive', proofs: 'Proofs', proofbuilder: 'Proofs', templates: 'Templates', tools: 'Tools', settings: 'Settings', help: 'Help'};
 function showView(v) {
+  if (v !== 'proofbuilder' && $('#v-proofbuilder').classList.contains('on') && !builderLeave()) return;
   $('#crumb').textContent = VIEW_TITLES[v] || '';
-  document.querySelectorAll('.sidenav nav button').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+  document.querySelectorAll('.sidenav nav button').forEach(b => b.classList.toggle('on', b.dataset.view === (v === 'proofbuilder' ? 'proofs' : v)));
   document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
-  closeDrawer();
+  closeDrawer(); closeProof(false);
   if (v === 'jobs') loadJobs();
   if (v === 'archive') loadArchive();
+  if (v === 'proofs') loadProofs();
   if (v === 'rolls') loadFloor();
   if (v === 'jobs') { loadFeed(); loadPriority(); }
   if (v === 'tools') loadTools();
@@ -2200,7 +2462,7 @@ function showView(v) {
 function localIso(d = new Date()) {
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
-const FILTERS = [['all', 'All'], ['open', 'Open', j => j.status !== 'Complete' && j.status !== 'Cancelled'], ['Pending', 'Pending'], ['In Progress', 'In progress'], ['On Hold', 'On hold'], ['Complete', 'Complete']];
+const FILTERS = [['all', 'All'], ['open', 'Open', j => j.status !== 'Complete' && j.status !== 'Cancelled'], ['late', 'Late', j => jsIsLate(j, localIso())], ['Pending', 'Pending'], ['In Progress', 'In progress'], ['On Hold', 'On hold'], ['Complete', 'Complete']];
 /* A list that could not be loaded says so above itself, with a Retry button; the rows underneath may be out of date. */
 function loadErr(id, what, e, retry) {
   const el = $('#' + id); if (!el) return;
@@ -2235,12 +2497,12 @@ function renderJobs() {
     <tr data-id="${j.id}" style="--sc:${STATUS_COLOR[j.status] || 'var(--line-strong)'}" class="${CURRENT && CURRENT.job.id === j.id ? 'sel' : ''}" tabindex="0" onclick="openJob(${j.id})" onkeydown="if(event.key==='Enter'&&event.target===this)openJob(${j.id})">
       <td class="c-tk"><div class="tk">${esc(j.job_ticket || '—')}${j.priority_rank ? `<span class="rank" title="Priority">#${j.priority_rank}</span>` : ''}</div><div class="sub data">${esc(j.job_number)}</div></td>
       <td class="cust c-cust">${esc(j.customer)}</td>
-      <td><div class="item" title="${esc(j.title)}">${esc(j.title)}</div>${j.upc ? `<div class="sub data">${esc(j.upc)}</div>` : `<span class="chip-special">Special</span>`}</td>
+      <td><div class="item" title="${esc(j.title)}">${esc(j.title)}</div>${j.upc ? `<div class="sub data">${esc(j.upc)}</div>` : `<span class="chip-special">Special</span>`}${j.hold ? `<div class="hold-why hold-alt">${esc(holdText(j.hold))}</div>` : ''}</td>
       <td class="hide-md nw">${esc(j.label_size || '')}</td>
       <td class="num data">${fmt(j.quantity)}</td>
       <td class="nw">${dueHtml(j, today)}</td>
       <td>${strip(j.roll_done, j.roll_total, (j.roll_running || 0) + (j.roll_paused || 0))}</td>
-      <td class="c-stat"><span class="pill ${stc(j.status)}">${esc(j.status)}</span></td>
+      <td class="c-stat"><span class="pill ${stc(j.status)}">${esc(j.status)}</span>${j.hold ? `<div class="hold-why">${esc(holdText(j.hold))}</div>` : ''}${readyShort(j)}</td>
       <td class="hide-lg sub nw">${day(j.created_at)}</td>
     </tr>`;
   if (!rows.length) {
@@ -2276,6 +2538,21 @@ function setDensity(v) { DENSITY = v; setPref('density', v); renderJobs(); }
 /* jobs-screen-logic:start */
 /* Which side tab (Priority or Activity) to show from the saved choice (tests/jobs_screen_test.js). */
 function jsSideTab(saved) { return saved === 'activity' ? 'activity' : 'priority'; }
+/* A due date typed either way (2026-12-21 or 12/21/26) as YYYY-MM-DD, or null. attention.py has the same rule. */
+function dueIso(s) {
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  const m = /^(\d{1,2})[\/.](\d{1,2})[\/.](\d{2,4})$/.exec(s.trim()); if (!m) return null;
+  const y = m[3].length === 2 ? '20' + m[3] : m[3]; return `${y}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}`;
+}
+/* Late filter: an open job whose due date has passed. */
+function jsIsLate(j, today) {
+  if (!['Pending', 'In Progress', 'On Hold'].includes(j.status)) return false;
+  const iso = j.due_date ? dueIso(j.due_date) : null; return !!iso && iso < today;
+}
+/* Needs attention: the first `cap` lines, and how many more sit behind "Show all". */
+function jsAttnVisible(items, showAll, cap = 3) {
+  const shown = showAll ? items : items.slice(0, cap); return {shown, more: items.length - shown.length};
+}
 /* jobs-screen-logic:end */
 function setSideTab(name, focus) {
   document.querySelectorAll('#side-tabs [role=tab]').forEach(t => {
@@ -2308,11 +2585,6 @@ function dueHtml(j, today) {
   return esc(j.due_date);
 }
 // Due dates are typed as MM/DD/YY or ISO; return ISO or null.
-function dueIso(s) {
-  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
-  const m = /^(\d{1,2})[\/.](\d{1,2})[\/.](\d{2,4})$/.exec(s.trim()); if (!m) return null;
-  const y = m[3].length === 2 ? '20' + m[3] : m[3]; return `${y}-${m[1].padStart(2, '0')}-${m[2].padStart(2, '0')}`;
-}
 function groupJobs(rows, today) {
   const rank = j => j.priority_rank || 9999;
   const inner = (a, b) => rank(a) - rank(b) || (dueIso(a.due_date || '') || '9').localeCompare(dueIso(b.due_date || '') || '9') || String(a.job_ticket).localeCompare(String(b.job_ticket));
@@ -2417,6 +2689,456 @@ function archivePager(d) {
 }
 $('#q-archive').oninput = debounce(archiveFilter, 300);
 
+/* ───────────────────────── proofs ───────────────────────── */
+/* proofs-logic:start */
+/* The State pill text for a proof row (tests/proofs_screen_test.js). */
+function proofStateText(p) {
+  const v = n => (n > 1 || p.versions > 1) ? ` (v${n})` : '';
+  const pend = p.pending_n ? p.pending_n : null;
+  if (p.approved_n) {
+    if (!pend) return 'Approved' + v(p.approved_n);
+    return `Approved${v(p.approved_n)}, v${pend} ` + (p.pending_state === 'awaiting' ? 'awaiting approval' : 'in draft');
+  }
+  if (!pend) return 'Superseded';
+  const tail = pend > 1 ? ` (v${pend})` : '';
+  return (p.pending_state === 'awaiting' ? 'Awaiting approval' : 'Draft') + tail;
+}
+function proofStateClass(p) {
+  if (p.pending_n && p.pending_state === 'awaiting') return 'wait';
+  return p.pending_n && p.pending_state === 'draft' ? 'draft' : 'ok';
+}
+const PR_STATE = {draft: 'Draft', awaiting: 'Awaiting approval', approved: 'Approved', superseded: 'Superseded'};
+/* "12/21" for a YYYY-MM-DD[ hh:mm:ss] stamp in this year, "5/14/23" for another year. */
+function proofDay(s, today) {
+  const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(s || '');
+  if (!m) return '';
+  return `${+m[2]}/${+m[3]}` + (today && today.slice(0, 4) === m[1] ? '' : '/' + m[1].slice(2));
+}
+/* The version the pane shows: the one asked for if it is still there, else the newest that isn't superseded. */
+function proofPickVersion(versions, keepId) {
+  return versions.find(v => v.id === keepId) || versions.find(v => v.state !== 'superseded') || versions[0] || null;
+}
+function proofVersionLine(v, today) {
+  const who = v.source === 'registry' ? 'From the old registry' : v.made_by;
+  return [`v${v.n}`, v.pf_number, PR_STATE[v.state] || v.state, proofDay(v.proof_date || v.created_at, today), who].filter(Boolean).join(' · ');
+}
+function proofApprovalLine(v, today) {
+  if (v.state !== 'approved' && !v.approved_on) return '';
+  const on = proofDay(v.approved_on, today);
+  return 'Approved' + (on ? ' ' + on : '') + (v.approved_by ? ' by ' + v.approved_by : '') + (v.approval_ref ? ' · ' + v.approval_ref : '');
+}
+const PR_LOG = {created: 'Proof added', version: 'Version added', approved: 'Approved', unapproved: 'Approval undone',
+  superseded: 'Superseded', saved: 'Draft saved', pdf: 'PDF made', edited: 'Details changed', request: 'Request changed', deleted: 'Draft deleted', imported: 'Imported from the old registry'};
+function proofLogText(l) { return l.kind === 'file' ? (l.detail || '') : PR_LOG[l.kind] || l.kind; }
+function proofImportSummary(r) {
+  const s = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const probs = r.problems || [];
+  return {text: `Added ${s(r.added, 'proof')} and ${s(r.revisions, 'older version')}. Skipped ${r.skipped} already here.`,
+    problems: probs.slice(0, 20), more: Math.max(0, probs.length - 20)};
+}
+/* The Undo approval question. Undo restores only what this approval superseded (saved in its log line), so the
+   "replaced" sentence is used only when that list holds an approved version. `log` is newest first. */
+function proofUndoText(v, log) {
+  const l = (log || []).find(x => x.kind === 'approved' && x.version_id === v.id);
+  let sup = [];
+  try { sup = (l && JSON.parse(l.detail).superseded) || []; } catch (_) {}
+  return `Undo the approval of v${v.n}? ` + (sup.some(o => o && o.state === 'approved')
+    ? 'The version it replaced becomes the approved one again.' : 'It goes back to awaiting approval.');
+}
+/* The Add/Edit dialog's size check: the server writes the size text from width and height, so both or neither. */
+function proofSizeProblem(w, h) { return !w !== !h ? 'Enter both width and height, or neither.' : ''; }
+/* The inbox's groups, from /api/proofs/todo: what each line says. key keeps the selection when a proof changes group. */
+function proofInbox(d, today) {
+  const on = x => proofDay(x, today), dot = (...a) => a.filter(Boolean).join(' · '), v = r => r.n > 1 ? 'v' + r.n : '', by = r => r.asked_by ? 'Asked by ' + r.asked_by : '';
+  const p = r => ({...r, key: 'p' + r.id});
+  return [
+    {kind: 'drafts', title: 'Drafts', rows: d.drafts.map(r => ({...p(r), chip: r.when ? `${r.when === r.needed_by ? 'Needed' : 'Job due'} ${on(r.when)}` : '', tone: r.late ? 'bad' : r.soon ? 'warn' : '',
+      sub: dot(v(r), by(r) || `Saved ${on(r.since)}${r.by ? ' by ' + r.by : ''}`, r.waiting.length ? 'needs ' + r.waiting.join(', ') : '')}))},
+    {kind: 'awaiting', title: 'With the customer', rows: d.awaiting.map(r => ({...p(r), chip: r.days ? `${r.days} day${r.days === 1 ? '' : 's'}` : 'Today', tone: r.slow ? 'warn' : '', sub: dot(v(r), by(r))}))},
+    {kind: 'need', title: 'Jobs with no proof', rows: d.need.map(r => ({...r, key: 'j' + r.job_id, chip: r.due ? 'Due ' + on(r.due) : '', tone: r.late ? 'bad' : '', sub: `Job ${r.ticket}${r.jobs > 1 ? ` and ${r.jobs - 1} more` : ''}`}))},
+  ].filter(g => g.rows.length);
+}
+/* proofs-logic:end */
+const PR_PILL = {ok: 'st-complete', wait: 'st-pending', draft: 'st-on-hold'};
+const PR_COLS = [['customer', 'Customer', ''], ['item', 'Item / UPC', ''], [null, 'Description', 'hide-sm'], ['size', 'Size', ''],
+  [null, 'Inlay', 'hide-sm'], [null, 'State', ''], ['updated', 'Updated', '']];
+let PR = {page: 1, sort: pref('pr_sort', 'customer'), dir: pref('pr_dir', 'asc')}, PR_REQ = 0;
+function proofsParams() {
+  const p = new URLSearchParams({page: PR.page, per: 50, sort: PR.sort, dir: PR.dir, q: $('#q-proofs').value.trim()});
+  [['state', '#pr-state'], ['customer', '#pr-customer'], ['label_size', '#pr-size'], ['kind', '#pr-kind']].forEach(([k, id]) => { if ($(id).value) p.set(k, $(id).value); });
+  return p;
+}
+function proofsFilter() { PR.page = 1; loadProofs(); }
+function proofsClear() {
+  $('#q-proofs').value = ''; ['#pr-state', '#pr-customer', '#pr-size', '#pr-kind'].forEach(id => $(id).value = ''); proofsFilter();
+}
+function proofsSort(k) {
+  PR.dir = PR.sort === k ? (PR.dir === 'asc' ? 'desc' : 'asc') : (k === 'updated' ? 'desc' : 'asc'); PR.sort = k;
+  setPref('pr_sort', PR.sort); setPref('pr_dir', PR.dir); PR.page = 1; loadProofs();
+}
+function proofsGo(n) { PR.page = n; loadProofs(); }
+function proofsOpenCount(n) {
+  const b = $('#proofs-count'); b.textContent = n; b.hidden = !n;
+  b.title = `${n} thing${n === 1 ? '' : 's'} to do on Proofs`;
+}
+/* Working on or Archive. Search always looks through the archive, so typing on Working on shows its table until the box is cleared. */
+let PR_TAB = 'todo', PT = [], PT_SEL = null, PT_HTML = '', PT_ONE = '', PT_REQ = 0;
+const proofsOnTodo = () => PR_TAB === 'todo' && !$('#q-proofs').value.trim();
+function proofsTab(t) { PR_TAB = t; if (t === 'todo') $('#q-proofs').value = ''; loadProofs(); }
+function loadProofs() {
+  const todo = proofsOnTodo();
+  document.querySelectorAll('#v-proofs [data-arch]').forEach(e => { e.hidden = todo; });
+  $('#proofs-todo').hidden = !todo;
+  [['#pt-todo', todo], ['#pt-archive', !todo]].forEach(([id, on]) => { $(id).classList.toggle('on', on); $(id).setAttribute('aria-pressed', on); });
+  loadProofTodo(); if (todo) $('#pr-clear').hidden = true; else loadProofTable();
+}
+async function loadProofTodo() {
+  const req = ++PT_REQ;
+  let d; try { d = await api('/api/proofs/todo'); } catch (e) { if (req === PT_REQ) toast(e.message, true); return; }
+  if (req !== PT_REQ) return;
+  PT = proofInbox(d, localIso()); proofsOpenCount(d.total);
+  [['#pt-todo-n', d.total], ['#pt-archive-n', d.archive]].forEach(([id, n]) => { $(id).textContent = fmt(n); $(id).hidden = !n; });
+  $('#pt-todo-n').classList.toggle('w', !!d.total);
+  proofInboxDraw();
+}
+const proofInboxRows = () => PT.flatMap(g => g.rows.map(r => ({...r, kind: g.kind})));
+function proofInboxDraw() {
+  const rows = proofInboxRows(), sel = rows.find(r => r.key === PT_SEL) || rows[0];
+  const html = !sel ? `<div class="empty">Nothing to work on.<br><button class="btn primary" onclick="proofReqOpen()">New request</button></div>`
+    : `<div class="pi"><div class="pi-list">${PT.map(g => `<h2>${g.title} <span>${g.rows.length}</span></h2>${g.rows.map(r => `
+      <button type="button" class="pi-it" data-key="${r.key}" onclick="proofsSelect('${r.key}', true)"><b>${esc(r.customer)}</b><span class="pi-chip ${r.tone}" ${r.chip ? '' : 'hidden'}>${esc(r.chip)}</span>
+        <span>${esc(r.description || r.item || '')}</span><span class="sub">${esc(r.sub)}</span></button>`).join('')}`).join('')}</div><div class="pi-one" id="pi-one" aria-live="polite"></div></div>`;
+  if (html !== PT_HTML) {                             // an unchanged list keeps the keyboard's place and the open PDF
+    const at = document.activeElement && document.activeElement.dataset.key, top = $('.pi-list') ? $('.pi-list').scrollTop : 0;
+    PT_HTML = html; PT_ONE = ''; $('#proofs-todo').innerHTML = html;
+    if ($('.pi-list')) $('.pi-list').scrollTop = top;
+    const b = at && document.querySelector(`.pi-it[data-key="${at}"]`); if (b) b.focus();
+  }
+  if (!sel) return;
+  document.querySelectorAll('.pi-it').forEach(b => { const on = b.dataset.key === sel.key; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
+  proofInboxOne(sel);
+}
+/* Also called by the builder, so the proof just worked on is the one shown. */
+function proofsSelect(key, clicked) {
+  PT_SEL = key; if (!proofsOnTodo() || !PT.length) return;
+  proofInboxDraw();
+  if (clicked && matchMedia('(max-width:860px)').matches) $('#pi-one').scrollIntoView({block: 'start'});
+}
+function proofReqHtml(r, btn = '') {
+  if (!r.asked_by && !r.needed_by && !r.request) return btn;
+  const head = [r.asked_by && 'From ' + r.asked_by, r.needed_by && 'needed ' + proofDay(r.needed_by, localIso())].filter(Boolean).join(', ');
+  return `<div class="pi-req"><b>Request</b> <span class="sub">${esc(head)}</span>${r.request ? `<p>${esc(r.request)}</p>` : ''}${btn}</div>`;
+}
+async function proofInboxOne(r) {
+  const sig = JSON.stringify(r); if (sig === PT_ONE) return;
+  PT_ONE = sig;
+  const job = r.ticket ? `<button class="btn" onclick="openJob(${r.job_id})">Open job ${esc(r.ticket)}</button>` : '', x = `proofInboxRow('${r.key}')`;
+  const item = r.item || (r.proof && r.proof.item);
+  const head = `<h2>${esc(r.customer)}</h2><div>${esc(r.description || '')}</div><div class="sub">${item && item !== r.description ? `<span class="data">${esc(item)}</span>` : 'No UPC or item yet'}${r.label_size ? ' · ' + esc(r.label_size) : ''}${r.n > 1 ? ' · v' + r.n : ''}</div>`;
+  const edit = `<button class="btn sm" style="margin-top:8px" onclick="proofReqOpen(${x})">${r.asked_by || r.needed_by || r.request ? 'Edit request' : 'Add the request'}</button>`;
+  const more = `<button class="btn quiet" onclick="openProof(${r.id})">Details and history</button>`;
+  if (r.kind === 'need') {
+    $('#pi-one').innerHTML = `${head}<p>No approved proof was found for ${esc(r.sub.replace('Job', 'job'))}${r.due ? ', due ' + proofDay(r.due, localIso()) : ''}.</p>
+      <div class="pi-acts"><button class="btn primary" onclick="proofFromJob(${x})">Make proof</button>${job}</div>`;
+    return;
+  }
+  if (r.kind === 'awaiting') {
+    $('#pi-one').innerHTML = `${head}<div class="pi-acts"><button class="btn primary" onclick="proofApproveOpen(${r.version_id}, ${esc(JSON.stringify(`${r.customer} ${r.item} · v${r.n}`))})">Mark approved</button>
+      <a class="btn" target="_blank" href="/api/proofs/versions/${r.version_id}/pdf">Open PDF</a><button class="btn" onclick="proofRevise(${r.id})">Revise</button>${job}${more}</div>
+      ${proofReqHtml(r, edit)}<iframe class="pi-pdf" title="Proof PDF" src="/api/proofs/versions/${r.version_id}/pdf#toolbar=0&navpanes=0&view=FitH"></iframe>`;
+    return;
+  }
+  $('#pi-one').innerHTML = `${head}<div class="pi-acts"><button class="btn primary" onclick="proofRevise(${r.id})">Continue draft</button>${job}${more}<button class="btn danger" style="margin-left:auto" onclick="proofDeleteDraft(${x})">Delete draft</button></div>
+    ${r.waiting.length ? `<div class="pi-chip warn" style="display:inline-block">Waiting on the customer: ${esc(r.waiting.join(', '))}</div>` : ''}<div class="pi-art" id="pi-art" hidden></div>${proofReqHtml(r, edit)}`;
+  try {
+    const [d, inlays] = await Promise.all([api('/api/proofs/' + r.id), api('/api/inlays')]);
+    const v = d.versions.find(y => y.id === r.version_id);
+    if (PT_ONE !== sig || !v || !v.spec) return;
+    const E = LabelEngine, spec = E.cleanSpec(JSON.parse(v.spec));
+    $('#pi-art').innerHTML = E.proofArt(E.render(spec), (inlays.find(i => i.name === spec.fields.inlay) || {}).drawing); $('#pi-art').hidden = false;
+  } catch (e) { if (PT_ONE === sig) toast('The label could not be drawn: ' + e.message, true); }
+}
+async function proofDeleteDraft(r) {
+  if (!(await proofWho())) return;
+  const only = r.only === undefined ? r.versions === 1 : r.only;
+  if (!confirm(`Delete this draft?\n\n${r.customer}, ${r.description || r.item}\n\n${only ? 'The label and its request are deleted.' : `Only v${r.n} is deleted. The earlier versions stay.`} This can't be undone.`)) return;
+  try { await api(`/api/proofs/versions/${r.version_id}?since=${encodeURIComponent(r.since)}`, {method: 'DELETE'}); }
+  catch (e) { toast(e.message, true); loadProofs(); return; }
+  toast('Draft deleted'); if (proofOpen()) closeProof(false); loadProofs();
+}
+const proofInboxRow = key => proofInboxRows().find(r => r.key === key);
+function proofFromJob(r) { builderOpen({spec: BuilderLogic.specFromProof(r.proof)}); }
+/* New request, or changing the one a version has. */
+let RQ = null;
+async function proofReqOpen(r = null) {
+  if (!(await proofWho())) return;
+  RQ = r; const set = (id, x) => { $(id).value = x || ''; };
+  $('#rq-title').textContent = r ? 'Edit request' : 'New request'; $('#rq-what').hidden = !!r; $('#rq-open').hidden = !!r; $('#rq-ok').textContent = r ? 'Save' : 'Save draft';
+  ['#rq-customer', '#rq-item', '#rq-desc'].forEach(id => set(id, '')); set('#rq-by', r && r.asked_by); set('#rq-need', r && r.needed_by); set('#rq-text', r && r.request);
+  $('#rq-msg').textContent = ''; $('#rq-ok').disabled = $('#rq-open').disabled = false;
+  openOv('ov-preq'); setTimeout(() => $(r ? '#rq-by' : '#rq-customer').focus(), 30);
+  if (!r) api('/api/proofs?per=10').then(d => { $('#dl-pr-customers').innerHTML = (d.customers || []).map(c => `<option value="${esc(c)}">`).join(''); }).catch(() => {});
+}
+async function proofReqSave(andOpen) {
+  const val = id => $(id).value.trim(), msg = $('#rq-msg'), btns = [$('#rq-ok'), $('#rq-open')], request = {asked_by: val('#rq-by'), needed_by: val('#rq-need'), request: val('#rq-text')};
+  msg.textContent = '';
+  const customer = val('#rq-customer'), item = val('#rq-item'), description = val('#rq-desc');
+  if (!RQ && (!customer || !(item || description))) { msg.textContent = 'Enter the customer and an item or description'; return; }
+  btns.forEach(b => { b.disabled = true; });
+  try {
+    let id = RQ && RQ.id;
+    if (RQ) await api(`/api/proofs/versions/${RQ.version_id}/request`, {method: 'PATCH', body: request});
+    else {
+      const put = (proof_id, spec) => { const z = LabelEngine.render(spec).size; return api('/api/proofs/drafts', {method: 'POST', body: {proof_id, spec: {...spec, w: z.w, h: z.h}, base: null, request}}); };
+      try { id = (await put(null, BuilderLogic.specFromProof({customer, item, description, kind: 'upc'}))).proof_id; }
+      catch (e) {
+        if (!(e.data && e.data.proof_id)) throw e;
+        id = e.data.proof_id;
+        const d = await api('/api/proofs/' + id);
+        if (d.versions.some(v => v.state === 'draft')) throw new Error('This customer already has a draft for that item. Close this and use Edit request on it.');
+        if (!confirm('This customer already has a proof for that item.\n\nStart a new version of it?')) return;
+        await put(id, BuilderLogic.startFrom(d).spec);
+      }
+    }
+    closeOv('ov-preq'); toast(RQ ? 'Request saved' : 'Draft saved'); PR_TAB = 'todo'; $('#q-proofs').value = ''; PT_SEL = 'p' + id;
+    if (andOpen) proofRevise(id); else loadProofs();
+  } catch (e) { msg.textContent = e.message; } finally { btns.forEach(b => { b.disabled = false; }); }
+}
+async function loadProofTable() {
+  const req = ++PR_REQ, wrap = $('#proofs-wrap');
+  wrap.setAttribute('aria-busy', 'true'); wrap.classList.add('loading');
+  let d; try { d = await api('/api/proofs?' + proofsParams()); } catch (e) { if (req === PR_REQ) { wrap.classList.remove('loading'); toast(e.message, true); } return; }
+  if (req !== PR_REQ) return;                       // a newer request is already on its way
+  wrap.classList.remove('loading'); wrap.setAttribute('aria-busy', 'false');
+  PR.page = d.page; proofsOpenCount(d.open);
+  fillSelect('#pr-customer', d.customers, 'All'); fillSelect('#pr-size', d.sizes, 'All');
+  $('#proofs-head').innerHTML = PR_COLS.map(([k, l, c]) => {
+    if (!k) return `<th class="${c}">${l}</th>`;
+    const on = PR.sort === k;
+    return `<th class="${c}" aria-sort="${on ? (PR.dir === 'asc' ? 'ascending' : 'descending') : 'none'}"><button class="th-sort ${on ? 'on' : ''}" onclick="proofsSort('${k}')">${l}<span class="arrow" aria-hidden="true">${on ? (PR.dir === 'asc' ? '▲' : '▼') : '↕'}</span></button></th>`;
+  }).join('');
+  const filtered = [...proofsParams().entries()].some(([k, v]) => ['q', 'state', 'customer', 'label_size', 'kind'].includes(k) && v);
+  $('#pr-clear').hidden = !filtered;
+  $('#proofs-body').innerHTML = d.proofs.length ? d.proofs.map(p => `
+    <tr data-id="${p.id}" class="${PROOF && proofOpen() && PROOF.proof.id === p.id ? 'sel' : ''}" tabindex="0" onclick="openProof(${p.id})" onkeydown="if(event.key==='Enter')openProof(${p.id})">
+      <td class="cust">${esc(p.customer)}</td>
+      <td><div class="item data">${esc(p.item || '')}</div>${p.client_item_code ? `<div class="sub data">${esc(p.client_item_code)}</div>` : ''}</td>
+      <td class="hide-sm"><div class="item" title="${esc(p.description || '')}">${esc(p.description || '')}</div></td>
+      <td class="nw">${esc(p.label_size || '')}</td><td class="hide-sm data">${esc(p.inlay || '')}</td>
+      <td><span class="pill ${PR_PILL[proofStateClass(p)]}">${esc(proofStateText(p))}</span></td><td class="nw">${day(p.updated_at)}</td>
+    </tr>`).join('')
+    : `<tr><td colspan="7"><div class="empty">${filtered ? 'No proofs match these filters.<br><button class="btn" onclick="proofsClear()">Clear filters</button>'
+      : 'No proofs yet. Import the old registry or add one.<br><button class="btn" onclick="proofImport()">Import old registry</button> <button class="btn primary" onclick="builderOpen()">New proof</button>'}</div></td></tr>`;
+  proofsPager(d); wrap.scrollTop = 0;
+}
+function proofsPager(d) {
+  const from = d.total ? (d.page - 1) * d.per + 1 : 0, to = Math.min(d.total, d.page * d.per);
+  const nums = []; const add = n => { if (!nums.includes(n) && n >= 1 && n <= d.pages) nums.push(n); };
+  [1, d.page - 1, d.page, d.page + 1, d.pages].forEach(add); nums.sort((a, b) => a - b);
+  let btns = '', prev = 0;
+  nums.forEach(n => { if (n - prev > 1) btns += '<span class="gap" aria-hidden="true">…</span>';
+    btns += `<button class="pg ${n === d.page ? 'on' : ''}" ${n === d.page ? 'aria-current="page"' : ''} aria-label="Page ${n}" onclick="proofsGo(${n})">${n}</button>`; prev = n; });
+  $('#proofs-pager').innerHTML = `
+    <span class="pg-count" role="status">${d.total ? `Showing <b>${fmt(from)}–${fmt(to)}</b> of <b>${fmt(d.total)}</b> proof${d.total === 1 ? '' : 's'}` : '0 proofs'}${d.close ? ' · <b>No exact match, showing close spellings</b>' : ''}</span>
+    <span class="pg-ctl">
+      <button class="pg" onclick="proofsGo(${d.page - 1})" ${d.page <= 1 ? 'disabled' : ''} aria-label="Previous page">‹</button>
+      ${btns}
+      <button class="pg" onclick="proofsGo(${d.page + 1})" ${d.page >= d.pages ? 'disabled' : ''} aria-label="Next page">›</button>
+    </span>`;
+}
+$('#q-proofs').oninput = debounce(proofsFilter, 250);
+/* Proof pane: a second .job-pane. It and the job pane are never open together. */
+let PROOF = null, PROOF_VID = null, PROOF_SEQ = 0, PROOF_OPENER = null, PF_MODE = 'add', PA_VID = null;
+const PR_KIND = {upc: 'UPC', item: 'Non-UPC', review: 'To review'};
+function proofOpen() { return $('#proof-pane').classList.contains('on'); }
+const proofVersion = () => PROOF && PROOF.versions.find(v => v.id === PROOF_VID);
+const proofPdfUrl = v => `/api/proofs/versions/${v.id}/pdf`;
+async function proofWho() { return operator() || !!(await askName('Who is doing this?', 'Saved on this PC and shown in the proof log.')); }
+async function openProof(id, keep) {
+  const seq = ++PROOF_SEQ;
+  let d; try { d = await api('/api/proofs/' + id); } catch (e) { return toast(e.message, true); }
+  if (seq !== PROOF_SEQ) return;
+  if (jobOpen()) closeDrawer();
+  const pane = $('#proof-pane'), wasOpen = proofOpen(), same = wasOpen && PROOF && PROOF.proof.id === id;
+  const top = same ? pane.scrollTop : 0;
+  if (!wasOpen) PROOF_OPENER = document.activeElement;
+  PROOF = d; PROOF_VID = (proofPickVersion(d.versions, same && keep ? PROOF_VID : null) || {}).id;
+  renderProof();
+  document.querySelectorAll('#proofs-body tr').forEach(tr => tr.classList.toggle('sel', +tr.dataset.id === id));
+  pane.classList.add('on'); document.body.classList.add('pane-open'); syncPaneMode();
+  pane.scrollTop = top;
+  if (!wasOpen) pane.focus({preventScroll: true});
+}
+function closeProof(refocus = true) {
+  if (!proofOpen()) return;
+  PROOF_SEQ++;
+  const id = PROOF && PROOF.proof.id;
+  $('#proof-pane').classList.remove('on'); document.body.classList.remove('pane-open'); syncPaneMode();
+  PROOF = null; PROOF_VID = null;
+  document.querySelectorAll('#proofs-body tr.sel').forEach(t => t.classList.remove('sel'));
+  if (refocus) {   // the list may have been redrawn since the pane opened: find the row again by its id
+    const row = document.querySelector(proofsOnTodo() ? `.pi-it[data-key="p${id}"]` : `#proofs-body tr[data-id="${id}"]`), to = row && row.offsetParent ? row : PROOF_OPENER;
+    if (to && document.contains(to)) to.focus();
+  }
+  PROOF_OPENER = null;
+}
+function proofShow(vid) { PROOF_VID = vid; renderProof(); }
+function renderProof() {
+  const {proof: p, versions, log} = PROOF, v = proofVersion(), today = localIso();
+  $('#pp-top').innerHTML = `
+    <div class="d-title">
+      <div class="dt-main"><h2 id="pp-title">${esc(p.customer)} <span class="data">${esc(p.item)}</span></h2>
+        <div class="sub"><span class="pill ${PR_PILL[proofStateClass(p)]}">${esc(proofStateText(p))}</span> <span class="data nw">${esc(p.current_pf || '')}</span></div></div>
+      <span class="jp-nav"><button class="btn quiet x" onclick="closeProof()" aria-label="Close proof" title="Close (Esc)">✕</button></span>
+    </div>`;
+  const ok = v && v.file_ok, draft = v && v.state === 'draft';
+  $('#pp-head').innerHTML = !v ? '' : `
+    <div class="d-actions">
+      ${draft ? '' : `${ok ? `<a class="btn" href="${proofPdfUrl(v)}" target="_blank" rel="noopener">Open PDF</a>` : '<button class="btn" disabled>Open PDF</button>'}
+      <button class="btn" onclick="proofPrint(this)" ${ok ? '' : 'disabled'}>Print</button>
+      <button class="btn" onclick="proofOpenFolder()" ${v.pdf_path ? '' : 'disabled'}>Open folder</button>`}
+      <button class="btn ${draft ? 'primary' : ''}" onclick="proofRevise()">${versions.some(x => x.state === 'draft') ? 'Continue draft' : 'Revise'}</button>
+      ${draft ? `<button class="btn danger" onclick="proofDeleteDraft({...PROOF.proof, since: PROOF.proof.updated_at, version_id: ${v.id}, n: ${v.n}, only: ${versions.length === 1}})">Delete draft</button>` : ''}
+      <button class="btn" onclick="proofFormOpen('version')">Add PDF</button>
+      ${v.state === 'awaiting' ? '<button class="btn primary" onclick="proofApproveOpen()">Mark approved</button>' : ''}
+      ${v.state === 'approved' ? '<button class="btn" onclick="proofUnapproveOpen()">Undo approval</button>' : ''}
+    </div>`;
+  if (!$('#pp-pdf')) $('#pp-body').innerHTML = `<section class="d-sec pp-pdfsec" id="pp-pdf"></section>
+    <section class="d-sec pp-sec" id="pp-details"></section><section class="d-sec pp-sec" id="pp-versions"></section><section class="d-sec pp-sec" id="pp-log"></section>`;
+  // Keep the PDF frame when it already shows this version, so a refresh doesn't reload it.
+  const frame = $('#pp-pdf iframe');
+  if (!(ok && frame && frame.getAttribute('src') === proofPdfUrl(v)))
+    $('#pp-pdf').innerHTML = !v ? '<div class="sub">This proof has no versions.</div>' : draft ? '<div class="sub">Draft, no PDF yet.</div>' : ok ? `<iframe class="pp-pdf" title="Proof PDF" src="${proofPdfUrl(v)}"></iframe>`
+      : `<div class="warnbox">This PDF can't be read right now.</div>${v.pdf_path ? `<div class="path copy" title="Click to copy" role="button" tabindex="0" onclick="proofCopyPath()" onkeydown="if(event.key==='Enter')proofCopyPath()">${esc(v.pdf_path)}</div>` : ''}`;
+  const kv = (k, val, cls = '') => `<div><dt>${k}</dt><dd class="${cls}">${val ? esc(val) : '—'}</dd></div>`;
+  const size = p.label_size || (p.width && p.height ? `${p.width} x ${p.height}` : '');
+  $('#pp-details').innerHTML = `<h3 class="pp-h">Details<span class="r"><button class="btn sm" onclick="proofFormOpen('edit')">Edit</button></span></h3>
+    <dl class="kv">${kv('Description', p.description)}${kv('Client item code', p.client_item_code, 'data')}${kv('Size', size)}${kv('Inlay', p.inlay, 'data')}${kv('Type', PR_KIND[p.kind] || p.kind)}</dl>${v ? proofReqHtml(v) : ''}`;
+  $('#pp-versions').innerHTML = `<h3 class="pp-h">Versions</h3>` + versions.map(x => {
+    const appr = proofApprovalLine(x, today);
+    return `<button class="pv ${x.id === PROOF_VID ? 'on' : ''}" aria-pressed="${x.id === PROOF_VID}" onclick="proofShow(${x.id})">${esc(proofVersionLine(x, today))}
+      ${x.notes ? `<small>${esc(x.notes)}</small>` : ''}${appr ? `<small class="ok">${esc(appr)}</small>` : ''}</button>`;
+  }).join('');
+  const vn = Object.fromEntries(versions.map(x => [x.id, x.n]));
+  $('#pp-log').innerHTML = `<h3 class="pp-h">Log</h3>` + (log.length ? log.map(l => `<div class="pl"><span class="t">${esc(proofDay(l.ts, today))} ${esc((l.ts || '').slice(11, 16))}</span>
+      <span class="w">${esc(l.actor || '—')}</span><span class="s">${esc(proofLogText(l))}${vn[l.version_id] ? ` <span class="sub">· v${vn[l.version_id]}</span>` : ''}</span></div>`).join('')
+    : '<div class="sub">Nothing logged yet.</div>');
+}
+/* Open the builder on this proof: its draft if it has one, else a copy of its newest label. */
+async function proofRevise(id = PROOF.proof.id) {
+  let d; try { d = await api('/api/proofs/' + id); } catch (e) { return toast(e.message, true); }   // the draft may have changed since the pane opened
+  let s; try { s = BuilderLogic.startFrom(d); } catch (e) { return toast("This proof's saved label can't be read.", true); }
+  builderOpen({...s, title: `${d.proof.customer} ${d.proof.item}`, request: d.versions.find(v => v.id === s.versionId)});
+}
+async function proofPrint(btn) {
+  btn.disabled = true;
+  try { await api(`/api/proofs/versions/${PROOF_VID}/print`, {method: 'POST'}); toast('Sent to the printer'); }
+  catch (e) { toast(e.message, true); }
+  btn.disabled = false;
+}
+async function proofOpenFolder() {
+  const v = proofVersion(); if (!v) return;
+  try { await api(`/api/proofs/versions/${v.id}/open-folder`, {method: 'POST'}); return; }   // works on the host PC
+  catch (e) { if (e.status !== 403) return toast(e.message, true); }
+  openFolderElsewhere(v.pdf_path.replace(/[\\/][^\\/]*$/, ''));
+}
+async function proofCopyPath() { await copyText(proofVersion().pdf_path); toast('Path copied.'); }
+
+function proofAdd() { return proofFormOpen('add'); }
+/* One dialog for adding a PDF (as a new proof or a new version) and Edit details. */
+async function proofFormOpen(mode) {
+  if (!(await proofWho())) return;
+  PF_MODE = mode;
+  const p = mode === 'edit' ? PROOF.proof : {}, set = (id, x) => $(id).value = x == null ? '' : x;
+  $('#pf-title').textContent = {add: 'Add a proof PDF', version: 'Add a PDF as a new version', edit: 'Edit details'}[mode];
+  $('#pf-ok').textContent = {add: 'Add PDF', version: 'Add PDF', edit: 'Save'}[mode];
+  $('#pf-sub').hidden = mode !== 'version';
+  if (mode === 'version') $('#pf-sub').textContent = `${PROOF.proof.customer} · ${PROOF.proof.item}`;
+  $('#pf-details').hidden = mode === 'version';
+  $('#pf-kind-f').hidden = mode !== 'edit';
+  $('#pf-note-f').hidden = $('#pf-file-f').hidden = mode === 'edit';
+  set('#pf-customer', p.customer); set('#pf-item', p.item); set('#pf-desc', p.description); set('#pf-code', p.client_item_code);
+  set('#pf-inlay', p.inlay); set('#pf-w', p.width); set('#pf-h', p.height); set('#pf-kind', p.kind || 'upc');
+  set('#pf-note', ''); $('#pf-file').value = ''; $('#pf-msg').textContent = ''; $('#pf-ok').disabled = false;
+  openOv('ov-pform');
+  setTimeout(() => (mode === 'version' ? $('#pf-note') : $('#pf-customer')).focus(), 30);
+  if (mode === 'add') api('/api/proofs?per=200').then(d => { $('#dl-pr-customers').innerHTML = (d.customers || []).map(c => `<option value="${esc(c)}">`).join(''); }).catch(() => {});
+}
+async function proofFormSave(btn) {
+  const msg = $('#pf-msg'), val = id => $(id).value.trim(), w = val('#pf-w'), h = val('#pf-h'), mode = PF_MODE;
+  const details = {customer: val('#pf-customer'), item: val('#pf-item'), description: val('#pf-desc'), client_item_code: val('#pf-code'),
+    inlay: val('#pf-inlay'), width: w, height: h};
+  msg.textContent = '';
+  if (mode !== 'version' && proofSizeProblem(w, h)) { msg.textContent = proofSizeProblem(w, h); return; }
+  let url, opts;
+  if (mode === 'edit') {
+    url = '/api/proofs/' + PROOF.proof.id; opts = {method: 'PATCH', body: {...details, kind: $('#pf-kind').value}};
+  } else {
+    const f = $('#pf-file').files[0];
+    if (mode === 'add' && (!details.customer || !details.item)) { msg.textContent = 'Enter the customer and the UPC or item'; return; }
+    if (!f) { msg.textContent = 'Choose the PDF file'; return; }
+    const fd = new FormData();
+    if (mode === 'add') Object.entries(details).forEach(([k, x]) => fd.append(k, x));
+    fd.append('note', val('#pf-note')); fd.append('file', f);
+    url = mode === 'add' ? '/api/proofs' : `/api/proofs/${PROOF.proof.id}/versions`; opts = {method: 'POST', body: fd};
+  }
+  btn.disabled = true;
+  let r; try { r = await api(url, opts); } catch (e) { msg.textContent = e.message; btn.disabled = false; return; }
+  btn.disabled = false; closeOv('ov-pform');
+  toast({add: `Proof ${r.pf_number} added`, version: `Version ${r.pf_number} added`, edit: 'Details saved'}[mode]);
+  loadProofs();
+  openProof(mode === 'add' ? r.proof_id : PROOF.proof.id, mode === 'edit');
+}
+async function proofApproveOpen(vid, name) {
+  const v = proofVersion(); if (!(vid || v) || !(await proofWho())) return;
+  PA_VID = vid || v.id;
+  $('#pa-sub').textContent = vid ? name : `v${v.n} · ${v.pf_number}`;
+  $('#pa-on').value = localIso(); $('#pa-by').value = ''; $('#pa-ref').value = ''; $('#pa-msg').textContent = ''; $('#pa-ok').disabled = false;
+  openOv('ov-papprove'); setTimeout(() => $('#pa-by').focus(), 30);
+}
+async function proofApprove(btn) {
+  $('#pa-msg').textContent = ''; btn.disabled = true;
+  try { await api(`/api/proofs/versions/${PA_VID}/approve`, {method: 'POST', body: {on: $('#pa-on').value, by: $('#pa-by').value.trim(), reference: $('#pa-ref').value.trim()}}); }
+  catch (e) { $('#pa-msg').textContent = e.message; btn.disabled = false; return; }
+  btn.disabled = false; closeOv('ov-papprove'); toast('Marked approved');
+  loadProofs(); if (PROOF) openProof(PROOF.proof.id, true);
+}
+async function proofUnapproveOpen() {
+  const v = proofVersion(); if (!v || !(await proofWho())) return;
+  PA_VID = v.id;
+  $('#pu-text').textContent = proofUndoText(v, PROOF.log);
+  $('#pu-msg').textContent = ''; $('#pu-ok').disabled = false;
+  openOv('ov-pundo'); setTimeout(() => $('#pu-ok').focus(), 30);
+}
+async function proofUnapprove(btn) {
+  $('#pu-msg').textContent = ''; btn.disabled = true;
+  try { await api(`/api/proofs/versions/${PA_VID}/unapprove`, {method: 'POST'}); }
+  catch (e) { $('#pu-msg').textContent = e.message; btn.disabled = false; return; }
+  btn.disabled = false; closeOv('ov-pundo'); toast('Approval undone');
+  loadProofs(); if (PROOF) openProof(PROOF.proof.id, true);
+}
+['#ov-pform', '#ov-papprove'].forEach(id => $(id).addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.matches('input:not([type=file])')) { e.preventDefault(); $(id === '#ov-pform' ? '#pf-ok' : '#pa-ok').click(); }
+}));
+async function proofImport() {
+  let d; try { d = await api('/api/proofs/import'); } catch (e) { return toast(e.message, true); }
+  if (d.found && !(await proofWho())) return;
+  $('#pi-path').textContent = d.path || ''; $('#pi-result').innerHTML = ''; $('#pi-msg').textContent = '';
+  $('#pi-text').innerHTML = d.found ? "This reads the workbook and adds any proofs Job Manager doesn't have yet. It never changes the workbook or the PDFs."
+    : 'The registry workbook was not found at this path. Check the Z: drive, or set <code>[proofs] registry</code> in config.ini.';
+  const ok = $('#pi-ok'); ok.hidden = false; ok.disabled = !d.found; $('#pi-close').textContent = 'Cancel';
+  openOv('ov-pimport');
+}
+async function proofImportRun(btn) {
+  $('#pi-msg').textContent = ''; btn.disabled = true;
+  let r; try { r = await api('/api/proofs/import', {method: 'POST'}); } catch (e) { $('#pi-msg').textContent = e.message; btn.disabled = false; return; }
+  const s = proofImportSummary(r);
+  $('#pi-result').innerHTML = `<p style="margin:0;font-weight:600">${esc(s.text)}</p>` + (s.problems.length
+    ? `<ul class="pi-probs">${s.problems.map(x => `<li>${esc(x)}</li>`).join('')}${s.more ? `<li>and ${s.more} more</li>` : ''}</ul>` : '');
+  btn.hidden = true; $('#pi-close').textContent = 'Close';
+  loadProofs();
+}
+
 /* ───────────────────────── drawer ───────────────────────── */
 let OPEN_SEQ = 0, NAV_ID = null;
 const FOLD = {notes: true, info: true, files: false};   // which drawer sections are open (kept between jobs)
@@ -2426,6 +3148,7 @@ async function openJob(id, keepRoll) {
   let d;
   try { d = await api('/api/jobs/' + id); } catch (e) { return toast(e.message, true); }
   if (seq !== OPEN_SEQ) return;
+  if (proofOpen()) closeProof(false);
   const pane = $('#job-pane');
   const wasOpen = jobOpen(), sameJob = wasOpen && CURRENT && CURRENT.job.id === id;
   const top = sameJob ? pane.scrollTop : 0;
@@ -2454,7 +3177,7 @@ function jobWarnHtml(id) {
 function jobOpen() { return $('#job-pane').classList.contains('on'); }
 /* The pane always floats over the page with a dim backdrop (click it to close), so the page behind never moves or reflows. */
 function syncPaneMode() {
-  document.body.classList.toggle('pane-over', jobOpen());
+  document.body.classList.toggle('pane-over', jobOpen() || proofOpen());
 }
 function closeDrawer() {
   if (!jobOpen()) { CURRENT = null; NAV_ID = null; return; }
@@ -2524,10 +3247,10 @@ const JP_NEXT_STATUS = {'Pending': ['Start job', 'In Progress'], 'In Progress': 
   'On Hold': ['Resume job', 'In Progress'], 'Complete': ['Reopen job', 'In Progress'], 'Cancelled': ['Reopen job', 'Pending']};
 function jpActions(job, rollCount) {
   const archived = !!job.archived_at, next = JP_NEXT_STATUS[job.status];
-  const primary = archived || !next ? null : {label: next[0], status: next[1]};
+  const primary = archived || !next ? null : {label: next[0], status: (job.status === 'On Hold' && job.resume_to) || next[1]};
   const front = [rollCount ? 'roll_tracking' : null, 'open_folder', 'edit'].filter(Boolean);
   const menu = [
-    job.status === 'In Progress' && !archived ? 'hold' : null,
+    ['Pending', 'In Progress'].includes(job.status) && !archived ? 'hold' : null,
     'roll_sheet',
     !archived && (job.upc || job.data_sheet) ? 'add_data' : null,
     archived ? null : job.priority_rank ? 'priority_remove' : 'priority_add',
@@ -2572,6 +3295,7 @@ function renderDrawer(keepRoll) {
       <button class="btn quiet x" onclick="closeDrawer()" aria-label="Close job details" title="Close (Esc)">✕</button></span>
     </div>`;
   $('#d-head').innerHTML = `
+    ${holdBand(j, 'holdEdit()')}
     <dl class="jm-tiles">
       ${tile('Due', j.due_date ? dueHtml(j, localIso()) : '<span class="sub">Not set</span>')}
       ${tile(j.job_type === 'special' ? 'Quantity' : 'To encode', fmt(total_qty || j.quantity), (j.overage_pct ? `<small>incl. +${j.overage_pct}% overage</small>` : '') + (addedQty ? `<small>${fmt(baseQty)} + ${fmt(addedQty)} added</small>` : ''))}
@@ -2581,7 +3305,7 @@ function renderDrawer(keepRoll) {
     ${ranges.length ? `<div class="jm-serial"><span class="k">Serials</span><span class="data v">${rangeHtml}</span></div>` : ''}
     <div class="d-actions">
       ${acts.primary ? `<button class="btn primary" onclick="setStatus('${acts.primary.status}', this)">${acts.primary.label}</button>` : ''}
-      ${acts.front.map(k => actHtml[k]).join('')}
+      ${readyBtn(j, 'd', 'sm')}${acts.front.map(k => actHtml[k]).join('')}
       <details class="jm-more" id="jm-more"><summary class="btn" aria-label="More actions" title="More actions">⋯</summary><div class="menu">
         ${acts.menu.map(k => actHtml[k]).join('')}
       </div></details>
@@ -2640,11 +3364,196 @@ function groupFiles(files, id, folder) {
   });
   return h;
 }
-async function setStatus(s, btn) {
+/* ───────────────────────── ready to run checklist ─────────────────────────
+   It opens in its own window (ov-ready); pages only carry a button. RB is the job in the window: from 'd' the job pane,
+   'w' Roll tracking, 't' the jobs table; all shows every line, else only what stopped a start. The server decides what is closed. */
+let RDY_HAND = '', RB = null, RDY_BUSY = false;
+const RDY_FIX = {proof: 'Find proof', layout: 'Edit job', template: 'Add template'};
+/* ready-logic:start */
+function readyWords(r) {
+  if (r.state !== 'open') return {text: 'Checked', count: String(r.at || '').slice(5, 16).replace('-', '/'), ok: true};
+  return {text: 'Ready to run', count: r.done === r.total ? 'Ready' : `${r.done} of ${r.total}`, ok: r.done === r.total};
+}
+function readyBtn(j, w, cls = '') {
+  if (!j.ready) return '';
+  const t = readyWords(j.ready);
+  return `<button type="button" class="btn rdy-btn ${cls}" aria-haspopup="dialog" onclick="readyOpen('${w}', ${j.id})">${t.text} <span class="rdy-c ${t.ok ? 'ok' : ''}">${esc(t.count)}</span></button>`;
+}
+/* The jobs table's list has only the counts, so the window fetches the job. */
+const readyShort = j => j.ready && ['Pending', 'On Hold'].includes(j.status) ? `<button type="button" class="rdy-t" aria-haspopup="dialog" onclick="event.stopPropagation(); readyOpen('t', ${j.id})">${j.ready.done === j.ready.total ? 'Ready to run' : `${j.ready.done} of ${j.ready.total} ready`}</button>` : '';
+/* ready-logic:end */
+function readyLine(j, l, w) {
+  const open = j.ready.state === 'open', go = (fn, ...a) => `${fn}('${w}','${l.key}'${a.map(x => `,'${x}'`).join('')})`;
+  const btn = (label, fn, cls = '') => `<button type="button" class="btn sm ${cls}" onclick="${esc(fn)}">${label}</button>`;
+  let words = l.detail, acts = '';
+  if (l.done) {
+    words = l.by_app ? `${l.detail || l.answer || ''}${l.detail || l.answer ? '. ' : ''}Filled in by the app`
+      : [l.answer, l.key === 'material' || l.key === 'encoding' ? l.detail : '', `${l.by}, ${String(l.at || '').slice(5, 16).replace('-', '/')}`].filter(Boolean).join('. ');
+    if (open && !l.by_app) acts = btn('Undo', go('readyTick', '', 'undo'), 'quiet');
+  } else if (open) {
+    if (l.app) acts = btn(RDY_FIX[l.key], go('readyFix')) + (l.options ? btn('Close by hand', go('readyHand'), 'quiet') : '');
+    else if (l.input) acts = `<input class="i data rdy-epc" id="rdy-epc" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Last 5" aria-label="Last 5 of the sample's EPC" aria-describedby="rdy-epc-msg" value="${esc(RB.epc || '')}" oninput="RB.epc=this.value" onkeydown="if(event.key==='Enter'){event.preventDefault();readyTick('${w}','${l.key}',this.value)}">` + btn('Check', `readyTick('${w}','${l.key}',$('#rdy-epc').value)`);
+    else acts = l.options ? l.options.map(o => btn(esc(o), go('readyTick', o))).join('') : btn('Check', go('readyTick', ''));
+    if (j.status !== 'On Hold') acts += btn('Hold for this', go('readyHold', l.hold_reason), 'quiet');
+  }
+  const hand = open && !l.done && RDY_HAND === w + l.key ? `<div class="rdy-hand">Why? ${l.options.map(o => btn(esc(o), go('readyTick', o))).join('')}</div>` : '';
+  const wrong = open && !l.done && l.input ? `<div class="rdy-bad" id="rdy-epc-msg" role="alert">${esc(RB.epcMsg || '')}</div>` : '';
+  return `<div class="rdy-l ${l.done ? '' : 'open'}"><span class="rdy-m" role="img" aria-label="${l.done ? 'Closed' : 'Open'}">${l.done ? '✓' : ''}</span><div><b>${esc(l.title)}</b><small>${esc(words)}</small></div><div class="rdy-a">${acts}</div>${hand}${wrong}</div>`;
+}
+const readyName = w => `<label class="rdy-n">Your name <input class="i" id="rdy-name-${w}" list="dl-names" maxlength="40" autocomplete="off" value="${esc(operator())}" onchange="localStorage.setItem('jm_operator', this.value.trim())"></label>`;
+/* Show the job again everywhere it is open. */
+async function readyRefresh(id, w) {
+  if (RB) { try { RB.job = (await api('/api/jobs/' + id)).job; } catch (_) {} if (RB) rbDraw(); }
+  if (jobOpen() && CURRENT && CURRENT.job.id === id) await openJob(id, true);
+  if ($('#v-rolls').classList.contains('on') && WORK && WORK.job.id === id) await openWork(id);
+  refreshList();
+  if (!RB) return;
+  const again = document.querySelector('#rb-body .rdy-l.open .btn');   // keep the keyboard where it was
+  (again || $('#rb-close')).focus({preventScroll: true});
+}
+async function readyTick(w, line, answer, undo) {
+  const j = RB.job, name = $('#rdy-name-' + w), who = name ? name.value.trim() : operator();
+  if (!who) { toast('Enter your name first', true); if (name) name.focus(); return; }
+  if (RDY_BUSY) return;
+  RDY_BUSY = true; RDY_HAND = '';
+  localStorage.setItem('jm_operator', who);
+  try { await api(`/api/jobs/${j.id}/ready`, {method: 'POST', body: {line, answer: answer || null, done: !undo, operator: who}}); }
+  catch (e) {
+    if (line === 'encoding' && !undo && RB) { RDY_BUSY = false; RB.epcMsg = e.message; $('#rdy-epc-msg').textContent = e.message; $('#rdy-epc').select(); return; }
+    toast(e.message, true);
+  }
+  RDY_BUSY = false; if (RB && line === 'encoding') RB.epc = RB.epcMsg = '';
+  await readyRefresh(j.id, w);
+}
+function readyHand(w, line) {
+  RDY_HAND = RDY_HAND === w + line ? '' : w + line;
+  rbDraw();
+  const b = document.querySelector('.rdy-hand .btn'); if (b) b.focus({preventScroll: true});
+}
+async function getProof(id) {
+  try { const r = await api(`/api/jobs/${id}/proof`, {method: 'POST'}); toast(r.warnings.length ? r.warnings[0] : 'Proof copied into the job', !!r.warnings.length); }
+  catch (e) { toast(e.message, true); }
+}
+async function readyFix(w, line) {
+  const j = RB.job;
+  if (line === 'proof') {
+    if (RDY_BUSY) return;
+    RDY_BUSY = true;
+    await getProof(j.id);
+    RDY_BUSY = false;
+    return readyRefresh(j.id, w);
+  }
+  rbClose();
+  if (!(jobOpen() && CURRENT && CURRENT.job.id === j.id)) await openJob(j.id);
+  if (!CURRENT || CURRENT.job.id !== j.id) return;
+  if (line === 'layout') openEdit(); else openTemplatePick();
+}
+async function readyHold(w, line, reason) {
+  const {from, job} = RB;
+  rbClose();
+  if (from === 't') { await openJob(job.id); if (!CURRENT || CURRENT.job.id !== job.id) return; }
+  await (from === 'w' ? workStatus : setStatus)('On Hold', null, reason);
+}
+async function readyOpen(w, id) {
+  let j = w === 'd' ? CURRENT && CURRENT.job : w === 'w' ? WORK && WORK.job : null;
+  if (!j || j.id !== id) { try { j = (await api('/api/jobs/' + id)).job; } catch (e) { return toast(e.message, true); } }
+  if (!j.ready) return;
+  RB = {job: j, from: w, all: true}; RDY_HAND = ''; rbDraw(); openOv('ov-ready');
+  setTimeout(() => (document.querySelector('#rb-body .rdy-l.open .btn') || $('#rb-close')).focus(), 30);
+}
+/* A start the server refused because lines are still open: show them with their buttons. False when it was something else. */
+function readyBlocked(e, j) {
+  if (e.status !== 409 || !(e.data || {}).ready) return false;
+  RB = {job: {...j, ready: e.data.ready}, from: jobOpen() && CURRENT && CURRENT.job.id === j.id ? 'd' : 'w'};
+  RDY_HAND = ''; rbDraw(); openOv('ov-ready'); setTimeout(() => $('#rb-close').focus(), 30);
+  return true;
+}
+function rbDraw() {
+  const j = RB.job, r = j.ready, left = r.lines.filter(l => !l.done), tk = j.job_ticket || j.job_number, open = r.state === 'open', t = readyWords(r);
+  $('#rb-hold').hidden = !!RB.all || !left.length || j.status === 'On Hold';
+  if (RB.all) {
+    $('#rb-title').innerHTML = `Ready to run <span class="rdy-c ${t.ok ? 'ok' : ''}">${open ? esc(t.count) : 'Checked ' + esc(t.count)}</span>`;
+    $('#rb-body').innerHTML = `<div class="sub" style="color:var(--muted)">${esc(tk)} · ${esc(j.customer)}</div>${open ? readyName('b') : ''}<div>${r.lines.map(l => readyLine(j, l, 'b')).join('')}</div>`;
+    return;
+  }
+  $('#rb-title').textContent = left.length ? `${tk} can't start yet` : `${tk} is ready to run`;
+  $('#rb-body').innerHTML = left.length ? `<div>${readyName('b')}${left.map(l => readyLine(j, l, 'b')).join('')}</div>` : '<p style="margin:0">All the checks are closed. Close this window and start it again.</p>';
+}
+function rbClose() {
+  const from = RB && RB.from; RB = null; closeOv('ov-ready');
+  const b = document.querySelector({d: '#d-head .rdy-btn', w: '#work .rdy-btn'}[from] || '#none'); if (b) b.focus({preventScroll: true});
+}
+$('#rb-close').onclick = rbClose;
+$('#rb-hold').onclick = () => readyHold('b', '', '');
+/* ───────────────────────── why is it on hold? ───────────────────────── */
+let HD = null, HS_RESOLVE = null;
+const holdText = h => h.reason ? `${h.reason}, waiting on ${h.waiting_on}` : 'No reason yet';
+function holdWhen(h) {
+  const d = h.held_at ? day(h.held_at) : '';
+  return h.held_by ? `Held by ${h.held_by}${d ? ', ' + d : ''}` : d ? 'Held ' + d : '';
+}
+function holdBand(j, onclick) {
+  const h = j.hold; if (!h) return '';
+  return `<div class="hold-band"><div><b>${h.reason ? `${esc(h.reason)}: waiting on ${esc(h.waiting_on)}` : 'On hold, no reason yet'}</b>${h.note ? esc(h.note) + '<br>' : ''}${esc(holdWhen(h))}</div>
+    ${onclick ? `<button class="btn sm" onclick="${onclick}">${h.reason ? 'Change' : 'Add reason'}</button>` : ''}</div>`;
+}
+/* The hold window. Resolves to {who, hold}, or null when it is cancelled. */
+function askHold(j, reason) {
+  const h = j.hold || {}, changing = j.status === 'On Hold';
+  return new Promise(resolve => {
+    HD = {resolve, reason: h.reason || reason || ''};
+    $('#hd-title').textContent = `Why is ${j.job_ticket || j.job_number} on hold?`;
+    $('#hd-reasons').innerHTML = META.hold_reasons.map(r => `<button type="button" class="btn sm" data-r="${esc(r)}">${esc(r)}</button>`).join('');
+    $('#hd-who').value = h.waiting_on || ''; $('#hd-note').value = h.note || ''; $('#hd-name').value = operator();
+    $('#hd-ok').textContent = changing ? 'Save' : 'Put on hold';
+    hdDraw(); openOv('ov-hold');
+    setTimeout(() => (document.querySelector('#hd-reasons [aria-pressed="true"]') || document.querySelector('#hd-reasons button')).focus(), 30);
+  });
+}
+function hdDraw() {
+  document.querySelectorAll('#hd-reasons button').forEach(b => b.setAttribute('aria-pressed', b.dataset.r === HD.reason));
+  $('#hd-ok').disabled = !(HD.reason && $('#hd-who').value.trim() && $('#hd-name').value.trim());
+}
+function hdDone(ok) {
+  if (!HD || (ok && $('#hd-ok').disabled)) return;
+  const who = $('#hd-name').value.trim(), hold = {reason: HD.reason, waiting_on: $('#hd-who').value.trim(), note: $('#hd-note').value.trim()};
+  if (ok) localStorage.setItem('jm_operator', who);
+  const r = HD.resolve; HD = null; closeOv('ov-hold'); r(ok ? {who, hold} : null);
+}
+$('#hd-reasons').onclick = e => { const b = e.target.closest('button'); if (b && HD) { HD.reason = b.dataset.r; hdDraw(); } };
+$('#ov-hold').addEventListener('input', () => HD && hdDraw());
+$('#ov-hold').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); hdDone(true); } });
+$('#hd-ok').onclick = () => hdDone(true);
+$('#hd-cancel').onclick = () => hdDone(false);
+async function holdEdit() { await setStatus('On Hold'); }
+/* Start a roll. On a held job the server answers with the hold; show it and ask. Resolves to false for Go back. */
+async function startRollApi(j, n, url, body) {
+  try { await api(url, {method: 'POST', body}); return true; }
+  catch (e) {
+    if (readyBlocked(e, j)) return false;
+    if (e.status !== 409 || !(e.data || {}).hold) throw e;
+    $('#hs-title').textContent = `${j.job_ticket || j.job_number} is on hold. Start roll ${n} anyway?`;
+    $('#hs-why').innerHTML = holdBand({hold: e.data.hold});
+    const go = await new Promise(r => { HS_RESOLVE = r; openOv('ov-hstart'); setTimeout(() => $('#hs-back').focus(), 30); });
+    if (!go) return false;
+    await api(url, {method: 'POST', body: {...body, hold_ok: true}}); return true;
+  }
+}
+function hsDone(go) { closeOv('ov-hstart'); const r = HS_RESOLVE; HS_RESOLVE = null; if (r) r(go); }
+$('#hs-go').onclick = () => hsDone(true);
+$('#hs-back').onclick = () => hsDone(false);
+async function setStatus(s, btn, reason) {
+  if (s === 'On Hold') {
+    const j = CURRENT.job, a = await askHold(j, reason);
+    if (!a) { const sel = $('#jm-status'); if (sel) sel.value = CURRENT.job.status; return; }
+    try { await api('/api/jobs/' + j.id, {method: 'PATCH', body: {status: s, operator: a.who, hold: a.hold}}); toast(j.status === s ? 'Hold saved' : 'Job is on hold'); openJob(j.id); refreshList(); }
+    catch (e) { toast(e.message, true); openJob(j.id); }
+    return;
+  }
   let who = ''; const at = btn && btn.getBoundingClientRect();
   if (s === 'Complete') { who = await askName('Who is completing this job?', `${CURRENT.job.customer}, ticket ${CURRENT.job.job_ticket || CURRENT.job.job_number}`); if (!who) { openJob(CURRENT.job.id); return; } }
   try { await api('/api/jobs/' + CURRENT.job.id, {method: 'PATCH', body: {status: s, operator: who}}); toast(`Status set to ${s}`); if (s === 'Complete') jmConfetti(at); openJob(CURRENT.job.id); refreshList(); }
-  catch (e) { toast(e.message, true); }
+  catch (e) { const sel = $('#jm-status'); if (sel) sel.value = CURRENT.job.status; if (!readyBlocked(e, CURRENT.job)) toast(e.message, true); }
 }
 async function archiveJob(undo) {
   try {
@@ -2662,6 +3571,10 @@ async function openFolder(id, path) {
   id = id || CURRENT.job.id; path = path || CURRENT.job.folder_path;
   try { await api(`/api/jobs/${id}/open-folder`, {method: 'POST'}); return; }   // works on the host PC
   catch (e) { if (e.status !== 403) return toast(e.message, true); }
+  return openFolderElsewhere(path);
+}
+/* Not the host PC: open through the Open folder helper if this PC has it, else copy the path. */
+async function openFolderElsewhere(path) {
   if (localStorage.getItem('jm_helper') === '1') {
     const hex = [...path].map(c => c.charCodeAt(0).toString(16).padStart(4, '0')).join('');
     window.location.href = 'jobmanager://open/' + hex;
@@ -2678,7 +3591,7 @@ async function regenerate(btn) {
   catch (e) { toast(e.message, true); btn.disabled = false; }
 }
 function refreshList() {
-  if ($('#v-jobs').classList.contains('on')) { loadJobs(); loadFeed(); loadPriority(); }
+  if ($('#v-jobs').classList.contains('on')) { loadJobs(); loadFeed(); loadPriority(); loadAttention(); }
   else if ($('#v-archive').classList.contains('on')) loadArchive();
   else if ($('#v-rolls').classList.contains('on')) loadFloor();
 }
@@ -2750,10 +3663,11 @@ function closeOv(id) { $('#' + id).classList.remove('on'); }
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   const open = [...document.querySelectorAll('.ov.on')].pop();
-  if (open) { if (open.id === 'ov-name') nmDone(false); else open.classList.remove('on'); return; }
+  if (open) { if (open.id === 'ov-name') nmDone(false); else if (open.id === 'ov-hold') hdDone(false); else if (open.id === 'ov-hstart') hsDone(false); else if (open.id === 'ov-ready') rbClose(); else open.classList.remove('on'); return; }
   const more = $('#jm-more');
   if (more && more.open) { more.open = false; more.querySelector('summary').focus(); return; }
   if (jobOpen()) closeDrawer();
+  else if (proofOpen()) closeProof();
 });
 
 /* ───────────────────────── new job ───────────────────────── */
@@ -3779,6 +4693,7 @@ function setSettingsSection(k) {
   document.querySelectorAll('#set-nav button').forEach(b => { const on = b.dataset.sec === k; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
   document.querySelectorAll('#v-settings .panel[data-sec]').forEach(el => el.classList.toggle('show', el.dataset.sec === k));
   if (k === 'stock') stockSearch();
+  if (k === 'inlays') loadInlays();
 }
 async function saveShared(btn) {
   btn.disabled = true;
@@ -4019,7 +4934,7 @@ function renderFloor() {
     const total = j.roll_total || 0, pct = total ? j.roll_done / total * 100 : 0;
     const runN = (j.running_rolls ? j.running_rolls.split(',').length : 0) + (j.paused_count || 0);
     const due = j.due_date ? ` \u00b7 due ${esc(dueMD(j.due_date))}` : '';
-    const sub = j.status === 'On Hold' ? 'On hold'
+    const sub = j.status === 'On Hold' ? 'On hold: ' + esc(j.hold && j.hold.reason ? holdText(j.hold) : 'no reason yet')
       : j.running_rolls ? esc(runnersText(j.running_rolls)) + due
       : j.paused_count ? `${j.paused_count} left in progress${due}`
       : (j.status === 'Pending' ? 'Queued' : 'Nothing running') + due;
@@ -4229,7 +5144,7 @@ async function rowAct(n) {
     if (act.kind === 'start') {
       if (!busyOk(pk.printer, r)) { ROW_PICK[k] = {...pk, printer: ''}; return rowRefresh(n); }
       const who = await rollWho(n, `Who is loading roll ${n} on ${pk.printer}?`); if (!who) return;
-      await api(`/api/jobs/${j.id}/rolls/${n}/printer`, {method: 'POST', body: {printer: pk.printer, operator: who}});
+      if (!await startRollApi(j, n, `/api/jobs/${j.id}/rolls/${n}/printer`, {printer: pk.printer, operator: who})) return;
       toast(`Roll ${n} is on ${pk.printer}`);
     } else {
       const who = await rollWho(n, `Who completed roll ${n}?`, `${j.customer}, ticket ${j.job_ticket || j.job_number}`); if (!who) return;
@@ -4240,7 +5155,7 @@ async function rowAct(n) {
     delete ROW_PICK[k]; ROW_NEED = null;
     await openWork(j.id); loadFloor(true);
     listReveal('.rrow.on');
-  } catch (e) { toast(e.message, true); }
+  } catch (e) { if (!readyBlocked(e, j)) toast(e.message, true); }
   finally { INFLIGHT.delete(k); }
 }
 function rollBatchesHtml(rolls, noteRolls) {
@@ -4286,9 +5201,9 @@ function renderWork() {
   const done = cnt('done');
   const noteRolls = new Set(notes.filter(n => n.roll_number).map(n => n.roll_number));
   const statusBtns = {
-    'Pending': `<button class="btn primary" onclick="workStatus('In Progress')">Start job</button>`,
+    'Pending': `<button class="btn primary" onclick="workStatus('In Progress')">Start job</button><button class="btn" onclick="workStatus('On Hold')">Hold job</button>`,
     'In Progress': `<button class="btn" onclick="workStatus('On Hold')">Hold job</button>`,
-    'On Hold': `<button class="btn primary" onclick="workStatus('In Progress')">Resume job</button>`,
+    'On Hold': `<button class="btn primary" onclick="workStatus('${j.resume_to || 'In Progress'}')">Resume job</button>`,
   }[j.status] || '';
   const qtyTxt = [j.upc && `<span class="data">${esc(j.upc)}</span>`, total_qty && `<span>${fmt(total_qty)} labels \u00b7 ${rolls.length} rolls of ${fmt(j.lpr)}</span>`].filter(Boolean).length
     ? `<span class="wh-qty">${[j.upc && `<span class="data">${esc(j.upc)}</span>`, total_qty && `${fmt(total_qty)} labels \u00b7 ${rolls.length} rolls of ${fmt(j.lpr)}`].filter(Boolean).join(' \u00b7 ')}</span>` : '';
@@ -4308,10 +5223,11 @@ function renderWork() {
       <span class="wh-dot ${stc(j.status)}" role="img" aria-label="Job status: ${esc(j.status)}" title="${esc(j.status)}"></span>
       <div class="wh-l1"><h2>${esc(j.customer)}</h2>
         <span class="wh-tk">ticket <b>${esc(j.job_ticket || '\u2014')}</b> ${j.inlay_type ? ' \u00b7 ' + esc(j.inlay_type) : ''}${j.ribbon ? ' \u00b7 ribbon ' + ribbonHtml(j.ribbon) : ''}</span>
-        ${qtyTxt}<span class="grow"></span>${statusBtns}
+        ${qtyTxt}<span class="grow"></span>${j.ready && j.ready.state === 'open' ? readyBtn(j, 'w') : ''}${statusBtns}
         <button class="btn" onclick="openFolder(${j.id}, ${esc(JSON.stringify(j.folder_path || ''))})" ${j.folder_path ? '' : 'disabled'}>Open folder</button>
         <button class="btn" onclick="window.open('/jobs/${j.id}/roll-sheet?print=1','_blank')" ${rolls.length ? '' : 'disabled'}>Print roll sheet</button>
         <button class="btn" onclick="openJob(${j.id})">Job details</button></div>
+      ${holdBand(j, "workStatus('On Hold')")}
       <div class="wh-l2">${importantNotesHtml()}</div>
     </div>
     <div class="w-body2 ${PANEL_OPEN || !currentRoll() ? '' : 'closed'}">
@@ -4462,7 +5378,7 @@ async function rollActionRun(n, status, confirmText) {
     return;
   }
   try {
-    await api(`/api/jobs/${WORK.job.id}/rolls/${n}`, {method: 'POST', body: {status, note, operator: who}});
+    if (!await startRollApi(WORK.job, n, `/api/jobs/${WORK.job.id}/rolls/${n}`, {status, note, operator: who})) return;
     toast({paused: `Roll ${n} saved as in progress`, running: `Roll ${n} reopened`, pending: `Roll ${n} reset`}[status]);
     PANEL_NAME = null; PANEL_NEED = false;
     await openWork(WORK.job.id); loadFloor(true);
@@ -4474,12 +5390,19 @@ function rangesText(nums) {
   for (let i = 0; i < a.length; i++) { let k = i; while (k + 1 < a.length && a[k + 1] === a[k] + 1) k++; out.push(k > i ? `${a[i]}–${a[k]}` : `${a[i]}`); i = k; }
   return out.join(', ');
 }
-async function workStatus(s, btn) {
+async function workStatus(s, btn, reason) {
+  if (s === 'On Hold') {
+    const j = WORK.job, a = await askHold(j, reason); if (!a) return;
+    try { await api('/api/jobs/' + j.id, {method: 'PATCH', body: {status: s, operator: a.who, hold: a.hold}}); toast(j.status === s ? 'Hold saved' : 'Job is on hold');
+      await openWork(j.id); loadFloor(true); }
+    catch (e) { toast(e.message, true); }
+    return;
+  }
   let who = ''; const at = btn && btn.getBoundingClientRect();
   if (s === 'Complete') { who = await askName('Who is completing this job?', `${WORK.job.customer}, ticket ${WORK.job.job_ticket || WORK.job.job_number}`); if (!who) return; }
   try { await api('/api/jobs/' + WORK.job.id, {method: 'PATCH', body: {status: s, operator: who}}); toast(`Status set to ${s}`); if (s === 'Complete') jmConfetti(at);
     await openWork(WORK.job.id); loadFloor(true); }
-  catch (e) { toast(e.message, true); }
+  catch (e) { if (!readyBlocked(e, WORK.job)) toast(e.message, true); }
 }
 async function loadJobHistory(id) {
   try {
@@ -4741,6 +5664,42 @@ async function loadTools() {
 }
 let TOOL_JOBS = [], RFD_JOBS = [];
 const toolJobLabel = j => (j.job_ticket || j.job_number) + ' — ' + j.customer + ' — ' + j.job_number;
+
+/* ───────────────────────── inlays: the antenna drawing behind the print on a proof ───────────────────────── */
+let INLAYS = [];
+const inlaySizes = cur => '<option value="">None</option>' + LabelEngine.SIZES.filter(s => !s.custom).map(s => `<option value="${s.k}" ${s.k === cur ? 'selected' : ''}>${s.k} · ${s.w} x ${s.h} in</option>`).join('');
+async function loadInlays() {
+  try { INLAYS = await api('/api/inlays'); } catch (e) { $('#inl-msg').textContent = e.message; return; }
+  $('#inl-size').innerHTML = inlaySizes('');
+  $('#inl-list').innerHTML = INLAYS.map((n, i) => `<div class="inl-row">
+    <div class="inl-pic">${n.drawing ? `<img src="${esc(n.drawing)}" alt="Antenna drawing">` : 'No drawing'}</div><b class="data">${esc(n.name)}</b>
+    <select class="i" aria-label="Label size for ${esc(n.name)}" onchange="inlaySave(${i}, {size_key: this.value})">${inlaySizes(n.size_key)}</select>
+    <div class="inl-acts"><label class="btn sm">${n.drawing ? 'Replace drawing' : 'Add drawing'}<input type="file" accept="image/svg+xml,image/png" hidden onchange="inlayDrawing(${i}, this)"></label>
+      ${n.drawing ? `<button class="btn sm" onclick="inlaySave(${i}, {drawing: null})">Remove drawing</button>` : ''}<button class="btn sm danger" onclick="inlayRemove(${i})">Delete</button></div></div>`).join('')
+    || '<div class="sub">No inlays yet.</div>';
+}
+async function inlayPost(body) {
+  $('#inl-msg').textContent = '';
+  try { await api('/api/inlays', {method: 'POST', body}); } catch (e) { $('#inl-msg').textContent = e.message; return false; } finally { await loadInlays(); }
+  return true;
+}
+const inlaySave = (i, change) => inlayPost({...INLAYS[i], ...change});
+function inlayDrawing(i, input) {
+  const file = input.files[0], rd = new FileReader(); if (!file) return;
+  if (file.size > 500000) { $('#inl-msg').textContent = 'That drawing is over 500 KB. Use a smaller one.'; input.value = ''; return; }
+  rd.onload = () => inlaySave(i, {drawing: rd.result}); rd.onerror = () => { $('#inl-msg').textContent = 'That file could not be read.'; };
+  rd.readAsDataURL(file);
+}
+async function inlayAdd() {
+  const name = $('#inl-name').value.trim();
+  if (INLAYS.some(n => n.name.toLowerCase() === name.toLowerCase())) { $('#inl-msg').textContent = 'That inlay is already on the list.'; return; }
+  if (await inlayPost({name, size_key: $('#inl-size').value, drawing: null})) $('#inl-name').value = '';
+}
+async function inlayRemove(i) {
+  if (!confirm(`Delete ${INLAYS[i].name} from the list?\n\nIts drawing goes too. Proofs already made don't change.`)) return;
+  try { await api('/api/inlays/' + encodeURIComponent(INLAYS[i].name), {method: 'DELETE'}); } catch (e) { $('#inl-msg').textContent = e.message; }
+  loadInlays();
+}
 
 /* ───────────────────────── stock list: part # -> label size + inlay (stock_parts.py) ───────────────────────── */
 let N_STOCK = null, N_STOCK_FILLED = {size: '', inlay: ''}, STK_EDIT = null, STK_FROM_FORM = false, STK_FILTER = '', STK_ROWS = [];
@@ -5055,6 +6014,79 @@ async function saveRewind(btn) {
   catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
 }
 
+/* ───────────────────────── needs attention ───────────────────────── */
+/* Lines worked out by the server (attention.py); each has one button that deals with it, and Later. */
+let ATTN = {items: [], hidden: []}, ATTN_ALL = false, ATTN_HID = false;
+const ATTN_KIND = {running: 'Left running', complete: 'All rolls done', hold: 'On hold', due: 'Due soon', proof: 'No proof', late: 'Late'};
+const ATTN_ACT = {roll: 'Open roll', complete: 'Mark complete', hold: 'Update', hold_add: 'Add reason', priority: 'Add to Priority', open: 'Open job', folder: 'Open folder', getproof: 'Get approved proof', late: 'Show them'};
+async function loadAttention() {
+  try { ATTN = await api('/api/attention'); } catch (_) { return; }
+  renderAttention();
+}
+function attnUntil(u) {
+  if (!u) return 'until something changes';
+  const d = new Date(u.replace(' ', 'T'));
+  return 'until ' + d.toLocaleDateString([], {weekday: 'short', month: 'numeric', day: 'numeric'}) + ' ' + d.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+}
+function attnLine(it) {
+  return `<span class="attn-kind k-${it.kind}">${ATTN_KIND[it.kind] || ''}</span>
+    <div class="attn-w">${it.job_id ? `<button class="attn-tk" onclick="openJob(${it.job_id})">${esc(it.ticket)}</button> ` : ''}${esc(it.text)}<small>${esc(it.detail || '')}</small></div>`;
+}
+function renderAttention() {
+  const box = $('#attn'), {items, hidden} = ATTN, n = items.length;
+  const badge = $('#attn-count'); badge.textContent = n; badge.hidden = !n;
+  badge.title = n ? `${n} thing${n > 1 ? 's' : ''} need${n > 1 ? '' : 's'} attention` : '';
+  box.hidden = !n && !hidden.length;
+  if (box.hidden) return;
+  const folded = pref('attn_folded', '0') === '1';
+  box.classList.toggle('folded', folded);
+  const {shown, more} = jsAttnVisible(items, ATTN_ALL);
+  const rows = shown.map(it => `<div class="attn-row" data-key="${esc(it.key)}">${attnLine(it)}
+      <button class="btn sm primary" onclick="attnAct(this.closest('.attn-row').dataset.key, this)">${ATTN_ACT[it.action.type] || 'Open'}</button>
+      <details class="attn-later"><summary class="btn sm" aria-label="Hide this line for a while">Later ▾</summary><div class="menu" role="menu">
+        <button class="btn sm" role="menuitem" onclick="attnLater(this.closest('.attn-row').dataset.key, 'tomorrow')">Until tomorrow</button>
+        <button class="btn sm" role="menuitem" onclick="attnLater(this.closest('.attn-row').dataset.key, '3days')">For 3 days</button>
+        <button class="btn sm" role="menuitem" onclick="attnLater(this.closest('.attn-row').dataset.key, 'change')">Until something changes</button>
+        <p>The line comes back if the job changes again.</p></div></details></div>`).join('');
+  const hid = ATTN_HID && hidden.length ? `<div class="attn-hid">${hidden.map(it => `<div class="attn-row" data-key="${esc(it.key)}" title="${esc(`Hidden by ${it.hidden_by || 'someone'} ${attnUntil(it.until)}`)}">${attnLine(it)}
+      <button class="btn sm" onclick="attnShowAgain(this.closest('.attn-row').dataset.key)">Show again</button></div>`).join('')}</div>` : '';
+  box.innerHTML = `<div class="attn-hd"><button class="attn-fold" aria-expanded="${!folded}" onclick="attnFold()"><span aria-hidden="true">${folded ? '▸' : '▾'}</span>Needs attention ${n ? `<span class="attn-ct">${n}</span>` : ''}</button><span class="sp"></span>
+      ${hidden.length ? `<button class="attn-link" aria-expanded="${ATTN_HID}" onclick="ATTN_HID=!ATTN_HID;if(ATTN_HID&&pref('attn_folded','0')==='1')setPref('attn_folded','0');renderAttention()">Hidden (${hidden.length})</button>` : ''}</div>
+    ${folded ? '' : rows + (more ? `<div class="attn-more"><button class="attn-link" onclick="ATTN_ALL=true;renderAttention()">Show all (${n})</button></div>`
+      : ATTN_ALL && jsAttnVisible(items, false).more ? `<div class="attn-more"><button class="attn-link" onclick="ATTN_ALL=false;renderAttention()">Show less</button></div>` : '') + hid}`;
+}
+function attnFold() { ATTN_ALL = false; setPref('attn_folded', pref('attn_folded', '0') === '1' ? '0' : '1'); renderAttention(); }
+async function attnAct(key, btn) {
+  const it = ATTN.items.find(i => i.key === key); if (!it) return;
+  const a = it.action, id = it.job_id;
+  if (a.type === 'roll') { closeDrawer(); showView('rolls'); await openWork(id); openRoll(a.roll); }
+  else if (a.type === 'complete') { await openJob(id); setStatus('Complete', btn); }
+  else if (a.type === 'hold' || a.type === 'hold_add') { await openJob(id); holdEdit(); }
+  else if (a.type === 'priority') { await priorityChange('add', id); loadAttention(); }
+  else if (a.type === 'open') openJob(id);
+  else if (a.type === 'folder') openFolder(id, it.folder_path);
+  else if (a.type === 'getproof') {
+    btn.disabled = true;
+    await getProof(id);
+    if (jobOpen() && CURRENT && CURRENT.job.id === id) openJob(id, true);
+    refreshList(); loadAttention();
+  }
+  else if (a.type === 'late') { STATUS_FILTER = 'late'; renderJobs(); $('#jobs-table').scrollIntoView({block: 'nearest'}); }
+}
+async function attnLater(key, mode) {
+  const it = ATTN.items.find(i => i.key === key); if (!it) return;
+  const who = await askName('Who is hiding this?', (it.ticket ? it.ticket + ': ' : '') + it.text);
+  if (!who) { renderAttention(); return; }
+  try { await api('/api/attention/hide', {method: 'POST', body: {key, mode, who}}); toast('Hidden for everyone ' + (mode === 'change' ? 'until something changes' : mode === '3days' ? 'for 3 days' : 'until tomorrow')); }
+  catch (e) { toast(e.message, true); }
+  loadAttention();
+}
+async function attnShowAgain(key) {
+  try { await api('/api/attention/unhide', {method: 'POST', body: {key}}); } catch (e) { toast(e.message, true); }
+  loadAttention();
+}
+document.addEventListener('click', e => document.querySelectorAll('.attn-later[open]').forEach(d => { if (!d.contains(e.target) || e.target.closest('.menu button')) d.open = false; }));
+
 /* ───────────────────────── help ───────────────────────── */
 /* The Master Work Instructions and Job Manager fixes (help/ on the server). Pages are Markdown; the
    renderer below only knows what help/app/*.md writes. */
@@ -5341,12 +6373,14 @@ async function tipPutBack(id) {
 /* ───────────────────────── live refresh ───────────────────────── */
 async function poll() {
   try {
-    const {stamp, serials, backup} = await api('/api/stamp');
-    showSerialStatus(serials); showBackupStatus(backup);
+    const {stamp, serials, backup, proofs_open} = await api('/api/stamp');
+    showSerialStatus(serials); showBackupStatus(backup); proofsOpenCount(proofs_open || 0);
     if (STAMP && stamp !== STAMP && !document.querySelector('.ov.on')) {
-      refreshList();
+      if ($('#v-proofs').classList.contains('on')) loadProofs();
+      refreshList(); if (!$('#v-jobs').classList.contains('on')) loadAttention();
       const a = document.activeElement, busy = (a && a.closest && a.closest('#job-pane') && a.matches('input,textarea,select')) || ($('#jm-more') && $('#jm-more').open);
       if (CURRENT && jobOpen() && !busy) openJob(CURRENT.job.id, true);
+      if (PROOF && proofOpen()) openProof(PROOF.proof.id, true);
     }
     STAMP = stamp;
     if ($('#conn').textContent === 'Server not responding') loadMeta();
@@ -5355,9 +6389,12 @@ async function poll() {
 
 (async function start() {
   helpFromHash();
-  try { await loadMeta(); await loadJobs(); loadFeed(); loadPriority(); } catch (e) { toast('Could not reach the server: ' + e.message, true); }
+  try { await loadMeta(); await loadJobs(); loadFeed(); loadPriority(); loadAttention(); } catch (e) { toast('Could not reach the server: ' + e.message, true); }
   setInterval(poll, 15000); poll();
+  setInterval(loadAttention, 300000);   // the clock alone can add lines (overnight, due soon)
 })();
 </script>
+<script src="/static/proofs/label-editor.js"></script>
+<script src="/static/proofs/builder.js"></script>
 </body>
 </html>

@@ -13,6 +13,7 @@ A failure is written to the job's activity log, never raised: the job and its fi
 """
 import os
 import queue
+import time
 import pathlib
 import shutil
 import tempfile
@@ -47,29 +48,58 @@ def host_prints():
     return ROLL_SHEET_PRINT == "host" and find_browser() is not None
 
 
-def to_pdf(html_path, pdf_path, timeout=90):
-    """Render the sheet to a PDF with headless Edge/Chrome. Returns an error message or None."""
+def _finished(pdf):
+    try:
+        with open(pdf, "rb") as fh:
+            fh.seek(max(0, os.path.getsize(pdf) - 1024))
+            return b"%%EOF" in fh.read()
+    except OSError:
+        return False
+
+
+def _browse(cmd, pdf, timeout):
+    """Run the browser until it ends or the PDF is complete. Edge can stay open after writing the file, so it is closed here."""
+    # Windows can set __COMPAT_LAYER; with it Edge starts a second copy of itself and the first ends before the PDF exists.
+    env = {k: v for k, v in os.environ.items() if k.upper() != "__COMPAT_LAYER"}
+    p = subprocess.Popen(cmd, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        end = time.monotonic() + timeout
+        while p.poll() is None and not _finished(pdf):
+            if time.monotonic() > end:
+                raise subprocess.TimeoutExpired(cmd, timeout)
+            time.sleep(0.1)
+    finally:
+        if p.poll() is None:
+            if SYSTEM == "Windows":      # its helper processes too, or they keep the profile folder in use
+                subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True)
+            else:
+                p.kill()
+            p.wait(10)
+
+
+def to_pdf(html_path, pdf_path, timeout=90, what="roll sheet"):
+    """Render the page to a PDF with headless Edge/Chrome. Returns an error message (naming `what`) or None."""
     exe = find_browser()
     if not exe:
-        return "Edge or Chrome was not found on this PC, so the roll sheet could not be turned into a PDF."
+        return f"Edge or Chrome was not found on this PC, so the {what} could not be turned into a PDF."
     profile = tempfile.mkdtemp(prefix="jm_print_")             # its own profile: works while Edge is open
     tmp = pdf_path + ".part"
     try:
         cmd = [exe, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check",
                f"--user-data-dir={profile}", "--no-pdf-header-footer", "--print-to-pdf-no-header",
                f"--print-to-pdf={tmp}", pathlib.Path(os.path.abspath(html_path)).as_uri()]
-        subprocess.run(cmd, timeout=timeout, capture_output=True)
+        _browse(cmd, tmp, timeout)
         if not (os.path.isfile(tmp) and os.path.getsize(tmp) > 100):
-            return "The browser did not produce a PDF of the roll sheet."
+            return f"The browser did not produce a PDF of the {what}."
         with open(tmp, "rb") as fh:
             if fh.read(5) != b"%PDF-":
-                return "The browser's output for the roll sheet was not a PDF."
+                return f"The browser's output for the {what} was not a PDF."
         os.replace(tmp, pdf_path)
         return None
     except subprocess.TimeoutExpired:
-        return f"Making the roll sheet PDF took longer than {timeout} seconds."
+        return f"Making the {what} PDF took longer than {timeout} seconds."
     except Exception as e:
-        return f"The roll sheet PDF could not be made: {e}"
+        return f"The {what} PDF could not be made: {e}"
     finally:
         shutil.rmtree(profile, ignore_errors=True)
         try: os.remove(tmp)

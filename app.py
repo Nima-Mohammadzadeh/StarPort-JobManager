@@ -24,6 +24,7 @@ import threading
 import subprocess
 import io
 import base64
+import sqlite3
 from html import escape
 from datetime import datetime, timedelta
 from types import SimpleNamespace
@@ -31,7 +32,7 @@ from types import SimpleNamespace
 from flask import Flask, jsonify, render_template, request, send_file, abort, Response
 
 from config import (DB_PATH, Z_DRIVE_BASE, Z_IS_DEFAULT, SERIAL_REGISTRY_DIR, THUMBNAIL_DIR, CONFIG_INI,
-                    HOST, PORT, SYSTEM, PROOF_AUTO_PRINT, validate_and_prepare)
+                    HOST, PORT, SYSTEM, PROOF_AUTO_PRINT, READY_NEW_JOBS, validate_and_prepare)
 from serial_registry import (allocate_serials, peek_next_start, get_upc_history,
                              SERIAL_START_DEFAULT)
 from generators import (validate_upc, production_qty, roll_plan, roll_plan_plain, db_file_split,
@@ -45,7 +46,14 @@ import serial_store as SS
 import sheet_serials as SHEETS_SEQ
 import backup
 import proofs as PROOFS
+import proof_library as PLIB
+import proof_pdf as PROOF_PDF
+import proof_todo as PTODO
 import rollprint as ROLLPRINT
+import holds as HOLDS
+import ready as READY
+import epc_sample as SAMPLE
+import attention as ATTN
 from generators import decode_epc
 from checklist_generator import generate_checklist_html
 from lists import CUSTOMERS, LABEL_SIZES, RIBBONS
@@ -443,8 +451,9 @@ def _reserve_job_number(build, s):
             # arrives while this one is still being built can see it and be refused.
             cur = conn.execute(
                 "INSERT INTO jobs (job_number, job_ticket, title, customer, upc, quantity, status, created_at, updated_at,"
-                " data_sheet) VALUES (?, ?, ?, ?, ?, ?, 'Pending', ?, ?, ?)",
-                (job_number, s.ticket, s.title, s.customer, s.upc, s.quantity, ts, ts, s.data_sheet))
+                " data_sheet, ready_state) VALUES (?, ?, ?, ?, ?, ?, 'Pending', ?, ?, ?, ?)",
+                (job_number, s.ticket, s.title, s.customer, s.upc, s.quantity, ts, ts, s.data_sheet,
+                 "open" if READY_NEW_JOBS else None))
             job_id = cur.lastrowid
             conn.commit()
         except Stop:
@@ -664,6 +673,15 @@ def _print_roll_sheet(s, result):
     body["roll_sheet_printing"] = "host"
 
 
+def _proof_status(s):
+    """What the Needs attention list knows about this job's proof: found, revising (a newer version awaits
+    approval), unapproved, missing, or None (no UPC, Special job)."""
+    p = getattr(s, "proof", None)
+    if p is None:
+        return None
+    return p["status"]
+
+
 def _save_new_job(build, s):
     # From here nothing is undone: the folder and files exist and any numbers are recorded under
     # this job number, so the reserved row has to stay even if filling it in fails.
@@ -673,10 +691,10 @@ def _save_new_job(build, s):
             conn.execute("""UPDATE jobs SET job_ticket=?, po_number=?, part_number=?, due_date=?,
                 notes=?, upc=?, quantity=?, lpr=?, qty_db=?, start_serial=?, overage_pct=?,
                 label_size=?, inlay_type=?, ribbon=?, folder_path=?, template_path=?, job_type=?, created_by=?,
-                material=?, ribbon_color=?, updated_at=? WHERE id=?""",
+                material=?, ribbon_color=?, proof_status=?, updated_at=? WHERE id=?""",
                 (s.ticket, s.po, s.part, s.due, s.notes, s.upc, s.quantity, s.lpr, s.qty_db, s.start_serial, s.overage,
                  s.label_size, s.inlay, s.ribbon, s.job_dir, s.template_path, s.job_type, s.created_by,
-                 s.material, s.ribbon_color, now_str(), s.job_id))
+                 s.material, s.ribbon_color, _proof_status(s), now_str(), s.job_id))
             _insert_rolls(conn, s.job_id, s.rolls)
             log_activity(conn, "created", s.job_id,
                          f"Created {s.job_number} for {s.customer}"
@@ -686,6 +704,9 @@ def _save_new_job(build, s):
                          + (f" — {s.total_qty:,} labels in {len(s.rolls)} rolls" if s.rolls else "")
                          + (f"; serials {s.alloc['start']:,}–{s.alloc['end']:,} ({'specified by user' if s.manual_start else 'automatic'})"
                             if s.alloc else ""), s.created_by)
+            if _proof_status(s) in ("missing", "unapproved"):
+                why = "; ".join(s.proof["warnings"]) or "the proof registry wasn't reachable"
+                log_activity(conn, "proof_missing", s.job_id, f"{s.ticket or s.job_number}: no proof found — {why}", s.created_by)
             conn.commit()
             saved = RIBBON.with_ribbon(dict(conn.execute("SELECT * FROM jobs WHERE id=?", (s.job_id,)).fetchone()))
         except Exception as e:
@@ -881,11 +902,13 @@ def _save_addition(build, a):
             if reopened:
                 conn.execute("UPDATE jobs SET status='In Progress', completed_at=NULL WHERE id=?", (job_id,))
             conn.execute("UPDATE jobs SET updated_at=? WHERE id=?", (ts, job_id))
+            recount = READY.reopen(conn, job_id, ["material"])
             log_activity(conn, "data_added", job_id,
                          f"{job_label(job)}: added {qty:,} labels"
                          + (f", serials {start:,}–{end:,}" if start else "")
                          + (f", rolls {rolls[0]['roll_number']}–{rolls[-1]['roll_number']}" if rolls else "")
                          + (" (job reopened)" if reopened else "")
+                         + ("; Material counted has to be checked again" if recount else "")
                          + (f" — {a.reason}" if a.reason else ""), a.who)
             conn.commit()
             a.addition = dict(conn.execute("SELECT * FROM job_additions WHERE id=?", (add_id,)).fetchone())
@@ -1006,7 +1029,7 @@ def api_meta():
         "z_reachable": os.path.isdir(Z_DRIVE_BASE), "z_shared": not Z_IS_DEFAULT,
         "customers": _dedupe(CUSTOMERS + hist_c + _customer_folders()),
         "label_sizes": _dedupe(LABEL_SIZES + hist_s + stock_sizes),
-        "inlays": _dedupe(inlays + stock_inlays), "statuses": STATUSES,
+        "inlays": _dedupe(inlays + stock_inlays), "statuses": STATUSES, "hold_reasons": HOLDS.REASONS,
         "stock": [{"part": p, "size": s, "inlay": i} for p, s, i in stock],
         "stock_parts": [p for p, _, _ in stock],
         "parts": _dedupe([p for p, _, _ in stock] + parts),
@@ -1030,17 +1053,309 @@ def _recent_names():
     return rows
 
 
+@app.route("/api/attention")
+def api_attention():
+    """The Needs attention list on the Jobs screen (attention.py): lines to show, and lines hidden with Later."""
+    now = datetime.now()
+    with DB.connect() as conn:
+        shown, hidden = ATTN.split(conn, ATTN.items(conn, now), now)
+        conn.commit()
+    return jsonify({"items": shown, "hidden": hidden})
+
+
+@app.route("/api/attention/hide", methods=["POST"])
+def api_attention_hide():
+    data = request.get_json(silent=True) or {}
+    who = (data.get("who") or "").strip()[:40]
+    if data.get("mode") not in ATTN.MODES:
+        return err("Choose how long to hide it")
+    if not who:
+        return err("Enter your name")
+    now = datetime.now()
+    with DB.connect() as conn:
+        item = next((i for i in ATTN.items(conn, now) if i["key"] == data.get("key")), None)
+        if not item:
+            return err("That line has already cleared.", 404)
+        ATTN.hide(conn, item, data["mode"], who, now)
+        conn.commit()
+    return jsonify({"success": True})
+
+
+@app.route("/api/attention/unhide", methods=["POST"])
+def api_attention_unhide():
+    data = request.get_json(silent=True) or {}
+    with DB.connect() as conn:
+        ATTN.unhide(conn, str(data.get("key") or ""))
+        conn.commit()
+    return jsonify({"success": True})
+
+
 @app.route("/api/stamp")
 def api_stamp():
     """Cheap change marker the browser polls to know when to refresh."""
     with DB.connect() as conn:
         r = conn.execute("""SELECT (SELECT COUNT(*) FROM jobs) c, (SELECT MAX(updated_at) FROM jobs) m,
                                (SELECT MAX(id) FROM activity) a,
-                               (SELECT value FROM app_settings WHERE key='priority_version') p""").fetchone()
+                               (SELECT value FROM app_settings WHERE key='priority_version') p,
+                               (SELECT COUNT(*) || ':' || IFNULL(MAX(hidden_at), '') FROM attention_hidden) h,
+                               (SELECT IFNULL(MAX(id), 0) FROM proof_log) pl""").fetchone()
+        proofs_open = PTODO.todo(conn, datetime.now())["total"]
     h = {**SS.health(), "registry_gaps": _registry_gap_count["n"]}
-    return jsonify({"stamp": f"{r['c']}|{r['m']}|{r['a']}|{r['p']}",
+    return jsonify({"stamp": f"{r['c']}|{r['m']}|{r['a']}|{r['p']}|{r['h']}|{r['pl']}",
+                    "proofs_open": proofs_open,
                     "serials_ok": h["registry_ok"] and not h["conflicts"], "serials": h,
                     "backup": backup_health()})
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# Proofs library
+# ══════════════════════════════════════════════════════════════════════════════
+def _proof_write(fn):
+    """Run fn(conn, now, who) and commit. A ProofError or a constraint clash leaves the `with` block, so the
+    write rolls back and no lock is held while the error is answered."""
+    try:
+        with DB.connect() as conn:
+            out = fn(conn, datetime.now(), actor())
+            conn.commit()
+    except PLIB.ProofError as e:
+        return err(str(e), e.code, **e.extra)
+    except sqlite3.IntegrityError:          # e.g. two PCs adding a version to one proof at once
+        return err("Someone else changed this proof just now. Reload it and try again.", 409)
+    return out
+
+
+def _proof_upload():
+    f = request.files.get("file")
+    return f.read() if f else b""
+
+
+def _proof_version(vid):
+    with DB.connect() as conn:
+        return conn.execute("SELECT * FROM proof_versions WHERE id=?", (vid,)).fetchone()
+
+
+@app.route("/api/proofs")
+def api_proofs():
+    a = request.args
+    try:
+        page, per = int(a.get("page", 1)), int(a.get("per", 50))
+    except ValueError:
+        return err("Bad page or size")
+    with DB.connect() as conn:
+        out = PLIB.search(conn, a.get("q", ""), a.get("state", ""), a.get("customer", ""), a.get("label_size", ""),
+                          a.get("kind", ""), a.get("sort", "customer"), a.get("dir") == "desc", page, per)
+        out["open"] = PTODO.todo(conn, datetime.now())["total"]
+    return jsonify(out)
+
+
+@app.route("/api/proofs/todo")
+def api_proofs_todo():
+    """What the Proofs page opens on: jobs that need a proof, drafts, and proofs waiting for approval."""
+    with DB.connect() as conn:
+        out = PTODO.todo(conn, datetime.now())
+        out["archive"] = conn.execute("SELECT COUNT(*) FROM proofs").fetchone()[0]
+    return jsonify(out)
+
+
+@app.route("/api/proofs/<int:pid>")
+def api_proof(pid):
+    with DB.connect() as conn:
+        out = PLIB.get(conn, pid)
+    return jsonify(out) if out else err("Proof not found", 404)
+
+
+@app.route("/api/proofs", methods=["POST"])
+def api_proof_add():
+    out = _proof_write(lambda c, now, who: PLIB.add_proof(
+        c, {k: request.form.get(k) for k in PLIB.FIELDS}, _proof_upload(), who, now, request.form.get("note", "")))
+    return out if isinstance(out, tuple) else (jsonify(out), 201)
+
+
+@app.route("/api/proofs/<int:pid>/versions", methods=["POST"])
+def api_proof_add_version(pid):
+    out = _proof_write(lambda c, now, who: PLIB.add_version(
+        c, pid, _proof_upload(), who, now, request.form.get("note", "")))
+    return out if isinstance(out, tuple) else (jsonify(out), 201)
+
+
+@app.route("/api/proofs/<int:pid>", methods=["PATCH"])
+def api_proof_update(pid):
+    data = request.get_json(silent=True) or {}
+    out = _proof_write(lambda c, now, who: PLIB.edit_details(
+        c, pid, {k: data[k] for k in PLIB.FIELDS if k in data}, who, now))
+    return out if isinstance(out, tuple) else jsonify({"success": True})
+
+
+@app.route("/api/proofs/versions/<int:vid>", methods=["DELETE"])
+def api_proof_delete_draft(vid):
+    out = _proof_write(lambda c, now, who: PLIB.delete_draft(c, vid, request.args.get("since"), who, now))
+    return out if isinstance(out, tuple) else jsonify(out)
+
+
+@app.route("/api/proofs/versions/<int:vid>/request", methods=["PATCH"])
+def api_proof_request(vid):
+    data = request.get_json(silent=True)
+    out = _proof_write(lambda c, now, who: PLIB.set_request(c, vid, data, who, now))
+    return out if isinstance(out, tuple) else jsonify({"success": True})
+
+
+@app.route("/api/proofs/versions/<int:vid>/approve", methods=["POST"])
+def api_proof_approve(vid):
+    d = request.get_json(silent=True) or {}
+    out = _proof_write(lambda c, now, who: PLIB.approve(
+        c, vid, d.get("on"), d.get("by"), d.get("reference"), who, now))
+    return out if isinstance(out, tuple) else jsonify({"success": True})
+
+
+@app.route("/api/proofs/versions/<int:vid>/unapprove", methods=["POST"])
+def api_proof_unapprove(vid):
+    out = _proof_write(lambda c, now, who: PLIB.unapprove(c, vid, who, now))
+    return out if isinstance(out, tuple) else jsonify({"success": True})
+
+
+@app.route("/api/proofs/versions/<int:vid>/pdf")
+def api_proof_pdf(vid):
+    v = _proof_version(vid)
+    if not v:
+        return err("Proof version not found", 404)
+    path = v["pdf_path"]
+    if not path or not os.path.isfile(path):
+        return err("This PDF can't be read right now.", 404, path=path)
+    return send_file(path, mimetype="application/pdf", max_age=0)
+
+
+@app.route("/api/proofs/versions/<int:vid>/print", methods=["POST"])
+def api_proof_print(vid):
+    v = _proof_version(vid)
+    if not v:
+        return err("Proof version not found", 404)
+    if not v["pdf_path"] or not os.path.isfile(v["pdf_path"]):
+        return err("This PDF can't be read right now.", 404, path=v["pdf_path"])
+    msg = PROOFS.print_pdf(v["pdf_path"])
+    # print_pdf's messages are worded for job creation (a copied proof, a job folder), so they aren't shown here.
+    return err("This proof could not be printed. Open the PDF and print it from there.", detail=msg) if msg \
+        else jsonify({"success": True})
+
+
+@app.route("/api/proofs/versions/<int:vid>/open-folder", methods=["POST"])
+def api_proof_open_folder(vid):
+    if request.remote_addr not in ("127.0.0.1", "::1"):
+        return err("Open folder only works on the host PC", 403)
+    v = _proof_version(vid)
+    folder = os.path.dirname(v["pdf_path"]) if v and v["pdf_path"] else ""
+    if not folder or not os.path.isdir(folder):
+        return err("Folder not found")
+    cmd = {"Windows": ["explorer", folder], "Darwin": ["open", folder]}.get(SYSTEM, ["xdg-open", folder])
+    subprocess.Popen(cmd)
+    return jsonify({"success": True})
+
+
+@app.route("/api/proofs/drafts", methods=["POST"])
+def api_proof_save_draft():
+    d = request.get_json(silent=True)
+    d = d if isinstance(d, dict) else {}
+    pid, base = d.get("proof_id"), d.get("base")
+    if type(pid) not in (int, type(None)) or not isinstance(base, (str, type(None))):
+        return err("That is not a label spec.")
+    out = _proof_write(lambda c, now, who: PLIB.save_draft(c, pid, d.get("spec"), base, who, now, d.get("request")))
+    return out if isinstance(out, tuple) else jsonify(out)
+
+
+@app.route("/api/proofs/versions/<int:vid>/make-pdf", methods=["POST"])
+def api_proof_make_pdf(vid):
+    d = request.get_json(silent=True)
+    d = d if isinstance(d, dict) else {}
+    base, art, rows = d.get("base"), d.get("art"), d.get("rows")
+    saved = " The draft is saved."
+    try:
+        with DB.connect() as conn:
+            v = PLIB.draft(conn, vid, base)
+    except PLIB.ProofError as e:
+        return err(str(e), e.code)
+    spec = json.loads(v["spec"])
+    problem = PLIB.pdf_blocker(spec) or PROOF_PDF.problem(art, rows)
+    if problem:
+        return err(problem)
+    # Made before anything is written, so the database isn't held while the browser runs.
+    pdf, problem = PROOF_PDF.make(PROOF_PDF.page_html(art, rows, spec["fields"].get("inlay"), v["pf_number"], v["n"]))
+    if problem:
+        return err(problem + saved, 500)
+    out = _proof_write(lambda c, now, who: PLIB.file_draft(c, vid, base, pdf, who, now))
+    if isinstance(out, tuple):
+        res, code = out
+        return err(res.get_json()["error"] + saved, code) if code == 400 else out
+    return jsonify(out)
+
+
+# ── Inlays: the antenna drawn behind the print on a proof ─────────────────────
+INLAY_SIZES = ("L", "Y", "S", "B", "W")
+INLAY_DRAWING_LIMIT = 500_000
+
+
+def _inlay_drawing_problem(url):
+    m = re.fullmatch(r"data:image/(png|svg\+xml);base64,([A-Za-z0-9+/]+=*)", url) if isinstance(url, str) else None
+    try:
+        data = base64.b64decode(m[2], validate=True) if m else b""
+    except ValueError:
+        data = b""
+    if len(data) > INLAY_DRAWING_LIMIT:
+        return "That drawing is over 500 KB. Use a smaller one."
+    good = data.startswith(b"\x89PNG\r\n\x1a\n") if m and m[1] == "png" else re.search(rb"<svg[\s>]", data[:4000])
+    return None if good else "Choose an SVG or PNG drawing."
+
+
+@app.route("/api/inlays")
+def api_inlays():
+    with DB.connect() as conn:
+        return jsonify([dict(r) for r in conn.execute("SELECT name, size_key, drawing FROM inlays ORDER BY name COLLATE NOCASE")])
+
+
+@app.route("/api/inlays", methods=["POST"])
+def api_inlay_save():
+    d = request.get_json(silent=True)
+    d = d if isinstance(d, dict) else {}
+    name, size, drawing = str(d.get("name") or "").strip(), d.get("size_key") or None, d.get("drawing") or None
+    if not name or len(name) > 60:
+        return err("Enter the inlay's name")
+    if size and size not in INLAY_SIZES:
+        return err("Choose one of the label sizes")
+    if drawing and _inlay_drawing_problem(drawing):
+        return err(_inlay_drawing_problem(drawing))
+    with DB.connect() as conn:
+        conn.execute("INSERT INTO inlays (name, size_key, drawing) VALUES (?,?,?) ON CONFLICT(name) DO UPDATE SET "
+                     "size_key=excluded.size_key, drawing=excluded.drawing", (name, size, drawing))
+        conn.commit()
+    return jsonify({"success": True})
+
+
+@app.route("/api/inlays/<path:name>", methods=["DELETE"])
+def api_inlay_remove(name):
+    with DB.connect() as conn:
+        gone = conn.execute("DELETE FROM inlays WHERE name=?", (name,)).rowcount
+        conn.commit()
+    return jsonify({"success": True}) if gone else err("That inlay is no longer on the list.", 404)
+
+
+@app.route("/api/proofs/import")
+def api_proof_import_info():
+    path = PLIB.PROOF_REGISTRY
+    return jsonify({"path": path, "found": os.path.isfile(path)})
+
+
+@app.route("/api/proofs/import", methods=["POST"])
+def api_proof_import():
+    out = _proof_write(lambda c, now, who: PLIB.import_registry(c, PLIB.PROOF_REGISTRY, who, now))
+    return out if isinstance(out, tuple) else jsonify(out)
+
+
+@app.route("/api/proofs/export")
+def api_proof_export():
+    out = _proof_write(lambda c, now, who: (PLIB.export_workbook(c, who, now), now))
+    if not isinstance(out[0], bytes):
+        return out
+    data, now = out
+    return send_file(io.BytesIO(data), as_attachment=True, download_name=f"Proof Registry {now:%Y-%m-%d}.xlsx",
+                     mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -1068,7 +1383,7 @@ def api_jobs():
     if view != "active":
         sql += " LIMIT 500"
     with DB.connect() as conn:
-        rows = [dict(r) for r in conn.execute(sql, params)]
+        rows = READY.attach(conn, HOLDS.attach(conn, [dict(r) for r in conn.execute(sql, params)]))
     return jsonify({"jobs": rows})
 
 
@@ -1206,6 +1521,9 @@ def api_job_detail(job_id):
         additions = job_additions(conn, job_id)
         ranges = job_serial_ranges(conn, job)
         total = job_total_qty(conn, job) if job["quantity"] else None
+        job["hold"] = HOLDS.view(conn, job)
+        job["resume_to"] = HOLDS.resume_to(conn, job) if job["hold"] else None
+        job["ready"] = _ready_view(conn, job)
     RIBBON.with_ribbon(job)
     return jsonify({"job": job, "rolls": rolls, "notes": notes, "files": _list_files(job["folder_path"]),
                     "total_qty": total, "additions": additions, "serial_ranges": ranges,
@@ -1228,6 +1546,12 @@ def api_job_edit(job_id):
     data = request.get_json(silent=True) or {}
     if "status" in data and data["status"] not in STATUSES:
         return err("Unknown status")
+    hold = None
+    if data.get("status") == "On Hold":
+        try:
+            hold = HOLDS.clean(data.get("hold"))
+        except HOLDS.HoldError as e:
+            return err(str(e))
     sets, vals = [], []
     for f in EDITABLE:
         if f in data:
@@ -1246,7 +1570,7 @@ def api_job_edit(job_id):
         return err("Nothing to update")
     sets.append("updated_at=?"); vals += [now_str(), job_id]
     with DB.connect() as conn:
-        before = _load_job(conn, job_id)
+        before = _lock_job(conn, job_id) if "status" in data else _load_job(conn, job_id)
         who = (data.get("operator") or "").strip()[:40] or actor()
         if before:
             new_ticket = (data["job_ticket"] if "job_ticket" in data else before.get("job_ticket")) or ""
@@ -1258,16 +1582,27 @@ def api_job_edit(job_id):
                 if same:
                     return err(f"Ticket {new_ticket.strip()} already belongs to {', '.join(j['job_number'] for j in same)}. "
                                "Two jobs can't share a ticket.", 409)
+        starting = before and data.get("status") in ("In Progress", "Complete")
+        if starting and (stop := _not_ready(conn, before)):
+            return stop
         cur = conn.execute(f"UPDATE jobs SET {', '.join(sets)} WHERE id=?", vals)
         if before:
+            if starting:
+                READY.passed(conn, before, datetime.now())
+            if hold and (words := HOLDS.save(conn, before, hold, who, datetime.now())):
+                log_activity(conn, "status", job_id, f"{job_label(before)} {words}", who)
             if "status" in data and data["status"] != before["status"]:
-                log_activity(conn, "status", job_id, f"{job_label(before)} set to {data['status']}", who)
+                if not hold:
+                    log_activity(conn, "status", job_id, f"{job_label(before)} set to {data['status']}"
+                                 + HOLDS.end(conn, job_id, who, datetime.now()), who)
                 conn.execute("UPDATE jobs SET completed_at=? WHERE id=?",
                              (now_str() if data["status"] == "Complete" else None, job_id))
             changed = [f.replace("_", " ") for f in EDITABLE if f != "status" and f in data
                        and (data[f] or None) != (before.get(f) or None)]
             if changed:
-                log_activity(conn, "edited", job_id, f"{job_label(before)}: changed {', '.join(changed)}")
+                again = READY.reopen(conn, job_id, ["material", "location"]) if {"material", "label size", "inlay type", "part number"} & set(changed) else []
+                log_activity(conn, "edited", job_id, f"{job_label(before)}: changed {', '.join(changed)}"
+                             + (f"; {' and '.join(again)} {'have' if len(again) > 1 else 'has'} to be checked again" if again else ""))
         conn.commit()
         job = RIBBON.with_ribbon(_load_job(conn, job_id))
     if not cur.rowcount:
@@ -1320,7 +1655,7 @@ def api_roll_update(job_id, roll_number):
     data = request.get_json(silent=True) or {}
     return _set_rolls(job_id, [roll_number], data.get("status", "complete"),
                       (data.get("operator") or "").strip()[:40] or actor(),
-                      (data.get("note") or "").strip()[:2000])
+                      (data.get("note") or "").strip()[:2000], data.get("hold_ok") is True)
 
 
 @app.route("/api/jobs/<int:job_id>/rolls/<int:roll_number>/printer", methods=["POST"])
@@ -1346,9 +1681,13 @@ def api_roll_printer(job_id, roll_number):
             return err("Roll not found", 404)
         if row["status"] in ("complete", "verified"):
             return err("This roll is done. Reopen it before changing its printer.", 400)
+        starting = bool(printer) and row["status"] == "pending"
+        if starting and (asks := _not_ready(conn, job) or _hold_asks(conn, job, data)):
+            return asks
         ts = now_str()
         if printer:
             if row["status"] == "pending":
+                READY.passed(conn, job, datetime.now())
                 conn.execute("""UPDATE job_rolls SET printer=?, status='running', started_at=?, started_by=?
                             WHERE job_id=? AND roll_number=?""", (printer, ts, who, job_id, roll_number))
                 if job["status"] == "Pending":
@@ -1356,7 +1695,8 @@ def api_roll_printer(job_id, roll_number):
             else:
                 conn.execute("UPDATE job_rolls SET printer=? WHERE job_id=? AND roll_number=?",
                              (printer, job_id, roll_number))
-            msg = f"{job_label(job)}: roll {roll_number} on {printer}"
+            msg = f"{job_label(job)}: roll {roll_number} on {printer}" + (
+                ", started while on hold" if starting and job["status"] == "On Hold" else "")
         else:
             conn.execute("UPDATE job_rolls SET printer=NULL WHERE job_id=? AND roll_number=?", (job_id, roll_number))
             msg = f"{job_label(job)}: roll {roll_number} taken off {row['printer'] or 'its printer'}"
@@ -1406,7 +1746,7 @@ def api_rolls_bulk(job_id):
     if not nums:
         return err("Select at least one roll")
     return _set_rolls(job_id, nums, data.get("status", "complete"),
-                      (data.get("operator") or "").strip()[:40] or actor())
+                      (data.get("operator") or "").strip()[:40] or actor(), hold_ok=data.get("hold_ok") is True)
 
 
 def _ranges(nums):
@@ -1432,6 +1772,32 @@ def _roll_edit_blocked(job):
     return None
 
 
+def _ready_view(conn, job):
+    """The Ready to run checklist with the job's own label count and serials, or None."""
+    if not job.get("ready_state"):
+        return None
+    serials = ", ".join(f"{r['start']:,} to {r['end']:,}" for r in job_serial_ranges(conn, job))
+    return READY.view(conn, job, job_total_qty(conn, job) if job["quantity"] else None, serials and f"Serials {serials}")
+
+
+def _not_ready(conn, job):
+    """A new job can't start while its checklist has open lines. Returns that answer, or None to go on.
+    Call after _lock_job, and READY.passed() once the job really starts."""
+    if job.get("ready_state") != "open":
+        return None
+    ready = _ready_view(conn, job)
+    left = READY.open_titles(ready)
+    return err(f"{job['job_ticket'] or job['job_number']} can't start yet. Still open: {', '.join(left)}.", 409, ready=ready) if left else None
+
+
+def _hold_asks(conn, job, data):
+    """Starting a roll on a held job shows why it is held and asks first. Returns that answer, or None to go on."""
+    if job["status"] != "On Hold" or data.get("hold_ok") is True:
+        return None
+    hold = HOLDS.view(conn, job)
+    return err(f"{job['job_ticket'] or job['job_number']} is on hold: {HOLDS.summary(hold)}.", 409, hold=hold)
+
+
 def _reopen_if_rolls_unfinished(conn, job, who):
     """A Complete job with a roll that is no longer done goes back to In Progress, so it shows up on the
     floor and rewind lists again and auto-archive leaves it alone. (Setting Complete stays the user's job.)"""
@@ -1455,7 +1821,7 @@ def _lock_job(conn, job_id):
     return _load_job(conn, job_id)
 
 
-def _set_rolls(job_id, nums, status, who, note=""):
+def _set_rolls(job_id, nums, status, who, note="", hold_ok=False):
     """Roll states: pending (not started) → running (in progress) ⇄ paused → complete.
     Any state can be reset to pending. An optional note (e.g. why it was paused) is
     saved on the roll."""
@@ -1471,6 +1837,12 @@ def _set_rolls(job_id, nums, status, who, note=""):
         job = _lock_job(conn, job_id)
         if not job:
             return err("Job not found", 404)
+        if status != "pending" and (stop := _not_ready(conn, job)):
+            return stop
+        if status == "running" and conn.execute(
+                f"SELECT 1 FROM job_rolls WHERE job_id=? AND status<>'running' AND roll_number IN ({','.join('?' * len(nums))})",
+                (job_id, *nums)).fetchone() and (asks := _hold_asks(conn, job, {"hold_ok": hold_ok})):
+            return asks
         ts, changed, words = now_str(), [], []
         for n in nums:
             row = conn.execute("SELECT status FROM job_rolls WHERE job_id=? AND roll_number=?", (job_id, n)).fetchone()
@@ -1502,6 +1874,8 @@ def _set_rolls(job_id, nums, status, who, note=""):
                 words.append("reset to not started")
             changed.append(n)
         if changed:
+            if status != "pending":
+                READY.passed(conn, job, datetime.now())
             if status in ("running", "paused", "complete") and job["status"] == "Pending":
                 conn.execute("UPDATE jobs SET status='In Progress' WHERE id=?", (job_id,))
             conn.execute("UPDATE jobs SET updated_at=? WHERE id=?", (ts, job_id))
@@ -1514,6 +1888,7 @@ def _set_rolls(job_id, nums, status, who, note=""):
             label = "roll" if len(changed) == 1 else "rolls"
             kind = {"complete": "roll", "running": "roll_start", "paused": "roll_pause", "pending": "roll_undo"}[status]
             log_activity(conn, kind, job_id, f"{job_label(job)}: {label} {_ranges(changed)} {word}"
+                         + (", started while on hold" if status == "running" and job["status"] == "On Hold" else "")
                          + (f" — {note[:80]}" if note else "") + _roll_progress(conn, job_id), who)
         conn.commit()
     return jsonify({"success": True, "changed": changed})
@@ -1543,6 +1918,8 @@ def api_rolls_done_through(job_id):
         job = _lock_job(conn, job_id)
         if not job:
             return err("Job not found", 404)
+        if (stop := _not_ready(conn, job)):
+            return stop
         who = (data.get("operator") or "").strip()[:40] or actor()
         ts = now_str()
         # started_at/by filled in too so duration reporting works for caught-up rolls.
@@ -1551,6 +1928,7 @@ def api_rolls_done_through(job_id):
                           WHERE job_id=? AND roll_number<=? AND status='pending'""",
                            (ts, who, ts, who, job_id, upto))
         if cur.rowcount:
+            READY.passed(conn, job, datetime.now())
             if job["status"] == "Pending":
                 conn.execute("UPDATE jobs SET status='In Progress' WHERE id=?", (job_id,))
             conn.execute("UPDATE jobs SET updated_at=? WHERE id=?", (now_str(), job_id))
@@ -1626,6 +2004,7 @@ def api_floor():
         FROM jobs j
         WHERE j.archived_at IS NULL AND j.status IN ('Pending','In Progress','On Hold')
           AND EXISTS (SELECT 1 FROM job_rolls r WHERE r.job_id=j.id)""")]
+        READY.attach(conn, HOLDS.attach(conn, rows))
     order = {"In Progress": 0, "On Hold": 1, "Pending": 2}
     # In Progress / On Hold: most recently touched first. Pending: oldest first.
     running = sorted([r for r in rows if r["status"] != "Pending"],
@@ -1782,6 +2161,7 @@ def api_rewind_jobs():
         (SELECT COUNT(*) FROM job_notes n WHERE n.job_id=j.id AND n.important=1) AS important_count,
         (SELECT COUNT(*) FROM job_notes n WHERE n.job_id=j.id) AS note_count
         FROM jobs j WHERE j.archived_at IS NULL AND {where} ORDER BY {order}""")]
+        READY.attach(conn, HOLDS.attach(conn, rows))
         count = lambda w: conn.execute(f"SELECT COUNT(*) FROM jobs j WHERE j.archived_at IS NULL AND {w}").fetchone()[0]
         counts = {"running": count("j.status='In Progress'"), "open": count("j.status IN ('Pending','In Progress','On Hold')")}
     return jsonify({"jobs": rows, "counts": counts, "open_count": counts["open"], "now": now_str()})
@@ -1798,6 +2178,8 @@ def api_rewind_job(job_id):
             return err("Job not found", 404)
         job = RIBBON.with_ribbon(dict(row))
         full = _load_job(conn, job_id)
+        job["hold"] = HOLDS.view(conn, full)
+        job["ready"] = _ready_view(conn, full)
         rolls = ensure_rolls(conn, full)
         notes = _notes(conn, job_id)
     keep = ("roll_number", "quantity", "serial_start", "serial_end", "epc_start", "epc_end", "status",
@@ -2023,6 +2405,85 @@ def api_regenerate(job_id):
     return err("; ".join(errors), 500) if errors else jsonify({"success": True, "rebuilt_database": rebuilt})
 
 
+def _check_sample(conn, job, typed):
+    """The words to save when a printed sample's EPC is this job's. Raises ReadyError with what to do when it isn't."""
+    t = SAMPLE.clean(typed)
+    if not t:
+        raise READY.ReadyError("Type the last 5 characters of the sample's EPC (0 to 9, A to F).")
+    end = t[-SAMPLE.MIN:]
+    if job["data_sheet"] == GO2_SHEET and not job["upc"]:
+        try:
+            epcs = read_go2_epcs(job["folder_path"] or "")
+        except Exception:                                       # e.g. the file is open in Excel, or the share is down
+            epcs = ()
+        if not epcs:
+            raise READY.ReadyError("The job's data file can't be read right now, so the sample can't be checked. Try again.")
+        if not SAMPLE.in_file(epcs, t):
+            raise READY.ReadyError(f"{end} is not in this job. Check the sample and that BarTender has this job's data file.")
+        return f"Sample {end}: in the job's data file"
+    serial = SAMPLE.find(job, job_serial_ranges(conn, job), t)
+    if serial is None:
+        raise READY.ReadyError(f"{end} is not in this job. Check the sample and that BarTender has this job's data file.")
+    roll = conn.execute("SELECT roll_number FROM job_rolls WHERE job_id=? AND serial_start<=? AND serial_end>=?",
+                        (job["id"], serial, serial)).fetchone()
+    return f"Sample {end}: serial {serial:,}" + (f", roll {roll['roll_number']}" if roll else "")
+
+
+@app.route("/api/jobs/<int:job_id>/ready", methods=["POST"])
+def api_job_ready(job_id):
+    """Close (done: true) or open one line of the Ready to run checklist."""
+    data = request.get_json(silent=True) or {}
+    who = (data.get("operator") or "").strip()[:40] if isinstance(data.get("operator"), str) else ""
+    if not who:
+        return err("Enter your name first")
+    with DB.connect() as conn:
+        job = _lock_job(conn, job_id)
+        if not job:
+            return err("Job not found", 404)
+        if job["ready_state"] != "open":
+            return err("This job has already started, so its checklist can't change." if job["ready_state"]
+                       else "This job has no checklist.", 409)
+        if job["archived_at"] or job["status"] == "Cancelled":
+            return err(f"This job is {'archived' if job['archived_at'] else 'cancelled'}.", 409)
+        try:
+            words = (READY.untick(conn, job, data.get("line")) if data.get("done") is False
+                     else READY.tick(conn, job, data.get("line"), data.get("answer"), who, datetime.now(),
+                                     lambda typed: _check_sample(conn, job, typed)))
+        except READY.ReadyError as e:
+            return err(str(e))
+        if words:
+            log_activity(conn, "ready", job_id, f"{job_label(job)}: {words}", who)
+            conn.execute("UPDATE jobs SET updated_at=? WHERE id=?", (now_str(), job_id))
+        ready = _ready_view(conn, job)
+        conn.commit()
+    return jsonify({"success": True, "ready": ready})
+
+
+@app.route("/api/jobs/<int:job_id>/proof", methods=["POST"])
+def api_job_find_proof(job_id):
+    """Find proof / Get approved proof: copy the approved proof into the job. Never prints, and never deletes an older one."""
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+    if not job:
+        return err("Job not found", 404)
+    if not job["upc"]:
+        return err("This job has no UPC, so there is no proof to match")
+    if not job["folder_path"] or not os.path.isdir(job["folder_path"]):
+        return err("The job folder isn't reachable")
+    p = PROOFS.attach(job["upc"], job["customer"], job["folder_path"], print_it=False)
+    if not (p["found"] and p["file"]):
+        return err("No approved proof was found" + (f": {'; '.join(p['warnings'])}" if p["warnings"] else "."), 404)
+    folder, name = os.path.split(p["file"])
+    if job["proof_status"] == "revising" and any(f.lower().endswith(".pdf") and f != name for f in os.listdir(folder)):
+        p["warnings"].append("Proof copied. The older proof is still in the job's Proof folder, so remove it if it shouldn't be used.")
+    clash = RIBBON.proof_mismatch(p.get("color"), job["ribbon_color"])
+    with DB.connect() as conn:
+        conn.execute("UPDATE jobs SET proof_status=?, updated_at=? WHERE id=?", (p["status"], now_str(), job_id))
+        log_activity(conn, "proof", job_id, f"{job_label(job)}: proof {p['proof_id']} copied to the job")
+        conn.commit()
+    return jsonify({"success": True, "proof_id": p["proof_id"], "warnings": p["warnings"] + ([f"Ribbon: {clash}"] if clash else [])})
+
+
 @app.route("/api/jobs/<int:job_id>/template", methods=["POST"])
 def api_job_template(job_id):
     tid = (request.get_json(silent=True) or {}).get("template_id")
@@ -2086,6 +2547,8 @@ def api_job_upload(job_id):
             log_activity(conn, "upload", job_id,
                          f"{job_label(job)}: added {', '.join(saved[:3])}{' and more' if len(saved) > 3 else ''} to {sub or 'job folder'}")
             conn.execute("UPDATE jobs SET updated_at=? WHERE id=?", (now_str(), job_id))
+            if sub == "Proof":
+                conn.execute("UPDATE jobs SET proof_status='added' WHERE id=? AND proof_status IN ('missing','unapproved')", (job_id,))
             conn.commit()
     return jsonify({"success": True, "saved": saved})
 

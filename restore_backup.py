@@ -17,6 +17,8 @@ Rules it never breaks
     The same holds for each customer data sheet series (CDO, Venture...): their logs are
     merged and every range in the current database is carried over.
   • Job numbers never go backwards, so a job number is never used twice.
+  • Proofs are never lost. The proofs, versions, approvals and inlays here now are kept whatever is
+    chosen for jobs, and proofs only the backup has are added.
   • Before changing anything it copies the current database, registry, previews and
     config.ini into a restore_safety_<date> folder next to the app.
   • It refuses while Job Manager is running, and refuses a backup that fails its check
@@ -47,10 +49,13 @@ import config                                  # noqa: E402
 import serial_registry as R                    # noqa: E402
 import serial_store as SS                      # noqa: E402
 import sheet_serials as SHEETS                 # noqa: E402
+import holds as HOLDS                          # noqa: E402
+import ready as READY                          # noqa: E402
+import migrations as MIG                       # noqa: E402
 import backup                                  # noqa: E402
 from import_old import merge_registry          # noqa: E402
 
-JOB_TABLES = ("job_additions", "job_rolls", "job_notes")      # job_additions first: rolls point at it
+JOB_TABLES = ("job_additions", "job_rolls", "job_notes", "job_holds", "job_ready")      # job_additions first: rolls point at it
 
 
 class RestoreError(Exception):
@@ -133,6 +138,9 @@ def _job_snapshot(conn, job_number):
         return None
     j = dict(j)
     jid = j.pop("id")
+    for k in ("ready_state", "ready_at"):
+        if not j.get(k):
+            j.pop(k, None)                      # no checklist: the same as a backup made before there was one
     rolls = [tuple(dict(r).get(k) for k in ("roll_number", "status", "completed_at", "completed_by",
                                              "started_at", "paused_at"))
              for r in conn.execute("SELECT * FROM job_rolls WHERE job_id=? ORDER BY roll_number", (jid,))]
@@ -143,7 +151,17 @@ def _job_snapshot(conn, job_number):
                 for r in conn.execute("SELECT * FROM job_additions WHERE job_id=? ORDER BY seq", (jid,))]
     except sqlite3.Error:
         adds = []                               # a backup made before data could be added
-    return {"job": j, "rolls": rolls, "notes": notes, "additions": adds}
+    try:
+        holds = [tuple(r[k] for k in ("reason", "waiting_on", "note", "held_at", "ended_at"))
+                 for r in conn.execute("SELECT * FROM job_holds WHERE job_id=? ORDER BY id", (jid,))]
+    except sqlite3.Error:
+        holds = []                              # a backup made before holds had a reason
+    try:
+        ready = [tuple(r[k] for k in ("line", "answer", "done_by", "done_at"))
+                 for r in conn.execute("SELECT * FROM job_ready WHERE job_id=? ORDER BY line", (jid,))]
+    except sqlite3.Error:
+        ready = []                              # a backup made before the checklist
+    return {"job": j, "rolls": rolls, "notes": notes, "additions": adds, "holds": holds, "ready": ready}
 
 
 def compare_jobs(cur, old):
@@ -223,6 +241,7 @@ def print_plan(p):
           "here and will be added. Nothing is removed.")
     print("  Data sheets     : " + ", ".join(f"{k} next {v:,}" for k, v in sorted(p["sheet_next_before"].items()))
           + ". Their logs are merged; no number is reused.")
+    print("  Proofs          : all proofs here are kept, and any only the backup has are added.")
     if p["conflict"]:
         print("-" * 66)
         print(f"  Work since the backup: {len(p['new_jobs'])} new job(s), {len(p['changed_jobs'])} changed job(s)")
@@ -342,13 +361,90 @@ def _copy_job(cur, new, job_number, job_cols):
     return new_id
 
 
+def _insert(conn, table, row, **changes):
+    """Copy a row into conn's table, leaving out columns it doesn't have. Returns the new row's id."""
+    vals = {k: v for k, v in {**dict(row), **changes}.items() if k in _cols(conn, table)}
+    return conn.execute(f"INSERT INTO {table} ({', '.join(vals)}) VALUES ({', '.join('?' * len(vals))})",
+                        list(vals.values())).lastrowid
+
+
+def _restore_proofs(cur, new):
+    """Put the current proofs in the restored database, then add the ones only the backup has.
+    The current ones win: their PDFs have been filed and moved since, so the backup's paths can be out of date.
+    Returns how many versions came from the backup only."""
+    if _cols(cur, "inlays"):
+        for r in cur.execute("SELECT * FROM inlays"):
+            new.execute("DELETE FROM inlays WHERE name=?", (r["name"],))
+            _insert(new, "inlays", r)
+    if not _cols(cur, "proof_log") or not cur.execute("SELECT 1 FROM proof_log").fetchone():
+        return 0                                  # no proof was ever made here: the backup's stay as they are
+    tables = ("proofs", "proof_versions", "proof_log")
+    old = {t: new.execute(f"SELECT * FROM {t} ORDER BY id").fetchall() for t in tables}
+    for t in reversed(tables):
+        new.execute(f"DELETE FROM {t}")
+    for t in tables:
+        for r in cur.execute(f"SELECT * FROM {t} ORDER BY id"):
+            _insert(new, t, r)
+        # Ids of deleted drafts are not given out again, or a new proof would show the old one's history.
+        new.execute("UPDATE sqlite_sequence SET seq=max(seq, ?) WHERE name=?",
+                    ((cur.execute("SELECT seq FROM sqlite_sequence WHERE name=?", (t,)).fetchone() or [0])[0], t))
+    here = {r["pf_number"]: r["proof_id"] for r in cur.execute("SELECT pf_number, proof_id FROM proof_versions")}
+    deleted = {(r["proof_id"], r["version_id"]) for r in cur.execute("SELECT * FROM proof_log WHERE kind='deleted'")}
+    proof_ids, version_ids, stamp = {}, {}, f"{datetime.now():%Y-%m-%d %H:%M:%S}"
+    for p in old["proofs"]:
+        versions = [v for v in old["proof_versions"] if v["proof_id"] == p["id"]]
+        missing = [v for v in versions if v["pf_number"] not in here
+                   and not (v["state"] == "draft" and (p["id"], v["id"]) in deleted)]
+        if not missing:
+            continue
+        same = new.execute("SELECT id FROM proofs WHERE lower(customer)=lower(?) AND lower(item)=lower(?)",
+                           (p["customer"], p["item"])).fetchone()
+        pid = next((here[v["pf_number"]] for v in versions if v["pf_number"] in here), same and same["id"])
+        joins = pid is not None
+        if joins:                                 # the backup's versions go below the ones here, as older ones
+            new.execute("UPDATE proof_versions SET n=-n WHERE proof_id=?", (pid,))
+            new.execute("UPDATE proof_versions SET n=?-n WHERE proof_id=?", (len(missing), pid))
+        else:
+            pid = proof_ids[p["id"]] = _insert(new, "proofs", p, id=None)
+        approved = joins and new.execute("SELECT 1 FROM proof_versions WHERE proof_id=? AND state='approved'", (pid,)).fetchone()
+        for i, v in enumerate(sorted(missing, key=lambda v: v["n"]), 1):
+            change = {"n": i} if joins else {}
+            if joins and v["state"] != "superseded" and (approved or v["state"] != "approved"):
+                change.update(state="superseded", superseded_at=stamp)
+            version_ids[v["id"]] = _insert(new, "proof_versions", v, id=None, proof_id=pid, **change)
+    owner = {r["id"]: r["proof_id"] for r in new.execute("SELECT id, proof_id FROM proof_versions")}
+    for e in old["proof_log"]:
+        vid = version_ids.get(e["version_id"])
+        if not vid and (e["version_id"] or e["proof_id"] not in proof_ids):
+            continue
+        _insert(new, "proof_log", e, id=None, version_id=vid, proof_id=owner[vid] if vid else proof_ids[e["proof_id"]],
+                detail=_renumber(e, version_ids))
+    return len(version_ids)
+
+
+def _renumber(entry, version_ids):
+    """An approval's log line lists the versions it replaced by id, and undoing it reads them: point them at the new ids."""
+    if entry["kind"] != "approved":
+        return entry["detail"]
+    try:
+        d = json.loads(entry["detail"])
+        d["superseded"] = [{**o, "id": version_ids[o["id"]]} for o in d["superseded"] if o["id"] in version_ids]
+        return json.dumps(d)
+    except (ValueError, KeyError, TypeError):
+        return entry["detail"]
+
+
 def _build_db(tmp, keep, plan):
     """Turn the backup's database (at tmp) into the one to install."""
     new = sqlite3.connect(tmp); new.row_factory = sqlite3.Row
     SS.init_schema(new)                           # very old backups may lack the serial table
     SS.init_additions_schema(new)                 # ...or the table for data added to jobs
     SHEETS.init_schema(new)                       # ...or the data sheet series table
-    cur = None
+    HOLDS.init_schema(new)                        # ...or the reasons for holds
+    READY.init_schema(new)                        # ...or the Ready to run checklist
+    for step in (MIG._v5_attention, MIG._v6_proofs, MIG._v7_inlays, MIG._v10_requests):
+        step(new)                                 # ...or proofs; each is safe to run again at the next start
+    cur, proofs_added = None, 0
     if plan["current_readable"]:
         cur = sqlite3.connect(config.DB_PATH); cur.row_factory = sqlite3.Row
     try:
@@ -378,6 +474,7 @@ def _build_db(tmp, keep, plan):
                 for a in cur.execute("SELECT * FROM activity WHERE ts > ? ORDER BY id", (last,)):
                     new.execute("INSERT INTO activity (ts, job_id, kind, actor, message) VALUES (?,?,?,?,?)",
                                 (a["ts"], id_map.get(a["job_id"]), a["kind"], a["actor"], a["message"]))
+            proofs_added = _restore_proofs(cur, new)
             # Settings: the current ones win (folder paths, schedule), job numbers never go back.
             for r in cur.execute("SELECT key, value FROM app_settings"):
                 new.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)", (r["key"], r["value"]))
@@ -397,7 +494,7 @@ def _build_db(tmp, keep, plan):
                     top = max(top, int(v[0]))
         new.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('job_number_last', ?)", (str(top),))
         new.commit()
-        return kept
+        return kept, proofs_added
     finally:
         new.close()
         if cur:
@@ -439,7 +536,7 @@ def apply_restore(zip_path, keep=None, allow_unverified=False, ask=None):
         with z.open("local.db") as src, open(tmp, "wb") as dst:
             shutil.copyfileobj(src, dst)
         try:
-            kept = _build_db(tmp, keep, plan)
+            kept, proofs_added = _build_db(tmp, keep, plan)
             _install_db(tmp, plan["current_readable"])
         finally:
             os.remove(tmp)
@@ -480,13 +577,13 @@ def apply_restore(zip_path, keep=None, allow_unverified=False, ask=None):
                   f"Restored from {os.path.basename(zip_path)} ({choice}). Safety copy: {safety}"))
     conn.commit(); conn.close()
 
-    result = {"safety_copy": safety, "registry": reg, "kept_jobs": kept, "dropped_jobs": dropped,
+    result = {"safety_copy": safety, "registry": reg, "kept_jobs": kept, "proofs_added": proofs_added, "dropped_jobs": dropped,
               "thumbnails_added": thumbs, "config": config_note, "serials_went_back": went_back,
               "next_after": after, "plan": plan, "sheet_logs": sheet_logs,
               "sheet_next_after": sheet_after, "sheets_went_back": sheets_went_back}
     with open(os.path.join(safety, "restore_log.txt"), "w", encoding="utf-8") as fh:
         fh.write(f"Restored {plan['zip']} at {datetime.now():%Y-%m-%d %H:%M:%S}\n{choice}\n")
-        fh.write(f"Registry: {reg}\nData sheet logs: {sheet_logs}\nconfig.ini: {config_note}\n")
+        fh.write(f"Registry: {reg}\nData sheet logs: {sheet_logs}\nProof versions added from the backup: {proofs_added}\nconfig.ini: {config_note}\n")
         if dropped:
             fh.write("\nDropped jobs (their serials stay used; folders on the share untouched):\n")
             for j in dropped:
@@ -543,6 +640,8 @@ def main(argv=None):
         print(f"  Kept {len(r['kept_jobs'])} job(s) made or changed since the backup")
     if r["dropped_jobs"]:
         print(f"  Dropped {len(r['dropped_jobs'])} job(s); listed in restore_log.txt in the safety copy")
+    if r["proofs_added"]:
+        print(f"  Added {r['proofs_added']} proof version(s) that only the backup had")
     print(f"  config.ini: {r['config']}")
     print("  Serial check: no UPC's next serial went backwards, and no data sheet series went back.")
     print("  Start Job Manager with run.bat.")

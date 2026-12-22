@@ -1,0 +1,391 @@
+/* builder.js: the proof builder screen (templates/_proof_builder.html). label-engine.js draws, label-editor.js handles the
+   mouse and keyboard on the label. The first part doesn't touch the page and is tested by tests/proof_builder_test.js. */
+(function (root, make) {
+  const inNode = typeof module === 'object' && module.exports;
+  const logic = make(inNode ? require('./label-engine.js') : root.LabelEngine);
+  if (inNode) module.exports = logic; else root.BuilderLogic = logic;
+})(typeof self !== 'undefined' ? self : this, function (E) {
+  'use strict';
+
+  const stdSize = (w, h) => E.SIZES.find(s => !s.custom && Math.abs(s.w - w) < 0.011 && Math.abs(s.h - h) < 0.011);
+  const inlayName = t => E.INLAYS.find(i => i === t) || E.INLAYS.find(i => t && i.startsWith(t + '-')) || t;
+  /* Give a label this size, if it isn't that size already. Moved items go back to their places. */
+  function fitSize(spec, w, h) {
+    const now = E.render(spec).size, std = stdSize(w, h), f = spec.fields;
+    if (!(w > 0 && h > 0) || (Math.abs(now.w - w) < 0.011 && Math.abs(now.h - h) < 0.011)) return;
+    spec.size = std ? std.k : 'C'; f.cw = std ? '' : String(w); f.ch = std ? '' : String(h); f.offs = '';
+  }
+  /* A copied label with the proof's details as they are now: they may have been corrected since the label was saved. */
+  function withDetails(spec, p) {
+    const f = spec.fields, code = E.parseCode(f.upc), item = code.ok && !spec.checks.nsUpc ? code.shown : f.item.trim() || f.desc.trim();
+    fitSize(spec, +p.width, +p.height);
+    if (p.customer) f.customer = p.customer;
+    f.desc = p.description || ''; f.clientcode = p.client_item_code || '';
+    if (p.inlay) f.inlay = inlayName(p.inlay);
+    if (p.item && p.item !== item) {
+      if (p.kind !== 'item' && E.parseCode(p.item).ok) { f.upc = p.item; spec.checks.nsUpc = false; } else { f.item = p.item; f.upc = ''; }
+    }
+    return spec;
+  }
+  /* A new label filled from a proof's own details, for a proof that has a PDF but no label saved here. */
+  function specFromProof(p) {
+    const w = +p.width, h = +p.height, full = inlayName(String(p.inlay || '').trim()), std = stdSize(w, h);
+    const spec = E.newSpec(std ? std.k : w > 0 && h > 0 ? 'C' : E.INLAY_SIZE[full] || 'L'), f = spec.fields;
+    if (spec.size === 'C') { f.cw = String(w); f.ch = String(h); }
+    if (full) f.inlay = full;
+    const code = p.kind !== 'item' && E.parseCode(String(p.item || '')).ok;
+    f.customer = p.customer || ''; f.desc = p.description || ''; f.clientcode = p.client_item_code || '';
+    f[code ? 'upc' : 'item'] = p.item || '';
+    if (p.serial) f.serial = String(p.serial);          // a job's own first serial
+    return spec;
+  }
+  /* What the builder opens with for a proof (from /api/proofs/<id>): its draft, else a copy of the newest label with the proof's
+     details as they are now. A draft gets corrected details on the server, except the size, which is fitted here. */
+  function startFrom(d) {
+    const v = d.versions.find(x => x.spec), draft = !!v && v.state === 'draft';
+    const raw = v && JSON.parse(v.spec), spec = v ? E.cleanSpec(raw) : specFromProof(d.proof);
+    if (draft) fitSize(spec, +raw.w, +raw.h); else if (v) withDetails(spec, d.proof);
+    return {proofId: d.proof.id, versionId: draft ? v.id : null, base: draft ? v.spec : null, spec};
+  }
+  function readSpecFile(text) {
+    try {
+      const o = JSON.parse(String(text).replace(/^\uFEFF/, ''));
+      if (o.app !== 'Label Spec Builder') throw 0;
+      return E.cleanSpec(o.state);
+    } catch (_) { throw new Error('That is not a Label Spec Builder file.'); }
+  }
+  /* Why the PDF can't be made yet, or ''. `r` comes from LabelEngine.render. */
+  function pdfBlock(r) {
+    const bad = r.issues.filter(i => i.lv === 'bad').length;
+    if (r.open.length) return 'Waiting on the customer.';
+    if (bad) return `${bad} thing${bad > 1 ? 's' : ''} to fix first.`;
+    return r.placeholders.length ? `The ${r.placeholders.join(', ')} on the label ${r.placeholders.length > 1 ? 'are placeholders' : 'is a placeholder'}.` : '';
+  }
+  /* Undo and redo. Changes less than 0.6 s apart are one step. */
+  function history(now = Date.now) {
+    let list = [], at = -1, last = 0;
+    return {
+      push(s) {
+        if (list[at] === s) return;
+        const t = now(); list.length = at + 1;
+        if (at > 0 && t - last < 600) list[at] = s;
+        else { list.push(s); at++; if (list.length > 100) { list.shift(); at--; } }
+        last = t;
+      },
+      can: d => at + d >= 0 && at + d < list.length,
+      go(d) { if (!this.can(d)) return null; at += d; last = 0; return list[at]; },
+    };
+  }
+  return {specFromProof, startFrom, readSpecFile, pdfBlock, history};
+});
+
+/* ---------------------------------------------------------------- the screen ---------------------------------------------------------------- */
+if (typeof document !== 'undefined') (function () {
+  'use strict';
+  const E = window.LabelEngine, L = window.BuilderLogic, esc = E.esc;
+  const el = id => document.getElementById('pb-' + id), view = document.getElementById('v-proofbuilder');
+  const STD_SERIAL = '26000000001', STEPS = ['', 'Label', 'Encoding', 'Review and proof'];
+  /* B: the open label. saved is the label as last saved or opened (null: never), base the draft text the server has. */
+  let B = null, R = null, INLAYS = [], HIST = null, qrAsked = false;
+  const text = () => JSON.stringify(B.spec), dirty = () => !!B && text() !== B.saved;
+  const F = () => B.spec.fields, inlayRow = () => INLAYS.find(i => i.name === F().inlay) || {};
+  const options = (list, cur) => list.map(([v, t]) => `<option value="${esc(v)}"${String(v) === String(cur) ? ' selected' : ''}>${esc(t)}</option>`).join('');
+
+  /* ---------- open, leave, save ---------- */
+  function builderSpec() { const s = E.cleanSpec(B.spec), z = E.render(s).size; return {...s, w: z.w, h: z.h}; }
+  function builderApply(spec) { B.spec = E.cleanSpec(spec); fillForm(); draw(); }
+  async function builderOpen({proofId = null, versionId = null, spec = null, base = null, title = '', request = null} = {}) {
+    const b = {proofId, versionId, base, title, spec: spec ? E.cleanSpec(spec) : E.newSpec('L'), step: 1, touched: new Set(), visited: new Set(), busy: false};
+    b.saved = JSON.stringify(b.spec);
+    B = b; HIST = L.history(); editor.reset(); sizeMsg(''); say(''); lock(false); sheet(false);
+    showView('proofbuilder'); fillForm(); showStep(1); showRequest(request);
+    window.scrollTo(0, 0);
+    try { const rows = await api('/api/inlays'); if (B !== b) return; INLAYS = rows; fillInlays(); draw(); if (!el('sheet').hidden) sheetRows(); } catch (e) { toast(e.message, true); }
+    api('/api/proofs?per=1').then(d => { document.getElementById('dl-pr-customers').innerHTML = (d.customers || []).map(c => `<option value="${esc(c)}">`).join(''); }).catch(() => {});
+  }
+  /* The email this proof was asked for in, beside the label while it is typed. */
+  function showRequest(r) {
+    const html = r && window.proofReqHtml ? window.proofReqHtml(r) : '';
+    el('req').hidden = !html; el('req').innerHTML = html;
+  }
+  /* false when the person chose to stay. Called by showView before it leaves the builder. */
+  function builderLeave() {
+    if (dirty() && !confirm('Leave without saving?\n\nYour changes to this label will be lost.')) return false;
+    if (B && B.proofId && window.proofsSelect) window.proofsSelect('p' + B.proofId);
+    B = null; editor.reset(); document.body.classList.remove('pb-sheeting'); return true;
+  }
+  window.addEventListener('beforeunload', e => { if (dirty()) e.preventDefault(); });
+
+  function say(t, bad = true) { const m = el('msg'); m.textContent = t; m.classList.toggle('bad', !!t && bad); }
+  function lock(on) { if (B) B.busy = on; el('work').inert = on; el('head').inert = on; view.setAttribute('aria-busy', on); showState(); }
+  async function save() {
+    if (!F().customer.trim()) { showStep(3); goTo('customer'); say('Enter the customer to save this.'); return false; }
+    if (!(await proofWho()) || !B) return false;
+    const b = B, sent = text();
+    let again = false;
+    lock(true); say('Saving…', false);
+    try {
+      const d = await api('/api/proofs/drafts', {method: 'POST', body: {proof_id: b.proofId, spec: builderSpec(), base: b.base}});
+      Object.assign(b, {proofId: d.proof_id, versionId: d.version_id, base: d.spec, saved: sent, title: b.title || 'Draft'});
+      if (B === b) say(''); return B === b;
+    } catch (e) {
+      if (B !== b) return false;
+      say(e.message);
+      again = b.proofId === null && !!(e.data && e.data.proof_id) && await joinProof(b, e.data.proof_id);
+    } finally { if (B === b) lock(false); }
+    return again && B === b ? save() : false;
+  }
+  /* The customer already has a proof for this item: offer to make this label its next version. */
+  async function joinProof(b, id) {
+    let d; try { d = await api('/api/proofs/' + id); } catch (e) { return false; }
+    if (B !== b) return false;
+    if (d.versions.some(v => v.state === 'draft')) { say('This customer already has a proof for that item, and it already has a draft. Open that proof to continue the draft.'); return false; }
+    if (!confirm('This customer already has a proof for that item.\n\nSave this label as a new version of it?')) return false;
+    b.proofId = id; return true;
+  }
+  async function builderSave() { if (await save()) toast('Draft saved'); }
+  async function builderMakePdf() {
+    if (!B || B.busy || L.pdfBlock(R)) return;
+    if (!(await proofWho()) || !B || B.busy) return;
+    if ((dirty() || !B.versionId) && !(await save())) return;
+    const b = B, spec = E.cleanSpec(b.spec), r = E.render(spec);
+    if (L.pdfBlock(r)) return;
+    lock(true); say('Making the PDF…', false);
+    try {
+      const d = await api(`/api/proofs/versions/${b.versionId}/make-pdf`, {method: 'POST',
+        body: {base: b.base, art: E.proofArt(r, inlayRow().drawing), rows: E.pdfRows(spec, r)}});
+      toast(`Proof ${d.pf_number} made`);
+      if (B === b) showView('proofs');
+    } catch (e) { if (B === b) { lock(false); say(e.message); } else toast(e.message, true); }
+  }
+  async function openFile(input) {
+    const file = input.files[0]; input.value = '';
+    if (!file) return;
+    let spec; try { spec = L.readSpecFile(await file.text()); } catch (e) { say(e.message); return; }
+    if (!B || (dirty() && !confirm('Open this file instead?\n\nYour unsaved changes will be lost.'))) return;
+    builderOpen({spec});          // a label of its own, not a change to the proof that was open
+    B.saved = null; showState(); say(`Opened ${file.name}. Save it to keep it.`, false);
+  }
+
+  /* ---------- form ---------- */
+  function fillInlays() {
+    const names = INLAYS.length ? INLAYS.map(i => i.name) : E.INLAYS.filter(i => i !== 'Custom');
+    if (!names.includes('Custom')) names.push('Custom');
+    if (F().inlay && !names.includes(F().inlay)) names.push(F().inlay);
+    el('inlay').innerHTML = options(names.map(n => [n, n]), F().inlay);
+  }
+  function fillForm() {
+    const colours = ['Black', ...((META && META.colored_ribbons) || []).map(c => c.color)];
+    if (F().printcolor && !colours.includes(F().printcolor)) colours.push(F().printcolor);
+    el('printcolor').innerHTML = options(colours.map(c => [c, c]), F().printcolor);
+    fillInlays();
+    view.querySelectorAll('[data-f]').forEach(i => { i.value = F()[i.dataset.f]; });
+    view.querySelectorAll('[data-c]').forEach(i => { i.checked = B.spec.checks[i.dataset.c]; });
+  }
+  function setShow(p) { Object.assign(B.spec.checks, E.showChecks(p)); }
+  function moved() { return Object.keys(R.off).length ? ' Items you moved by hand were put back; press Undo to keep them.' : ''; }
+  /* A size brings its inlay and EPC mark, keeps the layout number, and puts moved items back. */
+  function setSize(k, v, inlay) {
+    const s = E.SIZES.find(x => x.k === k);
+    B.spec.size = k; F().offs = ''; F().epcmark = s.epc; F().inlay = inlay || s.inlay;
+    if (!s.custom) { F().cw = ''; F().ch = ''; el('cw').value = ''; el('ch').value = ''; }
+    if (v) setShow(E.PRESETS(k, v));
+    fillInlays();
+  }
+  function sizeMsg(t) { el('sizemsg').textContent = t; el('sizemsg').hidden = !t; }
+  function onInput(e) {
+    const i = e.target, f = i.dataset.f;
+    if (!B) return;
+    if (f) {
+      if ((f === 'cw' || f === 'ch') && B.spec.size !== 'C') { sizeMsg('Switched to a custom size.' + moved()); setSize('C', R.v, F().inlay); }
+      F()[f] = i.value;
+      if (f === 'inlay') {
+        const k = inlayRow().size_key;
+        if (k && B.spec.size !== 'C' && k !== B.spec.size && E.SIZES.some(s => s.k === k)) {
+          sizeMsg(`Inlay ${i.value} fits size ${k}, so the label size changed to ${k}.${moved()}`); setSize(k, R.v, i.value);
+        }
+      }
+    } else if (i.dataset.c) B.spec.checks[i.dataset.c] = i.checked;
+    else return;
+    draw();
+  }
+  view.addEventListener('input', onInput);
+  /* A field shows its own error only once it has been left. */
+  view.addEventListener('focusout', e => { const f = e.target.dataset && e.target.dataset.f; if (B && f && !B.touched.has(f)) { B.touched.add(f); setTimeout(() => B && showIssues(), 0); } });
+
+  function syncForm() {
+    const f = F(), un = B.spec.checks, hide = (id, h) => { el(id).hidden = h; };
+    el('sizes').querySelectorAll('button').forEach(b => { const on = b.dataset.k === B.spec.size; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    el('vars').querySelectorAll('button').forEach(b => { const on = +b.dataset.v === R.v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    el('code').textContent = R.lcode;
+    el('bcsrc').innerHTML = options(E.BC_SRC[f.bctype] || [], R.bcsrc);
+    const fl = E.FILTERS[R.fam] || [];
+    el('filter').innerHTML = options(fl, R.filter); hide('filterbox', R.fam === 'sgtin' || R.fam === 'pfx' || fl.length < 2);
+    view.querySelectorAll('[data-fam]').forEach(x => { x.hidden = !x.dataset.fam.split(' ').includes(R.fam); });
+    hide('sertextbox', R.scheme !== 'SGTIN-198');
+    el('seriallabel').textContent = {sscc: 'Starting serial reference', giai: 'Starting asset reference'}[R.fam] || 'Starting serial number';
+    hide('bcbox', !R.show.b); hide('bcsrcbox', !(f.bctype in E.BC_SRC)); hide('bctextbox', !(f.bctype in E.BC_SRC && R.bcsrc === 'text'));
+    el('desc').disabled = un.nsDesc; el('item').disabled = un.nsItem; el('upc').disabled = un.nsUpc; el('hexprefix').disabled = un.nsPfx; el('gcp').disabled = un.nsPlen;
+    el('plen').disabled = un.nsPlen || R.fromPrefix; el('plen').value = R.fromPrefix ? String(R.plen) : f.plen;
+    const h = R.hints;
+    el('upchint').textContent = h.upc; el('bchint').textContent = h.barcode; el('athint').textContent = h.assettype; el('pfxhint').textContent = h.hexprefix;
+    el('gcphint').textContent = h.gcp;
+    hide('split', !h.split);
+    if (h.split) el('split').innerHTML = `With a ${h.split.plen}-digit prefix: company prefix <b class="data">${esc(h.split.prefix)}</b>, item reference <b class="data">${esc(h.split.ref)}</b>`;
+    const std = R.serial === STD_SERIAL;
+    el('serialnote').textContent = R.fam !== 'sgtin' || R.serial === null ? '' : std ? 'The standard start.' : `Changed from the standard start of ${STD_SERIAL}. Make sure the customer asked for this.`;
+    el('serialnote').classList.toggle('pb-warn', !std);
+    extraList();
+  }
+  const XNAME = {desc: 'Text', item: 'Text', upc: 'Text', bc: 'Barcode', epc: 'EPC mark', img: 'Image'};
+  function extraList() {
+    const box = el('xlist'), sig = JSON.stringify(R.xtra.map(x => [x.id, x.k, x.ty]));
+    el('xbox').hidden = !R.xtra.length;
+    if (box.dataset.sig !== sig) {
+      box.dataset.sig = sig;
+      box.innerHTML = R.xtra.map(x => `<div class="pb-xrow" data-id="${x.id}"><span>${XNAME[x.k]}</span>
+        ${x.k === 'bc' ? `<select class="i" data-x="ty" aria-label="Barcode type">${options(Object.entries(E.BC_NAMES), x.ty || 'c128')}</select>` : ''}
+        ${x.k === 'epc' || x.k === 'img' || x.ty === 'upca' || x.ty === 'ean13' ? '' : `<input class="i" data-x="t" autocomplete="off" aria-label="${x.k === 'bc' ? 'Barcode text' : 'Text on the label'}">`}
+        <button type="button" class="btn sm danger" data-x="del">Remove</button></div>`).join('');
+    }
+    box.querySelectorAll('[data-x=t]').forEach(i => { const x = R.xtra.find(y => y.id === i.closest('.pb-xrow').dataset.id); if (i.value !== x.t) i.value = x.t; });
+  }
+  el('xlist').addEventListener('input', e => {
+    const id = e.target.closest('.pb-xrow').dataset.id, a = R.xtra.map(x => ({...x})), x = a.find(y => y.id === id);
+    x[e.target.dataset.x] = e.target.value; F().xtra = JSON.stringify(a); draw();
+  });
+  el('xlist').addEventListener('click', e => { if (e.target.dataset.x === 'del') editor.remove(e.target.closest('.pb-xrow').dataset.id); });
+
+  /* ---------- drawing ---------- */
+  function needQr() {
+    if (qrAsked || !E.usesQr(B.spec)) return;
+    qrAsked = true;
+    const s = document.createElement('script'); s.src = '/static/proofs/qr.js';
+    s.onload = () => { E.setQr(window.qrcode); if (B) draw(); }; s.onerror = () => { qrAsked = false; s.remove(); };
+    document.head.appendChild(s);
+  }
+  function draw() {
+    needQr();
+    R = E.render(B.spec);
+    syncForm();
+    const {W, H, size} = R, mm = x => (x * 25.4).toFixed(1), href = inlayRow().drawing, px = 2 * 0.96;      // shown at twice its real size
+    el('stage').innerHTML = `<div class="pb-sized"><div class="pb-dimw"><span>${size.w} in (${mm(size.w)} mm)</span></div>
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${(W * px).toFixed(1)}" height="${(H * px).toFixed(1)}" font-family="${E.FONT}" role="group" aria-label="Label preview">${E.artInner(R, href)}</svg>
+      <div class="pb-dimh"><span>${size.h} in<br>(${mm(size.h)} mm)</span></div></div>`;
+    if (B.step === 3) proofPreview(href);
+    HIST.push(text());
+    editor.drawn();
+    el('undo').disabled = !HIST.can(-1); el('redo').disabled = !HIST.can(1);
+    el('resetpos').hidden = !Object.keys(R.off).length;
+    showIssues(); showState();
+  }
+  /* The same drawing and rows the PDF gets. */
+  function proofPreview(href) {
+    const art = E.proofArt(R, href);
+    el('proof').innerHTML = `<div class="pb-pbar">RFID Tag: ${esc(F().inlay.replace(/^([A-Za-z]+)-(\d+)(-\w+)?$/, '$1 $2') || '-')}</div><div class="pb-part">${art}</div>
+      <div class="pb-pline">TAG PLACEMENT AS SEEN THROUGH THE FACE OF THE LABEL. TAG ORIENTATION MAY VARY.</div>
+      <dl>${E.pdfRows(B.spec, R).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
+  }
+  function showState() {
+    if (!B) return;
+    const block = R ? L.pdfBlock(R) : '', d = dirty();
+    el('title').textContent = B.title || 'New proof';
+    el('state').textContent = d ? 'Unsaved changes' : B.versionId ? 'Saved' : '';
+    el('save').disabled = B.busy; el('pdf').disabled = B.busy || !!block; el('pdfwhy').textContent = block;
+  }
+  function errLine(i) {
+    const id = i.id + '-err'; let m = document.getElementById(id);
+    if (!m) {
+      m = document.createElement('div'); m.className = 'pb-err'; m.id = id; (i.closest('label') || i).insertAdjacentElement('afterend', m);
+      i.setAttribute('aria-describedby', ((i.getAttribute('aria-describedby') || '') + ' ' + id).trim());
+    }
+    return m;
+  }
+  function showIssues() {
+    const bad = R.issues.filter(i => i.lv === 'bad'), all = B.step === 3 || B.visited.has(3), by = {};
+    el('status').className = 'pb-status ' + (bad.length ? 'bad' : R.open.length ? 'wait' : 'ok');
+    el('status').textContent = bad.length ? `${bad.length} thing${bad.length > 1 ? 's' : ''} to fix` : R.open.length ? `Waiting on ${R.open.length} answer${R.open.length > 1 ? 's' : ''} from the customer` : 'Ready to make the PDF';
+    el('openq').hidden = !R.open.length;
+    el('openq').innerHTML = `<b>Still needed from the customer</b><ul>${R.open.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+    el('checks').innerHTML = R.issues.map((i, n) => i.lv !== 'ok' && i.field ? `<button type="button" class="pb-iss ${i.lv}" data-issue="${n}">${esc(i.text)}</button>` : `<span class="pb-iss ${i.lv}">${esc(i.text)}</span>`).join('');
+    const un = B.spec.checks, wait = {1: un.nsDesc || un.nsItem || un.nsUpc, 2: un.nsPlen || un.nsPfx};
+    el('steps').querySelectorAll('button').forEach(b => {
+      const n = +b.dataset.step, nb = bad.filter(i => i.step === n).length, seen = B.visited.has(n) || all;
+      b.querySelector('small').textContent = nb && seen ? `${nb} to fix` : wait[n] ? 'Waiting' : '';
+      b.classList.toggle('fix', !!nb && seen);
+    });
+    bad.forEach(i => { if (i.field && !by[i.field]) by[i.field] = i.text; });
+    view.querySelectorAll('[data-f]').forEach(i => {
+      const t = (all || B.touched.has(i.dataset.f)) && by[i.dataset.f];
+      if (t) { i.classList.add('bad'); i.setAttribute('aria-invalid', 'true'); errLine(i).textContent = t; }
+      else if (i.hasAttribute('aria-invalid')) { i.classList.remove('bad'); i.removeAttribute('aria-invalid'); errLine(i).textContent = ''; }
+    });
+  }
+
+  /* ---------- steps ---------- */
+  function showStep(n) {
+    if (B.step !== n) B.visited.add(B.step);
+    B.step = n; editor.disarm();
+    view.querySelectorAll('.pb-step').forEach(s => { s.hidden = +s.dataset.step !== n; });
+    el('design').hidden = n === 3; el('proofbox').hidden = n !== 3; el('design').classList.toggle('pb-look', n === 2);
+    el('back').hidden = n === 1; el('next').hidden = n === 3; el('next').textContent = n < 3 ? `Next: ${STEPS[n + 1].toLowerCase()}` : '';
+    el('steps').querySelectorAll('button').forEach(b => { const on = +b.dataset.step === n; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); });
+    draw();
+  }
+  function goTo(field) {
+    const i = view.querySelector(`[data-f="${field}"]`); if (!i) return;
+    const d = i.closest('details'); if (d) d.open = true;
+    i.focus(); i.scrollIntoView({block: 'center'});
+  }
+  /* The spec sheet: every standard layout with its inlay's antenna, drawn by the same engine. */
+  function sheet(on) {
+    document.body.classList.toggle('pb-sheeting', on);
+    el('sheet').hidden = !on; el('work').hidden = on; el('sheetbtn').textContent = on ? 'Back to the label' : 'Spec sheet';
+    if (on) sheetRows();
+  }
+  function sheetRows() {
+    const drawing = s => (INLAYS.find(i => i.name === s.inlay) || {}).drawing;
+    el('sheetrows').innerHTML = E.SIZES.filter(s => !s.custom).map(s => `<section class="pb-srow"><div class="pb-sside"><b>${s.k}</b><span>${s.w} x ${s.h} in</span><span>Inlay ${esc(s.inlay)}</span></div>
+      ${[1, 2, 3].map(v => {
+        const spec = E.newSpec(s.k); Object.assign(spec.fields, {desc: 'Item Description', item: 'Item Number', upc: '012345678905'}); Object.assign(spec.checks, E.showChecks(E.PRESETS(s.k, v)));
+        const r = E.render(spec);
+        return `<button type="button" class="pb-scell" data-use="${s.k}${v}"><span><b>${s.k}${v}</b> ${esc(E.layoutName(s.k, v, r.show))}</span>
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${r.W} ${r.H}" style="max-width:${(r.W * 0.96).toFixed(1)}px" font-family="${E.FONT}" aria-hidden="true">${drawing(s) ? E.artInner(r, drawing(s)) : r.inner}</svg></button>`;
+      }).join('')}</section>`).join('');
+  }
+
+  view.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || !B) return;
+    const d = b.dataset;
+    if (d.step) showStep(+d.step);
+    else if (b.id === 'pb-next') showStep(B.step + 1);
+    else if (b.id === 'pb-back') showStep(B.step - 1);
+    else if (d.k) { sizeMsg(''); setSize(d.k, R.v); draw(); }
+    else if (d.v) { F().offs = ''; setShow(E.PRESETS(B.spec.size, +d.v)); draw(); }
+    else if (d.use) { sizeMsg(''); setSize(d.use[0], +d.use[1]); sheet(false); showStep(1); }
+    else if (d.issue) { const i = R.issues[+d.issue]; showStep(i.step); goTo(i.field); }
+    else if (b.id === 'pb-sheetbtn') sheet(el('sheet').hidden);
+    else if (b.id === 'pb-resetpos') { F().offs = ''; draw(); }
+    else if (b.id === 'pb-undo') undo(-1);
+    else if (b.id === 'pb-redo') undo(1);
+  });
+  function undo(d) { const s = HIST.go(d); if (s === null) return; B.spec = JSON.parse(s); editor.disarm(); fillForm(); draw(); }
+  document.addEventListener('keydown', e => {
+    if (!B || B.busy || !view.classList.contains('on') || !(e.ctrlKey || e.metaKey) || e.altKey || document.querySelector('.ov.on')) return;
+    const k = e.key.toLowerCase();
+    if (k === 's') { e.preventDefault(); if (!e.repeat) builderSave(); return; }
+    if (B.step !== 1 || !el('sheet').hidden || e.target.closest('input,textarea,select')) return;
+    if (k === 'z') { e.preventDefault(); undo(e.shiftKey ? 1 : -1); } else if (k === 'y') { e.preventDefault(); undo(1); }
+  });
+
+  el('sizes').innerHTML = E.SIZES.filter(s => !s.custom).map(s => `<button type="button" data-k="${s.k}"><b>${s.k}</b> ${s.w} x ${s.h}</button>`).join('');
+  el('vars').innerHTML = [1, 2, 3].map(n => `<button type="button" data-v="${n}">${E.VARS[n][0]}</button>`).join('');
+  el('scheme').innerHTML = options(Object.entries(E.SCHEMES).map(([k, s]) => [k, s.label]));
+  el('bctype').innerHTML = options(Object.entries(E.BC_NAMES));
+  el('plen').innerHTML = options([['', 'Choose…'], ...[6, 7, 8, 9, 10, 11, 12].map(n => [n, `${n} digits`])]);
+  el('locking').innerHTML = options([['', 'Choose…'], ...E.LOCKING.map(x => [x, x])]);
+  const editor = window.LabelEditor({stage: el('stage'), toolbar: el('toolbar'), hint: el('armhint'), file: el('imgfile'), live: el('live'),
+    spec: () => B && B.spec, result: () => R, draw, fill: fillForm, active: () => !!B && B.step === 1 && !B.busy});
+
+  Object.assign(window, {builderOpen, builderLeave, builderSpec, builderApply, builderSave, builderMakePdf, builderOpenFile: openFile, builderDirty: dirty});
+})();

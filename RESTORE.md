@@ -38,6 +38,8 @@ Job folders and Master Templates are on the share, which IT backs up. A restore 
   are merged, every range in the current database is kept, and it stops with a warning if any
   series' next number is lower than before.
 - Job numbers never go backwards.
+- Proofs are never lost. Proofs, approvals and inlays added since the backup stay, whether you keep or drop
+  jobs. Proofs only the backup has are added.
 - It never overwrites without a copy: everything that was there is saved first in
   `restore_safety_<date>` next to the app, with `restore_log.txt`.
 - It keeps your current config.ini. If the backup's differs, it is saved beside it as

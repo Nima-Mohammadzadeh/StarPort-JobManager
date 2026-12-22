@@ -1,4 +1,6 @@
 """Seeds the demo database through the app's own API (test client), so the data is realistic."""
+import io
+import os
 import sys
 
 site = sys.argv[1]
@@ -46,6 +48,17 @@ for cust, sheet, tk in (("CDO", "cdo_seq", "40180"), ("GO2", "go2_rand", "40181"
     ids.append((r.get("job") or {}).get("id") or r.get("id"))
 
 
+def ready(j, skip=()):
+    """Close the Ready to run checklist, except the lines in skip."""
+    d = c.get(f"/api/jobs/{j}").get_json()
+    lines = d["job"]["ready"]["lines"]
+    if not next(l for l in lines if l["key"] == "layout")["done"]:
+        c.patch(f"/api/jobs/{j}", json={"inlay_type": "Dogbone", "ribbon": "R110"})
+    for l in lines:
+        if not l["done"] and l["key"] != "layout" and l["key"] not in skip:
+            post(f"/api/jobs/{j}/ready", {"line": l["key"], "answer": d["rolls"][0]["epc_start"][-5:] if l["input"] else (l["options"] or [None])[-1], "done": True, "operator": "Dana"})
+
+
 def roll(j, n, status, who, note=""):
     post(f"/api/jobs/{j}/rolls/{n}", {"status": status, "operator": who, "note": note})
 
@@ -55,7 +68,14 @@ def note(j, body, who, rn=None, imp=False):
 
 
 def status(j, s):
+    if s == "In Progress":
+        ready(j)
     c.patch(f"/api/jobs/{j}", json={"status": s, "operator": "Dana"})
+
+
+def hold(j, reason, waiting_on, note=""):
+    c.patch(f"/api/jobs/{j}", json={"status": "On Hold", "operator": "Dana",
+                                    "hold": {"reason": reason, "waiting_on": waiting_on, "note": note}})
 
 
 # Job 1: in progress, mixed roll states.
@@ -89,7 +109,7 @@ printer(b, 9, "P2", "Sam")
 printer(b, 10, "P3", "Priya")
 
 # Job 3: on hold. Job 4: all rolls done (shows the Mark complete prompt). Job 5, 6: queued.
-status(ids[2], "In Progress"); roll(ids[2], 1, "complete", "Sam"); status(ids[2], "On Hold")
+status(ids[2], "In Progress"); roll(ids[2], 1, "complete", "Sam"); hold(ids[2], "Proof", "Dana", "New artwork approval")
 note(ids[2], "Waiting on new artwork approval.", "Dana", imp=True)
 status(ids[3], "In Progress")
 for n in (1, 2, 3):
@@ -117,11 +137,138 @@ for i in range(50):
         status(jid, "In Progress")
         for n in range(1, random.randint(2, 4)):
             roll(jid, n, "complete", random.choice(["Sam", "Priya"]))
+    elif k == 4 and jid and i % 10 == 4:
+        ready(jid)                                       # ready to run
+    elif k == 4 and jid:
+        ready(jid, ("material", "location"))             # 4 of 6
     elif k == 2 and jid:
-        status(jid, "On Hold")
+        hold(jid, *[("Material", "Purchasing", "Short 400 labels"), ("Missing info", "Customer service"),
+                    ("Customer change", "Prepress", "New UPC coming"), ("Equipment", "Sam")][i // 5 % 4])
     elif k == 3 and jid:
         status(jid, "In Progress")
         for n in range(1, qty // lpr + 1):
             roll(jid, n, "complete", "Sam")
         status(jid, "Complete")
 print("seeded", ids)
+
+
+# ---- Proofs: 12 registry rows imported from a small workbook, then uploads, a second version and an approval.
+def tiny_pdf(lines):
+    """A valid one-page PDF (5.75 x 5.5 in, Helvetica) showing the lines, so previews aren't blank."""
+    esc = lambda t: t.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+    text = "BT /F1 18 Tf 30 340 Td 24 TL " + " T* ".join(f"({esc(t)}) Tj" for t in lines) + " ET"
+    stream = text.encode("latin-1", "replace")
+    objs = [b"<< /Type /Catalog /Pages 2 0 R >>",
+            b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 414 396] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+            b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream",
+            b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    out, offs = b"%PDF-1.4\n", []
+    for i, o in enumerate(objs, 1):
+        offs.append(len(out))
+        out += b"%d 0 obj\n" % i + o + b"\nendobj\n"
+    xref = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1)
+    out += b"".join(b"%010d 00000 n \n" % o for o in offs)
+    return out + b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, xref)
+
+
+def upload(url, pdf, fields):
+    r = c.post(url, data={**fields, "file": (io.BytesIO(pdf), "proof.pdf")}, content_type="multipart/form-data",
+               headers={"X-Operator": "Dana"})
+    if r.status_code >= 400:
+        print("FAILED", url, r.status_code, r.get_json())
+    return r.get_json()
+
+
+proof_root = os.path.join(site, "proofs")
+# customer, kind, item, description, size, width, height, date
+PROOFS = [
+    ("Acme Apparel", "UPC", "012345678905", "Care label, woven", '1" x 2"', 1.0, 2.0, "2026-09-14"),
+    ("Acme Apparel", "UPC", "012345000019", "Size tab, woven", '1" x 1"', 1.0, 1.0, "2026-10-02"),
+    ("Northwind Retail", "UPC", "036000291452", "Hang tag", '2" x 3"', 2.0, 3.0, "2026-08-21"),
+    ("Northwind Retail", "UPC", "036000200027", "Shelf strip", '3" x 1"', 3.0, 1.0, "2026-10-19"),
+    ("Contoso Footwear", "UPC", "042100005264", "Shoe box label", '4" x 2"', 4.0, 2.0, "2026-07-30"),
+    ("Contoso Footwear", "UPC", "042100000038", "Insole tag", '2" x 1"', 2.0, 1.0, "2026-11-04"),
+    ("Fabrikam Goods", "UPC", "012345678905", "Size sticker", '1" x 1"', 1.0, 1.0, "2026-09-03"),
+    ("Fabrikam Goods", "UPC", "012345000026", "Carton label", '4" x 3"', 4.0, 3.0, "2026-11-12"),
+    ("Tailspin Outdoor", "UPC", "049000028911", "Price tag", '2" x 1"', 2.0, 1.0, "2026-10-08"),
+    ("Tailspin Outdoor", "UPC", "049000000045", "Pack hang tag", '2" x 4"', 2.0, 4.0, "2026-11-20"),
+    ("Northwind Retail", "Non-UPC", "Stock 3x1", "Plain stock label", '3" x 1"', 3.0, 1.0, "2026-08-02"),
+    ("Contoso Footwear", "Non-UPC", "Tray tag", "Tray tag, no barcode", '4" x 1"', 4.0, 1.0, "2026-09-25"),
+]
+pf = lambda i: f"PF-DEMO{i:012d}"
+rows, files = [], {}
+for i, (cust, kind, item, desc, size, w, h, date) in enumerate(PROOFS, 1):
+    path = os.path.join(proof_root, cust, f"{cust} - {pf(i)} - {date}.pdf")
+    files[path] = tiny_pdf([cust, desc, f"{kind}: {item}", f"Size {size}", pf(i), date])
+    rows.append([pf(i), cust, kind, item, size, w, h, "in", date, path, path, "PDF", "", "Low", "Reviewed", None,
+                 "PDF Ready", None, "Unique", desc])
+old_path = os.path.join(proof_root, "_Superseded_Proofs", pf(13), "Acme Apparel - old.pdf")
+files[old_path] = tiny_pdf(["Acme Apparel", "Care label, woven", "Older version, logo smaller", pf(13)])
+old = list(rows[0]); old[0] = pf(13); old[8] = "2026-06-10"; old[9] = old[10] = old_path
+revs = [old + [None, "2026-09-14 09:30:00", pf(1), old_path, old_path]]
+for path, data in files.items():
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as fh:
+        fh.write(data)
+
+from openpyxl import Workbook  # noqa: E402
+HDR = ["Proof ID", "Customer", "UPC / Non-UPC", "UPC / Item Number", "Label Size", "Width", "Height", "Units",
+       "Date Last Modified", "PDF Path", "Source Path", "Source Type", "PDF SHA-256", "Extraction Quality",
+       "Review Status", "Notes", "Conversion Status", "Last Scanned", "Duplicate Status", "Item Description"]
+wb = Workbook()
+ws = wb.active
+ws.title = "Proof Registry"
+ws.append(["PROOF REGISTRY"]); ws.append([]); ws.append([]); ws.append(HDR)
+for r in rows:
+    ws.append(r)
+w2 = wb.create_sheet("Proof Revisions")
+w2.append(HDR + ["Size Source", "Superseded At", "Replacement Proof ID", "Previous Actual PDF Path", "Archived PDF Path"])
+for r in revs:
+    w2.append(r)
+reg = os.path.join(proof_root, "_Proof_Registry", "Proof_Registry.xlsx")
+os.makedirs(os.path.dirname(reg), exist_ok=True)
+wb.save(reg)
+
+r = c.post("/api/proofs/import", headers={"X-Operator": "Dana"})
+if r.status_code >= 400 or r.get_json().get("problems"):
+    print("FAILED /api/proofs/import", r.status_code, r.get_json())
+
+up1 = upload("/api/proofs", tiny_pdf(["Tailspin Outdoor", "Swing tag", "UPC: 049000000052", "Awaiting approval"]),
+             {"customer": "Tailspin Outdoor", "item": "049000000052", "kind": "upc", "description": "Swing tag",
+              "label_size": '2" x 3"', "note": "First draft from the customer's artwork"})
+up2 = upload("/api/proofs", tiny_pdf(["Fabrikam Goods", "Gift box seal", "Item: Gift seal", "Awaiting approval"]),
+             {"customer": "Fabrikam Goods", "item": "Gift seal", "kind": "item", "description": "Gift box seal",
+              "label_size": '1" x 1"'})
+pid = (c.get("/api/proofs?q=Hang+tag&customer=Northwind+Retail").get_json()["proofs"] or [{}])[0].get("id")
+upload(f"/api/proofs/{pid}/versions", tiny_pdf(["Northwind Retail", "Hang tag", "Version 2", "Logo moved left"]),
+       {"note": "Logo moved left at the customer's request"})
+if up1:
+    post(f"/api/proofs/versions/{up1['version_id']}/approve",
+         {"on": "2026-12-15", "by": "Kim Alvarez", "reference": "Email from Kim, 15 Dec"}, headers={"X-Operator": "Dana"})
+
+from datetime import datetime, timedelta  # noqa: E402
+
+
+# Two proofs from the builder: a draft still waiting on the customer, and one with its PDF.
+def built(customer, upc, desc, item, request=None, **more):
+    spec = {"v": 1, "size": "L", "w": 1.764, "h": 0.718,
+            "fields": {"customer": customer, "desc": desc, "item": item, "upc": upc, "scheme": "SGTIN-96", "gcp": "0" + upc[:6],
+                       "serial": "26000000001", "inlay": "EOS-241-M830", "dmnumber": "N/A", "locking": "Permalock",
+                       "printcolor": "Black", "clientcode": item, "qty": "5000", "ref": "", "offs": "", "xtra": "", **more},
+            "checks": {"sd": True, "sn": True, "su": True, "sb": False, "se": True, "nsItem": not item}}
+    return post("/api/proofs/drafts", {"spec": spec, "request": request}, headers={"X-Operator": "Dana"})
+
+
+built("Contoso Footwear", "042100000054", "Trail runner insole", "", locking="", request={
+    "asked_by": "Maria", "needed_by": f"{datetime.now() + timedelta(days=2):%Y-%m-%d}",
+    "request": "Hi, Contoso wants a proof for the new insole tag, 5,000 pcs.\nThe item number is still to come."})
+made = built("Northwind Retail", "036000200034", "Shelf talker", "NW-20")
+if made:
+    import proof_library  # noqa: E402
+    db = A.get_db()
+    proof_library.file_draft(db, made["version_id"], made["spec"], tiny_pdf(["Northwind Retail", "Shelf talker", "NW-20", "036000200034"]),
+                             "Dana", datetime.now())
+    db.commit(); db.close()
+print("proofs seeded")

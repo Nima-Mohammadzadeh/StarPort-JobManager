@@ -43,10 +43,11 @@ a second, empty one. A database newer than the app is refused the same way.
   next to the original range), rolls continue the numbering and files are named `_ADD<n>`; existing files and rolls
   never change. A completed job reopens. Each addition is stored in `job_additions`, which the serial safety nets,
   backups and the restore tool all read.
-- **Proofs**: a new job with a UPC looks it up in the proof registry (`Proof_Registry.xlsx`, sheet Proof Registry,
-  columns UPC / Item Number; path in `config.ini` under `[proofs]`), copies the approved PDF to the job's `Proof` folder,
-  checks it against the registry's SHA-256 and prints it on the host PC's default printer. With several proofs, this
-  customer's newest is used and a warning shows. No match, an unreachable `Z:` or a missing PDF only adds a warning.
+- **Proofs**: a new job with a UPC looks for its approved proof on the Proofs screen, and in the proof registry (`Proof_Registry.xlsx`,
+  sheet Proof Registry, path in `config.ini` under `[proofs]`) for proofs that were never imported. It copies the PDF to the
+  job's `Proof` folder, checks it against the saved SHA-256 and prints it on the host PC's default printer. With several proofs,
+  this customer's newest is used and a warning shows. A job made before its proof is approved is listed in Needs attention,
+  with **Get approved proof** once it is. No match, an unreachable `Z:` or a missing PDF only adds a warning.
   The registry is read-only. `auto_print = 0` copies without printing; `print_command` can name SumatraPDF.
 - **Silent printing on the host PC**: when a job with rolls is created, the host turns the roll sheet into a PDF with Edge
   or Chrome (no window), saves it as `Print\Roll sheet.pdf`, prints it, then prints the proof. Nobody needs setup on their

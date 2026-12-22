@@ -21,6 +21,8 @@ port = 5050
 # "UPC / Item Number"), copy the PDF into the job's Proof folder and print it on THIS PC's default printer.
 # If the workbook can't be reached, jobs are made as usual with no proof.
 registry      = Z:\Proofs\_Proof_Registry\Proof_Registry.xlsx
+# Where Job Manager files proof PDFs. Blank = the folder two levels above the registry workbook (Z:\Proofs).
+# folder        = Z:\Proofs
 auto_print    = 1
 # Blank = the PDF app's own Print command. For no flash of a viewer window, install SumatraPDF and use:
 # print_command = "C:\Program Files\SumatraPDF\SumatraPDF.exe" -print-to-default -silent "{file}"
@@ -33,3 +35,8 @@ print_command =
 roll_sheet = host
 # Blank = find Microsoft Edge or Chrome by itself.
 browser =
+
+[checklist]
+# yes = every new job gets the Ready to run checklist and can't start until all its lines are closed.
+# no  = new jobs don't get it. Jobs that already have one keep it.
+new_jobs = yes

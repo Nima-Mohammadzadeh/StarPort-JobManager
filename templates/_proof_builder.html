@@ -1,0 +1,125 @@
+  <!-- Proof builder: static/proofs/builder.js fills it in. data-f is a field of the label's spec, data-c a tick. -->
+  <section class="view" id="v-proofbuilder">
+    <div class="bar" id="pb-head">
+      <h2 id="pb-title">New proof</h2><span id="pb-state" role="status"></span>
+      <div class="tl-acts">
+        <button class="btn" type="button" id="pb-sheetbtn">Spec sheet</button>
+        <label class="btn" title="A .json file saved by the Label Spec Builder">Open spec file<input type="file" accept=".json,application/json" hidden onchange="builderOpenFile(this)"></label>
+        <button class="btn" type="button" onclick="showView('proofs')">Close</button>
+        <button class="btn primary" type="button" id="pb-save" onclick="builderSave()">Save draft</button>
+      </div>
+    </div>
+    <div id="pb-msg" role="alert"></div>
+    <div id="pb-live" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)"></div>
+
+    <div class="panel" id="pb-sheet" style="max-width:none" hidden>
+      <div class="bar pb-noprint"><span class="pb-hint">Pick a layout to use its size, inlay and what prints.</span><div class="tl-acts"><button class="btn" type="button" onclick="window.print()">Print</button></div></div>
+      <div id="pb-sheetrows"></div>
+    </div>
+
+    <div id="pb-work">
+      <div class="seg pb-steps" id="pb-steps">
+        <button type="button" data-step="1">1 Label<small></small></button><button type="button" data-step="2">2 Encoding<small></small></button><button type="button" data-step="3">3 Review and proof<small></small></button>
+      </div>
+      <div class="pb-grid">
+        <div>
+          <div class="panel pb-step stack" data-step="1">
+            <label class="f">Item description<input class="i" id="pb-desc" data-f="desc" placeholder="Product name as the customer wants it" autocomplete="off"></label>
+            <label class="pb-wait"><input type="checkbox" data-c="nsDesc"> Waiting on customer</label>
+            <label class="f">Item number<input class="i" id="pb-item" data-f="item" placeholder="Item or SKU number" autocomplete="off"></label>
+            <label class="pb-wait"><input type="checkbox" data-c="nsItem"> Waiting on customer</label>
+            <label class="f">UPC / EAN<input class="i data" id="pb-upc" data-f="upc" inputmode="numeric" maxlength="14" placeholder="12 or 13 digits" autocomplete="off" aria-describedby="pb-upchint"></label>
+            <div class="pb-hint" id="pb-upchint"></div>
+            <label class="pb-wait"><input type="checkbox" data-c="nsUpc"> Waiting on customer</label>
+            <div class="pb-fld" id="pb-bcbox">
+              <label class="f">Barcode type<select class="i" id="pb-bctype" data-f="bctype"></select></label>
+              <div id="pb-bcsrcbox"><label class="f">Barcode holds<select class="i" id="pb-bcsrc" data-f="bcsrc"></select></label></div>
+              <div id="pb-bctextbox"><label class="f">Barcode text<input class="i" id="pb-bctext" data-f="bctext" placeholder="Text or web address" autocomplete="off"></label></div>
+              <div class="pb-hint" id="pb-bchint"></div>
+            </div>
+            <div id="pb-xbox"><b style="font-size:12.5px">Added items</b><div id="pb-xlist"></div></div>
+            <label class="f">Client item code<input class="i data" id="pb-clientcode" data-f="clientcode" maxlength="80" autocomplete="off"></label>
+            <div class="grid2">
+              <label class="f">Inlay<select class="i" id="pb-inlay" data-f="inlay"></select></label>
+              <label class="f">Print color<select class="i" id="pb-printcolor" data-f="printcolor"></select></label>
+            </div>
+            <div class="pb-hint">Choosing an inlay also picks the label size it fits. The print color is not shown on the proof.</div>
+          </div>
+
+          <div class="panel pb-step stack" data-step="2" hidden>
+            <label class="f">Scheme<select class="i" id="pb-scheme" data-f="scheme"></select></label>
+            <div id="pb-filterbox"><label class="f">What is the tag on?<select class="i" id="pb-filter" data-f="filter"></select></label></div>
+            <div class="pb-fld" data-fam="sgtin sscc grai giai">
+              <label class="f">GS1 company prefix<input class="i data" id="pb-gcp" data-f="gcp" inputmode="numeric" maxlength="12" placeholder="From the customer, e.g. 0614141" autocomplete="off" aria-describedby="pb-gcphint"></label>
+              <div class="pb-hint" id="pb-gcphint"></div>
+              <label class="pb-wait"><input type="checkbox" data-c="nsPlen"> Waiting on customer</label>
+              <div data-fam="sgtin"><label class="f">Company prefix length<select class="i" id="pb-plen" data-f="plen"></select></label></div>
+              <div class="pb-hint" id="pb-split"></div>
+              <div data-fam="sscc"><label class="f">Extension digit<input class="i data" id="pb-ssccext" data-f="ssccext" inputmode="numeric" maxlength="1" autocomplete="off"></label>
+                <div class="pb-hint">First digit of the SSCC, set by the customer. Usually 0.</div></div>
+              <div data-fam="grai"><label class="f">Asset type<input class="i data" id="pb-assettype" data-f="assettype" inputmode="numeric" maxlength="6" autocomplete="off"></label>
+                <div class="pb-hint" id="pb-athint"></div></div>
+            </div>
+            <div class="pb-fld" data-fam="pfx">
+              <label class="f">Customer EPC prefix (hex)<input class="i data" id="pb-hexprefix" data-f="hexprefix" maxlength="31" placeholder="From the customer, e.g. E2801190" autocomplete="off"></label>
+              <label class="pb-wait"><input type="checkbox" data-c="nsPfx"> Waiting on customer</label>
+              <div class="grid2">
+                <label class="f">EPC length<select class="i" id="pb-epcbits" data-f="epcbits"><option value="96">96 bits (24 hex)</option><option value="128">128 bits (32 hex)</option></select></label>
+                <label class="f">Serial is written as<select class="i" id="pb-serfmt" data-f="serfmt"><option value="hex">Hex count</option><option value="dec">Decimal digits</option></select></label>
+              </div>
+              <div class="pb-hint" id="pb-pfxhint"></div>
+            </div>
+            <div id="pb-sertextbox"><label class="f">Serial starts with (optional)<input class="i data" id="pb-sertext" data-f="sertext" maxlength="19" placeholder="e.g. A" autocomplete="off"></label></div>
+            <label class="f"><span id="pb-seriallabel">Starting serial number</span><input class="i data" id="pb-serial" data-f="serial" inputmode="numeric" autocomplete="off" aria-describedby="pb-serialnote"></label>
+            <div class="pb-hint" id="pb-serialnote"></div>
+            <div class="grid2">
+              <label class="f">Locking status<select class="i" id="pb-locking" data-f="locking"></select></label>
+              <label class="f">Data Matrix number<input class="i data" id="pb-dmnumber" data-f="dmnumber" maxlength="80" autocomplete="off"></label>
+            </div>
+            <label class="f">Notes for the encoding and print team<textarea class="i" id="pb-notes" data-f="notes" maxlength="2000"></textarea></label>
+          </div>
+
+          <div class="pb-step" data-step="3" hidden>
+            <div class="panel stack">
+              <label class="f">Customer<input class="i" id="pb-customer" data-f="customer" list="dl-pr-customers" maxlength="120" autocomplete="off"></label>
+              <div class="grid2">
+                <label class="f">PO or reference<input class="i" id="pb-ref" data-f="ref" maxlength="80" autocomplete="off"></label>
+                <label class="f">Number of labels<input class="i data" id="pb-qty" data-f="qty" type="number" min="1" step="1"></label>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="pb-status" id="pb-status" role="status"></div>
+              <div class="pb-open" id="pb-openq"></div>
+              <div class="pb-checks" id="pb-checks"></div>
+            </div>
+          </div>
+          <div class="pb-nav"><button class="btn" type="button" id="pb-back">Back</button><button class="btn primary" type="button" id="pb-next">Next</button></div>
+        </div>
+
+        <div class="pb-side">
+          <div id="pb-req" hidden></div>
+          <div class="panel" id="pb-design">
+            <div class="pb-edit">
+              <div class="pb-row"><span class="lab">Size</span><div class="seg sm" id="pb-sizes" role="group" aria-label="Label size in inches"></div>
+                <span class="pb-hint">or</span><input class="i" id="pb-cw" data-f="cw" type="number" step="0.01" min="1" max="8" placeholder="W in" aria-label="Custom width in inches"><input class="i" id="pb-ch" data-f="ch" type="number" step="0.01" min="0.5" max="6" placeholder="H in" aria-label="Custom height in inches"></div>
+              <div class="pb-row"><span class="lab">Layout</span><div class="seg sm" id="pb-vars" role="group" aria-label="Layout"></div><span class="data pb-hint" id="pb-code" title="Layout code"></span></div>
+              <div class="pb-sizemsg" id="pb-sizemsg" role="status" hidden></div>
+              <div class="pb-tools" id="pb-toolbar" role="toolbar" aria-label="Add to label">
+                <button type="button" class="pb-tb" id="pb-undo" title="Undo (Ctrl+Z)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6 4.5 10.5 9 15"/><path d="M4.5 10.5H14a5.5 5.5 0 0 1 0 11h-3"/></svg><span>Undo</span></button>
+                <button type="button" class="pb-tb" id="pb-redo" title="Redo (Ctrl+Y)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l4.5 4.5L15 15"/><path d="M19.5 10.5H10a5.5 5.5 0 0 0 0 11h3"/></svg><span>Redo</span></button>
+              </div>
+              <input type="file" id="pb-imgfile" accept="image/png,image/jpeg,image/webp" hidden>
+              <div class="pb-arm" id="pb-armhint" role="status" hidden></div>
+            </div>
+            <div class="pb-stage" id="pb-stage"></div>
+            <div class="pb-row" style="margin:9px 0 0"><span class="pb-hint pb-edit" style="flex:1 1 260px">Drag items to move them, or click one and use the arrow keys (Shift for bigger steps). Delete removes it, + and - resize it.</span>
+              <button class="btn sm pb-edit" type="button" id="pb-resetpos" style="margin-left:auto" hidden>Reset positions</button></div>
+          </div>
+          <div class="panel" id="pb-proofbox" hidden>
+            <div class="pb-pdfrow"><span class="pb-hint" id="pb-pdfwhy"></span><button class="btn primary" type="button" id="pb-pdf" onclick="builderMakePdf()">Make PDF</button></div>
+            <div class="pb-page" id="pb-proof"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>

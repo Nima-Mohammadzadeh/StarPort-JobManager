@@ -17,11 +17,11 @@ test('in progress with rolls', () => {
   });
 });
 
-test('no rolls: no Roll tracking button, no hold when pending', () => {
+test('no rolls: no Roll tracking button, hold is offered when pending', () => {
   const a = jpActions({status: 'Pending'}, 0);
   assert.deepStrictEqual(a.front, ['open_folder', 'edit']);
   assert.strictEqual(a.primary.label, 'Start job');
-  assert.ok(!a.menu.includes('hold'));
+  assert.ok(a.menu.includes('hold'));
 });
 
 test('archived: no status button, no hold or priority, can move back', () => {
@@ -38,6 +38,8 @@ test('in priority offers remove, not add', () => {
 
 test('each status label', () => {
   assert.deepStrictEqual(jpActions({status: 'On Hold'}, 1).primary, {label: 'Resume job', status: 'In Progress'});
+  assert.deepStrictEqual(jpActions({status: 'On Hold', resume_to: 'Pending'}, 1).primary, {label: 'Resume job', status: 'Pending'});
+  assert.ok(!jpActions({status: 'On Hold'}, 1).menu.includes('hold'));
   assert.deepStrictEqual(jpActions({status: 'Complete'}, 1).primary, {label: 'Reopen job', status: 'In Progress'});
   assert.deepStrictEqual(jpActions({status: 'Cancelled'}, 1).primary, {label: 'Reopen job', status: 'Pending'});
 });
