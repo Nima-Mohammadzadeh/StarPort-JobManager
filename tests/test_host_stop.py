@@ -76,3 +76,28 @@ def test_background_work_does_not_start_while_stopping(web):
     web.stop()
     with web.gate.work() as ok:
         assert not ok
+
+
+def test_a_second_stop_cannot_reopen_saving(web):
+    """Two update windows: the one that gives up must not let saves in while the other is still closing the app."""
+    web.gate.enter()                                                        # a long save
+    results = []
+    first = threading.Thread(target=lambda: results.append(web.gate.stop(2)))
+    first.start()
+    time.sleep(0.2)
+    assert web.gate.stop(0.1) is False                                      # refused, and changes nothing
+    assert not web.gate.enter()
+    web.gate.leave()
+    first.join()
+    assert results == [True] and web.gate.stopping
+
+
+def test_a_second_copy_of_the_app_keeps_the_running_apps_token(tmp_path):
+    import socket
+    import host_stop
+    with socket.socket() as running:
+        running.bind(("127.0.0.1", 0))
+        running.listen()
+        (tmp_path / host_stop.TOKEN_FILE).write_text("first")
+        host_stop.write_token(str(tmp_path), "0.0.0.0", running.getsockname()[1])
+    assert (tmp_path / host_stop.TOKEN_FILE).read_text() == "first"

@@ -237,7 +237,7 @@ def request_stop(root, host, port):
 
 def close_app(root, paths):
     """Close the app, then keep its port until the work is done."""
-    print("Closing Job Manager...")
+    print("Closing Job Manager. Leave this window open...")
     request_stop(root, paths["host"], paths["port"])
     return hold_port(paths["host"], paths["port"])
 

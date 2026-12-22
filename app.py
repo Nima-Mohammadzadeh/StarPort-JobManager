@@ -5045,7 +5045,7 @@ if __name__ == "__main__":
         print("=" * 64)
         raise SystemExit(1)
     serial_startup()
-    host_stop.write_token(os.path.dirname(os.path.abspath(__file__)))
+    host_stop.write_token(os.path.dirname(os.path.abspath(__file__)), HOST, PORT)
     init_backup_state()
     start_backup_scheduler()
     start_template_sync()

@@ -6,6 +6,7 @@ and the app exits only when the running ones have finished.
 """
 import os
 import secrets
+import socket
 import sys
 import threading
 import time
@@ -44,9 +45,12 @@ class Gate:
                 self.leave()
 
     def stop(self, timeout, idle=lambda: True):
-        """Wait for the running work. If it takes too long, carry on as before and return False."""
+        """Wait for the running work. If it takes too long, carry on as before and return False.
+        One stop at a time: a second one is refused, so it can't undo the first by giving up."""
         deadline = time.time() + timeout
         with self._cond:
+            if self.stopping:
+                return False
             self.stopping = True
             while self._running or not idle():
                 if time.time() >= deadline:
@@ -60,8 +64,15 @@ GATE = Gate()
 _token = None
 
 
-def write_token(folder):
+def write_token(folder, host=None, port=None):
+    """A new token for this run. Left alone when the app already answers on the port (run.bat opened twice)."""
     global _token
+    if port:
+        try:
+            socket.create_connection(("127.0.0.1" if host in ("0.0.0.0", "") else host, port), timeout=1).close()
+            return None
+        except OSError:
+            pass
     _token = secrets.token_hex(16)
     with open(os.path.join(folder, TOKEN_FILE), "w", encoding="utf-8") as fh:
         fh.write(_token)
@@ -72,8 +83,8 @@ def token_matches(given):
     return bool(_token) and secrets.compare_digest(_token.encode(), (given or "").encode())
 
 
-def exit_soon(delay=0.5):
-    """End the process once the answer has gone out."""
+def exit_soon(delay=3):
+    """End the process once the answers still being sent, such as a download, have gone out."""
     def end():
         sys.stdout.flush()
         os._exit(EXIT_CODE)
