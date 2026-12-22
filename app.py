@@ -60,6 +60,8 @@ from lists import CUSTOMERS, LABEL_SIZES, RIBBONS
 import stock_parts as STOCK
 import ribbon as RIBBON
 import data_rolls as DATA_ROLLS
+import template_groups as TGROUPS
+import template_zip as TZIP
 import help_pages as HELP
 import help_store as HELP_STORE
 
@@ -3135,7 +3137,7 @@ def match_templates(upc="", customer="", label_size="", part_number="", limit=8)
                 seen[k].update(id=r["id"], file_path=r["file_path"], name=r["name"])
             continue
         seen[k] = r; uniq.append(r)
-    out = uniq[:limit]
+    out = _prefer_newest(uniq)[:limit]
 
     thumbs = set()
     try:
@@ -3156,6 +3158,37 @@ def match_templates(upc="", customer="", label_size="", part_number="", limit=8)
         elif top["score"] >= 70 and not tied:
             confidence, auto = "guess", top["id"]
     return {"candidates": out, "auto_id": auto, "confidence": confidence, "ambiguous": ambiguous}
+
+
+def _prefer_newest(cands):
+    """An older version never ranks above the newest file of the same label: it drops just below it, and the newest is
+    added when the matching didn't list it. Each candidate gets "newer": that newest file, or None."""
+    if not cands:
+        return cands
+    with DB.connect() as conn:
+        every = _tpl_index(conn)
+    groups, by_id = TGROUPS.by_label(every), {r["id"]: r for r in every}
+    listed = {c["id"]: c for c in cands}
+    for c in list(cands):
+        n = TGROUPS.newer(by_id[c["id"]], groups, os.path.isfile) if c["id"] in by_id else None
+        c["newer"] = _tpl_newer_public(n)
+        if not n:
+            continue
+        top = listed.get(n["id"])
+        if not top:
+            top = listed[n["id"]] = {"id": n["id"], "name": n["name"], "file_path": n["file_path"], "score": c["score"],
+                                     "file_name": re.split(r"[\\/]", n["file_path"])[-1], "newer": None,
+                                     "reasons": [w for w in c["reasons"] if not w.startswith("Used before")]}
+            cands.append(top)
+        if "Newest file" not in top["reasons"]:
+            top["reasons"] = top["reasons"] + ["Newest file"]
+        top["score"] = max(top["score"], c["score"])
+        c["reasons"] = ["Older version"] + c["reasons"]
+    for c in cands:                                          # after every score is final
+        if c["newer"]:
+            c["score"] = min(c["score"], listed[c["newer"]["id"]]["score"] - 1)
+    cands.sort(key=lambda r: (-r["score"], r["file_name"].lower()))
+    return cands
 
 
 _last_sync = {"t": 0.0}
@@ -3280,6 +3313,45 @@ def _tpl_public(r, root, thumbs, used):
             "used": used.get(base.lower(), 0)}
 
 
+def _tpl_index(conn):
+    """Every template with its folder: what template_groups works from."""
+    root = _tpl_root()
+    return [dict(r, folder=_tpl_rel_dir(root, r["file_path"])) for r in
+            conn.execute("SELECT id, name, file_path, file_mtime FROM btw_templates WHERE active=1")]
+
+
+def _tpl_newer_public(r):
+    return {"id": r["id"], "name": r["name"], "modified": r["file_mtime"], "folder": r["folder"]} if r else None
+
+
+def _tpl_with_versions(items):
+    """Read the size and date of these templates from disk, so an edit made minutes ago counts, then add "missing",
+    "customer" and "newer" to each."""
+    changed = []
+    for t in items:
+        try:
+            st = os.stat(t["file_path"])
+        except OSError:
+            t["missing"] = True
+            continue
+        t["missing"] = False
+        now = (st.st_size, datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%d %H:%M"))
+        if now != (t["size"], t["modified"]):
+            t["size"], t["modified"] = now
+            changed.append((*now, t["id"]))
+    with DB.connect() as conn:
+        if changed:
+            conn.executemany("UPDATE btw_templates SET file_size=?, file_mtime=? WHERE id=?", changed)
+            conn.commit()
+        every = _tpl_index(conn)
+    groups, by_id = TGROUPS.by_label(every), {r["id"]: r for r in every}
+    for t in items:
+        row = by_id.get(t["id"])
+        t["customer"] = TGROUPS.customer(t["name"], t["folder"])
+        t["newer"] = _tpl_newer_public(TGROUPS.newer(row, groups, os.path.isfile)) if row else None
+    return items
+
+
 def _thumb_ids():
     try:
         return {os.path.splitext(f)[0] for f in os.listdir(THUMBNAIL_DIR)}
@@ -3290,10 +3362,12 @@ def _thumb_ids():
 @app.route("/api/templates")
 def api_templates():
     """List templates. With no `per` it returns the first 40 matches (the job-picker's shape);
-    with `per` it pages. `folder` limits to a folder and its subfolders ('.' = top level only)."""
+    with `per` it pages. `folder` limits to a folder and its subfolders ('.' = top level only),
+    `customer` to one customer."""
     a = request.args
     q = a.get("q", "").strip()
     folder = a.get("folder")
+    customer = TGROUPS.key(a.get("customer"))
     sort = a.get("sort") if a.get("sort") in ("name", "modified", "size", "used") else "name"
     desc = a.get("dir") == "desc"
     sql, params = "SELECT * FROM btw_templates WHERE active=1", []
@@ -3307,6 +3381,8 @@ def api_templates():
         used = _tpl_used_counts(conn)
     thumbs = _thumb_ids()
     items = [_tpl_public(r, root, thumbs, used) for r in rows]
+    if customer:
+        items = [t for t in items if TGROUPS.key(TGROUPS.customer(t["name"], t["folder"])) == customer]
     if folder is not None:
         if folder == ".":
             items = [t for t in items if t["folder"] == ""]
@@ -3327,9 +3403,16 @@ def api_templates():
     pages = max(1, -(-matched // per))
     page = min(page, pages)
     items = items[(page - 1) * per: page * per]
-    for t in items:
-        t["missing"] = not os.path.isfile(t["file_path"])
+    _tpl_with_versions(items)
     return jsonify({"templates": items, "total": total, "matched": matched, "page": page, "pages": pages, "per": per})
+
+
+@app.route("/api/templates/customers")
+def api_template_customers():
+    root = _tpl_root()
+    with DB.connect() as conn:
+        rows = _tpl_index(conn)
+    return jsonify({"root": root, "root_ok": os.path.isdir(root), "total": len(rows), "customers": TGROUPS.customers(rows)})
 
 
 @app.route("/api/templates/folders")
@@ -3382,7 +3465,9 @@ def api_template_detail(tid):
            WHERE template_path IS NOT NULL AND lower(template_path) LIKE ? ORDER BY id DESC LIMIT 8""",
             (f"%- {base.lower()}",))]
     t = _tpl_public(row, root, _thumb_ids(), used)
-    t["missing"] = not os.path.isfile(row["file_path"])
+    _tpl_with_versions([t])
+    pic = _thumb_for(tid)
+    t["picture_date"] = datetime.fromtimestamp(os.path.getmtime(pic)).strftime("%Y-%m-%d %H:%M") if pic else None
     t["jobs"] = jobs
     t["versions"] = _tpl_versions(root, os.path.splitext(base)[0])
     return jsonify(t)
@@ -3736,17 +3821,59 @@ def api_thumb_put(tid):
     data = f.read()
     if len(data) > 5 * 1024 * 1024:
         return err("Image is larger than 5 MB")
-    old = _thumb_for(tid)
-    if old:
-        os.remove(old)
-    os.makedirs(THUMBNAIL_DIR, exist_ok=True)
-    path = os.path.join(THUMBNAIL_DIR, f"{tid}{ext}")
-    with open(path, "wb") as fh:
-        fh.write(data)
+    if not _tpl_get(tid):
+        return err("Template not found", 404)
+    path = _thumb_save(tid, data, ext)
     with DB.connect() as conn:
         conn.execute("UPDATE btw_templates SET thumbnail_path=?, updated_at=? WHERE id=?", (path, now_str(), tid))
         conn.commit()
     return jsonify({"success": True})
+
+
+def _thumb_save(tid, data, ext):
+    """Store a template's picture and return its path. The old one is only dropped once the new one is on disk."""
+    ext = next(e for e in (".png", ".jpg", ".jpeg", ".gif", ".webp") if e == ext)
+    old = _thumb_for(tid)
+    os.makedirs(THUMBNAIL_DIR, exist_ok=True)
+    path = os.path.join(THUMBNAIL_DIR, f"{int(tid)}{ext}")
+    tmp = path + ".saving"
+    with open(tmp, "wb") as fh:
+        fh.write(data)
+    os.replace(tmp, path)
+    if old and old != path:
+        os.remove(old)
+    return path
+
+
+@app.route("/api/templates/pictures/import", methods=["POST"])
+def api_template_pictures_import():
+    """Pictures for many templates from a zip, matched by name (template_zip.py). Without apply=1 nothing is saved: it
+    only says what would happen. A template that has a picture keeps it unless replace=1."""
+    f = request.files.get("file")
+    if not f or not f.filename:
+        return err("Choose a .zip file")
+    apply, replace = request.form.get("apply") == "1", request.form.get("replace") == "1"
+    with DB.connect() as conn:
+        rows = _tpl_index(conn)
+    problem, matches, unmatched, bad = TZIP.read(f.stream, rows)
+    if problem:
+        return err(problem)
+    have, new, had = _thumb_ids(), [], []
+    for file, t, data in matches:
+        item = {"file": file, "id": t["id"], "template": t["name"]}
+        (had if str(t["id"]) in have else new).append((item, data))
+    todo = new + had if replace else new
+    if apply and todo:
+        saved = []
+        for item, data in todo:                              # files first, so the database isn't held while they are written
+            pic = data()
+            saved.append((_thumb_save(item["id"], pic, TZIP.kind(pic)), now_str(), item["id"]))
+        with DB.connect() as conn:
+            conn.executemany("UPDATE btw_templates SET thumbnail_path=?, updated_at=? WHERE id=?", saved)
+            _tpl_log(conn, f"Pictures for {len(todo)} template{'' if len(todo) == 1 else 's'} imported from {f.filename}")
+            conn.commit()
+    return jsonify({"success": True, "saved": len(todo) if apply else 0, "new": [i for i, _ in new], "had": [i for i, _ in had],
+                    "unmatched": unmatched, "bad": bad})
 
 
 # ══════════════════════════════════════════════════════════════════════════════

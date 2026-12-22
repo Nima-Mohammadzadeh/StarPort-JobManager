@@ -13,6 +13,15 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Templates: a customer list on the left, with how many templates each has, when one last changed and how many are older versions. Folders are still there beside it.
+- Templates: a file is marked Older version when a newer one exists for the same customer and label, with a link to the newest.
+- Templates: Import pictures adds label pictures for many templates from a zip, matched by name, and shows what matches before saving. A copied picture can be pasted on a template with Ctrl+V.
+- New job: Preview label shows the picked template's picture and when the template last changed. Picking an older version says so and offers Use the newest.
+
+### Changed
+- New job and Batch add no longer pick an older version of a template by themselves. The newest file for the same label ranks first, even when the older one was used last time.
+
 ## [3.10.0] - 2026-12-22
 
 ### Added
