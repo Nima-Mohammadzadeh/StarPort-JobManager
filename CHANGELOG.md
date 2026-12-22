@@ -51,6 +51,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Proofs: a proof can replace another item's proof when an item number changes. The old one is superseded when the new one is approved, and undoing the approval brings it back.
 - Proofs: opening a proof warns when its PDF was changed after it was filed. A changed PDF is not printed.
 - Proof builder: bold, italic, underline and a font for one text item. Click the item, then Aa.
+- Roll tracking: a job split into several database files shows a section for each file (DB1, DB2, added data), and every roll shows which file it prints from. A roll that runs from one file into the next shows both record ranges.
 
 ### Changed
 - Marking a job Complete while rolls are not done asks first. OK marks those rolls done with the job, Cancel leaves the job as it is.
@@ -70,6 +71,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - When the connection drops, messages say "No answer from the server" and what to check, instead of "Failed to fetch". If something was being saved, the message says to check whether it was saved before trying again.
 - Ready to run: a job with no UPC and no proof now shows an open Proof line. Choose its proof, or close it with No proof needed.
 - The first start after this update upgrades the database to version 13 and saves a copy of it first. 3.10.0 can't open the upgraded database.
+- Roll tracking: jobs with over 100 rolls fold into hundreds, then tens. Only the groups with a running roll or the selected roll start open.
 
 ### Fixed
 - Editing a job no longer clears a due date stored like 10/31/26. The box shows the date, and it is only saved when you change it.

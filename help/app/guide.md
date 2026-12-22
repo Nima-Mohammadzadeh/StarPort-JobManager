@@ -84,6 +84,8 @@ Everyone sees the reason, also on the handheld. **Change** updates it. **Resume 
 
 Click a roll number to see its serials, first and last EPC and notes.
 
+If the job has more than one database file, rolls are listed under their file (**DB1**, **DB2**). Record numbers start again at 1 in each file, so load the file shown on the roll. Jobs with over 100 rolls fold into groups; press a group to open it.
+
 Stopping before a roll is done? Open the roll, press **Left in progress…** and say where it stopped.
 
 **Reopen** and **Reset** undo a roll. Ask your Encoding Lead first.
