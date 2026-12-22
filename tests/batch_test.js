@@ -7,7 +7,7 @@ const path = require('node:path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'templates', 'index.html'), 'utf8');
 const m = html.match(/\/\* batch-logic:start \*\/([\s\S]*?)\/\* batch-logic:end \*\//);
 assert.ok(m, 'batch-logic markers not found in templates/index.html');
-const L = new Function(m[1] + '; return {BCOLS, batchSplit, batchIsHeader, batchDate, batchValues, batchCheck, batchSummary};')();
+const L = new Function(m[1] + '; return {BCOLS, batchSplit, batchHeader, batchDate, batchValues, batchCheck, batchSummary};')();
 const upcProblem = u => (!u || /^\d{12}$/.test(u) ? null : 'Digits only');
 const row = o => ({customer: 'Acme', title: 'Tag', ...o});
 const check = (rows, ctx = {}) => L.batchCheck(rows, {upcProblem, ...ctx});
@@ -22,10 +22,16 @@ test('paste: tabs, Windows line ends, blank lines and quoted cells', () => {
   assert.deepStrictEqual(L.batchSplit('1\t"two\nlines"\t"say ""hi"""\n2\tx'), [['1', 'two lines', 'say "hi"'], ['2', 'x']]);
   assert.deepStrictEqual(L.batchSplit('a\t\tc'), [['a', '', 'c']]);
 });
-test('a header row is recognised, a data row is not', () => {
-  assert.ok(L.batchIsHeader(['Ticket', 'Customer', 'Item', 'UPC']));
-  assert.ok(!L.batchIsHeader(['50001', 'Acme', 'Tag', '012345678905']));
-  assert.ok(!L.batchIsHeader(['Customer', 'Item', '012345678905']));
+test('a header row says which column each cell goes in, in any order', () => {
+  assert.deepStrictEqual(L.batchHeader(['Customer', 'Ticket', 'Qty']), ['customer', 'job_ticket', 'quantity']);
+  assert.deepStrictEqual(L.batchHeader(['Job ticket #', 'SHIP TO', '', 'Label  size:']), ['job_ticket', null, null, 'label_size']);
+  assert.deepStrictEqual(L.batchHeader(['Item', 'Description', 'UPC']), ['title', null, 'upc'], 'two names for one column: the first wins');
+  assert.deepStrictEqual(L.batchHeader(L.BCOLS.map(c => c.label)), L.BCOLS.map(c => c.k), 'every column by its own label');
+});
+test('a data row is not a header', () => {
+  assert.strictEqual(L.batchHeader(['50001', 'Acme', 'Tag', '012345678905']), null);
+  assert.strictEqual(L.batchHeader(['Customer', 'Item', '012345678905']), null);
+  assert.strictEqual(L.batchHeader(['Item', 'Acme']), null);
 });
 test('a customer with its own data sheet is told it gets one, and needs a quantity', () => {
   const sheets = [{key: 'go2_rand', customer: 'GO2'}], one = o => check([row(o)], {sheets})[0];

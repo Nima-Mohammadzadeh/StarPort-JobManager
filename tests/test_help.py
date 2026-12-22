@@ -79,7 +79,31 @@ def test_handheld_and_rewind_pages_link_to_their_help(jm):
 
 def test_every_screen_has_a_help_button(jm):
     html = jm.app.app.test_client().get("/").get_data(as_text=True)
-    assert len(re.findall(r'class="help-q"', html)) >= 8
+    screens = re.findall(r'<section class="view[^"]*" id="v-([a-z]+)">', html)
+    menu = set(re.findall(r'data-view="([a-z]+)"', html)) | {"proofbuilder"}
+    assert menu <= set(screens)
+    for name in menu - {"help"}:
+        start = html.index(f'id="v-{name}"')
+        end = html.find('<section class="view', start)
+        assert 'class="help-q"' in html[start:end if end > 0 else None], f"the {name} screen has no Help button"
+
+
+def test_no_two_help_pages_share_an_address(jm):
+    ids = [p["id"] for a in _help(jm)["areas"] for p in a["pages"]]
+    assert sorted(ids) == sorted(set(ids))
+
+
+def test_help_says_what_every_ready_check_and_setting_is(jm):
+    """A new check or Settings section needs a line in Help."""
+    import ready
+    pages = _pages(_help(jm))
+    for _, title, *_ in ready.LINES:
+        assert f"| {title} |" in pages["guide/ready"]["md"]
+    html = jm.app.app.test_client().get("/").get_data(as_text=True)
+    sections = re.findall(r'<button data-sec="[a-z]+"[^>]*>([^<]+)</button>', html)
+    assert len(sections) >= 9
+    for name in sections:
+        assert f"| {name} |" in pages["guide/settings"]["md"], f"Help doesn't mention Settings > {name}"
 
 
 def test_whats_new_comes_from_the_changelog(jm):
@@ -149,3 +173,16 @@ def test_page_feedback_lists_worst_pages_first_until_read(jm):
     assert _post(c, "/api/help/feedback/done", page_id="jm/server", name="").status_code == 400
     assert _post(c, "/api/help/feedback/done", page_id="jm/server", name="Nima").status_code == 200
     assert [p["page_id"] for p in c.get("/api/help/feedback").get_json()["pages"]] == ["guide/jobs"]
+
+
+def test_a_page_name_can_not_carry_script(jm):
+    """Page feedback once put the sent page name inside a button's script, so a made-up one could run on the Lead's PC."""
+    c = jm.app.app.test_client()
+    for bad in ("');alert(1);//", "<img src=x>", 'a" onclick="x', "guide/jobs\n", "../x y"):
+        assert _post(c, "/api/help/feedback", page_id=bad, helpful=False).status_code == (200 if bad.strip() == "guide/jobs" else 400)
+        r = _post(c, "/api/help/tips", title="t", body="b", page_id=bad, name="Lan")
+        assert r.status_code == (200 if bad.strip() == "guide/jobs" else 400)
+    assert [p["page_id"] for p in c.get("/api/help/feedback").get_json()["pages"]] == ["guide/jobs"]
+    assert _post(c, "/api/help/feedback", page_id="news/3.10.0", helpful=True).status_code == 200
+    html = c.get("/").get_data(as_text=True)
+    assert "helpFeedbackDone('${" not in html          # an answer saved before this check is still safe to show
