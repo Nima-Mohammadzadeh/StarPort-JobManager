@@ -114,6 +114,15 @@ note(ids[2], "Waiting on new artwork approval.", "Dana", imp=True)
 status(ids[3], "In Progress")
 for n in (1, 2, 3):
     roll(ids[3], n, "complete", "Priya")
+# Big jobs for Roll tracking's nested groups: 240 rolls over two database files (roll 121 crosses them), and 230 in one file.
+for title, tk, upc, qty, qdb, done in (("Shelf label, two files", "40190", "070847811169", 48000, 24100, 112),
+                                       ("Carton label, one file", "40191", "078742013459", 46000, None, 34)):
+    r = post("/api/jobs", {"customer": "Globex Sportswear", "title": title, "job_ticket": tk, "upc": upc, "quantity": qty,
+                           "lpr": 200, "qty_db": qdb, "label_size": '2" x 1"', "inlay_type": "Dogbone"})
+    big = (r.get("job") or {}).get("id") or r.get("id")
+    status(big, "In Progress")
+    post(f"/api/jobs/{big}/rolls/done-through", {"roll_number": done, "operator": "Sam"})
+    printer(big, done + 1, "P4" if qdb else "P1", "Priya")
 # Bulk jobs so grouping, folding and scrolling can be judged with a realistic pile.
 import datetime
 import random
@@ -235,8 +244,8 @@ r = c.post("/api/proofs/import", headers={"X-Operator": "Dana"})
 if r.status_code >= 400 or r.get_json().get("problems"):
     print("FAILED /api/proofs/import", r.status_code, r.get_json())
 
-up1 = upload("/api/proofs", tiny_pdf(["Tailspin Outdoor", "Swing tag", "UPC: 049000000052", "Awaiting approval"]),
-             {"customer": "Tailspin Outdoor", "item": "049000000052", "kind": "upc", "description": "Swing tag",
+up1 = upload("/api/proofs", tiny_pdf(["Tailspin Outdoor", "Swing tag", "UPC: 049000000054", "Awaiting approval"]),
+             {"customer": "Tailspin Outdoor", "item": "049000000054", "kind": "upc", "description": "Swing tag",
               "label_size": '2" x 3"', "note": "First draft from the customer's artwork"})
 up2 = upload("/api/proofs", tiny_pdf(["Fabrikam Goods", "Gift box seal", "Item: Gift seal", "Awaiting approval"]),
              {"customer": "Fabrikam Goods", "item": "Gift seal", "kind": "item", "description": "Gift box seal",
@@ -271,4 +280,29 @@ if made:
     proof_library.file_draft(db, made["version_id"], made["spec"], tiny_pdf(["Northwind Retail", "Shelf talker", "NW-20", "036000200034"]),
                              "Dana", datetime.now())
     db.commit(); db.close()
+
+# Two jobs made with v1 of the Swing tag proof, then v2 is approved: one hasn't started, one is running.
+if up1:
+    swing = {"customer": "Tailspin Outdoor", "title": "Swing tag", "upc": "049000000054", "quantity": 1500, "lpr": 500,
+             "label_size": "2 x 3", "inlay_type": "EOS-430"}
+    waiting_job = post("/api/jobs", {**swing, "job_ticket": "41901"})
+    post("/api/jobs", {**swing, "job_ticket": "41903", "label_size": "2 x 1"})      # not the proof's size: someone has to confirm it
+    running_job = post("/api/jobs", {**swing, "job_ticket": "41902"})
+    if waiting_job and running_job:
+        ready(waiting_job["job"]["id"]); ready(running_job["job"]["id"])
+        post(f"/api/jobs/{running_job['job']['id']}/rolls/1", {"status": "running", "operator": "Sam"})
+    up3 = upload(f"/api/proofs/{up1['proof_id']}/versions", tiny_pdf(["Tailspin Outdoor", "Swing tag", "Version 2", "New price line"]),
+                 {"note": "Price line added"})
+    post(f"/api/proofs/versions/{up3['version_id']}/approve",
+         {"on": f"{datetime.now():%Y-%m-%d}", "by": "Kim Alvarez", "reference": "Email from Kim, new price line"}, headers={"X-Operator": "Dana"})
 print("proofs seeded")
+
+# Tools > Customer data sheets: one that a job uses.
+key = post("/api/custom-sheets", {"customer": "Northline Labs", "first_serial": 1201, "epc_column": "EPC", "operator": "Dana", "columns": [
+    {"header": "Prefix", "type": "text", "value": "4E4C5200000000"}, {"header": "Serial", "type": "serial", "digits": 10, "base": "dec"},
+    {"header": "Barcode", "type": "combine", "template": "NL-{Serial:last 6}"}, {"header": "EPC", "type": "combine", "template": "{Prefix}{Serial}"}]})["sheet"]["sheet_key"]
+post("/api/jobs", {"customer": "Northline Labs", "title": "Sample kit label", "job_ticket": "40190", "job_type": "special",
+                   "data_sheet": key, "quantity": 500, "lpr": 250, "label_size": "2 x 1", "created_by": "Dana"})
+# One made without its data sheet: the job's menu > Add data sheet.
+post("/api/jobs", {"customer": "Northline Labs", "title": "Reagent label", "job_ticket": "40191", "job_type": "special",
+                   "quantity": 1000, "lpr": 300, "label_size": "2 x 1", "created_by": "Dana"})

@@ -89,7 +89,7 @@ def test_lookup_ticket_opens_job(jm):
 
 def test_lookup_ticket_completed_job_opens(jm):
     a = jm.job(1, ticket="40133")["job"]
-    assert client(jm).patch(f"/api/jobs/{a['id']}", json={"status": "Complete"}).status_code == 200
+    assert client(jm).patch(f"/api/jobs/{a['id']}", json={"status": "Complete", "finish_rolls": True}).status_code == 200
     r = lookup(jm, "40133")
     assert r["result"] == "job" and r["status"] == "Complete"
 

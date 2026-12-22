@@ -159,13 +159,14 @@ table.jobs{width:100%;border-collapse:collapse}
 .hold-band>div{flex:1;min-width:0;overflow-wrap:anywhere}.hold-band b{display:block;font-size:14.5px}
 .hold-why{font-size:12.5px;color:var(--muted);max-width:190px;overflow-wrap:anywhere;margin-top:2px;white-space:normal}.hold-alt{display:none}.jobs.g-status .hold-alt{display:block;max-width:none}
 .d-head .hold-band{margin:0 0 10px}
+.hold-band.proof-band{background:var(--amber-soft);color:var(--amber);flex-wrap:wrap}.proof-band>div{min-width:200px}
 .rdy-n{display:flex;align-items:center;gap:10px}
 .rdy-epc.i{width:112px;text-transform:uppercase}.rdy-epc::placeholder{text-transform:none}.rdy-bad{grid-column:2/-1;color:var(--red);font-size:13px;font-weight:600}.rdy-bad:empty{display:none}
 .rdy-btn{gap:7px}.rdy-t{display:block;border:0;background:none;font:inherit;font-size:12.5px;color:var(--muted);padding:0;margin-top:2px;cursor:pointer;text-align:left;text-decoration:underline dotted;text-underline-offset:3px}.rdy-t:hover{color:var(--accent)}
 #ov-ready .modal{width:min(680px,100%)}@media (min-width:640px){ #ov-ready .rdy-a{max-width:none;flex-wrap:nowrap}}#ov-ready .m-body{max-height:calc(100vh - 210px);overflow:auto}
 .rdy-c{font-size:12.5px;font-weight:600;border-radius:9px;padding:1px 9px;background:var(--amber-soft);color:var(--amber)}.rdy-c.ok{background:var(--green-soft);color:var(--green)}
 .rdy-n{border-top:1px solid var(--line);color:var(--muted);padding:6px 12px}.rdy-n .i{flex:0 1 200px;min-width:0}
-.rdy-l{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:4px 10px;align-items:center;border-top:1px solid var(--line);padding:7px 12px}
+.rdy-ol{list-style:none;margin:0;padding:0}.rdy-l{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:4px 10px;align-items:center;border-top:1px solid var(--line);padding:7px 12px}
 .rdy-l b{display:block}.rdy-l small{color:var(--muted);font-size:12.5px;overflow-wrap:anywhere}.rdy-l.open small{color:var(--ink)}
 .rdy-m{width:20px;height:20px;border-radius:50%;border:2px solid var(--line-strong);display:grid;place-items:center;font-size:12px;font-weight:700;line-height:1}.rdy-l:not(.open) .rdy-m{background:var(--green);border-color:var(--green);color:var(--surface)}
 .rdy-a{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;max-width:300px}.rdy-hand{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;color:var(--muted);font-size:12.5px}
@@ -763,6 +764,15 @@ input.i.combo-in{padding-right:26px;background-image:url("data:image/svg+xml,%3C
   #v-tools .panel[data-tool]:not(.show){display:none}
 }
 @container app (max-width:900px){.tools-layout{grid-template-columns:minmax(0,1fr)}}
+.cs-list{display:flex;flex-direction:column;margin-bottom:12px}
+.cs-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px;flex-wrap:wrap}
+.cs-row .grow{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}.cs-row small,.cs-note{color:var(--muted);font-size:12.5px}
+.cs-scroll{overflow-x:auto}
+.cs-cols{width:100%;min-width:760px;border-collapse:collapse;font-size:13px;margin:12px 0 8px}
+.cs-cols th{text-align:left;color:var(--muted);font-weight:600;padding:4px 6px;border-bottom:1px solid var(--line)}
+.cs-cols td{padding:5px 6px;border-bottom:1px solid var(--line)}.cs-cols .c{text-align:center}
+.cs-ser{display:flex;gap:6px;align-items:center;white-space:nowrap}.cs-ser input.i{width:70px}.cs-ser select.i{width:auto}
+#cs-prev td{border-color:var(--line);white-space:nowrap}
 .serhealth{font-size:13px;display:flex;flex-direction:column;gap:3px}
 .serhealth .bad{color:var(--red);font-weight:600}.serhealth .ok{color:var(--green);font-weight:600}
 .sertable{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
@@ -1214,6 +1224,15 @@ html[data-theme=dark]{--on-fill:#06161A; --amber-ink:#EBC98A; --red-ink:#F5B1AB;
 .rt-card .rlist{gap:0;padding:0;border:0;min-height:0;max-height:none;overflow:visible}
 .rt-card .rb-body{border:0;border-radius:0;box-shadow:none}
 .rt-card .rb-head{width:100%;height:28px;padding:0 10px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:var(--sunk-2);font-size:13.5px}
+.rt-card .rb.lv1 .rb-head{padding-left:26px}.rt-card .rb.lv2 .rb-head{padding-left:42px}
+.rt-card .rb.k-file>.rb-head,.rt-card .rb.k-hundred>.rb-head{height:34px}
+.rt-card .rb.k-ten:not(.lv0)>.rb-head{background:var(--sunk)}
+.rb-file{flex:none;padding:1px 7px;border-radius:5px;background:var(--accent-soft);color:var(--accent-dark);font-size:13px}
+.rb-head b,.rb-head .rb-n{white-space:nowrap}
+.rb-recs{color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.rb-run{color:var(--blue);font-weight:600}
+.rr-rec small{display:block;font-size:11.5px;font-weight:400;line-height:1.1;color:var(--muted)}.rr-rec small b{color:var(--accent-dark)}
+.rr-rec:has(small){line-height:1.05}
 .rrow{display:flex;align-items:center;gap:5px;height:42px;padding:0 6px;border-bottom:1px solid var(--sunk);background:var(--surface);position:relative}
 .rrow{cursor:pointer}.rrow:hover:not(.on){background:var(--hover)}.rrow.s-done{background:var(--surface)}
 .rrow.on{background:#DDF1EE;box-shadow:inset 3px 0 0 #0F766E}
@@ -1691,7 +1710,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
   <!-- Proofs -->
   <section class="view" id="v-proofs">
     <div class="bar">
-      <h1>Proofs</h1>
+      <h1>Proofs</h1><a class="help-q" href="#help/guide/proofs" title="Help for this screen" aria-label="Help for this screen">?</a>
       <div class="seg" role="group" aria-label="Show">
         <button type="button" class="pt-tab" id="pt-todo" onclick="proofsTab('todo')">Working on <span class="n" id="pt-todo-n" hidden></span></button>
         <button type="button" class="pt-tab" id="pt-archive" onclick="proofsTab('archive')">Archive <span class="n" id="pt-archive-n" hidden></span></button>
@@ -1774,6 +1793,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <button data-tool="db" onclick="setToolsSection('db')">Encoding database</button>
       <button data-tool="rolls" onclick="setToolsSection('rolls')">Roll tracker from data file</button>
       <button data-tool="serial" onclick="setToolsSection('serial')">Serial numbers</button>
+      <button data-tool="sheets" onclick="setToolsSection('sheets')">Customer data sheets</button>
     </nav>
     <div class="tools">
       <div class="panel tool" data-tool="roll">
@@ -1827,6 +1847,12 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
           <label class="f" style="flex:0 1 240px">UPC<input class="i data" id="ser-upc" maxlength="12" onkeydown="if(event.key==='Enter')serialLookup()"></label>
           <button class="btn" onclick="serialLookup()">Look up</button></div>
         <div id="ser-out"></div>
+      </div>
+      <div class="panel tool" data-tool="sheets">
+        <h2>Customer data sheets</h2>
+        <p class="d">For a customer whose labels carry their own numbers instead of a UPC. Set up the columns once; New job then picks the sheet when that customer is typed, and no number is ever given out twice.</p>
+        <div class="cs-list" id="cs-list" aria-live="polite"></div>
+        <button class="btn primary" onclick="csOpen()">New data sheet…</button>
       </div>
     </div>
     </div>
@@ -2045,7 +2071,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 
 <!-- Roll tracker from data file -->
 <div class="ov" id="ov-rfd"><div class="modal wide">
-  <div class="m-head"><h2 id="rfd-title">Build roll tracker from data file</h2><button class="btn quiet x" onclick="closeOv('ov-rfd')" aria-label="Close">✕</button></div>
+  <div class="m-head"><h2 id="rfd-title">Build roll tracker from data file</h2><a class="help-q" href="#help/guide/tools" title="Help for this screen" aria-label="Help for this screen">?</a><button class="btn quiet x" onclick="closeOv('ov-rfd')" aria-label="Close">✕</button></div>
   <div class="m-body">
     <p class="sub" style="margin:0 0 10px">Reads the file(s) in this job's Data folder and makes one roll per <i>labels per roll</i> rows, with each roll's first and last EPC taken from the file. It replaces the current roll tracker.</p>
     <div id="rfd-state"></div>
@@ -2120,6 +2146,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
           <select class="i" id="n-sheet">
             <option value="">None</option>
           </select><span class="hint" id="n-sheet-hint"></span></label>
+        <div id="n-sheet-call" class="ticketnote" style="margin:0;white-space:normal;overflow-x:auto" hidden></div>
       </div>
       <div class="grid4">
         <label class="f">Quantity<input class="i" id="n-qty" type="number" min="1"></label>
@@ -2142,7 +2169,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 
 <!-- Edit job -->
 <div class="ov" id="ov-edit"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="e-title">
-  <div class="m-head"><h2 id="e-title">Edit job</h2><button class="btn quiet x" onclick="closeOv('ov-edit')" aria-label="Close">✕</button></div>
+  <div class="m-head"><h2 id="e-title">Edit job</h2><a class="help-q" href="#help/jm/wrong-details" title="Help for this screen" aria-label="Help for this screen">?</a><button class="btn quiet x" onclick="closeOv('ov-edit')" aria-label="Close">✕</button></div>
   <div class="m-body">
     <div class="warnbox">Changing customer, label size, PO or ticket updates the record only. The folder on Z: keeps its name. UPC and quantities can't change after creation because the serials are already allocated.</div>
     <div class="grid3" style="margin-top:12px">
@@ -2179,6 +2206,44 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     <div id="ad-preview" class="ticketnote" style="margin-top:12px" aria-live="polite"></div>
   </div>
   <div class="m-foot"><span class="msg" id="ad-msg" role="alert"></span><button class="btn" onclick="closeOv('ov-add')">Cancel</button><button class="btn primary" id="ad-ok" onclick="submitAddData(this)" disabled>Add data</button></div>
+</div></div>
+
+<!-- Give a job its customer's data sheet -->
+<div class="ov" id="ov-js"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="js-title">
+  <div class="m-head"><h2 id="js-title">Add data sheet</h2><a class="help-q" href="#help/guide/add-data" title="Help for this screen" aria-label="Help for this screen">?</a><button class="btn quiet x" onclick="closeOv('ov-js')" aria-label="Close">✕</button></div>
+  <div class="m-body">
+    <p class="sub" style="margin:0 0 12px" id="js-intro"></p>
+    <div id="js-form">
+      <div class="grid2">
+        <label class="f">Quantity<input class="i data" id="js-quantity" inputmode="numeric" autocomplete="off" oninput="jsPreview()"></label>
+        <label class="f">Overage %<input class="i" id="js-overage_pct" type="number" min="0" step="0.5" oninput="jsPreview()"></label>
+        <label class="f">Labels per roll<input class="i data" id="js-lpr" inputmode="numeric" autocomplete="off" oninput="jsPreview()"></label>
+        <label class="f">Qty per DB file<span class="hint">Blank = one file</span><input class="i data" id="js-qty_db" inputmode="numeric" autocomplete="off" oninput="jsPreview()"></label>
+      </div>
+      <div id="js-preview" class="ticketnote" style="margin-top:12px;overflow-x:auto;white-space:normal" aria-live="polite"></div>
+    </div>
+  </div>
+  <div class="m-foot"><span class="msg" id="js-msg" role="alert"></span><button class="btn" onclick="closeOv('ov-js')">Cancel</button><button class="btn primary" id="js-ok" onclick="jsSave(this)" disabled>Add data sheet</button>
+    <button class="btn primary" id="js-setup" onclick="closeOv('ov-js'); csOpen(null, CURRENT.job)">Set up a data sheet…</button></div>
+</div></div>
+
+<!-- Customer data sheet editor -->
+<div class="ov" id="ov-cs"><div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="cs-title">
+  <div class="m-head"><h2 id="cs-title">New data sheet</h2><button class="btn quiet x" onclick="closeOv('ov-cs')" aria-label="Close">✕</button></div>
+  <div class="m-body">
+    <div class="warnbox" id="cs-used" hidden>Jobs already use this sheet, so its customer and how its EPC is built can't change. Other columns can.</div>
+    <div class="grid3">
+      <label class="f">Customer<span class="hint">As it is typed on new jobs</span><input class="i" id="cs-customer" list="dl-customers" maxlength="80" autocomplete="off" oninput="csPreview()"></label>
+      <label class="f">First serial<span class="hint">The last number this customer ever used, plus 1. Check their last sheet or proof.</span><input class="i data" id="cs-first" inputmode="numeric" autocomplete="off" oninput="csPreview()"></label>
+      <label class="f">Short description<span class="hint">Optional, shown in New job</span><input class="i" id="cs-desc" maxlength="200" autocomplete="off"></label>
+    </div>
+    <div class="cs-scroll"><table class="cs-cols"><thead><tr><th>Column name</th><th>What goes in it</th><th>Settings</th><th class="c">EPC</th><th></th></tr></thead><tbody id="cs-cols"></tbody></table></div>
+    <button class="btn sm" onclick="csAdd()">+ Add column</button>
+    <p class="cs-note" style="margin:8px 0 0">Combine joins columns to its left, like <span class="data">{Prefix}{Serial}</span>. For part of a column write <span class="data">{Serial:first 4}</span> or <span class="data">{Serial:last 4}</span>. The EPC must be 24 characters and end with the serial.</p>
+    <h3 style="font-size:13.5px;margin:14px 0 0">First rows of the file</h3>
+    <div id="cs-prev" class="cs-scroll" aria-live="polite"></div>
+  </div>
+  <div class="m-foot"><span class="msg" id="cs-msg" role="alert"></span><button class="btn" onclick="closeOv('ov-cs')">Cancel</button><button class="btn primary" id="cs-ok" onclick="csSave(this)">Save data sheet</button></div>
 </div></div>
 
 <!-- Batch -->
@@ -2236,7 +2301,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 
 <!-- Why is this job on hold? -->
 <div class="ov" id="ov-hold"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="hd-title">
-  <div class="m-head"><h2 id="hd-title"></h2></div>
+  <div class="m-head"><h2 id="hd-title"></h2><a class="help-q" href="#help/guide/hold" title="Help for this screen" aria-label="Help for this screen">?</a></div>
   <div class="m-body stack">
     <div role="group" aria-labelledby="hd-rl"><span class="f" id="hd-rl">Reason</span><div class="hold-rs" id="hd-reasons"></div></div>
     <label class="f">Waiting on<input class="i" id="hd-who" maxlength="60" autocomplete="off" placeholder="A person or team"></label>
@@ -2247,7 +2312,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 
 <!-- The Ready to run checklist: opened from its buttons, or because a job can't start yet -->
 <div class="ov" id="ov-ready"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="rb-title">
-  <div class="m-head"><h2 id="rb-title"></h2></div>
+  <div class="m-head"><h2 id="rb-title"></h2><a class="help-q" href="#help/guide/ready" title="Help for this screen" aria-label="Help for this screen">?</a></div>
   <div class="m-body stack" id="rb-body"></div>
   <div class="m-foot"><button class="btn" id="rb-hold">Put on hold</button><button class="btn primary" id="rb-close">Close</button></div>
 </div></div>
@@ -2257,6 +2322,13 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
   <div class="m-head"><h2 id="hs-title"></h2></div>
   <div class="m-body stack"><div id="hs-why"></div></div>
   <div class="m-foot"><button class="btn" id="hs-back">Go back</button><button class="btn primary" id="hs-go">Start anyway</button></div>
+</div></div>
+
+<!-- Completing a job that still has rolls open -->
+<div class="ov" id="ov-finish"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="fr-title" aria-describedby="fr-text">
+  <div class="m-head"><h2 id="fr-title"></h2><button class="btn quiet x" id="fr-x" aria-label="Close" title="Go back without completing the job (Esc)">✕</button></div>
+  <div class="m-body stack" id="fr-text"></div>
+  <div class="m-foot"><button class="btn" id="fr-leave">Leave not complete</button><button class="btn primary" id="fr-mark"></button></div>
 </div></div>
 
 <!-- Template library: one small dialog for rename, move, duplicate and new folder -->
@@ -3055,7 +3127,9 @@ async function proofFormOpen(mode) {
   const p = mode === 'edit' ? PROOF.proof : {}, set = (id, x) => $(id).value = x == null ? '' : x;
   $('#pf-title').textContent = {add: 'Add a proof PDF', version: 'Add a PDF as a new version', edit: 'Edit details'}[mode];
   $('#pf-ok').textContent = {add: 'Add PDF', version: 'Add PDF', edit: 'Save'}[mode];
-  $('#pf-sub').hidden = mode !== 'version';
+  const approved = mode === 'edit' && PROOF.versions.some(v => v.state === 'approved');
+  $('#pf-sub').hidden = mode !== 'version' && !approved;
+  if (approved) $('#pf-sub').textContent = 'Changing the UPC, size or inlay sends this approved proof back for approval.';
   if (mode === 'version') $('#pf-sub').textContent = `${PROOF.proof.customer} · ${PROOF.proof.item}`;
   $('#pf-details').hidden = mode === 'version';
   $('#pf-kind-f').hidden = mode !== 'edit';
@@ -3088,7 +3162,7 @@ async function proofFormSave(btn) {
   btn.disabled = true;
   let r; try { r = await api(url, opts); } catch (e) { msg.textContent = e.message; btn.disabled = false; return; }
   btn.disabled = false; closeOv('ov-pform');
-  toast({add: `Proof ${r.pf_number} added`, version: `Version ${r.pf_number} added`, edit: 'Details saved'}[mode]);
+  toast({add: `Proof ${r.pf_number} added`, version: `Version ${r.pf_number} added`, edit: r.reapprove ? 'Details saved. The proof needs approval again' : 'Details saved'}[mode]);
   loadProofs();
   openProof(mode === 'add' ? r.proof_id : PROOF.proof.id, mode === 'edit');
 }
@@ -3255,7 +3329,7 @@ function jpActions(job, rollCount) {
   const menu = [
     ['Pending', 'In Progress'].includes(job.status) && !archived ? 'hold' : null,
     'roll_sheet',
-    !archived && (job.upc || job.data_sheet) ? 'add_data' : null,
+    archived ? null : job.upc || job.data_sheet ? 'add_data' : 'add_sheet',
     archived ? null : job.priority_rank ? 'priority_remove' : 'priority_add',
     archived ? 'unarchive' : 'archive',
     'set_status', 'delete'].filter(Boolean);
@@ -3277,6 +3351,7 @@ function renderDrawer(keepRoll) {
     hold: `<button class="btn sm" onclick="setStatus('On Hold')">Put on hold</button>`,
     roll_sheet: `<button class="btn sm" onclick="window.open('/jobs/${j.id}/roll-sheet?print=1','_blank')" ${rolls.length ? '' : 'disabled'}>Print roll sheet</button>`,
     add_data: `<button class="btn sm" onclick="openAddData()">Add data</button>`,
+    add_sheet: `<button class="btn sm" onclick="openJobSheet()">Add data sheet…</button>`,
     priority_add: `<button class="btn sm" onclick="priorityChange('add', ${j.id})">Add to priority</button>`,
     priority_remove: `<button class="btn sm" onclick="priorityChange('remove', ${j.id})">Remove from priority (#${j.priority_rank})</button>`,
     archive: `<button class="btn sm" onclick="archiveJob(false)">Archive</button>`,
@@ -3294,11 +3369,11 @@ function renderDrawer(keepRoll) {
       <div class="dt-main"><h2 id="jm-title"><span class="tk data">${esc(j.job_ticket || '—')}</span> ${esc(j.customer)}</h2>
       <div class="sub">${sub}</div>${j.ribbon ? `<div class="sub">Ribbon: ${ribbonHtml(j.ribbon)}</div>` : ''}</div>
       <span class="pill ${stc(j.status)}">${esc(j.status)}</span>
-      <span class="jp-nav">${(document.querySelector(`#jobs-body tr[data-id="${j.id}"]`) || {}).offsetParent ? `<button class="btn quiet" onclick="stepJob(-1)" title="Previous job (K)" aria-label="Previous job">‹</button><button class="btn quiet" onclick="stepJob(1)" title="Next job (J)" aria-label="Next job">›</button>` : ''}
+      <span class="jp-nav"><a class="help-q" href="#help/guide/job-details" title="Help for this screen" aria-label="Help for this screen">?</a>${(document.querySelector(`#jobs-body tr[data-id="${j.id}"]`) || {}).offsetParent ? `<button class="btn quiet" onclick="stepJob(-1)" title="Previous job (K)" aria-label="Previous job">‹</button><button class="btn quiet" onclick="stepJob(1)" title="Next job (J)" aria-label="Next job">›</button>` : ''}
       <button class="btn quiet x" onclick="closeDrawer()" aria-label="Close job details" title="Close (Esc)">✕</button></span>
     </div>`;
   $('#d-head').innerHTML = `
-    ${holdBand(j, 'holdEdit()')}
+    ${holdBand(j, 'holdEdit()')}${proofBand(j)}
     <dl class="jm-tiles">
       ${tile('Due', j.due_date ? dueHtml(j, localIso()) : '<span class="sub">Not set</span>')}
       ${tile(j.job_type === 'special' ? 'Quantity' : 'To encode', fmt(total_qty || j.quantity), (j.overage_pct ? `<small>incl. +${j.overage_pct}% overage</small>` : '') + (addedQty ? `<small>${fmt(baseQty)} + ${fmt(addedQty)} added</small>` : ''))}
@@ -3331,6 +3406,7 @@ function renderDrawer(keepRoll) {
     kv('DB files', baseQty ? dbSplit(baseQty, j.qty_db).map(fmt).join(' + ') + adds.map(a => `; added #${a.seq}: ` + dbSplit(a.quantity, j.qty_db).map(fmt).join(' + ')).join('') : '', 'num wide')
   ];
   info.push(kv('Material', esc(j.material || '')), kv('Ribbon', ribbonHtml(j.ribbon), 'wide'));
+  if (j.proof) info.push(kv('Proof', esc(proofWords(j.proof)), 'wide'));
   info.push(kv('PO #', esc(j.po_number || '')), kv('Item code', esc(j.part_number || '')),
     kv('Created', esc(j.created_at)), kv('Updated', esc(j.updated_at)), kv('Template', j.template_path ? esc(j.template_path.split(/[\\/]/).pop()) : '', 'wide'));
   const special = j.job_type === 'special' ? `<span class="chip-special">${j.data_sheet ? 'No UPC, ' + esc((sheetDef(j.data_sheet) || {customer: ''}).customer) + ' data sheet' : 'No UPC, no serials'}</span>` : '';
@@ -3385,7 +3461,9 @@ function readyBtn(j, w, cls = '') {
 /* The jobs table's list has only the counts, so the window fetches the job. */
 const readyShort = j => j.ready && ['Pending', 'On Hold'].includes(j.status) ? `<button type="button" class="rdy-t" aria-haspopup="dialog" onclick="event.stopPropagation(); readyOpen('t', ${j.id})">${j.ready.done === j.ready.total ? 'Ready to run' : `${j.ready.done} of ${j.ready.total} ready`}</button>` : '';
 /* ready-logic:end */
+/* A line keeps its number when only the open ones are shown. */
 function readyLine(j, l, w) {
+  const n = j.ready.lines.indexOf(l) + 1;
   const open = j.ready.state === 'open', go = (fn, ...a) => `${fn}('${w}','${l.key}'${a.map(x => `,'${x}'`).join('')})`;
   const btn = (label, fn, cls = '') => `<button type="button" class="btn sm ${cls}" onclick="${esc(fn)}">${label}</button>`;
   let words = l.detail, acts = '';
@@ -3401,7 +3479,7 @@ function readyLine(j, l, w) {
   }
   const hand = open && !l.done && RDY_HAND === w + l.key ? `<div class="rdy-hand">Why? ${l.options.map(o => btn(esc(o), go('readyTick', o))).join('')}</div>` : '';
   const wrong = open && !l.done && l.input ? `<div class="rdy-bad" id="rdy-epc-msg" role="alert">${esc(RB.epcMsg || '')}</div>` : '';
-  return `<div class="rdy-l ${l.done ? '' : 'open'}"><span class="rdy-m" role="img" aria-label="${l.done ? 'Closed' : 'Open'}">${l.done ? '✓' : ''}</span><div><b>${esc(l.title)}</b><small>${esc(words)}</small></div><div class="rdy-a">${acts}</div>${hand}${wrong}</div>`;
+  return `<li class="rdy-l ${l.done ? '' : 'open'}"><span class="rdy-m" role="img" aria-label="${l.done ? 'Closed' : 'Open'}">${l.done ? '✓' : ''}</span><div><b>${n}. ${esc(l.title)}</b><small>${esc(words)}</small></div><div class="rdy-a">${acts}</div>${hand}${wrong}</li>`;
 }
 const readyName = w => `<label class="rdy-n">Your name <input class="i" id="rdy-name-${w}" list="dl-names" maxlength="40" autocomplete="off" value="${esc(operator())}" onchange="localStorage.setItem('jm_operator', this.value.trim())"></label>`;
 /* Show the job again everywhere it is open. */
@@ -3476,11 +3554,11 @@ function rbDraw() {
   $('#rb-hold').hidden = !!RB.all || !left.length || j.status === 'On Hold';
   if (RB.all) {
     $('#rb-title').innerHTML = `Ready to run <span class="rdy-c ${t.ok ? 'ok' : ''}">${open ? esc(t.count) : 'Checked ' + esc(t.count)}</span>`;
-    $('#rb-body').innerHTML = `<div class="sub" style="color:var(--muted)">${esc(tk)} · ${esc(j.customer)}</div>${open ? readyName('b') : ''}<div>${r.lines.map(l => readyLine(j, l, 'b')).join('')}</div>`;
+    $('#rb-body').innerHTML = `<div class="sub" style="color:var(--muted)">${esc(tk)} · ${esc(j.customer)}</div>${open ? readyName('b') : ''}<ol class="rdy-ol">${r.lines.map(l => readyLine(j, l, 'b')).join('')}</ol>`;
     return;
   }
   $('#rb-title').textContent = left.length ? `${tk} can't start yet` : `${tk} is ready to run`;
-  $('#rb-body').innerHTML = left.length ? `<div>${readyName('b')}${left.map(l => readyLine(j, l, 'b')).join('')}</div>` : '<p style="margin:0">All the checks are closed. Close this window and start it again.</p>';
+  $('#rb-body').innerHTML = left.length ? `<div>${readyName('b')}<ol class="rdy-ol">${left.map(l => readyLine(j, l, 'b')).join('')}</ol></div>` : '<p style="margin:0">All the checks are closed. Close this window and start it again.</p>';
 }
 function rbClose() {
   const from = RB && RB.from; RB = null; closeOv('ov-ready');
@@ -3488,8 +3566,28 @@ function rbClose() {
 }
 $('#rb-close').onclick = rbClose;
 $('#rb-hold').onclick = () => readyHold('b', '', '');
+/* ───────────────────────── is the job's proof still the approved one? ───────────────────────── */
+/* proof-band:start */
+function proofBand(j) {
+  const p = j.proof; if (!p || !p.stale) return '';
+  return `<div class="hold-band proof-band" role="status"><div><b>${esc(p.title)}</b>${esc(p.text)}.</div>
+    ${p.state === 'outdated' ? `<button type="button" class="btn sm" onclick="proofGet(${j.id}, this)">Get approved proof</button>` : ''}
+    <button type="button" class="btn sm" onclick="proofKeep(${j.id}, this)">Keep this proof</button></div>`;
+}
+/* The Proof line in Job info: what the job ran with, also once it is finished. */
+function proofWords(p) { return !p ? '' : p.kept ? `${p.text}. Kept for this job` : p.text; }
+/* proof-band:end */
+async function proofGet(id, btn) { btn.disabled = true; await getProof(id); await readyRefresh(id); loadAttention(); }
+async function proofKeep(id, btn) {
+  const who = await askName('Who is keeping this proof?', 'The warning comes back if the proof changes again.');
+  if (!who) return;
+  btn.disabled = true;
+  try { await api(`/api/jobs/${id}/proof/keep`, {method: 'POST', body: {operator: who}}); toast('Proof kept for this job'); }
+  catch (e) { toast(e.message, true); }
+  await readyRefresh(id); loadAttention();
+}
 /* ───────────────────────── why is it on hold? ───────────────────────── */
-let HD = null, HS_RESOLVE = null;
+let HD = null, HS_RESOLVE = null, FR_RESOLVE = null;
 const holdText = h => h.reason ? `${h.reason}, waiting on ${h.waiting_on}` : 'No reason yet';
 function holdWhen(h) {
   const d = h.held_at ? day(h.held_at) : '';
@@ -3545,6 +3643,32 @@ async function startRollApi(j, n, url, body) {
 function hsDone(go) { closeOv('ov-hstart'); const r = HS_RESOLVE; HS_RESOLVE = null; if (r) r(go); }
 $('#hs-go').onclick = () => hsDone(true);
 $('#hs-back').onclick = () => hsDone(false);
+/* Change a job's status. Completing a job with rolls still open asks what to do with them: mark them complete too, or leave them.
+   Returns false when the person closed the question, and nothing has changed. */
+async function patchStatus(id, s, who) {
+  const save = more => api('/api/jobs/' + id, {method: 'PATCH', body: {status: s, operator: who, ...more}});
+  try { await save(); return true; }
+  catch (e) {
+    const left = (e.data || {}).open_rolls; if (e.status !== 409 || !left) throw e;
+    const finish = await askOpenRolls(left, e.data.running_rolls || []);
+    if (finish === null) return false;
+    await save({finish_rolls: finish}); return true;
+  }
+}
+/* true: mark the open rolls complete, false: leave them, null: closed without an answer */
+function askOpenRolls(left, running) {
+  const one = left.length === 1, n = running.length;
+  $('#fr-title').textContent = `${one ? 'Roll' : 'Rolls'} ${rangesText(left)} ${one ? 'is' : 'are'} not complete`;
+  $('#fr-text').innerHTML = (n ? `<div class="warnbox">${n === 1 ? 'Roll' : 'Rolls'} ${rangesText(running)} ${n === 1 ? 'is' : 'are'} still running.</div>` : '')
+    + `<p style="margin:0">The job will be completed. What about the ${one ? 'roll' : 'rolls'}?</p>`
+    + `<p class="sub" style="margin:0">A job with rolls left not complete stays out of the Archive until they are done or you archive it.</p>`;
+  $('#fr-mark').textContent = one ? 'Mark roll complete' : 'Mark rolls complete';
+  return new Promise(r => { FR_RESOLVE = r; openOv('ov-finish'); setTimeout(() => $('#fr-leave').focus(), 30); });
+}
+function frDone(finish) { closeOv('ov-finish'); const r = FR_RESOLVE; FR_RESOLVE = null; if (r) r(finish); }
+$('#fr-mark').onclick = () => frDone(true);
+$('#fr-leave').onclick = () => frDone(false);
+$('#fr-x').onclick = () => frDone(null);
 async function setStatus(s, btn, reason) {
   if (s === 'On Hold') {
     const j = CURRENT.job, a = await askHold(j, reason);
@@ -3555,7 +3679,7 @@ async function setStatus(s, btn, reason) {
   }
   let who = ''; const at = btn && btn.getBoundingClientRect();
   if (s === 'Complete') { who = await askName('Who is completing this job?', `${CURRENT.job.customer}, ticket ${CURRENT.job.job_ticket || CURRENT.job.job_number}`); if (!who) { openJob(CURRENT.job.id); return; } }
-  try { await api('/api/jobs/' + CURRENT.job.id, {method: 'PATCH', body: {status: s, operator: who}}); toast(`Status set to ${s}`); if (s === 'Complete') jmConfetti(at); openJob(CURRENT.job.id); refreshList(); }
+  try { if (!await patchStatus(CURRENT.job.id, s, who)) { openJob(CURRENT.job.id); return; } toast(`Status set to ${s}`); if (s === 'Complete') jmConfetti(at); openJob(CURRENT.job.id); refreshList(); }
   catch (e) { const sel = $('#jm-status'); if (sel) sel.value = CURRENT.job.status; if (!readyBlocked(e, CURRENT.job)) toast(e.message, true); }
 }
 async function archiveJob(undo) {
@@ -3601,14 +3725,17 @@ function refreshList() {
 
 /* ───────────────────────── edit ───────────────────────── */
 const EDIT_FIELDS = ['job_ticket', 'customer', 'due_date', 'label_size', 'inlay_type', 'part_number', 'ribbon', 'po_number', 'notes'];
+let E_DUE = '';   // the due date as the form opened. It is only sent when changed, so saving another field can't clear one the date box can't show
 function openEdit() {
   const j = CURRENT.job; $('#e-title').textContent = 'Edit ' + j.job_number;
   EDIT_FIELDS.forEach(f => $('#e-' + f).value = (f === 'ribbon' ? j.ribbon_text : j[f]) || ''); $('#e-title_').value = j.title || ''; $('#e-msg').textContent = '';
+  $('#e-due_date').value = E_DUE = dueIso(j.due_date || '') || '';   // the box is blank unless it gets YYYY-MM-DD
   setRibbonFields('e', j.material, j.ribbon_color);
   openOv('ov-edit');
 }
 async function saveEdit(btn) {
   const body = {title: $('#e-title_').value}; EDIT_FIELDS.forEach(f => body[f] = $('#e-' + f).value);
+  if (body.due_date === E_DUE) delete body.due_date;
   body.material = $('#e-material').value; body.ribbon_color = $('#e-colored').checked ? $('#e-rcolor').value.trim() : '';
   if ($('#e-colored').checked && !body.ribbon_color) return $('#e-msg').textContent = 'Pick the colored ribbon, or untick Colored ribbon';
   btn.disabled = true;
@@ -3657,16 +3784,61 @@ async function submitAddData(btn) {
   } catch (e) { $('#ad-msg').textContent = e.message; btn.disabled = false; }
 }
 
+/* ───────────────────────── add the customer's data sheet to an existing job ───────────────────────── */
+const JS_FIELDS = ['quantity', 'overage_pct', 'lpr', 'qty_db'];
+let JS_N = 0;
+function openJobSheet() {
+  const j = CURRENT.job, d = sheetDefs().find(x => x.customer.toLowerCase() === (j.customer || '').trim().toLowerCase());
+  $('#js-title').textContent = 'Add data sheet to ' + (j.job_ticket || j.job_number);
+  $('#js-intro').textContent = d ? `Gives this job the ${d.customer} data sheet: writes the data file and makes the roll tracker from it.`
+    : `${j.customer} has no data sheet yet. Set one up first, then add it to this job.`;
+  $('#js-form').hidden = $('#js-ok').hidden = !d; $('#js-setup').hidden = !!d; $('#js-msg').textContent = ''; $('#js-ok').disabled = true;
+  JS_FIELDS.forEach(k => $('#js-' + k).value = j[k] || '');
+  openOv('ov-js'); if (d) { $('#js-preview').textContent = 'Checking…'; jsPreview(); }
+}
+const jsBody = () => Object.fromEntries(JS_FIELDS.map(k => [k, $('#js-' + k).value.replace(/[,\s]/g, '')]));
+const jsCheck = debounce(async n => {
+  const box = $('#js-preview'); let html, ok = false;
+  try {
+    const p = await api(`/api/jobs/${CURRENT.job.id}/data-sheet`, {method: 'POST', body: {...jsBody(), preview: true}}), epc = p.serial_start;
+    html = `<b>${fmt(p.total)} labels in ${p.rolls === 1 ? '1 roll' : fmt(p.rolls) + ' rolls'}</b>${epc ? `Serials <span class="data">${fmt(p.serial_start)} – ${fmt(p.serial_end)}</span>` : ''}
+      <table class="sertable"><thead><tr><th>Roll</th><th>Labels</th>${epc ? '<th>First EPC</th><th>Last EPC</th>' : ''}</tr></thead><tbody>${p.shown.map((r, i) =>
+        `${i && r.roll_number > p.shown[i - 1].roll_number + 1 ? '<tr><td colspan="4">…</td></tr>' : ''}<tr><td>${r.roll_number}</td><td>${fmt(r.quantity)}</td>${epc ? `<td class="data">${esc(r.epc_start)}</td><td class="data">${esc(r.epc_end)}</td>` : ''}</tr>`).join('')}</tbody></table>
+      <p style="margin:8px 0 0">File: <span class="data">${p.files.map(esc).join(', ')}</span></p>
+      ${p.replaces ? `<p style="margin:6px 0 0">Replaces the ${p.replaces === 1 ? 'roll' : fmt(p.replaces) + ' rolls'} on the job now. None has been started.</p>` : ''}
+      ${epc ? '<p class="cs-note" style="margin:6px 0 0">Numbers are only taken when you confirm. If another job takes them first, the next free ones are used.</p>' : ''}`;
+    ok = true;
+  } catch (e) { html = `<span class="bad">${esc(e.message)}</span>`; }
+  if (n === JS_N) { box.innerHTML = html; $('#js-ok').disabled = !ok; }
+}, 300);
+function jsPreview() { $('#js-ok').disabled = true; $('#js-msg').textContent = ''; jsCheck(++JS_N); }
+async function jsSave(btn) {
+  const id = CURRENT.job.id, body = jsBody();
+  const who = await askName('Who is adding this data sheet?', 'Kept in the activity log.'); if (!who) return;
+  btn.disabled = true; $('#js-msg').textContent = '';
+  try {
+    const r = await api(`/api/jobs/${id}/data-sheet`, {method: 'POST', body: {...body, operator: who}});
+    closeOv('ov-js'); toast(`Data sheet added, roll tracker made with ${r.rolls === 1 ? '1 roll' : fmt(r.rolls) + ' rolls'}` + (r.warnings.length ? '. ' + r.warnings[0] : ''));
+    openJob(id, true); refreshList();
+    if (WORK && WORK.job.id === id) openWork(id, true);
+  } catch (e) { $('#js-msg').textContent = e.message; btn.disabled = false; }
+}
+
 /* ───────────────────────── modals ───────────────────────── */
 function openOv(id) { $('#' + id).classList.add('on'); }
 const stc = s => 'st-' + String(s || '').toLowerCase().replace(/\s+/g, '-');
 const isDone = r => r.status === 'complete' || r.status === 'verified';
 const isRunning = r => r.status === 'running';
 function closeOv(id) { $('#' + id).classList.remove('on'); }
+/* Leave a window without answering it: Esc, or a Help link in it. */
+function dismissOv(id) {
+  if (id === 'ov-name') nmDone(false); else if (id === 'ov-hold') hdDone(false); else if (id === 'ov-hstart') hsDone(false);
+  else if (id === 'ov-ready') rbClose(); else if (id === 'ov-finish') frDone(null); else closeOv(id);
+}
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   const open = [...document.querySelectorAll('.ov.on')].pop();
-  if (open) { if (open.id === 'ov-name') nmDone(false); else if (open.id === 'ov-hold') hdDone(false); else if (open.id === 'ov-hstart') hsDone(false); else if (open.id === 'ov-ready') rbClose(); else open.classList.remove('on'); return; }
+  if (open) { dismissOv(open.id); return; }
   const more = $('#jm-more');
   if (more && more.open) { more.open = false; more.querySelector('summary').focus(); return; }
   if (jobOpen()) closeDrawer();
@@ -3735,15 +3907,15 @@ function setJobType(t) {
   if (std) N('sheet').value = '';
   else if (N_SHEET_AUTO && !N('sheet').value) N('sheet').value = sheetForCustomer();
   sheetChanged();
-  $('#n-type-note').textContent = std ? '' : 'Folder, checklist, template and rolls. No serials or encoding database.';
   if (!std) { N('upc').value = ''; setSerialMode(''); checkNewUpc(); }
   updateSummary(); runMatch();
 }
 /* Customer data sheets. The sheet picker always shows on Special jobs. Typing a customer that has a sheet (GO2, CDO,
    any capitalization) switches to Special and selects that customer's sheet. */
-const sheetDefs = () => (META && META.data_sheets) || [];
+const allSheets = () => (META && META.data_sheets) || [];
+const sheetDefs = () => allSheets().filter(x => !x.retired);      // a retired sheet still names its old jobs
 const sheetForCustomer = () => { const n = N('customer').value.trim().toLowerCase(); const d = sheetDefs().find(x => x.customer.toLowerCase() === n); return d ? d.key : ''; };
-const sheetDef = k => sheetDefs().find(x => x.key === k);
+const sheetDef = k => allSheets().find(x => x.key === k);
 const seqNext = k => ((META && META.seq_next) || {})[k] || 0;
 let N_SHEET_AUTO = '', N_AUTO_SPECIAL = false;
 function fillSheetOptions() {
@@ -3773,9 +3945,24 @@ function sheetChanged() {
   $('#n-qtydb-wrap').style.visibility = (N_TYPE === 'standard' || v) ? '' : 'hidden';
   $('#n-sheet-hint').style.color = prob ? 'var(--red)' : '';
   $('#n-sheet-hint').textContent = prob || (!d ? 'No data sheet will be written for this job.'
-    : d.sequential ? `Serial counts up in one running series and is never reused. ${d.epc_note}. Next free serial: ${fmt(seqNext(v))}.`
+    : d.sequential ? `Serial counts up in one running series and is never reused. Next free serial: ${fmt(seqNext(v))}.`
     : 'Every EPC starts with E2004 and is unique. The numbers are written as fixed values and never change.');
+  $('#n-type-note').textContent = N_TYPE === 'standard' ? '' : d ? 'Folder, checklist, template, rolls and the data file. No UPC.' : 'Folder, checklist, template and rolls. No serials or encoding database.';
+  sheetCall(prob ? null : d);
   updateSummary();
+}
+/* What is saved for the customer: each column of its sheet, so nobody has to look up or make a prefix again. */
+function sheetCall(d) {
+  const box = $('#n-sheet-call'), cust = N('customer').value.trim(), how = {fixed: 'Saved, same on every label', counts: 'Counts up', epc: 'Counts up'};
+  if (d && d.columns.length) box.innerHTML = `<b>Saved for ${esc(d.customer)}</b><table class="sertable" style="margin-top:4px"><thead><tr><th>Column</th><th>Next label</th><th></th></tr></thead><tbody>${d.columns.map(c =>
+    `<tr><td>${esc(c.header)}</td><td class="data">${esc(c.value)}</td><td>${how[c.kind]}</td></tr>`).join('')}</tbody></table>`;
+  else if (!d && cust && !sheetForCustomer()) box.innerHTML = `Nothing saved for ${esc(cust)} yet. If its labels need a prefix or running serials, set it up once and it is kept for every job. <button type="button" class="btn sm" onclick="csOpen(null, {customer: N('customer').value.trim()})">Set up a data sheet…</button>`;
+  else box.innerHTML = '';
+  box.hidden = !box.innerHTML;
+}
+function sheetsReload() {   // the sheets or their next numbers changed, here or on another PC
+  const v = N('sheet').value; fillSheetOptions(); N('sheet').value = sheetDefs().some(d => d.key === v) ? v : '';
+  syncSheet();
 }
 N('sheet').addEventListener('change', sheetChanged);
 N('customer').addEventListener('input', syncSheet);
@@ -4023,7 +4210,7 @@ function openNewJob() {
   njMark([]); N('files').value = ''; njFillNames(); N_TICKET_DUP = null; $('#n-ticket-msg').textContent = ''; setJobType('standard');
   renderTemplateMatch();
   updateSummary(); openOv('ov-new'); setTimeout(() => N('ticket').focus(), 30);
-  api('/api/meta').then(m => { META.cdo_next = m.cdo_next; META.seq_next = m.seq_next; sheetChanged(); }).catch(() => {});   // the CDO series moves as jobs are made
+  api('/api/meta').then(m => { META.cdo_next = m.cdo_next; META.seq_next = m.seq_next; META.data_sheets = m.data_sheets; sheetsReload(); }).catch(() => {});   // the CDO series moves as jobs are made
 }
 function updateSummary() {   // the only total still shown is the warning about a nearly empty last DB file
   const qty = +N('qty').value || 0, per = +N('qtydb').value || 0, sd = N_TYPE === 'special' ? sheetDef(N('sheet').value) : null;
@@ -4218,9 +4405,14 @@ const BCOLS = [
   {k: 'due_date', label: 'Due date', w: 100, date: true},
   {k: 'notes', label: 'Notes', w: 170},
 ];
-const BHEAD = new Set(['ticket', 'job ticket', 'job ticket #', 'ticket #', 'customer', 'item', 'description', 'item / description', 'title',
-  'label size', 'size', 'inlay', 'inlay type', 'item code', 'part', 'part #', 'part number', 'stock number', 'po', 'po #', 'po number', 'upc',
-  'qty', 'quantity', 'lpr', 'labels per roll', 'qty/db', 'qty per db file', 'over %', 'overage', 'overage %', 'ribbon', 'due', 'due date', 'notes']);
+const BNAMES = {   // what a pasted header row may call each column (lower case)
+  job_ticket: ['ticket', 'ticket #', 'ticket number', 'job ticket', 'job ticket #'], customer: ['customer', 'customer name'],
+  title: ['item', 'item / description', 'description', 'item description', 'title'], label_size: ['label size', 'size'],
+  inlay_type: ['inlay', 'inlay type'], part_number: ['item code', 'part', 'part #', 'part number', 'stock #', 'stock number'],
+  po_number: ['po', 'po #', 'po number'], upc: ['upc', 'upc code'], quantity: ['qty', 'quantity'], lpr: ['lpr', 'labels per roll'],
+  qty_db: ['qty/db', 'qty per db', 'qty per db file'], overage_pct: ['over %', 'overage', 'overage %'], ribbon: ['ribbon'],
+  due_date: ['due', 'due date'], notes: ['notes', 'note'],
+};
 function batchSplit(text) {   // Excel's tab-separated text: rows of cells; quoted cells may hold tabs, newlines and "" quotes
   const rows = []; let row = [], cell = '', i = 0, q = false; const s = String(text || '').replace(/\r\n?/g, '\n');
   for (; i < s.length; i++) {
@@ -4234,8 +4426,15 @@ function batchSplit(text) {   // Excel's tab-separated text: rows of cells; quot
   if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
   return rows.map(r => r.map(v => v.replace(/\s*\n\s*/g, ' ').trim())).filter(r => r.some(v => v));   // a cell's line breaks become spaces: each box is one line
 }
-function batchIsHeader(cells) {   // two or more cells that are column names, and nothing that looks like a UPC
-  return cells.filter(v => BHEAD.has(v.toLowerCase())).length >= 2 && !cells.some(v => /^\d{12}$/.test(v));
+/* The column for each cell of a pasted header row (null for a name that isn't a column, or a second one for the same column).
+   null when the row isn't a header: it needs two or more column names and nothing that looks like a UPC. */
+function batchHeader(cells) {
+  const used = new Set();
+  const keys = cells.map(v => {
+    const name = v.toLowerCase().replace(/\s+/g, ' ').replace(/:$/, ''), k = Object.keys(BNAMES).find(x => BNAMES[x].includes(name));
+    if (!k || used.has(k)) return null; used.add(k); return k;
+  });
+  return used.size >= 2 && !cells.some(v => /^\d{12}$/.test(v)) ? keys : null;
 }
 function batchDate(v) {   // '' -> '', 2026-12-31, 12/31/2026, 12/31/26, 12-31-2026 -> '2026-12-31', anything else -> null
   const s = String(v || '').trim(); if (!s) return '';
@@ -4346,15 +4545,18 @@ $('#b-table').addEventListener('paste', e => {
   if (!text.includes('\t') && !text.includes('\n')) return;
   e.preventDefault();
   let lines = batchSplit(text); const said = [];
-  if (lines.length && batchIsHeader(lines[0])) { lines = lines.slice(1); said.push('Skipped the header row.'); }
-  const startCol = BCOLS.findIndex(c => c.k === t.dataset.k), room = BCOLS.length - startCol;
-  const extra = Math.max(0, ...lines.map(l => l.length - room));
+  const head = lines.length ? batchHeader(lines[0]) : null;   // with a header row its names decide the columns, else they run on from the box pasted into
+  const keys = head || BCOLS.slice(BCOLS.findIndex(c => c.k === t.dataset.k)).map(c => c.k);
+  if (head) {
+    const left = lines[0].filter((v, i) => v && !head[i]); lines = lines.slice(1);
+    said.push('Columns matched by the header row.' + (left.length ? ` Left out: ${left.join(', ')}.` : ''));
+  }
+  const extra = head ? 0 : Math.max(0, ...lines.map(l => l.length - keys.length));
   let tb = t.closest('tbody');
   lines.forEach(line => {
     while (tb && tb.classList.contains('done')) tb = tb.nextElementSibling;
     if (!tb) { addBatchRows(1); tb = $('#b-table').lastElementChild; }
-    const inputs = tb.querySelectorAll('input');
-    line.forEach((v, i) => { const inp = inputs[startCol + i]; if (inp) { inp.value = v; delete inp.dataset.auto; } });
+    line.forEach((v, i) => { const inp = keys[i] && tb.querySelector(`[data-k="${keys[i]}"]`); if (inp) { inp.value = v; delete inp.dataset.auto; } });
     tb = tb.nextElementSibling;
   });
   said.unshift(`Pasted ${lines.length} row${lines.length === 1 ? '' : 's'}.`);
@@ -4905,6 +5107,30 @@ function rtPick(pick, dflt) {
   if (p.name === undefined) p.name = dflt || '';
   return p;
 }
+/* How the roll table folds: one section per database file (only when files hold more than one roll on average), then
+   hundreds in a file with more than 100 rolls, then tens. null = plain rows. Groups never mix files. */
+const RT_TEN = 10, RT_BIG = 100;
+function rtGroups(rolls, fileOf) {
+  const cut = (rs, size, kind, pre, kidsOf) => {
+    const m = new Map();
+    rs.forEach(r => { const i = Math.floor((r.roll_number - 1) / size); if (!m.has(i)) m.set(i, []); m.get(i).push(r); });
+    return [...m].map(([i, g]) => { const key = `${pre}${kind}${i}`; return {key, kind, file: null, rolls: g, kids: kidsOf ? kidsOf(g, key + '/') : null}; });
+  };
+  const tens = (rs, pre) => rs.length > RT_TEN ? cut(rs, RT_TEN, 'ten', pre) : null;
+  const inside = (rs, pre) => rs.length > RT_BIG ? cut(rs, RT_BIG, 'hundred', pre, tens) : tens(rs, pre);
+  const files = new Map();
+  rolls.forEach(r => { const f = fileOf(r); if (!files.has(f)) files.set(f, []); files.get(f).push(r); });
+  if (files.size < 2 || files.size === rolls.length) return inside(rolls, '');
+  return [...files].map(([file, rs]) => ({key: file, kind: 'file', file, rolls: rs, kids: inside(rs, file + '/')}));
+}
+function rtGroupPath(groups, n) {
+  const g = (groups || []).find(x => x.rolls.some(r => r.roll_number === n));
+  return g ? [g.key, ...rtGroupPath(g.kids, n)] : [];
+}
+/* Before anyone opens or closes it: unfinished groups are open; in a big job only running work and the selected roll. */
+function rtGroupOpen(rolls, state, selected, big) {
+  return rolls.some(r => r.roll_number === selected || (big ? state(r) === 'running' : state(r) !== 'done'));
+}
 /* roll-tracker-logic:end */
 let FLOOR = [], FLOOR_FILTER = 'running', WORK = null, WORK_ROLL = null, ROLL_FILTER = 'all', RECS = {};
 let PRINTERS = {printers: [], busy: []};
@@ -4997,14 +5223,18 @@ function pickDefaultRoll(rolls) {
          || f(x => !isDone(x)) || rolls[0];
   return r ? r.roll_number : null;
 }
-/* Rolls are listed as rectangles joined into one continuous rail (green done, blue in progress, grey waiting).
-   Past 10 rolls they cascade into blocks of 10 whose headers show that block's progress; numbering keeps
-   counting on from one block to the next, and finished blocks fold away. */
-const BATCH = 10, BATCH_OPEN = {};
-function toggleBatch(b) {
-  const k = WORK.job.id + ':' + b, el = document.querySelector(`.rb[data-b="${b}"]`);
-  BATCH_OPEN[k] = el.classList.contains('closed'); renderWorkKeep();
+/* Rolls fold into groups (rtGroups) whose headers show that group's progress. What someone opened or closed is kept in
+   GROUP_OPEN per job and filter. Under a filter, a job with nested groups opens every group that has a match. */
+const GROUP_OPEN = {};
+const groupKey = k => `${WORK.job.id}:${ROLL_FILTER}:${k}`;
+const rollGroups = () => rtGroups(WORK.rolls, r => fileTag(RECS[r.roll_number].segs[0]));
+function toggleGroupRows(btn) {
+  const el = btn.closest('.rb'), k = el.dataset.b;
+  GROUP_OPEN[groupKey(k)] = el.classList.contains('closed'); renderWorkKeep();
+  const h = [...document.querySelectorAll('.rlist .rb')].find(x => x.dataset.b === k); if (h) h.querySelector('.rb-head').focus({preventScroll: true});
 }
+/* Forget that a group above roll n was closed, so the selected roll is on screen. */
+function unfoldTo(n) { rtGroupPath(rollGroups(), n).forEach(k => { if (GROUP_OPEN[groupKey(k)] === false) delete GROUP_OPEN[groupKey(k)]; }); }
 /* Record numbers: what an encoder types into BarTender ("print records 1 to 500"). A roll's records follow on from
    the rolls before it. When the job's database is split into files of qty_db rows, numbering restarts in each file. */
 function recSegs(before, qty, qdb) {
@@ -5025,12 +5255,13 @@ function recMap(job, rolls, additions = []) {
     let cum = 0; const total = rs.reduce((a, r) => a + r.quantity, 0), qdb = job.qty_db && job.qty_db < total ? job.qty_db : 0;
     const tag = g ? `ADD${seqOf[g] || ''}` : (additions.length ? 'Original' : '');
     rs.forEach(r => {
-      const segs = recSegs(cum, r.quantity, qdb).map(sg => ({...sg, file: tag ? (qdb ? `${tag} DB ${sg.file}` : tag) : sg.file}));
+      const segs = recSegs(cum, r.quantity, qdb).map(sg => ({...sg, file: tag ? (qdb ? `${tag} DB${sg.file}` : tag) : sg.file}));
       m[r.roll_number] = {segs, multi: !!qdb || additions.length > 0}; cum += r.quantity;
     });
   });
   return m;
 }
+const fileTag = sg => typeof sg.file === 'number' ? 'DB' + sg.file : sg.file;   // DB2, as in the file name
 const recText = sg => `${fmt(sg.from)}–${fmt(sg.to)}`;
 const recCopy = sg => `${sg.from}-${sg.to}`;
 /* One roll per row: [# glyph records] [EPC tail / serials] [printer] [name] [action]. Picks live in ROW_PICK until the action runs. */
@@ -5060,10 +5291,9 @@ function rollRowHtml(r, noteRolls) {
   const st = RSTATE(r), who = st === 'done' ? r.completed_by : (r.paused_by || r.started_by);
   const on = r.roll_number === WORK_ROLL, rec = RECS[r.roll_number], sg = rec.segs[0], n = r.roll_number;
   const pk = pickOf(rowKey(n)), namesOn = ENCODERS.length > 0;
-  const rng = recText(sg) + (rec.segs.length > 1 ? ' +' : '');
-  const fileTag = typeof sg.file === 'number' ? 'DB ' + sg.file : sg.file;
-  const lbl = `Roll ${n}, records ${recText(sg)}${rec.multi ? ` in database file ${fileTag}` : ''}, ${RLABEL[st]}${r.printer ? ' on ' + r.printer : ''}${who ? ' by ' + who : ''}${noteRolls.has(n) ? ', has notes' : ''}`;
-  const tip = (rec.multi ? fileTag + ' \u00b7 ' : '') + RLABEL[st] + (who ? ' \u00b7 ' + who : '');
+  const more = rec.segs.slice(1).map(x => `${fileTag(x)} ${recText(x)}`).join(', ');   // a roll that runs on into the next file
+  const lbl = `Roll ${n}, records ${recText(sg)}${rec.multi ? ` in database file ${fileTag(sg)}` : ''}${more ? `, then ${more}` : ''}, ${RLABEL[st]}${r.printer ? ' on ' + r.printer : ''}${who ? ' by ' + who : ''}${noteRolls.has(n) ? ', has notes' : ''}`;
+  const tip = (rec.multi ? fileTag(sg) + ' ' + recText(sg) + (more ? ', then ' + more : '') + ' \u00b7 ' : '') + RLABEL[st] + (who ? ' \u00b7 ' + who : '');
   const act = rtRowAction(st, pk, namesOn), need = ROW_NEED && ROW_NEED.n === n ? ROW_NEED.missing : {};
   const printerVal = st === 'pending' ? pk.printer : r.printer, nameVal = st === 'done' ? r.completed_by : pk.name;
   const tail = st === 'done'
@@ -5072,7 +5302,7 @@ function rollRowHtml(r, noteRolls) {
         aria-label="${st === 'running' ? 'Complete' : 'Start'} roll ${n}" ${act.ready ? '' : `title="${esc(rtNeedText(n, act.missing))}"`}>${st === 'running' ? '\u2713 Complete' : '\u25b6 Start'}</button>`;
   return `<div class="rrow s-${st} ${on ? 'on' : ''}" data-n="${n}" role="listitem">
     <button class="rr-pick" ${on ? 'aria-current="true"' : ''} title="${esc(tip)}" aria-label="${esc(lbl)}" onclick="openRoll(${n})">
-      <b class="rr-n">${n}</b><span class="g" aria-hidden="true">${RGLYPH[st]}</span><span class="rr-rec data">${esc(rng)}</span>${noteRolls.has(n) ? '<span class="dot" title="Has notes"></span>' : ''}</button>
+      <b class="rr-n">${n}</b><span class="g" aria-hidden="true">${RGLYPH[st]}</span><span class="rr-rec data">${esc(recText(sg))}${rec.multi ? `<small><b>${esc(fileTag(sg))}</b>${more ? ' + ' + esc(more) : ''}</small>` : ''}</span>${noteRolls.has(n) ? '<span class="dot" title="Has notes"></span>' : ''}</button>
     <button class="rr-cp" data-copy="${esc(recCopy(sg))}" onclick="copyRaw(this)" title="Copy records ${esc(recCopy(sg))}" aria-label="Copy records ${esc(recCopy(sg))} for roll ${n}">${COPY_ICON}</button>
     <span class="rr-epc data" title="${r.epc_start ? esc('First ' + r.epc_start + '  Last ' + r.epc_end) : ''}"><span>${esc(rtEpcTail(r.epc_start, r.epc_end))}</span>${r.serial_start ? `<small>${fmt(r.serial_start)}\u2013${fmt(r.serial_end)}</small>` : ''}</span>
     ${rowSelectHtml('printer', r, st, printerVal, need.printer)}${namesOn ? rowSelectHtml('name', r, st, nameVal, need.name) : ''}${tail}</div>`;
@@ -5156,7 +5386,7 @@ async function rowAct(n) {
       const who = await rollWho(n, `Who completed roll ${n}?`, `${j.customer}, ticket ${j.job_ticket || j.job_number}`); if (!who) return;
       await api(`/api/jobs/${j.id}/rolls/${n}`, {method: 'POST', body: {status: 'complete', operator: who}});
       toast(`Roll ${n} done`);
-      const next = rtNextOpen(WORK.rolls, n, isDone); if (next) WORK_ROLL = next;
+      const next = rtNextOpen(WORK.rolls, n, isDone); if (next) { WORK_ROLL = next; unfoldTo(next); }
     }
     delete ROW_PICK[k]; ROW_NEED = null;
     await openWork(j.id); loadFloor(true);
@@ -5167,20 +5397,24 @@ async function rowAct(n) {
 function rollBatchesHtml(rolls, noteRolls) {
   const shown = rolls.filter(r => ROLL_FILTER === 'all' || RSTATE(r) === ROLL_FILTER || r.roll_number === WORK_ROLL);
   if (!shown.length) return '<div class="empty" style="padding:18px 8px">No rolls here.</div>';
-  if (rolls.length <= BATCH) return `<div class="rb-body">${shown.map(r => rollRowHtml(r, noteRolls)).join('')}</div>`;
-  const blocks = {};
-  shown.forEach(r => (blocks[Math.floor((r.roll_number - 1) / BATCH)] = blocks[Math.floor((r.roll_number - 1) / BATCH)] || []).push(r));
-  return Object.keys(blocks).map(b => {
-    const all = rolls.filter(r => Math.floor((r.roll_number - 1) / BATCH) === +b), n = all.filter(isDone).length;
-    const lo = all[0].roll_number, hi = all[all.length - 1].roll_number;
-    const dflt = all.some(r => !isDone(r)) || all.some(r => r.roll_number === WORK_ROLL);
-    const open = BATCH_OPEN[WORK.job.id + ':' + b] ?? dflt;
-    return `<div class="rb ${open ? '' : 'closed'} ${n === all.length ? 'full' : ''}" data-b="${b}">
-      <button class="rb-head" aria-expanded="${open}" onclick="toggleBatch(${b})"><span class="caret" aria-hidden="true">${open ? '▾' : '▸'}</span>
-        <b>Rolls ${lo}–${hi}</b><span class="rb-n">${n === all.length ? '✓ all done' : `${n} of ${all.length} done`}</span>
+  const rows = rs => `<div class="rb-body">${rs.map(r => rollRowHtml(r, noteRolls)).join('')}</div>`;
+  const groups = rollGroups(), big = rolls.length > RT_BIG;
+  if (!groups) return rows(shown);
+  const nested = big || groups[0].kind === 'file', vis = new Set(shown);
+  const draw = (g, lv) => {
+    const mine = g.rolls.filter(r => vis.has(r)); if (!mine.length) return '';
+    const all = g.rolls, n = all.filter(isDone).length, run = all.filter(r => RSTATE(r) === 'running').length;
+    const lo = all[0].roll_number, hi = all[all.length - 1].roll_number, name = lo === hi ? `Roll ${lo}` : `Rolls ${lo}–${hi}`;
+    const open = GROUP_OPEN[groupKey(g.key)] ?? ((nested && ROLL_FILTER !== 'all') || rtGroupOpen(all, RSTATE, WORK_ROLL, big));
+    const recs = g.file ? Math.max(...rolls.flatMap(r => RECS[r.roll_number].segs).filter(x => fileTag(x) === g.file).map(x => x.to)) : 0;
+    return `<div class="rb lv${lv} k-${g.kind} ${open ? '' : 'closed'} ${n === all.length ? 'full' : ''}" data-b="${esc(g.key)}">
+      <button class="rb-head" aria-expanded="${open}" onclick="toggleGroupRows(this)"><span class="caret" aria-hidden="true">${open ? '▾' : '▸'}</span>
+        ${g.file ? `<b class="rb-file">${esc(g.file)}</b>` : ''}<b>${name}</b>${g.file ? `<span class="rb-recs">records 1–${fmt(recs)}</span>` : ''}
+        <span class="rb-n">${n === all.length ? '✓ all done' : `${n} of ${all.length} done`}${nested && run ? `<span class="rb-run"> · ${run} running</span>` : ''}</span>
         <span class="rb-bar" aria-hidden="true"><i style="width:${n / all.length * 100}%"></i></span></button>
-      ${open ? `<div class="rb-body">${blocks[b].map(r => rollRowHtml(r, noteRolls)).join('')}</div>` : ''}</div>`;
-  }).join('');
+      ${!open ? '' : g.kids ? g.kids.map(k => draw(k, lv + 1)).join('') : rows(mine)}</div>`;
+  };
+  return groups.map(g => draw(g, 0)).join('');
 }
 /* Keep a typed note across re-renders. The "Note is about" choice is kept only while the panel shows the same roll
    it was drawn for; when the selected roll changes, the new roll's default wins so a note isn't filed on the old roll. */
@@ -5233,7 +5467,7 @@ function renderWork() {
         <button class="btn" onclick="openFolder(${j.id}, ${esc(JSON.stringify(j.folder_path || ''))})" ${j.folder_path ? '' : 'disabled'}>Open folder</button>
         <button class="btn" onclick="window.open('/jobs/${j.id}/roll-sheet?print=1','_blank')" ${rolls.length ? '' : 'disabled'}>Print roll sheet</button>
         <button class="btn" onclick="openJob(${j.id})">Job details</button></div>
-      ${holdBand(j, "workStatus('On Hold')")}
+      ${holdBand(j, "workStatus('On Hold')")}${proofBand(j)}
       <div class="wh-l2">${importantNotesHtml()}</div>
     </div>
     <div class="w-body2 ${PANEL_OPEN || !currentRoll() ? '' : 'closed'}">
@@ -5324,7 +5558,7 @@ function rollPanelHtml() {
   const sub = st === 'running' ? [r.printer && esc(r.printer), lastBy && esc(lastBy), lastAt && t(lastAt)].filter(Boolean).join(' \u00b7 ')
     : st === 'done' ? `Done ${t(r.completed_at)}${r.completed_by ? ' by ' + esc(r.completed_by) : ''}` : 'Not started';
   const acts = st === 'running' ? `<button class="rp-link" onclick="rollAction('pending', 'Reset roll ${n} to not started?')">Reset</button>
-      <button class="rp-btn" onclick="showLeft()">Left in progress\u2026</button>`
+      <button class="rp-btn" onclick="showLeft()" title="Stopped partway: leave roll ${n} in progress and note where" aria-label="In progress: leave roll ${n} unfinished and note where it stopped">In progress</button>`
     : st === 'done' ? `<button class="rp-btn" onclick="rollAction('running', 'Reopen roll ${n}? It goes back to in progress.')">Reopen</button>` : '';
   const cp = (v, what) => `<button class="rp-copy" data-copy="${esc(String(v))}" onclick="copyRaw(this)" title="Copy ${what}" aria-label="Copy ${what}">${COPY_ICON}</button>`;
   const tags = r.serial_start ? `<div class="rp-kv"><span>Serials</span><span class="data rp-ser">${fmt(r.serial_start)}\u2013${fmt(r.serial_end)}</span>${cp(r.serial_start + '-' + r.serial_end, 'serial range')}</div>
@@ -5358,7 +5592,7 @@ function openRoll(n) {
   refreshCard();
   document.querySelectorAll('.rlist .rrow').forEach(b => { const on = +b.dataset.n === n; b.classList.toggle('on', on); const p = b.querySelector('.rr-pick'); if (on) p.setAttribute('aria-current', 'true'); else p.removeAttribute('aria-current'); });
   let b = document.querySelector('.rlist .rrow.on');
-  if (!b) { delete BATCH_OPEN[WORK.job.id + ':' + Math.floor((n - 1) / BATCH)]; renderWorkKeep(); }
+  if (!b) { unfoldTo(n); renderWorkKeep(); }
   listReveal('.rrow.on');
 }
 function showLeft() { const b = $('#pausebox'); if (b) { b.classList.add('on'); $('#pause-why').focus(); } }
@@ -5406,7 +5640,7 @@ async function workStatus(s, btn, reason) {
   }
   let who = ''; const at = btn && btn.getBoundingClientRect();
   if (s === 'Complete') { who = await askName('Who is completing this job?', `${WORK.job.customer}, ticket ${WORK.job.job_ticket || WORK.job.job_number}`); if (!who) return; }
-  try { await api('/api/jobs/' + WORK.job.id, {method: 'PATCH', body: {status: s, operator: who}}); toast(`Status set to ${s}`); if (s === 'Complete') jmConfetti(at);
+  try { if (!await patchStatus(WORK.job.id, s, who)) return; toast(`Status set to ${s}`); if (s === 'Complete') jmConfetti(at);
     await openWork(WORK.job.id); loadFloor(true); }
   catch (e) { if (!readyBlocked(e, WORK.job)) toast(e.message, true); }
 }
@@ -5550,7 +5784,7 @@ const silentPrint = () => lsGet('jm_silentprint') === '1';
 const PRINT_Q = []; let PRINT_BUSY = false;
 function printRollSheets(jobs) {
   if (META && META.roll_print_host) return;          // the host PC prints it, silently
-  if (!autoPrintOn() || !jobs.length) return;
+  if (!META || META.roll_print_off || !autoPrintOn() || !jobs.length) return;
   PRINT_Q.push(...jobs); pumpPrint();
 }
 function pumpPrint() {
@@ -5576,6 +5810,8 @@ function pumpPrint() {
 function showPrintState() {
   if (META && META.roll_print_host) { $('#s-autoprint').checked = false; $('#s-autoprint').disabled = true;
     $('#print-state').innerHTML = '<span class="pill st-complete">Host PC prints</span> New roll sheets and proofs print silently on the host PC. Nothing to set up on this PC.'; return; }
+  if (META && META.roll_print_off) { $('#s-autoprint').checked = false; $('#s-autoprint').disabled = true;
+    $('#print-state').innerHTML = '<span class="pill st-cancelled">Off</span> Automatic printing is turned off in config.ini. Print roll sheets from the job when you need them.'; return; }
   $('#s-autoprint').checked = autoPrintOn();
   $('#print-state').innerHTML = !autoPrintOn()
     ? '<span class="pill st-cancelled">Off on this PC</span> Print roll sheets from the job when you need them.'
@@ -5660,6 +5896,7 @@ function priorityAddFromInput() {
 const TF = ['customer', 'job_ticket', 'title', 'upc', 'start_serial', 'label_size', 'quantity', 'overage_pct', 'lpr', 'inlay_type', 'po_number', 'part_number'];
 let DB_MODE = 'new';
 async function loadTools() {
+  csLoad();
   try { const h = await api('/api/serials/health'); renderSerialHealth(h); } catch (_) {}
   const active = (await api('/api/jobs?view=active')).jobs;
   RFD_JOBS = active.filter(j => j.folder_path);
@@ -5669,6 +5906,92 @@ async function loadTools() {
   TOOL_JOBS = jobs;
 }
 let TOOL_JOBS = [], RFD_JOBS = [];
+
+/* ───────────────────────── customer data sheets ───────────────────────── */
+let CS_LIST = [], CS_JOB = null, CS_KEY = null, CS_COLS = [], CS_EPC = 0;      // CS_EPC: which of CS_COLS is the EPC
+async function csLoad() {
+  let d; try { d = await api('/api/custom-sheets'); } catch (e) { $('#cs-list').innerHTML = `<div class="fieldmsg bad">${esc(e.message)}</div>`; return; }
+  CS_LIST = d.sheets;
+  $('#cs-list').innerHTML = d.sheets.map(x => {
+    const info = [x.retired ? 'Retired' : '', x.jobs === 1 ? '1 job' : `${fmt(x.jobs)} jobs`, x.next_serial ? `next serial ${fmt(x.next_serial)}` : ''].filter(Boolean).join(' · ');
+    return `<div class="cs-row"><span class="grow"><b>${esc(x.customer)}</b> ${esc((x.definition.columns || []).map(c => c.header).join(' | '))}<br>
+      <small>${x.broken ? "This sheet can't be read, so New job doesn't offer it." : info}</small></span>
+      ${x.broken ? '' : `<button class="btn sm" onclick="csOpen('${x.sheet_key}')">Edit</button>
+      <button class="btn sm" onclick="csRetire('${x.sheet_key}', ${!x.retired})">${x.retired ? 'Turn back on' : 'Retire'}</button>`}
+      ${x.used ? '' : `<button class="btn sm danger" onclick="csDelete('${x.sheet_key}')">Delete</button>`}</div>`;
+  }).join('') + d.built_in.map(x => `<div class="cs-row"><span class="grow"><b>${esc(x.customer)}</b> ${esc(x.label.replace(/^[^:]*:\s*/, ''))}<br><small>Built in</small></span></div>`).join('');
+}
+/* job: set up a new sheet for that job's customer, then go on with the job (or with New job). */
+function csOpen(key, job) {
+  const x = CS_LIST.find(s => s.sheet_key === key), d = x && x.definition;
+  CS_KEY = key || null; CS_JOB = job ? job.id : null;    // no id: New job is open behind it
+  $('#cs-title').textContent = x ? `${x.customer} data sheet` : 'New data sheet';
+  $('#cs-customer').value = d ? d.customer : job ? job.customer : ''; $('#cs-first').value = d ? d.first_serial : ''; $('#cs-desc').value = d ? d.description || '' : '';
+  $('#cs-used').hidden = !(x && x.used); $('#cs-customer').disabled = !!(x && x.used);
+  CS_COLS = d ? d.columns.map(c => ({...c})) : [{header: 'Prefix', type: 'text', value: ''}, {header: 'Serial', type: 'serial', digits: 10, base: 'dec'}, {header: 'EPC', type: 'combine', template: '{Prefix}{Serial}'}];
+  CS_EPC = d ? CS_COLS.findIndex(c => c.header === d.epc_column) : 2;
+  $('#cs-msg').textContent = ''; $('#cs-prev').innerHTML = ''; csRender(); openOv('ov-cs'); setTimeout(() => $(x ? '#cs-desc' : job ? '#cs-first' : '#cs-customer').focus(), 30);
+}
+function csSettings(c, i) {
+  if (c.type === 'text') return `<input class="i data" value="${esc(c.value || '')}" placeholder="Same on every row" oninput="csSet(${i}, 'value', this.value)" aria-label="Text for column ${i + 1}">`;
+  if (c.type === 'combine') return `<input class="i data" value="${esc(c.template || '')}" placeholder="{Prefix}{Serial}" oninput="csSet(${i}, 'template', this.value)" aria-label="Columns joined in column ${i + 1}">`;
+  return `<span class="cs-ser"><input class="i data" type="number" min="0" max="30" value="${c.digits || 0}" oninput="csSet(${i}, 'digits', this.value)" aria-label="Digits in column ${i + 1}">digits
+    <select class="i" onchange="csSet(${i}, 'base', this.value)" aria-label="Number style of column ${i + 1}"><option value="dec">Decimal</option><option value="hex" ${c.base === 'hex' ? 'selected' : ''}>Hex</option></select>
+    <small class="cs-note">leading zeros are added; 0 adds none</small></span>`;
+}
+function csRender() {
+  const kinds = {text: 'Fixed text', serial: 'Serial (counts up)', combine: 'Combine columns'}, last = CS_COLS.length - 1;
+  $('#cs-cols').innerHTML = CS_COLS.map((c, i) => `<tr>
+    <td><input class="i" value="${esc(c.header)}" oninput="csSet(${i}, 'header', this.value)" aria-label="Name of column ${i + 1}"></td>
+    <td><select class="i" onchange="csSet(${i}, 'type', this.value)" aria-label="What goes in column ${i + 1}">${Object.entries(kinds).map(([k, l]) => `<option value="${k}" ${k === c.type ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
+    <td>${csSettings(c, i)}</td>
+    <td class="c"><input type="radio" name="cs-epc" ${i === CS_EPC ? 'checked' : ''} onchange="CS_EPC = ${i}; csPreview()" aria-label="Column ${i + 1} is the EPC"></td>
+    <td style="white-space:nowrap"><button class="btn quiet sm" onclick="csMove(${i}, -1)" ${i ? '' : 'disabled'} title="Move left" aria-label="Move column ${i + 1} left">↑</button><button class="btn quiet sm" onclick="csMove(${i}, 1)" ${i < last ? '' : 'disabled'} title="Move right" aria-label="Move column ${i + 1} right">↓</button><button class="btn quiet sm" onclick="csRemove(${i})" ${last ? '' : 'disabled'} title="Remove" aria-label="Remove column ${i + 1}">✕</button></td></tr>`).join('');
+  csPreview();
+}
+function csSet(i, k, v) { CS_COLS[i][k] = v; if (k === 'type') csRender(); else csPreview(); }
+function csAdd() { CS_COLS.push({header: `Column ${CS_COLS.length + 1}`, type: 'text', value: ''}); csRender(); }
+function csPick(cols, epc) { CS_COLS = cols; CS_EPC = cols.indexOf(epc); csRender(); }
+function csRemove(i) { csPick(CS_COLS.filter((_, n) => n !== i), CS_COLS[CS_EPC]); }
+function csMove(i, by) { const cols = [...CS_COLS], [c] = cols.splice(i, 1); cols.splice(i + by, 0, c); csPick(cols, CS_COLS[CS_EPC]); }
+const csBody = () => ({customer: $('#cs-customer').value.trim(), first_serial: $('#cs-first').value.trim(), description: $('#cs-desc').value.trim(),
+                       columns: CS_COLS, epc_column: (CS_COLS[CS_EPC] || {header: ''}).header});
+let CS_PREV = 0;
+const csPreview = debounce(async () => {
+  const n = ++CS_PREV, b = csBody(), box = $('#cs-prev'); let html;
+  if (!b.first_serial) html = '<p class="cs-note">Fill in the first serial to see the rows.</p>';
+  else try {
+    const p = await api('/api/custom-sheets/preview', {method: 'POST', body: {...b, customer: b.customer || 'Preview'}});
+    html = `<table class="sertable"><thead><tr>${p.header.map(h => `<th>${esc(h)}${h === p.epc_column && h.toUpperCase() !== 'EPC' ? ' (EPC)' : ''}</th>`).join('')}</tr></thead>
+      <tbody>${p.rows.map(r => `<tr>${r.map(v => `<td class="data">${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>
+      <p class="cs-note" style="margin:6px 0 0">Largest serial: ${fmt(p.max_serial)}.</p>`;
+  } catch (e) { html = `<div class="fieldmsg bad">${esc(e.message)}</div>`; }
+  if (n === CS_PREV) box.innerHTML = html;
+}, 250);
+async function csSend(url, method, body, title, done) {
+  const who = await askName(title, 'Kept in the activity log.'); if (!who) return false;
+  await api(url, {method, body: {...body, operator: who}});
+  toast(done); csLoad(); await loadMeta().catch(() => {}); return true;
+}
+async function csSave(btn) {
+  const msg = $('#cs-msg'); msg.textContent = ''; btn.disabled = true;
+  try {
+    if (await csSend('/api/custom-sheets' + (CS_KEY ? '/' + CS_KEY : ''), CS_KEY ? 'PUT' : 'POST', csBody(), CS_KEY ? 'Who is changing this data sheet?' : 'Who is adding this data sheet?', 'Data sheet saved')) {
+      closeOv('ov-cs'); if (CS_JOB && CURRENT && CURRENT.job.id === CS_JOB) openJobSheet();
+      if ($('#ov-new').classList.contains('on')) sheetsReload();
+    }
+  } catch (e) { msg.textContent = e.message; } finally { btn.disabled = false; }
+}
+async function csRetire(key, retired) {
+  try { await csSend(`/api/custom-sheets/${key}/retire`, 'POST', {retired}, retired ? 'Who is retiring this data sheet?' : 'Who is turning this data sheet back on?', retired ? 'Retired. New job no longer offers it.' : 'Turned back on'); }
+  catch (e) { toast(e.message, true); }
+}
+async function csDelete(key) {
+  const x = CS_LIST.find(s => s.sheet_key === key);
+  if (!confirm(`Delete the ${x.customer} data sheet?\n\nNo job has used it. This can't be undone.`)) return;
+  try { await csSend(`/api/custom-sheets/${key}`, 'DELETE', {}, 'Who is deleting this data sheet?', 'Data sheet deleted'); } catch (e) { toast(e.message, true); }
+}
+
 const toolJobLabel = j => (j.job_ticket || j.job_number) + ' — ' + j.customer + ' — ' + j.job_number;
 
 /* ───────────────────────── inlays: the antenna drawing behind the print on a proof ───────────────────────── */
@@ -6056,7 +6379,7 @@ function renderAttention() {
         <p>The line comes back if the job changes again.</p></div></details></div>`).join('');
   const hid = ATTN_HID && hidden.length ? `<div class="attn-hid">${hidden.map(it => `<div class="attn-row" data-key="${esc(it.key)}" title="${esc(`Hidden by ${it.hidden_by || 'someone'} ${attnUntil(it.until)}`)}">${attnLine(it)}
       <button class="btn sm" onclick="attnShowAgain(this.closest('.attn-row').dataset.key)">Show again</button></div>`).join('')}</div>` : '';
-  box.innerHTML = `<div class="attn-hd"><button class="attn-fold" aria-expanded="${!folded}" onclick="attnFold()"><span aria-hidden="true">${folded ? '▸' : '▾'}</span>Needs attention ${n ? `<span class="attn-ct">${n}</span>` : ''}</button><span class="sp"></span>
+  box.innerHTML = `<div class="attn-hd"><button class="attn-fold" aria-expanded="${!folded}" onclick="attnFold()"><span aria-hidden="true">${folded ? '▸' : '▾'}</span>Needs attention ${n ? `<span class="attn-ct">${n}</span>` : ''}</button><a class="help-q" href="#help/guide/attention" title="Help for this screen" aria-label="Help for this screen">?</a><span class="sp"></span>
       ${hidden.length ? `<button class="attn-link" aria-expanded="${ATTN_HID}" onclick="ATTN_HID=!ATTN_HID;if(ATTN_HID&&pref('attn_folded','0')==='1')setPref('attn_folded','0');renderAttention()">Hidden (${hidden.length})</button>` : ''}</div>
     ${folded ? '' : rows + (more ? `<div class="attn-more"><button class="attn-link" onclick="ATTN_ALL=true;renderAttention()">Show all (${n})</button></div>`
       : ATTN_ALL && jsAttnVisible(items, false).more ? `<div class="attn-more"><button class="attn-link" onclick="ATTN_ALL=false;renderAttention()">Show less</button></div>` : '') + hid}`;
@@ -6248,7 +6571,7 @@ document.addEventListener('click', e => {
   if (!$('#v-help').classList.contains('on')) showView('help');
   loadHelp(id);
 });
-function closeAnyOverlay() { document.querySelectorAll('.ov.on').forEach(o => closeOv(o.id)); }
+function closeAnyOverlay() { document.querySelectorAll('.ov.on').forEach(o => dismissOv(o.id)); }
 /* A small "What to do" link to a Help page, for messages elsewhere in the app. */
 function helpLink(id, text = 'What to do') { return `<a class="help-link" href="#help/${id}">${text}</a>`; }
 
@@ -6289,7 +6612,7 @@ async function helpFeedbackPage(el) {
     ${d.pages.length ? `<div class="md-table"><table class="fb-table"><thead><tr><th>Page</th><th>Yes</th><th>No</th><th>Notes</th><th></th></tr></thead><tbody>
       ${d.pages.map(p => `<tr><td>${title(p.page_id)}</td><td class="num">${p.yes}</td><td class="num">${p.no}</td>
         <td>${p.notes.map(n => `<div class="fb-note">${esc(n.note)} <small>${esc(n.name || 'someone')}, ${esc(day(n.at))}</small></div>`).join('') || '<span class="sub">—</span>'}</td>
-        <td><button class="btn sm" onclick="helpFeedbackDone('${esc(p.page_id)}')">Mark read</button></td></tr>`).join('')}
+        <td><button class="btn sm" data-page="${esc(p.page_id)}" onclick="helpFeedbackDone(this.dataset.page)">Mark read</button></td></tr>`).join('')}
       </tbody></table></div>` : '<p class="hp-lede">Nothing new. Answers show here as operators use Help.</p>'}`;
 }
 async function helpFeedbackDone(pageId) {

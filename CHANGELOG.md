@@ -16,6 +16,42 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ### Added
 - Double-click `update.bat` on the host PC to install the latest release. It makes a backup first and keeps your data and settings.
 - Double-click `revert.bat` to go back to the version before. It stops if that would lose work entered since the update.
+- Tools > Customer data sheets: set up a customer's own data sheet without code. Columns are fixed text, a serial that counts up, or other columns joined; pick the EPC column and the first serial, and see the first rows before saving. New job, Batch add, Add data, tag scans and the sample check then treat it like CDO, Venture Research and Excelta. A sheet whose EPCs could repeat another's is refused. One that jobs have used can only be retired, and its EPC can't change.
+- Job > ⋯ > Add data sheet: gives an existing job without a UPC its customer's data sheet. It takes the next numbers, writes the data file and makes the roll tracker, with a preview first. A customer with no sheet yet can be set up from there. Refused once a roll has been started.
+- New job shows what is saved for the customer: each column of its data sheet, such as the prefix, and the next label's values. A customer with nothing saved can be set up from there once.
+- Restoring a backup keeps the customer data sheets that are there now.
+- Roll tracking: a job split into several database files shows a section for each file (DB1, DB2, added data), and every roll shows which file it prints from. A roll that runs from one file into the next shows both record ranges.
+- `[printing] roll_sheet = off` in `config.ini` stops roll sheets printing by themselves, on the host PC and in browsers. The demo sandbox and the tests use it.
+- Each job remembers which proof version it got and shows it in Job info. If a newer version is approved, or the approval is undone, open jobs with the old one show a warning in the job, Roll tracking, the handheld page and Needs attention, with Get approved proof and Keep this proof. A job that hasn't started can't start until one of them is done; a running job is only warned. Jobs made before this are filled in from their history where possible.
+- The Approved proof check stays open until someone confirms it when the proof is for another customer, UPC, size or inlay than the job, or its PDF was changed after it was saved. Blanks and different spellings don't count. Only proofs copied from now on are compared.
+- Editing the UPC, size or inlay on an approved proof sends it back for approval. Filling in a blank one doesn't.
+
+### Changed
+- Roll tracking: jobs with over 100 rolls fold into hundreds, then tens. Only the groups with a running roll or the selected roll start open.
+- Roll tracking: the Left in progress button on a roll now says In progress, so it fits beside roll numbers of 100 and up.
+- Ready to run checklist: the checks are numbered 1 to 6. A check keeps its number when only the open ones are shown.
+
+## [3.11.0] - 2026-12-22
+
+### Added
+- Help: new pages for Needs attention, job details, the Ready to run checklist, holds, statuses, Proofs and the proof builder, and 17 more fixes, such as "Job can't start yet", "Can't find a job" and "Template not found".
+- "?" buttons on Proofs, the proof builder, job details, Needs attention, Edit job, the hold window, the Ready to run checklist and Roll tracker from data file.
+
+### Changed
+- Marking a job Complete while rolls are not done asks what to do with them: Mark rolls complete, or Leave not complete. It says when one is still running. Closing the question leaves the job as it is.
+- Help: the pages for finding and creating jobs, rolls, templates, tools, the handheld and rewind pages and Settings say more.
+- Help search: the page that matches best comes first, and release notes come last.
+- Handheld Help starts with "Job can't start yet" and "Job is on hold" too.
+
+### Fixed
+- Editing a job no longer clears a due date stored like 10/31/26. The box shows the date, and it is only saved when you change it.
+- Batch add: a paste with a header row goes in the columns the header names, in any order. It used to go in from left to right, so a customer could land under Ticket. Names it doesn't know are listed as left out.
+- Editing a job no longer logs a change, or reopens a Ready to run check, when only spaces differ.
+- Two Settings saves close together can't leave two backup timers running, and two template scans can't run at once.
+- Print checklist in Tools works for a ticket number with a slash in it, and the file can only be saved in its own folder.
+- A UPC typed in non-English digits is refused.
+- A very long label size no longer freezes the Proofs screen.
+- Help: a made-up page name sent as page feedback could run script when the feedback list was opened. Page names are now checked.
 
 ## [3.10.0] - 2026-12-22
 
