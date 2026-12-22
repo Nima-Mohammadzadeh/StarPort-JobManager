@@ -19,6 +19,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Archive: tick jobs and move them all back to jobs with one button.
 - Archive: Export CSV downloads every archived job that matches the search and filters, for Excel.
 - Cancelled jobs move to the Archive by themselves after the same hours as completed jobs. Turn it off in Settings, Shared settings.
+- Archive: when the list can't be loaded, a message says so with a Retry button. The jobs already on screen stay there.
+- Templates: Remove added picture takes a picture off a template. The template file isn't changed.
+- Templates: Other files for the same label lists files with the same customer and label, newest first. Click one to open it.
 
 ### Changed
 - Marking a job Complete while rolls are not done asks first. OK marks those rolls done with the job, Cancel leaves the job as it is.
