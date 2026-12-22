@@ -13,6 +13,12 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Roll tracking: a job split into several database files shows a section for each file (DB1, DB2, added data), and every roll shows which file it prints from. A roll that runs from one file into the next shows both record ranges.
+
+### Changed
+- Roll tracking: jobs with over 100 rolls fold into hundreds, then tens. Only the groups with a running roll or the selected roll start open.
+
 ## [3.10.0] - 2026-12-22
 
 ### Added

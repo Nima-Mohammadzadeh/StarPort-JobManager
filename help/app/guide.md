@@ -24,6 +24,8 @@ Type a ticket number, customer or UPC in the search box on **Jobs**, then click 
 2. Press **Start** when a roll goes on the printer.
 3. Press **Complete** when it's done and checked.
 
+If the job has more than one database file, rolls are listed under their file (**DB1**, **DB2**). Record numbers start again at 1 in each file, so load the file shown on the roll. Jobs with over 100 rolls fold into groups; press a group to open it.
+
 ### Add labels to a job {#add-data}
 
 Open the job, choose **⋯ > Add data**, type how many more labels and why, and check the preview.
