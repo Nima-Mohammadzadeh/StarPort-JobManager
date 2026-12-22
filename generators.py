@@ -448,21 +448,32 @@ DATA_SHEETS = {
                     "detail": "Excelta Corporation sequential 8-digit serial", "sequential": True,
                     "epc_note": "8-digit serial, barcode text and RFID EPC from it"},
 }
-SEQ_SHEET_KEYS = tuple(SEQ_FORMATS)       # data sheets that count up in one running series
+SEQ_SHEET_KEYS = SEQ_FORMATS.keys()       # data sheets that count up in one running series (a live view: sheets
+                                          # set up in Tools join it when they are saved, see custom_sheets.py)
+
+
+def sheet_columns(sheet, serial, last) -> list:
+    """What a data sheet writes in each column, for people: its header, how it is filled and its value for `serial`.
+    A column that is the same for the serials `serial`, the next one and `last` (the largest) is fixed text."""
+    fmt = SEQ_FORMATS.get(sheet)
+    if not fmt:                                     # GO2: random, there is no next number to show
+        return []
+    now, later = fmt["row"](serial), [fmt["row"](serial + 1), fmt["row"](last)]
+    epc = fmt["epc"](serial)
+    return [{"header": h, "value": str(v),
+             "kind": "fixed" if all(r[i] == v for r in later) else "epc" if str(v) == epc else "counts"}
+            for i, (h, v) in enumerate(zip(fmt["header"], now))]
 
 
 def sheet_customer(name):
     """Canonical customer name ("GO2", "CDO") for a name typed in any capitalization, else None."""
-    n = (name or "").strip().lower()
-    for cfg in DATA_SHEETS.values():
-        if n == cfg["customer"].lower():
-            return cfg["customer"]
-    return None
+    k = sheet_for_customer(name)
+    return DATA_SHEETS[k]["customer"] if k else None
 
 
 def sheet_for_customer(name):
     n = (name or "").strip().lower()
-    return next((k for k, c in DATA_SHEETS.items() if c["customer"].lower() == n), None)
+    return next((k for k, c in list(DATA_SHEETS.items()) if c["customer"].lower() == n and not c.get("retired")), None)
 
 
 def roll_plan_seq(start_serial: int, total_qty: int, lpr: int, first_roll: int = 1, sheet: str = CDO_SHEET) -> list:
