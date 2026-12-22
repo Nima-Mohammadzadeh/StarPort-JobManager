@@ -26,9 +26,13 @@ TIMEOUT_SECONDS = 15
 
 def open():
     conn = sqlite3.connect(DB_PATH, timeout=TIMEOUT_SECONDS)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL")
-    conn.execute("PRAGMA foreign_keys=ON")
+    try:
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA foreign_keys=ON")
+    except BaseException:
+        conn.close()                              # left open, it locks a damaged file on Windows
+        raise
     return conn
 
 

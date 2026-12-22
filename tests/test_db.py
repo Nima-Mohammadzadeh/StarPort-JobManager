@@ -43,6 +43,16 @@ def test_error_closes_the_connection_and_rolls_back(jm):
         assert conn.execute("SELECT 1 FROM app_settings WHERE key='probe'").fetchone() is None
 
 
+def test_a_damaged_database_does_not_leave_a_connection_open(jm, monkeypatch):
+    with open(jm.config.DB_PATH, "r+b") as fh:
+        fh.write(b"this is not sqlite" * 50)
+    seen, real = [], sqlite3.connect
+    monkeypatch.setattr(sqlite3, "connect", lambda *a, **k: seen.append(real(*a, **k)) or seen[-1])
+    with pytest.raises(sqlite3.DatabaseError):
+        jm.db.open()
+    assert len(seen) == 1 and _closed(seen[0])
+
+
 def test_nothing_is_saved_without_an_explicit_commit(jm):
     with jm.db.connect() as conn:
         conn.execute("INSERT INTO app_settings (key, value) VALUES ('probe', 'x')")
