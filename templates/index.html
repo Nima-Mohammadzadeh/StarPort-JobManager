@@ -1223,6 +1223,15 @@ html[data-theme=dark]{--on-fill:#06161A; --amber-ink:#EBC98A; --red-ink:#F5B1AB;
 .rt-card .rlist{gap:0;padding:0;border:0;min-height:0;max-height:none;overflow:visible}
 .rt-card .rb-body{border:0;border-radius:0;box-shadow:none}
 .rt-card .rb-head{width:100%;height:28px;padding:0 10px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:var(--sunk-2);font-size:13.5px}
+.rt-card .rb.lv1 .rb-head{padding-left:26px}.rt-card .rb.lv2 .rb-head{padding-left:42px}
+.rt-card .rb.k-file>.rb-head,.rt-card .rb.k-hundred>.rb-head{height:34px}
+.rt-card .rb.k-ten:not(.lv0)>.rb-head{background:var(--sunk)}
+.rb-file{flex:none;padding:1px 7px;border-radius:5px;background:var(--accent-soft);color:var(--accent-dark);font-size:13px}
+.rb-head b,.rb-head .rb-n{white-space:nowrap}
+.rb-recs{color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.rb-run{color:var(--blue);font-weight:600}
+.rr-rec small{display:block;font-size:11.5px;font-weight:400;line-height:1.1;color:var(--muted)}.rr-rec small b{color:var(--accent-dark)}
+.rr-rec:has(small){line-height:1.05}
 .rrow{display:flex;align-items:center;gap:5px;height:42px;padding:0 6px;border-bottom:1px solid var(--sunk);background:var(--surface);position:relative}
 .rrow{cursor:pointer}.rrow:hover:not(.on){background:var(--hover)}.rrow.s-done{background:var(--surface)}
 .rrow.on{background:#DDF1EE;box-shadow:inset 3px 0 0 #0F766E}
@@ -5430,6 +5439,30 @@ function rtPick(pick, dflt) {
   if (p.name === undefined) p.name = dflt || '';
   return p;
 }
+/* How the roll table folds: one section per database file (only when files hold more than one roll on average), then
+   hundreds in a file with more than 100 rolls, then tens. null = plain rows. Groups never mix files. */
+const RT_TEN = 10, RT_BIG = 100;
+function rtGroups(rolls, fileOf) {
+  const cut = (rs, size, kind, pre, kidsOf) => {
+    const m = new Map();
+    rs.forEach(r => { const i = Math.floor((r.roll_number - 1) / size); if (!m.has(i)) m.set(i, []); m.get(i).push(r); });
+    return [...m].map(([i, g]) => { const key = `${pre}${kind}${i}`; return {key, kind, file: null, rolls: g, kids: kidsOf ? kidsOf(g, key + '/') : null}; });
+  };
+  const tens = (rs, pre) => rs.length > RT_TEN ? cut(rs, RT_TEN, 'ten', pre) : null;
+  const inside = (rs, pre) => rs.length > RT_BIG ? cut(rs, RT_BIG, 'hundred', pre, tens) : tens(rs, pre);
+  const files = new Map();
+  rolls.forEach(r => { const f = fileOf(r); if (!files.has(f)) files.set(f, []); files.get(f).push(r); });
+  if (files.size < 2 || files.size === rolls.length) return inside(rolls, '');
+  return [...files].map(([file, rs]) => ({key: file, kind: 'file', file, rolls: rs, kids: inside(rs, file + '/')}));
+}
+function rtGroupPath(groups, n) {
+  const g = (groups || []).find(x => x.rolls.some(r => r.roll_number === n));
+  return g ? [g.key, ...rtGroupPath(g.kids, n)] : [];
+}
+/* Before anyone opens or closes it: unfinished groups are open; in a big job only running work and the selected roll. */
+function rtGroupOpen(rolls, state, selected, big) {
+  return rolls.some(r => r.roll_number === selected || (big ? state(r) === 'running' : state(r) !== 'done'));
+}
 /* roll-tracker-logic:end */
 let FLOOR = [], FLOOR_FILTER = 'running', WORK = null, WORK_ROLL = null, ROLL_FILTER = 'all', RECS = {};
 let PRINTERS = {printers: [], busy: []};
@@ -5522,14 +5555,18 @@ function pickDefaultRoll(rolls) {
          || f(x => !isDone(x)) || rolls[0];
   return r ? r.roll_number : null;
 }
-/* Rolls are listed as rectangles joined into one continuous rail (green done, blue in progress, grey waiting).
-   Past 10 rolls they cascade into blocks of 10 whose headers show that block's progress; numbering keeps
-   counting on from one block to the next, and finished blocks fold away. */
-const BATCH = 10, BATCH_OPEN = {};
-function toggleBatch(b) {
-  const k = WORK.job.id + ':' + b, el = document.querySelector(`.rb[data-b="${b}"]`);
-  BATCH_OPEN[k] = el.classList.contains('closed'); renderWorkKeep();
+/* Rolls fold into groups (rtGroups) whose headers show that group's progress. What someone opened or closed is kept in
+   GROUP_OPEN per job and filter. Under a filter, a job with nested groups opens every group that has a match. */
+const GROUP_OPEN = {};
+const groupKey = k => `${WORK.job.id}:${ROLL_FILTER}:${k}`;
+const rollGroups = () => rtGroups(WORK.rolls, r => fileTag(RECS[r.roll_number].segs[0]));
+function toggleGroupRows(btn) {
+  const el = btn.closest('.rb'), k = el.dataset.b;
+  GROUP_OPEN[groupKey(k)] = el.classList.contains('closed'); renderWorkKeep();
+  const h = [...document.querySelectorAll('.rlist .rb')].find(x => x.dataset.b === k); if (h) h.querySelector('.rb-head').focus({preventScroll: true});
 }
+/* Forget that a group above roll n was closed, so the selected roll is on screen. */
+function unfoldTo(n) { rtGroupPath(rollGroups(), n).forEach(k => { if (GROUP_OPEN[groupKey(k)] === false) delete GROUP_OPEN[groupKey(k)]; }); }
 /* Record numbers: what an encoder types into BarTender ("print records 1 to 500"). A roll's records follow on from
    the rolls before it. When the job's database is split into files of qty_db rows, numbering restarts in each file. */
 function recSegs(before, qty, qdb) {
@@ -5550,12 +5587,13 @@ function recMap(job, rolls, additions = []) {
     let cum = 0; const total = rs.reduce((a, r) => a + r.quantity, 0), qdb = job.qty_db && job.qty_db < total ? job.qty_db : 0;
     const tag = g ? `ADD${seqOf[g] || ''}` : (additions.length ? 'Original' : '');
     rs.forEach(r => {
-      const segs = recSegs(cum, r.quantity, qdb).map(sg => ({...sg, file: tag ? (qdb ? `${tag} DB ${sg.file}` : tag) : sg.file}));
+      const segs = recSegs(cum, r.quantity, qdb).map(sg => ({...sg, file: tag ? (qdb ? `${tag} DB${sg.file}` : tag) : sg.file}));
       m[r.roll_number] = {segs, multi: !!qdb || additions.length > 0}; cum += r.quantity;
     });
   });
   return m;
 }
+const fileTag = sg => typeof sg.file === 'number' ? 'DB' + sg.file : sg.file;   // DB2, as in the file name
 const recText = sg => `${fmt(sg.from)}–${fmt(sg.to)}`;
 const recCopy = sg => `${sg.from}-${sg.to}`;
 /* One roll per row: [# glyph records] [EPC tail / serials] [printer] [name] [action]. Picks live in ROW_PICK until the action runs. */
@@ -5585,10 +5623,9 @@ function rollRowHtml(r, noteRolls) {
   const st = RSTATE(r), who = st === 'done' ? r.completed_by : (r.paused_by || r.started_by);
   const on = r.roll_number === WORK_ROLL, rec = RECS[r.roll_number], sg = rec.segs[0], n = r.roll_number;
   const pk = pickOf(rowKey(n)), namesOn = ENCODERS.length > 0;
-  const rng = recText(sg) + (rec.segs.length > 1 ? ' +' : '');
-  const fileTag = typeof sg.file === 'number' ? 'DB ' + sg.file : sg.file;
-  const lbl = `Roll ${n}, records ${recText(sg)}${rec.multi ? ` in database file ${fileTag}` : ''}, ${RLABEL[st]}${r.printer ? ' on ' + r.printer : ''}${who ? ' by ' + who : ''}${noteRolls.has(n) ? ', has notes' : ''}`;
-  const tip = (rec.multi ? fileTag + ' \u00b7 ' : '') + RLABEL[st] + (who ? ' \u00b7 ' + who : '');
+  const more = rec.segs.slice(1).map(x => `${fileTag(x)} ${recText(x)}`).join(', ');   // a roll that runs on into the next file
+  const lbl = `Roll ${n}, records ${recText(sg)}${rec.multi ? ` in database file ${fileTag(sg)}` : ''}${more ? `, then ${more}` : ''}, ${RLABEL[st]}${r.printer ? ' on ' + r.printer : ''}${who ? ' by ' + who : ''}${noteRolls.has(n) ? ', has notes' : ''}`;
+  const tip = (rec.multi ? fileTag(sg) + ' ' + recText(sg) + (more ? ', then ' + more : '') + ' \u00b7 ' : '') + RLABEL[st] + (who ? ' \u00b7 ' + who : '');
   const act = rtRowAction(st, pk, namesOn), need = ROW_NEED && ROW_NEED.n === n ? ROW_NEED.missing : {};
   const printerVal = st === 'pending' ? pk.printer : r.printer, nameVal = st === 'done' ? r.completed_by : pk.name;
   const tail = st === 'done'
@@ -5597,7 +5634,7 @@ function rollRowHtml(r, noteRolls) {
         aria-label="${st === 'running' ? 'Complete' : 'Start'} roll ${n}" ${act.ready ? '' : `title="${esc(rtNeedText(n, act.missing))}"`}>${st === 'running' ? '\u2713 Complete' : '\u25b6 Start'}</button>`;
   return `<div class="rrow s-${st} ${on ? 'on' : ''}" data-n="${n}" role="listitem">
     <button class="rr-pick" ${on ? 'aria-current="true"' : ''} title="${esc(tip)}" aria-label="${esc(lbl)}" onclick="openRoll(${n})">
-      <b class="rr-n">${n}</b><span class="g" aria-hidden="true">${RGLYPH[st]}</span><span class="rr-rec data">${esc(rng)}</span>${noteRolls.has(n) ? '<span class="dot" title="Has notes"></span>' : ''}</button>
+      <b class="rr-n">${n}</b><span class="g" aria-hidden="true">${RGLYPH[st]}</span><span class="rr-rec data">${esc(recText(sg))}${rec.multi ? `<small><b>${esc(fileTag(sg))}</b>${more ? ' + ' + esc(more) : ''}</small>` : ''}</span>${noteRolls.has(n) ? '<span class="dot" title="Has notes"></span>' : ''}</button>
     <button class="rr-cp" data-copy="${esc(recCopy(sg))}" onclick="copyRaw(this)" title="Copy records ${esc(recCopy(sg))}" aria-label="Copy records ${esc(recCopy(sg))} for roll ${n}">${COPY_ICON}</button>
     <span class="rr-epc data" title="${r.epc_start ? esc('First ' + r.epc_start + '  Last ' + r.epc_end) : ''}"><span>${esc(rtEpcTail(r.epc_start, r.epc_end))}</span>${r.serial_start ? `<small>${fmt(r.serial_start)}\u2013${fmt(r.serial_end)}</small>` : ''}</span>
     ${rowSelectHtml('printer', r, st, printerVal, need.printer)}${namesOn ? rowSelectHtml('name', r, st, nameVal, need.name) : ''}${tail}</div>`;
@@ -5681,7 +5718,7 @@ async function rowAct(n) {
       const who = await rollWho(n, `Who completed roll ${n}?`, `${j.customer}, ticket ${j.job_ticket || j.job_number}`); if (!who) return;
       await api(`/api/jobs/${j.id}/rolls/${n}`, {method: 'POST', body: {status: 'complete', operator: who}});
       toast(`Roll ${n} done`);
-      const next = rtNextOpen(WORK.rolls, n, isDone); if (next) WORK_ROLL = next;
+      const next = rtNextOpen(WORK.rolls, n, isDone); if (next) { WORK_ROLL = next; unfoldTo(next); }
     }
     delete ROW_PICK[k]; ROW_NEED = null;
     await openWork(j.id); loadFloor(true);
@@ -5692,20 +5729,24 @@ async function rowAct(n) {
 function rollBatchesHtml(rolls, noteRolls) {
   const shown = rolls.filter(r => ROLL_FILTER === 'all' || RSTATE(r) === ROLL_FILTER || r.roll_number === WORK_ROLL);
   if (!shown.length) return '<div class="empty" style="padding:18px 8px">No rolls here.</div>';
-  if (rolls.length <= BATCH) return `<div class="rb-body">${shown.map(r => rollRowHtml(r, noteRolls)).join('')}</div>`;
-  const blocks = {};
-  shown.forEach(r => (blocks[Math.floor((r.roll_number - 1) / BATCH)] = blocks[Math.floor((r.roll_number - 1) / BATCH)] || []).push(r));
-  return Object.keys(blocks).map(b => {
-    const all = rolls.filter(r => Math.floor((r.roll_number - 1) / BATCH) === +b), n = all.filter(isDone).length;
-    const lo = all[0].roll_number, hi = all[all.length - 1].roll_number;
-    const dflt = all.some(r => !isDone(r)) || all.some(r => r.roll_number === WORK_ROLL);
-    const open = BATCH_OPEN[WORK.job.id + ':' + b] ?? dflt;
-    return `<div class="rb ${open ? '' : 'closed'} ${n === all.length ? 'full' : ''}" data-b="${b}">
-      <button class="rb-head" aria-expanded="${open}" onclick="toggleBatch(${b})"><span class="caret" aria-hidden="true">${open ? '▾' : '▸'}</span>
-        <b>Rolls ${lo}–${hi}</b><span class="rb-n">${n === all.length ? '✓ all done' : `${n} of ${all.length} done`}</span>
+  const rows = rs => `<div class="rb-body">${rs.map(r => rollRowHtml(r, noteRolls)).join('')}</div>`;
+  const groups = rollGroups(), big = rolls.length > RT_BIG;
+  if (!groups) return rows(shown);
+  const nested = big || groups[0].kind === 'file', vis = new Set(shown);
+  const draw = (g, lv) => {
+    const mine = g.rolls.filter(r => vis.has(r)); if (!mine.length) return '';
+    const all = g.rolls, n = all.filter(isDone).length, run = all.filter(r => RSTATE(r) === 'running').length;
+    const lo = all[0].roll_number, hi = all[all.length - 1].roll_number, name = lo === hi ? `Roll ${lo}` : `Rolls ${lo}–${hi}`;
+    const open = GROUP_OPEN[groupKey(g.key)] ?? ((nested && ROLL_FILTER !== 'all') || rtGroupOpen(all, RSTATE, WORK_ROLL, big));
+    const recs = g.file ? Math.max(...rolls.flatMap(r => RECS[r.roll_number].segs).filter(x => fileTag(x) === g.file).map(x => x.to)) : 0;
+    return `<div class="rb lv${lv} k-${g.kind} ${open ? '' : 'closed'} ${n === all.length ? 'full' : ''}" data-b="${esc(g.key)}">
+      <button class="rb-head" aria-expanded="${open}" onclick="toggleGroupRows(this)"><span class="caret" aria-hidden="true">${open ? '▾' : '▸'}</span>
+        ${g.file ? `<b class="rb-file">${esc(g.file)}</b>` : ''}<b>${name}</b>${g.file ? `<span class="rb-recs">records 1–${fmt(recs)}</span>` : ''}
+        <span class="rb-n">${n === all.length ? '✓ all done' : `${n} of ${all.length} done`}${nested && run ? `<span class="rb-run"> · ${run} running</span>` : ''}</span>
         <span class="rb-bar" aria-hidden="true"><i style="width:${n / all.length * 100}%"></i></span></button>
-      ${open ? `<div class="rb-body">${blocks[b].map(r => rollRowHtml(r, noteRolls)).join('')}</div>` : ''}</div>`;
-  }).join('');
+      ${!open ? '' : g.kids ? g.kids.map(k => draw(k, lv + 1)).join('') : rows(mine)}</div>`;
+  };
+  return groups.map(g => draw(g, 0)).join('');
 }
 /* Keep a typed note across re-renders. The "Note is about" choice is kept only while the panel shows the same roll
    it was drawn for; when the selected roll changes, the new roll's default wins so a note isn't filed on the old roll. */
@@ -5849,7 +5890,7 @@ function rollPanelHtml() {
   const sub = st === 'running' ? [r.printer && esc(r.printer), lastBy && esc(lastBy), lastAt && t(lastAt)].filter(Boolean).join(' \u00b7 ')
     : st === 'done' ? `Done ${t(r.completed_at)}${r.completed_by ? ' by ' + esc(r.completed_by) : ''}` : 'Not started';
   const acts = st === 'running' ? `<button class="rp-link" onclick="rollAction('pending', 'Reset roll ${n} to not started?')">Reset</button>
-      <button class="rp-btn" onclick="showLeft()">Left in progress\u2026</button>`
+      <button class="rp-btn" onclick="showLeft()" title="Stopped partway: leave roll ${n} in progress and note where" aria-label="In progress: leave roll ${n} unfinished and note where it stopped">In progress</button>`
     : st === 'done' ? `<button class="rp-btn" onclick="rollAction('running', 'Reopen roll ${n}? It goes back to in progress.')">Reopen</button>` : '';
   const cp = (v, what) => `<button class="rp-copy" data-copy="${esc(String(v))}" onclick="copyRaw(this)" title="Copy ${what}" aria-label="Copy ${what}">${COPY_ICON}</button>`;
   const tags = r.serial_start ? `<div class="rp-kv"><span>Serials</span><span class="data rp-ser">${fmt(r.serial_start)}\u2013${fmt(r.serial_end)}</span>${cp(r.serial_start + '-' + r.serial_end, 'serial range')}</div>
@@ -5883,7 +5924,7 @@ function openRoll(n) {
   refreshCard();
   document.querySelectorAll('.rlist .rrow').forEach(b => { const on = +b.dataset.n === n; b.classList.toggle('on', on); const p = b.querySelector('.rr-pick'); if (on) p.setAttribute('aria-current', 'true'); else p.removeAttribute('aria-current'); });
   let b = document.querySelector('.rlist .rrow.on');
-  if (!b) { delete BATCH_OPEN[WORK.job.id + ':' + Math.floor((n - 1) / BATCH)]; renderWorkKeep(); }
+  if (!b) { unfoldTo(n); renderWorkKeep(); }
   listReveal('.rrow.on');
 }
 function showLeft() { const b = $('#pausebox'); if (b) { b.classList.add('on'); $('#pause-why').focus(); } }
