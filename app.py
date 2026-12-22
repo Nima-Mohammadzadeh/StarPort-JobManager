@@ -31,7 +31,7 @@ from html import escape
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 
-from flask import Flask, jsonify, render_template, request, send_file, abort, Response
+from flask import Flask, g, jsonify, render_template, request, send_file, abort, Response
 
 from config import (DB_PATH, Z_DRIVE_BASE, Z_IS_DEFAULT, SERIAL_REGISTRY_DIR, THUMBNAIL_DIR, LABEL_FONTS_DIR, CONFIG_INI,
                     HOST, PORT, SYSTEM, PROOF_AUTO_PRINT, READY_NEW_JOBS, validate_and_prepare)
@@ -54,6 +54,7 @@ import proof_todo as PTODO
 import rollprint as ROLLPRINT
 import holds as HOLDS
 import job_proof as JPROOF
+import host_stop
 import ready as READY
 import epc_sample as SAMPLE
 import attention as ATTN
@@ -75,6 +76,37 @@ EDITABLE    = ["title", "job_ticket", "customer", "status", "due_date", "notes",
                "inlay_type", "part_number", "po_number", "label_size", "ribbon", "material", "ribbon_color"]
 
 app = Flask(__name__)
+
+STOP_WAIT_SECONDS = 60          # how long the updater's stop waits for saves and backups to finish
+
+
+@app.before_request
+def _count_save():
+    """Saves are counted, so a stop for an update waits for them and lets no new one start."""
+    if request.method in ("GET", "HEAD", "OPTIONS") or request.path == "/api/host/stop":
+        return None
+    if not host_stop.GATE.enter():
+        return jsonify({"error": "Job Manager is updating. Try again in a few minutes."}), 503
+    g.counted_save = True
+    return None
+
+
+@app.teardown_request
+def _save_done(_exc):
+    if g.pop("counted_save", False):
+        host_stop.GATE.leave()
+
+
+@app.route("/api/host/stop", methods=["POST"])
+def api_host_stop():
+    """update.py asks the app to close. Only from this PC, with the token written at start."""
+    if request.remote_addr not in ("127.0.0.1", "::1", HOST) or not host_stop.token_matches(request.headers.get("X-Stop-Token")):
+        return jsonify({"error": "Only the updater on the host PC can do this."}), 403
+    if not host_stop.GATE.stop(STOP_WAIT_SECONDS, lambda: not _backup_lock.locked() and ROLLPRINT.idle()):
+        return jsonify({"error": "Job Manager is still busy saving."}), 409
+    print("[APP] Closing for an update.")
+    host_stop.exit_soon()
+    return jsonify({"success": True})
 app.config["MAX_CONTENT_LENGTH"] = 250 * 1024 * 1024   # uploads into job folders
 
 
@@ -4030,8 +4062,10 @@ def start_template_sync():
     def run():
         while True:
             try:
-                r = sync_templates()
-                print(f"  [TPL] {r['found']} templates, {r['added']} new" if r["success"] else f"  [TPL] {r['error']}")
+                with host_stop.GATE.work() as ok:
+                    if ok:
+                        r = sync_templates()
+                        print(f"  [TPL] {r['found']} templates, {r['added']} new" if r["success"] else f"  [TPL] {r['error']}")
             except Exception as e:
                 print(f"  [TPL] sync failed: {e}")
             time.sleep(6 * 3600)
@@ -4666,8 +4700,10 @@ def _start_backup_scheduler():
     interval = s["backup_interval_hours"] * 3600
 
     def one():
-        r = make_backup()
-        print(f"  [BAK] {'saved ' + r['file'] if r['success'] else 'FAILED: ' + r['error']}")
+        with host_stop.GATE.work() as ok:
+            if ok:
+                r = make_backup()
+                print(f"  [BAK] {'saved ' + r['file'] if r['success'] else 'FAILED: ' + r['error']}")
 
     def run():
         if stop.wait(BACKUP_STARTUP_DELAY):
@@ -4753,7 +4789,8 @@ def start_auto_archive():
     def run():
         while True:
             try:
-                n = auto_archive_completed()
+                with host_stop.GATE.work() as ok:
+                    n = auto_archive_completed() if ok else 0
                 if n:
                     print(f"  [ARCHIVE] {n} completed job(s) archived automatically")
             except Exception as e:
@@ -4767,8 +4804,9 @@ def start_serial_keeper():
         while True:
             time.sleep(60)
             try:
-                if SS.health()["pending"]:
-                    _log_conflicts(SS.sync_pending()["conflicts"])
+                with host_stop.GATE.work() as ok:
+                    if ok and SS.health()["pending"]:
+                        _log_conflicts(SS.sync_pending()["conflicts"])
             except Exception as e:
                 print(f"  [SER] sync failed: {e}")
     threading.Thread(target=run, daemon=True, name="serial-keeper").start()
@@ -5007,6 +5045,7 @@ if __name__ == "__main__":
         print("=" * 64)
         raise SystemExit(1)
     serial_startup()
+    host_stop.write_token(os.path.dirname(os.path.abspath(__file__)))
     init_backup_state()
     start_backup_scheduler()
     start_template_sync()

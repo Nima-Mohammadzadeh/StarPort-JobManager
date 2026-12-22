@@ -1,0 +1,80 @@
+"""
+host_stop.py: let the updater on the host PC stop the app without cutting off a save
+===================================================================================
+Saves and background work are counted. Once a stop is asked for, no new ones start,
+and the app exits only when the running ones have finished.
+"""
+import os
+import secrets
+import sys
+import threading
+import time
+from contextlib import contextmanager
+
+TOKEN_FILE = ".stop-token"      # in the app folder, new at every start; update.py reads it
+EXIT_CODE = 42                  # run.bat closes its window on this one
+
+
+class Gate:
+    def __init__(self):
+        self._cond = threading.Condition()
+        self._running = 0
+        self.stopping = False
+
+    def enter(self):
+        """Count a piece of work in. False when the app is stopping, and it must not run."""
+        with self._cond:
+            if self.stopping:
+                return False
+            self._running += 1
+            return True
+
+    def leave(self):
+        with self._cond:
+            self._running -= 1
+            self._cond.notify_all()
+
+    @contextmanager
+    def work(self):
+        ok = self.enter()
+        try:
+            yield ok
+        finally:
+            if ok:
+                self.leave()
+
+    def stop(self, timeout, idle=lambda: True):
+        """Wait for the running work. If it takes too long, carry on as before and return False."""
+        deadline = time.time() + timeout
+        with self._cond:
+            self.stopping = True
+            while self._running or not idle():
+                if time.time() >= deadline:
+                    self.stopping = False
+                    return False
+                self._cond.wait(0.1)
+            return True
+
+
+GATE = Gate()
+_token = None
+
+
+def write_token(folder):
+    global _token
+    _token = secrets.token_hex(16)
+    with open(os.path.join(folder, TOKEN_FILE), "w", encoding="utf-8") as fh:
+        fh.write(_token)
+    return _token
+
+
+def token_matches(given):
+    return bool(_token) and secrets.compare_digest(_token.encode(), (given or "").encode())
+
+
+def exit_soon(delay=0.5):
+    """End the process once the answer has gone out."""
+    def end():
+        sys.stdout.flush()
+        os._exit(EXIT_CODE)
+    threading.Timer(delay, end).start()
