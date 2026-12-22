@@ -29,12 +29,17 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Archive: when the list can't be loaded, a message says so with a Retry button. The jobs already on screen stay there.
 - Templates: Remove added picture takes a picture off a template. The template file isn't changed.
 - Templates: Other files for the same label lists files with the same customer and label, newest first. Click one to open it.
+- Templates: a customer list on the left, with how many templates each has, when one last changed and how many are older versions. Folders are still there beside it.
+- Templates: a file is marked Older version when a newer one exists for the same customer and label, with a link to the newest.
+- Templates: Import pictures adds label pictures for many templates from a zip, matched by name, and shows what matches before saving. A copied picture can be pasted on a template with Ctrl+V.
+- New job: Preview label shows the picked template's picture and when the template last changed. Picking an older version says so and offers Use the newest.
 
 ### Changed
 - Roll tracking: jobs with over 100 rolls fold into hundreds, then tens. Only the groups with a running roll or the selected roll start open.
 - Roll tracking: the Left in progress button on a roll now says In progress, so it fits beside roll numbers of 100 and up.
 - Ready to run checklist: the checks are numbered 1 to 6. A check keeps its number when only the open ones are shown.
 - Archive: sorting by ticket, customer or item is much faster on a large archive.
+- New job and Batch add no longer pick an older version of a template by themselves. The newest file for the same label ranks first, even when the older one was used last time.
 
 ### Fixed
 - Restoring a backup over a damaged database works on Windows. It could stop with "The process cannot access the file because it is being used by another process". The damaged files now go into the safety copy exactly as they were, including the newest work in `local.db-wal`.
