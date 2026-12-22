@@ -764,6 +764,15 @@ input.i.combo-in{padding-right:26px;background-image:url("data:image/svg+xml,%3C
   #v-tools .panel[data-tool]:not(.show){display:none}
 }
 @container app (max-width:900px){.tools-layout{grid-template-columns:minmax(0,1fr)}}
+.cs-list{display:flex;flex-direction:column;margin-bottom:12px}
+.cs-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px;flex-wrap:wrap}
+.cs-row .grow{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}.cs-row small,.cs-note{color:var(--muted);font-size:12.5px}
+.cs-scroll{overflow-x:auto}
+.cs-cols{width:100%;min-width:760px;border-collapse:collapse;font-size:13px;margin:12px 0 8px}
+.cs-cols th{text-align:left;color:var(--muted);font-weight:600;padding:4px 6px;border-bottom:1px solid var(--line)}
+.cs-cols td{padding:5px 6px;border-bottom:1px solid var(--line)}.cs-cols .c{text-align:center}
+.cs-ser{display:flex;gap:6px;align-items:center;white-space:nowrap}.cs-ser input.i{width:70px}.cs-ser select.i{width:auto}
+#cs-prev td{border-color:var(--line);white-space:nowrap}
 .serhealth{font-size:13px;display:flex;flex-direction:column;gap:3px}
 .serhealth .bad{color:var(--red);font-weight:600}.serhealth .ok{color:var(--green);font-weight:600}
 .sertable{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
@@ -1785,6 +1794,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <button data-tool="db" onclick="setToolsSection('db')">Encoding database</button>
       <button data-tool="rolls" onclick="setToolsSection('rolls')">Roll tracker from data file</button>
       <button data-tool="serial" onclick="setToolsSection('serial')">Serial numbers</button>
+      <button data-tool="sheets" onclick="setToolsSection('sheets')">Customer data sheets</button>
     </nav>
     <div class="tools">
       <div class="panel tool" data-tool="roll">
@@ -1838,6 +1848,12 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
           <label class="f" style="flex:0 1 240px">UPC<input class="i data" id="ser-upc" maxlength="12" onkeydown="if(event.key==='Enter')serialLookup()"></label>
           <button class="btn" onclick="serialLookup()">Look up</button></div>
         <div id="ser-out"></div>
+      </div>
+      <div class="panel tool" data-tool="sheets">
+        <h2>Customer data sheets</h2>
+        <p class="d">For a customer whose labels carry their own numbers instead of a UPC. Set up the columns once; New job then picks the sheet when that customer is typed, and no number is ever given out twice.</p>
+        <div class="cs-list" id="cs-list" aria-live="polite"></div>
+        <button class="btn primary" onclick="csOpen()">New data sheet…</button>
       </div>
     </div>
     </div>
@@ -2131,6 +2147,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
           <select class="i" id="n-sheet">
             <option value="">None</option>
           </select><span class="hint" id="n-sheet-hint"></span></label>
+        <div id="n-sheet-call" class="ticketnote" style="margin:0;white-space:normal;overflow-x:auto" hidden></div>
       </div>
       <div class="grid4">
         <label class="f">Quantity<input class="i" id="n-qty" type="number" min="1"></label>
@@ -2190,6 +2207,44 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     <div id="ad-preview" class="ticketnote" style="margin-top:12px" aria-live="polite"></div>
   </div>
   <div class="m-foot"><span class="msg" id="ad-msg" role="alert"></span><button class="btn" onclick="closeOv('ov-add')">Cancel</button><button class="btn primary" id="ad-ok" onclick="submitAddData(this)" disabled>Add data</button></div>
+</div></div>
+
+<!-- Give a job its customer's data sheet -->
+<div class="ov" id="ov-js"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="js-title">
+  <div class="m-head"><h2 id="js-title">Add data sheet</h2><a class="help-q" href="#help/guide/add-data" title="Help for this screen" aria-label="Help for this screen">?</a><button class="btn quiet x" onclick="closeOv('ov-js')" aria-label="Close">✕</button></div>
+  <div class="m-body">
+    <p class="sub" style="margin:0 0 12px" id="js-intro"></p>
+    <div id="js-form">
+      <div class="grid2">
+        <label class="f">Quantity<input class="i data" id="js-quantity" inputmode="numeric" autocomplete="off" oninput="jsPreview()"></label>
+        <label class="f">Overage %<input class="i" id="js-overage_pct" type="number" min="0" step="0.5" oninput="jsPreview()"></label>
+        <label class="f">Labels per roll<input class="i data" id="js-lpr" inputmode="numeric" autocomplete="off" oninput="jsPreview()"></label>
+        <label class="f">Qty per DB file<span class="hint">Blank = one file</span><input class="i data" id="js-qty_db" inputmode="numeric" autocomplete="off" oninput="jsPreview()"></label>
+      </div>
+      <div id="js-preview" class="ticketnote" style="margin-top:12px;overflow-x:auto;white-space:normal" aria-live="polite"></div>
+    </div>
+  </div>
+  <div class="m-foot"><span class="msg" id="js-msg" role="alert"></span><button class="btn" onclick="closeOv('ov-js')">Cancel</button><button class="btn primary" id="js-ok" onclick="jsSave(this)" disabled>Add data sheet</button>
+    <button class="btn primary" id="js-setup" onclick="closeOv('ov-js'); csOpen(null, CURRENT.job)">Set up a data sheet…</button></div>
+</div></div>
+
+<!-- Customer data sheet editor -->
+<div class="ov" id="ov-cs"><div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="cs-title">
+  <div class="m-head"><h2 id="cs-title">New data sheet</h2><button class="btn quiet x" onclick="closeOv('ov-cs')" aria-label="Close">✕</button></div>
+  <div class="m-body">
+    <div class="warnbox" id="cs-used" hidden>Jobs already use this sheet, so its customer and how its EPC is built can't change. Other columns can.</div>
+    <div class="grid3">
+      <label class="f">Customer<span class="hint">As it is typed on new jobs</span><input class="i" id="cs-customer" list="dl-customers" maxlength="80" autocomplete="off" oninput="csPreview()"></label>
+      <label class="f">First serial<span class="hint">The last number this customer ever used, plus 1. Check their last sheet or proof.</span><input class="i data" id="cs-first" inputmode="numeric" autocomplete="off" oninput="csPreview()"></label>
+      <label class="f">Short description<span class="hint">Optional, shown in New job</span><input class="i" id="cs-desc" maxlength="200" autocomplete="off"></label>
+    </div>
+    <div class="cs-scroll"><table class="cs-cols"><thead><tr><th>Column name</th><th>What goes in it</th><th>Settings</th><th class="c">EPC</th><th></th></tr></thead><tbody id="cs-cols"></tbody></table></div>
+    <button class="btn sm" onclick="csAdd()">+ Add column</button>
+    <p class="cs-note" style="margin:8px 0 0">Combine joins columns to its left, like <span class="data">{Prefix}{Serial}</span>. For part of a column write <span class="data">{Serial:first 4}</span> or <span class="data">{Serial:last 4}</span>. The EPC must be 24 characters and end with the serial.</p>
+    <h3 style="font-size:13.5px;margin:14px 0 0">First rows of the file</h3>
+    <div id="cs-prev" class="cs-scroll" aria-live="polite"></div>
+  </div>
+  <div class="m-foot"><span class="msg" id="cs-msg" role="alert"></span><button class="btn" onclick="closeOv('ov-cs')">Cancel</button><button class="btn primary" id="cs-ok" onclick="csSave(this)">Save data sheet</button></div>
 </div></div>
 
 <!-- Batch -->
@@ -3282,7 +3337,7 @@ function jpActions(job, rollCount) {
   const menu = [
     ['Pending', 'In Progress'].includes(job.status) && !archived ? 'hold' : null,
     'roll_sheet',
-    !archived && (job.upc || job.data_sheet) ? 'add_data' : null,
+    archived ? null : job.upc || job.data_sheet ? 'add_data' : 'add_sheet',
     archived ? null : job.priority_rank ? 'priority_remove' : 'priority_add',
     archived ? 'unarchive' : 'archive',
     'set_status', 'delete'].filter(Boolean);
@@ -3304,6 +3359,7 @@ function renderDrawer(keepRoll) {
     hold: `<button class="btn sm" onclick="setStatus('On Hold')">Put on hold</button>`,
     roll_sheet: `<button class="btn sm" onclick="window.open('/jobs/${j.id}/roll-sheet?print=1','_blank')" ${rolls.length ? '' : 'disabled'}>Print roll sheet</button>`,
     add_data: `<button class="btn sm" onclick="openAddData()">Add data</button>`,
+    add_sheet: `<button class="btn sm" onclick="openJobSheet()">Add data sheet…</button>`,
     priority_add: `<button class="btn sm" onclick="priorityChange('add', ${j.id})">Add to priority</button>`,
     priority_remove: `<button class="btn sm" onclick="priorityChange('remove', ${j.id})">Remove from priority (#${j.priority_rank})</button>`,
     archive: `<button class="btn sm" onclick="archiveJob(false)">Archive</button>`,
@@ -3736,6 +3792,46 @@ async function submitAddData(btn) {
   } catch (e) { $('#ad-msg').textContent = e.message; btn.disabled = false; }
 }
 
+/* ───────────────────────── add the customer's data sheet to an existing job ───────────────────────── */
+const JS_FIELDS = ['quantity', 'overage_pct', 'lpr', 'qty_db'];
+let JS_N = 0;
+function openJobSheet() {
+  const j = CURRENT.job, d = sheetDefs().find(x => x.customer.toLowerCase() === (j.customer || '').trim().toLowerCase());
+  $('#js-title').textContent = 'Add data sheet to ' + (j.job_ticket || j.job_number);
+  $('#js-intro').textContent = d ? `Gives this job the ${d.customer} data sheet: writes the data file and makes the roll tracker from it.`
+    : `${j.customer} has no data sheet yet. Set one up first, then add it to this job.`;
+  $('#js-form').hidden = $('#js-ok').hidden = !d; $('#js-setup').hidden = !!d; $('#js-msg').textContent = ''; $('#js-ok').disabled = true;
+  JS_FIELDS.forEach(k => $('#js-' + k).value = j[k] || '');
+  openOv('ov-js'); if (d) { $('#js-preview').textContent = 'Checking…'; jsPreview(); }
+}
+const jsBody = () => Object.fromEntries(JS_FIELDS.map(k => [k, $('#js-' + k).value.replace(/[,\s]/g, '')]));
+const jsCheck = debounce(async n => {
+  const box = $('#js-preview'); let html, ok = false;
+  try {
+    const p = await api(`/api/jobs/${CURRENT.job.id}/data-sheet`, {method: 'POST', body: {...jsBody(), preview: true}}), epc = p.serial_start;
+    html = `<b>${fmt(p.total)} labels in ${p.rolls === 1 ? '1 roll' : fmt(p.rolls) + ' rolls'}</b>${epc ? `Serials <span class="data">${fmt(p.serial_start)} – ${fmt(p.serial_end)}</span>` : ''}
+      <table class="sertable"><thead><tr><th>Roll</th><th>Labels</th>${epc ? '<th>First EPC</th><th>Last EPC</th>' : ''}</tr></thead><tbody>${p.shown.map((r, i) =>
+        `${i && r.roll_number > p.shown[i - 1].roll_number + 1 ? '<tr><td colspan="4">…</td></tr>' : ''}<tr><td>${r.roll_number}</td><td>${fmt(r.quantity)}</td>${epc ? `<td class="data">${esc(r.epc_start)}</td><td class="data">${esc(r.epc_end)}</td>` : ''}</tr>`).join('')}</tbody></table>
+      <p style="margin:8px 0 0">File: <span class="data">${p.files.map(esc).join(', ')}</span></p>
+      ${p.replaces ? `<p style="margin:6px 0 0">Replaces the ${p.replaces === 1 ? 'roll' : fmt(p.replaces) + ' rolls'} on the job now. None has been started.</p>` : ''}
+      ${epc ? '<p class="cs-note" style="margin:6px 0 0">Numbers are only taken when you confirm. If another job takes them first, the next free ones are used.</p>' : ''}`;
+    ok = true;
+  } catch (e) { html = `<span class="bad">${esc(e.message)}</span>`; }
+  if (n === JS_N) { box.innerHTML = html; $('#js-ok').disabled = !ok; }
+}, 300);
+function jsPreview() { $('#js-ok').disabled = true; $('#js-msg').textContent = ''; jsCheck(++JS_N); }
+async function jsSave(btn) {
+  const id = CURRENT.job.id, body = jsBody();
+  const who = await askName('Who is adding this data sheet?', 'Kept in the activity log.'); if (!who) return;
+  btn.disabled = true; $('#js-msg').textContent = '';
+  try {
+    const r = await api(`/api/jobs/${id}/data-sheet`, {method: 'POST', body: {...body, operator: who}});
+    closeOv('ov-js'); toast(`Data sheet added, roll tracker made with ${r.rolls === 1 ? '1 roll' : fmt(r.rolls) + ' rolls'}` + (r.warnings.length ? '. ' + r.warnings[0] : ''));
+    openJob(id, true); refreshList();
+    if (WORK && WORK.job.id === id) openWork(id, true);
+  } catch (e) { $('#js-msg').textContent = e.message; btn.disabled = false; }
+}
+
 /* ───────────────────────── modals ───────────────────────── */
 function openOv(id) { $('#' + id).classList.add('on'); }
 const stc = s => 'st-' + String(s || '').toLowerCase().replace(/\s+/g, '-');
@@ -3819,15 +3915,15 @@ function setJobType(t) {
   if (std) N('sheet').value = '';
   else if (N_SHEET_AUTO && !N('sheet').value) N('sheet').value = sheetForCustomer();
   sheetChanged();
-  $('#n-type-note').textContent = std ? '' : 'Folder, checklist, template and rolls. No serials or encoding database.';
   if (!std) { N('upc').value = ''; setSerialMode(''); checkNewUpc(); }
   updateSummary(); runMatch();
 }
 /* Customer data sheets. The sheet picker always shows on Special jobs. Typing a customer that has a sheet (GO2, CDO,
    any capitalization) switches to Special and selects that customer's sheet. */
-const sheetDefs = () => (META && META.data_sheets) || [];
+const allSheets = () => (META && META.data_sheets) || [];
+const sheetDefs = () => allSheets().filter(x => !x.retired);      // a retired sheet still names its old jobs
 const sheetForCustomer = () => { const n = N('customer').value.trim().toLowerCase(); const d = sheetDefs().find(x => x.customer.toLowerCase() === n); return d ? d.key : ''; };
-const sheetDef = k => sheetDefs().find(x => x.key === k);
+const sheetDef = k => allSheets().find(x => x.key === k);
 const seqNext = k => ((META && META.seq_next) || {})[k] || 0;
 let N_SHEET_AUTO = '', N_AUTO_SPECIAL = false;
 function fillSheetOptions() {
@@ -3857,9 +3953,24 @@ function sheetChanged() {
   $('#n-qtydb-wrap').style.visibility = (N_TYPE === 'standard' || v) ? '' : 'hidden';
   $('#n-sheet-hint').style.color = prob ? 'var(--red)' : '';
   $('#n-sheet-hint').textContent = prob || (!d ? 'No data sheet will be written for this job.'
-    : d.sequential ? `Serial counts up in one running series and is never reused. ${d.epc_note}. Next free serial: ${fmt(seqNext(v))}.`
+    : d.sequential ? `Serial counts up in one running series and is never reused. Next free serial: ${fmt(seqNext(v))}.`
     : 'Every EPC starts with E2004 and is unique. The numbers are written as fixed values and never change.');
+  $('#n-type-note').textContent = N_TYPE === 'standard' ? '' : d ? 'Folder, checklist, template, rolls and the data file. No UPC.' : 'Folder, checklist, template and rolls. No serials or encoding database.';
+  sheetCall(prob ? null : d);
   updateSummary();
+}
+/* What is saved for the customer: each column of its sheet, so nobody has to look up or make a prefix again. */
+function sheetCall(d) {
+  const box = $('#n-sheet-call'), cust = N('customer').value.trim(), how = {fixed: 'Saved, same on every label', counts: 'Counts up', epc: 'Counts up'};
+  if (d && d.columns.length) box.innerHTML = `<b>Saved for ${esc(d.customer)}</b><table class="sertable" style="margin-top:4px"><thead><tr><th>Column</th><th>Next label</th><th></th></tr></thead><tbody>${d.columns.map(c =>
+    `<tr><td>${esc(c.header)}</td><td class="data">${esc(c.value)}</td><td>${how[c.kind]}</td></tr>`).join('')}</tbody></table>`;
+  else if (!d && cust && !sheetForCustomer()) box.innerHTML = `Nothing saved for ${esc(cust)} yet. If its labels need a prefix or running serials, set it up once and it is kept for every job. <button type="button" class="btn sm" onclick="csOpen(null, {customer: N('customer').value.trim()})">Set up a data sheet…</button>`;
+  else box.innerHTML = '';
+  box.hidden = !box.innerHTML;
+}
+function sheetsReload() {   // the sheets or their next numbers changed, here or on another PC
+  const v = N('sheet').value; fillSheetOptions(); N('sheet').value = sheetDefs().some(d => d.key === v) ? v : '';
+  syncSheet();
 }
 N('sheet').addEventListener('change', sheetChanged);
 N('customer').addEventListener('input', syncSheet);
@@ -4107,7 +4218,7 @@ function openNewJob() {
   njMark([]); N('files').value = ''; njFillNames(); N_TICKET_DUP = null; $('#n-ticket-msg').textContent = ''; setJobType('standard');
   renderTemplateMatch();
   updateSummary(); openOv('ov-new'); setTimeout(() => N('ticket').focus(), 30);
-  api('/api/meta').then(m => { META.cdo_next = m.cdo_next; META.seq_next = m.seq_next; sheetChanged(); }).catch(() => {});   // the CDO series moves as jobs are made
+  api('/api/meta').then(m => { META.cdo_next = m.cdo_next; META.seq_next = m.seq_next; META.data_sheets = m.data_sheets; sheetsReload(); }).catch(() => {});   // the CDO series moves as jobs are made
 }
 function updateSummary() {   // the only total still shown is the warning about a nearly empty last DB file
   const qty = +N('qty').value || 0, per = +N('qtydb').value || 0, sd = N_TYPE === 'special' ? sheetDef(N('sheet').value) : null;
@@ -5802,6 +5913,7 @@ function priorityAddFromInput() {
 const TF = ['customer', 'job_ticket', 'title', 'upc', 'start_serial', 'label_size', 'quantity', 'overage_pct', 'lpr', 'inlay_type', 'po_number', 'part_number'];
 let DB_MODE = 'new';
 async function loadTools() {
+  csLoad();
   try { const h = await api('/api/serials/health'); renderSerialHealth(h); } catch (_) {}
   const active = (await api('/api/jobs?view=active')).jobs;
   RFD_JOBS = active.filter(j => j.folder_path);
@@ -5811,6 +5923,92 @@ async function loadTools() {
   TOOL_JOBS = jobs;
 }
 let TOOL_JOBS = [], RFD_JOBS = [];
+
+/* ───────────────────────── customer data sheets ───────────────────────── */
+let CS_LIST = [], CS_JOB = null, CS_KEY = null, CS_COLS = [], CS_EPC = 0;      // CS_EPC: which of CS_COLS is the EPC
+async function csLoad() {
+  let d; try { d = await api('/api/custom-sheets'); } catch (e) { $('#cs-list').innerHTML = `<div class="fieldmsg bad">${esc(e.message)}</div>`; return; }
+  CS_LIST = d.sheets;
+  $('#cs-list').innerHTML = d.sheets.map(x => {
+    const info = [x.retired ? 'Retired' : '', x.jobs === 1 ? '1 job' : `${fmt(x.jobs)} jobs`, x.next_serial ? `next serial ${fmt(x.next_serial)}` : ''].filter(Boolean).join(' · ');
+    return `<div class="cs-row"><span class="grow"><b>${esc(x.customer)}</b> ${esc((x.definition.columns || []).map(c => c.header).join(' | '))}<br>
+      <small>${x.broken ? "This sheet can't be read, so New job doesn't offer it." : info}</small></span>
+      ${x.broken ? '' : `<button class="btn sm" onclick="csOpen('${x.sheet_key}')">Edit</button>
+      <button class="btn sm" onclick="csRetire('${x.sheet_key}', ${!x.retired})">${x.retired ? 'Turn back on' : 'Retire'}</button>`}
+      ${x.used ? '' : `<button class="btn sm danger" onclick="csDelete('${x.sheet_key}')">Delete</button>`}</div>`;
+  }).join('') + d.built_in.map(x => `<div class="cs-row"><span class="grow"><b>${esc(x.customer)}</b> ${esc(x.label.replace(/^[^:]*:\s*/, ''))}<br><small>Built in</small></span></div>`).join('');
+}
+/* job: set up a new sheet for that job's customer, then go on with the job (or with New job). */
+function csOpen(key, job) {
+  const x = CS_LIST.find(s => s.sheet_key === key), d = x && x.definition;
+  CS_KEY = key || null; CS_JOB = job ? job.id : null;    // no id: New job is open behind it
+  $('#cs-title').textContent = x ? `${x.customer} data sheet` : 'New data sheet';
+  $('#cs-customer').value = d ? d.customer : job ? job.customer : ''; $('#cs-first').value = d ? d.first_serial : ''; $('#cs-desc').value = d ? d.description || '' : '';
+  $('#cs-used').hidden = !(x && x.used); $('#cs-customer').disabled = !!(x && x.used);
+  CS_COLS = d ? d.columns.map(c => ({...c})) : [{header: 'Prefix', type: 'text', value: ''}, {header: 'Serial', type: 'serial', digits: 10, base: 'dec'}, {header: 'EPC', type: 'combine', template: '{Prefix}{Serial}'}];
+  CS_EPC = d ? CS_COLS.findIndex(c => c.header === d.epc_column) : 2;
+  $('#cs-msg').textContent = ''; $('#cs-prev').innerHTML = ''; csRender(); openOv('ov-cs'); setTimeout(() => $(x ? '#cs-desc' : job ? '#cs-first' : '#cs-customer').focus(), 30);
+}
+function csSettings(c, i) {
+  if (c.type === 'text') return `<input class="i data" value="${esc(c.value || '')}" placeholder="Same on every row" oninput="csSet(${i}, 'value', this.value)" aria-label="Text for column ${i + 1}">`;
+  if (c.type === 'combine') return `<input class="i data" value="${esc(c.template || '')}" placeholder="{Prefix}{Serial}" oninput="csSet(${i}, 'template', this.value)" aria-label="Columns joined in column ${i + 1}">`;
+  return `<span class="cs-ser"><input class="i data" type="number" min="0" max="30" value="${c.digits || 0}" oninput="csSet(${i}, 'digits', this.value)" aria-label="Digits in column ${i + 1}">digits
+    <select class="i" onchange="csSet(${i}, 'base', this.value)" aria-label="Number style of column ${i + 1}"><option value="dec">Decimal</option><option value="hex" ${c.base === 'hex' ? 'selected' : ''}>Hex</option></select>
+    <small class="cs-note">leading zeros are added; 0 adds none</small></span>`;
+}
+function csRender() {
+  const kinds = {text: 'Fixed text', serial: 'Serial (counts up)', combine: 'Combine columns'}, last = CS_COLS.length - 1;
+  $('#cs-cols').innerHTML = CS_COLS.map((c, i) => `<tr>
+    <td><input class="i" value="${esc(c.header)}" oninput="csSet(${i}, 'header', this.value)" aria-label="Name of column ${i + 1}"></td>
+    <td><select class="i" onchange="csSet(${i}, 'type', this.value)" aria-label="What goes in column ${i + 1}">${Object.entries(kinds).map(([k, l]) => `<option value="${k}" ${k === c.type ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
+    <td>${csSettings(c, i)}</td>
+    <td class="c"><input type="radio" name="cs-epc" ${i === CS_EPC ? 'checked' : ''} onchange="CS_EPC = ${i}; csPreview()" aria-label="Column ${i + 1} is the EPC"></td>
+    <td style="white-space:nowrap"><button class="btn quiet sm" onclick="csMove(${i}, -1)" ${i ? '' : 'disabled'} title="Move left" aria-label="Move column ${i + 1} left">↑</button><button class="btn quiet sm" onclick="csMove(${i}, 1)" ${i < last ? '' : 'disabled'} title="Move right" aria-label="Move column ${i + 1} right">↓</button><button class="btn quiet sm" onclick="csRemove(${i})" ${last ? '' : 'disabled'} title="Remove" aria-label="Remove column ${i + 1}">✕</button></td></tr>`).join('');
+  csPreview();
+}
+function csSet(i, k, v) { CS_COLS[i][k] = v; if (k === 'type') csRender(); else csPreview(); }
+function csAdd() { CS_COLS.push({header: `Column ${CS_COLS.length + 1}`, type: 'text', value: ''}); csRender(); }
+function csPick(cols, epc) { CS_COLS = cols; CS_EPC = cols.indexOf(epc); csRender(); }
+function csRemove(i) { csPick(CS_COLS.filter((_, n) => n !== i), CS_COLS[CS_EPC]); }
+function csMove(i, by) { const cols = [...CS_COLS], [c] = cols.splice(i, 1); cols.splice(i + by, 0, c); csPick(cols, CS_COLS[CS_EPC]); }
+const csBody = () => ({customer: $('#cs-customer').value.trim(), first_serial: $('#cs-first').value.trim(), description: $('#cs-desc').value.trim(),
+                       columns: CS_COLS, epc_column: (CS_COLS[CS_EPC] || {header: ''}).header});
+let CS_PREV = 0;
+const csPreview = debounce(async () => {
+  const n = ++CS_PREV, b = csBody(), box = $('#cs-prev'); let html;
+  if (!b.first_serial) html = '<p class="cs-note">Fill in the first serial to see the rows.</p>';
+  else try {
+    const p = await api('/api/custom-sheets/preview', {method: 'POST', body: {...b, customer: b.customer || 'Preview'}});
+    html = `<table class="sertable"><thead><tr>${p.header.map(h => `<th>${esc(h)}${h === p.epc_column && h.toUpperCase() !== 'EPC' ? ' (EPC)' : ''}</th>`).join('')}</tr></thead>
+      <tbody>${p.rows.map(r => `<tr>${r.map(v => `<td class="data">${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>
+      <p class="cs-note" style="margin:6px 0 0">Largest serial: ${fmt(p.max_serial)}.</p>`;
+  } catch (e) { html = `<div class="fieldmsg bad">${esc(e.message)}</div>`; }
+  if (n === CS_PREV) box.innerHTML = html;
+}, 250);
+async function csSend(url, method, body, title, done) {
+  const who = await askName(title, 'Kept in the activity log.'); if (!who) return false;
+  await api(url, {method, body: {...body, operator: who}});
+  toast(done); csLoad(); await loadMeta().catch(() => {}); return true;
+}
+async function csSave(btn) {
+  const msg = $('#cs-msg'); msg.textContent = ''; btn.disabled = true;
+  try {
+    if (await csSend('/api/custom-sheets' + (CS_KEY ? '/' + CS_KEY : ''), CS_KEY ? 'PUT' : 'POST', csBody(), CS_KEY ? 'Who is changing this data sheet?' : 'Who is adding this data sheet?', 'Data sheet saved')) {
+      closeOv('ov-cs'); if (CS_JOB && CURRENT && CURRENT.job.id === CS_JOB) openJobSheet();
+      if ($('#ov-new').classList.contains('on')) sheetsReload();
+    }
+  } catch (e) { msg.textContent = e.message; } finally { btn.disabled = false; }
+}
+async function csRetire(key, retired) {
+  try { await csSend(`/api/custom-sheets/${key}/retire`, 'POST', {retired}, retired ? 'Who is retiring this data sheet?' : 'Who is turning this data sheet back on?', retired ? 'Retired. New job no longer offers it.' : 'Turned back on'); }
+  catch (e) { toast(e.message, true); }
+}
+async function csDelete(key) {
+  const x = CS_LIST.find(s => s.sheet_key === key);
+  if (!confirm(`Delete the ${x.customer} data sheet?\n\nNo job has used it. This can't be undone.`)) return;
+  try { await csSend(`/api/custom-sheets/${key}`, 'DELETE', {}, 'Who is deleting this data sheet?', 'Data sheet deleted'); } catch (e) { toast(e.message, true); }
+}
+
 const toolJobLabel = j => (j.job_ticket || j.job_number) + ' — ' + j.customer + ' — ' + j.job_number;
 
 /* ───────────────────────── inlays: the antenna drawing behind the print on a proof ───────────────────────── */
