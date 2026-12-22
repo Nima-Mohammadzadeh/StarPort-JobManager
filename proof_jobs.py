@@ -41,19 +41,14 @@ def _on_screen(conn, upc, customer, proof_id):
     return [r for r in rows if PLIB.same_customer(r, customer)] or rows
 
 
-def _size(text):
-    m = PLIB._PLAIN_SIZE.fullmatch(str(text or "").strip())
-    return sorted((float(m[1]), float(m[2]))) if m else None
-
-
 def differs(upc, size, item, proof_size):
     """What doesn't match between a job and its proof, as sentences. A size in words, or a few hundredths apart, says nothing."""
     out = []
     a, b = PLIB.upc_key(upc), PLIB.upc_key(item)
     if a and b and a != b:
         out.append(f"The proof is for UPC {item}, but this job is for {upc}.")
-    a, b = _size(size), _size(proof_size)
-    if a and b and max(abs(x - y) for x, y in zip(a, b)) > 0.03:
+    a, b = PLIB.plain_size(size), PLIB.plain_size(proof_size)
+    if a and b and max(abs(x - y) for x, y in zip(sorted(a), sorted(b))) > 0.03:
         out.append(f"The proof is {PLIB.shown_size(proof_size)}, but this job's label size is {PLIB.shown_size(size)}.")
     return out
 

@@ -39,9 +39,9 @@ def _due_facts(row):
 
 def job_facts(j):
     """What the builder starts from, named like a proof's own details."""
-    m = PLIB._PLAIN_SIZE.fullmatch(j["label_size"] or "")
+    width, height = PLIB.plain_size(j["label_size"]) or (None, None)
     return {"customer": j["customer"], "kind": "upc" if j["upc"] else "item", "item": (j["upc"] or "").strip(), "description": j["title"],
-            "client_item_code": j["part_number"], "width": float(m[1]) if m else None, "height": float(m[2]) if m else None,
+            "client_item_code": j["part_number"], "width": width, "height": height,
             "inlay": j["inlay_type"], "serial": str(j["start_serial"]) if j["start_serial"] else None}
 
 

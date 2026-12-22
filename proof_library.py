@@ -87,8 +87,22 @@ def size_label(width, height):
     return f"{num(width)} x {num(height)}"
 
 
-# Written so each character is read once: a very long text can't tie up the server.
-_PLAIN_SIZE = re.compile(r'\s*(\d+(?:\.\d+)?|\.\d+)\s*(?:(?:"|in)\s*)?[x×]\s*(\d+(?:\.\d+)?|\.\d+)\s*(?:(?:"|in)\s*)?', re.I)
+def _inches(text):
+    """'3', '3.5"' or '.5 in' as a number, else None."""
+    t = text.strip().lower()
+    for unit in ('"', "in"):
+        if t.endswith(unit):
+            t = t[:-len(unit)].rstrip()
+            break
+    whole, dot, dec = t.partition(".")
+    return float(t) if (whole + dec).isdecimal() and bool(dot) == bool(dec) else None
+
+
+def plain_size(text):
+    """(width, height) of a size typed as numbers, like '3.00 x1.00' or '3" x 1" in', else None."""
+    parts = str(text or "").lower().replace("×", "x").split("x")
+    size = tuple(_inches(p) for p in parts) if len(parts) == 2 else (None,)
+    return None if None in size else size
 
 
 # Sizes the old registry measured differently that are one label (decided by the team). Swapped width and height are not.
@@ -101,10 +115,10 @@ _SAME_SIZE = {
 def shown_size(text):
     """One spelling for one size: "3.00 x1.00" and '3" x 1" in' read "3.00 x 1.00". Other text is left alone.
     Only for showing, filtering and searching: the stored text is kept as it was typed."""
-    m = _PLAIN_SIZE.fullmatch(text or "")
-    if not m:
+    wh = plain_size(text)
+    if not wh:
         return text
-    size = size_label(float(m[1]), float(m[2]))
+    size = size_label(*wh)
     return _SAME_SIZE.get(size, size)
 
 

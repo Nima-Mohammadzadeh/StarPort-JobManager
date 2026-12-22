@@ -172,7 +172,7 @@ def test_a_failed_proof_copy_doesnt_show_folders(jm, monkeypatch):
 
 def test_a_very_long_size_is_read_quickly(jm):
     import proof_library as P
-    assert P.shown_size('3" x 1" in') == '3" x 1" in' and P.shown_size('3" x .5 in') == "3.00 x 0.50"
+    assert P.shown_size('3" x 1" in') == '3" x 1" in' and P.shown_size('3. x 1') == '3. x 1' and P.shown_size('3" x .5 in') == "3.00 x 0.50"
     t = time.time()
     for text in ("9" * 100_000, "9" + " " * 100_000, "9 x 9" + " " * 100_000 + "y"):
         assert P.shown_size(text) == text
