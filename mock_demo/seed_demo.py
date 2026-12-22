@@ -114,6 +114,15 @@ note(ids[2], "Waiting on new artwork approval.", "Dana", imp=True)
 status(ids[3], "In Progress")
 for n in (1, 2, 3):
     roll(ids[3], n, "complete", "Priya")
+# Big jobs for Roll tracking's nested groups: 240 rolls over two database files (roll 121 crosses them), and 230 in one file.
+for title, tk, upc, qty, qdb, done in (("Shelf label, two files", "40190", "070847811169", 48000, 24100, 112),
+                                       ("Carton label, one file", "40191", "078742013459", 46000, None, 34)):
+    r = post("/api/jobs", {"customer": "Globex Sportswear", "title": title, "job_ticket": tk, "upc": upc, "quantity": qty,
+                           "lpr": 200, "qty_db": qdb, "label_size": '2" x 1"', "inlay_type": "Dogbone"})
+    big = (r.get("job") or {}).get("id") or r.get("id")
+    status(big, "In Progress")
+    post(f"/api/jobs/{big}/rolls/done-through", {"roll_number": done, "operator": "Sam"})
+    printer(big, done + 1, "P4" if qdb else "P1", "Priya")
 # Bulk jobs so grouping, folding and scrolling can be judged with a realistic pile.
 import datetime
 import random
