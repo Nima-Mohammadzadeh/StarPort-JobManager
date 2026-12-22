@@ -40,6 +40,12 @@ Search for a BarTender template by customer, UPC or name.
 
 Print a roll sheet, get an encoding database, build a roll tracker from a data file or look up serial numbers.
 
+**Fill from ticket #** copies an existing job's details into the form. The job doesn't change.
+
+In **Ribbon inventory**, press **+ In** when rolls arrive and **− Out** when they're used.
+
+Send an idea or a problem from the **Suggestions box**. **Open suggestions hub** lists them all.
+
 ### Handheld floor page {#floor}
 
 Scan the floor page QR sign, pick your name, then pull the trigger on a tag.
