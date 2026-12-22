@@ -14,6 +14,10 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ## [Unreleased]
 
 ### Added
+- Tools > Customer data sheets: set up a customer's own data sheet without code. Columns are fixed text, a serial that counts up, or other columns joined; pick the EPC column and the first serial, and see the first rows before saving. New job, Batch add, Add data, tag scans and the sample check then treat it like CDO, Venture Research and Excelta. A sheet whose EPCs could repeat another's is refused. One that jobs have used can only be retired, and its EPC can't change.
+- Job > ⋯ > Add data sheet: gives an existing job without a UPC its customer's data sheet. It takes the next numbers, writes the data file and makes the roll tracker, with a preview first. A customer with no sheet yet can be set up from there. Refused once a roll has been started.
+- New job shows what is saved for the customer: each column of its data sheet, such as the prefix, and the next label's values. A customer with nothing saved can be set up from there once.
+- Restoring a backup keeps the customer data sheets that are there now.
 - Roll tracking: a job split into several database files shows a section for each file (DB1, DB2, added data), and every roll shows which file it prints from. A roll that runs from one file into the next shows both record ranges.
 - `[printing] roll_sheet = off` in `config.ini` stops roll sheets printing by themselves, on the host PC and in browsers. The demo sandbox and the tests use it.
 - Each job remembers which proof version it got and shows it in Job info. If a newer version is approved, or the approval is undone, open jobs with the old one show a warning in the job, Roll tracking, the handheld page and Needs attention, with Get approved proof and Keep this proof. A job that hasn't started can't start until one of them is done; a running job is only warned. Jobs made before this are filled in from their history where possible.
