@@ -13,7 +13,14 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- `[printing] roll_sheet = off` in `config.ini` stops roll sheets printing by themselves, on the host PC and in browsers. The demo sandbox and the tests use it.
+- Each job remembers which proof version it got and shows it in Job info. If a newer version is approved, or the approval is undone, open jobs with the old one show a warning in the job, Roll tracking, the handheld page and Needs attention, with Get approved proof and Keep this proof. A job that hasn't started can't start until one of them is done; a running job is only warned. Jobs made before this are filled in from their history where possible.
+- The Approved proof check stays open until someone confirms it when the proof is for another customer, UPC, size or inlay than the job, or its PDF was changed after it was saved. Blanks and different spellings don't count. Only proofs copied from now on are compared.
+- Editing the UPC, size or inlay on an approved proof sends it back for approval. Filling in a blank one doesn't.
+
 ### Changed
+- Ready to run checklist: the checks are numbered 1 to 6. A check keeps its number when only the open ones are shown.
 - New job: one Ribbon list instead of the Ribbon box and the Colored ribbon list. It shows the automatic ribbon for the material and label size, each stocked colored ribbon, and Other to pick or type one.
 - Job details: the main button follows the job. It says Start job before any roll starts, Roll tracking while rolls are left, Mark complete once every roll is done, and View completed job after that. Reopen job is in the ⋯ menu.
 - Questions like "Delete this note?" open in the app's own window, in your theme, and say what will happen. Esc cancels, and Cancel is the one selected when something would be lost.
