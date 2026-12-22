@@ -13,6 +13,10 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Fixed
+- Themes: text is easier to read in all eight themes, on every screen and on the handhelds. This covers status labels, main buttons, small grey text, hint text in boxes and switched-off buttons.
+- Themes: error messages stand out in the dark themes. In Midnight, Ember and Vice they looked like ordinary messages, and in Dark the text was hard to see.
+
 ## [3.10.0] - 2026-12-22
 
 ### Added

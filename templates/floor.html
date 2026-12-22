@@ -8,8 +8,8 @@
 <style>
 :root{
   --canvas:#EEF1F0; --surface:#FFFFFF; --sunk:#F6F8F7; --ink:#1B2A2E; --muted:#5E6E72;
-  --line:#D3DADB; --blue:#1F4E79; --blue-soft:#E3ECF4; --green:#2F7D4F; --green-soft:#E2F1E7;
-  --amber:#A8670F; --amber-soft:#FBEFD9; --red:#A23B3B; --run:#2F6EA8; --run-soft:#E4EFF9;
+  --line:#D3DADB; --blue:#1F4E79; --blue-soft:#E3ECF4; --green:#2A7348; --green-soft:#E2F1E7;
+  --amber:#8F560A; --amber-soft:#FBEFD9; --red:#A23B3B; --run:#2F6EA8; --run-soft:#E4EFF9;
   --sans:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
   --data:Consolas,"Cascadia Mono",Menlo,"Roboto Mono",monospace;
 }
@@ -17,6 +17,7 @@
 html,body{margin:0;min-height:100%}
 body{font:16px/1.4 var(--sans);color:var(--ink);background:var(--canvas)}
 button,input{font:inherit;color:inherit}
+::placeholder{color:var(--muted);opacity:1}
 .data{font-family:var(--data);font-variant-numeric:tabular-nums}
 header{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:6px;background:var(--hdr,var(--ink));color:#fff;padding:4px 8px;min-height:52px}
 .ib{background:none;border:0;color:#fff;font-size:24px;min-width:44px;height:44px;border-radius:12px;cursor:pointer;flex:0 0 auto}
@@ -73,7 +74,7 @@ h2.pick{font-size:22px;margin:6px 2px 12px}
 .acts button{font-size:19px;font-weight:700;padding:10px 8px;border-radius:14px;border:1px solid var(--line);background:var(--surface);cursor:pointer;min-height:56px}
 .acts button.main{background:var(--blue);color:var(--on-fill,#fff);border-color:var(--blue);min-height:68px;font-size:22px}
 .acts button.wide{grid-column:1 / -1}
-.acts button:disabled{opacity:.4;cursor:not-allowed}
+.acts button:disabled{background:var(--sunk);border-color:var(--line);color:var(--muted);cursor:not-allowed}
 .held{background:var(--sunk);border-left:4px solid var(--amber);border-radius:6px;padding:6px 9px;margin:6px 0;font-size:13px;overflow-wrap:anywhere}.held b{display:block;font-size:14px}
 .rdyb{display:block;width:100%;text-align:left;border:0;border-left:4px solid var(--amber);color:inherit;font-family:inherit;min-height:44px;cursor:pointer}
 .chk{border-top:1px solid var(--line);padding:8px 0;font-size:13px}.chk b{display:block;font-size:14.5px}.chk span{color:var(--muted)}.chk i{display:block;font-style:normal;font-weight:600;margin-top:2px}.chk .opts{margin-top:6px}#dlg .chk .opts{grid-template-columns:repeat(auto-fit,minmax(92px,1fr))}#chkmsg{color:var(--red,#B33A3A);font-weight:600;font-size:13px}
