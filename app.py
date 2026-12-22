@@ -65,7 +65,7 @@ import data_rolls as DATA_ROLLS
 import help_pages as HELP
 import help_store as HELP_STORE
 
-APP_VERSION = "3.10.0"
+APP_VERSION = "3.11.0"
 DEFAULT_TEMPLATE_DIR = r"Z:\3 Encoding and Printing Files\Master Templates"
 STATUSES    = ["Pending", "In Progress", "On Hold", "Complete", "Cancelled"]
 JUNK_PO     = {"0", "00", "000", "na", "n/a", "none", "-", "--", "tbd", "x"}

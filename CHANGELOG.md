@@ -18,6 +18,10 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Tools > Ribbon inventory: rolls on hand for every stocked ribbon, what the open jobs still need, and what is left after them. Reorder shows when fewer than 12 rolls are left (each ribbon's reorder point can be changed), and Short when the jobs need more than there is. In, Out and typed counts are kept with a name.
 - Ribbon estimate: New job, the job's details and Roll tracking show how many ribbon rolls to pull. Roll length, gap between labels and waste are in Settings > Shared settings. Colored ribbons count as 300 m rolls and hang tags as no gap.
 - Tools: Fill from ticket # copies a job's details into Print roll sheet, or picks the job in Encoding database so its recorded serials are used. The job doesn't change.
+
+## [3.11.0] - 2026-12-22
+
+### Added
 - Help: new pages for Needs attention, job details, the Ready to run checklist, holds, statuses, Proofs and the proof builder, and 17 more fixes, such as "Job can't start yet", "Can't find a job" and "Template not found".
 - "?" buttons on Proofs, the proof builder, job details, Needs attention, Edit job, the hold window, the Ready to run checklist and Roll tracker from data file.
 
