@@ -4253,7 +4253,7 @@ function batchValues(o) {   // what is sent for one row
   BCOLS.forEach(c => { let v = o[c.k] || ''; if (c.num || c.pct) v = batchNum(v); if (c.date) v = batchDate(v) || ''; out[c.k] = v; });
   return out;
 }
-/* rows: [{...values, _auto: {label_size, inlay_type}} or null for a blank row]. ctx: {upcProblem, existing: {ticket (lower case): ['JOB-0001']}, stock}.
+/* rows: [{...values, _auto: {label_size, inlay_type}} or null for a blank row]. ctx: {upcProblem, existing: {ticket (lower case): ['JOB-0001']}, stock, sheets}.
    Returns one entry per row: null for a blank row, else {errors: [{k, msg}], warns: [{k, msg}], fill: {k: value}}. */
 function batchCheck(rows, ctx) {
   const seen = {}, stock = ctx.stock || [], existing = ctx.existing || {};
@@ -4264,6 +4264,9 @@ function batchCheck(rows, ctx) {
     if (!o.title) E('title', 'Item is required');
     const up = ctx.upcProblem ? ctx.upcProblem(o.upc) : null; if (up) E('upc', 'UPC: ' + up);
     if (o.upc && !o.quantity) E('quantity', 'Qty is required when there is a UPC');
+    const sheet = !o.upc && o.customer && (ctx.sheets || []).find(x => x.customer.toLowerCase() === o.customer.toLowerCase());
+    if (sheet && !o.quantity) E('quantity', `Qty is required for the ${sheet.customer} data sheet`);
+    else if (sheet) W('upc', `No UPC: this job gets the ${sheet.customer} data sheet`);
     BCOLS.forEach(c => {
       const v = o[c.k]; if (!v) return;
       if (c.num && !/^[1-9]\d*$/.test(batchNum(v))) E(c.k, `${c.label} must be a whole number`);
@@ -4369,7 +4372,7 @@ function batchRows() {   // every row in screen order; blank and already created
 }
 function batchNote(tb, html) { const n = tb.querySelector('tr.note'); n.hidden = !html; n.querySelector('.nt').innerHTML = html || ''; }
 function validateBatch(quiet) {
-  const rows = batchRows(), res = batchCheck(rows.map(r => r.o), {upcProblem, existing: BT.tickets, stock: (META && META.stock) || []});
+  const rows = batchRows(), res = batchCheck(rows.map(r => r.o), {upcProblem, existing: BT.tickets, stock: (META && META.stock) || [], sheets: sheetDefs()});
   let ready = 0, bad = 0;
   rows.forEach(({tb, done}, i) => {
     if (done) return;

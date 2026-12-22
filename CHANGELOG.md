@@ -35,6 +35,10 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Removed the hidden Roll Runner game and its leaderboard.
 
 ### Fixed
+- Batch add: a blank Over % now takes the default from Settings, as New job does. It used to be 0%.
+- Batch add: a row with no UPC for GO2, CDO, Venture Research or Excelta now gets that customer's data sheet, and the row says so. It used to become a plain special job with no data file.
+- Settings refuse a backup or overage number that isn't one. A bad one already saved no longer breaks other pages.
+- A request with the wrong kind of data gets a plain message instead of a server error.
 - Restoring a backup keeps the proofs, approvals and inlays added since it was made.
 - Roll sheets: on some PCs Edge closed before the PDF was ready, so the sheet did not print. Job Manager now waits for it.
 

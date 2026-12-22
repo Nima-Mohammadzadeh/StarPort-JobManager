@@ -27,6 +27,13 @@ test('a header row is recognised, a data row is not', () => {
   assert.ok(!L.batchIsHeader(['50001', 'Acme', 'Tag', '012345678905']));
   assert.ok(!L.batchIsHeader(['Customer', 'Item', '012345678905']));
 });
+test('a customer with its own data sheet is told it gets one, and needs a quantity', () => {
+  const sheets = [{key: 'go2_rand', customer: 'GO2'}], one = o => check([row(o)], {sheets})[0];
+  assert.deepStrictEqual(one({customer: 'go2'}).errors.map(e => e.k), ['quantity']);
+  assert.match(one({customer: 'go2', quantity: '10'}).warns[0].msg, /GO2 data sheet/);
+  assert.deepStrictEqual(one({customer: 'GO2', quantity: '10', upc: '012345678905'}).warns, []);
+  assert.deepStrictEqual(one({}).warns, []);
+});
 test('due dates from Excel become ISO; nonsense is refused', () => {
   assert.strictEqual(L.batchDate(''), '');
   assert.strictEqual(L.batchDate('2026-12-31'), '2026-12-31');
