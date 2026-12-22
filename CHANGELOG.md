@@ -17,6 +17,10 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Archive: when the list can't be loaded, a message says so with a Retry button. The jobs already on screen stay there.
 - Templates: Remove added picture takes a picture off a template. The template file isn't changed.
 - Templates: Other files for the same label lists files with the same customer and label, newest first. Click one to open it.
+
+## [3.11.0] - 2026-12-22
+
+### Added
 - Help: new pages for Needs attention, job details, the Ready to run checklist, holds, statuses, Proofs and the proof builder, and 17 more fixes, such as "Job can't start yet", "Can't find a job" and "Template not found".
 - "?" buttons on Proofs, the proof builder, job details, Needs attention, Edit job, the hold window, the Ready to run checklist and Roll tracker from data file.
 
