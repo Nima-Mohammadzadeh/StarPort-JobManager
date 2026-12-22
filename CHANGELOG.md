@@ -13,12 +13,16 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Changed
+- When the connection drops, messages say "No answer from the server" and what to check, instead of "Failed to fetch". If something was being saved, the message says to check whether it was saved before trying again.
+
+## [3.11.0] - 2026-12-22
+
 ### Added
 - Help: new pages for Needs attention, job details, the Ready to run checklist, holds, statuses, Proofs and the proof builder, and 17 more fixes, such as "Job can't start yet", "Can't find a job" and "Template not found".
 - "?" buttons on Proofs, the proof builder, job details, Needs attention, Edit job, the hold window, the Ready to run checklist and Roll tracker from data file.
 
 ### Changed
-- When the connection drops, messages say "No answer from the server" and what to check, instead of "Failed to fetch". If something was being saved, the message says to check whether it was saved before trying again.
 - Marking a job Complete while rolls are not done asks what to do with them: Mark rolls complete, or Leave not complete. It says when one is still running. Closing the question leaves the job as it is.
 - Help: the pages for finding and creating jobs, rolls, templates, tools, the handheld and rewind pages and Settings say more.
 - Help search: the page that matches best comes first, and release notes come last.
