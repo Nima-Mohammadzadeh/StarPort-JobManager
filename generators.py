@@ -452,6 +452,19 @@ SEQ_SHEET_KEYS = SEQ_FORMATS.keys()       # data sheets that count up in one run
                                           # set up in Tools join it when they are saved, see custom_sheets.py)
 
 
+def sheet_columns(sheet, serial, last) -> list:
+    """What a data sheet writes in each column, for people: its header, how it is filled and its value for `serial`.
+    A column that is the same for the serials `serial`, the next one and `last` (the largest) is fixed text."""
+    fmt = SEQ_FORMATS.get(sheet)
+    if not fmt:                                     # GO2: random, there is no next number to show
+        return []
+    now, later = fmt["row"](serial), [fmt["row"](serial + 1), fmt["row"](last)]
+    epc = fmt["epc"](serial)
+    return [{"header": h, "value": str(v),
+             "kind": "fixed" if all(r[i] == v for r in later) else "epc" if str(v) == epc else "counts"}
+            for i, (h, v) in enumerate(zip(fmt["header"], now))]
+
+
 def sheet_customer(name):
     """Canonical customer name ("GO2", "CDO") for a name typed in any capitalization, else None."""
     k = sheet_for_customer(name)

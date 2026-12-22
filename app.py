@@ -20,7 +20,9 @@ import time
 import shutil
 import zipfile
 import tempfile
+import itertools
 import threading
+import traceback
 import subprocess
 import io
 import base64
@@ -37,7 +39,7 @@ from serial_registry import (allocate_serials, peek_next_start, get_upc_history,
                              SERIAL_START_DEFAULT)
 from generators import (validate_upc, production_qty, roll_plan, roll_plan_plain, db_file_split,
                         generate_db_files, generate_go2_files, generate_cdo_files, generate_seq_files, DATA_SHEETS, GO2_SHEET, CDO_SHEET, SEQ_SHEET_KEYS, SEQ_FORMATS,
-                        sheet_customer, qc_file_name, roll_plan_seq, read_go2_epcs, GO2_PREFIX, VENTURE_SHEET, VENTURE_PREFIX, CDO_EPC_LEN, go2_file_names, sheet_size_error, generate_qc_sheet, qc_html, _safe_name, safe_folder_name, sheet_for_customer)
+                        sheet_customer, qc_file_name, roll_plan_seq, read_go2_epcs, GO2_PREFIX, VENTURE_SHEET, VENTURE_PREFIX, CDO_EPC_LEN, go2_file_names, sheet_size_error, generate_qc_sheet, qc_html, _safe_name, safe_folder_name, sheet_for_customer, sheet_columns)
 import db as DB
 from job_build import Build, Stop, refuse
 import migrations as MIG
@@ -972,6 +974,181 @@ def _finish_addition(build, a):
             "files": a.names, "warnings": build.warnings}, 201
 
 
+# ── Giving an existing job its customer's data sheet ─────────────────────────
+def add_data_sheet(job_id: int, data: dict) -> tuple[dict, int]:
+    """Give a job that was made without encoded data its customer's data sheet: take the numbers, write the
+    data files and make the roll tracker from them. Rolls it had without EPCs are replaced, so it is refused once one has started.
+    data: quantity, overage_pct, lpr, qty_db (what isn't sent stays as it is on the job), operator, preview."""
+    build = Build()
+    try:
+        with _add_lock(job_id):
+            s = _read_job_sheet(job_id, data)              # checks only; takes nothing
+            if s.preview:
+                return _preview_job_sheet(s), 200
+            _take_job_sheet_numbers(build, s)
+            _write_job_sheet_files(build, s)
+            _save_job_sheet(build, s)
+        try:
+            for m in regenerate_sheets(job_id):
+                build.warn(f"Checklist / roll sheet not rewritten: {m}")
+        except Exception:
+            build.warn("Checklist / roll sheet not rewritten. Open the job and use Rewrite checklist.")
+        with DB.connect() as conn:
+            saved = _load_job(conn, job_id)
+        return {"success": True, "job": saved, "rolls": len(s.rolls), "files": s.names, "serial_start": s.start,
+                "serial_end": s.start + s.total - 1 if s.start else None, "warnings": build.warnings}, 201
+    except Stop as stop:
+        return stop.answer
+    except Exception:
+        build.rollback("adding the data sheet failed unexpectedly")
+        raise
+
+
+def _started_rolls(conn, job_id) -> int:
+    return conn.execute("SELECT COUNT(*) FROM job_rolls WHERE job_id=? AND (status != 'pending' OR started_at IS NOT NULL)",
+                        (job_id,)).fetchone()[0]
+
+
+def _job_sheet_refusal(conn, job):
+    """Why this job can't be given a data sheet now, or None."""
+    if job["upc"]:
+        return "This job has a UPC, so its labels already have serials from that UPC."
+    if job["data_sheet"]:
+        return "This job already has a data sheet. Use Add data for more labels."
+    if job["archived_at"]:
+        return "This job is archived. Move it back to jobs first."
+    if job["status"] in ("Complete", "Cancelled"):
+        return f"This job is {job['status'].lower()}. Reopen it first."
+    started = _started_rolls(conn, job["id"])
+    if started:
+        return f"{started} roll(s) of this job have been started, so its roll tracker can't be replaced."
+    return None
+
+
+def _read_job_sheet(job_id, data) -> SimpleNamespace:
+    s = SimpleNamespace(job_id=job_id, preview=bool(data.get("preview")),
+                        who=(text_of(data, "operator") or actor() or "")[:40] or None)
+    with DB.connect() as conn:
+        s.job = job = _load_job(conn, job_id)
+        if not job:
+            raise refuse("Job not found", 404)
+        why = _job_sheet_refusal(conn, job)
+        if why:
+            raise refuse(why, 409)
+        s.old_rolls = conn.execute("SELECT COUNT(*) FROM job_rolls WHERE job_id=?", (job_id,)).fetchone()[0]
+    s.kind = sheet_for_customer(job["customer"])
+    if not s.kind:
+        raise refuse(f"{job['customer']} has no data sheet yet. Set one up in Tools > Customer data sheets first.", 404)
+    given = {k: data[k] if k in data else job[k] for k in ("quantity", "overage_pct", "lpr", "qty_db")}
+    try:
+        s.quantity = _int(given["quantity"], "Quantity", required=True)
+        s.lpr = _int(given["lpr"], "Labels per roll", required=True)
+        s.qty_db = _int(given["qty_db"], "Qty per DB file")
+        s.overage = _overage(given["overage_pct"])
+    except ValueError as e:
+        raise refuse(e.args[0], 400)
+    s.total = production_qty(s.quantity, s.overage)
+    too_big = sheet_size_error(s.total, s.qty_db)
+    if too_big:
+        raise refuse(too_big, 400)
+    s.folder = job["folder_path"]
+    if not s.folder or not os.path.isdir(s.folder):
+        raise refuse("The job folder isn't reachable from the host PC. Nothing was changed.", 503)
+    s.label, s.names = _free_data_names(s.folder, job["job_ticket"] or job["job_number"], len(db_file_split(s.total, s.qty_db)))
+    return s
+
+
+def _free_data_names(folder, label, parts):
+    """(label, file names) not in the Data folder yet, so a file someone put there is never written over."""
+    data_dir = os.path.join(folder, "Data")
+    there = {n.lower() for n in os.listdir(data_dir)} if os.path.isdir(data_dir) else set()
+    for n in itertools.count(1):
+        tried = label if n == 1 else f"{label} ({n})"
+        names = go2_file_names(tried, parts)
+        if not there & {x.lower() for x in names}:
+            return tried, names
+
+
+def _preview_job_sheet(s) -> dict:
+    """What adding the sheet would do. Reserves nothing."""
+    start = SHEETS_SEQ.next_start(s.kind) if s.kind in SEQ_SHEET_KEYS else None
+    if start and start + s.total - 1 > SHEETS_SEQ.SEQ_SHEETS[s.kind]["max"]:
+        raise refuse("That runs past the largest number this data sheet can hold.", 400)
+    n = -(-s.total // s.lpr)
+
+    def roll(k):                    # one roll of the plan, without making the whole plan
+        skip = (k - 1) * s.lpr
+        r = _roll_plan(s.kind, None, start + skip if start else None, min(s.lpr, s.total - skip), s.lpr, k)[0]
+        return {f: r[f] for f in ("roll_number", "quantity", "epc_start", "epc_end")}
+    return {"preview": True, "customer": DATA_SHEETS[s.kind]["customer"], "total": s.total, "rolls": n,
+            "replaces": s.old_rolls, "files": s.names, "shown": [roll(k) for k in sorted({1, min(2, n), n})],
+            "serial_start": start, "serial_end": start + s.total - 1 if start else None}
+
+
+def _take_job_sheet_numbers(build, s):
+    note = "added to the job" + (f" +{s.overage:g}%" if s.overage else "")
+    try:
+        alloc = _reserve_numbers(build, s.kind, None, s.job["job_number"], s.total, note, s.who)
+    except SHEETS_SEQ.SheetSerialError as e:
+        raise build.stop(f"{e.args[0]} Nothing was changed.", 400)
+    except Exception:
+        traceback.print_exc()
+        raise build.stop("The numbers couldn't be reserved, so nothing was changed.", 500)
+    s.start = alloc["start"] if alloc else None
+    s.gap = " The numbers it took stay recorded as used, so they are never handed out again." if alloc else ""
+
+
+def _write_job_sheet_files(build, s):
+    s.rolls = _roll_plan(s.kind, None, s.start, s.total, s.lpr)
+    try:
+        opts = {} if s.kind in SEQ_SHEET_KEYS else {"exclude": read_go2_epcs(s.folder)}
+        files = _generate_data_files(s.kind, s.folder, None, s.label, s.start, s.total, s.qty_db, **opts)["files"]
+    except Exception:
+        traceback.print_exc()
+        raise build.stop("The data files couldn't be written, so the job wasn't changed." + s.gap, 500,
+                         because=f"sheet not written for {s.job['job_number']}")
+
+    def remove_files(why):
+        for f in files:
+            try: os.remove(f)
+            except OSError: pass
+    build.took("data files", undo=remove_files)
+
+
+def _save_job_sheet(build, s):
+    job = s.job
+    with DB.connect() as conn:
+        try:
+            now = _lock_job(conn, s.job_id)                # nobody can start a roll from here until this is saved
+            why = _job_sheet_refusal(conn, now) if now else "The job was deleted."
+            if not why and now["customer"] != job["customer"]:
+                why = "The job's customer was just changed."
+            if why:
+                conn.rollback()
+                raise build.stop(why + s.gap, 409, because=f"{job['job_number']} changed while its sheet was made")
+            conn.execute("DELETE FROM job_rolls WHERE job_id=?", (s.job_id,))
+            conn.execute("UPDATE jobs SET data_sheet=?, job_type='special', quantity=?, overage_pct=?, lpr=?, qty_db=?, start_serial=?,"
+                         " updated_at=? WHERE id=?",
+                         (s.kind, s.quantity, s.overage, s.lpr, s.qty_db, s.start, now_str(), s.job_id))
+            _insert_rolls(conn, s.job_id, s.rolls)
+            more = s.total != production_qty(job["quantity"] or 0, job["overage_pct"] or 0)
+            recount = READY.reopen(conn, s.job_id, ["material"]) if more else []
+            log_activity(conn, "data_added", s.job_id,
+                         f"{job_label(job)}: {DATA_SHEETS[s.kind]['customer']} data sheet added, {s.total:,} labels in {len(s.rolls)} rolls"
+                         + (f", serials {s.start:,}–{s.start + s.total - 1:,}" if s.start else "")
+                         + (f"; replaced the {s.old_rolls} roll(s) it had" if s.old_rolls else "")
+                         + ("; Material counted has to be checked again" if recount else ""), s.who)
+            conn.commit()
+        except Stop:
+            raise
+        except Exception:
+            conn.rollback()
+            traceback.print_exc()
+            raise build.stop("The job couldn't be saved, so it wasn't changed." + s.gap, 500,
+                             because=f"sheet not saved for {job['job_number']}")
+    build.keep()                    # saved: the files and numbers now belong to the job
+
+
 def _discard_job(job_id, give_back=True):
     """Undo a job that failed: drop the reserved row. give_back also frees its job number for the next
     job, which is only safe when no serial or sheet number was recorded under it."""
@@ -1064,6 +1241,7 @@ def api_meta():
             "SELECT part_number, label_size, inlay FROM stock_parts ORDER BY match_key")]
         stock_inlays = [r[0] for r in conn.execute("SELECT DISTINCT inlay FROM stock_parts WHERE inlay IS NOT NULL")]
         stock_sizes = [r[0] for r in conn.execute("SELECT DISTINCT label_size FROM stock_parts WHERE label_size IS NOT NULL")]
+    seq_next = {k: SHEETS_SEQ.next_start(k) for k in list(SEQ_SHEET_KEYS) if not DATA_SHEETS[k].get("retired")}
     return jsonify({
         "version": APP_VERSION, "system": SYSTEM,
         "db_path": DB_PATH, "registry_dir": SERIAL_REGISTRY_DIR, "z_drive_base": Z_DRIVE_BASE,
@@ -1081,10 +1259,11 @@ def api_meta():
         "settings": get_settings(), "backup": backup_health(),
         "data_sheets": [{"key": k, "customer": c["customer"], "label": c["label"], "detail": c["detail"],
                          "sequential": c["sequential"], "epc_note": c["epc_note"],
+                         "columns": sheet_columns(k, seq_next[k], SHEETS_SEQ.SEQ_SHEETS[k]["max"]) if k in seq_next else [],
                          "retired": bool(c.get("retired"))} for k, c in list(DATA_SHEETS.items())],
         "cdo_next": SHEETS_SEQ.next_start(CDO_SHEET),
         "roll_print_host": ROLLPRINT.host_prints(),
-        "seq_next": {k: SHEETS_SEQ.next_start(k) for k in list(SEQ_SHEET_KEYS) if not DATA_SHEETS[k].get("retired")},
+        "seq_next": seq_next,
     })
 
 
@@ -1606,6 +1785,13 @@ def api_job_additions(job_id):
     if not isinstance(data, dict):
         return err("Send JSON with a quantity.")
     body, code = add_data(job_id, data)
+    return jsonify(body), code
+
+
+@app.route("/api/jobs/<int:job_id>/data-sheet", methods=["POST"])
+def api_job_data_sheet(job_id):
+    """Give a job without encoded data its customer's data sheet (see add_data_sheet)."""
+    body, code = add_data_sheet(job_id, json_body())
     return jsonify(body), code
 
 

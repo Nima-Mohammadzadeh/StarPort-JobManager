@@ -41,3 +41,15 @@ How repeats are prevented:
 
 Sheets are kept in the app database (table `custom_sheets`, made at the first start; the database version doesn't
 change). Restoring a backup keeps the ones here now. One only the backup has comes back retired.
+
+## Adding a data sheet to an existing job
+
+Job > ⋯ > **Add data sheet** gives a job without a UPC its customer's sheet, built in or set up in Tools. The preview
+shows the numbers, the rolls and the file. Confirming takes the next numbers, writes the data file and replaces the
+roll tracker and roll sheet. Files already in the Data folder are never written over. Refused when the job has a UPC or
+a data sheet, is archived, complete or cancelled, or has a started roll.
+
+## What New job shows
+
+Picking a customer with a sheet selects it and lists its columns: saved text such as a prefix, the next serial and the
+next EPC. Nothing is typed again. A customer without one gets **Set up a data sheet**, which saves it for later jobs.

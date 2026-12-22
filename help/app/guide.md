@@ -28,6 +28,8 @@ Type a ticket number, customer or UPC in the search box on **Jobs**, then click 
 
 Open the job, choose **⋯ > Add data**, type how many more labels and why, and check the preview.
 
+If the job has no UPC and no data yet, choose **⋯ > Add data sheet**. It writes the customer's data file and makes the roll tracker. This works until a roll has been started.
+
 ### Archive {#archive}
 
 Finished jobs move to **Archive**. **Move back to jobs** brings one back.
@@ -40,7 +42,7 @@ Search for a BarTender template by customer, UPC or name.
 
 Print a roll sheet, get an encoding database, build a roll tracker from a data file or look up serial numbers.
 
-**Customer data sheets** is for a customer whose labels carry their own numbers instead of a UPC. Set the columns and the first serial once. New job then picks the sheet when you type that customer.
+**Customer data sheets** is for a customer whose labels carry their own numbers instead of a UPC. Set the columns and the first serial once. New job then picks the sheet when you type that customer. It shows the saved prefix and the next label's numbers, so nothing is made up or typed again.
 
 The first serial is the last number the customer ever used, plus 1. Check their last sheet or proof first.
 

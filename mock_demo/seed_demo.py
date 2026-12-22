@@ -279,3 +279,6 @@ key = post("/api/custom-sheets", {"customer": "Northline Labs", "first_serial": 
     {"header": "Barcode", "type": "combine", "template": "NL-{Serial:last 6}"}, {"header": "EPC", "type": "combine", "template": "{Prefix}{Serial}"}]})["sheet"]["sheet_key"]
 post("/api/jobs", {"customer": "Northline Labs", "title": "Sample kit label", "job_ticket": "40190", "job_type": "special",
                    "data_sheet": key, "quantity": 500, "lpr": 250, "label_size": "2 x 1", "created_by": "Dana"})
+# One made without its data sheet: the job's menu > Add data sheet.
+post("/api/jobs", {"customer": "Northline Labs", "title": "Reagent label", "job_ticket": "40191", "job_type": "special",
+                   "quantity": 1000, "lpr": 300, "label_size": "2 x 1", "created_by": "Dana"})
