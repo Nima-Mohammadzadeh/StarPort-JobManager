@@ -469,6 +469,9 @@ def draft(conn, version_id, base):
     return v
 
 
+LOCKING = ("Permalock", "Locked", "Not locked", "Permanently unlocked")        # the same list is in label-engine.js
+
+
 def pdf_blocker(spec):
     """Why this label can't have its PDF made yet, or None."""
     names = {"nsDesc": "item description", "nsItem": "item number", "nsUpc": "UPC / EAN", "nsPlen": "company prefix",
@@ -476,8 +479,12 @@ def pdf_blocker(spec):
     waiting = [n for k, n in names.items() if (spec.get("checks") or {}).get(k)]
     if waiting:
         return f"Waiting on the customer: {', '.join(waiting)}."
-    if spec["fields"].get("locking") not in ("Permalock", "Locked", "Not locked"):
+    if spec["fields"].get("locking") not in LOCKING:
         return "Choose the locking status"
+    for key, name in (("killpw", "kill"), ("accesspw", "access")):
+        p = re.sub(r"[\s-]", "", str(spec["fields"].get(key) or ""))
+        if p and not re.fullmatch(r"(0[xX])?[0-9A-Fa-f]{8}", p):
+            return f"The {name} password must be 8 hex digits (0-9, A-F)"
     return None
 
 

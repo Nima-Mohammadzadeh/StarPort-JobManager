@@ -42,6 +42,8 @@ Follow-ups lists the proofs to renew and the items with no proof. Click a line t
 
 A job with no UPC can't find its proof by itself. Open the job, press **Choose proof** and pick it. The next job for the same customer and item code is offered the same one.
 
+In the proof builder, click a text item and press **Aa** to change its size, font, bold, italic or underline.
+
 ### Templates {#templates}
 
 Search for a BarTender template by customer, UPC or name.

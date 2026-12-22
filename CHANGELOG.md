@@ -24,6 +24,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Proofs: search by job number or ticket number.
 - Proof builder: a proof started from a job shows the print preview of the job's BarTender template beside the label.
 - Templates: pictures come from the Template Pictures folder. When a template has none, Make it with BarTender makes one on the host PC. Settings can do this by itself for new templates; it is off until you switch it on.
+- Proof builder: kill and access passwords, a Permanently unlocked choice, and print settings (font, print method, speed, darkness, rewind, human readable). They print on a second page of the proof when filled in, and show in the proof's details.
+- Proof builder: a page for the customer to sign, with boxes they can fill in on the PDF or on paper. It is ticked for new labels. The notes can be shown on that page too.
+- Proof builder: bold, italic, underline and a font for one text item. Click the item, then Aa.
 
 ### Changed
 - Ready to run: a job with no UPC and no proof now shows an open Proof line. Choose its proof, or close it with No proof needed.

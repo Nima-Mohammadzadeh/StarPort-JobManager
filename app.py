@@ -1390,7 +1390,7 @@ def api_proof_save_draft():
 def api_proof_make_pdf(vid):
     d = request.get_json(silent=True)
     d = d if isinstance(d, dict) else {}
-    base, art, rows = d.get("base"), d.get("art"), d.get("rows")
+    base, art, rows, two = d.get("base"), d.get("art"), d.get("rows"), d.get("page2")
     saved = " The draft is saved."
     try:
         with DB.connect() as conn:
@@ -1398,11 +1398,11 @@ def api_proof_make_pdf(vid):
     except PLIB.ProofError as e:
         return err(str(e), e.code)
     spec = json.loads(v["spec"])
-    problem = PLIB.pdf_blocker(spec) or PROOF_PDF.problem(art, rows)
+    problem = PLIB.pdf_blocker(spec) or PROOF_PDF.problem(art, rows, two)
     if problem:
         return err(problem)
     # Made before anything is written, so the database isn't held while the browser runs.
-    pdf, problem = PROOF_PDF.make(PROOF_PDF.page_html(art, rows, spec["fields"].get("inlay"), v["pf_number"], v["n"]))
+    pdf, problem = PROOF_PDF.make(PROOF_PDF.page_html(art, rows, spec["fields"].get("inlay"), v["pf_number"], v["n"], two), form=bool(two and two["sign"]))
     if problem:
         return err(problem + saved, 500)
     out = _proof_write(lambda c, now, who: PLIB.file_draft(c, vid, base, pdf, who, now))

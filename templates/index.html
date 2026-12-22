@@ -2951,7 +2951,7 @@ async function proofInboxOne(r) {
     const v = d.versions.find(y => y.id === r.version_id);
     if (PT_ONE !== sig || !v || !v.spec) return;
     const E = LabelEngine, spec = E.cleanSpec(JSON.parse(v.spec));
-    await LabelFonts.load(spec.fields.font);
+    await Promise.all(E.fontsUsed(spec).map(LabelFonts.load));
     if (PT_ONE !== sig) return;
     $('#pi-art').innerHTML = E.proofArt(E.render(spec), (inlays.find(i => i.name === spec.fields.inlay) || {}).drawing); $('#pi-art').hidden = false;
   } catch (e) { if (PT_ONE === sig) toast('The label could not be drawn: ' + e.message, true); }
@@ -3158,6 +3158,14 @@ function closeProof(refocus = true) {
   }
   PROOF_OPENER = null;
 }
+/* How a version's tags are locked and printed, from its label. Only the newest label is sent with a proof. */
+function proofPrintRows(v) {
+  if (!v || !v.spec) return [];
+  try {
+    const spec = LabelEngine.cleanSpec(JSON.parse(v.spec)), two = LabelEngine.productionPage(spec, LabelEngine.render(spec));
+    return [...(spec.fields.locking ? [['Locking status', spec.fields.locking]] : []), ...(two ? two.rows : [])];
+  } catch (e) { return []; }
+}
 function proofShow(vid) { PROOF_VID = vid; renderProof(); }
 function renderProof() {
   const {proof: p, versions, log} = PROOF, v = proofVersion(), today = localIso();
@@ -3192,7 +3200,7 @@ function renderProof() {
   const kv = (k, val, cls = '') => `<div><dt>${k}</dt><dd class="${cls}">${val ? esc(val) : '—'}</dd></div>`;
   const size = p.label_size || (p.width && p.height ? `${p.width} x ${p.height}` : '');
   $('#pp-details').innerHTML = `<h3 class="pp-h">Details<span class="r"><button class="btn sm" onclick="proofFormOpen('edit')">Edit</button></span></h3>
-    <dl class="kv">${kv('Description', p.description)}${kv('Client item code', p.client_item_code, 'data')}${kv('Size', size)}${kv('Inlay', p.inlay, 'data')}${kv('Type', PR_KIND[p.kind] || p.kind)}${n && n.due ? kv('Renew by', proofDay(n.due, today)) : ''}</dl>
+    <dl class="kv">${kv('Description', p.description)}${kv('Client item code', p.client_item_code, 'data')}${kv('Size', size)}${kv('Inlay', p.inlay, 'data')}${kv('Type', PR_KIND[p.kind] || p.kind)}${n && n.due ? kv('Renew by', proofDay(n.due, today)) : ''}${proofPrintRows(v).map(([k, t]) => kv(esc(k), t)).join('')}</dl>
     <div class="pi-req"><b>Follow-up</b> <span class="sub">${esc(fu ? [fu.status, fu.owner, fu.next_date && 'next ' + proofDay(fu.next_date, today)].filter(Boolean).join(' · ') : 'None')}</span>
       ${fu && fu.note ? `<p>${esc(fu.note)}</p>` : ''}<button class="btn sm" style="margin-top:8px" onclick="proofFollow()">${fu ? 'Change' : 'Add a follow-up'}</button></div>${v ? proofReqHtml(v) : ''}`;
   $('#pp-versions').innerHTML = `<h3 class="pp-h">Versions</h3>` + versions.map(x => {

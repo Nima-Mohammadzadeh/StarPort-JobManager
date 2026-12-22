@@ -190,3 +190,51 @@ test('the proof drawing carries the font inside it', () => {
   assert.match(E.proofArt(r, null, '@font-face{x}'), /^<svg [^>]*><style>@font-face\{x\}<\/style>/);
   assert.doesNotMatch(E.proofArt(r, null), /<style>/);
 });
+
+// ---- an item's own text style ----
+const texts = (r, k) => (r.inner.match(new RegExp(`<g data-obj="${k}"[^>]*>(.*?)</g>`)) || ['', ''])[1];
+test('bold, italic, underline and a font go on one item only', () => {
+  const r = E.render(specFor('L', 1, {sty: JSON.stringify({desc: {b: 1, i: 1, u: 1, f: 'Courier New'}})}));
+  assert.match(texts(r, 'desc'), /font-family="'Courier New', Helvetica[^"]*" font-weight="700" font-style="italic" text-decoration="underline"/);
+  assert.strictEqual(texts(r, 'item'), texts(E.render(specFor('L', 1)), 'item'));
+});
+test('bold text is measured bold', () => {
+  const seen = new Set();
+  E.setMeasurer((t, fs, face, look) => { seen.add(look); return t.length * fs * (look ? 0.75 : 0.55); });
+  try {
+    const wide = {desc: 'ONELONGDESCRIPTIONWITHNOPLACETOWRAPIT'};
+    const size = sty => +texts(E.render(specFor('S', 1, {...wide, sty})), 'desc').match(/font-size="([\d.]+)"/)[1];
+    assert.ok(size('{"desc":{"b":1}}') < size(''));
+    assert.ok(seen.has('bold ') && seen.has(''));
+  } finally { E.setMeasurer((t, fs) => t.length * fs * 0.55); }
+});
+test('added text has its own style, and made-up styles are dropped', () => {
+  const r = E.render(specFor('L', 1, {xtra: '[{"id":"x1","k":"desc","t":"NEW"}]', sty: '{"x1":{"b":1}}'}));
+  assert.match(texts(r, 'x1'), /font-weight="700"/);
+  assert.deepStrictEqual(E.readStyles('{"desc":{"f":"\\"><script>","b":0},"bc":{"b":1},"item":{"u":true,"z":1}}'), {item: {u: 1}});
+  assert.strictEqual(E.cleanSpec(specFor('L', 1, {sty: '[1]'})).fields.sty, '');
+});
+
+// ---- tag passwords, print settings and the second page ----
+test('passwords are 8 hex digits', () => {
+  assert.deepStrictEqual(['', '0x1a2b3c4d', '1A2B 3C4D', '1234', 'zzzzzzzz'].map(E.cleanPassword), ['', '1A2B3C4D', '1A2B3C4D', null, null]);
+  const fields = f => E.render(specFor('L', 1, f)).issues.filter(i => i.lv !== 'ok' && /pw$/.test(i.field || '')).map(i => i.lv + ':' + i.field);
+  assert.deepStrictEqual(fields({killpw: '12', accesspw: 'xyz'}), ['bad:killpw', 'bad:accesspw']);
+  assert.deepStrictEqual(fields({locking: 'Locked'}), ['warn:accesspw']);
+  assert.deepStrictEqual(fields({locking: 'Locked', accesspw: '00000000'}), ['warn:accesspw']);
+  assert.deepStrictEqual(fields({locking: 'Locked', accesspw: '1A2B3C4D'}), []);
+  assert.deepStrictEqual(E.render(specFor('L', 1, {locking: 'Permanently unlocked'})).issues.filter(i => i.lv === 'bad'), []);
+});
+test('the second page has only what was filled in or ticked', () => {
+  const two = (f, c) => { const s = specFor('L', 1, f, c); return E.productionPage(s, E.render(s)); };
+  assert.strictEqual(two({notes: 'Call first'}), null);
+  assert.deepStrictEqual(two({}, {sign: true}), {rows: [], notes: '', sign: true});
+  assert.deepStrictEqual(two({notes: ' Call first '}, {shownotes: true}), {rows: [], notes: 'Call first', sign: false});
+  assert.deepStrictEqual(two({killpw: '0x1a2b3c4d', darkness: '18'}).rows,
+    [['Kill Password', '1A2B3C4D'], ['Printer Darkness', '18'], ['Human Readable', 'Item description, Item number, UPC / EAN']]);
+  assert.strictEqual(two({human: 'EPC only', darkness: '18'}).rows[1][1], 'EPC only');
+});
+test('notes too long for the page are named before the PDF is made', () => {
+  const bad = c => E.render(specFor('L', 1, {notes: 'x\n'.repeat(30)}, c)).issues.some(i => i.field === 'notes');
+  assert.deepStrictEqual([bad({}), bad({shownotes: true})], [false, true]);
+});
