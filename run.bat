@@ -13,7 +13,13 @@ if errorlevel 1 (
     echo Installing Flask, openpyxl, waitress and segno...
     python -m pip install -r requirements.txt --quiet
 )
-python app.py
-echo.
-echo Job Manager stopped.
-pause
+rem Exit code 75 = closed by the updater, which starts it again in a new window.
+rem The brackets matter: an update can replace this file while it runs, and Windows reads a bracketed block in one go.
+(
+    python app.py
+    if errorlevel 75 if not errorlevel 76 exit /b
+    echo.
+    echo Job Manager stopped.
+    pause
+    exit /b
+)

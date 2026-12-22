@@ -13,6 +13,11 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Every desktop screen shows "Update required" with what's new when a newer version is in the Updates folder on the share.
+- `update.bat` on the host PC watches that folder and installs the new version when you answer Y. It saves the current version and database first, and puts them back if the new version doesn't start.
+- After an update, pages left open say Job Manager was updated and offer Reload.
+
 ## [3.11.0] - 2026-12-22
 
 ### Added
