@@ -13,10 +13,6 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
-### Changed
-- Holds show in Needs attention after 1 working day, even if the job has a note, and the line says who the job is waiting on. Resume puts a job that never started back to Pending.
-- Themes: Ocean is now the default. The button at the top switches between light and dark, and the other themes moved to Settings -> Appearance. The phone pages keep the light/dark button and follow the theme last used on that device.
-
 ### Added
 - Proofs opens on what you are working on: drafts, proofs with the customer and jobs with no proof, with the selected one beside the list. New request saves an emailed request as a draft, with who asked, when it is needed and the email. The full list is under Archive. A draft that is no longer needed can be deleted.
 - Proof builder: pick a layout, type the label and Job Manager makes the proof PDF.
@@ -25,9 +21,35 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Hold asks why: putting a job on hold now asks for a reason, who it is waiting on and your name. The reason shows on the job, in the jobs table, in Roll tracking and on the handheld, and it can be changed later. Jobs can be put on hold before they start. Starting a roll on a held job shows the reason and asks first.
 - Proofs: a new Proofs screen under Jobs. Search every proof by any of its details (customer, UPC, item, size, inlay, notes, proof number), with small typos in words forgiven, filter with one entry per size however it was typed, preview and print its PDF, add a proof or a new version from a PDF, and mark a version approved with the date, who approved it and a reference. Older versions stay viewable and every change is logged. Import old registry brings in the Excel proof registry once, and Export writes it back out as a workbook.
 - Jobs: a Needs attention list beside the job table, above Priority and Activity (above the table on narrow windows), shows rolls left running overnight, jobs with every roll done but not completed, holds with no note after 2 days, jobs due soon that haven't started, jobs whose proof wasn't found, and how many jobs are late. It shows 3 lines until Show all is pressed. Each line has one button to deal with it, and Later hides it for everyone until tomorrow, for 3 days, or until something changes. New jobs now record whether their proof was found.
+- Help at the bottom of the left menu: short how-tos and fixes, with search.
+- "?" buttons on each screen, the floor page and the rewind tablet open Help.
+- Team tips: anyone can add one, with photos. Tips show in search.
+- Help page feedback and What's new.
+- Tools > Roll tracker from data file: build a job's rolls from its Excel or CSV file, with a preview.
+
+### Changed
+- Holds show in Needs attention after 1 working day, even if the job has a note, and the line says who the job is waiting on. Resume puts a job that never started back to Pending.
+- Themes: Ocean is now the default. The button at the top switches between light and dark, and the other themes moved to Settings -> Appearance. The phone pages keep the light/dark button and follow the theme last used on that device.
+- Removed the hidden Roll Runner game and its leaderboard.
 
 ### Fixed
 - Roll sheets: on some PCs Edge closed before the PDF was ready, so the sheet did not print. Job Manager now waits for it.
+
+## [3.9.0] - 2026-12-20
+
+### Changed
+- Roll tracking: the Name box on a roll starts on this PC's name when it is one of the encoder names, and picking a name makes it this PC's name, so the same person isn't picked again for every roll. The name is still shown on each roll and can be changed before Start or Complete.
+- Job details: Set status in the ⋯ menu changes nothing until Apply is pressed.
+- Jobs screen: a roll left unfinished reads "left in progress", the same words Roll tracking uses, instead of "paused".
+- The serial and backup notes at the top are buttons that work from the keyboard, and a warning there stays visible on narrow screens.
+
+### Fixed
+- Settings, This PC: "Default name on this PC" is now saved when you leave the box. It was never saved before.
+- Roll tracking on tablets and narrow windows no longer scrolls sideways, and opening a job brings it into view below the job list.
+- When the job list can't be loaded, the Jobs and Roll tracking screens say so with a Retry button instead of quietly showing old rows. Both show "Loading jobs…" until the first list arrives.
+- Warnings from creating a job (a file that wasn't written, the serial registry offline) stay at the top of the job's details until dismissed, not only in a message that disappears.
+- Messages at the bottom of the screen and six dialogs are announced by screen readers.
+- Stock list help text: "an item code".
 
 ## [3.8.0] - 2026-12-18
 

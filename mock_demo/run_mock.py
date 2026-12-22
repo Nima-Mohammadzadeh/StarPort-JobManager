@@ -27,6 +27,9 @@ for f in os.listdir(ROOT):
 for d in ("templates", "static"):
     shutil.rmtree(os.path.join(SITE, d), ignore_errors=True)
     shutil.copytree(os.path.join(ROOT, d), os.path.join(SITE, d))
+shutil.copy2(os.path.join(ROOT, "CHANGELOG.md"), SITE)          # Help > What's new
+shutil.rmtree(os.path.join(SITE, "help"), ignore_errors=True)
+shutil.copytree(os.path.join(ROOT, "help"), os.path.join(SITE, "help"), ignore=shutil.ignore_patterns("*.py"))
 
 for d in ("customers", "serial_registry", "backups"):
     os.makedirs(os.path.join(SITE, d), exist_ok=True)
