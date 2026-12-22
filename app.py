@@ -239,6 +239,7 @@ def get_settings() -> dict:
         "printers":              s.get("printers", DEFAULT_PRINTERS),
         "encoders":              s.get("encoders", ""),
         "auto_archive_hours":    _number_setting(s, "auto_archive_hours"),
+        "auto_archive_cancelled": s.get("auto_archive_cancelled", "1") == "1",
     }
 
 
@@ -1451,16 +1452,8 @@ ARCHIVE_SORTS = {
 }
 
 
-@app.route("/api/archive")
-def api_archive_list():
-    """Archived jobs, one page at a time: search, filters, sorting and paging happen here so the
-    page stays fast however many jobs pile up."""
-    a = request.args
-    try:
-        size = max(10, min(200, int(a.get("size", 50))))
-        page = max(1, int(a.get("page", 1)))
-    except ValueError:
-        return err("Bad page or size")
+def _archive_query(a):
+    """WHERE clause, its parameters and ORDER BY for the Archive filters in request args a."""
     where, params = ["j.archived_at IS NOT NULL"], []
     for word in a.get("q", "").split():
         where.append("(j.job_number LIKE ? OR j.customer LIKE ? OR j.title LIKE ? OR j.job_ticket LIKE ?"
@@ -1476,20 +1469,95 @@ def api_archive_list():
         where.append("j.archived_at <= ?"); params.append(a["to"] + " 23:59:59")
     d = "ASC" if a.get("dir") == "asc" else "DESC"
     order = ARCHIVE_SORTS.get(a.get("sort"), ARCHIVE_SORTS["archived"]).format(d=d) + ", j.id DESC"
-    w = " AND ".join(where)
+    return " AND ".join(where), params, order
+
+
+def _archive_meta(conn):
+    """Customer and status choices for the Archive filters."""
+    return {
+        "customers": [r[0] for r in conn.execute(
+            "SELECT DISTINCT customer FROM jobs WHERE archived_at IS NOT NULL AND customer IS NOT NULL "
+            "ORDER BY customer COLLATE NOCASE")],
+        "statuses": [r[0] for r in conn.execute(
+            "SELECT DISTINCT status FROM jobs WHERE archived_at IS NOT NULL ORDER BY status")]}
+
+
+@app.route("/api/archive")
+def api_archive_list():
+    """Archived jobs, one page at a time: search, filters, sorting and paging happen here so the
+    page stays fast however many jobs pile up. The page's ids are picked first and the roll counts
+    worked out for those rows only, so sorting by ticket or customer doesn't count rolls for every
+    archived job. The filter choices come only with meta=1 (the page asks once, then on refresh)."""
+    a = request.args
+    try:
+        size = max(10, min(200, int(a.get("size", 50))))
+        page = max(1, int(a.get("page", 1)))
+    except ValueError:
+        return err("Bad page or size")
+    w, params, order = _archive_query(a)
     with DB.connect() as conn:
         total = conn.execute(f"SELECT COUNT(*) FROM jobs j WHERE {w}", params).fetchone()[0]
         pages = max(1, -(-total // size)); page = min(page, pages)
-        rows = [dict(r) for r in conn.execute(
-            f"SELECT j.*, {ROLL_SUMMARY} FROM jobs j WHERE {w} ORDER BY {order} LIMIT ? OFFSET ?",
+        ids = [r[0] for r in conn.execute(
+            f"SELECT j.id FROM jobs j WHERE {w} ORDER BY {order} LIMIT ? OFFSET ?",
             params + [size, (page - 1) * size])]
-        customers = [r[0] for r in conn.execute(
-            "SELECT DISTINCT customer FROM jobs WHERE archived_at IS NOT NULL AND customer IS NOT NULL "
-            "ORDER BY customer COLLATE NOCASE")]
-        statuses = [r[0] for r in conn.execute(
-            "SELECT DISTINCT status FROM jobs WHERE archived_at IS NOT NULL ORDER BY status")]
-    return jsonify({"jobs": rows, "total": total, "page": page, "pages": pages, "size": size,
-                    "customers": customers, "statuses": statuses})
+        rows = {}
+        if ids:
+            rows = {r["id"]: dict(r) for r in conn.execute(
+                f"SELECT j.*, {ROLL_SUMMARY} FROM jobs j WHERE j.id IN ({','.join('?' * len(ids))})", ids)}
+        out = {"jobs": [rows[i] for i in ids if i in rows], "total": total, "page": page, "pages": pages, "size": size}
+        if a.get("meta") == "1":
+            out.update(_archive_meta(conn))
+    return jsonify(out)
+
+
+ARCHIVE_EXPORT_MAX = 100_000
+ARCHIVE_EXPORT_COLS = [("Ticket", "job_ticket"), ("Job number", "job_number"), ("Customer", "customer"),
+                       ("Item", "title"), ("UPC", "upc"), ("Part #", "part_number"), ("PO", "po_number"),
+                       ("Label size", "label_size"), ("Inlay", "inlay_type"), ("Quantity", "quantity"),
+                       ("Status", "status"), ("Created", "created_at"), ("Completed", "completed_at"),
+                       ("Archived", "archived_at")]
+
+
+@app.route("/api/archive/export.csv")
+def api_archive_export():
+    """Every archived job that matches the Archive filters, as a CSV file for Excel (no paging)."""
+    import csv
+    w, params, order = _archive_query(request.args)
+    with DB.connect() as conn:
+        rows = conn.execute(f"SELECT j.* FROM jobs j WHERE {w} ORDER BY {order} LIMIT ?",
+                            params + [ARCHIVE_EXPORT_MAX]).fetchall()
+    buf = io.StringIO()
+    out = csv.writer(buf)
+    out.writerow([h for h, _ in ARCHIVE_EXPORT_COLS])
+    for r in rows:
+        # A leading = + - @, tab or line break can make Excel read the cell as a formula; quote it as text instead.
+        out.writerow(["'" + v if isinstance(v, str) and v.startswith(("=", "+", "-", "@", "\t", "\r", "\n")) else ("" if v is None else v)
+                      for v in (r[k] for _, k in ARCHIVE_EXPORT_COLS)])
+    name = f"JobManager-archive-{datetime.now():%Y-%m-%d}.csv"
+    return Response("\ufeff" + buf.getvalue(), mimetype="text/csv",
+                    headers={"Content-Disposition": f"attachment; filename={name}"})
+
+
+@app.route("/api/archive/restore", methods=["POST"])
+def api_archive_restore():
+    """Move several archived jobs back to jobs at once (same as Move back to jobs on each)."""
+    ids = json_body().get("ids")
+    # type() rather than isinstance(): true/false are ints in Python. SQLite can't take ids past 64 bits.
+    if not isinstance(ids, list) or not 0 < len(ids) <= 500 or not all(type(i) is int and 0 < i < 2**63 for i in ids):
+        return err("Pick between 1 and 500 jobs to move back")
+    ts, moved = now_str(), []
+    with DB.connect() as conn:
+        for job_id in dict.fromkeys(ids):
+            job = _load_job(conn, job_id)
+            if not job or not job["archived_at"]:
+                continue
+            conn.execute("UPDATE jobs SET archived_at=NULL, updated_at=? WHERE id=?", (ts, job_id))
+            conn.execute("UPDATE jobs SET completed_at=? WHERE id=? AND status='Complete'", (ts, job_id))
+            log_activity(conn, "archived", job_id, f"{job_label(job)} moved back to jobs")
+            moved.append(job_id)
+        conn.commit()
+    return jsonify({"success": True, "moved": len(moved), "ids": moved})
 
 
 @app.route("/api/jobs", methods=["POST"])
@@ -4002,7 +4070,7 @@ def api_settings_save():
     data = json_body()
     allowed = {"btw_template_dir", "default_overage_pct", "backup_dir",
                "backup_interval_hours", "backup_auto", "backup_keep", "rewind_base_url", "printers",
-               "encoders", "auto_archive_hours"}
+               "encoders", "auto_archive_hours", "auto_archive_cancelled"}
     for k, label in (("backup_interval_hours", "Hours between backups"), ("backup_keep", "Backups to keep")):
         if data.get(k) not in (None, ""):
             try:
@@ -4022,7 +4090,7 @@ def api_settings_save():
         for k, v in data.items():
             if k in allowed:
                 v = "" if v is None else v
-                if k == "backup_auto":
+                if k in ("backup_auto", "auto_archive_cancelled"):
                     v = "1" if v in (True, "1", 1, "true") else "0"
                 if k == "printers":
                     v = clean_printers(v)
@@ -4397,9 +4465,11 @@ def _log_conflicts(conflicts):
 
 
 def auto_archive_completed():
-    """Archive jobs that have been Complete for longer than the 'auto_archive_hours' setting (0 = off).
+    """Archive jobs that have been Complete for longer than the 'auto_archive_hours' setting (0 = off),
+    and, unless 'auto_archive_cancelled' is off, Cancelled jobs untouched for that long.
     Same effect as the Archive button: the record, folder and serials are untouched."""
-    hours = get_settings()["auto_archive_hours"]
+    st = get_settings()
+    hours = st["auto_archive_hours"]
     if hours <= 0:
         return 0
     cutoff = (datetime.now() - timedelta(hours=hours)).strftime("%Y-%m-%d %H:%M:%S")
@@ -4409,12 +4479,19 @@ def auto_archive_completed():
            AND completed_at IS NOT NULL AND completed_at <= ?
            AND NOT EXISTS (SELECT 1 FROM job_rolls r WHERE r.job_id = jobs.id
                            AND r.status NOT IN ('complete','verified'))""", (cutoff,))]
+        if st["auto_archive_cancelled"]:
+            # A cancelled job's rolls may never have run, so only a roll still running or paused holds it.
+            jobs += [dict(r) for r in conn.execute(
+                """SELECT * FROM jobs WHERE status='Cancelled' AND archived_at IS NULL AND updated_at <= ?
+               AND NOT EXISTS (SELECT 1 FROM job_rolls r WHERE r.job_id = jobs.id
+                               AND r.status IN ('running','paused'))""", (cutoff,))]
         ts, ranked = now_str(), False
         for job in jobs:
             conn.execute("UPDATE jobs SET archived_at=?, updated_at=?, priority_rank=NULL WHERE id=?", (ts, ts, job["id"]))
             ranked = ranked or job["priority_rank"] is not None
+            how = "completed" if job["status"] == "Complete" else "cancelled"
             log_activity(conn, "archived", job["id"],
-                         f"{job_label(job)} archived automatically ({hours} h after it was completed)", "System")
+                         f"{job_label(job)} archived automatically ({hours} h after it was {how})", "System")
         if ranked:
             _renumber_priority(conn); _bump_priority(conn)
         conn.commit()
@@ -4427,7 +4504,7 @@ def start_auto_archive():
             try:
                 n = auto_archive_completed()
                 if n:
-                    print(f"  [ARCHIVE] {n} completed job(s) archived automatically")
+                    print(f"  [ARCHIVE] {n} finished job(s) archived automatically")
             except Exception as e:
                 print(f"  [ARCHIVE] auto-archive failed: {e}")
             time.sleep(600)
