@@ -236,12 +236,12 @@ def request_stop(root, host, port):
 
 
 def port_free(host, port):
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        try:
-            s.bind((host, port))
-            return True
-        except OSError:
-            return False
+    """True when nothing answers on the app's port."""
+    try:
+        socket.create_connection(("127.0.0.1" if host in ("0.0.0.0", "") else host, port), timeout=1).close()
+        return False
+    except OSError:
+        return True
 
 
 def reopen(root, paths, wait=75):

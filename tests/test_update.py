@@ -583,3 +583,11 @@ def test_app_is_reopened_when_closing_leads_nowhere(U, site, monkeypatch, action
     else:
         assert getattr(U, action)(site.root) == 1
     assert site.calls[-1] == "start"
+
+
+def test_port_free(U):
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0)); s.listen()
+        port = s.getsockname()[1]
+        assert not U.port_free("0.0.0.0", port)
+    assert U.port_free("0.0.0.0", port)
