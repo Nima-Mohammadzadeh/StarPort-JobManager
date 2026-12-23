@@ -15,6 +15,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ### Fixed
 - Templates: adding a template with no folder picked works again. It said "That folder is outside Master Templates".
+- Templates on a network drive: a new or replaced template gets its date again. Without it, New job and Batch add could pick an older version of a label, and Older version was missing on the Templates page.
+- Starting a roll on a completed job puts the job back to In Progress. It stayed Complete with a roll running, so it was missing from Roll tracking.
 
 ## [3.14.0] - 2026-12-23
 
