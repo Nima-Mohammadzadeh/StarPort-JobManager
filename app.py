@@ -1147,11 +1147,10 @@ def _save_job_sheet(build, s):
             if why:
                 conn.rollback()
                 raise build.stop(why + s.gap, 409, because=f"{job['job_number']} changed while its sheet was made")
-            conn.execute("DELETE FROM job_rolls WHERE job_id=?", (s.job_id,))
             conn.execute("UPDATE jobs SET data_sheet=?, job_type='special', quantity=?, overage_pct=?, lpr=?, qty_db=?, start_serial=?,"
                          " updated_at=? WHERE id=?",
                          (s.kind, s.quantity, s.overage, s.lpr, s.qty_db, s.start, now_str(), s.job_id))
-            _insert_rolls(conn, s.job_id, s.rolls)
+            _replace_rolls(conn, s.job_id, s.rolls)
             more = s.total != production_qty(job["quantity"] or 0, job["overage_pct"] or 0)
             recount = READY.reopen(conn, s.job_id, ["material"]) if more else []
             log_activity(conn, "data_added", s.job_id,
@@ -1194,6 +1193,15 @@ def _insert_rolls(conn, job_id, rolls, addition_id=None):
             VALUES (?,?,?,?,?,?,?,'pending',?,?)""",
             (job_id, r["roll_number"], r["quantity"], r["serial_start"], r["serial_end"],
              r["epc_start"], r["epc_end"], ts, addition_id))
+
+
+def _replace_rolls(conn, job_id, rolls):
+    """Give the job new rolls instead of the ones it has. Their reset count is above every count the old ones
+    had, so a mark a device still holds for an old roll is refused."""
+    resets = conn.execute("SELECT COALESCE(MAX(resets) + 1, 0) FROM job_rolls WHERE job_id=?", (job_id,)).fetchone()[0]
+    conn.execute("DELETE FROM job_rolls WHERE job_id=?", (job_id,))
+    _insert_rolls(conn, job_id, rolls)
+    conn.execute("UPDATE job_rolls SET resets=? WHERE job_id=?", (resets, job_id))
 
 
 def ensure_rolls(conn, job: dict) -> list:
@@ -4628,8 +4636,7 @@ def api_rolls_from_data(job_id):
                 if (why := _rewind_work(conn, job_id)):
                     conn.rollback()
                     return err(f"This job {why}, so the roll tracker can't be replaced.", 409)
-                conn.execute("DELETE FROM job_rolls WHERE job_id=?", (job_id,))
-                _insert_rolls(conn, job_id, p["rolls"])
+                _replace_rolls(conn, job_id, p["rolls"])
                 conn.execute("UPDATE jobs SET lpr=?, updated_at=? WHERE id=?", (lpr, now_str(), job_id))
                 log_activity(conn, "rolls", job_id, f"{job_label(job)}: roll tracker built from the data file "
                              f"({', '.join(names)}): {len(p['rolls'])} rolls, {p['rows']:,} labels"

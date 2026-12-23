@@ -183,3 +183,14 @@ def test_refused_once_a_roll_is_rewound(jm, cl):
         r = _add(cl, job["id"], **body)
         assert r.status_code == 409 and "rewound" in r.get_json()["error"], r.get_json()
     assert _detail(cl, job["id"])["rolls"] == before and _data(job) == [] and jm.SHEETS.next_start(cl.key) == 500
+
+
+def test_new_rolls_count_past_the_old_ones_resets(jm, cl):
+    job = _job(jm)
+    for status in ("running", "pending"):
+        r = cl.post(f"/api/jobs/{job['id']}/rolls/2", json={"status": status, "operator": "Sam"})
+        assert r.status_code == 200, r.get_json()
+    resets = lambda: [r["resets"] for r in cl.get(f"/api/rewind/jobs/{job['id']}").get_json()["rolls"]]
+    assert resets() == [0, 1, 0]
+    assert _add(cl, job["id"]).status_code == 201
+    assert resets() == [2, 2, 2]                              # so no mark from before can match one

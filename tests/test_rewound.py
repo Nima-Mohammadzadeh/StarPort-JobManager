@@ -238,9 +238,27 @@ def test_removed_mark_stays_removed(jm):
         assert d.remove(uid).status_code == 200, uid
     assert (d.rows(), _stamp(d)) == before == ((1, 0), before[1])
     assert d.remove("never-seen").status_code == 409
-    assert Desk(jm, 2).remove("u1").status_code == 409                # not this job's mark
+    other = Desk(jm, 2)
+    assert other.remove("u1").status_code == 409                      # not this job's mark
+    _gone(other.post(other.body("u2", 7)), "This mark was removed.")
+    assert (d.rows(), other.requests()) == ((1, 0), [])
     assert d.client.delete(f"/api/jobs/{d.id}").status_code == 200
     assert d.sql("SELECT COUNT(*) FROM reprint_dropped") == [(0,)]
+
+
+def test_removed_while_its_retry_is_looked_up(jm, monkeypatch):
+    d = Desk(jm)
+    body, real = d.body("u1", 4), jm.app._lookup
+
+    def then_the_first_one_lands_and_is_removed(*a, **kw):
+        hit = real(*a, **kw)
+        monkeypatch.setattr(jm.app, "_lookup", real)
+        assert d.post(body).status_code == 200 and d.remove("u1").status_code == 200
+        return hit
+
+    monkeypatch.setattr(jm.app, "_lookup", then_the_first_one_lands_and_is_removed)
+    _gone(d.post(body), "This mark was removed.")
+    assert d.rows() == (1, 0)
 
 
 def test_marked_before_a_reset(jm):
@@ -251,8 +269,9 @@ def test_marked_before_a_reset(jm):
     assert [_roll(d, n)["resets"] for n in (1, 2)] == [1, 0]
     _gone(d.post(d.body("u1", 4, resets=0)), "Roll 1 was reset since this was marked.")
     assert d.rows() == (0, 0)
-    r = d.post(d.body("u1", 4, resets="0"))
-    assert r.status_code == 400 and d.rows() == (0, 0)
+    for not_a_count in ("0", True):                                   # True would otherwise count as 1
+        r = d.post(d.body("u1", 4, resets=not_a_count))
+        assert r.status_code == 400 and d.rows() == (0, 0), not_a_count
     d.mark("u1", 4, resets=1)
     d.mark("u2", 5)                                                   # a page that doesn't send it works as before
     assert _bulk(d, [1, 2], "running").status_code == 200
@@ -312,6 +331,8 @@ def test_replace_rolls_refused(jm):
     for n in range(10):
         wb.active.append([f"AB{n:022d}"])
     wb.save(os.path.join(_folder(d), "Data", "d.xlsx"))
+    for status in ("running", "pending", "running", "pending"):
+        assert _set(d, 2, status).status_code == 200
 
     def rebuild():
         return d.client.post(f"/api/jobs/{d.id}/rolls/from-data",
@@ -327,6 +348,7 @@ def test_replace_rolls_refused(jm):
     assert len(d.client.get(f"/api/jobs/{d.id}").get_json()["rolls"]) == len(d.rolls)
     assert _finish(d, 1, undo=True).status_code == 200
     assert rebuild().status_code == 200                               # an empty draft doesn't hold it up
+    assert [_roll(d, n)["resets"] for n in (1, 2)] == [3, 3]          # above every count the old rolls had
 
 
 # ── archiving ────────────────────────────────────────────────────────────────
