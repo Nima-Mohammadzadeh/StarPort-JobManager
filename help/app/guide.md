@@ -9,7 +9,10 @@ Type a ticket number, customer or UPC in the search box on **Jobs**, then click 
 The job's main button is the next step: **Start job**, **Roll tracking**, then **Mark complete** once every roll is done. To reopen a completed job, choose **⋯ > Reopen job**.
 
 - **Status** shows only some jobs. Set it back to **All** if a job seems to be missing.
-- **Group by** sorts the list by status, customer or due date.
+- **Group by** sorts the list by status, customer or due date. Jobs in progress come first, then pending; by
+  customer, the customers with a job in progress are at the top.
+- **Rolls** shows the labels encoded out of the total (finished rolls only), how many rolls are done, and which
+  rolls are running or were left in progress.
 - **Priority** on the right is what runs next. Type a ticket there to add it, and drag to change the order.
 
 ### Needs attention {#attention}
