@@ -2080,6 +2080,8 @@ def api_roll_printer(job_id, roll_number):
             conn.execute("UPDATE job_rolls SET printer=NULL WHERE job_id=? AND roll_number=?", (job_id, roll_number))
             msg = f"{job_label(job)}: roll {roll_number} taken off {row['printer'] or 'its printer'}"
         conn.execute("UPDATE jobs SET updated_at=? WHERE id=?", (ts, job_id))
+        if starting:
+            _reopen_if_rolls_unfinished(conn, job, who, "started")
         log_activity(conn, "roll_start", job_id, msg + _roll_progress(conn, job_id), who)
         conn.commit()
     return jsonify({"success": True, "printer": printer or None})
@@ -2177,7 +2179,7 @@ def _hold_asks(conn, job, data):
     return err(f"{job['job_ticket'] or job['job_number']} is on hold: {HOLDS.summary(hold)}.", 409, hold=hold)
 
 
-def _reopen_if_rolls_unfinished(conn, job, who):
+def _reopen_if_rolls_unfinished(conn, job, who, why="reopened"):
     """A Complete job with a roll that is no longer done goes back to In Progress, so it shows up on the
     floor and rewind lists again and auto-archive leaves it alone. (Setting Complete stays the user's job.)"""
     if job["status"] != "Complete":
@@ -2187,7 +2189,7 @@ def _reopen_if_rolls_unfinished(conn, job, who):
     if not open_rolls:
         return False
     conn.execute("UPDATE jobs SET status='In Progress', completed_at=NULL WHERE id=?", (job["id"],))
-    log_activity(conn, "status", job["id"], f"{job_label(job)} set to In Progress (a roll was reopened)", who)
+    log_activity(conn, "status", job["id"], f"{job_label(job)} set to In Progress (a roll was {why})", who)
     return True
 
 
@@ -3668,12 +3670,14 @@ def _tpl_rel_dir(root, file_path):
 
 
 def _tpl_stat_update(conn, path):
+    """Save a template's size and date. The row is found by the path it was saved with: on Windows the real path of a
+    file on Z: starts with \\\\server, which would match nothing."""
     root = os.path.realpath(_tpl_root())
-    path = os.path.realpath(path)
-    if not path.startswith(root + os.sep):
+    real = os.path.realpath(path)
+    if not real.startswith(root.rstrip(os.sep) + os.sep):
         return
     try:
-        st = os.stat(path)
+        st = os.stat(real)
     except OSError:
         return
     conn.execute("UPDATE btw_templates SET file_size=?, file_mtime=? WHERE file_path=?",
