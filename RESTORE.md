@@ -23,7 +23,7 @@ Job folders and Master Templates are on the share, which IT backs up. A restore 
    backup, what is there now, and how many serial lines will be added.
 4. Press Y to restore. If the current database has jobs created or changed since the
    backup, you are asked:
-   - **K, keep (recommended):** those jobs, their rolls and notes come along.
+   - **K, keep (recommended):** those jobs, their rolls, notes and reprint requests come along.
    - **D, drop:** the backup's jobs are used exactly. Dropped jobs are listed in
      `restore_log.txt`; their serials stay used and their folders on the share stay.
    If nothing changed since the backup, there is no question.

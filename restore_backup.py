@@ -28,7 +28,7 @@ Rules it never breaks
 
 When it asks you something
   Only when the current database holds work the backup doesn't: jobs created after the
-  backup, or jobs whose rolls, notes or details changed since. You choose to keep that
+  backup, or jobs whose rolls, notes, reprints or details changed since. You choose to keep that
   work (recommended) or drop it. Dropped jobs are listed in the restore log; their serials
   stay used and their folders on the share are not touched.
 """
@@ -41,6 +41,7 @@ import sqlite3
 import zipfile
 import argparse
 import tempfile
+import uuid
 from contextlib import closing
 from datetime import datetime
 from urllib.parse import quote
@@ -62,7 +63,8 @@ import migrations as MIG                       # noqa: E402
 import backup                                  # noqa: E402
 from import_old import merge_registry          # noqa: E402
 
-JOB_TABLES = ("job_additions", "job_rolls", "job_notes", "job_holds", "job_ready")      # job_additions first: rolls point at it
+JOB_TABLES = ("job_additions", "job_rolls", "job_notes", "job_holds", "job_ready",      # job_additions first: rolls point at it
+              "reprint_requests", "reprint_dropped")
 
 
 class RestoreError(Exception):
@@ -148,6 +150,25 @@ def sheet_next_starts():
 
 
 # ── comparing the current database with the backup's ─────────────────────────
+def _rewind_snapshot(conn, jid):
+    """The job's rewound rolls, reprint requests with their marks, and removed marks. A backup made before some
+    of these existed reads as having none. Row IDs and the order of the rows don't count as a change."""
+    def rows(table, where, key, fields):
+        if not _cols(conn, table):
+            return []
+        return [(r, tuple(r[f] for f in fields)) for r in conn.execute(f"SELECT * FROM {table} WHERE {where}=?", (key,))]
+
+    rolls = [(r["roll_number"], r.get("rewound_at"), r.get("rewound_by"), r.get("resets") or 0)
+             for r in map(dict, conn.execute("SELECT * FROM job_rolls WHERE job_id=?", (jid,)))]
+    requests = [(what, r["files"] or "[]",
+                 sorted(item for _, item in rows("reprint_items", "request_id", r["id"], (
+                     "uid", "roll_number", "serial_from", "serial_to", "reason", "marked_by", "marked_at"))))
+                for r, what in rows("reprint_requests", "job_id", jid, (
+                    "seq", "status", "created_by", "created_at", "sent_by", "sent_at", "printed_by", "printed_at"))]
+    dropped = [what for _, what in rows("reprint_dropped", "job_id", jid, ("uid", "roll_number", "reason", "dropped_at"))]
+    return sorted(rolls), sorted(requests, key=repr), sorted(dropped)      # repr: a draft has no number to sort by
+
+
 def _job_snapshot(conn, job_number):
     """Everything about one job that a person could have changed, for comparison."""
     j = conn.execute("SELECT * FROM jobs WHERE job_number=?", (job_number,)).fetchone()
@@ -178,7 +199,8 @@ def _job_snapshot(conn, job_number):
                  for r in conn.execute("SELECT * FROM job_ready WHERE job_id=? ORDER BY line", (jid,))]
     except sqlite3.Error:
         ready = []                              # a backup made before the checklist
-    return {"job": j, "rolls": rolls, "notes": notes, "additions": adds, "holds": holds, "ready": ready}
+    return {"job": j, "rolls": rolls, "notes": notes, "additions": adds, "holds": holds, "ready": ready,
+            "rewind": _rewind_snapshot(conn, jid)}
 
 
 def compare_jobs(cur, old):
@@ -357,7 +379,7 @@ def _merge_sheet_logs_from_zip(z):
 
 
 def _copy_job(cur, new, job_number, job_cols):
-    """Copy one job with its rolls and notes from cur into new. A job already in new keeps
+    """Copy one job with its rolls, notes and reprints from cur into new. A job already in new keeps
     its id (so its activity lines still point at it) and gets cur's details."""
     row = cur.execute("SELECT * FROM jobs WHERE job_number=?", (job_number,)).fetchone()
     cols = [c for c in job_cols if c != "id"]
@@ -366,17 +388,25 @@ def _copy_job(cur, new, job_number, job_cols):
         new_id = have[0]
         new.execute(f"UPDATE jobs SET {', '.join(c + '=?' for c in cols)} WHERE id=?",
                     [row[c] for c in cols] + [new_id])
+        new.execute("DELETE FROM reprint_items WHERE request_id IN (SELECT id FROM reprint_requests WHERE job_id=?)", (new_id,))
         for t in JOB_TABLES:
             new.execute(f"DELETE FROM {t} WHERE job_id=?", (new_id,))
     else:
         new_id = new.execute(f"INSERT INTO jobs ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})",
                              [row[c] for c in cols]).lastrowid
-    add_ids = {}                                   # job_additions ids differ after the copy; rolls must follow
+    marks = cur.execute("SELECT i.* FROM reprint_items i JOIN reprint_requests r ON r.id=i.request_id "
+                        "WHERE r.job_id=? ORDER BY i.id", (row["id"],)).fetchall() if _cols(cur, "reprint_items") else []
+    dropped = cur.execute("SELECT uid FROM reprint_dropped WHERE job_id=?", (row["id"],)).fetchall() \
+        if _cols(cur, "reprint_dropped") else []
+    for m in marks + dropped:                      # the backup may have the same mark on another job: the one here now wins
+        for t in ("reprint_items", "reprint_dropped"):
+            new.execute(f"DELETE FROM {t} WHERE uid=?", (m["uid"],))
+    add_ids, request_ids = {}, {}                  # these ids differ after the copy; rolls and marks must follow
     for t in JOB_TABLES:
         if not _cols(cur, t):
             continue
         tcols = [c for c in _cols(new, t) if c in _cols(cur, t) and c not in ("id", "job_id")]
-        for r in cur.execute(f"SELECT * FROM {t} WHERE job_id=?", (row["id"],)):
+        for r in cur.execute(f"SELECT * FROM {t} WHERE job_id=? ORDER BY rowid", (row["id"],)):
             vals = [r[c] for c in tcols]
             if t == "job_rolls" and "addition_id" in tcols:
                 i = tcols.index("addition_id"); vals[i] = add_ids.get(vals[i])
@@ -384,6 +414,10 @@ def _copy_job(cur, new, job_number, job_cols):
                               [new_id] + vals).lastrowid
             if t == "job_additions":
                 add_ids[r["id"]] = nid
+            elif t == "reprint_requests":
+                request_ids[r["id"]] = nid
+    for m in marks:
+        _insert(new, "reprint_items", m, id=None, request_id=request_ids[m["request_id"]])
     return new_id
 
 
@@ -460,6 +494,15 @@ def _renumber(entry, version_ids):
         return entry["detail"]
 
 
+def _set_database_id(cur, new, dropping):
+    """Devices send a waiting mark only to the database it was made on, known by its ID. It stays the current
+    one, unless work here is dropped or can't be read: a mark made on that work must not match any more."""
+    row = None
+    if cur and not dropping and _cols(cur, "_meta"):
+        row = cur.execute("SELECT value FROM _meta WHERE key='db_id'").fetchone()
+    new.execute("INSERT OR REPLACE INTO _meta (key, value) VALUES ('db_id', ?)", (row[0] if row else str(uuid.uuid4()),))
+
+
 def _build_db(tmp, keep, plan):
     """Turn the backup's database (at tmp) into the one to install."""
     new = sqlite3.connect(tmp); new.row_factory = sqlite3.Row
@@ -507,6 +550,7 @@ def _build_db(tmp, keep, plan):
             # Settings: the current ones win (folder paths, schedule), job numbers never go back.
             for r in cur.execute("SELECT key, value FROM app_settings"):
                 new.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)", (r["key"], r["value"]))
+        _set_database_id(cur, new, dropping=plan["conflict"] and not keep)
         top = 0
         for (num,) in list(new.execute("SELECT job_number FROM jobs")) + \
                 (list(cur.execute("SELECT job_number FROM jobs")) if cur else []):

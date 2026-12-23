@@ -6,6 +6,8 @@ import sqlite3
 
 import pytest
 
+from test_reprints import Desk, _db_id, _on_disk, _sent
+
 
 def _zip(jm):
     r = jm.app.make_backup()
@@ -302,20 +304,212 @@ def test_restore_keeps_reprints(jm, RB):
             ("2026-12-22 11:00:00", "Dana")
 
 
-def test_restoring_a_version_12_backup_adds_the_reprint_tables(jm, RB):
-    jm.job(1)
+def _rewind_state(jm):
+    """Every job's rewind data, without the row IDs: they may change in a restore, the rest may not."""
+    def rows(sql, *a):
+        return [{k: v for k, v in dict(r).items() if k not in ("id", "job_id", "request_id")} for r in c.execute(sql, a)]
+
     with jm.db.connect() as c:
-        for s in ("DROP TABLE reprint_items", "DROP TABLE reprint_requests",
-                  "ALTER TABLE job_rolls DROP COLUMN rewound_at", "ALTER TABLE job_rolls DROP COLUMN rewound_by",
-                  "DELETE FROM _meta WHERE key='db_id'", "PRAGMA user_version=12"):
-            c.execute(s)
+        assert c.execute("PRAGMA foreign_key_check").fetchall() == []       # every item still has its request
+        return {number: {
+            "rolls": rows("SELECT roll_number, rewound_at, rewound_by, resets FROM job_rolls WHERE job_id=? ORDER BY roll_number", jid),
+            "requests": [rows("SELECT * FROM reprint_requests WHERE id=?", rid)
+                         + rows("SELECT * FROM reprint_items WHERE request_id=? ORDER BY id", rid)
+                         for rid, in c.execute("SELECT id FROM reprint_requests WHERE job_id=? ORDER BY id", (jid,)).fetchall()],
+            "dropped": rows("SELECT * FROM reprint_dropped WHERE job_id=? ORDER BY uid", jid),
+        } for jid, number in c.execute("SELECT id, job_number FROM jobs").fetchall()}
+
+
+def _database_id(jm):
+    with jm.db.connect() as c:
+        return _db_id(c)
+
+
+def _to_version_12(d):
+    for s in ("DROP TABLE reprint_dropped", "DROP TABLE reprint_items", "DROP TABLE reprint_requests",
+              "ALTER TABLE job_rolls DROP COLUMN rewound_at", "ALTER TABLE job_rolls DROP COLUMN rewound_by",
+              "ALTER TABLE job_rolls DROP COLUMN resets", "DELETE FROM _meta WHERE key='db_id'", "PRAGMA user_version=12"):
+        d.sql(s)
+
+
+def _to_first_13(d):
+    """Version 13 as it was before removed marks and resets were kept."""
+    d.sql("DROP TABLE reprint_dropped")
+    d.sql("ALTER TABLE job_rolls DROP COLUMN resets")
+
+
+def _upgrade(jm):
+    with jm.db.connect() as c:
+        jm.app.REPRINTS.init_schema(c)
         c.commit()
+
+
+def test_rewind_work_counts_as_new_work(jm, RB):
+    d = Desk(jm)
+    jm.job(2)
+    sent = _sent(d, (1, 1), (1, 2))["id"]
+    d.mark("draft", 5)
+    d.mark("gone", 6)
+    assert d.remove("gone").status_code == 200
     z = _zip(jm)
+    # Straight into the database, one thing at a time: the app also touches the job's updated_at.
+    changes = {
+        "finished": ("UPDATE job_rolls SET rewound_at='2026-12-22 11:00:00' WHERE job_id=1 AND roll_number=1",
+                     "UPDATE job_rolls SET rewound_at=NULL"),
+        "finished by": ("UPDATE job_rolls SET rewound_by='Dana' WHERE job_id=1 AND roll_number=1",
+                        "UPDATE job_rolls SET rewound_by=NULL"),
+        "reset": ("UPDATE job_rolls SET resets=1 WHERE job_id=1 AND roll_number=1", "UPDATE job_rolls SET resets=0"),
+        "marked": ("INSERT INTO reprint_items (request_id, uid, roll_number, serial_from, serial_to, marked_by, marked_at) "
+                   "SELECT id, 'new', 1, 5, 5, 'Dana', '2026-12-22 10:00:00' FROM reprint_requests WHERE status='draft'",
+                   "DELETE FROM reprint_items WHERE uid='new'"),
+        "reason": ("UPDATE reprint_items SET reason='Damaged' WHERE uid='draft'", "UPDATE reprint_items SET reason=NULL"),
+        "sent": ("UPDATE reprint_requests SET seq=2, status='building' WHERE status='draft'",
+                 "UPDATE reprint_requests SET seq=NULL, status='draft' WHERE seq=2"),
+        "ready": (f"UPDATE reprint_requests SET files='[\"a.xlsx\"]' WHERE id={sent}", "UPDATE reprint_requests SET files=NULL"),
+        "printed": (f"UPDATE reprint_requests SET printed_by='Pat' WHERE id={sent}", "UPDATE reprint_requests SET printed_by=NULL"),
+        "removed": ("INSERT INTO reprint_dropped VALUES ('other', 1, 1, 'removed', '2026-12-22 10:00:00')",
+                    "DELETE FROM reprint_dropped WHERE uid='other'"),
+    }
+    listed = {}
+    for what, (change, undo) in changes.items():
+        d.sql(change)
+        listed[what] = [j["job_number"] for j in RB.plan_restore(z)["changed_jobs"]]
+        d.sql(undo)
+    assert listed == {what: ["JOB-0001"] for what in changes}
+    c = sqlite3.connect(jm.config.DB_PATH)                    # a plain connection: foreign keys aren't checked between the steps
+    c.execute("UPDATE reprint_items SET id=100-id, request_id=100-request_id")
+    c.execute("UPDATE reprint_requests SET id=100-id")
+    c.commit(); c.close()
+    assert not RB.plan_restore(z)["conflict"]                 # other row IDs and another order: the same work
+
+
+def test_keep_new_work_keeps_reprints(jm, RB):
+    d = Desk(jm)
+    first = _sent(d, (1, 1), (2, 1))["id"]
+    second = _sent(d, (1, 3), (3, 2))["id"]
+    d.mark("u1", 5)
+    z = _zip(jm)
+    d.sql("UPDATE _meta SET value='the-current-one' WHERE key='db_id'")
+    d.db_id = "the-current-one"
+
+    jm.job(2)
+    d.client.delete("/api/jobs/2")                            # so job 3 gets another row ID in the restored database
+    new = Desk(jm, 3)
+    assert jm.app.build_reprints() == 2
+    assert d.client.post(f"/api/reprints/{first}/printed", json={"operator": "Pat"}).status_code == 200
+    d.sql("UPDATE reprint_requests SET status='failed', error='No.' WHERE id=?", second)
+    d.mark("u2", 7, to=9, reason="Damaged")
+    d.mark("lee", 8, roll=2, who="Lee")
+    assert d.remove("u1").status_code == 200
+    for roll, body in ((4, {"status": "running"}), (4, {"status": "pending"})):
+        assert d.client.post(f"/api/jobs/{d.id}/rolls/{roll}", json={**body, "operator": "Sam"}).status_code == 200
+    for who, roll in (("Dana", 1), ("Lee", 2)):
+        r = d.client.post(f"/api/jobs/{d.id}/rolls/{roll}/rewound", json={"operator": who, "not_done_ok": True})
+        assert r.status_code == 200, r.get_json()
+    _sent(new, (1, 4), who="Ana")
+    assert jm.app.build_reprints() == 1
+    building = _sent(new, (2, 4), (2, 6), who="Ana")
+    new.mark("n1", 1)
+    new.mark("n2", 2)
+    assert new.remove("n1").status_code == 200
+
+    before, files = _rewind_state(jm), (_on_disk(d), _on_disk(new))
+    statuses = lambda job: [r[0]["status"] for r in before[job]["requests"]]
+    assert (statuses("JOB-0001"), statuses("JOB-0003")) == (["printed", "failed", "draft", "draft"], ["ready", "building", "draft"])
+    assert set(RB.apply_restore(z, keep=True)["kept_jobs"]) == {"JOB-0001", "JOB-0003"}
+    old_row, new.id = new.id, d.sql("SELECT id FROM jobs WHERE job_number='JOB-0003'")[0][0]
+    assert new.id != old_row
+    assert _rewind_state(jm) == before and (_on_disk(d), _on_disk(new)) == files
+    assert _database_id(jm) == "the-current-one"
+    assert jm.app.build_reprints() == 1                       # what was still building is built
+    assert d.sql("SELECT status FROM reprint_requests WHERE seq=? AND created_by='Ana'", building["seq"]) == [("ready",)]
+
+
+def test_a_mark_is_never_doubled_by_a_restore(jm, RB):
+    """The backup can have a mark ID on another job than the current database has it on."""
+    d, other, deleted = Desk(jm), Desk(jm, 2), Desk(jm, 3)
+    d.mark("a", 1)
+    other.mark("b", 1)
+    other.mark("c", 2)
+    deleted.mark("e", 1)
+    deleted.mark("f", 2)
+    z = _zip(jm)
+    assert d.client.delete(f"/api/jobs/{deleted.id}").status_code == 200
+    d.sql("UPDATE reprint_items SET request_id=(SELECT request_id FROM reprint_items WHERE uid='a') WHERE uid='b'")
+    d.mark("e", 3)
+    d.sql("INSERT INTO reprint_dropped VALUES ('f', ?, 1, 'removed', '2026-12-22 10:00:00')", d.id)
+    before = _rewind_state(jm)
+    RB.apply_restore(z, keep=True)
+    after = _rewind_state(jm)
+    assert {n: after[n] for n in before} == before
+    assert after["JOB-0003"]["requests"][0][1:] == []         # both its marks are on job 1 now
+
+
+def test_drop_new_work_drops_reprints(jm, RB):
+    d = Desk(jm)
+    ready = _sent(d, (1, 1))["id"]
+    assert jm.app.build_reprints() == 1
+    d.mark("u1", 5)
+    d.mark("u2", 6)
+    assert d.remove("u2").status_code == 200
+    at_backup, old_id = _rewind_state(jm), _database_id(jm)
+    z = _zip(jm)
+    assert d.client.post(f"/api/reprints/{ready}/printed", json={"operator": "Pat"}).status_code == 200
+    assert d.remove("u1").status_code == 200
+    d.mark("u3", 7, who="Lee")
+    d.sql("UPDATE job_rolls SET rewound_at='2026-12-22 11:00:00', rewound_by='Dana', resets=2 WHERE roll_number=1")
+    files = _on_disk(d)
+    RB.apply_restore(z, keep=False)
+    assert _rewind_state(jm) == at_backup and _on_disk(d) == files
+    # A device may still hold a mark made on the dropped work: it must not match.
+    assert _database_id(jm) != old_id
+    r = d.post(d.body("u4", 9))
+    assert r.status_code == 409 and "different Job Manager database" in r.get_json()["error"]
+
+
+def test_restoring_a_version_12_backup(jm, RB):
+    d = Desk(jm)
+    _to_version_12(d)
+    z = _zip(jm)
+    _upgrade(jm)
+    current = _database_id(jm)
+    assert not RB.plan_restore(z)["conflict"]                 # the new columns and tables alone are not a change
     RB.apply_restore(z)
-    with jm.db.connect() as c:           # before the app's own upgrade: the restore tool added them
-        assert c.execute("SELECT COUNT(*) FROM reprint_requests").fetchone()[0] == 0
-        assert c.execute("SELECT COUNT(*) FROM reprint_items").fetchone()[0] == 0
-        assert {"rewound_at", "rewound_by"} <= {r[1] for r in c.execute("PRAGMA table_info(job_rolls)")}
-        assert c.execute("SELECT value FROM _meta WHERE key='db_id'").fetchone()
+    assert _database_id(jm) == current
+    d.sql("SELECT rewound_at, rewound_by, resets FROM job_rolls")      # before the app's own upgrade: the tool added them
+    assert d.rows() == (0, 0) and d.sql("PRAGMA user_version") == [(12,)]
     jm.app.init_db()
+    assert d.sql("PRAGMA user_version") == [(13,)] and _database_id(jm) == current
     assert _jobs(jm) == {"JOB-0001"}
+
+
+def test_no_database_here_gives_a_new_database_id(jm, RB):
+    """Marks made after the backup may still be on a device, and the work they belong to is gone."""
+    jm.job(1)
+    z, old_id = _zip(jm), _database_id(jm)
+    for ext in ("", "-wal", "-shm"):
+        if os.path.exists(jm.config.DB_PATH + ext):
+            os.remove(jm.config.DB_PATH + ext)
+    RB.apply_restore(z)
+    assert _database_id(jm) not in (None, old_id)
+
+
+def test_keep_new_work_with_older_databases(jm, RB):
+    d = Desk(jm)
+    jm.job(2)
+    _to_first_13(d)
+    first_13 = _zip(jm)
+    _upgrade(jm)
+    assert not RB.plan_restore(first_13)["conflict"]
+    _to_version_12(d)
+    v12 = _zip(jm)
+    _upgrade(jm)
+    d.db_id = _database_id(jm)
+    _sent(d, (1, 1), (2, 1))
+    d.sql("UPDATE job_rolls SET rewound_at='2026-12-22 11:00:00', rewound_by='Dana' WHERE job_id=? AND roll_number=1", d.id)
+    expected = _rewind_state(jm)
+    _to_first_13(d)                                           # the current database is the older one now
+    for z in (first_13, v12):
+        assert [j["job_number"] for j in RB.plan_restore(z)["changed_jobs"]] == ["JOB-0001"], z
+    RB.apply_restore(v12, keep=True)
+    assert _rewind_state(jm) == expected and _database_id(jm) == d.db_id
