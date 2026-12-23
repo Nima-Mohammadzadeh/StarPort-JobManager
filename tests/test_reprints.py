@@ -439,11 +439,13 @@ def _job_name(d):
 
 
 def test_build_ready(jm):
+    before = set(threading.enumerate())
+    jm.load()
+    assert "reprint-worker" not in [t.name for t in set(threading.enumerate()) - before]    # importing starts nothing
     d = Desk(jm)
     jm.app._reprint_wake.clear()
     sent = _sent(d, (2, 7), (1, 9), (1, 3))
     assert jm.app._reprint_wake.is_set()                              # Send wakes the worker
-    assert "reprint-worker" not in [t.name for t in threading.enumerate()]    # importing the app starts nothing
     serial = d.rolls[1]["serial_start"] + 8                           # label 9 of roll 1, marked a second time
     d.sql("INSERT INTO reprint_items (request_id, uid, roll_number, serial_from, serial_to, marked_by, marked_at) "
           "VALUES (?, 'twice', 1, ?, ?, 'Dana', '2026-12-22 10:00:00')", sent["id"], serial, serial)
@@ -493,16 +495,19 @@ def test_restart_while_building(jm, monkeypatch):
     assert _now(d, rid)["status"] == "ready"
 
     # The worker thread does the same by itself.
-    rid, real, built = _sent(d, (1, 3))["id"], jm.app.build_reprints, threading.Event()
+    rid, real = _sent(d, (1, 3))["id"], jm.app.build_reprints
 
     def one_pass():
         real()
-        built.set()
-        threading.Event().wait()                                     # the daemon thread stops here
+        raise SystemExit                                             # ends the thread
 
     monkeypatch.setattr(jm.app, "build_reprints", one_pass)
+    monkeypatch.setattr(threading, "excepthook", lambda args: None)
+    before = set(threading.enumerate())
     jm.app.start_reprint_worker()
-    assert built.wait(30) and _now(d, rid)["status"] == "ready"
+    (worker,) = [t for t in set(threading.enumerate()) - before if t.name == "reprint-worker"]
+    worker.join(30)
+    assert not worker.is_alive() and _now(d, rid)["status"] == "ready"
 
 
 def test_changed_during_build(jm, monkeypatch):
@@ -613,7 +618,11 @@ def test_printed(jm):
     jm.app.build_reprints()
     _refused(_post(d, rid, "printed", "  "), "name")
     assert _post(d, 9999, "printed").status_code == 404
-    d.sql("UPDATE jobs SET archived_at='2026-12-22 10:00:00' WHERE id=?", d.id)    # the paper may be done late
+    for archived in (None, "2026-12-22 10:00:00"):
+        d.sql("UPDATE jobs SET status='Cancelled', archived_at=? WHERE id=?", archived, d.id)
+        _refused(_post(d, rid, "printed"), "cancelled")
+        assert _now(d, rid)["status"] == "ready" and len(d.sent_lines()) == 2
+    d.sql("UPDATE jobs SET status='Pending' WHERE id=?", d.id)       # archived only: the paper may be done late
     r = _post(d, rid, "printed")
     assert r.status_code == 200, r.get_json()
     done = r.get_json()
@@ -645,3 +654,108 @@ def test_retry_only_failed(jm):
         assert d.sql("SELECT status FROM reprint_requests WHERE id=?", rid) == [("failed",)]
         d.sql(f"UPDATE jobs SET {column}=? WHERE id=?", None if column == "archived_at" else "Pending", d.id)
     assert len(d.sent_lines()) == 1
+
+
+def test_save_error_leaves_no_unrecorded_file(jm, monkeypatch):
+    d = Desk(jm)
+    rid = _sent(d, (1, 1))["id"]
+    real, calls = jm.app.log_activity, []
+
+    def fails_once(*a, **kw):
+        calls.append(1)
+        if len(calls) == 1:
+            raise sqlite3.OperationalError("database is locked")
+        return real(*a, **kw)
+
+    monkeypatch.setattr(jm.app, "log_activity", fails_once)
+    assert jm.app.build_reprints() == 0
+    assert _on_disk(d) == [] and _now(d, rid)["status"] == "building"
+    assert jm.app.build_reprints() == 1
+    assert _now(d, rid)["files"] == _on_disk(d) and len(_on_disk(d)) == 1
+
+
+@pytest.mark.parametrize("how", ["deleted", "save fails"])
+def test_file_that_cannot_be_removed_is_named(jm, monkeypatch, capsys, how):
+    d = Desk(jm)
+    _sent(d, (1, 1))
+    real, made = jm.app.REPRINT_FILE.build, []
+
+    def build(*a):
+        made.extend(real(*a))
+        if how == "deleted":
+            assert d.client.delete(f"/api/jobs/{d.id}").status_code == 200
+        return made
+
+    real_remove = os.remove
+
+    def locked(path, *a, **kw):
+        if os.path.basename(path).startswith("Reprint "):            # openpyxl removes temporary files of its own
+            raise PermissionError(13, "in use")
+        real_remove(path, *a, **kw)
+
+    def broken(*a, **kw):
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(jm.app.REPRINT_FILE, "build", build)
+    if how == "save fails":
+        monkeypatch.setattr(jm.app, "log_activity", broken)
+    capsys.readouterr()
+    with monkeypatch.context() as m:
+        m.setattr(os, "remove", locked)
+        assert jm.app.build_reprints() == 0
+    assert f"[REPRINT] could not remove {made[0]}" in capsys.readouterr().out
+
+
+def test_same_name_rebuild(jm):
+    d = Desk(jm)
+    rid = _sent(d, (1, 1), (1, 2))["id"]
+    jm.app.build_reprints()
+    (first,) = _on_disk(d)
+    d.sql("DELETE FROM reprint_items WHERE request_id=? AND uid='Dana-1-1'", rid)
+    d.sql("UPDATE reprint_requests SET status='building', rev=rev+1 WHERE id=?", rid)
+    assert jm.app.build_reprints() == 1
+    ready = _now(d, rid)
+    assert ready["status"] == "ready" and ready["files"] == _on_disk(d) == [first]
+    assert _epcs(first) == [d.epc(1, 2)]
+
+
+def test_work_without_the_job(jm):
+    d = Desk(jm)
+    rid = _sent(d, (1, 1))["id"]
+    with jm.db.connect() as c:
+        c.execute("PRAGMA foreign_keys=OFF")                         # leaves the request behind
+        c.execute("DELETE FROM jobs WHERE id=?", (d.id,))
+        assert jm.app.REPRINTS.work(c, rid) is None
+
+
+def test_reprints_folder_out_of_reach(jm, monkeypatch):
+    d = Desk(jm)
+    rid = _sent(d, (1, 1), (2, 1))["id"]
+    jm.app.build_reprints()
+    home = os.path.join(_folder(d), "Reprints")
+    d.sql("DELETE FROM reprint_items WHERE request_id=? AND roll_number=2", rid)    # so the name changes
+    d.sql("UPDATE reprint_requests SET status='building', rev=rev+1 WHERE id=?", rid)
+    real_build, real_remove, real_isdir = jm.app.REPRINT_FILE.build, os.remove, os.path.isdir
+    gone = []
+
+    def then_the_share_drops(*a):
+        out = real_build(*a)
+        gone.append(1)
+        return out
+
+    def remove(path, *a, **kw):
+        if gone:
+            raise OSError("The network path was not found")
+        real_remove(path, *a, **kw)
+
+    def isdir(path):
+        return False if gone and os.path.normcase(path) == os.path.normcase(home) else real_isdir(path)
+
+    with monkeypatch.context() as m:
+        m.setattr(jm.app.REPRINT_FILE, "build", then_the_share_drops)
+        m.setattr(os, "remove", remove)
+        m.setattr(os.path, "isdir", isdir)
+        assert jm.app.build_reprints() == 1
+    failed = _now(d, rid)
+    assert failed["status"] == "failed"
+    assert os.path.normcase(failed["error"]) == os.path.normcase(f"Can't reach the Reprints folder: {home}")

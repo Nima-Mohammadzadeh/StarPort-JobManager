@@ -121,13 +121,15 @@ def work(conn, rid):
     row = get(conn, rid)
     if not row or row["status"] != "building":
         return None
-    job = dict(conn.execute("SELECT * FROM jobs WHERE id=?", (row["job_id"],)).fetchone())
+    job = conn.execute("SELECT * FROM jobs WHERE id=?", (row["job_id"],)).fetchone()
+    if not job:
+        return None
     items = conn.execute("SELECT roll_number, serial_from, serial_to FROM reprint_items WHERE request_id=?",
                          (rid,)).fetchall()
     # In label order, and each label once however often it was marked.
     labels = sorted({(i["roll_number"], n) for i in items for n in range(i["serial_from"], i["serial_to"] + 1)})
     return {"rev": row["rev"], "seq": row["seq"], "error": row["error"], "files": json.loads(row["files"] or "[]"),
-            "job": job, "serials": [n for _, n in labels], "rolls": sorted({roll for roll, _ in labels})}
+            "job": dict(job), "serials": [n for _, n in labels], "rolls": sorted({roll for roll, _ in labels})}
 
 
 def view(conn, job):

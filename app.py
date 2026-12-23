@@ -2033,8 +2033,12 @@ def _reprint_blocked(job):
     if job["archived_at"]:
         return err("This job is archived. Restore it in Job Manager first.", 409)
     if job["status"] == "Cancelled":
-        return err("This job is cancelled. Reopen it in Job Manager first.", 409)
+        return _cancelled_job()
     return None
+
+
+def _cancelled_job():
+    return err("This job is cancelled. Reopen it in Job Manager first.", 409)
 
 
 @app.route("/api/jobs/<int:job_id>/reprints")
@@ -2176,6 +2180,8 @@ def _change_reprint(rid, change):
 @app.route("/api/reprints/<int:rid>/printed", methods=["POST"])
 def api_reprint_printed(rid):
     def change(conn, row, job, who):                 # allowed on an archived job: the paper may be done late
+        if job["status"] == "Cancelled":
+            return _cancelled_job()
         if REPRINTS.mark_printed(conn, row, who, datetime.now()):
             log_activity(conn, "reprint", job["id"], f"{job_label(job)}: Reprint {row['seq']} printed", who)
 
@@ -2226,6 +2232,7 @@ def _build_reprint(rid) -> int:
         with DB.connect() as conn:
             work = REPRINTS.work(conn, rid)
         if not work:
+            _report_unremoved(leftover)
             return 0
         job, folder = work["job"], work["job"]["folder_path"]
         old, new, error = work["files"] + leftover, [], None
@@ -2244,15 +2251,17 @@ def _build_reprint(rid) -> int:
         kept = {os.path.normcase(p) for p in new}
         stuck = _delete_reprint_files(folder, [p for p in old if os.path.normcase(p) not in kept])
         if stuck and not error:
-            error = f"Close {os.path.basename(stuck[0])}, then Retry."
+            home = os.path.join(folder, "Reprints")
+            error = (f"Close {os.path.basename(stuck[0])}, then Retry." if os.path.isdir(home)
+                     else f"Can't reach the Reprints folder: {home}")
         if error:
             stuck += _delete_reprint_files(folder, new)
             new = []
         status, saved = "failed" if error else "ready", False
         try:
             with DB.connect() as conn:
-                saved = REPRINTS.finish(conn, rid, work["rev"], status, new + stuck, error)
-                if saved:
+                matched = REPRINTS.finish(conn, rid, work["rev"], status, new + stuck, error)
+                if matched:
                     if not error:
                         n = len(work["serials"])
                         log_activity(conn, "reprint", job["id"], f"{job_label(job)}: Reprint {work['seq']} ready, "
@@ -2261,11 +2270,20 @@ def _build_reprint(rid) -> int:
                         log_activity(conn, "reprint", job["id"],
                                      f"{job_label(job)}: Reprint {work['seq']} failed. {error}", "System")
                     conn.commit()
-        finally:
-            if not saved:                             # no record of them would be left
-                leftover = stuck + _delete_reprint_files(folder, new)
+                    saved = True
+        except BaseException:
+            _report_unremoved(stuck + _delete_reprint_files(folder, new))
+            raise
+        if not saved:                                 # no record of them would be left
+            leftover = stuck + _delete_reprint_files(folder, new)
         if saved:
             return 1
+
+
+def _report_unremoved(paths):
+    """Name the files that may be left behind with no record of them."""
+    for path in dict.fromkeys(paths):
+        print(f"  [REPRINT] could not remove {path}")
 
 
 def _delete_reprint_files(folder, paths) -> list:
