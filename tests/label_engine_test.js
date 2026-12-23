@@ -140,10 +140,25 @@ test('a label with no UPC has an Item row and its own scheme parts', () => {
   const pfx = specFor('L', 1, {scheme: 'PFX', hexprefix: 'e280', serial: '7'});
   assert.ok(!labels(pfx).includes('Filter Value') && row(pfx, 'Customer EPC Prefix') === 'E280');
 });
-test('print colour never reaches the PDF', () => {
-  const red = specFor('L', 1, {printcolor: 'Red'});
-  assert.ok(!JSON.stringify(E.pdfRows(red, E.render(red))).includes('Red'));
-  assert.ok(!E.proofArt(E.render(red), null).includes('Red'));
+test('the label is drawn in its print color, and black again after it', () => {
+  const plain = E.render(specFor('L', 3)).inner, red = specFor('L', 3, {printcolor: 'Red'}), r = E.render(red), art = E.proofArt(r, null);
+  assert.match(texts(r, 'desc'), /fill="#c1272d"/); assert.match(texts(r, 'bc'), /fill="#c1272d"/);
+  assert.match(art, /<path fill="#c1272d" fill-rule/);                                  // the EPC mark
+  assert.ok(!r.inner.includes('#1a1a1a') && !r.inner.includes('#000'));
+  assert.strictEqual(E.render(specFor('L', 3)).inner, plain);
+  assert.strictEqual(E.render(specFor('L', 3, {printcolor: ''})).inner, plain);
+  assert.ok(!JSON.stringify(E.pdfRows(red, r)).includes('Red'));                        // named on the second page only
+  assert.deepStrictEqual(E.productionPage(red, r).rows, [['Print Color', 'Red']]);
+  const white = E.render(specFor('L', 1, {printcolor: 'White'}));
+  assert.match(white.inner, /^<rect [^>]*fill="#4b5563"/);
+  assert.match(E.artInner(white, 'data:image/png;base64,AAAA'), /class="antenna"[^>]*opacity="0.5"/);
+  assert.match(E.artInner(r, 'data:image/png;base64,AAAA'), /class="antenna"[^>]*opacity="0.2"/);
+});
+test('a color that may not scan, or is not listed, is a warning', () => {
+  const warned = (v, printcolor) => E.render(specFor('L', v, {printcolor})).issues.filter(i => i.field === 'printcolor').map(i => i.lv + ' ' + i.text.split(' ')[0]);
+  assert.deepStrictEqual([warned(3, 'Black'), warned(3, 'Blue'), warned(1, 'Red')], [[], [], []]);
+  assert.deepStrictEqual([warned(3, 'Red'), warned(1, '"><b>')], [['warn A'], ['warn "><b>']]);
+  assert.ok(!E.render(specFor('L', 1, {printcolor: '"><b>'})).inner.includes('<b>'));
 });
 test('arrows give inches and millimetres', () =>
   assert.match(E.proofArt(E.render(specFor('W', 1)), null), /3 in[\s\S]*76\.2 mm/));
