@@ -126,7 +126,8 @@ def jm(tmp_path):
     root = str(tmp_path / "app")
     shutil.copytree(SRC, root, ignore=shutil.ignore_patterns(
         "tests", ".git", "__pycache__", ".pytest_cache", "local.db*", "serial_registry",
-        "backups", "template_thumbnails", "config.ini"))
+        "backups", "template_thumbnails", "config.ini",
+        "screenshots", "docs", ".claude", "tasks", "mock_demo"))      # big or unused by the app: copying them was most of each test's time
     h = JM(root)
     os.makedirs(h.customers)
     with open(os.path.join(root, "config.ini"), "w") as fh:
