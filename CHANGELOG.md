@@ -41,6 +41,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - The first start after this update upgrades the database to version 15 and saves a copy of it first. 3.12.0 can't open the upgraded database.
 
 ### Fixed
+- Templates: adding a template with no folder picked works again. It said "That folder is outside Master Templates".
 - Error messages say what went wrong in plain words. The technical detail goes to the Job Manager window on the host PC.
 
 ## [3.14.0] - 2026-12-23

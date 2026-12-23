@@ -1,4 +1,6 @@
 """Names from requests (UPCs, template names, job numbers) never become file paths outside their folder."""
+import io
+import os
 import time
 
 import pytest
@@ -23,3 +25,16 @@ def test_a_very_long_number_does_not_stall_label_size_reading(jm):
     started = time.time()
     jm.app._sizes("9" * 100_000)
     assert time.time() - started < 1
+
+
+def test_a_template_can_be_added_to_the_top_folder(jm):
+    root = os.path.join(jm.root, "Master")
+    os.makedirs(root)
+    with jm.db.connect() as conn:
+        conn.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('btw_template_dir', ?)", (root,))
+        conn.commit()
+    c = jm.app.app.test_client()
+    add = lambda folder: c.post("/api/templates/upload", data={"file": (io.BytesIO(b"v1"), "Label.btw"), "folder": folder})
+    assert add("").status_code == 200 and os.path.isfile(os.path.join(root, "Label.btw"))
+    assert add("Customer").status_code == 200 and os.path.isfile(os.path.join(root, "Customer", "Label.btw"))
+    assert add("../out").status_code == 400
