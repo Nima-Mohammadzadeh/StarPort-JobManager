@@ -6,6 +6,7 @@
 <title>Job Manager</title>
 {% include '_theme_init.html' %}
 {% include '_confetti.html' %}
+{% include '_job_progress.html' %}
 <style>
 :root{
   /* Palette: cool teal-grey neutrals carry ~90% of the screen; teal means "click me / selected";
@@ -160,6 +161,17 @@ table.jobs{width:100%;border-collapse:collapse}
 .hold-band>div{flex:1;min-width:0;overflow-wrap:anywhere}.hold-band b{display:block;font-size:14.5px}
 .hold-why{font-size:12.5px;color:var(--muted);max-width:190px;overflow-wrap:anywhere;margin-top:2px;white-space:normal}.hold-alt{display:none}.jobs.g-status .hold-alt{display:block;max-width:none}
 .d-head .hold-band{margin:0 0 10px}
+#d-progress{margin:0 0 10px}#w-progress .jl-line{max-width:760px}#w-progress .jl-next{margin-top:3px}
+.fcst{border:1px solid var(--line);border-radius:8px;background:var(--sunk);padding:8px 12px;margin-top:12px;font-size:13.5px}.d-head .fcst{margin:0 0 10px}
+.fcst-l1{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}.fcst p{margin:4px 0 0;overflow-wrap:anywhere}.fcst .why{color:var(--ink)}.fcst small{display:block;margin-top:4px;color:var(--muted);font-size:12.5px}
+.fc-ahead{background:var(--blue-soft);color:var(--blue)}.fc-on_track{background:var(--green-soft);color:var(--green)}.fc-at_risk{background:var(--amber-soft);color:var(--amber)}.fc-behind{background:var(--red-soft);color:var(--red)}.fc-insufficient{background:var(--sunk);color:var(--ink-2,var(--ink));border:1px solid var(--line-strong)}
+.attn-kind.k-forecast{background:var(--red-soft);color:var(--red)}
+.st-fc{display:flex;align-items:center;gap:4px 10px}.st-main{flex:1 1 100px;min-width:96px}.st-fc [data-fcst-row],.th-fc{flex:0 0 126px;white-space:nowrap}.jobs.no-fcst :is([data-fcst-row],.th-fc){display:none}
+.jobs.g-status .st-main{display:none}.jobs.g-status.no-fcst .c-stat{display:none}
+@container app (max-width:1400px){.jobs.g-none .st-fc{flex-wrap:wrap}.jobs.g-none .th-fc{display:none}.jobs:not(.no-fcst):not(.g-customer) .item{max-width:150px}.jobs.g-customer:not(.no-fcst) .item{max-width:190px}}
+@container app (max-width:1220px){.jobs.g-customer .st-fc{flex-wrap:wrap}.jobs.g-customer .th-fc{display:none}.jobs.g-customer:not(.no-fcst) .item{max-width:150px}}
+.fcst-t{display:block;font-size:12.5px;color:var(--muted)}.fcst-t .pill{font-size:11px;padding:1px 6px}
+.ph-days{display:flex;flex-wrap:wrap;gap:6px 14px}.ph-shift{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:6px}.ph-shift .i{width:130px}
 .hold-band.proof-band{background:var(--amber-soft);color:var(--amber);flex-wrap:wrap}.proof-band>div{min-width:200px}
 .rdy-n{display:flex;align-items:center;gap:10px}
 .rdy-epc.i{width:112px;text-transform:uppercase}.rdy-epc::placeholder{text-transform:none}.rdy-bad{grid-column:2/-1;color:var(--red);font-size:13px;font-weight:600}.rdy-bad:empty{display:none}
@@ -676,7 +688,7 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 .grp-btn .gmeta{color:var(--muted);font-size:12.5px}
 .grp-btn .gbar{width:90px;height:5px;background:#D9E0E6;border-radius:3px;overflow:hidden}
 .grp-btn .gbar i{display:block;height:100%;background:var(--green)}
-.jobs.g-customer .c-cust,.jobs.g-status .c-stat{display:none}
+.jobs.g-customer .c-cust{display:none}
 .jobs.g-customer .c-tk{padding-left:22px}
 .jobs.d-compact td{padding:4px 9px}
 .jobs.d-compact .tk{font-size:14px}
@@ -1649,7 +1661,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     <div class="with-feed">
       <div class="attn" id="attn" hidden></div>
       <div class="tablewrap jobs-wrap"><table class="jobs" id="jobs-table">
-        <thead><tr><th class="c-tk">Ticket</th><th class="c-cust">Customer</th><th>Item</th><th class="hide-md">Label size</th><th class="num">Qty</th><th>Due</th><th>Rolls</th><th class="c-stat">Status</th><th class="hide-lg">Created</th></tr></thead>
+        <thead><tr><th class="c-tk">Ticket</th><th class="c-cust">Customer</th><th>Item</th><th class="hide-md">Label size</th><th class="num">Qty</th><th>Due</th><th>Rolls</th><th class="c-stat"><span class="st-fc"><span class="st-main">Status</span><span class="th-fc">Forecast</span></span></th><th class="hide-lg">Created</th></tr></thead>
         <tbody id="jobs-body"><tr><td colspan="9"><div class="empty">Loading jobs…</div></td></tr></tbody>
       </table></div>
       <div class="side">
@@ -1906,6 +1918,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     <nav class="set-nav" id="set-nav" aria-label="Settings sections">
       <button data-sec="data" onclick="setSettingsSection('data')">Backups</button>
       <button data-sec="printers" onclick="setSettingsSection('printers')">Printers</button>
+      <button data-sec="hours" onclick="setSettingsSection('hours')">Production hours</button>
       <button data-sec="pc" onclick="setSettingsSection('pc')">This PC</button>
       <button data-sec="look" onclick="setSettingsSection('look')">Appearance</button>
       <button data-sec="tablets" onclick="setSettingsSection('tablets')">Tablets and handhelds</button>
@@ -1980,6 +1993,16 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <p class="d">One printer name per line. Encoders pick one of these on a roll to say where it is running. Running rolls show their printer in the list.</p>
       <label class="f">Printer names<textarea class="i" id="s-printers" rows="5" placeholder="Printer 1&#10;Printer 2"></textarea></label>
       <div style="display:flex;gap:8px;margin-top:10px"><button class="btn primary" onclick="savePrinters()">Save printers</button></div>
+    </div>
+    <div class="panel" data-sec="hours">
+      <h2>Production hours</h2>
+      <p class="d">When encoding runs. The on-time forecast spreads the work left over these hours. Until they are filled in, jobs show Insufficient Data.</p>
+      <div class="stack">
+        <fieldset style="border:0;padding:0;margin:0"><legend class="sub">Work days</legend><div class="ph-days" id="s-ph-days"></div></fieldset>
+        <fieldset style="border:0;padding:0;margin:0"><legend class="sub">Shifts. Leave the ones you don't run blank. One that ends after midnight belongs to the day it starts.</legend><div id="s-ph-shifts"></div></fieldset>
+        <label class="f">Days closed<textarea class="i" id="s-ph-closed" rows="4" placeholder="For example 12/25/26"></textarea><span class="hint">Holidays and shutdowns, one date per line.</span></label>
+        <div><button class="btn primary" onclick="saveHours(this)">Save production hours</button></div>
+      </div>
     </div>
     <div class="panel" data-sec="tablets" id="rewind-panel">
       <h2>Rewind page for tablets and phones</h2>
@@ -2542,6 +2565,7 @@ function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTi
 const operator = () => localStorage.getItem('jm_operator') || '';
 
 /* ───────────────────────── state ───────────────────────── */
+let FCST = {jobs: {}, calculated_at: null, hours_set: false};
 let META = null, JOBS = [], STATUS_FILTER = 'all', CURRENT = null, STAMP = null;
 
 async function loadMeta() {
@@ -2618,7 +2642,7 @@ function renderJobs() {
   const rows = JOBS.filter(filterFn(STATUS_FILTER));
   const today = localIso();
   const tbl = $('#jobs-table');
-  tbl.className = `jobs g-${GROUP_BY} d-${DENSITY}`;
+  tbl.className = `jobs g-${GROUP_BY} d-${DENSITY}${FCST.hours_set ? '' : ' no-fcst'}`;
   $('#group-by').value = GROUP_BY;
   document.querySelectorAll('#density-seg button').forEach(b => { const on = b.dataset.d === DENSITY; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   $('#grp-toggle-all').hidden = GROUP_BY === 'none';
@@ -2631,7 +2655,7 @@ function renderJobs() {
       <td class="num data">${fmt(j.quantity)}</td>
       <td class="nw">${dueHtml(j, today)}</td>
       <td>${strip(j.roll_done, j.roll_total, (j.roll_running || 0) + (j.roll_paused || 0))}</td>
-      <td class="c-stat"><span class="pill ${stc(j.status)}">${esc(j.status)}</span>${j.hold ? `<div class="hold-why">${esc(holdText(j.hold))}</div>` : ''}${readyShort(j)}</td>
+      <td class="c-stat"><div class="st-fc"><div class="st-main"><span class="pill ${stc(j.status)}">${esc(j.status)}</span>${j.hold ? `<div class="hold-why">${esc(holdText(j.hold))}</div>` : ''}${readyShort(j)}</div><span class="nw" data-fcst-row="${j.id}">${fcRow(FCST.jobs[j.id], FCST.hours_set, esc)}</span></div></td>
       <td class="hide-lg sub nw">${day(j.created_at)}</td>
     </tr>`;
   if (!rows.length) {
@@ -2669,6 +2693,29 @@ let COLLAPSED = new Set(JSON.parse(pref('collapsed', '[]')));
 function saveCollapsed() { setPref('collapsed', JSON.stringify([...COLLAPSED])); }
 function setGroupBy(v) { GROUP_BY = v; setPref('group', v); renderJobs(); }
 function setDensity(v) { DENSITY = v; setPref('density', v); renderJobs(); }
+/* forecast-logic:start */
+/* How a forecast reads on screen (tests/forecast_test.js). Always worded as an estimate, never as a schedule. */
+function fcWhen(s) {
+  const d = new Date(s.replace(' ', 'T'));
+  return d.toLocaleDateString('en-US', {weekday: 'short', month: 'numeric', day: 'numeric'}) + ' ' + d.toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'});
+}
+function fcHours(h) { return h < 1 ? 'under 1 production hour' : `${h < 10 ? +h.toFixed(1) : Math.round(h)} production hours`; }
+/* Right of the status in the jobs list, or under it on a narrow screen. Hidden until the production hours are filled in; job details say what is missing. */
+function fcRow(f, hoursSet, esc) {
+  if (!f || !hoursSet) return '';
+  if (f.state === 'insufficient') return `<span class="fcst-t" title="${esc(f.missing.join(' '))}"><span class="pill fc-insufficient">${esc(f.label)}</span></span>`;
+  return `<span class="fcst-t"><span class="pill fc-${f.state}">${esc(f.label)}</span>${f.finish ? `<br>est. ${esc(fcWhen(f.finish).replace(/^\w+, /, ''))}` : ''}</span>`;
+}
+/* The block in job details and Roll tracking. */
+function fcBox(f, at, esc) {
+  if (!f) return '';
+  const facts = [f.finish && `Estimated finish <b>${esc(fcWhen(f.finish))}</b>`, f.hours_left ? `about ${fcHours(f.hours_left)} left` : ''].filter(Boolean).join(', ');
+  const how = [f.confidence && `Confidence: ${f.confidence}.`, f.based_on && `Pace of ${f.pace.toLocaleString('en-US')} labels an hour per printer, from ${esc(f.based_on)}.`,
+    f.assumes && `Assumes ${esc(f.assumes)}.`, 'This is an estimate for encoding only, not a confirmed schedule.', at && `Worked out ${esc(fcWhen(at))}.`].filter(Boolean).join(' ');
+  return `<div class="fcst" role="group" aria-label="On-time forecast"><div class="fcst-l1"><span class="pill fc-${f.state}">${esc(f.label)}</span><span>${facts}</span></div>
+    ${f.missing.length ? `<p class="why">${f.missing.map(esc).join(' ')}</p>` : ''}${f.reasons.length ? `<p class="why">${f.reasons.map(esc).join('. ')}.</p>` : ''}<small>${how}</small></div>`;
+}
+/* forecast-logic:end */
 /* jobs-screen-logic:start */
 /* Which side tab (Priority or Activity) to show from the saved choice (tests/jobs_screen_test.js). */
 function jsSideTab(saved) { return saved === 'activity' ? 'activity' : 'priority'; }
@@ -3320,7 +3367,7 @@ async function proofImportRun(btn) {
 
 /* ───────────────────────── drawer ───────────────────────── */
 let OPEN_SEQ = 0, NAV_ID = null;
-const FOLD = {notes: true, info: true, files: false};   // which drawer sections are open (kept between jobs)
+const FOLD = {progress: false, notes: true, info: true, files: false};   // which drawer sections are open (kept between jobs)
 async function openJob(id, keepRoll) {
   const seq = ++OPEN_SEQ;                              // quick J/K presses: only the last request renders
   NAV_ID = id;
@@ -3486,6 +3533,8 @@ function renderDrawer(keepRoll) {
     </div>`;
   $('#d-head').innerHTML = `
     ${holdBand(j, 'holdEdit()')}${proofBand(j)}
+    <div id="d-progress">${jobLineHtml(j.progress, {id: j.id, links: true, all: true, open: FOLD.progress})}</div>
+    <div id="d-forecast" data-fcst="${j.id}">${fcBox(FCST.jobs[j.id], FCST.calculated_at, esc)}</div>
     <dl class="jm-tiles">
       ${tile('Due', j.due_date ? dueHtml(j, localIso()) : '<span class="sub">Not set</span>')}
       ${tile(j.job_type === 'special' ? 'Quantity' : 'To encode', fmt(total_qty || j.quantity), (j.overage_pct ? `<small>incl. +${j.overage_pct}% overage</small>` : '') + (addedQty ? `<small>${fmt(baseQty)} + ${fmt(addedQty)} added</small>` : ''))}
@@ -5173,6 +5222,7 @@ async function loadSettings() {
   $('#s-operator').value = operator(); $('#s-btw').value = s.btw_template_dir; $('#s-ovg').value = s.default_overage_pct; $('#s-autoarch').value = s.auto_archive_hours; $('#s-autoarch-cx').checked = s.auto_archive_cancelled;
   $('#s-bdir').value = s.backup_dir; $('#s-bint').value = s.backup_interval_hours; $('#s-bkeep').value = s.backup_keep; $('#s-bauto').value = s.backup_auto ? '1' : '0';
   $('#s-printers').value = s.printers || ''; $('#s-encoders').value = s.encoders || '';
+  showHours(s.production_hours);
   loadDataPanel(); loadBackups(); showHelperState(); showPrintState(); loadRewind(); loadFloorLink();
   setSettingsSection(pref('setsec', 'data'));
 }
@@ -5211,6 +5261,21 @@ function setSettingsSection(k) {
 async function saveShared(btn) {
   btn.disabled = true;
   try { await api('/api/settings', {method: 'POST', body: {btw_template_dir: $('#s-btw').value.trim(), default_overage_pct: $('#s-ovg').value || 0, auto_archive_hours: $('#s-autoarch').value === '' ? 32 : $('#s-autoarch').value, auto_archive_cancelled: $('#s-autoarch-cx').checked}}); await loadMeta(); toast('Shared settings saved'); }
+  catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
+}
+function showHours(h) {
+  h = h || {days: [], shifts: [], closed: []};
+  $('#s-ph-days').innerHTML = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d, i) => `<label><input type="checkbox" value="${i}" ${h.days.includes(i) ? 'checked' : ''}> ${d}</label>`).join('');
+  $('#s-ph-shifts').innerHTML = [0, 1, 2].map(i => { const [a, b] = h.shifts[i] || ['', ''];
+    return `<div class="ph-shift"><span>Shift ${i + 1}</span><input class="i" type="time" value="${esc(a)}" aria-label="Shift ${i + 1} starts"><span>to</span><input class="i" type="time" value="${esc(b)}" aria-label="Shift ${i + 1} ends"></div>`; }).join('');
+  $('#s-ph-closed').value = h.closed.map(d => `${d.slice(5, 7)}/${d.slice(8)}/${d.slice(2, 4)}`).join('\n');
+}
+async function saveHours(btn) {
+  btn.disabled = true;
+  const production_hours = {days: [...document.querySelectorAll('#s-ph-days input:checked')].map(x => +x.value),
+    shifts: [...document.querySelectorAll('#s-ph-shifts .ph-shift')].map(r => [...r.querySelectorAll('input')].map(x => x.value)),
+    closed: $('#s-ph-closed').value.split(/[\n,;]+/).map(x => x.trim()).filter(Boolean)};
+  try { await api('/api/settings', {method: 'POST', body: {production_hours}}); await loadMeta(); showHours(META.settings.production_hours); toast('Production hours saved'); loadAttention(); }
   catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
 }
 async function saveEncoders() {
@@ -5501,6 +5566,14 @@ async function loadPrinters() {
 }
 const busyOn = (name, job, roll) => PRINTERS.busy.find(b => b.printer.toLowerCase() === name.toLowerCase() && !(b.job_id === job && b.roll_number === roll));
 
+/* A step on the progress line opens where its work is done. It never changes the job. */
+function jobLineFold(open) { FOLD.progress = open; }
+function jobLineGo(to, id) {
+  if (to === 'ready') readyOpen(jobOpen() ? 'd' : 'w', id);
+  else if (to === 'rolls') { if (jobOpen()) trackJob(id); else { const n = pickDefaultRoll(WORK.rolls); if (n) openRoll(n); } }
+  else if (to === 'rewind') window.open('/rewind#/job/' + id, '_blank');
+  else if (to === 'archive') { closeDrawer(); showView('archive'); }
+}
 function trackJob(id) { closeDrawer(); showView('rolls'); openWork(id); }
 
 const workBusy = () => { const a = document.activeElement, p = $('#pausebox');
@@ -5784,6 +5857,8 @@ function renderWork() {
         <button class="btn" onclick="window.open('/jobs/${j.id}/roll-sheet?print=1','_blank')" ${rolls.length ? '' : 'disabled'}>Print roll sheet</button>
         <button class="btn" onclick="openJob(${j.id})">Job details</button></div>
       ${holdBand(j, "workStatus('On Hold')")}${proofBand(j)}
+      <div id="w-progress">${jobLineHtml(j.progress, {id: j.id, links: true})}</div>
+      <div id="w-forecast" data-fcst="${j.id}">${fcBox(FCST.jobs[j.id], FCST.calculated_at, esc)}</div>
       <div class="wh-l2">${importantNotesHtml()}</div>
     </div>
     <div class="w-body2 ${PANEL_OPEN || !currentRoll() ? '' : 'closed'}">
@@ -6664,12 +6739,22 @@ async function saveRewind(btn) {
   catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
 }
 
+/* ───────────────────────── forecast ───────────────────────── */
+/* Will each open job be done on time? Worked out by the server (forecast.py); this only shows it. */
+async function loadForecasts() {
+  try { FCST = await api('/api/forecasts'); } catch (_) { return; }      // keep the last one: it shows when it was worked out
+  $('#jobs-table').classList.toggle('no-fcst', !FCST.hours_set);
+  document.querySelectorAll('[data-fcst-row]').forEach(el => { el.innerHTML = fcRow(FCST.jobs[el.dataset.fcstRow], FCST.hours_set, esc); });
+  document.querySelectorAll('[data-fcst]').forEach(el => { el.innerHTML = fcBox(FCST.jobs[el.dataset.fcst], FCST.calculated_at, esc); });
+}
+
 /* ───────────────────────── needs attention ───────────────────────── */
 /* Lines worked out by the server (attention.py); each has one button that deals with it, and Later. */
 let ATTN = {items: [], hidden: []}, ATTN_ALL = false, ATTN_HID = false;
-const ATTN_KIND = {running: 'Left running', complete: 'All rolls done', hold: 'On hold', due: 'Due soon', proof: 'No proof', late: 'Late'};
+const ATTN_KIND = {running: 'Left running', complete: 'All rolls done', hold: 'On hold', due: 'Due soon', forecast: 'May be late', proof: 'No proof', late: 'Late'};
 const ATTN_ACT = {roll: 'Open roll', complete: 'Mark complete', hold: 'Update', hold_add: 'Add reason', priority: 'Add to Priority', open: 'Open job', folder: 'Open folder', getproof: 'Get approved proof', late: 'Show them'};
 async function loadAttention() {
+  loadForecasts();                                      // same moments: after a change, and every 5 minutes
   try { ATTN = await api('/api/attention'); } catch (_) { return; }
   renderAttention();
 }

@@ -14,7 +14,7 @@ The job's main button is the next step: **Start job**, **Roll tracking**, then *
 
 ### Needs attention {#attention}
 
-The list on **Jobs** shows what is stuck: rolls left running overnight, finished jobs not marked complete, holds, jobs due soon, missing proofs and late jobs.
+The list on **Jobs** shows what is stuck: rolls left running overnight, finished jobs not marked complete, holds, jobs due soon, jobs that may miss their due date, missing proofs and late jobs.
 
 1. Press the button on a line to deal with it.
 2. Not now? Press **Later**. That hides the line for everyone, so pick how long.
@@ -25,6 +25,7 @@ The list on **Jobs** shows what is stuck: rolls left running overnight, finished
 
 Click a job to open it on the right.
 
+- The line at the top shows how far the job is and what to do next. **All steps** has the times and what's still open. The rewind check is only a reminder: Job Manager doesn't record it, so it is never ticked.
 - The main button is the job's next step.
 - Completing a job with rolls not done? Pick **Mark rolls complete** or **Leave not complete**. **✕** goes back.
 - **Edit** changes the ticket details.
@@ -76,6 +77,26 @@ Job needs no proof or template? Press **Close by hand** on that line and pick wh
 3. Say what is missing, enter your name and press **Put on hold**.
 
 Everyone sees the reason, also on the handheld. **Change** updates it. **Resume job** ends the hold.
+
+### Will it be done on time? {#forecast}
+
+Open jobs show an estimate beside the status on the Jobs list, in job details and in Roll tracking.
+
+| Label | Meaning |
+|---|---|
+| Ahead of Schedule | Likely done a work day or more early |
+| On Track | Likely done by the end of the due date |
+| At Risk | On hold, or little time to spare |
+| Behind Schedule | Likely done after the due date |
+| Insufficient Data | Something is missing. The job says what |
+
+- It uses the job's own finished rolls first, then finished jobs with the same label size and inlay.
+- Press **Start** and **Complete** when they happen. Rolls marked done all at once can't be timed.
+- Paused rolls and holds count as lost time.
+- A job that hasn't started is worked out as if it starts now.
+- It covers encoding only, not rewind or checks. It is an estimate, not a schedule, and it never changes a job.
+
+Your Encoding Lead sets the shifts in **Settings > Production hours**.
 
 ### Track rolls {#rolls}
 
@@ -203,6 +224,7 @@ Mostly for the Encoding Lead.
 |---|---|
 | Backups | Back up now, check the latest backup, and the schedule |
 | Printers | Printer names for Roll tracking |
+| Production hours | Work days, shifts and days closed, for the on-time forecast |
 | This PC | Your name, roll sheet printing and Open folder setup |
 | Appearance | Themes |
 | Tablets and handhelds | Encoder names and the QR signs |
