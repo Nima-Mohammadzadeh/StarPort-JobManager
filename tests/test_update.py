@@ -474,3 +474,120 @@ def test_next_serial_is_the_same_after_going_back(U, jm, monkeypatch):
     assert {k: v for k, v in tree(jm.root).items() if k in before} == before
     jm.load(); jm.set_backup_dir()
     assert jm.SS.next_start(upc) == nxt
+
+
+# ── Closing the running app ───────────────────────────────────────────────────
+@pytest.fixture
+def running(U, tmp_path):
+    """A stand-in for the running app, answering with .code; it closes itself after a 200."""
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    import threading
+
+    class H(BaseHTTPRequestHandler):
+        def do_POST(self):
+            app.asked.append((self.path, self.headers.get("X-Stop-Token")))
+            self.send_response(app.code)
+            self.end_headers()
+            if app.code == 200:
+                threading.Thread(target=lambda: (app.shutdown(), app.server_close())).start()
+
+        def log_message(self, *a):
+            pass
+
+    app = HTTPServer(("127.0.0.1", 0), H)
+    app.code, app.asked = 200, []
+    write(tmp_path, {".stop-token": "secret\n"})
+    threading.Thread(target=app.serve_forever, daemon=True).start()
+    yield app
+    app.shutdown()
+    app.server_close()
+
+
+def stop_of(U, tmp_path, app, host="0.0.0.0"):
+    return U.request_stop(str(tmp_path), host, app.server_address[1])
+
+
+def test_asks_the_app_to_stop(U, tmp_path, running):
+    assert stop_of(U, tmp_path, running) is True
+    assert running.asked == [("/api/host/stop", "secret")]
+
+
+def test_busy_app_stops_the_update(U, tmp_path, running):
+    running.code = 409
+    with pytest.raises(U.UpdateError, match="still busy"):
+        stop_of(U, tmp_path, running)
+
+
+@pytest.mark.parametrize("code", [403, 404, 500])
+def test_app_that_cannot_be_asked_is_closed_by_hand(U, tmp_path, running, code):
+    running.code = code
+    assert stop_of(U, tmp_path, running) is False
+
+
+def test_no_app_or_no_token(U, tmp_path, running):
+    os.remove(tmp_path / ".stop-token")
+    assert stop_of(U, tmp_path, running) is False and running.asked == []
+    write(tmp_path, {".stop-token": "secret\n"})
+    assert U.request_stop(str(tmp_path), "127.0.0.1", 1) is False
+
+
+@pytest.mark.parametrize("action", ["update", "revert"])
+def test_update_and_revert_ask_before_holding_the_port(U, site, monkeypatch, action):
+    if action == "revert":
+        U.update(site.root)
+    site.calls.clear()
+    monkeypatch.setattr(U, "request_stop", lambda *a: site.calls.append("asked to stop") or True)
+    getattr(U, action)(site.root)
+    assert site.calls.index("asked to stop") < site.calls.index("closed")
+
+
+def test_answer_no_leaves_the_app_running(U, site, monkeypatch):
+    monkeypatch.setattr(U, "request_stop", lambda *a: site.calls.append("asked to stop"))
+    site.answer = "n"
+    U.update(site.root)
+    assert "asked to stop" not in site.calls
+
+
+@pytest.mark.parametrize("action", ["update", "revert"])
+def test_a_late_second_window_leaves_the_app_running(U, site, monkeypatch, action):
+    if action == "revert":
+        U.update(site.root)
+    monkeypatch.setattr(U, "request_stop", lambda *a: site.calls.append("asked to stop"))
+
+    def answer(*_):                              # another window finishes while this question is open
+        write(site.root, {"VERSION": "9.9.9\n"})
+        return "y"
+    monkeypatch.setattr("builtins.input", answer)
+    assert getattr(U, action)(site.root) == 1
+    assert "asked to stop" not in site.calls
+
+
+@pytest.mark.parametrize("action", ["update", "revert"])
+@pytest.mark.parametrize("stopped_by", [KeyboardInterrupt, "another window"])
+def test_app_is_reopened_when_closing_leads_nowhere(U, site, monkeypatch, action, stopped_by):
+    if action == "revert":
+        U.update(site.root)
+    site.calls.clear()
+    monkeypatch.setattr(U, "request_stop", lambda *a: True)
+    monkeypatch.setattr(U, "port_free", lambda h, p: True)
+
+    def hold(h, p):
+        if stopped_by is KeyboardInterrupt:
+            raise KeyboardInterrupt
+        write(site.root, {"VERSION": "9.9.9\n"})
+        return io.BytesIO()
+    monkeypatch.setattr(U, "hold_port", hold)
+    if stopped_by is KeyboardInterrupt:
+        with pytest.raises(KeyboardInterrupt):
+            getattr(U, action)(site.root)
+    else:
+        assert getattr(U, action)(site.root) == 1
+    assert site.calls[-1] == "start"
+
+
+def test_port_free(U):
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0)); s.listen()
+        port = s.getsockname()[1]
+        assert not U.port_free("0.0.0.0", port)
+    assert U.port_free("0.0.0.0", port)

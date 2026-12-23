@@ -13,7 +13,8 @@ if errorlevel 1 (
     echo Installing Flask, openpyxl, waitress and segno...
     python -m pip install -r requirements.txt --quiet
 )
-python app.py
+rem One line, because an update can replace this file while it runs. 42 = closed by the updater.
+python app.py & if errorlevel 42 if not errorlevel 43 exit /b
 echo.
 echo Job Manager stopped.
 pause
