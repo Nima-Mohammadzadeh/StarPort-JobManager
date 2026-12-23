@@ -27,7 +27,7 @@ To go back to the version before, double-click **`revert.bat`**. If the update c
 since, it stops and says so, because going back would lose that work. Publish a fixed release and run `update.bat` instead.
 
 - Every desktop screen shows **Update required** with what's new when a release newer than the installed one is out. The host PC
-  asks GitHub every half hour; `config.ini` `[updates]` `check = no` turns it off.
+  asks GitHub every 10 minutes; `config.ini` `[updates]` `check = no` turns it off.
 - Only tagged releases (`3.10.0` or `v3.10.0`) are offered. A version on `main` without a tag is not.
 - The old files are kept in `backups\before-update-...`, for the last 5 updates.
 - Keep the updater window open until it says Done. If you close it early and Job Manager is closed, start `run.bat`.

@@ -13,6 +13,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Changed
+- The app checks for a new release every 10 minutes instead of every half hour.
+
 ## [3.14.2] - 2026-12-23
 
 ### Fixed
