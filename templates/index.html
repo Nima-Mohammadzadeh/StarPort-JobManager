@@ -6,6 +6,7 @@
 <title>Job Manager</title>
 {% include '_theme_init.html' %}
 {% include '_confetti.html' %}
+{% include '_job_progress.html' %}
 <style>
 :root{
   /* Palette: cool teal-grey neutrals carry ~90% of the screen; teal means "click me / selected";
@@ -160,6 +161,7 @@ table.jobs{width:100%;border-collapse:collapse}
 .hold-band>div{flex:1;min-width:0;overflow-wrap:anywhere}.hold-band b{display:block;font-size:14.5px}
 .hold-why{font-size:12.5px;color:var(--muted);max-width:190px;overflow-wrap:anywhere;margin-top:2px;white-space:normal}.hold-alt{display:none}.jobs.g-status .hold-alt{display:block;max-width:none}
 .d-head .hold-band{margin:0 0 10px}
+#d-progress{margin:0 0 10px}#w-progress .jl-line{max-width:760px}#w-progress .jl-next{margin-top:3px}
 .hold-band.proof-band{background:var(--amber-soft);color:var(--amber);flex-wrap:wrap}.proof-band>div{min-width:200px}
 .rdy-n{display:flex;align-items:center;gap:10px}
 .rdy-epc.i{width:112px;text-transform:uppercase}.rdy-epc::placeholder{text-transform:none}.rdy-bad{grid-column:2/-1;color:var(--red);font-size:13px;font-weight:600}.rdy-bad:empty{display:none}
@@ -3320,7 +3322,7 @@ async function proofImportRun(btn) {
 
 /* ───────────────────────── drawer ───────────────────────── */
 let OPEN_SEQ = 0, NAV_ID = null;
-const FOLD = {notes: true, info: true, files: false};   // which drawer sections are open (kept between jobs)
+const FOLD = {progress: false, notes: true, info: true, files: false};   // which drawer sections are open (kept between jobs)
 async function openJob(id, keepRoll) {
   const seq = ++OPEN_SEQ;                              // quick J/K presses: only the last request renders
   NAV_ID = id;
@@ -3486,6 +3488,7 @@ function renderDrawer(keepRoll) {
     </div>`;
   $('#d-head').innerHTML = `
     ${holdBand(j, 'holdEdit()')}${proofBand(j)}
+    <div id="d-progress">${jobLineHtml(j.progress, {id: j.id, links: true, all: true, open: FOLD.progress})}</div>
     <dl class="jm-tiles">
       ${tile('Due', j.due_date ? dueHtml(j, localIso()) : '<span class="sub">Not set</span>')}
       ${tile(j.job_type === 'special' ? 'Quantity' : 'To encode', fmt(total_qty || j.quantity), (j.overage_pct ? `<small>incl. +${j.overage_pct}% overage</small>` : '') + (addedQty ? `<small>${fmt(baseQty)} + ${fmt(addedQty)} added</small>` : ''))}
@@ -5501,6 +5504,14 @@ async function loadPrinters() {
 }
 const busyOn = (name, job, roll) => PRINTERS.busy.find(b => b.printer.toLowerCase() === name.toLowerCase() && !(b.job_id === job && b.roll_number === roll));
 
+/* A step on the progress line opens where its work is done. It never changes the job. */
+function jobLineFold(open) { FOLD.progress = open; }
+function jobLineGo(to, id) {
+  if (to === 'ready') readyOpen(jobOpen() ? 'd' : 'w', id);
+  else if (to === 'rolls') { if (jobOpen()) trackJob(id); else { const n = pickDefaultRoll(WORK.rolls); if (n) openRoll(n); } }
+  else if (to === 'rewind') window.open('/rewind#/job/' + id, '_blank');
+  else if (to === 'archive') { closeDrawer(); showView('archive'); }
+}
 function trackJob(id) { closeDrawer(); showView('rolls'); openWork(id); }
 
 const workBusy = () => { const a = document.activeElement, p = $('#pausebox');
@@ -5784,6 +5795,7 @@ function renderWork() {
         <button class="btn" onclick="window.open('/jobs/${j.id}/roll-sheet?print=1','_blank')" ${rolls.length ? '' : 'disabled'}>Print roll sheet</button>
         <button class="btn" onclick="openJob(${j.id})">Job details</button></div>
       ${holdBand(j, "workStatus('On Hold')")}${proofBand(j)}
+      <div id="w-progress">${jobLineHtml(j.progress, {id: j.id, links: true})}</div>
       <div class="wh-l2">${importantNotesHtml()}</div>
     </div>
     <div class="w-body2 ${PANEL_OPEN || !currentRoll() ? '' : 'closed'}">

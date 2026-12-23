@@ -25,6 +25,7 @@ The list on **Jobs** shows what is stuck: rolls left running overnight, finished
 
 Click a job to open it on the right.
 
+- The line at the top shows how far the job is and what to do next. **All steps** has the times and what's still open. The rewind check is only a reminder: Job Manager doesn't record it, so it is never ticked.
 - The main button is the job's next step.
 - Completing a job with rolls not done? Pick **Mark rolls complete** or **Leave not complete**. **✕** goes back.
 - **Edit** changes the ticket details.

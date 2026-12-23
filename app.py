@@ -57,6 +57,7 @@ import holds as HOLDS
 import job_proof as JPROOF
 import host_stop
 import ready as READY
+import job_progress as PROGRESS
 import epc_sample as SAMPLE
 import attention as ATTN
 from generators import decode_epc
@@ -1886,6 +1887,7 @@ def api_job_detail(job_id):
             conn.commit()
         job["proof"] = JPROOF.view(conn, job)
         job["ready"] = _ready_view(conn, job)
+        job["progress"] = _progress(conn, job, rolls, job)
     RIBBON.with_ribbon(job)
     return jsonify({"job": job, "rolls": rolls, "notes": notes, "files": _list_files(job["folder_path"]),
                     "total_qty": total, "additions": additions, "serial_ranges": ranges,
@@ -2157,6 +2159,11 @@ def _ready_view(conn, job):
         return None
     serials = ", ".join(f"{r['start']:,} to {r['end']:,}" for r in job_serial_ranges(conn, job))
     return READY.view(conn, job, job_total_qty(conn, job) if job["quantity"] else None, serials and f"Serials {serials}")
+
+
+def _progress(conn, job, rolls, seen):
+    """The job's progress line. seen holds the hold, ready and proof already worked out for this answer."""
+    return PROGRESS.view(conn, job, rolls, seen["hold"], seen["ready"], seen["proof"], get_settings()["auto_archive_hours"])
 
 
 def _not_ready(conn, job):
@@ -2578,6 +2585,7 @@ def api_rewind_job(job_id):
         job["proof"] = JPROOF.view(conn, full)
         job["ready"] = _ready_view(conn, full)
         rolls = ensure_rolls(conn, full)
+        job["progress"] = _progress(conn, full, rolls, job)
         notes = _notes(conn, job_id)
     keep = ("roll_number", "quantity", "serial_start", "serial_end", "epc_start", "epc_end", "status",
             "started_at", "started_by", "paused_at", "paused_by", "completed_at", "completed_by", "printer")
