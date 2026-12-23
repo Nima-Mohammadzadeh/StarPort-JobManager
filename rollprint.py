@@ -136,6 +136,11 @@ def submit(html_path, job_dir, label, note):
     _q.put((html_path, job_dir, label, note))
 
 
+def idle():
+    """True when no sheet is queued or printing."""
+    return not _q.unfinished_tasks
+
+
 def wait_idle():
     """Block until everything queued has been handled (tests)."""
     _q.join()

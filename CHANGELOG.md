@@ -47,6 +47,12 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Themes: text is easier to read in every theme, on every screen and on the handhelds. This covers status labels, main buttons, small grey text, hint text in boxes and switched-off buttons.
 - Themes: error messages stand out in the dark themes. In Midnight and Vice they looked like ordinary messages, and in Dark the text was hard to see.
 
+### Changed
+- `update.bat` and `revert.bat` close Job Manager themselves, after running saves, backups and roll sheets have finished. While it closes, new saves are refused with a short message. A Job Manager on 3.12.0 or older is still closed by hand.
+
+### Fixed
+- A very long number typed as a label size can no longer tie up the app. File names built from typed text are checked to stay inside their folder.
+
 ## [3.12.0] - 2026-12-22
 
 ### Added

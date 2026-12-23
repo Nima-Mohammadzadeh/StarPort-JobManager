@@ -31,7 +31,7 @@ from html import escape
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 
-from flask import Flask, jsonify, render_template, request, send_file, abort, Response
+from flask import Flask, g, jsonify, render_template, request, send_file, abort, Response
 
 from config import (DB_PATH, Z_DRIVE_BASE, Z_IS_DEFAULT, SERIAL_REGISTRY_DIR, THUMBNAIL_DIR, LABEL_FONTS_DIR, CONFIG_INI,
                     HOST, PORT, SYSTEM, PROOF_AUTO_PRINT, READY_NEW_JOBS, UPDATE_CHECK, validate_and_prepare)
@@ -51,9 +51,11 @@ import proofs as PROOFS
 import proof_library as PLIB
 import proof_pdf as PROOF_PDF
 import proof_todo as PTODO
+from safe import inside
 import rollprint as ROLLPRINT
 import holds as HOLDS
 import job_proof as JPROOF
+import host_stop
 import ready as READY
 import epc_sample as SAMPLE
 import attention as ATTN
@@ -78,6 +80,37 @@ EDITABLE    = ["title", "job_ticket", "customer", "status", "due_date", "notes",
                "inlay_type", "part_number", "po_number", "label_size", "ribbon", "material", "ribbon_color"]
 
 app = Flask(__name__)
+
+STOP_WAIT_SECONDS = 60          # how long the updater's stop waits for saves and backups to finish
+
+
+@app.before_request
+def _count_save():
+    """Saves are counted, so a stop for an update waits for them and lets no new one start."""
+    if request.method in ("GET", "HEAD", "OPTIONS") or request.path == "/api/host/stop":
+        return None
+    if not host_stop.GATE.enter():
+        return jsonify({"error": "Job Manager is updating. Try again in a few minutes."}), 503
+    g.counted_save = True
+    return None
+
+
+@app.teardown_request
+def _save_done(_exc):
+    if g.pop("counted_save", False):
+        host_stop.GATE.leave()
+
+
+@app.route("/api/host/stop", methods=["POST"])
+def api_host_stop():
+    """update.py asks the app to close. Only from this PC, with the token written at start."""
+    if request.remote_addr not in ("127.0.0.1", "::1", HOST) or not host_stop.token_matches(request.headers.get("X-Stop-Token")):
+        return jsonify({"error": "Only the updater on the host PC can do this."}), 403
+    if not host_stop.GATE.stop(STOP_WAIT_SECONDS, lambda: not _backup_lock.locked() and ROLLPRINT.idle() and host_stop.sent()):
+        return jsonify({"error": "Job Manager is still busy saving."}), 409
+    print("[APP] Closing for an update.")
+    host_stop.exit_soon()
+    return jsonify({"success": True})
 app.config["MAX_CONTENT_LENGTH"] = 250 * 1024 * 1024   # uploads into job folders
 
 
@@ -2958,8 +2991,11 @@ def api_job_file(job_id, rel):
         job = _load_job(conn, job_id)
     if not job or not job["folder_path"]:
         abort(404)
-    root   = os.path.realpath(job["folder_path"])
-    target = os.path.realpath(os.path.join(root, rel))
+    root = os.path.realpath(job["folder_path"])
+    try:
+        target = os.path.realpath(inside(job["folder_path"], rel))
+    except ValueError:
+        abort(404)
     if os.path.commonpath([root, target]) != root or not os.path.isfile(target):
         abort(404)
     return send_file(target, as_attachment=not target.lower().endswith((".html", ".pdf", ".png", ".jpg")))
@@ -3442,12 +3478,17 @@ def _tokens(t):
 
 def _sizes(text):
     """All 'W x H' sizes in a string, as sorted float pairs."""
-    out = []
-    for a, b in re.findall(r"(\d*\.?\d+)\s*[xX×]\s*(\d*\.?\d+)", text or ""):
-        try:
-            out.append(tuple(sorted((float(a), float(b)))))
-        except ValueError:
-            pass
+    out, nums, i = [], list(re.finditer(r"[\d.]+", text or "")), 0    # numbers first: no backtracking regex
+    while i + 1 < len(nums):
+        a, b = nums[i], nums[i + 1]
+        if text[a.end():b.start()].strip() in ("x", "X", "×"):
+            try:
+                out.append(tuple(sorted((float(a.group()), float(b.group())))))
+                i += 2
+                continue
+            except ValueError:
+                pass
+        i += 1
     return out
 
 
@@ -3627,6 +3668,10 @@ def _tpl_rel_dir(root, file_path):
 
 
 def _tpl_stat_update(conn, path):
+    root = os.path.realpath(_tpl_root())
+    path = os.path.realpath(path)
+    if not path.startswith(root + os.sep):
+        return
     try:
         st = os.stat(path)
     except OSError:
@@ -3905,6 +3950,10 @@ def _tpl_save_upload(f, dest):
         return "That file is empty"
     if len(data) > TPL_MAX_BYTES:
         return "That file is larger than 200 MB"
+    try:
+        dest = inside(_tpl_root(), dest)
+    except ValueError:
+        return "That folder is outside Master Templates"
     tmp = dest + ".uploading"
     try:
         with open(tmp, "wb") as fh:
@@ -3925,8 +3974,12 @@ def api_template_rename(tid):
     stem, bad = _clean_name(json_body().get("name"))
     if bad:
         return err(bad)
-    old = row["file_path"]
-    new = os.path.join(os.path.dirname(old), stem + ".btw")
+    root = _tpl_root()
+    try:
+        old = inside(root, row["file_path"])
+        new = inside(root, os.path.join(os.path.dirname(old), stem + ".btw"))
+    except ValueError:
+        return err("That template is outside Master Templates")
     if _same(new) == _same(old):
         return jsonify({"success": True})
     if os.path.exists(new):
@@ -3935,11 +3988,14 @@ def api_template_rename(tid):
         return err("The file isn't on disk any more. Rescan Master Templates.")
     try:
         os.rename(old, new)
-        root = _tpl_root()
         old_stem = os.path.splitext(os.path.basename(old))[0]
+        prev = os.path.join(root, "_Previous versions")
+        prev = os.path.realpath(prev)
         for v in _tpl_versions(root, old_stem):           # keep the version history with the template
-            src = os.path.join(root, "_Previous versions", v["file"])
-            os.rename(src, os.path.join(root, "_Previous versions", stem + v["file"][len(old_stem):]))
+            src = os.path.realpath(os.path.join(prev, v["file"]))
+            dst = os.path.realpath(os.path.join(prev, stem + v["file"][len(old_stem):]))
+            if src.startswith(prev + os.sep) and dst.startswith(prev + os.sep):
+                os.rename(src, dst)
     except OSError as e:
         return err(str(e))
     with DB.connect() as conn:
@@ -3990,11 +4046,18 @@ def api_template_duplicate(tid):
                             os.path.splitext(os.path.basename(row["file_path"]))[0] + " copy")
     if bad:
         return err(bad)
-    new = os.path.join(os.path.dirname(row["file_path"]), stem + ".btw")
+    try:
+        src = inside(_tpl_root(), row["file_path"])
+        new = inside(_tpl_root(), os.path.join(os.path.dirname(src), stem + ".btw"))
+    except ValueError:
+        return err("That template is outside Master Templates")
     if os.path.exists(new):
         return err(f'A template called "{stem}" is already in that folder')
+    if not (src.startswith(os.path.normpath(os.path.abspath(_tpl_root())) + os.sep)
+            and new.startswith(os.path.normpath(os.path.abspath(_tpl_root())) + os.sep)):
+        return err("That template is outside Master Templates")
     try:
-        shutil.copy2(row["file_path"], new)
+        shutil.copy2(src, new)
     except OSError as e:
         return err(str(e))
     with DB.connect() as conn:
@@ -4066,7 +4129,10 @@ def api_template_version_download(tid, fname):
     row = _tpl_get(tid)
     root = _tpl_root()
     vdir = os.path.join(root, "_Previous versions")
-    p = os.path.join(vdir, os.path.basename(fname))
+    try:
+        p = inside(vdir, os.path.basename(fname))
+    except ValueError:
+        return err("Version not found", 404)
     stem = os.path.splitext(os.path.basename(row["file_path"]))[0] if row else None
     if not row or not os.path.basename(fname).startswith(stem + " (replaced ") or not os.path.isfile(p):
         return err("Version not found", 404)
@@ -4104,8 +4170,11 @@ def api_template_upload():
     stem, bad = _clean_name(os.path.basename(f.filename))
     if bad:
         return err(bad)
-    dest_dir = os.path.join(root, *parts)
-    dest = os.path.join(dest_dir, stem + ".btw")
+    try:
+        dest_dir = inside(root, os.path.join(root, *parts))
+        dest = inside(root, os.path.join(dest_dir, stem + ".btw"))
+    except ValueError:
+        return err("That folder is outside Master Templates")
     if os.path.exists(dest):
         return err(f'"{stem}.btw" is already in that folder. Use Replace file on it instead.')
     try:
@@ -4204,8 +4273,10 @@ def start_template_sync():
     def run():
         while True:
             try:
-                r = sync_templates()
-                print(f"  [TPL] {r['found']} templates, {r['added']} new" if r["success"] else f"  [TPL] {r['error']}")
+                with host_stop.GATE.work() as ok:
+                    if ok:
+                        r = sync_templates()
+                        print(f"  [TPL] {r['found']} templates, {r['added']} new" if r["success"] else f"  [TPL] {r['error']}")
             except Exception as e:
                 print(f"  [TPL] sync failed: {e}")
             time.sleep(6 * 3600)
@@ -4263,7 +4334,7 @@ def _thumb_save(tid, data, ext):
     ext = next(e for e in (".png", ".jpg", ".jpeg", ".gif", ".webp") if e == ext)
     old = _thumb_for(tid)
     os.makedirs(THUMBNAIL_DIR, exist_ok=True)
-    path = os.path.join(THUMBNAIL_DIR, f"{int(tid)}{ext}")
+    path = inside(THUMBNAIL_DIR, f"{int(tid)}{ext}")
     tmp = path + ".saving"
     with open(tmp, "wb") as fh:
         fh.write(data)
@@ -4902,8 +4973,10 @@ def _start_backup_scheduler():
     interval = s["backup_interval_hours"] * 3600
 
     def one():
-        r = make_backup()
-        print(f"  [BAK] {'saved ' + r['file'] if r['success'] else 'FAILED: ' + r['error']}")
+        with host_stop.GATE.work() as ok:
+            if ok:
+                r = make_backup()
+                print(f"  [BAK] {'saved ' + r['file'] if r['success'] else 'FAILED: ' + r['error']}")
 
     def run():
         if stop.wait(BACKUP_STARTUP_DELAY):
@@ -4998,7 +5071,8 @@ def start_auto_archive():
     def run():
         while True:
             try:
-                n = auto_archive_completed()
+                with host_stop.GATE.work() as ok:
+                    n = auto_archive_completed() if ok else 0
                 if n:
                     print(f"  [ARCHIVE] {n} finished job(s) archived automatically")
             except Exception as e:
@@ -5012,8 +5086,9 @@ def start_serial_keeper():
         while True:
             time.sleep(60)
             try:
-                if SS.health()["pending"]:
-                    _log_conflicts(SS.sync_pending()["conflicts"])
+                with host_stop.GATE.work() as ok:
+                    if ok and SS.health()["pending"]:
+                        _log_conflicts(SS.sync_pending()["conflicts"])
             except Exception as e:
                 print(f"  [SER] sync failed: {e}")
     threading.Thread(target=run, daemon=True, name="serial-keeper").start()
@@ -5138,7 +5213,9 @@ def tool_checklist():
         r = generate_checklist_html(tmp, j)
         if not r.get("success"):
             return Response(f"Checklist error: {escape(str(r.get('error')))}", status=500)
-        html = open(r["path"], encoding="utf-8").read()
+        made = [f for f in os.listdir(tmp) if f.endswith(".html")]      # the one checklist just written there
+        with open(os.path.join(tmp, made[0]), encoding="utf-8") as fh:
+            html = fh.read()
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     if request.args.get("print") == "1":
@@ -5193,7 +5270,9 @@ def tool_database():
         info = generate_db_files(tmp, upc, start, total, qty_db)
         files = info["files"]
         if len(files) == 1:
-            buf = io.BytesIO(open(files[0], "rb").read())
+            made = [os.path.join(d, f) for d, _, fs in os.walk(tmp) for f in fs]   # the one database file just written
+            with open(made[0], "rb") as fh:
+                buf = io.BytesIO(fh.read())
             name = f"{label} - {os.path.basename(files[0])}"
         else:
             buf = io.BytesIO()
@@ -5252,6 +5331,7 @@ if __name__ == "__main__":
         print("=" * 64)
         raise SystemExit(1)
     serial_startup()
+    host_stop.write_token(os.path.dirname(os.path.abspath(__file__)), HOST, PORT)
     init_backup_state()
     start_backup_scheduler()
     start_template_sync()
@@ -5267,9 +5347,10 @@ if __name__ == "__main__":
     if os.environ.get("JM_NO_BROWSER") != "1":
         threading.Timer(2.0, lambda: __import__("webbrowser").open(f"http://localhost:{PORT}")).start()
     try:
-        from waitress import serve        # multi-user production server (pure Python, Windows-friendly)
+        from waitress.server import create_server        # multi-user production server (pure Python, Windows-friendly)
         print("[APP] Serving with waitress")
-        serve(app, host=HOST, port=PORT, threads=16)
+        host_stop.SERVER = create_server(app, host=HOST, port=PORT, threads=16)
+        host_stop.SERVER.run()
     except ImportError:
         print("[APP] waitress not installed; using Flask's built-in server")
         app.run(host=HOST, port=PORT, debug=False, threaded=True)
