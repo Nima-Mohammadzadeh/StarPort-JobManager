@@ -13,6 +13,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+## [3.14.0] - 2026-12-23
+
 ### Added
 - Archive: tick jobs and move them all back to jobs with one button.
 - Archive: Export CSV downloads every archived job that matches the search and filters, for Excel.
