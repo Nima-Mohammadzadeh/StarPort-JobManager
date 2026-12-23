@@ -14,6 +14,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ## [Unreleased]
 
 ### Added
+- Every desktop screen shows "Update required" with what's new when a newer release is out. `[updates] check = no` in `config.ini` turns it off.
+- After an update, pages left open say Job Manager was updated and offer Reload.
 - Tools > Suggestions box: anyone can send an idea or a problem, with or without a name. The suggestions hub lists the open ones. Complete saves who worked on it and when. Clear drops one, and it can be put back for 30 days.
 - Tools > Ribbon inventory: rolls on hand for every stocked ribbon, what the open jobs still need, and what is left after them. Reorder shows when fewer than 12 rolls are left (each ribbon's reorder point can be changed), and Short when the jobs need more than there is. In, Out and typed counts are kept with a name.
 - Ribbon estimate: New job, the job's details and Roll tracking show how many ribbon rolls to pull. Roll length, gap between labels and waste are in Settings > Shared settings. Colored ribbons count as 300 m rolls and hang tags as no gap.
