@@ -36,7 +36,7 @@ immediately after. Stale locks (>30s old) are automatically broken to
 prevent zombie locks from crashed processes.
 """
 
-from safe_paths import contained
+from safe import inside
 import os
 import time
 import socket
@@ -68,11 +68,11 @@ def _thread_lock_for(upc: str) -> threading.Lock:
 
 # ── File paths ────────────────────────────────────────────────────────────────
 def _registry_path(upc: str) -> str:
-    return contained(REGISTRY_DIR, os.path.join(REGISTRY_DIR, f"{upc}.txt"))     # a UPC can never name a file elsewhere
+    return inside(REGISTRY_DIR, f"{upc}.txt")     # a UPC can never name a file elsewhere
 
 
 def _lock_path(upc: str) -> str:
-    return contained(REGISTRY_DIR, os.path.join(REGISTRY_DIR, f"{upc}.lock"))
+    return inside(REGISTRY_DIR, f"{upc}.lock")
 
 
 # ── Cross-process file lock ───────────────────────────────────────────────────

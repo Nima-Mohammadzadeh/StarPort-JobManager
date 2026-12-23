@@ -51,7 +51,7 @@ import proofs as PROOFS
 import proof_library as PLIB
 import proof_pdf as PROOF_PDF
 import proof_todo as PTODO
-from safe_paths import contained
+from safe import inside
 import rollprint as ROLLPRINT
 import holds as HOLDS
 import job_proof as JPROOF
@@ -2921,8 +2921,11 @@ def api_job_file(job_id, rel):
         job = _load_job(conn, job_id)
     if not job or not job["folder_path"]:
         abort(404)
-    root   = os.path.realpath(job["folder_path"])
-    target = os.path.realpath(os.path.join(root, rel))
+    root = os.path.realpath(job["folder_path"])
+    try:
+        target = os.path.realpath(inside(job["folder_path"], rel))
+    except ValueError:
+        abort(404)
     if os.path.commonpath([root, target]) != root or not os.path.isfile(target):
         abort(404)
     return send_file(target, as_attachment=not target.lower().endswith((".html", ".pdf", ".png", ".jpg")))
@@ -3775,7 +3778,7 @@ def _tpl_save_upload(f, dest):
     if len(data) > TPL_MAX_BYTES:
         return "That file is larger than 200 MB"
     try:
-        dest = contained(_tpl_root(), dest)
+        dest = inside(_tpl_root(), dest)
     except ValueError:
         return "That folder is outside Master Templates"
     tmp = dest + ".uploading"
@@ -3800,8 +3803,8 @@ def api_template_rename(tid):
         return err(bad)
     root = _tpl_root()
     try:
-        old = contained(root, row["file_path"])
-        new = contained(root, os.path.join(os.path.dirname(old), stem + ".btw"))
+        old = inside(root, row["file_path"])
+        new = inside(root, os.path.join(os.path.dirname(old), stem + ".btw"))
     except ValueError:
         return err("That template is outside Master Templates")
     if _same(new) == _same(old):
@@ -3871,8 +3874,8 @@ def api_template_duplicate(tid):
     if bad:
         return err(bad)
     try:
-        src = contained(_tpl_root(), row["file_path"])
-        new = contained(_tpl_root(), os.path.join(os.path.dirname(src), stem + ".btw"))
+        src = inside(_tpl_root(), row["file_path"])
+        new = inside(_tpl_root(), os.path.join(os.path.dirname(src), stem + ".btw"))
     except ValueError:
         return err("That template is outside Master Templates")
     if os.path.exists(new):
@@ -3953,7 +3956,10 @@ def api_template_version_download(tid, fname):
     row = _tpl_get(tid)
     root = _tpl_root()
     vdir = os.path.join(root, "_Previous versions")
-    p = os.path.join(vdir, os.path.basename(fname))
+    try:
+        p = inside(vdir, os.path.basename(fname))
+    except ValueError:
+        return err("Version not found", 404)
     stem = os.path.splitext(os.path.basename(row["file_path"]))[0] if row else None
     if not row or not os.path.basename(fname).startswith(stem + " (replaced ") or not os.path.isfile(p):
         return err("Version not found", 404)
@@ -3992,8 +3998,8 @@ def api_template_upload():
     if bad:
         return err(bad)
     try:
-        dest_dir = contained(root, os.path.join(root, *parts))
-        dest = contained(root, os.path.join(dest_dir, stem + ".btw"))
+        dest_dir = inside(root, os.path.join(root, *parts))
+        dest = inside(root, os.path.join(dest_dir, stem + ".btw"))
     except ValueError:
         return err("That folder is outside Master Templates")
     if os.path.exists(dest):
@@ -4125,7 +4131,7 @@ def api_thumb_put(tid):
     if old:
         os.remove(old)
     os.makedirs(THUMBNAIL_DIR, exist_ok=True)
-    path = os.path.join(THUMBNAIL_DIR, f"{tid}{ext}")
+    path = inside(THUMBNAIL_DIR, f"{tid}{ext}")
     with open(path, "wb") as fh:
         fh.write(data)
     with DB.connect() as conn:
