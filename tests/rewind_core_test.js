@@ -116,6 +116,17 @@ test('a held trigger does not repeat the label for 1.5 s, but the next label is 
   assert.strictEqual(c.push(B, 2400), true);
 });
 
+test('one message with two different tags is refused even when one of them was just used', () => {
+  for (const text of [A + '\n' + B, B + '\r\n' + A]) {
+    const c = createCollector();
+    c.push(A, 0);
+    assert.strictEqual(c.due(400).kind, 'one');
+    assert.strictEqual(c.push(text, 500), true);
+    assert.deepStrictEqual(c.due(900), {kind: 'many', epcs: text.split(/\r?\n/)});
+    assert.strictEqual(c.push(A + '\n' + A, 1000), false);    // the held trigger still says nothing by itself
+  }
+});
+
 test('two tags typed slowly in one pull are still refused', () => {
   const c = createCollector();
   c.push(A, 0);

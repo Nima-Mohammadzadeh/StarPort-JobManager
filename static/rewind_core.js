@@ -57,20 +57,17 @@
 
   /* ── one label per trigger pull (the floor page's rule) ── */
   /* Reads that arrive close together are one pull: one distinct tag is used, two or more are refused. A used tag
-     is ignored for cooldownMs (a held trigger). One text may hold several tags on separate lines. */
+     is ignored for cooldownMs (a held trigger), but not in a text that also holds another tag: that is two labels.
+     One text may hold several tags on separate lines. */
   function createCollector({burstMs = 400, cooldownMs = 1500} = {}) {
     let tags = [], lastAt = 0, used = {tag: '', until: 0};
     return {
       push(text, now) {
-        let taken = false;
-        for (const line of String(text == null ? '' : text).split(/[\r\n]+/)) {
-          const tag = line.trim();
-          if (!tag || (tag === used.tag && now < used.until)) continue;
-          if (!tags.includes(tag)) tags.push(tag);
-          lastAt = now;
-          taken = true;
-        }
-        return taken;
+        const read = [...new Set(String(text == null ? '' : text).split(/[\r\n]+/).map(line => line.trim()).filter(Boolean))];
+        if (!read.length || (read.length === 1 && read[0] === used.tag && now < used.until)) return false;
+        for (const tag of read) if (!tags.includes(tag)) tags.push(tag);
+        lastAt = now;
+        return true;
       },
       activity(now) {                        // a keystroke while a burst is open keeps it open (slow typing)
         if (tags.length) lastAt = now;

@@ -624,6 +624,34 @@ test('Finish waits for the label being checked, and says so', async () => {
   assert.strictEqual(d.r.state().finishWhy, '');
 });
 
+test('a scan made while Finish is on its way is not dropped without a word', async () => {
+  for (const [send, sent, want, tone] of [
+    [false, null, 'Roll 3 finished. The last label was not checked.', 'warn'],
+    [true, null, 'Roll 3 finished. Reprint 2 sent (1 label). The last label was not checked.', 'warn'],
+    [true, {status: 500, data: {error: 'Disk full.'}}, 'Roll 3 finished, but the reprint request wasn\'t sent. Disk full. The last label was not checked.', 'bad']]) {
+    for (const looking of [true, false]) {                                 // its lookup is under way, or the pull is still open
+      const slow = held(), d = await device().ready();
+      d.on['POST /api/jobs/7/rolls/3/rewound'] = () => slow.reply;
+      d.on['POST /api/rewind/lookup'] = () => held().reply;
+      if (sent) d.on['POST /api/jobs/7/reprints/send'] = () => sent;
+      const done = d.r.finish(send);
+      if (looking) await d.scan(epc(1205)); else d.r.scan(epc(1205));
+      slow.answer({status: 200, data: {success: true}});
+      await done;
+      assert.deepStrictEqual(d.r.state().notice, {tone, text: want});
+    }
+  }
+});
+
+test('a scan already answered when Finish succeeds needs no warning', async () => {
+  const slow = held(), d = await device({on: {'POST /api/jobs/7/rolls/3/rewound': () => slow.reply}}).ready();
+  const done = d.r.finish(false);
+  await d.scan(epc(1205));
+  slow.answer({status: 200, data: {success: true}});
+  await done;
+  assert.deepStrictEqual(d.r.state().notice, {tone: 'ok', text: 'Roll 3 finished.'});
+});
+
 test('a new label starts without the last one\'s reason, but a range keeps its reason to the end', async () => {
   const d = await device().ready();
   await d.scan(epc(1204));
@@ -669,12 +697,13 @@ test('removing or undoing while a finish is under way says why nothing happened'
 /* A device with its screen. `v` is what the page shows. */
 async function screen({pinned = true, on, requests = []} = {}) {
   const d = await device({pinned, on}).ready(job(), requests);
-  const v = {html: '', warn: '', several: 0, looked: [], reason: null, focused: 0, list: true};
+  const v = {html: '', warn: '', several: 0, looked: [], reason: null, focused: 0, list: true, box: ''};
   d.v = v;
   d.s = createScreen({rewinder: d.r, now: () => d.clock, feedback: good => d.sounds.push(good), onList: () => v.list,
     lookup: (raw, fromList, quiet, stale) => v.looked.push({raw, fromList, quiet, stale}),
     view: {show: html => { v.html = html; v.warn = ''; }, hide: () => { v.html = ''; v.warn = ''; }, warn: text => { v.warn = text; },
-           several: () => { v.several++; }, reason: text => { v.reason = text; }, focusScan: () => { v.focused++; }}});
+           several: () => { v.several++; }, reason: text => { v.reason = text; }, focusScan: () => { v.focused++; },
+           takeTyped: whole => { const text = v.box; if (!whole(text)) return ''; v.box = ''; return text; }}});
   d.wait = async ms => { for (let t = 0; t < ms; t += 50) { d.clock += 50; d.s.tick(); } await settle(); };
   d.sounds.length = 0;
   return d;
@@ -879,12 +908,82 @@ test('Mark bad tapped before the typed tag settles does not mark the label befor
   assert.strictEqual(d.r.state().card.detail, 'Label 204 of 2,500');
 });
 
+test('a tag waiting in the scan box is taken before a button acts on the label before it', async () => {
+  const taps = {'Mark bad': d => d.s.markBad(), 'Range from': d => d.s.rangeFrom(), Finish: d => d.s.finishRoll(false),
+                'Finish and send': d => d.s.finishRoll(true)};
+  for (const [name, tapped] of Object.entries(taps)) {
+    const d = await screen();
+    d.s.scan(rfid(epc(1300)));
+    await d.wait(400);
+    d.v.box = epc(1204);
+    tapped(d);
+    assert.strictEqual(d.v.box, '', name);
+    await d.wait(700);
+    assert.deepStrictEqual([d.calledTo('/marks').length, d.calledTo('/rewound').length, d.r.state().rangeFrom], [0, 0, null], name);
+    assert.strictEqual(d.r.state().card.detail, 'Label 204 of 2,500', name);
+  }
+});
+
+test('a tag waiting in the scan box replaces a range that was about to be marked', async () => {
+  const d = await screen();
+  d.s.scan(rfid(epc(1310)));
+  await d.wait(400);
+  d.s.rangeFrom();
+  d.s.scan(rfid(epc(1318)));
+  await d.wait(400);
+  assert.match(d.r.state().confirm, /310 to 318/);
+  d.v.box = epc(1204);
+  d.s.confirmRange();
+  await settle();
+  assert.deepStrictEqual(d.calledTo('/marks'), []);
+  assert.match(d.r.state().notice.text, /were not marked/);
+});
+
+test('half a tag in the scan box is left alone', async () => {
+  const d = await screen();
+  d.s.scan(rfid(epc(1300)));
+  await d.wait(400);
+  d.v.box = '3000';
+  d.s.markBad();
+  await settle();
+  assert.deepStrictEqual([d.v.box, d.calledTo('/marks').length], ['3000', 1]);
+});
+
+test('a scan that closes the Other box gives the scan box the focus', async () => {
+  const d = await screen();
+  d.s.scan(rfid(epc(1300)));
+  await d.wait(400);
+  d.r.setReason('Other');
+  d.v.focused = 0;
+  d.s.scan(rfid(epc(1300)));                                               // a held trigger closes nothing
+  assert.strictEqual(d.v.focused, 0);
+  d.s.scan(rfid(epc(1204)));
+  assert.deepStrictEqual([d.r.state().reason, d.v.focused], ['', 1]);
+  await d.wait(400);
+  d.s.rangeFrom();
+  d.r.setReason('Other');
+  d.s.scan(rfid(epc(1210)));                                               // a range keeps its reason, and the box
+  assert.deepStrictEqual([d.r.state().reason, d.v.focused], ['Other', 1]);
+});
+
+test('RFID: a message with the label just used and another one is several labels', async () => {
+  for (const pinned of [true, false]) {
+    const d = await screen({pinned});
+    d.s.scan(rfid(epc(1204)));
+    await d.wait(400);
+    d.s.scan(rfid(epc(1204) + '\n' + epc(1205)));
+    await d.wait(400);
+    if (pinned) assert.strictEqual(d.r.state().card.title, 'Several labels'); else assert.strictEqual(d.v.several, 1);
+    assert.strictEqual(pinned ? d.calledTo('lookup').length : d.v.looked.length, 1);
+  }
+});
+
 test('names that cannot be loaded say so and can be tried again', async () => {
   for (const reply of [NO_NET, {status: 500, data: {error: 'x'}}, {status: 200, data: {}}]) {
     const d = device({pinned: false, on: {'GET /api/rewind/config': () => reply}});
     let html = '', done = 0;
     const s = createScreen({rewinder: d.r, now: () => d.clock, feedback() {}, onList: () => true, lookup() {},
-      view: {show: h => { html = h; }, hide: () => { html = ''; }, warn() {}, several() {}, reason() {}, focusScan() {}}});
+      view: {show: h => { html = h; }, hide: () => { html = ''; }, warn() {}, several() {}, reason() {}, focusScan() {}, takeTyped: () => ''}});
     const first = s.pickName(() => done++);
     assert.match(html, /Loading names…/);
     await first;

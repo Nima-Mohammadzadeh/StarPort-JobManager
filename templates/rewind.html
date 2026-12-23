@@ -528,6 +528,12 @@ const SC = RewindPage.createScreen({
     several: () => { $(route().job === null ? '#lmsg' : '#smsg').innerHTML = '<div class="smsg bad">Several labels were read. Move closer to one label and pull again.</div>'; },
     reason: text => { $('#rwother').value = text; },
     focusScan,
+    takeTyped: whole => {
+      const box = $('#scan'), text = box.value;
+      if (!whole(text)) return '';
+      clearTimeout(scanTimer); box.value = '';
+      return text;
+    },
   },
 });
 const closedJob = () => !!(S.d && (S.d.job.archived_at || S.d.job.status === 'Cancelled'));
@@ -596,7 +602,7 @@ function startRewind(n) { SC.withName(() => { RW.start(S.d, n); render(); window
 
 $('#who').onclick = () => SC.pickName();
 $('#rwbad').onclick = () => SC.markBad();
-$('#rwfrom').onclick = () => RW.rangeFrom();
+$('#rwfrom').onclick = () => SC.rangeFrom();
 $('#rwconfirm').onclick = () => SC.confirmRange();
 $('#rwcancel').onclick = () => RW.cancelRange();
 $('#rwsend').onclick = () => SC.finishRoll(true);

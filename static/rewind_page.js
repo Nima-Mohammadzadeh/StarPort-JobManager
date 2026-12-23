@@ -11,7 +11,8 @@
      go(hash, reply)                        open another screen, with the scan that led there
    createScreen({rewinder, view, now, feedback, lookup, onList})
      every scan comes in at scan({text, source}); call tick() every 50 ms
-     view: show(html), hide(), warn(text) for the dialog; several(), reason(text) for the reason box, focusScan()
+     view: show(html), hide(), warn(text) for the dialog; several(), reason(text) for the reason box, focusScan(),
+           takeTyped(whole) empties the scan box and gives its text when whole(text), else ''
      lookup(raw, fromList, quiet, stale)    look a tag up outside rewinding; drop the answer when stale()
    createConnection(draw)                   offline, and set(offline), which draws when the screen shows otherwise
    nextFocus(count, at, back)               the button Tab goes to inside a dialog
@@ -442,9 +443,13 @@
         }
         if (!isOk(r) || r.data.success !== true) { say('bad', `Roll ${roll} wasn't finished. ${why(r)}`); return undefined; }
         const sent = andSend ? await sendDraft(job) : {text: ''};
-        if (pin && pin.job === job && pin.roll === roll) leave(`#/job/${job}`);
-        if (sent.problem) say('bad', `Roll ${roll} finished, but ${sent.problem}`);
-        else say('ok', `Roll ${roll} finished. ${sent.text}`.trim());
+        let missed = '';
+        if (pin && pin.job === job && pin.roll === roll) {
+          if (cur && cur.card.tone === 'wait') missed = ' The last label was not checked.';    // scanned after the tap
+          leave(`#/job/${job}`);
+        }
+        if (sent.problem) say('bad', `Roll ${roll} finished, but ${sent.problem}${missed}`);
+        else say(missed ? 'warn' : 'ok', `Roll ${roll} finished. ${sent.text}`.trim() + missed);
         return 'done';
       });
     }
@@ -589,10 +594,11 @@
       const tags = [...new Set(String(text == null ? '' : text).split(/[\r\n]+/).map(t => t.trim()).filter(Boolean))];
       if (!tags.length) return;
       if (rewinder.pinned) {
-        if (rewinder.scan(text, options) && dialog) {       // its question was about the label before
-          close();
-          view.focusScan();
-        }
+        const other = rewinder.state().reason === 'Other';
+        if (!rewinder.scan(text, options)) return;
+        if (dialog) close();                                // its question was about the label before
+        else if (!other || rewinder.state().reason === 'Other') return;
+        view.focusScan();                                   // the dialog or the reason box had the focus
       } else if (dialog) {
         refuse();
       } else if (source === 'rfid') {                       // one label per pull: tick() has the answer
@@ -639,13 +645,21 @@
       view.focusScan();
     }
 
+    /* A tag typed a moment ago, in either box, comes before what a button does. */
+    function takeTyped() {
+      takeReason();
+      const text = view.takeTyped(wholeTags);
+      if (text) scan({text, source: 'typed'});
+    }
+
     return {
       scan, tick, tap, close, key, ask, pickName, withName, reasonInput,
       reasonEnter() { takeReason(); view.focusScan(); },
-      markBad() { takeReason(); rewinder.markBad(); },
-      confirmRange() { takeReason(); rewinder.confirmRange(); },
+      markBad() { takeTyped(); rewinder.markBad(); },
+      rangeFrom() { takeTyped(); rewinder.rangeFrom(); },
+      confirmRange() { takeTyped(); rewinder.confirmRange(); },
       async finishRoll(andSend) {
-        takeReason();
+        takeTyped();
         if (await rewinder.finish(andSend) !== 'not_done') return;
         ask('Encoding hasn\'t marked this roll done. Finish anyway?', 'Finish anyway', () => rewinder.finish(andSend, true));
       },
