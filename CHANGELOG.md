@@ -13,6 +13,13 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Changed
+- Templates: the page opens on pictures, newest first, and each card says when the file was last changed. The list view has a Last modified column. Customers on the left have initials and when they were last updated. The Folders switch only shows when templates are kept in folders.
+
+### Fixed
+- Templates: the customer list reads the team's naming, Customer_UPC_LabelSize and Customer_NoUPC_LabelSize. Before, almost every template was listed under Other, and a job's saved copy (JOB-0104 - ...) showed as its own customer. Names that follow no pattern go by a known customer name at the start, or by the jobs that used the file or its UPC.
+- Tests can no longer reach the real Master Templates folder. A test run on a PC with Z: mapped had made empty folders there (-1, 5, [1], abc, inf, True).
+
 ## [3.14.0] - 2026-12-23
 
 ### Added

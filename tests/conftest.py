@@ -101,6 +101,10 @@ class JM:
     def set_backup_dir(self):
         conn = self.app.get_db()
         conn.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('backup_dir', ?)", (self.backups,))
+        # Never the real Master Templates: its default is a Z: path, and a test run on a PC with Z: mapped once made
+        # folders there ("-1", "abc", "True" ...). A missing folder here is still "not reachable", like an unmapped Z:.
+        conn.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('btw_template_dir', ?)",
+                     (os.path.join(self.root, "no_master_templates"),))
         conn.commit(); conn.close()
         os.makedirs(self.backups, exist_ok=True)
 
