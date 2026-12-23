@@ -13,6 +13,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+## [3.14.1] - 2026-12-23
+
 ### Fixed
 - Templates: adding a template with no customer or folder picked now puts it at the top level. It was refused as "outside Master Templates".
 - Templates on a network drive: a new or replaced template gets its date again. Without it, New job and Batch add could pick an older version of a label, and Older version was missing on the Templates page.
