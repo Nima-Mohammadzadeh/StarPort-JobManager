@@ -115,7 +115,7 @@ def _enable_auto_archive(jm):
     assert client(jm).post("/api/settings", json={"auto_archive_hours": 1}).status_code == 200
 
 
-def _age_completion(jm, jid, hours=48):
+def _age_completion(jm, jid, hours=169):       # past the week a job waits for rolls nobody has rewound
     conn = jm.app.get_db()
     conn.execute("UPDATE jobs SET completed_at=datetime('now','localtime',?) WHERE id=?", (f"-{hours} hours", jid))
     conn.commit(); conn.close()

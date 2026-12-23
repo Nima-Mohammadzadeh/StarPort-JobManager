@@ -115,6 +115,11 @@ def waiting(conn):
     return [r[0] for r in conn.execute("SELECT id FROM reprint_requests WHERE status='building' ORDER BY sent_at, id")]
 
 
+def _labels(items):
+    """The labels these items cover, each one once however often it was marked."""
+    return {(i["roll_number"], n) for i in items for n in range(i["serial_from"], i["serial_to"] + 1)}
+
+
 def work(conn, rid):
     """What building this request's file needs, or None when there is nothing to build. rev is read first, so a
     change made while the rest is read or the file is built shows up in finish()."""
@@ -127,9 +132,44 @@ def work(conn, rid):
     items = conn.execute("SELECT roll_number, serial_from, serial_to FROM reprint_items WHERE request_id=?",
                          (rid,)).fetchall()
     # In label order, and each label once however often it was marked.
-    labels = sorted({(i["roll_number"], n) for i in items for n in range(i["serial_from"], i["serial_to"] + 1)})
+    labels = sorted(_labels(items))
     return {"rev": row["rev"], "seq": row["seq"], "error": row["error"], "files": json.loads(row["files"] or "[]"),
             "job": dict(job), "serials": [n for _, n in labels], "rolls": sorted({roll for roll, _ in labels})}
+
+
+UNPRINTED = "('draft','building','ready','failed')"
+
+
+def _on_rolls(conn, job_id, roll_numbers):
+    """The items on these rolls that are not printed yet."""
+    return conn.execute(f"""SELECT i.* FROM reprint_items i JOIN reprint_requests r ON r.id=i.request_id
+        WHERE r.job_id=? AND r.status IN {UNPRINTED}
+              AND i.roll_number IN ({','.join('?' * len(roll_numbers))})""", (job_id, *roll_numbers)).fetchall()
+
+
+def unprinted_labels(conn, job_id, roll_numbers) -> int:
+    """How many labels on these rolls wait to be printed, in drafts and requests."""
+    return len(_labels(_on_rolls(conn, job_id, roll_numbers)))
+
+
+def bad_labels(conn, job_id) -> dict:
+    """{roll number: labels marked}, printed or not."""
+    items = conn.execute("""SELECT i.* FROM reprint_items i JOIN reprint_requests r ON r.id=i.request_id
+                            WHERE r.job_id=? AND r.status<>'cancelled'""", (job_id,)).fetchall()
+    count = {}
+    for roll, _ in _labels(items):
+        count[roll] = count.get(roll, 0) + 1
+    return count
+
+
+def cancelled_files(conn, job_id) -> list:
+    """[(request id, paths)] of the job's cancelled requests that still list files."""
+    return [(r["id"], json.loads(r["files"])) for r in conn.execute(
+        "SELECT id, files FROM reprint_requests WHERE job_id=? AND status='cancelled' AND files<>'[]'", (job_id,))]
+
+
+def set_files(conn, rid, files):
+    conn.execute("UPDATE reprint_requests SET files=? WHERE id=?", (json.dumps(files), rid))
 
 
 def view(conn, job):
@@ -184,6 +224,21 @@ def remove_mark(conn, job_id, uid, who):
         return False
     conn.execute("UPDATE reprint_requests SET rev=rev+1 WHERE id=?", (draft["id"],))
     return True
+
+
+def drop_roll_marks(conn, job_id, roll_numbers, now) -> int:
+    """Take these rolls' labels out of drafts and unprinted requests, because the rolls will be made again. A sent
+    request goes back to building, or is cancelled when nothing is left in it. Returns how many labels went.
+    The caller holds the write lock, and deletes the files of cancelled requests after its commit."""
+    items = _on_rolls(conn, job_id, roll_numbers)
+    conn.executemany("DELETE FROM reprint_items WHERE id=?", [(i["id"],) for i in items])
+    for rid in {i["request_id"] for i in items}:
+        conn.execute("""UPDATE reprint_requests SET rev=rev+1, status=CASE
+                          WHEN status='draft' THEN 'draft'
+                          WHEN EXISTS (SELECT 1 FROM reprint_items i WHERE i.request_id=reprint_requests.id) THEN 'building'
+                          ELSE 'cancelled' END
+                        WHERE id=?""", (rid,))
+    return len(_labels(items))
 
 
 def send(conn, job_id, who, now):

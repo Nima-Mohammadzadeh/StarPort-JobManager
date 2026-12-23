@@ -1616,7 +1616,16 @@ ROLL_SUMMARY = """(SELECT COUNT(*) FROM job_rolls r WHERE r.job_id=j.id) AS roll
                   (SELECT COUNT(*) FROM job_rolls r WHERE r.job_id=j.id
                      AND r.status IN ('complete','verified')) AS roll_done,
                   (SELECT COUNT(*) FROM job_rolls r WHERE r.job_id=j.id AND r.status='running') AS roll_running,
-                  (SELECT COUNT(*) FROM job_rolls r WHERE r.job_id=j.id AND r.status='paused') AS roll_paused"""
+                  (SELECT COUNT(*) FROM job_rolls r WHERE r.job_id=j.id AND r.status='paused') AS roll_paused,
+                  (SELECT COUNT(*) FROM job_rolls r WHERE r.job_id=j.id AND r.rewound_at IS NOT NULL) AS roll_rewound"""
+
+REWIND_WAIT_HOURS = 168        # auto-archive waits this long for rolls that nobody has finished rewinding
+
+
+def _all_rewound(job):
+    """SQL: the job `job` (a table name or alias) has rolls, and every one of them has been rewound."""
+    return (f"(EXISTS (SELECT 1 FROM job_rolls r WHERE r.job_id={job}.id) AND NOT EXISTS "
+            f"(SELECT 1 FROM job_rolls r WHERE r.job_id={job}.id AND r.rewound_at IS NULL))")
 
 
 @app.route("/api/jobs")
@@ -1777,6 +1786,9 @@ def api_job_detail(job_id):
         if not job:
             return err("Job not found", 404)
         rolls = ensure_rolls(conn, job)
+        bad = REPRINTS.bad_labels(conn, job_id)
+        for r in rolls:
+            r["bad_labels"] = bad.get(r["roll_number"], 0)
         notes = _notes(conn, job_id)
         additions = job_additions(conn, job_id)
         ranges = job_serial_ranges(conn, job)
@@ -1935,7 +1947,7 @@ def api_roll_update(job_id, roll_number):
     data = json_body()
     return _set_rolls(job_id, [roll_number], data.get("status", "complete"),
                       text_of(data, "operator")[:40] or actor(),
-                      text_of(data, "note")[:2000], data.get("hold_ok") is True)
+                      text_of(data, "note")[:2000], data.get("hold_ok") is True, data.get("reprints_ok") is True)
 
 
 @app.route("/api/jobs/<int:job_id>/rolls/<int:roll_number>/printer", methods=["POST"])
@@ -2330,7 +2342,8 @@ def api_rolls_bulk(job_id):
     if not nums:
         return err("Select at least one roll")
     return _set_rolls(job_id, nums, data.get("status", "complete"),
-                      text_of(data, "operator")[:40] or actor(), hold_ok=data.get("hold_ok") is True)
+                      text_of(data, "operator")[:40] or actor(), hold_ok=data.get("hold_ok") is True,
+                      reprints_ok=data.get("reprints_ok") is True)
 
 
 def _ranges(nums):
@@ -2419,7 +2432,58 @@ def _lock_job(conn, job_id):
     return _load_job(conn, job_id)
 
 
-def _set_rolls(job_id, nums, status, who, note="", hold_ok=False):
+@app.route("/api/jobs/<int:job_id>/rolls/<int:roll_number>/rewound", methods=["POST"])
+def api_roll_rewound(job_id, roll_number):
+    """Finish: the rewinder has checked this roll. undo takes it back. The encoding status never changes."""
+    data = json_body()
+    who, undo = _reprint_who(data), data.get("undo") is True
+    if not who:
+        return err("Enter your name first")
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+        if not job:
+            return err("Job not found", 404)
+        if (blocked := _roll_edit_blocked(job)):
+            return blocked
+        ensure_rolls(conn, job)
+        job = _lock_job(conn, job_id)
+        if not job:
+            return err("Job not found", 404)
+        if (blocked := _roll_edit_blocked(job)):
+            return blocked
+        where = "WHERE job_id=? AND roll_number=?"
+        row = conn.execute(f"SELECT status, rewound_at FROM job_rolls {where}", (job_id, roll_number)).fetchone()
+        if not row:
+            return err("Roll not found", 404)
+        if bool(row["rewound_at"]) == undo:                  # else it is already as asked: the first Finish is kept
+            if not undo and row["status"] not in ("complete", "verified") and data.get("not_done_ok") is not True:
+                return err(f"Roll {roll_number} is not marked done in encoding.", 409, not_done=True)
+            ts = now_str()
+            conn.execute(f"UPDATE job_rolls SET rewound_at=?, rewound_by=? {where}",
+                         (None, None, job_id, roll_number) if undo else (ts, who, job_id, roll_number))
+            conn.execute("UPDATE jobs SET updated_at=? WHERE id=?", (ts, job_id))
+            log_activity(conn, "rewind", job_id, f"{job_label(job)}: roll {roll_number} "
+                         + ("rewound mark undone" if undo else "rewound"), who)
+        saved = dict(conn.execute(f"SELECT rewound_at, rewound_by FROM job_rolls {where}",
+                                  (job_id, roll_number)).fetchone())
+        conn.commit()
+    return jsonify({"success": True, **saved})
+
+
+def _remove_cancelled_reprint_files(job):
+    """Delete the files of the job's cancelled reprints, and keep listed the ones that can't be deleted.
+    Call after the commit: the folder is on the share, so the database must not be locked meanwhile."""
+    with DB.connect() as conn:
+        cancelled = REPRINTS.cancelled_files(conn, job["id"])
+    for rid, files in cancelled:
+        left = _delete_reprint_files(job["folder_path"], files)
+        _report_unremoved(left)
+        with DB.connect() as conn:
+            REPRINTS.set_files(conn, rid, left)
+            conn.commit()
+
+
+def _set_rolls(job_id, nums, status, who, note="", hold_ok=False, reprints_ok=False):
     """Roll states: pending (not started) → running (in progress) ⇄ paused → complete.
     Any state can be reset to pending. An optional note (e.g. why it was paused) is
     saved on the roll."""
@@ -2441,12 +2505,24 @@ def _set_rolls(job_id, nums, status, who, note="", hold_ok=False):
                 f"SELECT 1 FROM job_rolls WHERE job_id=? AND status<>'running' AND roll_number IN ({','.join('?' * len(nums))})",
                 (job_id, *nums)).fetchone() and (asks := _hold_asks(conn, job, {"hold_ok": hold_ok})):
             return asks
-        ts, changed, words = now_str(), [], []
+        # A reset roll is made again, so its labels that wait for reprint go. Ask first, counted under the lock.
+        marked = {n: REPRINTS.unprinted_labels(conn, job_id, [n]) for n in nums} if status == "pending" else {}
+        labels = sum(marked.values())
+        if labels and not reprints_ok:
+            return err(f"{labels} label{'s are' if labels > 1 else ' is'} marked for reprint. Resetting removes "
+                       f"{'them' if labels > 1 else 'it'}.", 409, reprint_labels=labels)
+        ts, changed, words, cleared = now_str(), [], [], []
         for n in nums:
-            row = conn.execute("SELECT status FROM job_rolls WHERE job_id=? AND roll_number=?", (job_id, n)).fetchone()
-            if not row or row["status"] == status:
+            row = conn.execute("SELECT status, rewound_at FROM job_rolls WHERE job_id=? AND roll_number=?",
+                               (job_id, n)).fetchone()
+            # A roll already not started is still reset when it has marks or was rewound.
+            if not row or (row["status"] == status and not (status == "pending" and (marked[n] or row["rewound_at"]))):
                 continue
             before = row["status"]
+            if row["rewound_at"] and (status == "pending" or (before in ("complete", "verified") and status != "complete")):
+                conn.execute("UPDATE job_rolls SET rewound_at=NULL, rewound_by=NULL WHERE job_id=? AND roll_number=?",
+                             (job_id, n))
+                cleared.append(n)
             if status == "complete":
                 conn.execute("""UPDATE job_rolls SET status='complete', completed_at=?, completed_by=?,
                 started_at=COALESCE(started_at, ?), started_by=COALESCE(started_by, ?), paused_at=NULL, paused_by=NULL
@@ -2471,6 +2547,8 @@ def _set_rolls(job_id, nums, status, who, note="", hold_ok=False):
                 WHERE job_id=? AND roll_number=?""", (job_id, n))
                 words.append("reset to not started")
             changed.append(n)
+        if labels:
+            REPRINTS.drop_roll_marks(conn, job_id, nums, datetime.now())
         if changed:
             if status != "pending":
                 READY.passed(conn, job, datetime.now())
@@ -2487,8 +2565,15 @@ def _set_rolls(job_id, nums, status, who, note="", hold_ok=False):
             kind = {"complete": "roll", "running": "roll_start", "paused": "roll_pause", "pending": "roll_undo"}[status]
             log_activity(conn, kind, job_id, f"{job_label(job)}: {label} {_ranges(changed)} {word}"
                          + (", started while on hold" if status == "running" and job["status"] == "On Hold" else "")
-                         + (f" — {note[:80]}" if note else "") + _roll_progress(conn, job_id), who)
+                         + (f" — {note[:80]}" if note else "") + _roll_progress(conn, job_id)
+                         + (f"; {labels} label{'s' if labels > 1 else ''} taken off reprints" if labels else ""), who)
+            if cleared:
+                log_activity(conn, "rewind", job_id, f"{job_label(job)}: rewound mark cleared on "
+                             f"roll{'s' if len(cleared) > 1 else ''} {_ranges(cleared)}", who)
         conn.commit()
+    if labels:
+        wake_reprint_worker()
+        _remove_cancelled_reprint_files(job)
     return jsonify({"success": True, "changed": changed})
 
 
@@ -2747,11 +2832,17 @@ def api_rewind_jobs():
     """Jobs the rewind operators pick from.
     view=open (default): every open job in encoding: priority jobs first, then In Progress,
     then newest first, so a job created a minute ago is near the top.
-    view=running: only jobs marked In Progress. view=done: recently completed."""
+    view=running: only jobs marked In Progress. view=done: the 40 most recently changed completed jobs,
+    plus every job completed in the last 7 days that still has a roll to rewind."""
     view = request.args.get("view", "open")
-    where = {"done": "j.status='Complete'",
+    waiting = lambda a: f"(COALESCE({a}.completed_at, '') > ? AND NOT {_all_rewound(a)})"
+    since = f"{datetime.now() - timedelta(hours=REWIND_WAIT_HOURS):%Y-%m-%d %H:%M:%S}"
+    params = (since, since) if view == "done" else ()
+    where = {"done": f"""j.status='Complete' AND ({waiting('j')} OR j.id IN (SELECT id FROM jobs x
+                 WHERE x.status='Complete' AND x.archived_at IS NULL AND NOT {waiting('x')}
+                 ORDER BY x.updated_at DESC LIMIT 40))""",
              "open": "j.status IN ('Pending','In Progress','On Hold')"}.get(view, "j.status='In Progress'")
-    order = ("j.updated_at DESC LIMIT 40" if view == "done" else
+    order = ("j.updated_at DESC" if view == "done" else
              "(j.priority_rank IS NULL), j.priority_rank, CASE j.status WHEN 'In Progress' THEN 0 "
              "WHEN 'Pending' THEN 1 ELSE 2 END, j.created_at DESC")
     with DB.connect() as conn:
@@ -2759,9 +2850,10 @@ def api_rewind_jobs():
         (SELECT COUNT(*) FROM job_rolls r WHERE r.job_id=j.id) AS roll_total,
         (SELECT COUNT(*) FROM job_rolls r WHERE r.job_id=j.id AND r.status IN ('complete','verified')) AS roll_done,
         (SELECT COUNT(*) FROM job_rolls r WHERE r.job_id=j.id AND r.status IN ('running','paused')) AS roll_running,
+        (SELECT COUNT(*) FROM job_rolls r WHERE r.job_id=j.id AND r.rewound_at IS NOT NULL) AS roll_rewound,
         (SELECT COUNT(*) FROM job_notes n WHERE n.job_id=j.id AND n.important=1) AS important_count,
         (SELECT COUNT(*) FROM job_notes n WHERE n.job_id=j.id) AS note_count
-        FROM jobs j WHERE j.archived_at IS NULL AND {where} ORDER BY {order}""")]
+        FROM jobs j WHERE j.archived_at IS NULL AND {where} ORDER BY {order}""", params)]
         READY.attach(conn, HOLDS.attach(conn, rows))
         count = lambda w: conn.execute(f"SELECT COUNT(*) FROM jobs j WHERE j.archived_at IS NULL AND {w}").fetchone()[0]
         counts = {"running": count("j.status='In Progress'"), "open": count("j.status IN ('Pending','In Progress','On Hold')")}
@@ -2784,9 +2876,12 @@ def api_rewind_job(job_id):
         job["ready"] = _ready_view(conn, full)
         rolls = ensure_rolls(conn, full)
         notes = _notes(conn, job_id)
+        bad = REPRINTS.bad_labels(conn, job_id)
     keep = ("roll_number", "quantity", "serial_start", "serial_end", "epc_start", "epc_end", "status",
-            "started_at", "started_by", "paused_at", "paused_by", "completed_at", "completed_by", "printer")
-    return jsonify({"job": job, "rolls": [{**{k: r.get(k) for k in keep}, "can_mark": REPRINTS.can_mark(full, r)}
+            "started_at", "started_by", "paused_at", "paused_by", "completed_at", "completed_by", "printer",
+            "rewound_at", "rewound_by")
+    return jsonify({"job": job, "rolls": [{**{k: r.get(k) for k in keep}, "can_mark": REPRINTS.can_mark(full, r),
+                                           "bad_labels": bad.get(r["roll_number"], 0)}
                                           for r in rolls], "notes": notes,
                     "total_qty": production_qty(job["quantity"] or 0, job["overage_pct"] or 0) if job["quantity"] else None})
 
@@ -4494,6 +4589,12 @@ def api_rolls_from_data(job_id):
                 if started:
                     conn.rollback()
                     return err(f"{started} roll(s) of this job have been started, so the roll tracker can't be replaced.", 409)
+                why = ("has labels marked for reprint" if REPRINTS.bad_labels(conn, job_id) else
+                       "has rewound rolls" if conn.execute("SELECT 1 FROM job_rolls WHERE job_id=? AND rewound_at "
+                                                           "IS NOT NULL", (job_id,)).fetchone() else None)
+                if why:
+                    conn.rollback()
+                    return err(f"This job {why}, so the roll tracker can't be replaced.", 409)
                 conn.execute("DELETE FROM job_rolls WHERE job_id=?", (job_id,))
                 _insert_rolls(conn, job_id, p["rolls"])
                 conn.execute("UPDATE jobs SET lpr=?, updated_at=? WHERE id=?", (lpr, now_str(), job_id))
@@ -5036,23 +5137,31 @@ def _log_conflicts(conflicts):
 
 def auto_archive_completed():
     """Archive jobs that have been Complete for longer than the 'auto_archive_hours' setting (0 = off).
-    Same effect as the Archive button: the record, folder and serials are untouched."""
+    A job with a roll still to rewind waits at least REWIND_WAIT_HOURS, and one with a reprint not yet printed
+    stays. Same effect as the Archive button: the record, folder and serials are untouched."""
     hours = get_settings()["auto_archive_hours"]
     if hours <= 0:
         return 0
-    cutoff = (datetime.now() - timedelta(hours=hours)).strftime("%Y-%m-%d %H:%M:%S")
+    late = max(hours, REWIND_WAIT_HOURS)
+    ago = lambda h: (datetime.now() - timedelta(hours=h)).strftime("%Y-%m-%d %H:%M:%S")
     with DB.connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")                  # no mark can arrive between the check and the archiving
         jobs = [dict(r) for r in conn.execute(
-            """SELECT * FROM jobs WHERE status='Complete' AND archived_at IS NULL
-           AND completed_at IS NOT NULL AND completed_at <= ?
+            f"""SELECT *, {_all_rewound('jobs')} AS all_rewound FROM jobs WHERE status='Complete' AND archived_at IS NULL
+           AND completed_at IS NOT NULL AND completed_at <= ? AND (all_rewound OR completed_at <= ?)
            AND NOT EXISTS (SELECT 1 FROM job_rolls r WHERE r.job_id = jobs.id
-                           AND r.status NOT IN ('complete','verified'))""", (cutoff,))]
+                           AND r.status NOT IN ('complete','verified'))
+           AND NOT EXISTS (SELECT 1 FROM reprint_requests q WHERE q.job_id = jobs.id
+                           AND (q.status IN ('building','ready','failed') OR q.status = 'draft'
+                                AND EXISTS (SELECT 1 FROM reprint_items i WHERE i.request_id = q.id)))""",
+            (ago(hours), ago(late)))]
         ts, ranked = now_str(), False
         for job in jobs:
             conn.execute("UPDATE jobs SET archived_at=?, updated_at=?, priority_rank=NULL WHERE id=?", (ts, ts, job["id"]))
             ranked = ranked or job["priority_rank"] is not None
+            waited = hours if job["all_rewound"] else late
             log_activity(conn, "archived", job["id"],
-                         f"{job_label(job)} archived automatically ({hours} h after it was completed)", "System")
+                         f"{job_label(job)} archived automatically ({waited} h after it was completed)", "System")
         if ranked:
             _renumber_priority(conn); _bump_priority(conn)
         conn.commit()
