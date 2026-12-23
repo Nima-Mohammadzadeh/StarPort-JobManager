@@ -7,6 +7,7 @@ generators.py — everything that turns job numbers into encoding data
   • Encoding database files (Data/*.xlsx)
   • Quality Control sheet (job folder root)
 """
+from safe import inside
 import os
 import csv
 import math

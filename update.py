@@ -32,6 +32,7 @@ from contextlib import closing
 REPO = "Nima-Mohammadzadeh/StarPort-JobManager"
 API = f"https://api.github.com/repos/{REPO}"
 STATE = ".update.json"
+STOP_TOKEN = ".stop-token"                                  # written by the app at start (host_stop.py)
 PROTECTED = {"config.ini", "serial_registry", "backups", "template_thumbnails", "label_fonts", STATE}
 OWN_FILES = {"update.py", "update.bat", "revert.bat"}      # kept even if a release doesn't have them
 MUST_HAVE = {"VERSION", "app.py", "config.py", "run.bat", "requirements.txt"}
@@ -201,6 +202,75 @@ def hold_port(host, port, wait=600):
         if time.time() > deadline:
             raise UpdateError("Job Manager is still open, so nothing was changed. Close its window and try again.")
         time.sleep(0.2)
+
+
+def request_stop(root, host, port):
+    """Ask the running app to finish its saves and close. False when it can't be asked (not running, or an
+    older version), so the person closes the window instead."""
+    try:
+        with open(os.path.join(root, STOP_TOKEN), encoding="utf-8") as fh:
+            token = fh.read().strip()
+    except OSError:
+        return False
+    target = "127.0.0.1" if host in ("0.0.0.0", "") else host
+    conn = http.client.HTTPConnection(target, port, timeout=90)        # straight to the app, never through a proxy
+    try:
+        conn.request("POST", "/api/host/stop", headers={"X-Stop-Token": token})
+        status = conn.getresponse().status
+    except (OSError, http.client.HTTPException):
+        return False
+    finally:
+        conn.close()
+    if status == 409:
+        raise UpdateError("Job Manager is still busy saving, so nothing was changed. Try again in a minute.")
+    if status != 200:
+        return False
+    deadline = time.time() + 15
+    while time.time() < deadline:                                      # wait for it to be gone
+        try:
+            socket.create_connection((target, port), timeout=1).close()
+        except OSError:
+            break
+        time.sleep(0.2)
+    return True
+
+
+def port_free(host, port):
+    """True when nothing answers on the app's port."""
+    try:
+        socket.create_connection(("127.0.0.1" if host in ("0.0.0.0", "") else host, port), timeout=1).close()
+        return False
+    except OSError:
+        return True
+
+
+def reopen(root, paths, wait=75):
+    """Start the app again after closing it led nowhere. Waits, as it may still be finishing its saves."""
+    print("\nReopening Job Manager...")
+    deadline = time.time() + wait
+    while time.time() < deadline:
+        if port_free(paths["host"], paths["port"]):
+            start(root, paths["host"], paths["port"])
+            return
+        time.sleep(1)
+
+
+def close_app(root, paths, check):
+    """Close the app and keep its port until the work is done. check() runs once it is closed."""
+    print("Closing Job Manager. Keep this window open until it says Done.")
+    stopped, port = False, None
+    try:
+        stopped = request_stop(root, paths["host"], paths["port"])
+        port = hold_port(paths["host"], paths["port"])
+        check()
+    except BaseException as e:
+        if port:
+            port.close()
+        # Ctrl+C can land while the app is still answering the request to stop, so that counts too.
+        if stopped or isinstance(e, KeyboardInterrupt):
+            reopen(root, paths)
+        raise
+    return port
 
 
 def start(root, host, port):
@@ -427,9 +497,9 @@ def update(root):
             if not ask(f"Update to {new}? Everyone is disconnected while it runs."):
                 print("Nothing was changed.")
                 return 0
-            port = hold_port(paths["host"], paths["port"])
+            still_the_same(root, old, state)        # before closing an app another window just started
+            port = close_app(root, paths, lambda: still_the_same(root, old, state))
             try:
-                still_the_same(root, old, state)
                 return _update_closed(root, paths, release, files, old, new, protected, port)
             finally:
                 port.close()
@@ -485,9 +555,9 @@ def revert(root):
         if not ask(f"Go back to {state['from']}? Everyone is disconnected while it runs."):
             print("Nothing was changed.")
             return 0
-        port = hold_port(paths["host"], paths["port"])
+        still_the_same(root, version, state)
+        port = close_app(root, paths, lambda: still_the_same(root, version, state))
         try:
-            still_the_same(root, version, state)
             return _revert_closed(root, paths, state, port)
         finally:
             port.close()

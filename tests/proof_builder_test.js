@@ -83,7 +83,7 @@ function screen(answers = {}) {
   const node = () => ({value: '', dataset: {}, style: {}, on: {}, classList: {toggle() {}, add() {}, remove() {}, contains: () => false}, setAttribute() {}, getAttribute: () => null, removeAttribute() {},
     hasAttribute: () => false, addEventListener(t, f) { this.on[t] = f; }, querySelectorAll: () => [], querySelector: () => null, closest: () => null, focus() {}, scrollIntoView() {}, appendChild() {}, insertAdjacentElement() {}});
   const nodes = {}, w = {calls: [], confirms: [], names: 0, LabelEngine: E, LabelFonts: {list: async () => [], load: async () => false, ready: n => !n, css: () => ''}, LabelEditor: () => ({reset() {}, drawn() {}, disarm() {}, remove() {}}), META: {}, setTimeout, console,
-    addEventListener() {}, scrollTo() {}, toast() {}, showView() {}, openProof() {}, proofWho: async () => { w.names++; return true; }, confirm: t => { w.confirms.push(t); return answers.confirm !== false; },
+    addEventListener() {}, scrollTo() {}, toast() {}, showView() {}, openProof() {}, proofWho: async () => { w.names++; return true; }, ask: async q => { w.confirms.push(q.title); return answers.confirm !== false; },
     api: async (url, o) => {
       if (url === '/api/inlays') return [{name: 'EOS-241-M830', size_key: 'L', drawing: 'data:image/png;base64,AAAA'}, {name: 'EOS-261-M830', size_key: 'Y'}];
       if (o) w.calls.push([url, o.body]);
@@ -128,6 +128,16 @@ test('a new label for an item that has a proof can become its next version', asy
   await draft.builderOpen({spec: full()}); await draft.builderSave();
   assert.deepStrictEqual([draft.calls.length, draft.confirms.length], [1, 0]);
   assert.match(draft.node('msg').textContent, /already has a draft/);
+});
+test('leaving with unsaved changes asks first, and only leaves on yes', async () => {
+  for (const [confirm, left] of [[false, 0], [true, 1]]) {
+    const w = screen({confirm}); let gone = 0;
+    await w.builderOpen({spec: full()});
+    w.type('customer', 'Changed');
+    assert.strictEqual(w.builderLeave(() => { gone += w.builderLeave() ? 1 : 0; }), false);
+    await new Promise(r => setTimeout(r));
+    assert.deepStrictEqual([gone, w.confirms, w.builderDirty()], [left, ['Leave without saving?'], !left]);
+  }
 });
 test('Make PDF asks who is doing it, even when the draft is already saved', async () => {
   const w = screen();

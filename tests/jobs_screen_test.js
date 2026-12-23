@@ -7,7 +7,7 @@ const path = require('node:path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'templates', 'index.html'), 'utf8');
 const m = html.match(/\/\* jobs-screen-logic:start \*\/([\s\S]*?)\/\* jobs-screen-logic:end \*\//);
 assert.ok(m, 'jobs-screen-logic markers not found in templates/index.html');
-const {jsSideTab, jsAttnVisible, jsIsLate} = new Function(m[1] + '; return {jsSideTab, jsAttnVisible, jsIsLate};')();
+const {jsSideTab, jsAttnVisible, jsIsLate, jsEmptyText} = new Function(m[1] + '; return {jsSideTab, jsAttnVisible, jsIsLate, jsEmptyText};')();
 
 test('a saved tab is kept', () => {
   assert.strictEqual(jsSideTab('activity'), 'activity');
@@ -19,6 +19,13 @@ test('nothing saved or a bad value falls back to Priority', () => {
   assert.strictEqual(jsSideTab('bogus'), 'priority');
 });
 
+test('an empty job table says why', () => {
+  assert.strictEqual(jsEmptyText('', 'all'), 'No jobs yet.');
+  assert.strictEqual(jsEmptyText('', 'On Hold'), 'No jobs with this status.');
+  assert.strictEqual(jsEmptyText('', 'late'), 'No jobs are late.');
+  assert.strictEqual(jsEmptyText('acme', 'all'), 'No jobs match that search.');
+  assert.strictEqual(jsEmptyText('acme', 'late'), 'No jobs match that search with this status.');
+});
 test('the attention list shows 3 lines, then Show all', () => {
   const items = Array.from({length: 10}, (_, i) => ({key: 'k' + i}));
   const a = jsAttnVisible(items, false);

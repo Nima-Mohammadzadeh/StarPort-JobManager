@@ -9,6 +9,7 @@ import os
 import random
 import struct
 import sys
+import time
 import zlib
 
 site = sys.argv[1]
@@ -65,11 +66,13 @@ def fake_btw(seed, kb):
     return b"MOCK-BTW\x00" + random.Random(seed).randbytes(kb * 1024)
 
 
-def put(rel, seed, kb):
+def put(rel, seed, kb, days=None):
     path = os.path.join(MASTER, *rel.split("/"))
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "wb") as fh:
         fh.write(fake_btw(seed, kb))
+    changed = time.time() - 86400 * (seed * 37 % 400 if days is None else days)
+    os.utime(path, (changed, changed))
     return path
 
 
@@ -80,8 +83,10 @@ for ci, cust in enumerate(CUSTOMERS):
         n += 1; put(f"{cust}/{cust} - {upc}.btw", n, rnd.randint(40, 700))
     for desc in rnd.sample(DESCRIPTIONS, rnd.randint(0, 2)):
         n += 1; put(f"{cust}/{cust} - {desc}.btw", n, rnd.randint(40, 700))
-for upc in UPCS[:2]:                                      # an older subfolder, to show nesting
-    n += 1; put(f"Acme Apparel/Archive 2024/Acme Apparel - {upc} (old layout).btw", n, 220)
+for upc in UPCS[:2]:                                      # an older subfolder, to show nesting and older versions
+    n += 1; put(f"Acme Apparel/Archive 2024/Acme Apparel - {upc} (old layout).btw", n, 220, days=700)
+    if not os.path.exists(os.path.join(MASTER, "Acme Apparel", f"Acme Apparel - {upc}.btw")):
+        n += 1; put(f"Acme Apparel/Acme Apparel - {upc}.btw", n, 220, days=12)
 for name in ("Blank 4x2 RFID master", "Blank 2x3 hang tag master", "Blank 1x2 care label master"):
     n += 1; put(f"Generic/{name}.btw", n, 120)
 n += 1; put("Needs sorting - Initech sample.btw", n, 90)            # a top-level file
