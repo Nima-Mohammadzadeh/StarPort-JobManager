@@ -27,6 +27,7 @@
 html,body{margin:0;height:100%}
 body{font:14px/1.45 var(--sans);color:var(--ink);background:var(--canvas)}
 button,input,select,textarea{font:inherit;color:inherit}
+::placeholder{color:var(--muted);opacity:1}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
@@ -63,7 +64,7 @@ button.conn:hover{text-decoration:underline}
 .btn.quiet{border-color:transparent;background:transparent}
 .btn.quiet:hover{background:var(--sunk)}
 .btn.sm{padding:4px 10px;font-size:13px}
-.btn:disabled{opacity:.5;cursor:default}
+html .btn.btn:disabled:disabled{background:var(--sunk-2);border-color:var(--line);color:var(--muted);cursor:default}
 label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);font-weight:500}
 label.f span.hint{font-weight:400;font-size:12px;order:3}
 input.i,select.i,textarea.i{border:1px solid var(--line-strong);border-radius:var(--r);padding:7px 10px;background:var(--field,var(--surface));color:var(--ink);width:100%}
@@ -171,7 +172,7 @@ table.jobs{width:100%;border-collapse:collapse}
 .rdy-m{width:20px;height:20px;border-radius:50%;border:2px solid var(--line-strong);display:grid;place-items:center;font-size:12px;font-weight:700;line-height:1}.rdy-l:not(.open) .rdy-m{background:var(--green);border-color:var(--green);color:var(--surface)}
 .rdy-a{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;max-width:300px}.rdy-hand{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;color:var(--muted);font-size:12.5px}
 @media (max-width:560px){.rdy-a{grid-column:2/-1;justify-content:flex-start;max-width:none}}
-.hold-rs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.hold-rs .btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#fff)}
+.hold-rs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.hold-rs .btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-fill)}
 .attn-w{font-size:13.5px;min-width:0}.attn-w small{display:block;color:var(--muted);font-size:12.5px}
 .attn-tk{background:none;border:0;padding:0;font:inherit;font-weight:700;font-family:var(--data);color:var(--ink);cursor:pointer;text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:2px}
 .attn-tk:hover{color:var(--accent)}
@@ -191,7 +192,7 @@ table.jobs{width:100%;border-collapse:collapse}
 .jm-more .menu select{margin:2px 4px 4px;width:calc(100% - 8px)}
 .jm-more .menu .st-row{display:flex;gap:6px;align-items:center;padding:2px 4px 4px}
 .jm-more .menu .st-row select{margin:0;flex:1;min-width:0;width:auto}
-.jm-more .menu .st-row .st-go{flex:none;border:1px solid var(--accent);background:var(--accent);color:#fff}
+.jm-more .menu .st-row .st-go{flex:none;border:1px solid var(--accent);background:var(--accent);color:var(--on-fill)}
 .jm-more .menu .st-row .st-go:hover{background:var(--accent-dark)}
 .jm-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:0 28px;padding:4px 24px 24px;align-items:start}
 .jm-col{min-width:0}
@@ -236,6 +237,7 @@ table.jobs{width:100%;border-collapse:collapse}
 .modal{background:var(--surface);border-radius:10px;box-shadow:0 20px 50px rgba(0,0,0,.25);width:min(980px,100%)}
 .modal.wide{width:min(1400px,100%)}
 .modal.narrow{width:min(460px,100%)}
+#ov-ask .m-head h2,#ask-body{overflow-wrap:anywhere}#ask-body p{margin:0;font-size:14px;line-height:1.45}
 .m-head{display:flex;align-items:center;padding:16px 22px;border-bottom:1px solid var(--line)}
 .m-head h2{margin:0;font-size:18px;font-weight:650}
 .m-head .x{margin-left:auto}
@@ -322,7 +324,17 @@ table.jobs{width:100%;border-collapse:collapse}
 .tl-f .c{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 .tl-f svg{width:15px;height:15px;flex:none;color:var(--muted)}
 .tl-f.on svg{color:var(--accent-dark)}
-.tl-folders>.btn{margin-top:6px}
+.tl-folders .btn{margin-top:6px}
+.tl-by{display:flex;margin-bottom:8px}.tl-by button{flex:1}
+#tl-cq{margin-bottom:6px;padding:6px 9px;font-size:13px}
+.tl-c{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px;width:100%;text-align:left;border:0;background:none;border-radius:var(--r);padding:6px 8px;cursor:pointer;font-size:13.5px;color:var(--ink)}
+.tl-c:hover{background:var(--sunk)}
+.tl-c.on{background:var(--accent-soft);color:var(--accent-dark)}
+.tl-c .n{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tl-c .c,.tl-c .s{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.tl-c .s{grid-column:1/-1}
+.tl-old{display:inline-block;font-size:11.5px;font-weight:600;color:var(--amber-ink);background:var(--amber-soft);border-radius:4px;padding:0 6px;white-space:nowrap}
+.tl-nm .tl-old{margin-left:6px}
 .tl-main{background:var(--surface);border:1px solid var(--line);border-radius:8px;min-width:0}
 .tl-path{padding:9px 12px;border-bottom:1px solid var(--line);font-size:13px;color:var(--muted);display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .tl-path b{color:var(--ink);font-weight:650}
@@ -383,7 +395,7 @@ table.tl-table{width:100%;border-collapse:collapse}
 .tl-table .sub,.td-sec .sub{color:var(--muted);font-size:12.5px}
 .tl-table .th-sort{display:inline-flex;align-items:center;gap:5px;border:0;background:none;padding:0;font:inherit;font-weight:600;color:inherit;cursor:pointer;white-space:nowrap}
 .tl-table .th-sort.on,.tl-table .th-sort:hover{color:var(--ink)}
-.tl-table .arrow{font-size:10px;opacity:.5}.tl-table .th-sort.on .arrow{opacity:1;color:var(--accent)}
+.tl-table .arrow{font-size:10px}.tl-table .th-sort.on .arrow{color:var(--accent)}
 .tl-table th.num .th-sort{justify-content:flex-end}.td-acts .full{grid-column:1/-1}
 .td-sec{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
 .td-sec h3{font-size:12.5px;margin:0 0 6px;color:var(--muted);font-weight:650;text-transform:uppercase;letter-spacing:.03em}
@@ -391,11 +403,22 @@ table.tl-table{width:100%;border-collapse:collapse}
 .td-sec li{display:flex;gap:8px;justify-content:space-between;padding:3px 0}
 .td-sec li a{color:var(--accent);cursor:pointer;text-decoration:underline}
 .td-note{font-size:12.5px;color:var(--muted);margin:6px 0 0}
+.td-old{background:var(--amber-soft);color:var(--amber-ink);border-radius:6px;padding:8px 10px;font-size:13px;margin-bottom:10px}
+.td-old button,.tstat button{border:0;background:none;padding:0;font:inherit;font-weight:650;color:inherit;text-decoration:underline;cursor:pointer}
+.pic-body{padding:16px;background:var(--sunk);display:flex;justify-content:center;overflow:auto}
+.pic-body img{max-width:100%;max-height:calc(100vh - 280px);min-width:min(420px,100%);object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:8px}
+.pic-body p{margin:0;padding:36px 16px;color:var(--muted);text-align:center}
+.pic-note{padding:10px 16px 14px;font-size:13.5px}.pic-note p{margin:0}.pic-note p+div{margin-top:8px!important}
+.pic-note .td-old{display:flex;gap:12px;align-items:center;justify-content:space-between;margin:0}
+.pic-note .td-old .btn{text-decoration:none;background:var(--accent);color:var(--on-fill);padding:5px 10px;flex:none}
+.ti-list{max-height:170px;overflow:auto;border:1px solid var(--line);border-radius:6px;margin:4px 0 0;padding:4px 10px;font-size:12.5px;list-style:none}
+.ti-list li{padding:2px 0;overflow-wrap:anywhere}
+#ti-body summary{cursor:pointer;font-size:13px;font-weight:600}
 .td-warn{background:var(--red-soft);color:var(--red);border-radius:6px;padding:8px 10px;font-size:13px;margin-bottom:10px}
 @container app (max-width:1400px){.tl{grid-template-columns:190px minmax(0,1fr) 330px}.tl-md{display:none}}
 @container app (max-width:1050px){.tl{grid-template-columns:190px minmax(0,1fr)}.tl-detail{grid-column:2;position:static;max-height:none}.tl-md{display:table-cell}}
 @container app (max-width:900px){.tl{grid-template-columns:minmax(0,1fr)}.tl-folders,.tl-detail{position:static;grid-column:1;max-height:none}
-  .tl-fsel{display:flex;flex-direction:column}#tl-tree{display:none}.tl-hide-sm{display:none}}
+  .tl-fsel{display:flex;flex-direction:column}#tl-tree,#tl-clist,#tl-cq{display:none}.tl-hide-sm{display:none}}
 
 /* Settings */
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:18px 20px;margin-bottom:16px;max-width:860px}
@@ -448,7 +471,7 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 .upd details{margin-top:4px}.upd summary{cursor:pointer;font-weight:600;width:max-content}.upd ul{margin:6px 0 2px;padding-left:20px;max-height:200px;overflow:auto}
 .jp-warn ul{margin:4px 0 8px;padding-left:18px}
 .toast.sticky{display:flex;align-items:center;gap:12px}
-.toast-x{flex:none;border:1px solid rgba(255,255,255,.6);background:transparent;color:inherit;border-radius:var(--r);padding:3px 10px;font-weight:600;cursor:pointer}
+.toast-x{flex:none;border:1px solid currentColor;background:transparent;color:inherit;border-radius:var(--r);padding:3px 10px;font-weight:600;cursor:pointer}
 
 @media (max-width:900px){
   .cols,.grid3{grid-template-columns:1fr}
@@ -504,7 +527,7 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 .who b{color:var(--ink)}
 .who.need{background:var(--amber-soft);color:var(--amber-ink);padding:8px 12px;border-radius:var(--r)}
 .who input{max-width:220px}
-.floor{display:grid;grid-template-columns:210px minmax(0,1fr);gap:10px;align-items:start}
+.floor{display:grid;grid-template-columns:clamp(210px,31vw - 216px,320px) minmax(0,1fr);gap:10px;align-items:start}
 .work{background:var(--surface);border:1px solid var(--line);border-radius:8px;min-height:420px;scroll-margin-top:68px}
 .chip{background:var(--sunk);border:1px solid var(--line);border-radius:4px;padding:1px 7px;font-size:12.5px}
 .w-body{padding:16px 20px 24px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:22px}
@@ -597,10 +620,13 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 .archive-wrap.loading tbody{opacity:.55;transition:opacity .12s}
 .ar-custom{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:13px}
 .ar-custom input{width:auto;padding:5px 8px}
+.ar-acts{display:inline-flex;gap:6px;margin-left:auto}
+#archive-table .c-sel{width:34px;padding-right:0}
+#archive-table .c-sel input{width:17px;height:17px;margin:0;cursor:pointer;accent-color:var(--accent)}
 .jobs th .th-sort{display:inline-flex;align-items:center;gap:5px;border:0;background:none;padding:0;font:inherit;font-weight:600;color:inherit;cursor:pointer;white-space:nowrap}
 .jobs th .th-sort:hover{color:var(--ink)}
 .jobs th .th-sort.on{color:var(--ink)}
-.jobs th .arrow{font-size:10px;opacity:.45}.jobs th .th-sort.on .arrow{opacity:1;color:var(--accent)}
+.jobs th .arrow{font-size:10px}.jobs th .th-sort.on .arrow{color:var(--accent)}
 .jobs th.num .th-sort{justify-content:flex-end}
 #archive-body tr[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 #archive-body tr:not(.grp) td:first-child{box-shadow:inset 3px 0 0 var(--sc,transparent)}
@@ -610,7 +636,7 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 .pg{min-width:34px;height:34px;padding:0 8px;border:1px solid var(--line-strong);background:var(--surface);border-radius:7px;font-weight:600;font-size:14px;color:var(--ink);cursor:pointer}
 .pg:hover:not(:disabled):not(.on){background:var(--sunk)}
 .pg.on{background:var(--accent);border-color:var(--accent);color:var(--on-fill)}
-.pg:disabled{opacity:.4;cursor:default}
+.pg:disabled{opacity:.65;cursor:default}
 .pager .gap{padding:0 2px}
 .pg-go{width:84px;padding:6px 8px}
 .pager select.i{width:auto;padding:5px 8px}
@@ -633,7 +659,7 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 .stabs button:hover{color:var(--ink)}
 .stabs button.on{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
 .stabs .c{display:inline-block;min-width:18px;margin-left:6px;padding:0 6px;border-radius:9px;background:var(--sunk);border:1px solid var(--line);font-size:11.5px;font-weight:500;color:var(--muted);text-align:center}
-.stabs button.on .c{background:var(--accent);border-color:var(--accent);color:#fff}
+.stabs button.on .c{background:var(--accent);border-color:var(--accent);color:var(--on-fill)}
 .inline-sel{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);font-weight:500}
 .inline-sel select{width:auto;padding:4px 8px}
 .jobs-wrap{max-height:calc(100vh - 150px)}
@@ -690,7 +716,7 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 .pc-list .t b{font-size:13.5px;color:var(--ink)}
 .pc-list .t .l2{display:block;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pc-list .t .pill{font-size:10.5px;padding:0 6px;margin-left:4px;vertical-align:1px}
-.pc-list .acts{display:flex;gap:1px;opacity:.35}
+.pc-list .acts{display:flex;gap:1px;opacity:.8}
 .pc-list li:hover .acts,.pc-list li:focus-within .acts{opacity:1}
 .pc-list .acts button{background:none;border:0;cursor:pointer;color:var(--muted);padding:2px 5px;border-radius:4px;font-size:13px}
 .pc-list .acts button:hover{background:var(--sunk);color:var(--ink)}
@@ -732,7 +758,8 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 .nj .tlist .tn{overflow:hidden;text-overflow:ellipsis;flex:0 0 auto;max-width:100%}
 .nj .tlist .why{flex:0 1 auto;min-width:0;overflow:hidden;flex-wrap:nowrap;margin-left:0}.nj .tlist .why i{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.nj .tlist .why i:first-child{flex:none}
 .nj .tlist small{display:block;flex:0 1000 auto;min-width:0;margin-left:auto;overflow:hidden;text-overflow:ellipsis;word-break:normal;font-size:11px}
-.nj #n-tq{margin-top:6px!important}
+.nj-tq{display:flex;gap:8px;margin-top:6px}.nj-tq .btn{flex:none}
+.nj .tlist .why i.old{background:var(--amber-soft);border-color:transparent;color:var(--amber-ink)}
 .foot-name:has(select){margin-right:0}.foot-name select{width:180px;height:30px;padding:4px 8px}
 .nj #n-ticket-msg:empty{display:none}
 .nj input.i.bad,.nj select.i.bad{background:var(--red-soft)}.nj select.i.bad{border-color:var(--red);box-shadow:0 0 0 3px var(--red-soft)}
@@ -816,7 +843,7 @@ input.i.combo-in{padding-right:26px;background-image:url("data:image/svg+xml,%3C
 @media (max-width:1100px){ #conn{display:none} }
 
 .rw-box{display:flex;gap:22px;align-items:flex-start;flex-wrap:wrap}
-.rw-qr{width:190px;height:190px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:6px;display:flex;align-items:center;justify-content:center;font-size:12.5px;color:var(--muted);text-align:center}
+.rw-qr{width:190px;height:190px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:6px;display:flex;align-items:center;justify-content:center;font-size:12.5px;color:#4F6569;text-align:center}
 .rw-qr img{width:100%;height:100%}
 .rw-info{flex:1;min-width:260px}
 
@@ -839,7 +866,7 @@ input.i.combo-in{padding-right:26px;background-image:url("data:image/svg+xml,%3C
 :root{
   --canvas:#DAE0E3; --surface:#F4F6F7; --sunk:#E9EDEF; --sunk-2:#DFE5E8; --field:#FCFDFD;
   --line:#CFD7DB; --line-strong:#AEBBC1; --row-line:#DEE4E7;
-  --ink:#0E1F24; --ink-2:#2B3E43; --muted:#566B70;
+  --ink:#0E1F24; --ink-2:#2B3E43; --muted:#4A5E63;
   --hover:#E8EDEF;
   --r:7px; --r-lg:10px;
   --sh-1:0 1px 2px rgba(14,31,36,.05);
@@ -961,7 +988,7 @@ label.f span.hint{color:var(--muted)}
 /* roll tracking: compact job list and two-line job header */
 .floor-list{display:flex;flex-direction:column;position:sticky;top:72px;max-height:calc(100vh - 140px);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--sh-2);overflow:hidden}
 .fl-head{gap:6px;padding:8px;background:var(--surface)}
-.fl-head select{width:84px;height:30px;padding:0 4px;font-size:13px}
+.fl-head select{width:min(104px,42%);flex:none;height:30px;padding:0 4px;font-size:13px}
 .fl-head .search input{height:30px;font-size:13px}
 #floor-cards{flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column}
 .fc{display:flex;flex-direction:column;gap:3px;width:100%;padding:6px 10px 7px 12px;border:0;border-bottom:1px solid var(--row-line);border-radius:0;background:var(--surface);color:var(--ink);text-align:left;cursor:pointer;font:inherit}
@@ -993,7 +1020,7 @@ label.f span.hint{color:var(--muted)}
 .wh-l1 .btn{height:30px;padding:0 9px;font-size:13px;flex:none}
 .wh-l2{gap:8px;color:var(--muted);font-size:13px}.wh-l2 .data{font-family:Consolas,Menlo,monospace}.wh-sep{font-style:normal;opacity:.6}
 .wh-qty{font-size:13px;color:var(--muted);white-space:nowrap}.wh-qty .data{font-family:Consolas,Menlo,monospace}
-.w-head{position:relative}.w-head .wh-dot{position:absolute;top:8px;left:8px;width:10px;height:10px;border-radius:50%;background:currentColor;border:0;padding:0}
+.wh-qty .due small{display:inline;margin-left:5px}
 .wh-l2:empty{display:none}
 .wh-l2{align-items:flex-start;flex-wrap:wrap}.wh-chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex:1 1 auto;min-width:0;padding-top:4px}
 .wh-l2 .imp{flex:1 1 auto;min-width:280px;margin:0;padding:6px 10px;font-size:13.5px;line-height:1.35;color:var(--ink)}.wh-l2 .imp b{display:inline;margin:0 6px 0 0;font-size:12px}.wh-l2 .imp p{margin:2px 0 0}.wh-l2 .wh-prog b{color:var(--ink)}
@@ -1039,7 +1066,6 @@ label.f span.hint{color:var(--muted)}
 .jm-body .jm-col:last-child .d-sec:first-child,.jm-body .jm-col:first-child>.d-sec:first-child{padding-top:14px}
 .composer textarea{min-height:38px}
 .composer .row{padding-top:6px}
-.note .m .acts button{color:#8497A0}
 @media (hover:hover){
   .note .m .acts{opacity:0;transition:opacity .12s}
   .note:hover .m .acts,.note:focus-within .m .acts{opacity:1}
@@ -1184,7 +1210,7 @@ html[data-theme=dark]{--on-fill:#06161A; --amber-ink:#EBC98A; --red-ink:#F5B1AB;
 :where(html[data-theme=dark]) header{background:rgba(18,33,38,.86)}
 :where(html[data-theme=dark]) .btn:hover{border-color:var(--line-strong)}
 :where(html[data-theme=dark]) .btn.danger{border-color:#6B3532}
-:where(html[data-theme=dark]) .btn.primary{background:linear-gradient(180deg,#17958B,#0F766E);border-color:#0F766E;color:#fff}
+:where(html[data-theme=dark]) .btn.primary{background:linear-gradient(180deg,#12817A,#0F766E);border-color:#0F766E;color:#fff}
 :where(html[data-theme=dark]) .btn.primary:hover{background:linear-gradient(180deg,#0F766E,#0B5A54)}
 :where(html[data-theme=dark]) input.i,:where(html[data-theme=dark]) select.i,:where(html[data-theme=dark]) textarea.i,
 :where(html[data-theme=dark]) .seg,:where(html[data-theme=dark]) .roll,:where(html[data-theme=dark]) .tlist,:where(html[data-theme=dark]) .bgrid input,
@@ -1215,7 +1241,6 @@ html[data-theme=dark]{--on-fill:#06161A; --amber-ink:#EBC98A; --red-ink:#F5B1AB;
 :where(html[data-theme=dark]) .rstate.s-running{background:var(--blue-soft)}
 :where(html[data-theme=dark]) .st-in-progress{border-color:#2A4A68}:where(html[data-theme=dark]) .st-on-hold{border-color:#44396E}
 :where(html[data-theme=dark]) .st-pending{border-color:#5A4720}:where(html[data-theme=dark]) .st-complete{border-color:#2A5A36}:where(html[data-theme=dark]) .st-cancelled{border-color:#6B3532}
-:where(html[data-theme=dark]) .note .m .acts button{color:#7E959B}
 /* roll tracker table (mock: 42px rows, 26px pickers, 84px action) */
 .rt-card{background:var(--surface);border:1px solid var(--line);border-radius:8px;overflow:hidden;display:flex;flex-direction:column}
 .rt-card .rfilter{margin:0;border:0;border-radius:0;border-bottom:1px solid var(--line);background:var(--sunk);padding:4px;gap:2px}
@@ -1297,7 +1322,7 @@ html[data-theme=dark]{--on-fill:#06161A; --amber-ink:#EBC98A; --red-ink:#F5B1AB;
 .rp-nav h3 span{font-size:12px;color:#566B70;font-weight:400}
 .rp-ico{width:22px;height:28px;flex:none;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:#0E1F24;cursor:pointer;padding:0}
 .rp-ico.hide{border:0;background:var(--sunk);color:#0B5A54;font-weight:700}
-.rp-ico:disabled{opacity:.4;cursor:default}
+.rp-ico:disabled{opacity:.65;cursor:default}
 .rp-sub .rstate{padding:2px 9px;font-size:12px;white-space:nowrap;flex:none}
 .rp-sign{display:flex;align-items:center;gap:8px}
 .rp-sign #rp-need{flex:1;min-width:0}
@@ -1379,7 +1404,7 @@ html[data-palette=ocean]{
   --accent:#0369A1; --accent-dark:#075985; --accent-soft:#E0F0FA; --ring:0 0 0 3px rgba(3,105,161,.2);
   --nav-bg:#0C1A2C; --nav-ink:#9FB3CB; --nav-hi:#7DC8F2; --nav-on:rgba(125,200,242,.13); --sel:#CBE6F6;
   /* status colors come from this theme: in progress, on hold, pending, complete, cancelled */
-  --blue:#0369A1; --blue-soft:#E0F0FA; --blue-bright:#2B8CC4; --violet:#4F46A8; --violet-soft:#E9E7F7; --amber:#8F5E08; --amber-soft:#F8EBD0; --pend:#D9A43A; --green:#0F766E; --green-soft:#DDF1EE; --st-cancel:#B9403A; --st-cancel-soft:#F9E3E1; --red:#B02E48; --red-soft:#F8E0E5;
+  --blue:#0369A1; --blue-soft:#E0F0FA; --blue-bright:#2B8CC4; --violet:#4F46A8; --violet-soft:#E9E7F7; --amber:#8F5E08; --amber-soft:#F8EBD0; --pend:#D9A43A; --green:#0F766E; --green-soft:#DDF1EE; --st-cancel:#B43C37; --st-cancel-soft:#F9E3E1; --red:#B02E48; --red-soft:#F8E0E5;
 }
 html[data-palette=forest]{
   --field:#FDFEFB;
@@ -1389,17 +1414,7 @@ html[data-palette=forest]{
   --accent:#3F6B12; --accent-dark:#2F530C; --accent-soft:#E6F0D6; --ring:0 0 0 3px rgba(63,107,18,.2);
   --nav-bg:#142318; --nav-ink:#A7BCA6; --nav-hi:#A9D876; --nav-on:rgba(169,216,118,.13); --sel:#D9EBC2;
   /* status colors come from this theme: in progress, on hold, pending, complete, cancelled */
-  --blue:#4D7C0F; --blue-soft:#E8F1D8; --blue-bright:#6E9B2C; --violet:#7A4B35; --violet-soft:#F2E6DF; --amber:#8A5705; --amber-soft:#F6EACD; --pend:#CF9B33; --green:#1E6B4A; --green-soft:#DCEFE5; --st-cancel:#A53825; --st-cancel-soft:#F5DFD9; --red:#A53825; --red-soft:#F5DFD9;
-}
-html[data-palette=sunset]{
-  --field:#FFFDFB;
-  --surface:#FAF5F1;
-  --canvas:#EBDFD5; --sunk:#F1E8E1; --sunk-2:#E9DDD3; --line:#EADCD1; --line-strong:#D5C0B0; --row-line:#F3E9E1; --hover:#F0E6DE;
-  --ink:#2A1912; --ink-2:#4A3429; --muted:#6F574A;
-  --accent:#C2410C; --accent-dark:#9A3412; --accent-soft:#FDE8DA; --ring:0 0 0 3px rgba(194,65,12,.2);
-  --nav-bg:#2A1711; --nav-ink:#C9AFA2; --nav-hi:#FDBA74; --nav-on:rgba(253,186,116,.13); --sel:#FBD5BC;
-  /* status colors come from this theme: in progress, on hold, pending, complete, cancelled */
-  --blue:#C2410C; --blue-soft:#FDE8DA; --blue-bright:#E86A2C; --violet:#A3286A; --violet-soft:#F8E0EC; --amber:#875F00; --amber-soft:#F7ECC8; --pend:#D6A21E; --green:#6B4FA0; --green-soft:#ECE6F6; --st-cancel:#7A6358; --st-cancel-soft:#F0E8E3; --red:#AD2440; --red-soft:#F8DDE3;
+  --blue:#46700D; --blue-soft:#E8F1D8; --blue-bright:#6E9B2C; --violet:#74448A; --violet-soft:#F0E6F4; --amber:#8A5705; --amber-soft:#F6EACD; --pend:#CF9B33; --green:#0B6A5E; --green-soft:#D8EEEA; --st-cancel:#6B6257; --st-cancel-soft:#EBE8E2; --red:#B02A1E; --red-soft:#F5DFD9;
 }
 /* dark palettes (used with data-theme=dark) */
 html[data-palette=midnight]{
@@ -1411,18 +1426,7 @@ html[data-palette=midnight]{
   --btn-a:#5B5FEF; --btn-b:#4338CA;
   --nav-bg:#060A16; --nav-ink:#98A1C4; --nav-hi:#AAB4FD; --nav-on:rgba(170,180,253,.13); --sel:#2E3780;
   /* status colors come from this theme: in progress, on hold, pending, complete, cancelled */
-  --blue:#8B95F9; --blue-soft:#222A58; --blue-bright:#7B86F5; --violet:#D3A6FF; --violet-soft:#2E1F4F; --amber:#F2D16B; --amber-soft:#352D12; --pend:#E4C04E; --green:#67D3F5; --green-soft:#10303D; --st-cancel:#F08AA0; --st-cancel-soft:#3D1A28; --red:#FF7E8A; --red-soft:#3D1A26; --fill-blue:#4F56D8; --fill-green:#1C86A8;
-}
-html[data-palette=ember]{
-  --field:#211814;
-  --canvas:#16100D; --surface:#211814; --sunk:#1A130F; --sunk-2:#2B201A;
-  --line:#3A2B23; --line-strong:#55412F; --row-line:#2E221C; --hover:#2A1F19;
-  --ink:#F4EBE5; --ink-2:#DDCCC1; --muted:#B09A8A;
-  --accent:#FB923C; --accent-dark:#FDBA74; --accent-soft:#3F2615; --ring:0 0 0 3px rgba(251,146,60,.3);
-  --btn-a:#D9550F; --btn-b:#B5420A;
-  --nav-bg:#0E0907; --nav-ink:#B9A396; --nav-hi:#FDBA74; --nav-on:rgba(253,186,116,.12); --sel:#5A3216;
-  /* status colors come from this theme: in progress, on hold, pending, complete, cancelled */
-  --blue:#FB923C; --blue-soft:#3F2615; --blue-bright:#F07F28; --violet:#E3A3C4; --violet-soft:#3A2030; --amber:#F4D35E; --amber-soft:#3A3112; --pend:#E0BC45; --green:#C2D86A; --green-soft:#2C3316; --st-cancel:#B3A194; --st-cancel-soft:#2E2620; --red:#FF6B5E; --red-soft:#3F1A16; --fill-blue:#C2560F; --fill-green:#6E7F1E;
+  --blue:#8B95F9; --blue-soft:#222A58; --blue-bright:#7B86F5; --violet:#D3A6FF; --violet-soft:#2E1F4F; --amber:#F2D16B; --amber-soft:#352D12; --pend:#E4C04E; --green:#67D3F5; --green-soft:#10303D; --st-cancel:#F08AA0; --st-cancel-soft:#3D1A28; --red:#FF7E8A; --red-soft:#3D1A26; --fill-blue:#4F56D8; --fill-green:#197D9D;
 }
 /* Vice: 80s neon teal up front, hot pink underneath, on a deep purple night */
 html[data-palette=vice]{
@@ -1430,15 +1434,14 @@ html[data-palette=vice]{
   --canvas:#130B22; --surface:#1D1233; --sunk:#180E2B; --sunk-2:#281A44;
   --line:#35255A; --line-strong:#4D3878; --row-line:#2A1C48; --hover:#24173F;
   --ink:#F5EEFF; --ink-2:#DCCCF2; --muted:#AE9CCB;
-  --accent:#2EE6D6; --accent-dark:#7CF3E8; --accent-soft:#123F48; --ring:0 0 0 3px rgba(46,230,214,.3); --pink:#FF5FAE;
+  --accent:#2EE6D6; --accent-dark:#7CF3E8; --accent-soft:#0F3039; --ring:0 0 0 3px rgba(46,230,214,.3); --pink:#FF5FAE;
   --btn-a:#3FF0DF; --btn-b:#16BFB0; --btn-ink:#0C0618;
   --nav-bg:#0C0618; --nav-ink:#A99BC6; --nav-hi:#FF5FAE; --nav-on:rgba(255,95,174,.13); --sel:#6A1F5C;
   /* status colors come from this theme: in progress, on hold, pending, complete, cancelled */
-  --blue:#2EE6D6; --blue-soft:#123F48; --blue-bright:#2EE6D6; --violet:#B98BFF; --violet-soft:#2F1A4D; --amber:#FF5FAE; --amber-soft:#45163A; --pend:#FF5FAE; --green:#FFA25A; --green-soft:#3D2414; --st-cancel:#9C8CB9; --st-cancel-soft:#271C3D; --red:#FF5A7A; --red-soft:#45152E; --fill-blue:#0E8F84; --fill-green:#C9601A;
+  --blue:#2EE6D6; --blue-soft:#123F48; --blue-bright:#2EE6D6; --violet:#B98BFF; --violet-soft:#2F1A4D; --amber:#FF5FAE; --amber-soft:#45163A; --pend:#FF5FAE; --green:#FFA25A; --green-soft:#3D2414; --st-cancel:#9C8CB9; --st-cancel-soft:#271C3D; --red:#FF6152; --red-soft:#451720; --fill-blue:#0B8077; --fill-green:#BB5815;
 }
 html[data-palette=vice] header{border-bottom:2px solid transparent;border-image:linear-gradient(90deg,#2EE6D6,#FF5FAE) 1}
 html[data-palette=vice] .sidenav nav button.on{color:#fff}
-html[data-palette=vice] #theme-choices button.on{box-shadow:inset 3px 0 0 var(--pink)}
 html[data-palette=vice] .sidenav{background:linear-gradient(180deg,#0C0618 55%,#1E0B2E)}
 /* job and roll statuses follow the palette (fixed hex colors above are the Light theme's) */
 html[data-palette] .st-in-progress{border-color:color-mix(in srgb,var(--blue) 30%,transparent)}
@@ -1476,6 +1479,7 @@ html[data-palette] .rrow.on{background:var(--accent-soft);box-shadow:inset 3px 0
 html[data-palette] .rp-ico.hide,html[data-palette] .rp-big,html[data-palette] .rp-copy,html[data-palette] .rp-closed{color:var(--accent-dark)}
 html[data-palette][data-theme=dark] header{background:color-mix(in srgb,var(--surface) 88%,transparent)}
 html[data-palette][data-theme=dark] .toast{background:var(--sunk-2)}
+html[data-theme=dark] .toast.toast.bad{background:var(--red);border-color:var(--red);color:var(--on-fill)}
 html[data-palette][data-theme=dark] .d-head,html[data-palette][data-theme=dark] .w-head{background:linear-gradient(180deg,var(--sunk-2),var(--surface))}
 html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(180deg,var(--sunk-2),var(--sunk))}
 /* track colors only: :where keeps the done/running fills on top */
@@ -1569,7 +1573,7 @@ html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(1
 @container app (max-width:900px){.tip-body{grid-template-columns:1fr}}
 a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 @container app (max-width:900px){.help-layout{grid-template-columns:1fr}.help-page{order:-1}.help-nav{position:static;max-height:none}.md table.md-kv th{width:32%}.help-page{padding:16px}}
-:where(html[data-theme=dark]) .md mark,:where(html[data-theme=dark]) .hs-list mark{background:#7C5E10}
+:where(html[data-theme=dark]) .md mark,:where(html[data-theme=dark]) .hs-list mark{background:#7C5E10;color:var(--ink)}
 :where(html[data-theme=dark]) .md figure img{background:#fff}
 @media print{
   body.print-help .sidenav,body.print-help header,body.print-help main>.view:not(#v-help),body.print-help #v-help>.bar,body.print-help .help-nav,body.print-help .hp-foot,body.print-help .ov,body.print-help .toast{display:none!important}
@@ -1625,7 +1629,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input class="i" id="q-jobs" placeholder="Ticket, customer, UPC, PO, item code…" autocomplete="off">
       </div>
-      <label class="inline-sel">Status <select class="i" id="status-sel" onchange="STATUS_FILTER=this.value;renderJobs()"></select></label>
+      <label class="inline-sel">Status <select class="i" id="status-sel" onchange="setStatusFilter(this.value)"></select></label>
       <div class="bar-right">
         <label class="inline-sel">Group by
           <select class="i" id="group-by" onchange="setGroupBy(this.value)">
@@ -1673,7 +1677,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     <div class="floor">
       <div class="floor-list">
         <div class="fl-head">
-          <select class="i" id="floor-sel" aria-label="Show jobs" onchange="FLOOR_FILTER=this.value;renderFloor()"></select>
+          <select class="i" id="floor-sel" aria-label="Show jobs" onchange="setFloorFilter(this.value)"></select>
           <div class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
             <input class="i" id="q-floor" placeholder="Ticket, customer, UPC" autocomplete="off" aria-label="Search jobs"></div>
           <a class="help-q" href="#help/guide/rolls" title="Help for this screen" aria-label="Help for this screen">?</a>
@@ -1703,7 +1707,12 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
         <span aria-hidden="true">to</span>
         <input class="i" type="date" id="ar-to" aria-label="Archived to" onchange="archiveFilter()"></span>
       <button class="btn sm quiet" id="ar-clear" onclick="archiveClear()" hidden>Clear filters</button>
+      <span class="ar-acts">
+        <button class="btn sm primary" id="ar-restore" onclick="archiveRestore(this)" hidden>Move back to jobs</button>
+        <button class="btn sm" onclick="archiveExport()" title="Download every archived job that matches the filters, for Excel">Export CSV</button>
+      </span>
     </div>
+    <div class="loaderr" id="ar-err" role="alert" hidden></div>
     <div class="tablewrap archive-wrap" id="archive-wrap"><table class="jobs" id="archive-table">
       <thead><tr id="archive-head"></tr></thead>
       <tbody id="archive-body"></tbody>
@@ -1769,15 +1778,28 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <div class="tl-acts">
         <label class="btn primary" id="tl-upload-lbl">Add template
           <input type="file" id="tl-upload" accept=".btw" hidden></label>
+        <label class="btn" title="A zip of pictures named like the templates, for example Acme - 012345678905.png">Import pictures
+          <input type="file" id="tl-zip" accept=".zip" hidden></label>
         <button class="btn" onclick="syncTemplates(this)" title="Look for templates added or removed on disk">Rescan folder</button>
       </div>
     </div>
     <div class="tl">
-      <nav class="tl-folders" aria-label="Template folders">
-        <label class="tl-fsel">Folder
-          <select class="i" id="tl-folder-sel" aria-label="Folder" onchange="tlPickFolder(this.value)"></select></label>
-        <div id="tl-tree"></div>
-        <button class="btn sm quiet" type="button" onclick="tlNewFolder()">+ New folder</button>
+      <nav class="tl-folders" aria-label="Customers and folders">
+        <div class="seg tl-by" role="group" aria-label="Browse by">
+          <button type="button" id="tl-by-customer" onclick="tlBrowse('customer')">Customers</button>
+          <button type="button" id="tl-by-folder" onclick="tlBrowse('folder')">Folders</button></div>
+        <div id="tl-cust">
+          <label class="tl-fsel">Customer
+            <select class="i" id="tl-cust-sel" aria-label="Customer" onchange="tlPickCustomer(this.value)"></select></label>
+          <input class="i" id="tl-cq" type="search" placeholder="Find a customer" aria-label="Find a customer" autocomplete="off">
+          <div id="tl-clist"></div>
+        </div>
+        <div id="tl-fold" hidden>
+          <label class="tl-fsel">Folder
+            <select class="i" id="tl-folder-sel" aria-label="Folder" onchange="tlPickFolder(this.value)"></select></label>
+          <div id="tl-tree"></div>
+          <button class="btn sm quiet" type="button" onclick="tlNewFolder()">+ New folder</button>
+        </div>
       </nav>
       <div class="tl-main">
         <div class="tl-path" id="tl-path"></div>
@@ -1895,7 +1917,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     <div class="set-body">
     <div class="panel" data-sec="look">
       <h2>Appearance</h2>
-      <p class="d">The theme for this PC. The sun and moon button at the top switches between your light and your dark theme.</p>
+      <p class="d">The theme for this PC. Each one is shown in its own colors. The sun and moon button at the top switches between your light and your dark theme.</p>
       <div id="theme-choices"></div>
     </div>
     <div class="panel show" data-sec="data" id="data-panel">
@@ -2018,7 +2040,8 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <div class="stack">
         <label class="f">Master Templates folder<input class="i" id="s-btw" placeholder="Z:\3 Encoding and Printing Files\Master Templates"></label>
         <div class="grid3"><label class="f">Default overage %<input class="i" id="s-ovg" type="number" min="0" max="100" step="0.5"></label>
-          <label class="f">Archive completed jobs after (hours)<input class="i" id="s-autoarch" type="number" min="0" max="8760" step="1"><span class="hint">0 turns it off. Jobs marked Complete move to the Archive by themselves.</span></label></div>
+          <label class="f">Archive completed jobs after (hours)<input class="i" id="s-autoarch" type="number" min="0" max="8760" step="1"><span class="hint">0 turns it off. Jobs marked Complete move to the Archive by themselves.</span></label>
+          <label class="f"><span><input type="checkbox" id="s-autoarch-cx"> Archive cancelled jobs too</span><span class="hint">Cancelled jobs move to the Archive after the same number of hours without a change.</span></label></div>
         <div><button class="btn primary" onclick="saveShared(this)">Save shared settings</button></div>
       </div>
     </div>
@@ -2115,12 +2138,12 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <div class="fieldmsg stockmsg" id="n-part-msg" aria-live="polite" style="margin-top:-6px"></div>
       <div class="grid3">
         <label class="f">Material<select class="i" id="n-material" data-material></select></label>
-        <label class="f">Ribbon<input class="i" id="n-ribbon" list="dl-ribbons" maxlength="40" autocomplete="off" placeholder="Automatic"></label>
-        <label class="f" id="n-rcolor-wrap">Colored ribbon<select class="i" id="n-rcolor" data-colored></select></label>
+        <label class="f">Ribbon<select class="i" id="n-rpick" aria-describedby="n-rcall"></select></label>
+        <label class="f" id="n-ribbon-wrap" hidden>Other ribbon<input class="i" id="n-ribbon" list="dl-ribbons" maxlength="40" autocomplete="off" placeholder="Pick or type it"></label>
       </div>
       <div class="ribbon-call" id="n-rcall" aria-live="polite"></div>
       <div class="ribbon-call" id="n-ribbon-proof" aria-live="polite"></div>
-      <input type="checkbox" id="n-colored" hidden>
+      <input type="checkbox" id="n-colored" hidden><select id="n-rcolor" data-colored hidden></select>
       <label class="f">Notes<textarea class="i" id="n-notes" rows="2"></textarea></label>
     </div>
     <div class="stack">
@@ -2163,7 +2186,8 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <div class="tpl-box">
         <div class="tpl-head"><p class="nj-sec">BarTender template</p><span id="n-tstat" class="tstat"></span></div>
         <div class="tlist" id="n-tlist"></div>
-        <input class="i" id="n-tq" placeholder="Search all templates" autocomplete="off" style="margin-top:8px">
+        <div class="nj-tq"><input class="i" id="n-tq" placeholder="Search all templates" aria-label="Search all templates" autocomplete="off">
+          <button type="button" class="btn" id="n-pv" onclick="njPreview()" disabled>Preview label</button></div>
       </div>
     </div>
   </div></div>
@@ -2344,6 +2368,21 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
   <div class="m-foot"><span class="msg" id="tp2-msg" role="alert"></span><button class="btn" id="tp2-cancel">Cancel</button><button class="btn primary" id="tp2-ok">OK</button></div>
 </div></div>
 
+<!-- A template's label picture -->
+<div class="ov" id="ov-pic"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="pic-title">
+  <div class="m-head"><h2 id="pic-title"></h2><button class="btn quiet x" onclick="closeOv('ov-pic')" aria-label="Close">✕</button></div>
+  <div class="pic-body" id="pic-body"></div>
+  <div class="pic-note" id="pic-note"></div>
+  <div class="m-foot"><button class="btn" id="pic-close" onclick="closeOv('ov-pic')">Close</button></div>
+</div></div>
+
+<!-- Pictures for many templates, from a zip -->
+<div class="ov" id="ov-zip"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="ti-title">
+  <div class="m-head"><h2 id="ti-title">Import pictures</h2><button class="btn quiet x" onclick="closeOv('ov-zip')" aria-label="Close">✕</button></div>
+  <div class="m-body stack" id="ti-body"></div>
+  <div class="m-foot"><span class="msg" id="ti-msg" role="alert"></span><button class="btn" onclick="closeOv('ov-zip')">Cancel</button><button class="btn primary" id="ti-ok" onclick="tlZipSave(this)">Import</button></div>
+</div></div>
+
 <!-- Serial registry offline: confirm before creating -->
 <div class="ov" id="ov-offline"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="off-title">
   <div class="m-head"><h2 id="off-title">Serial registry offline</h2></div>
@@ -2440,6 +2479,12 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
   </div>
   <div class="m-foot"><span class="msg" id="pi-msg" role="alert"></span><button class="btn" id="pi-close" onclick="closeOv('ov-pimport')">Cancel</button><button class="btn primary" id="pi-ok" onclick="proofImportRun(this)">Import</button></div>
 </div></div>
+<!-- The app's question box, ask(). Last, so it opens above any other window. -->
+<div class="ov" id="ov-ask"><div class="modal narrow" role="alertdialog" aria-modal="true" aria-labelledby="ask-title" aria-describedby="ask-body">
+  <div class="m-head"><h2 id="ask-title"></h2></div>
+  <div class="m-body stack" id="ask-body"></div>
+  <div class="m-foot"><span class="msg" id="ask-msg" role="alert"></span><button type="button" class="btn" id="ask-cancel">Cancel</button><button type="button" class="btn primary" id="ask-ok">OK</button></div>
+</div></div>
 <datalist id="dl-parts"></datalist><datalist id="dl-ribbons"></datalist><datalist id="dl-customers"></datalist><datalist id="dl-sizes"></datalist><datalist id="dl-inlays"></datalist>
 <div id="toasts" role="status" aria-live="polite"></div>
 
@@ -2449,17 +2494,24 @@ const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = n => (n === null || n === undefined || n === '') ? '—' : Number(n).toLocaleString();
 const day = s => s ? s.slice(0, 10) : '';
+/* api:start */
+/* The browser's own text for a dropped connection is "Failed to fetch". Say it plainly, and warn when something may have been saved. */
+const noAnswer = (saves, check) => new Error('No answer from the server. ' + (!saves ? 'Check the network, then try again.'
+  : check || 'Check the network and whether this was saved before you try again.'));
 async function api(url, opts = {}) {
   const who = (localStorage.getItem('jm_operator') || '').replace(/[^\x20-\x7E]/g, '');
   const o = {...opts, headers: {'Content-Type': 'application/json', 'X-Operator': who, ...(opts.headers || {})}};
   if (o.body && typeof o.body !== 'string' && !(o.body instanceof FormData)) o.body = JSON.stringify(o.body);
   if (o.body instanceof FormData) delete o.headers['Content-Type'];
-  const r = await fetch(url, o);
-  let d = {};
-  try { d = await r.json(); } catch (_) {}
+  const saves = (o.method || 'GET') !== 'GET';
+  let r, d = {};
+  try { r = await fetch(url, o); } catch (_) { throw noAnswer(saves); }
+  try { d = await r.json(); }
+  catch (e) { if (r.ok && !(e instanceof SyntaxError)) throw noAnswer(saves); }   // dropped partway through the answer
   if (!r.ok) { const e = new Error(d.error || `Request failed (${r.status})`); e.data = d; e.status = r.status; throw e; }
   return d;
 }
+/* api:end */
 /* sticky: stays until its Dismiss button is pressed (warnings that must not be missed). */
 function toast(msg, bad = false, sticky = false) {
   const t = document.createElement('div'); t.className = 'toast' + (bad ? ' bad' : '') + (sticky ? ' sticky' : '');
@@ -2517,13 +2569,13 @@ async function loadMeta() {
 document.querySelectorAll('.sidenav nav button').forEach(b => b.onclick = () => { if (b.dataset.view === 'proofs') { PR_TAB = 'todo'; $('#q-proofs').value = ''; } showView(b.dataset.view); });
 const VIEW_TITLES = {jobs: 'Jobs', rolls: 'Roll tracking', archive: 'Archive', proofs: 'Proofs', proofbuilder: 'Proofs', templates: 'Templates', tools: 'Tools', settings: 'Settings', help: 'Help'};
 function showView(v) {
-  if (v !== 'proofbuilder' && $('#v-proofbuilder').classList.contains('on') && !builderLeave()) return;
+  if (v !== 'proofbuilder' && $('#v-proofbuilder').classList.contains('on') && !builderLeave(() => showView(v))) return;
   $('#crumb').textContent = VIEW_TITLES[v] || '';
   document.querySelectorAll('.sidenav nav button').forEach(b => b.classList.toggle('on', b.dataset.view === (v === 'proofbuilder' ? 'proofs' : v)));
   document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
   closeDrawer(); closeProof(false);
   if (v === 'jobs') loadJobs();
-  if (v === 'archive') loadArchive();
+  if (v === 'archive') { AR_META = null; loadArchive(); }
   if (v === 'proofs') loadProofs();
   if (v === 'rolls') loadFloor();
   if (v === 'jobs') { loadFeed(); loadPriority(); }
@@ -2583,8 +2635,8 @@ function renderJobs() {
       <td class="hide-lg sub nw">${day(j.created_at)}</td>
     </tr>`;
   if (!rows.length) {
-    $('#jobs-body').innerHTML = `<tr><td colspan="9"><div class="empty">${$('#q-jobs').value ? 'No jobs match that search.' : 'No jobs here.'}<br>
-       <button class="btn primary" onclick="openNewJob()">Create a job</button></div></td></tr>`;
+    $('#jobs-body').innerHTML = `<tr><td colspan="9"><div class="empty">${jsEmptyText($('#q-jobs').value.trim(), STATUS_FILTER)}<br>
+       ${$('#q-jobs').value.trim() || STATUS_FILTER !== 'all' ? '<button class="btn" onclick="showAllJobs()">Show all jobs</button>' : '<button class="btn primary" onclick="openNewJob()">Create a job</button>'}</div></td></tr>`;
     return;
   }
   if (GROUP_BY === 'none') { $('#jobs-body').innerHTML = rows.map(rowHtml).join(''); return; }
@@ -2607,6 +2659,11 @@ const STATUS_COLOR = {'In Progress': 'var(--blue)', 'On Hold': 'var(--violet)', 
 const STATUS_ORDER = ['In Progress', 'On Hold', 'Pending', 'Complete', 'Cancelled'];
 function pref(k, d) { try { return localStorage.getItem('jm_' + k) || d; } catch (_) { return d; } }
 function setPref(k, v) { try { localStorage.setItem('jm_' + k, v); } catch (_) {} }
+/* Only a filter somebody picks is remembered on this PC, not the ones the app sets itself (a new job, "jobs are late"). */
+const savedFilter = (key, list, dflt) => { const v = pref(key, dflt); return list.some(f => f[0] === v) ? v : dflt; };
+STATUS_FILTER = savedFilter('status', FILTERS, 'all');
+function setStatusFilter(k) { STATUS_FILTER = k; setPref('status', k); renderJobs(); }
+function showAllJobs() { $('#q-jobs').value = ''; setStatusFilter('all'); loadJobs(); }
 let GROUP_BY = pref('group', 'customer'), DENSITY = pref('density', 'compact');
 let COLLAPSED = new Set(JSON.parse(pref('collapsed', '[]')));
 function saveCollapsed() { setPref('collapsed', JSON.stringify([...COLLAPSED])); }
@@ -2629,6 +2686,11 @@ function jsIsLate(j, today) {
 /* Needs attention: the first `cap` lines, and how many more sit behind "Show all". */
 function jsAttnVisible(items, showAll, cap = 3) {
   const shown = showAll ? items : items.slice(0, cap); return {shown, more: items.length - shown.length};
+}
+/* Why the job table is empty. */
+function jsEmptyText(q, filter) {
+  if (q) return filter === 'all' ? 'No jobs match that search.' : 'No jobs match that search with this status.';
+  return filter === 'all' ? 'No jobs yet.' : filter === 'late' ? 'No jobs are late.' : 'No jobs with this status.';
 }
 /* jobs-screen-logic:end */
 function setSideTab(name, focus) {
@@ -2694,6 +2756,7 @@ $('#q-jobs').oninput = debounce(loadJobs, 250);
 const AR_COLS = [['ticket', 'Ticket', 'c-tk'], ['customer', 'Customer', ''], ['item', 'Item', ''], ['size', 'Label size', 'hide-sm'],
   ['qty', 'Qty', 'num'], ['upc', 'UPC', 'hide-sm'], ['status', 'Status', ''], ['archived', 'Archived', '']];
 let AR = {page: 1, size: +pref('ar_size', '50'), sort: pref('ar_sort', 'archived'), dir: pref('ar_dir', 'desc')}, AR_REQ = 0, AR_META = null;
+const AR_SEL = new Set();                             // ticked rows on the page shown
 function archiveParams() {
   const p = new URLSearchParams({page: AR.page, size: AR.size, sort: AR.sort, dir: AR.dir, q: $('#q-archive').value.trim()});
   const c = $('#ar-customer').value, st = $('#ar-status').value, w = $('#ar-when').value;
@@ -2711,33 +2774,47 @@ function archiveSort(k) {
   AR.dir = AR.sort === k ? (AR.dir === 'asc' ? 'desc' : 'asc') : (k === 'qty' || k === 'archived' ? 'desc' : 'asc'); AR.sort = k;
   setPref('ar_sort', AR.sort); setPref('ar_dir', AR.dir); AR.page = 1; loadArchive();
 }
-function archiveGo(n) { AR.page = n; loadArchive(true); }
+function archiveGo(n) { AR.page = n; loadArchive(); }
 function archiveSize(n) { AR.size = +n; setPref('ar_size', n); AR.page = 1; loadArchive(); }
-async function loadArchive(keepScroll) {
+/* refresh: the same page again (someone changed a job), so ticks and scroll position stay. */
+async function loadArchive(refresh) {
   const req = ++AR_REQ, wrap = $('#archive-wrap');
   wrap.setAttribute('aria-busy', 'true'); wrap.classList.add('loading');
-  let d; try { d = await api('/api/archive?' + archiveParams()); } catch (e) { if (req === AR_REQ) { wrap.classList.remove('loading'); toast(e.message, true); } return; }
+  const p = archiveParams(); if (!AR_META) p.set('meta', '1');   // filter choices once per visit
+  let d; try { d = await api('/api/archive?' + p); } catch (e) { if (req === AR_REQ) archiveFailed(e); return; }
   if (req !== AR_REQ) return;                       // a newer request is already on its way
+  loadErr('ar-err');
   wrap.classList.remove('loading'); wrap.setAttribute('aria-busy', 'false');
   AR.page = d.page;
-  fillSelect('#ar-customer', d.customers, 'All'); fillSelect('#ar-status', d.statuses, 'All');
-  $('#archive-head').innerHTML = AR_COLS.map(([k, l, c]) => {
+  if (d.customers) { AR_META = {customers: d.customers, statuses: d.statuses};
+    fillSelect('#ar-customer', d.customers, 'All'); fillSelect('#ar-status', d.statuses, 'All'); }
+  $('#archive-head').innerHTML = `<th class="c-sel"><input type="checkbox" id="ar-all" aria-label="Select every job on this page" onchange="archiveSelAll(this.checked)" ${d.jobs.length ? '' : 'disabled'}></th>` + AR_COLS.map(([k, l, c]) => {
     const on = AR.sort === k;
     return `<th class="${c}" aria-sort="${on ? (AR.dir === 'asc' ? 'ascending' : 'descending') : 'none'}"><button class="th-sort ${on ? 'on' : ''}" onclick="archiveSort('${k}')">${l}<span class="arrow" aria-hidden="true">${on ? (AR.dir === 'asc' ? '▲' : '▼') : '↕'}</span></button></th>`;
   }).join('');
   const filtered = !!(archiveParams().get('q') || $('#ar-customer').value || $('#ar-status').value || $('#ar-when').value);
   $('#ar-clear').hidden = !filtered;
+  const shown = new Set(d.jobs.map(j => j.id));
+  [...AR_SEL].forEach(id => { if (!refresh || !shown.has(id)) AR_SEL.delete(id); });
   $('#archive-body').innerHTML = d.jobs.length ? d.jobs.map(j => `
-    <tr tabindex="0" onclick="openJob(${j.id})" onkeydown="if(event.key==='Enter')openJob(${j.id})" style="--sc:${STATUS_COLOR[j.status] || 'var(--line-strong)'}">
+    <tr tabindex="0" onclick="openJob(${j.id})" onkeydown="if(event.key==='Enter'&&event.target===this)openJob(${j.id})" style="--sc:${STATUS_COLOR[j.status] || 'var(--line-strong)'}">
+      <td class="c-sel" onclick="event.stopPropagation()"><input type="checkbox" class="ar-pick" value="${j.id}" ${AR_SEL.has(j.id) ? 'checked' : ''} aria-label="Select ${esc(j.job_ticket || j.job_number)}" onchange="archivePick(${j.id}, this.checked)"></td>
       <td class="c-tk"><div class="tk">${esc(j.job_ticket || '—')}</div><div class="sub data">${esc(j.job_number)}</div></td>
       <td class="cust">${esc(j.customer)}</td><td><div class="item" title="${esc(j.title)}">${esc(j.title)}</div></td>
       <td class="hide-sm">${esc(j.label_size || '')}</td><td class="num data">${fmt(j.quantity)}</td>
       <td class="hide-sm data">${esc(j.upc || '')}</td>
       <td><span class="pill ${stc(j.status)}">${esc(j.status)}</span></td><td class="nw">${day(j.archived_at)}</td>
     </tr>`).join('')
-    : `<tr><td colspan="8"><div class="empty">${filtered ? 'No archived jobs match these filters.<br><button class="btn" onclick="archiveClear()">Clear filters</button>' : 'Nothing has been archived yet. Completed jobs move here by themselves.'}</div></td></tr>`;
+    : `<tr><td colspan="9"><div class="empty">${filtered ? 'No archived jobs match these filters.<br><button class="btn" onclick="archiveClear()">Clear filters</button>' : 'Nothing has been archived yet. Completed jobs move here by themselves.'}</div></td></tr>`;
+  archiveSelUi();
   archivePager(d);
-  if (!keepScroll) wrap.scrollTop = 0; else { wrap.scrollTop = 0; }
+  if (!refresh) wrap.scrollTop = 0;
+}
+/* The jobs already on screen stay there, under the message and its Retry button. */
+function archiveFailed(e) {
+  const wrap = $('#archive-wrap'); wrap.classList.remove('loading'); wrap.setAttribute('aria-busy', 'false');
+  loadErr('ar-err', 'the archive', e, () => loadArchive());
+  if (!$('#archive-head').children.length) $('#archive-body').innerHTML = '<tr><td><div class="empty">The archive could not be loaded.</div></td></tr>';
 }
 function fillSelect(sel, items, allLabel) {
   const el = $(sel), cur = el.value;
@@ -2765,6 +2842,27 @@ function archivePager(d) {
     </span>`;
 }
 $('#q-archive').oninput = debounce(archiveFilter, 300);
+function archivePick(id, on) { on ? AR_SEL.add(id) : AR_SEL.delete(id); archiveSelUi(); }
+function archiveSelAll(on) { document.querySelectorAll('#archive-body .ar-pick').forEach(c => { c.checked = on; archivePick(+c.value, on); }); }
+function archiveSelUi() {
+  const n = AR_SEL.size, b = $('#ar-restore'), all = $('#ar-all'), boxes = document.querySelectorAll('#archive-body .ar-pick');
+  b.hidden = !n; b.textContent = `Move ${n} back to jobs`;
+  if (all) { all.checked = !!n && n === boxes.length; all.indeterminate = !!n && n < boxes.length; }
+}
+async function archiveRestore(btn) {
+  const ids = [...AR_SEL]; if (!ids.length) return;
+  btn.disabled = true;
+  try {
+    const d = await api('/api/archive/restore', {method: 'POST', body: {ids}});
+    toast(`${d.moved} job${d.moved === 1 ? '' : 's'} moved back to jobs`);
+    AR_META = null; loadArchive(true);
+  } catch (e) { toast(e.message, true); }
+  finally { btn.disabled = false; }
+}
+function archiveExport() {
+  const p = archiveParams(); p.delete('page'); p.delete('size');
+  window.location.href = '/api/archive/export.csv?' + p;
+}
 
 /* ───────────────────────── proofs ───────────────────────── */
 /* proofs-logic:start */
@@ -2940,7 +3038,7 @@ async function proofInboxOne(r) {
 async function proofDeleteDraft(r) {
   if (!(await proofWho())) return;
   const only = r.only === undefined ? r.versions === 1 : r.only;
-  if (!confirm(`Delete this draft?\n\n${r.customer}, ${r.description || r.item}\n\n${only ? 'The label and its request are deleted.' : `Only v${r.n} is deleted. The earlier versions stay.`} This can't be undone.`)) return;
+  if (!await ask({title: 'Delete this draft?', text: `${r.customer}, ${r.description || r.item}. ${only ? 'The label and its request are deleted.' : `Only v${r.n} is deleted. The earlier versions stay.`} This can't be undone.`, ok: 'Delete draft', danger: true})) return;
   try { await api(`/api/proofs/versions/${r.version_id}?since=${encodeURIComponent(r.since)}`, {method: 'DELETE'}); }
   catch (e) { toast(e.message, true); loadProofs(); return; }
   toast('Draft deleted'); if (proofOpen()) closeProof(false); loadProofs();
@@ -2975,7 +3073,7 @@ async function proofReqSave(andOpen) {
         id = e.data.proof_id;
         const d = await api('/api/proofs/' + id);
         if (d.versions.some(v => v.state === 'draft')) throw new Error('This customer already has a draft for that item. Close this and use Edit request on it.');
-        if (!confirm('This customer already has a proof for that item.\n\nStart a new version of it?')) return;
+        if (!await ask({title: 'Start a new version?', text: 'This customer already has a proof for that item.', ok: 'Start new version'})) return;
         await put(id, BuilderLogic.startFrom(d).spec);
       }
     }
@@ -3324,14 +3422,23 @@ function saveNoteDraft() {
 document.addEventListener('click', e => { const m = $('#jm-more'); if (m && m.open && (!m.contains(e.target) || e.target.closest('.menu button'))) m.open = false; });
 /* job-pane-actions:start */
 /* Which job pane actions sit out front and which go in the ⋯ menu (tests/job_pane_test.js). */
-const JP_NEXT_STATUS = {'Pending': ['Start job', 'In Progress'], 'In Progress': ['Mark complete', 'Complete'],
-  'On Hold': ['Resume job', 'In Progress'], 'Complete': ['Reopen job', 'In Progress'], 'Cancelled': ['Reopen job', 'Pending']};
-function jpActions(job, rollCount) {
-  const archived = !!job.archived_at, next = JP_NEXT_STATUS[job.status];
-  const primary = archived || !next ? null : {label: next[0], status: (job.status === 'On Hold' && job.resume_to) || next[1]};
-  const front = [rollCount ? 'roll_tracking' : null, 'open_folder', 'edit'].filter(Boolean);
+/* The main button follows where the job is. Mark complete only once every roll is done; Complete with rolls left stays under Set status. */
+function jpNext(job, rolls) {
+  if (job.archived_at) return null;
+  const left = rolls.filter(r => r.status !== 'complete' && r.status !== 'verified').length, started = rolls.some(r => r.status !== 'pending');
+  if (job.status === 'On Hold') return {label: 'Resume job', status: job.resume_to || 'In Progress'};
+  if (job.status === 'Cancelled') return {label: 'Reopen job', status: 'Pending'};
+  if (job.status === 'Complete') return rolls.length ? {label: 'View completed job', track: true, why: 'Its rolls, who ran them, notes and history'} : {label: 'Reopen job', status: 'In Progress'};
+  if (job.status === 'Pending' && !started) return {label: 'Start job', status: 'In Progress'};
+  if (left) return {label: 'Roll tracking', track: true, why: `${left} of ${rolls.length} roll${rolls.length > 1 ? 's' : ''} left`};
+  return {label: 'Mark complete', status: 'Complete'};
+}
+function jpActions(job, rolls) {
+  const archived = !!job.archived_at, primary = jpNext(job, rolls);
+  const front = [rolls.length && !(primary && primary.track) ? 'roll_tracking' : null, 'open_folder', 'edit'].filter(Boolean);
   const menu = [
     ['Pending', 'In Progress'].includes(job.status) && !archived ? 'hold' : null,
+    job.status === 'Complete' && primary && primary.track ? 'reopen' : null,
     'roll_sheet',
     archived ? null : job.upc || job.data_sheet ? 'add_data' : 'add_sheet',
     archived ? null : job.priority_rank ? 'priority_remove' : 'priority_add',
@@ -3347,12 +3454,13 @@ function renderDrawer(keepRoll) {
   const rangeHtml = ranges.map(r => `${ranges.length > 1 ? `<small>${esc(r.label)}</small> ` : ''}${fmt(r.start)} – ${fmt(r.end)}`).join('<br>');
   const done = rolls.filter(r => r.status === 'complete' || r.status === 'verified').length;
   const archived = !!j.archived_at;
-  const acts = jpActions(j, rolls.length);
+  const acts = jpActions(j, rolls), next = acts.primary;
   const actHtml = {
     roll_tracking: `<button class="btn" onclick="trackJob(${j.id})">Roll tracking</button>`,
     open_folder: `<button class="btn" onclick="openFolder()" ${j.folder_path ? '' : 'disabled'}>Open folder</button>`,
     edit: `<button class="btn" onclick="openEdit()" title="Edit details" aria-label="Edit details">Edit</button>`,
     hold: `<button class="btn sm" onclick="setStatus('On Hold')">Put on hold</button>`,
+    reopen: `<button class="btn sm" onclick="setStatus('In Progress')">Reopen job</button>`,
     roll_sheet: `<button class="btn sm" onclick="window.open('/jobs/${j.id}/roll-sheet?print=1','_blank')" ${rolls.length ? '' : 'disabled'}>Print roll sheet</button>`,
     add_data: `<button class="btn sm" onclick="openAddData()">Add data</button>`,
     add_sheet: `<button class="btn sm" onclick="openJobSheet()">Add data sheet…</button>`,
@@ -3386,7 +3494,7 @@ function renderDrawer(keepRoll) {
     </dl>
     ${ranges.length ? `<div class="jm-serial"><span class="k">Serials</span><span class="data v">${rangeHtml}</span></div>` : ''}
     <div class="d-actions">
-      ${acts.primary ? `<button class="btn primary" onclick="setStatus('${acts.primary.status}', this)">${acts.primary.label}</button>` : ''}
+      ${next ? `<button class="btn primary" onclick="${next.track ? `trackJob(${j.id})` : `setStatus('${next.status}', this)`}"${next.why ? ` title="${esc(next.why)}"` : ''}>${next.label}</button>` : ''}
       ${readyBtn(j, 'd', 'sm')}${acts.front.map(k => actHtml[k]).join('')}
       <details class="jm-more" id="jm-more"><summary class="btn" aria-label="More actions" title="More actions">⋯</summary><div class="menu">
         ${acts.menu.map(k => actHtml[k]).join('')}
@@ -3694,7 +3802,7 @@ async function archiveJob(undo) {
 }
 async function deleteJob() {
   const j = CURRENT.job;
-  if (!confirm(`Delete the record for ${j.job_number}?\n\nThe folder on Z: and the serial range stay as they are. The serials will not be reused.`)) return;
+  if (!await ask({title: `Delete the record for ${j.job_number}?`, text: 'The folder on Z: and the serial range stay as they are. The serials will not be reused.', ok: 'Delete record', danger: true})) return;
   try { await api('/api/jobs/' + j.id, {method: 'DELETE'}); toast(`${j.job_number} deleted`); closeDrawer(); refreshList(); }
   catch (e) { toast(e.message, true); }
 }
@@ -3723,7 +3831,7 @@ async function regenerate(btn) {
 }
 function refreshList() {
   if ($('#v-jobs').classList.contains('on')) { loadJobs(); loadFeed(); loadPriority(); loadAttention(); }
-  else if ($('#v-archive').classList.contains('on')) loadArchive();
+  else if ($('#v-archive').classList.contains('on')) { AR_META = null; loadArchive(true); }
   else if ($('#v-rolls').classList.contains('on')) loadFloor();
 }
 
@@ -3834,10 +3942,39 @@ const stc = s => 'st-' + String(s || '').toLowerCase().replace(/\s+/g, '-');
 const isDone = r => r.status === 'complete' || r.status === 'verified';
 const isRunning = r => r.status === 'running';
 function closeOv(id) { $('#' + id).classList.remove('on'); }
+/* The app's own question box, instead of the browser's pop-ups. Resolves true for OK, false for Cancel or Esc.
+   text: what will happen. html: a small form instead. danger: a red button, and Cancel has the focus.
+   run: called on OK; what it throws shows in the box, and what was typed stays. */
+let ASK = null;
+function ask({title, text = '', html = '', ok = 'OK', danger = false, run = null}) {
+  askDone(false);
+  return new Promise(resolve => {
+    ASK = {resolve, run, from: document.activeElement};
+    $('#ask-title').textContent = title; $('#ask-msg').textContent = '';
+    $('#ask-body').innerHTML = html || `<p>${esc(text)}</p>`; $('#ask-body').hidden = !(html || text);
+    const yes = $('#ask-ok'); yes.textContent = ok; yes.className = 'btn ' + (danger ? 'danger' : 'primary');
+    openOv('ov-ask');
+    (html && $('#ask-body').querySelector('input,textarea,select') || (danger ? $('#ask-cancel') : yes)).focus();
+  });
+}
+function askDone(ok) {
+  const a = ASK; if (!a) return;
+  if (ok && a.run) { try { a.run(); } catch (e) { $('#ask-msg').textContent = e.message; return; } }
+  ASK = null; closeOv('ov-ask');
+  if (a.from && a.from.isConnected) a.from.focus({preventScroll: true});
+  a.resolve(ok);
+}
+$('#ask-ok').onclick = () => askDone(true);
+$('#ask-cancel').onclick = () => askDone(false);
+$('#ov-ask').addEventListener('keydown', e => {   // Tab stays inside the box
+  if (e.key !== 'Tab') return;
+  const f = [...$('#ov-ask').querySelectorAll('input,textarea,select,button')], at = f.indexOf(document.activeElement);
+  e.preventDefault(); f[(at + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus();
+});
 /* Leave a window without answering it: Esc, or a Help link in it. */
 function dismissOv(id) {
   if (id === 'ov-name') nmDone(false); else if (id === 'ov-hold') hdDone(false); else if (id === 'ov-hstart') hsDone(false);
-  else if (id === 'ov-ready') rbClose(); else if (id === 'ov-finish') frDone(null); else closeOv(id);
+  else if (id === 'ov-ready') rbClose(); else if (id === 'ov-ask') askDone(false); else if (id === 'ov-finish') frDone(null); else closeOv(id);
 }
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
@@ -4161,7 +4298,32 @@ function setRibbonKind(p, colored, quiet) {   // New job has no toggle: picking 
   if (!colored) $('#' + p + '-rcolor').value = ''; else if (!quiet) $('#' + p + '-rcolor').focus();
   ribbonPreview(p);
 }
-$('#n-rcolor').addEventListener('change', () => { $('#n-colored').checked = !!$('#n-rcolor').value; });
+/* ribbon-pick:start */
+/* New job's one Ribbon list (tests/new_job_test.js): Automatic, each stocked colored ribbon ('c:' + its name), or Other to type one. */
+function ribbonChoices(auto, colors) {
+  return [{value: '', label: 'Automatic' + (auto ? `: ${auto.code}${auto.width ? ' ' + auto.width : ''}` : ' (from the material)')},
+    ...colors.map(c => ({value: 'c:' + c.name, label: `${c.color}: ${c.name}`})), {value: 'other', label: 'Other (type it)'}];
+}
+/* What each choice puts in the fields the job is saved from. Only one of the two is ever filled. */
+function ribbonFields(pick, typed) {
+  return {color: pick.startsWith('c:') ? pick.slice(2) : '', typed: pick === 'other' ? typed : ''};
+}
+function ribbonPicked(color, typed, other) { return color ? 'c:' + color : typed || other ? 'other' : ''; }
+/* ribbon-pick:end */
+let N_RIB_OTHER = false;   // Other is picked and nothing is typed yet
+function syncRibbonPick() {
+  const sel = $('#n-rpick'), color = N('colored').checked ? N('rcolor').value : '';
+  sel.innerHTML = ribbonChoices(ribbonFor(N('material').value, N('size').value, ''), META.colored_ribbons || [])
+    .map(o => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join('');
+  sel.value = ribbonPicked(color, N('ribbon').value.trim(), N_RIB_OTHER);
+  $('#n-ribbon-wrap').hidden = sel.value !== 'other';
+}
+$('#n-rpick').addEventListener('change', () => {
+  const v = $('#n-rpick').value, f = ribbonFields(v, N('ribbon').value);
+  N_RIB_OTHER = v === 'other'; N('ribbon').value = f.typed; N('rcolor').value = f.color; N('colored').checked = !!f.color;
+  ribbonPreview('n');
+  if (N_RIB_OTHER) N('ribbon').focus();
+});
 // What the job's approved proof says (from /api/upc), and whether the ribbon picked matches it.
 let N_PROOF = null;
 function proofRibbonCheck() {
@@ -4177,15 +4339,15 @@ function proofRibbonCheck() {
 }
 function useProofRibbon() {
   if (!N_PROOF) return;
-  if (N_PROOF.ribbon) { setRibbonKind('n', true, true); N('rcolor').value = N_PROOF.ribbon; } else setRibbonKind('n', false);
+  if (N_PROOF.ribbon) { N('ribbon').value = ''; N_RIB_OTHER = false; setRibbonKind('n', true, true); N('rcolor').value = N_PROOF.ribbon; } else setRibbonKind('n', false);
   ribbonPreview('n');
 }
 function ribbonPreview(p) {
   const size = p === 'n' ? N('size').value : $('#e-label_size').value;
-  if (p === 'n') proofRibbonCheck();
+  if (p === 'n') { proofRibbonCheck(); syncRibbonPick(); }
   let r = ribbonFor($('#' + p + '-material').value, size, $('#' + p + '-colored').checked ? $('#' + p + '-rcolor').value : '');
   const typed = $('#' + p + '-ribbon').value.trim();
-  $('#' + p + '-ribbon').placeholder = r ? 'Automatic: ' + r.code : 'Automatic';
+  if (p === 'e') $('#e-ribbon').placeholder = r ? 'Automatic: ' + r.code : 'Automatic';
   if (typed) {
     const n = (String(size || '').match(/\d+(?:\.\d+)?|\.\d+/) || [])[0], lw = n && +n > 0 ? +n : null;
     r = {code: typed, width: r ? r.width : (lw ? META.ribbon_widths[lw <= META.ribbon_narrow_max ? 0 : 1] : null),
@@ -4201,12 +4363,12 @@ function setRibbonFields(p, material, color) {
     sel.insertAdjacentHTML('beforeend', `<option data-old value="${esc(color)}">${esc(color)}</option>`);
   sel.value = color || ''; if (p !== 'n') sel.hidden = !color; ribbonPreview(p);
 }
-['n-size', 'n-material', 'n-rcolor', 'n-ribbon'].forEach(id => ['input', 'change'].forEach(ev => $('#' + id).addEventListener(ev, () => ribbonPreview('n'))));
+['n-size', 'n-material', 'n-ribbon'].forEach(id => ['input', 'change'].forEach(ev => $('#' + id).addEventListener(ev, () => ribbonPreview('n'))));
 ['e-label_size', 'e-material', 'e-rcolor', 'e-ribbon'].forEach(id => ['input', 'change'].forEach(ev => $('#' + id).addEventListener(ev, () => ribbonPreview('e'))));
 
 function openNewJob() {
   ['ticket', 'due', 'customer', 'title', 'size', 'inlay', 'part', 'ribbon', 'po', 'notes', 'upc', 'qty', 'lpr', 'qtydb', 'tq', 'start'].forEach(k => N(k).value = '');
-  N_STOCK = null; N_STOCK_FILLED = {size: '', inlay: ''}; $('#n-part-msg').textContent = ''; $('#n-part-msg').className = 'fieldmsg stockmsg';
+  N_RIB_OTHER = false; N_STOCK = null; N_STOCK_FILLED = {size: '', inlay: ''}; $('#n-part-msg').textContent = ''; $('#n-part-msg').className = 'fieldmsg stockmsg';
   N_PROOF = null; setRibbonFields('n', '', ''); setRibbonKind('n', false, true);
   fillSheetOptions(); N('sheet').value = ''; N_SHEET_AUTO = ''; N_AUTO_SPECIAL = false;
   N('ov').value = META.settings.default_overage_pct && +META.settings.default_overage_pct ? META.settings.default_overage_pct : '';
@@ -4261,14 +4423,18 @@ function confirmOffline() {
 function fillFromLast() {
   const l = N_UPC_INFO.last_job;
   const map = {customer: 'customer', size: 'label_size', inlay: 'inlay_type', lpr: 'lpr', title: 'title', part: 'part_number', ribbon: 'ribbon'};
+  if (N('colored').checked) delete map.ribbon;   // a colored ribbon is already picked
   Object.entries(map).forEach(([k, f]) => { if (!N(k).value && l[f]) N(k).value = l[f]; });
+  ribbonPreview('n');
   updateSummary(); runMatch(); if (N('part').value) checkStock();
 }
+const TPL_NEWER = {};                                 // {template id: the newest file of the same label, or null}, as last listed
 async function searchTemplates(q, listEl, selectedId, name) {
   if (!q.trim()) { listEl.innerHTML = '<div class="none">Type to search templates.</div>'; return; }
   const d = await api('/api/templates?q=' + encodeURIComponent(q));
+  d.templates.forEach(t => { TPL_NEWER[t.id] = t.newer; });
   listEl.innerHTML = d.templates.length ? d.templates.map(t => `<label><input type="radio" name="${name}" value="${t.id}" ${t.id === selectedId ? 'checked' : ''}>
-    <span><span class="tn">${esc(t.name)}</span><small title="${esc(t.file_path)}">${esc(tplWhere(t.file_path))}</small></span></label>`).join('')
+    <span><span class="tn">${esc(t.name)}</span>${t.newer ? '<span class="why"><i class="old">Older version</i></span>' : ''}<small title="${esc(t.file_path)}">${esc(tplWhere(t.file_path))}</small></span></label>`).join('')
     : `<div class="none">No templates match "${esc(q)}".</div>`;
 }
 /* Template matching: the UPC decides, customer / size / part # break ties.
@@ -4285,12 +4451,14 @@ const runMatch = debounce(async () => {
   renderTemplateMatch();
 }, 250);
 function renderTemplateMatch() {
+  $('#n-pv').disabled = !N_TEMPLATE;
   if (N('tq').value.trim()) return;                  // the user is searching; leave their results alone
   const st = $('#n-tstat'), list = $('#n-tlist'), m = N_MATCH;
   const set = (cls, txt) => { st.className = 'tstat ' + cls; st.textContent = txt; };
   if (!m) { set('muted', ''); list.innerHTML = '<div class="none">Enter the UPC (or customer) and the best template is picked for you.</div>'; return; }
+  m.candidates.forEach(t => { TPL_NEWER[t.id] = t.newer; });
   const c = m.candidates, upcOk = N('upc').value.trim() && !upcProblem(N('upc').value.trim());
-  if (N_TMANUAL) set(N_TEMPLATE ? 'ok' : 'muted', N_TEMPLATE ? 'Picked by you' : 'No template');
+  if (N_TMANUAL) njPicked();
   else if (m.auto_id && m.confidence === 'upc') set('ok', 'Matched by UPC');
   else if (m.auto_id && m.confidence === 'history') set('ok', 'Used before for this UPC');
   else if (m.ambiguous) set('warn', 'More than one template has this UPC. Pick one.');
@@ -4299,8 +4467,32 @@ function renderTemplateMatch() {
   else set('muted', c.length ? 'Pick one, or enter the UPC' : '');
   const strong = r => r.startsWith('UPC') || r.startsWith('Used before for this UPC');
   list.innerHTML = c.map(t => `<label class="${t.id === N_TEMPLATE ? 'sel' : ''}"><input type="radio" name="ntpl" value="${t.id}" ${t.id === N_TEMPLATE ? 'checked' : ''}>
-      <span><span class="tn">${esc(t.file_name)}</span><span class="why">${t.reasons.map(r => `<i class="${strong(r) ? 'k' : ''}">${esc(r)}</i>`).join('')}</span><small title="${esc(t.file_path)}">${esc(tplWhere(t.file_path))}</small></span></label>`).join('')
+      <span><span class="tn">${esc(t.file_name)}</span><span class="why">${t.reasons.map(r => `<i class="${r === 'Older version' ? 'old' : strong(r) || r === 'Newest file' ? 'k' : ''}">${esc(r)}</i>`).join('')}</span><small title="${esc(t.file_path)}">${esc(tplWhere(t.file_path))}</small></span></label>`).join('')
     + `<label class="${!N_TEMPLATE ? 'sel' : ''}"><input type="radio" name="ntpl" value="" ${!N_TEMPLATE ? 'checked' : ''}><span>No template</span></label>`;
+}
+/* The line above the list once a person has picked: an older version says so and offers the newest. */
+function njPicked() {
+  const st = $('#n-tstat'), old = N_TEMPLATE && TPL_NEWER[N_TEMPLATE];
+  $('#n-pv').disabled = !N_TEMPLATE;
+  st.className = 'tstat ' + (old ? 'warn' : N_TEMPLATE ? 'ok' : 'muted');
+  if (old) st.innerHTML = 'Older version. <button type="button" onclick="njUseNewest()">Use the newest</button>';
+  else st.textContent = N_TEMPLATE ? 'Picked by you' : 'No template';
+}
+function njUseNewest() {
+  const t = TPL_NEWER[N_TEMPLATE]; if (!t) return;
+  N_TEMPLATE = t.id; N_TMANUAL = true; TPL_NEWER[t.id] = null;
+  const listed = !!N_MATCH && N_MATCH.candidates.some(c => c.id === t.id);
+  N('tq').value = listed ? '' : t.name;              // found by searching: show it in the results
+  if (!listed) searchTemplates(t.name, $('#n-tlist'), t.id, 'ntpl').catch(e => toast(e.message, true));
+  renderTemplateMatch(); njPicked();
+  if ($('#ov-pic').classList.contains('on')) njPreview();
+}
+async function njPreview() {
+  const id = N_TEMPLATE; if (!id) return;
+  let t; try { t = await api('/api/templates/' + id); } catch (e) { return toast(e.message, true); }
+  if (id !== N_TEMPLATE) return;                     // picked another one meanwhile
+  TPL_NEWER[id] = t.newer;
+  tlShowPicture(t, 'njUseNewest()', 'Use the newest');
 }
 ['upc', 'customer', 'size', 'part'].forEach(k => N(k).addEventListener('input', runMatch));
 N('customer').addEventListener('change', runMatch);
@@ -4314,7 +4506,7 @@ $('#n-tlist').addEventListener('change', e => {
   if (e.target.name !== 'ntpl') return;
   N_TEMPLATE = e.target.value ? +e.target.value : null; N_TMANUAL = true;
   if (!N('tq').value.trim()) renderTemplateMatch();
-  else { $('#n-tstat').className = 'tstat ok'; $('#n-tstat').textContent = N_TEMPLATE ? 'Picked by you' : 'No template'; }
+  else njPicked();
 });
 
 /* A ticket can only have one job. Say so as soon as the ticket is typed. */
@@ -4353,7 +4545,7 @@ async function submitNewJob(allowDup = false, offline = null) {
   if (N_TICKET_DUP) return msg.textContent = `Ticket ${body.job_ticket.trim()} already has ${N_TICKET_DUP[0].job_number}. A ticket can only have one job.`, N('ticket').focus();
   const missing = njProblems({type: N_TYPE, customer: body.customer, title: body.title, by: body.created_by, upc: body.upc, qty: body.quantity, sheet: body.data_sheet});
   if (missing.length) return njMark(missing), N(missing[0].field).focus();
-  if (N('colored').checked && !body.ribbon_color) return msg.textContent = 'Pick the colored ribbon, or untick Colored ribbon', N('rcolor').focus();
+  if (N_RIB_OTHER && !body.ribbon.trim()) return msg.textContent = 'Type the ribbon, or pick Automatic', N('ribbon').focus();
   if (body.upc && upcProblem(body.upc)) return msg.textContent = 'Fix the UPC first', N('upc').focus();
   if (body.upc && !N_SMODE) { $('#n-smode-hint').style.color = 'var(--red)'; return msg.textContent = 'Choose Automatic or specify the start serial.', $('#n-smode button').focus(); }
   if (startProblem()) return msg.textContent = 'Start serial: ' + startProblem(), N('start').focus();
@@ -4523,9 +4715,9 @@ function batchNumber() {
   });
 }
 function batchFilled() { return batchBodies().filter(tb => !tb.classList.contains('done') && [...tb.querySelectorAll('input')].some(i => i.value.trim())).length; }
-function clearBatch() {
+async function clearBatch() {
   const n = batchFilled();
-  if (n && !confirm(`Clear all ${n} row${n > 1 ? 's' : ''} that haven't been created?`)) return;
+  if (n && !await ask({title: `Clear ${n} row${n > 1 ? 's' : ''}?`, text: `${n > 1 ? "They haven't" : "It hasn't"} been created as ${n > 1 ? 'jobs' : 'a job'} yet, so what was typed is lost.`, ok: 'Clear rows', danger: true})) return;
   batchBodies().forEach(tb => tb.remove()); addBatchRows(8); $('#b-msg').textContent = $('#b-paste').textContent = ''; validateBatch();
 }
 function clearDoneBatch() {
@@ -4661,14 +4853,14 @@ async function applyTemplate(btn) {
 }
 
 /* ───────────────────────── templates page ───────────────────────── */
-const TL = {folder: null, sort: 'name', dir: 'asc', page: 1, per: 25, layout: 'list', sel: null, cur: null, data: null, tree: null, v: Date.now()};
-try { TL.layout = localStorage.getItem('jm_tpl_layout') === 'grid' ? 'grid' : 'list'; } catch (_) {}
+const TL = {by: 'customer', customer: null, custs: null, folder: null, sort: 'name', dir: 'asc', page: 1, per: 25, layout: 'list', sel: null, cur: null, data: null, tree: null, v: Date.now()};
+try { TL.layout = localStorage.getItem('jm_tpl_layout') === 'grid' ? 'grid' : 'list'; TL.by = localStorage.getItem('jm_tpl_by') === 'folder' ? 'folder' : 'customer'; } catch (_) {}
 const kb = n => n == null ? '—' : n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 const ICON_FOLDER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
 const thumbUrl = id => `/api/templates/${id}/thumbnail?v=${TL.v}`;
 
 async function loadTemplates() {
-  try { await tlLoadFolders(); await tlLoadList(); } catch (e) { toast(e.message, true); }
+  try { await tlLoadSide(); await tlLoadList(); } catch (e) { toast(e.message, true); }
   tlSyncControls();
   if (!TL.sel) $('#tl-detail').innerHTML = '<div class="none">Pick a template to see its preview, details and actions.</div>';
 }
@@ -4676,10 +4868,55 @@ function tlSyncControls() {
   $('#tl-v-list').setAttribute('aria-pressed', TL.layout === 'list'); $('#tl-v-grid').setAttribute('aria-pressed', TL.layout === 'grid');
   $('#tl-v-list').classList.toggle('on', TL.layout === 'list'); $('#tl-v-grid').classList.toggle('on', TL.layout === 'grid');
   $('#tl-sort').value = `${TL.sort}:${TL.dir}`;
+  ['customer', 'folder'].forEach(k => { const b = $('#tl-by-' + k); b.setAttribute('aria-pressed', TL.by === k); b.classList.toggle('on', TL.by === k); });
+  $('#tl-cust').hidden = TL.by !== 'customer'; $('#tl-fold').hidden = TL.by !== 'folder';
 }
 function tlSetLayout(l) { TL.layout = l; try { localStorage.setItem('jm_tpl_layout', l); } catch (_) {} tlSyncControls(); if (TL.data) tlRenderList(); }
 
-/* folders */
+/* customers and folders: two ways to narrow the same list, one at a time */
+const tlLoadSide = () => Promise.all([tlLoadCustomers(), tlLoadFolders()]);
+function tlBrowse(by) {
+  if (by === TL.by) return;
+  TL.by = by; TL.customer = TL.folder = null; TL.page = 1;
+  try { localStorage.setItem('jm_tpl_by', by); } catch (_) {}
+  loadTemplates();
+}
+/* tpl-logic:start */
+/* '2026-12-03 14:05' as people say it: today, yesterday, 12 days ago, 3 months ago, 2 years ago */
+function tlAge(ts, now = new Date()) {
+  if (!ts) return '';
+  const [y, m, d] = ts.slice(0, 10).split('-').map(Number);
+  const days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(y, m - 1, d)) / 86400000);
+  if (days <= 0) return 'today';
+  if (days === 1) return 'yesterday';
+  if (days < 45) return `${days} days ago`;
+  if (days < 548) { const n = Math.round(days / 30.4); return `${n} month${n === 1 ? '' : 's'} ago`; }
+  return `${Math.round(days / 365)} years ago`;
+}
+/* The import window's counts: what the button will save, with and without replacing. */
+function tlZipPlan(d, replace) {
+  const n = d.new.length + (replace ? d.had.length : 0);
+  return {n, label: n ? `Import ${n} picture${n === 1 ? '' : 's'}` : 'Nothing to import'};
+}
+/* tpl-logic:end */
+async function tlLoadCustomers() {
+  TL.custs = await api('/api/templates/customers');
+  if (TL.customer !== null && !tlCustomer()) TL.customer = null;             // its last template was moved or renamed
+  tlRenderCustomers();
+}
+const tlCustomer = () => TL.custs && TL.customer !== null ? TL.custs.customers.find(c => c.name.toLowerCase() === TL.customer.toLowerCase()) : null;
+function tlRenderCustomers() {
+  const d = TL.custs, on = tlCustomer(), q = $('#tl-cq').value.trim().toLowerCase();
+  const row = (value, name, count, note, cur) => `<button type="button" class="tl-c${cur ? ' on' : ''}" data-c="${esc(value)}" ${cur ? 'aria-current="true"' : ''}><span class="n" title="${esc(name)}">${esc(name)}</span><span class="c">${fmt(count)}</span>${note}</button>`;
+  const note = c => `<span class="s">${c.latest ? 'Changed ' + esc(tlAge(c.latest)) : 'No dates yet'}${c.older ? ` <span class="tl-old">${fmt(c.older)} older</span>` : ''}</span>`;
+  const shown = d.customers.filter(c => !q || c.name.toLowerCase().includes(q));
+  $('#tl-clist').innerHTML = (q ? '' : row('', 'All customers', d.total, '', !on)) + shown.map(c => row(c.name, c.name, c.count, note(c), c === on)).join('')
+    + (q && !shown.length ? '<p class="td-note">No customer matches.</p>' : '');
+  $('#tl-cust-sel').innerHTML = `<option value="">All customers (${fmt(d.total)})</option>` + d.customers.map(c => `<option value="${esc(c.name)}"${c === on ? ' selected' : ''}>${esc(c.name)} (${fmt(c.count)})</option>`).join('');
+}
+$('#tl-cq').addEventListener('input', () => { if (TL.custs) tlRenderCustomers(); });
+$('#tl-clist').addEventListener('click', e => { const b = e.target.closest('.tl-c'); if (b) tlPickCustomer(b.dataset.c); });
+function tlPickCustomer(c) { TL.customer = c || null; TL.page = 1; tlRenderCustomers(); tlLoadList().catch(e => toast(e.message, true)); }
 async function tlLoadFolders() {
   const d = await api('/api/templates/folders'); TL.tree = d;
   const items = [['', 'All templates', 0, d.total]];
@@ -4696,6 +4933,7 @@ function tlPickFolder(f) { TL.folder = f === '' ? null : f; TL.page = 1; tlLoadF
 async function tlLoadList() {
   const p = new URLSearchParams({per: TL.per, page: TL.page, sort: TL.sort, dir: TL.dir, q: $('#q-templates').value.trim()});
   if (TL.folder !== null) p.set('folder', TL.folder);
+  if (TL.customer !== null) p.set('customer', TL.customer);
   const d = await api('/api/templates?' + p); TL.data = d; TL.page = d.page;
   tlRenderPath(); tlRenderList(); tlRenderPager(d);
 }
@@ -4704,6 +4942,7 @@ function tlRenderPath() {
   const parts = f && f !== '.' ? f.split('/') : [];
   let h = parts.length || f === '.' ? '<button type="button" class="btn sm quiet" onclick="tlPickFolder(\'\')">All templates</button>' : '<b>All templates</b>';
   if (f === '.') h += ' / <b>Top level</b>';
+  if (TL.customer !== null) h = `<button type="button" class="btn sm quiet" onclick="tlPickCustomer('')">All templates</button> / <b>${esc(TL.customer)}</b>`;
   parts.forEach((p, i) => { const path = parts.slice(0, i + 1).join('/');
     h += i === parts.length - 1 ? ` / <b>${esc(p)}</b>` : ` / <button type="button" class="btn sm quiet" data-f="${esc(path)}" onclick="tlPickFolder(this.dataset.f)">${esc(p)}</button>`; });
   if (q) h += ` <span>matching “${esc(q)}”</span> <button type="button" class="btn sm quiet" onclick="$('#q-templates').value='';TL.page=1;tlLoadList()">Clear search</button>`;
@@ -4720,14 +4959,14 @@ function tlRenderList() {
   if (TL.layout === 'grid') {
     box.innerHTML = `<div class="tgrid">${d.templates.map(t => `<button type="button" class="tcard${t.id === TL.sel ? ' sel' : ''}" data-id="${t.id}" aria-label="${esc(t.name)}" aria-pressed="${t.id === TL.sel}">
       <span class="img">${t.has_thumb ? `<img src="${thumbUrl(t.id)}" alt="" loading="lazy">` : 'No preview'}</span>
-      <span class="b">${esc(t.name)}<small>${esc(t.folder || 'Top level')} · ${kb(t.size)}${t.missing ? ' · file missing' : ''}</small></span></button>`).join('')}</div>`;
+      <span class="b">${esc(t.name)}<small>${esc(t.folder || 'Top level')} · ${kb(t.size)}${t.missing ? ' · file missing' : ''}</small>${t.newer ? '<span class="tl-old">Older version</span>' : ''}</span></button>`).join('')}</div>`;
     return;
   }
   const sortBtn = (k, label, cls = '') => `<th class="${cls}" scope="col" aria-sort="${TL.sort === k ? (TL.dir === 'asc' ? 'ascending' : 'descending') : 'none'}"><button type="button" class="th-sort${TL.sort === k ? ' on' : ''}" onclick="tlSortBy('${k}')">${label}<span class="arrow" aria-hidden="true">${TL.sort === k ? (TL.dir === 'asc' ? '▲' : '▼') : '↕'}</span></button></th>`;
   box.innerHTML = `<table class="tl-table"><thead><tr><th class="th" scope="col"><span class="sr">Preview</span></th>${sortBtn('name', 'Name')}<th class="tl-hide-sm" scope="col">Folder</th>${sortBtn('modified', 'Modified', 'num tl-hide-sm tl-md')}${sortBtn('size', 'Size', 'num tl-hide-sm tl-md')}${sortBtn('used', 'Used', 'num')}</tr></thead>
     <tbody id="tl-rows">${d.templates.map(t => `<tr tabindex="0" data-id="${t.id}" class="${t.id === TL.sel ? 'sel' : ''}" ${t.id === TL.sel ? 'aria-current="true"' : ''}>
       <td class="th"><span class="thumb">${t.has_thumb ? `<img src="${thumbUrl(t.id)}" alt="" loading="lazy">` : 'none'}</span></td>
-      <td><span class="tl-nm">${esc(t.name)}${t.missing ? '<span class="tl-flag">file missing</span>' : ''}</span></td>
+      <td><span class="tl-nm">${esc(t.name)}${t.missing ? '<span class="tl-flag">file missing</span>' : ''}${t.newer ? '<span class="tl-old">Older version</span>' : ''}</span></td>
       <td class="tl-hide-sm sub">${esc(t.folder || 'Top level')}</td>
       <td class="num tl-hide-sm tl-md">${esc(day(t.modified))}</td><td class="num tl-hide-sm tl-md">${kb(t.size)}</td>
       <td class="num">${t.used ? fmt(t.used) + (t.used === 1 ? ' job' : ' jobs') : '<span class="sub">–</span>'}</td></tr>`).join('')}</tbody></table>`;
@@ -4769,9 +5008,13 @@ function tlRenderDetail(t) {
   const jobsMore = t.used - t.jobs.length;
   $('#tl-detail').innerHTML = `
     ${t.missing ? '<div class="td-warn" role="alert">The file is no longer on disk. Rescan the folder, or replace it with a new file.</div>' : ''}
+    ${t.newer ? `<div class="td-old">Older version. The newest is <button type="button" onclick="tlSelect(${t.newer.id})">${esc(t.newer.name)}</button>, changed ${esc(tlAge(t.newer.modified))}.</div>` : ''}
     <div class="td-img">${t.has_thumb ? `<img src="${thumbUrl(t.id)}" alt="Preview of ${esc(t.name)}">` : 'No preview yet'}</div>
     <div style="margin-top:6px"><label class="btn sm quiet" style="display:inline-block">${t.has_thumb ? 'Change preview image' : 'Add preview image'}
-      <input type="file" accept="image/*" hidden onchange="tlPreview(${t.id}, this)"></label></div>
+      <input type="file" accept="image/*" hidden onchange="tlPreview(${t.id}, this)"></label>
+      ${t.added_picture ? `<button type="button" class="btn sm quiet" onclick="tlPictureRemove()">Remove added picture</button>` : ''}
+      ${t.has_thumb ? '<button type="button" class="btn sm quiet" onclick="tlShowPicture(TL.cur)">Full size</button>' : ''}
+      <p class="td-note" style="margin-top:2px">Or copy a picture and press Ctrl+V here.</p></div>
     <h2>${esc(t.name)}</h2>
     <div class="td-path"><span>${esc(t.file_path)}</span><button type="button" class="btn sm quiet" onclick="tlCopyPath()">Copy path</button></div>
     <dl class="td-meta"><dt>Folder</dt><dd>${esc(t.folder || 'Top level')}</dd><dt>Size</dt><dd>${kb(t.size)}</dd>
@@ -4784,6 +5027,7 @@ function tlRenderDetail(t) {
       <button type="button" class="btn" onclick="tlDuplicate()">Duplicate</button>
       <button type="button" class="btn danger full" onclick="tlRemove()">Remove from library</button></div>
     <p class="td-note">BarTender files can't be edited in the browser. Download, change it in BarTender, then use Replace file. The old file is kept under Previous versions.</p>
+    ${t.same_label.length ? `<div class="td-sec"><h3>Other files for the same label</h3><ul>${t.same_label.map(f => `<li><a role="button" tabindex="0" onclick="tlSelect(${f.id})" onkeydown="if(event.key==='Enter')tlSelect(${f.id})" title="${esc(f.folder || 'Top level')}">${esc(f.name)}</a><span class="sub" style="white-space:nowrap">${esc(day(f.modified))}</span></li>`).join('')}</ul></div>` : ''}
     <div class="td-sec"><h3>Used on jobs</h3>${t.jobs.length ? `<ul>${t.jobs.map(j => `<li><a onclick="openJob(${j.id})">${esc(j.customer || '')} ${esc(j.job_ticket || j.job_number)}</a><span class="sub">${esc(j.status)}</span></li>`).join('')}</ul>${jobsMore > 0 ? `<p class="td-note">and ${fmt(jobsMore)} more</p>` : ''}` : '<p class="td-note">No job has copied this template yet.</p>'}</div>
     <div class="td-sec"><h3>Previous versions</h3>${t.versions.length ? `<ul>${t.versions.map(v => `<li><a href="/api/templates/${t.id}/versions/${encodeURIComponent(v.file)}">${esc(v.modified)}</a><span class="sub">${kb(v.size)}</span></li>`).join('')}</ul>` : '<p class="td-note">None. Replacing the file saves the old one here.</p>'}</div>`;
 }
@@ -4807,7 +5051,7 @@ async function tlDlgDone(ok) {
 $('#tp2-ok').onclick = () => tlDlgDone(true); $('#tp2-cancel').onclick = () => tlDlgDone(false);
 $('#tp2-input').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); tlDlgDone(true); } });
 async function tlRefresh(selectId) {
-  await tlLoadFolders(); await tlLoadList(); tlSyncControls();
+  await tlLoadSide(); await tlLoadList(); tlSyncControls();
   if (selectId) await tlSelect(selectId);
 }
 async function tlRename() {
@@ -4834,29 +5078,86 @@ async function tlNewFolder() {
 }
 async function tlReplace(id, input) {
   const f = input.files[0]; input.value = ''; if (!f) return;
-  if (!confirm(`Replace "${TL.cur.name}" with "${f.name}"?\n\nThe current file is kept under Previous versions. Jobs that already copied it aren't changed.`)) return;
+  if (!await ask({title: 'Replace this template file?', text: `"${TL.cur.name}" will use "${f.name}". The current file is kept under Previous versions. Jobs that already copied it aren't changed.`, ok: 'Replace file'})) return;
   if (!await tlWho()) return;
   const fd = new FormData(); fd.append('file', f);
   try { await api(`/api/templates/${id}/replace`, {method: 'POST', body: fd}); toast('File replaced'); await tlRefresh(id); }
   catch (e) { toast(e.message, true); }
 }
+async function tlPictureRemove() {
+  const t = TL.cur;
+  if (!confirm(`Remove the added picture from "${t.name}"?\n\nThe template file isn't changed.`)) return;
+  if (!await tlWho()) return;
+  try { await api(`/api/templates/${t.id}/thumbnail`, {method: 'DELETE'}); toast('Added picture removed'); TL.v = Date.now(); await tlRefresh(t.id); }
+  catch (e) { toast(e.message, true); }
+}
 async function tlRemove() {
   const t = TL.cur;
-  if (!confirm(`Remove "${t.name}" from the library?\n\nThe file moves to the _Removed folder inside Master Templates, so it can be put back by hand. Jobs that already copied it aren't affected.`)) return;
+  if (!await ask({title: `Remove "${t.name}" from the library?`, text: "The file moves to the _Removed folder inside Master Templates, so it can be put back by hand. Jobs that already copied it aren't affected.", ok: 'Remove template', danger: true})) return;
   if (!await tlWho()) return;
   try { await api(`/api/templates/${t.id}/remove`, {method: 'POST'}); toast('Removed'); TL.sel = null; TL.cur = null; await loadTemplates(); }
   catch (e) { toast(e.message, true); }
 }
-async function tlPreview(id, input) {
-  const f = input.files[0]; input.value = ''; if (!f) return;
-  const fd = new FormData(); fd.append('file', f);
+function tlPreview(id, input) { const f = input.files[0]; input.value = ''; if (f) return tlSavePicture(id, f, f.name); }
+async function tlSavePicture(id, f, name) {
+  const fd = new FormData(); fd.append('file', f, name);
   try { await api(`/api/templates/${id}/thumbnail`, {method: 'POST', body: fd}); toast('Preview saved'); TL.v = Date.now(); await tlRefresh(id); }
   catch (e) { toast(e.message, true); }
+}
+/* Ctrl+V on the Templates page: a copied picture becomes the picture of the open template */
+document.addEventListener('paste', async e => {
+  const t = TL.cur;
+  if (!$('#v-templates').classList.contains('on') || !t || t.id !== TL.sel || document.querySelector('.ov.on')) return;
+  if (e.target.closest('input') && e.clipboardData.getData('text')) return;      // typing in a search box
+  const item = [...(e.clipboardData ? e.clipboardData.items : [])].find(i => i.kind === 'file' && i.type.startsWith('image/')); if (!item) return;
+  e.preventDefault();
+  const f = item.getAsFile(), ext = {'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp'}[item.type];
+  if (!f || !ext) return toast('Copy a PNG, JPG, GIF or WEBP picture', true);
+  if (t.has_thumb && !confirm(`Replace the picture of "${t.name}" with the one you copied?`)) return;
+  await tlSavePicture(t.id, f, 'pasted.' + ext);
+});
+/* A template's picture, large. When a newer file exists, the button runs `use`. */
+function tlShowPicture(t, use = '', label = 'Open it') {
+  $('#pic-title').textContent = t.name;
+  $('#pic-body').innerHTML = t.has_thumb ? `<img src="${thumbUrl(t.id)}" alt="Label picture of ${esc(t.name)}">` : '<p>No picture yet. Add one on the Templates page.</p>';
+  const stale = t.has_thumb && t.picture_date && t.modified && t.picture_date < t.modified;
+  $('#pic-note').innerHTML = `<p>${t.modified ? `Template changed ${esc(day(t.modified))} (${esc(tlAge(t.modified))}).` : ''}${stale ? ' It was changed after this picture was added.' : ''}</p>`
+    + (t.missing ? '<div class="td-warn">The file is no longer on disk. Pick another template.</div>'
+      : t.newer ? `<div class="td-old"><span><b>Older version.</b> ${esc(t.newer.name)} was changed ${esc(tlAge(t.newer.modified))}.</span>
+        <button type="button" class="btn sm" onclick="${use || `closeOv('ov-pic');tlSelect(${+t.newer.id})`}">${label}</button></div>` : '');
+  openOv('ov-pic'); $('#pic-close').focus();
+}
+/* pictures for many templates: look through the zip, show what would happen, then save */
+let TL_ZIP = null;
+async function tlZipSend(f, apply, replace) {
+  const fd = new FormData(); fd.append('file', f); fd.append('apply', apply ? '1' : '0'); fd.append('replace', replace ? '1' : '0');
+  return api('/api/templates/pictures/import', {method: 'POST', body: fd});
+}
+$('#tl-zip').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  if (!await tlWho()) return;
+  try { TL_ZIP = {file: f, found: await tlZipSend(f, false, false)}; } catch (x) { return toast(x.message, true); }
+  const d = TL_ZIP.found;
+  const list = (title, items) => items.length ? `<details><summary>${title} (${fmt(items.length)})</summary><ul class="ti-list">${items.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>` : '';
+  $('#ti-body').innerHTML = `<p style="margin:0;font-size:13.5px;color:var(--muted)">Each picture in ${esc(f.name)} goes to the template with the same name.</p>
+    ${list('Templates that get a picture', d.new.map(x => x.template))}${list('Templates that already have one', d.had.map(x => x.template))}
+    ${list('No template with this name', d.unmatched)}${list("Can't be used", d.bad.map(x => `${x.file}: ${x.why}`))}
+    ${d.had.length ? `<label style="font-size:13.5px"><input type="checkbox" id="ti-replace" onchange="tlZipCount()"> Replace the pictures already there</label>` : ''}`;
+  tlZipCount(); openOv('ov-zip');
+};
+const tlZipReplace = () => !!($('#ti-replace') && $('#ti-replace').checked);
+function tlZipCount() { const p = tlZipPlan(TL_ZIP.found, tlZipReplace()); $('#ti-ok').textContent = p.label; $('#ti-ok').disabled = !p.n; $('#ti-msg').textContent = ''; }
+async function tlZipSave(btn) {
+  btn.disabled = true; $('#ti-msg').textContent = 'Importing…';
+  try {
+    const d = await tlZipSend(TL_ZIP.file, true, tlZipReplace());
+    closeOv('ov-zip'); toast(`${fmt(d.saved)} picture${d.saved === 1 ? '' : 's'} imported`); TL.v = Date.now(); await tlRefresh(TL.sel);
+  } catch (e) { $('#ti-msg').textContent = e.message; btn.disabled = false; }
 }
 $('#tl-upload').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   if (!await tlWho()) return;
-  const fd = new FormData(); fd.append('file', f); fd.append('folder', TL.folder && TL.folder !== '.' ? TL.folder : '');
+  const fd = new FormData(); fd.append('file', f); fd.append('folder', tlCustomer() ? tlCustomer().folder : TL.folder && TL.folder !== '.' ? TL.folder : '');
   try { const d = await api('/api/templates/upload', {method: 'POST', body: fd}); toast(`Added ${f.name}`); await tlRefresh(d.id); }
   catch (err) { toast(err.message, true); }
 };
@@ -4869,7 +5170,7 @@ async function syncTemplates(btn) {
 /* ───────────────────────── settings ───────────────────────── */
 async function loadSettings() {
   await loadMeta(); const s = META.settings;
-  $('#s-operator').value = operator(); $('#s-btw').value = s.btw_template_dir; $('#s-ovg').value = s.default_overage_pct; $('#s-autoarch').value = s.auto_archive_hours;
+  $('#s-operator').value = operator(); $('#s-btw').value = s.btw_template_dir; $('#s-ovg').value = s.default_overage_pct; $('#s-autoarch').value = s.auto_archive_hours; $('#s-autoarch-cx').checked = s.auto_archive_cancelled;
   $('#s-bdir').value = s.backup_dir; $('#s-bint').value = s.backup_interval_hours; $('#s-bkeep').value = s.backup_keep; $('#s-bauto').value = s.backup_auto ? '1' : '0';
   $('#s-printers').value = s.printers || ''; $('#s-encoders').value = s.encoders || '';
   loadDataPanel(); loadBackups(); showHelperState(); showPrintState(); loadRewind(); loadFloorLink();
@@ -4909,7 +5210,7 @@ function setSettingsSection(k) {
 }
 async function saveShared(btn) {
   btn.disabled = true;
-  try { await api('/api/settings', {method: 'POST', body: {btw_template_dir: $('#s-btw').value.trim(), default_overage_pct: $('#s-ovg').value || 0, auto_archive_hours: $('#s-autoarch').value === '' ? 32 : $('#s-autoarch').value}}); await loadMeta(); toast('Shared settings saved'); }
+  try { await api('/api/settings', {method: 'POST', body: {btw_template_dir: $('#s-btw').value.trim(), default_overage_pct: $('#s-ovg').value || 0, auto_archive_hours: $('#s-autoarch').value === '' ? 32 : $('#s-autoarch').value, auto_archive_cancelled: $('#s-autoarch-cx').checked}}); await loadMeta(); toast('Shared settings saved'); }
   catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
 }
 async function saveEncoders() {
@@ -5040,7 +5341,7 @@ async function toggleImportant(id, imp) {
   catch (e) { toast(e.message, true); }
 }
 async function deleteNote(id) {
-  if (!confirm('Delete this note?')) return;
+  if (!await ask({title: 'Delete this note?', ok: 'Delete note', danger: true})) return;
   try { await api('/api/notes/' + id, {method: 'DELETE'}); afterNoteChange(); }
   catch (e) { toast(e.message, true); }
 }
@@ -5136,11 +5437,14 @@ function rtGroupOpen(rolls, state, selected, big) {
   return rolls.some(r => r.roll_number === selected || (big ? state(r) === 'running' : state(r) !== 'done'));
 }
 /* roll-tracker-logic:end */
-let FLOOR = [], FLOOR_FILTER = 'running', WORK = null, WORK_ROLL = null, ROLL_FILTER = 'all', RECS = {};
+let FLOOR = [], FLOOR_FILTER = 'running', WORK_WANT = null, WORK = null, WORK_ROLL = null, ROLL_FILTER = 'all', RECS = {};
 let PRINTERS = {printers: [], busy: []};
 function setRollFilter(k) { ROLL_FILTER = k; renderWorkKeep(); }
 const FFILTERS = [['all', 'All', () => true], ['running', 'Active', j => j.status === 'In Progress'], ['queued', 'Queued', j => j.status === 'Pending'],
   ['hold', 'On hold', j => j.status === 'On Hold']];
+FLOOR_FILTER = savedFilter('floor_filter', FFILTERS, 'running');
+function setFloorFilter(k) { FLOOR_FILTER = k; setPref('floor_filter', k); renderFloor(); }
+function floorShowAll() { $('#q-floor').value = ''; setFloorFilter('all'); }
 /* Encoder names come from Settings (GET /api/floor/config), loaded once. Empty list: no Name pickers, actions ask by popup. */
 let ENCODERS = [], ENCODERS_LOADED = false;
 async function loadEncoders() {
@@ -5159,6 +5463,9 @@ async function loadFloor(keepWork) {
   await Promise.all([loadPrinters(), loadEncoders()]);
   renderFloor();
   if (WORK && !keepWork) openWork(WORK.job.id, true);
+  else if (!WORK && !WORK_WANT && $('#v-rolls').classList.contains('on') && innerWidth > 1100) {   // a desktop with nothing picked yet: open the job at the top
+    const first = document.querySelector('#floor-cards .fc'); if (first) first.click();
+  }
 }
 function renderFloor() {
   $('#floor-sel').innerHTML = FFILTERS.map(([k, l, f]) =>
@@ -5180,7 +5487,7 @@ function renderFloor() {
       <span class="fc-bar"><i style="width:${pct}%"></i><i class="r" style="width:${total ? runN / total * 100 : 0}%"></i></span>
       <span class="fc-l3">${sub}${j.important_count ? `<span class="flag"> \u00b7 ${j.important_count} important</span>` : ''}</span>
     </button>`;
-  }).join('') : `<div class="empty" style="padding:24px 10px">${q ? 'No jobs match.' : FLOOR_FILTER === 'running' ? 'No jobs are running. Start one from Queued.' : 'Nothing here.'}</div>`;
+  }).join('') : `<div class="empty" style="padding:24px 10px">${q ? 'No jobs match.' : FLOOR_FILTER === 'running' ? 'No jobs are running. Start one from Queued.' : 'Nothing here.'}${FLOOR.length ? '<br><button class="btn sm" style="margin-top:8px" onclick="floorShowAll()">Show all jobs</button>' : ''}</div>`;
 }
 $('#q-floor').addEventListener('input', debounce(renderFloor, 150));
 function dueMD(d) {
@@ -5198,9 +5505,15 @@ function trackJob(id) { closeDrawer(); showView('rolls'); openWork(id); }
 
 const workBusy = () => { const a = document.activeElement, p = $('#pausebox');
   return !!((a && a.closest && a.closest('#work') && a.matches('input,textarea,select')) || (p && p.classList.contains('on'))); };
+/* WORK_WANT: the job somebody asked for that is still loading. Only the last one asked for is drawn, and a background refresh never replaces it. */
 async function openWork(id, quiet) {
+  if (quiet && WORK_WANT) return;
+  const want = quiet ? null : (WORK_WANT = {id});
   let d;
-  try { d = await api('/api/jobs/' + id); } catch (e) { if (!quiet) toast(e.message, true); return; }
+  try { d = await api('/api/jobs/' + id); }
+  catch (e) { if (want && WORK_WANT === want) { WORK_WANT = null; toast(e.message, true); } return; }
+  if (WORK_WANT !== want) return;
+  WORK_WANT = null;
   const draft = noteDraft();
   const sameJob = WORK && WORK.job.id === id;
   if (quiet && sameJob && workBusy()) return;   // background refresh: don't wipe an open dropdown or a typed note
@@ -5344,7 +5657,7 @@ function rowNeed(n, missing) {
 }
 function busyOk(name, r) {
   const o = name && busyOn(name, WORK.job.id, r.roll_number);
-  return !o || confirm(`${name} is running ${o.customer} ${o.job_ticket || o.job_number}, roll ${o.roll_number}. Put roll ${r.roll_number} on it too?`);
+  return !o || ask({title: `${name} is already running a roll`, text: `${o.customer} ${o.job_ticket || o.job_number}, roll ${o.roll_number}. Put roll ${r.roll_number} on it too?`, ok: `Use ${name} anyway`});
 }
 async function rowPick(n, key, value) {
   const r = rollByNo(n), j = WORK.job, k = rowKey(n), st = RSTATE(r);
@@ -5352,7 +5665,7 @@ async function rowPick(n, key, value) {
   if (st === 'running' && key === 'printer') {
     if (value === (r.printer || '')) return rowRefresh(n, key);
     if (ENCODERS.length && !pickOf(k).name) { rowNeed(n, {printer: false, name: true}); return; }
-    if (!busyOk(value, r)) return rowRefresh(n, key);
+    if (!await busyOk(value, r)) return rowRefresh(n, key);
     const who = await rollWho(n, value ? `Who is loading roll ${n} on ${value}?` : `Who is taking roll ${n} off its printer?`); if (!who) return rowRefresh(n, key);
     INFLIGHT.add(k);
     try {
@@ -5382,7 +5695,7 @@ async function rowAct(n) {
   INFLIGHT.add(k);
   try {
     if (act.kind === 'start') {
-      if (!busyOk(pk.printer, r)) { ROW_PICK[k] = {...pk, printer: ''}; return rowRefresh(n); }
+      if (!await busyOk(pk.printer, r)) { ROW_PICK[k] = {...pk, printer: ''}; return rowRefresh(n); }
       const who = await rollWho(n, `Who is loading roll ${n} on ${pk.printer}?`); if (!who) return;
       if (!await startRollApi(j, n, `/api/jobs/${j.id}/rolls/${n}/printer`, {printer: pk.printer, operator: who})) return;
       toast(`Roll ${n} is on ${pk.printer}`);
@@ -5464,10 +5777,9 @@ function renderWork() {
 
   $('#work').innerHTML = `
     <div class="w-head">
-      <span class="wh-dot ${stc(j.status)}" role="img" aria-label="Job status: ${esc(j.status)}" title="${esc(j.status)}"></span>
-      <div class="wh-l1"><h2>${esc(j.customer)}</h2>
+      <div class="wh-l1"><h2>${esc(j.customer)}</h2><span class="pill ${stc(j.status)}">${esc(j.status)}</span>
         <span class="wh-tk">ticket <b>${esc(j.job_ticket || '\u2014')}</b> ${j.inlay_type ? ' \u00b7 ' + esc(j.inlay_type) : ''}${j.ribbon ? ' \u00b7 ribbon ' + ribbonHtml(j.ribbon) : ''}</span>
-        ${qtyTxt}<span class="grow"></span>${j.ready && j.ready.state === 'open' ? readyBtn(j, 'w') : ''}${statusBtns}
+        ${qtyTxt}${j.due_date ? `<span class="wh-qty">due ${dueHtml(j, localIso())}</span>` : ''}<span class="grow"></span>${j.ready && j.ready.state === 'open' ? readyBtn(j, 'w') : ''}${statusBtns}
         <button class="btn" onclick="openFolder(${j.id}, ${esc(JSON.stringify(j.folder_path || ''))})" ${j.folder_path ? '' : 'disabled'}>Open folder</button>
         <button class="btn" onclick="window.open('/jobs/${j.id}/roll-sheet?print=1','_blank')" ${rolls.length ? '' : 'disabled'}>Print roll sheet</button>
         <button class="btn" onclick="openJob(${j.id})">Job details</button></div>
@@ -5561,9 +5873,9 @@ function rollPanelHtml() {
   const lastAt = r.paused_at || r.started_at, lastBy = r.paused_by || r.started_by;
   const sub = st === 'running' ? [r.printer && esc(r.printer), lastBy && esc(lastBy), lastAt && t(lastAt)].filter(Boolean).join(' \u00b7 ')
     : st === 'done' ? `Done ${t(r.completed_at)}${r.completed_by ? ' by ' + esc(r.completed_by) : ''}` : 'Not started';
-  const acts = st === 'running' ? `<button class="rp-link" onclick="rollAction('pending', 'Reset roll ${n} to not started?')">Reset</button>
+  const acts = st === 'running' ? `<button class="rp-link" onclick="rollAction('pending', true)">Reset</button>
       <button class="rp-btn" onclick="showLeft()" title="Stopped partway: leave roll ${n} in progress and note where" aria-label="In progress: leave roll ${n} unfinished and note where it stopped">In progress</button>`
-    : st === 'done' ? `<button class="rp-btn" onclick="rollAction('running', 'Reopen roll ${n}? It goes back to in progress.')">Reopen</button>` : '';
+    : st === 'done' ? `<button class="rp-btn" onclick="rollAction('running', true)">Reopen</button>` : '';
   const cp = (v, what) => `<button class="rp-copy" data-copy="${esc(String(v))}" onclick="copyRaw(this)" title="Copy ${what}" aria-label="Copy ${what}">${COPY_ICON}</button>`;
   const tags = r.serial_start ? `<div class="rp-kv"><span>Serials</span><span class="data rp-ser">${fmt(r.serial_start)}\u2013${fmt(r.serial_end)}</span>${cp(r.serial_start + '-' + r.serial_end, 'serial range')}</div>
       <div class="rp-kv"><span>First EPC</span><span class="data">${epc(r.epc_start)}</span>${cp(r.epc_start, 'first EPC')}</div>
@@ -5600,16 +5912,17 @@ function openRoll(n) {
   listReveal('.rrow.on');
 }
 function showLeft() { const b = $('#pausebox'); if (b) { b.classList.add('on'); $('#pause-why').focus(); } }
-async function rollAction(status, confirmText) {
+async function rollAction(status, check) {
   const n = WORK_ROLL, pk = 'panel:' + WORK.job.id + ':' + n;
   if (INFLIGHT.has(pk)) return;
   INFLIGHT.add(pk);
-  try { await rollActionRun(n, status, confirmText); } finally { INFLIGHT.delete(pk); }
+  try { await rollActionRun(n, status, check); } finally { INFLIGHT.delete(pk); }
 }
-async function rollActionRun(n, status, confirmText) {
+async function rollActionRun(n, status, check) {
   const q = {paused: `Who is leaving roll ${n} in progress?`, running: `Who is reopening roll ${n}?`, pending: `Who is resetting roll ${n}?`}[status];
   const who = await panelWho(q); if (!who) return;
-  if (confirmText && !confirm(confirmText)) return;
+  if (check && !await ask(status === 'running' ? {title: `Reopen roll ${n}?`, text: 'It goes back to in progress.', ok: 'Reopen roll'}
+    : {title: `Reset roll ${n} to not started?`, text: 'Its printer and times are cleared. The serials stay the same.', ok: 'Reset roll', danger: true})) return;
   const note = status === 'paused' ? ($('#pause-why')?.value || '').trim() : '';
   if (status === 'paused' && (currentRoll() || {}).status === 'paused') {
     /* Already left in progress: the server ignores paused -> paused, so keep the note through the job notes endpoint. */
@@ -6029,8 +6342,9 @@ async function inlayAdd() {
   if (await inlayPost({name, size_key: $('#inl-size').value, drawing: null})) $('#inl-name').value = '';
 }
 async function inlayRemove(i) {
-  if (!confirm(`Delete ${INLAYS[i].name} from the list?\n\nIts drawing goes too. Proofs already made don't change.`)) return;
-  try { await api('/api/inlays/' + encodeURIComponent(INLAYS[i].name), {method: 'DELETE'}); } catch (e) { $('#inl-msg').textContent = e.message; }
+  const name = INLAYS[i].name;
+  if (!await ask({title: `Delete ${name} from the list?`, text: "Its drawing goes too. Proofs already made don't change.", ok: 'Delete inlay', danger: true})) return;
+  try { await api('/api/inlays/' + encodeURIComponent(name), {method: 'DELETE'}); } catch (e) { $('#inl-msg').textContent = e.message; }
   loadInlays();
 }
 
@@ -6128,7 +6442,7 @@ document.querySelectorAll('#stk-filter button').forEach(b => b.onclick = () => {
 });
 async function removeStock(i) {
   const r = STK_ROWS[i];
-  if (!confirm(`Remove ${r.part_number} from the stock list?\n\nJobs that already used it keep their label size and inlay.`)) return;
+  if (!await ask({title: `Remove ${r.part_number} from the stock list?`, text: 'Jobs that already used it keep their label size and inlay.', ok: 'Remove item code', danger: true})) return;
   try { await api('/api/stock/' + r.id, {method: 'DELETE'}); toast(r.part_number + ' removed'); stockSearch(); refreshStockMeta(); }
   catch (e) { toast(e.message, true); }
 }
@@ -6184,10 +6498,11 @@ async function toolDatabase(btn) {
     body = {mode: 'new', upc, quantity: $('#db-qty').value, overage_pct: $('#db-ov').value, qty_db: $('#db-qtydb').value, note: $('#db-note').value.trim(), operator: who};
   }
   btn.disabled = true;
+  const lost = () => { throw noAnswer(DB_MODE === 'new', 'The serials may already be taken. Look this UPC up under Serial numbers before you try again.'); };
   try {
-    const r = await fetch('/api/tools/database', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Operator': operator()}, body: JSON.stringify(body)});
+    const r = await fetch('/api/tools/database', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Operator': operator()}, body: JSON.stringify(body)}).catch(lost);
     if (!r.ok) { let d = {}; try { d = await r.json(); } catch (_) {} throw new Error(d.error || `Failed (${r.status})`); }
-    const blob = await r.blob(), name = r.headers.get('X-File-Name') || 'database.xlsx', range = r.headers.get('X-Serial-Range');
+    const blob = await r.blob().catch(lost), name = r.headers.get('X-File-Name') || 'database.xlsx', range = r.headers.get('X-Serial-Range');
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
     msg.className = 'fieldmsg ok';
     msg.textContent = `Downloaded ${name}` + (range ? `, serials ${range.split('-').map(Number).map(fmt).join(' – ')}` : '') + (DB_MODE === 'new' ? '. Recorded in the serial registry.' : '');
@@ -6255,7 +6570,7 @@ async function rfdUpload(input) {
 async function rfdApply(btn) {
   const b = rfdBody(), msg = $('#rfd-msg'); msg.textContent = '';
   const n = RFD.rolls;
-  if (n && !confirm(`Replace the ${n} roll(s) on this job's roll tracker with rolls from the data file?`)) return;
+  if (n && !await ask({title: `Replace the ${n === 1 ? 'roll' : n + ' rolls'} on this job?`, text: 'The roll tracker is rebuilt from the data file.', ok: 'Replace rolls', danger: true})) return;
   const who = await askName('Who is rebuilding the roll tracker?', 'Kept in the activity log.'); if (!who) return;
   btn.disabled = true;
   try {
@@ -6275,9 +6590,11 @@ function renderSerialHealth(h) {
         <button class="btn sm" onclick="resolveConflict(${c.id}, '${esc(c.job_number)}')">I've checked this</button></div>`).join('')}` : ''}`;
 }
 async function resolveConflict(id, job) {
-  const note = prompt(`What did you check for ${job}? (saved in the serial history)`); if (!note || !note.trim()) return;
+  let note = '';
+  if (!await ask({title: `What did you check for ${job}?`, ok: 'Save', html: '<label class="f">Saved in the serial history<textarea class="i" id="ask-note" rows="3" maxlength="500"></textarea></label>',
+    run: () => { note = $('#ask-note').value.trim(); if (!note) throw new Error('Say what you checked'); }})) return;
   const who = await askName('Who reviewed this conflict?'); if (!who) return;
-  try { const r = await api(`/api/serials/conflicts/${id}/resolve`, {method: 'POST', body: {operator: who, note: note.trim()}});
+  try { const r = await api(`/api/serials/conflicts/${id}/resolve`, {method: 'POST', body: {operator: who, note}});
     renderSerialHealth(r.health); showSerialStatus(r.health); toast('Conflict marked as reviewed. The range stays recorded.'); }
   catch (e) { toast(e.message, true); }
 }
@@ -6660,8 +6977,7 @@ $('#tip-photo').addEventListener('change', async e => {
   const fd = new FormData(); fd.append('file', f); fd.append('name', who);
   $('#tip-msg').textContent = 'Uploading…';
   try {
-    const r = await fetch('/api/help/photos', {method: 'POST', body: fd}), d = await r.json();
-    if (!r.ok) throw new Error(d.error || 'Upload failed');
+    const d = await api('/api/help/photos', {method: 'POST', body: fd});
     const ta = $('#tip-b'), at = ta.selectionStart ?? ta.value.length, alt = f.name.replace(/\.[^.]+$/, '').replace(/[\[\]]/g, '');
     const ins = (at && ta.value[at - 1] !== '\n' ? '\n\n' : '') + `![${alt}](upload/${+d.id})` + '\n\n';
     ta.value = ta.value.slice(0, at) + ins + ta.value.slice(at); tipPreview();

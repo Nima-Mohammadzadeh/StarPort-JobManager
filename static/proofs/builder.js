@@ -115,9 +115,14 @@ if (typeof document !== 'undefined') (function () {
     const html = r && window.proofReqHtml ? window.proofReqHtml(r) : '';
     el('req').hidden = !html; el('req').innerHTML = html;
   }
-  /* false when the person chose to stay. Called by showView before it leaves the builder. */
-  function builderLeave() {
-    if (dirty() && !confirm('Leave without saving?\n\nYour changes to this label will be lost.')) return false;
+  /* Called by showView before it leaves the builder. With unsaved changes it asks and returns false; leaving anyway drops them and calls go. */
+  function builderLeave(go) {
+    if (dirty()) {
+      const b = B;
+      ask({title: 'Leave without saving?', text: 'Your changes to this label will be lost.', ok: 'Leave without saving', danger: true})
+        .then(yes => { if (yes && B === b) { b.saved = text(); go(); } });
+      return false;
+    }
     if (B && B.proofId && window.proofsSelect) window.proofsSelect('p' + B.proofId);
     B = null; editor.reset(); document.body.classList.remove('pb-sheeting'); return true;
   }
@@ -147,7 +152,7 @@ if (typeof document !== 'undefined') (function () {
     let d; try { d = await api('/api/proofs/' + id); } catch (e) { return false; }
     if (B !== b) return false;
     if (d.versions.some(v => v.state === 'draft')) { say('This customer already has a proof for that item, and it already has a draft. Open that proof to continue the draft.'); return false; }
-    if (!confirm('This customer already has a proof for that item.\n\nSave this label as a new version of it?')) return false;
+    if (!await ask({title: 'Save as a new version?', text: 'This customer already has a proof for that item. This label becomes its next version.', ok: 'Save new version'}) || B !== b) return false;
     b.proofId = id; return true;
   }
   async function builderSave() { if (await save()) toast('Draft saved'); }
@@ -169,7 +174,7 @@ if (typeof document !== 'undefined') (function () {
     const file = input.files[0]; input.value = '';
     if (!file) return;
     let spec; try { spec = L.readSpecFile(await file.text()); } catch (e) { say(e.message); return; }
-    if (!B || (dirty() && !confirm('Open this file instead?\n\nYour unsaved changes will be lost.'))) return;
+    if (!B || (dirty() && !await ask({title: 'Open this file instead?', text: 'Your unsaved changes to this label will be lost.', ok: 'Open file', danger: true}))) return;
     builderOpen({spec});          // a label of its own, not a change to the proof that was open
     B.saved = null; showState(); say(`Opened ${file.name}. Save it to keep it.`, false);
   }
