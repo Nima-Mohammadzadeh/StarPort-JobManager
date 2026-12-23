@@ -3,7 +3,9 @@ reprints.py — bad labels marked at rewind, and the requests to print them agai
 ===============================================================================
 A request (reprint_requests) holds the marked labels (reprint_items) of one job. It starts as a rewinder's
 draft, one per job and rewinder; seq is its number within the job and stays empty until it is sent. files is a
-JSON list of full paths, and rev rises on every change to the request or its items. job_rolls.rewound_at and
+JSON list of full paths, and rev rises on every change to the request or its items. A sent request is
+building until its file is ready or has failed, then printed. files and error stay stored while it is building
+again, but are only shown when they apply. job_rolls.rewound_at and
 rewound_by say who finished rewinding a roll. _meta db_id tells one database from another, so a mark saved on
 a device only goes to the database it was made on.
 """
@@ -88,11 +90,44 @@ def find_mark(conn, uid):
 def _request(conn, row, starts):
     items = conn.execute("SELECT * FROM reprint_items WHERE request_id=? ORDER BY id", (row["id"],)).fetchall()
     return {**{k: row[k] for k in ("id", "seq", "status", "created_by", "created_at", "sent_by", "sent_at",
-                                   "error", "printed_by", "printed_at", "rev")},
-            "files": json.loads(row["files"] or "[]"),
+                                   "printed_by", "printed_at", "rev")},
+            "error": row["error"] if row["status"] == "failed" else None,
+            # Only these may be printed from: anything listed otherwise is out of date.
+            "files": json.loads(row["files"] or "[]") if row["status"] in ("ready", "printed") else [],
             "items": [_item(conn, row["job_id"], i, starts) for i in items],
             "labels": sum(i["serial_to"] - i["serial_from"] + 1 for i in items),
             "rolls": sorted({i["roll_number"] for i in items})}
+
+
+def get(conn, rid):
+    """The request's row, or None."""
+    return conn.execute("SELECT * FROM reprint_requests WHERE id=?", (rid,)).fetchone()
+
+
+def one(conn, rid):
+    """One request as view() gives it."""
+    row = get(conn, rid)
+    return _request(conn, row, _starts(conn, row["job_id"]))
+
+
+def waiting(conn):
+    """The requests whose files are to be built, oldest first."""
+    return [r[0] for r in conn.execute("SELECT id FROM reprint_requests WHERE status='building' ORDER BY sent_at, id")]
+
+
+def work(conn, rid):
+    """What building this request's file needs, or None when there is nothing to build. rev is read first, so a
+    change made while the rest is read or the file is built shows up in finish()."""
+    row = get(conn, rid)
+    if not row or row["status"] != "building":
+        return None
+    job = dict(conn.execute("SELECT * FROM jobs WHERE id=?", (row["job_id"],)).fetchone())
+    items = conn.execute("SELECT roll_number, serial_from, serial_to FROM reprint_items WHERE request_id=?",
+                         (rid,)).fetchall()
+    # In label order, and each label once however often it was marked.
+    labels = sorted({(i["roll_number"], n) for i in items for n in range(i["serial_from"], i["serial_to"] + 1)})
+    return {"rev": row["rev"], "seq": row["seq"], "error": row["error"], "files": json.loads(row["files"] or "[]"),
+            "job": job, "serials": [n for _, n in labels], "rolls": sorted({roll for roll, _ in labels})}
 
 
 def view(conn, job):
@@ -157,5 +192,37 @@ def send(conn, job_id, who, now):
     seq = conn.execute("SELECT COALESCE(MAX(seq), 0) + 1 FROM reprint_requests WHERE job_id=?", (job_id,)).fetchone()[0]
     conn.execute("""UPDATE reprint_requests SET seq=?, status='building', sent_by=?, sent_at=?, rev=rev+1
                     WHERE id=?""", (seq, who, f"{now:%Y-%m-%d %H:%M:%S}", draft["id"]))
-    row = conn.execute("SELECT * FROM reprint_requests WHERE id=?", (draft["id"],)).fetchone()
-    return _request(conn, row, _starts(conn, job_id))
+    return one(conn, draft["id"])
+
+
+def finish(conn, rid, rev, status, files, error):
+    """Save how a build ended. False when the request changed or went away since work() read it."""
+    return conn.execute("""UPDATE reprint_requests SET status=?, files=?, error=?, rev=rev+1
+                           WHERE id=? AND rev=? AND status='building'""",
+                        (status, json.dumps(files), error, rid, rev)).rowcount == 1
+
+
+_NOT_YET = {"draft": "It hasn't been sent yet.", "building": "Its file is still being built.",
+            "failed": "Its file couldn't be built. Retry first.", "cancelled": "It was cancelled."}
+
+
+def mark_printed(conn, row, who, now):
+    """ready -> printed. False when it already was. The caller holds the write lock."""
+    if row["status"] == "printed":
+        return False
+    if row["status"] != "ready":
+        raise ReprintError(_NOT_YET[row["status"]])
+    conn.execute("UPDATE reprint_requests SET status='printed', printed_by=?, printed_at=?, rev=rev+1 WHERE id=?",
+                 (who, f"{now:%Y-%m-%d %H:%M:%S}", row["id"]))
+    return True
+
+
+def retry(conn, row):
+    """failed -> building. False when it is already building or ready. The caller holds the write lock."""
+    if row["status"] in ("building", "ready"):
+        return False
+    if row["status"] != "failed":
+        raise ReprintError("It is already printed." if row["status"] == "printed" else _NOT_YET[row["status"]])
+    # Without the old reason, failing the same way again is logged again.
+    conn.execute("UPDATE reprint_requests SET status='building', error=NULL, rev=rev+1 WHERE id=?", (row["id"],))
+    return True

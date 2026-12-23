@@ -1,8 +1,13 @@
 """reprints.py: rewind marks, drafts and Send, their tables, rewinder names and the database ID."""
+import json
+import os
 import sqlite3
+import threading
 import uuid
+from contextlib import closing
 
 import pytest
+from openpyxl import load_workbook
 
 
 def _request(c, job_id, who, status="draft"):
@@ -393,3 +398,250 @@ def test_can_mark_needs_every_condition(jm):
         assert can_mark({**job, **change}, roll) is False, change
     for change in ({"serial_start": None}, {"serial_end": None}, {"quantity": 49}, {"quantity": 51}):
         assert can_mark(job, {**roll, **change}) is False, change
+
+
+# ── the background worker, Printed and Retry ─────────────────────────────────
+def _sent(d, *marks, who="Dana"):
+    """Mark (roll, label) pairs and Send them. Returns the request as it is now."""
+    for roll, label in marks:
+        d.mark(f"{who}-{roll}-{label}", label, roll=roll, who=who)
+    r = d.send(who)
+    assert r.status_code == 200, r.get_json()
+    return r.get_json()
+
+
+def _now(d, rid):
+    return next(r for r in d.requests() if r["id"] == rid)
+
+
+def _folder(d):
+    return d.sql("SELECT folder_path FROM jobs WHERE id=?", d.id)[0][0]
+
+
+def _on_disk(d):
+    out = os.path.join(_folder(d), "Reprints")
+    return sorted(os.path.join(out, n) for n in os.listdir(out)) if os.path.isdir(out) else []
+
+
+def _epcs(path):
+    with closing(load_workbook(path)) as wb:
+        rows = [list(r) for r in wb.worksheets[0].iter_rows(values_only=True)]
+    col = next(i for i, h in enumerate(rows[0]) if "EPC" in str(h).upper())
+    return [r[col] for r in rows[1:]]
+
+
+def _post(d, rid, action, who="Pat"):
+    return d.client.post(f"/api/reprints/{rid}/{action}", json={"operator": who})
+
+
+def _job_name(d):
+    return d.jm.app.job_label(d.client.get(f"/api/jobs/{d.id}").get_json()["job"])
+
+
+def test_build_ready(jm):
+    d = Desk(jm)
+    jm.app._reprint_wake.clear()
+    sent = _sent(d, (2, 7), (1, 9), (1, 3))
+    assert jm.app._reprint_wake.is_set()                              # Send wakes the worker
+    assert "reprint-worker" not in [t.name for t in threading.enumerate()]    # importing the app starts nothing
+    serial = d.rolls[1]["serial_start"] + 8                           # label 9 of roll 1, marked a second time
+    d.sql("INSERT INTO reprint_items (request_id, uid, roll_number, serial_from, serial_to, marked_by, marked_at) "
+          "VALUES (?, 'twice', 1, ?, ?, 'Dana', '2026-12-22 10:00:00')", sent["id"], serial, serial)
+    assert jm.app.build_reprints() == 1
+    ready = _now(d, sent["id"])
+    assert (ready["status"], ready["error"]) == ("ready", None) and ready["rev"] > sent["rev"]
+    assert ready["files"] == _on_disk(d) and len(ready["files"]) == 1
+    assert os.path.basename(ready["files"][0]) == "Reprint 1 - rolls 1, 2.xlsx"
+    assert _epcs(ready["files"][0]) == [d.epc(1, 3), d.epc(1, 9), d.epc(2, 7)]
+    assert d.sent_lines()[1:] == [f"{_job_name(d)}: Reprint 1 ready, 3 labels"]
+    assert jm.app.build_reprints() == 0 and len(d.sent_lines()) == 2
+
+
+def test_build_failed_then_retry(jm):
+    d = Desk(jm)
+    rid = _sent(d, (1, 1))["id"]
+    folder = _folder(d)
+    os.rename(folder, folder + " away")
+    assert jm.app.build_reprints() == 1
+    failed = _now(d, rid)
+    assert (failed["status"], failed["files"]) == ("failed", []) and "Data folder" in failed["error"]
+    line = f"{_job_name(d)}: Reprint 1 failed. {failed['error']}"
+    assert d.sent_lines()[1:] == [line]
+    # Queued again without a Retry, the same reason is not logged twice.
+    d.sql("UPDATE reprint_requests SET status='building', rev=rev+1 WHERE id=?", rid)
+    assert _now(d, rid)["error"] is None
+    assert jm.app.build_reprints() == 1 and d.sent_lines()[1:] == [line]
+    # After a Retry it is.
+    jm.app._reprint_wake.clear()
+    r = _post(d, rid, "retry")
+    assert r.status_code == 200 and (r.get_json()["status"], r.get_json()["error"]) == ("building", None)
+    assert jm.app._reprint_wake.is_set() and d.sent_lines()[1:] == [line]      # Retry logs nothing
+    assert jm.app.build_reprints() == 1 and d.sent_lines()[1:] == [line, line]
+    os.rename(folder + " away", folder)
+    assert _post(d, rid, "retry").status_code == 200
+    assert jm.app.build_reprints() == 1
+    assert _now(d, rid)["status"] == "ready" and _epcs(_on_disk(d)[0]) == [d.epc(1, 1)]
+
+
+def test_restart_while_building(jm, monkeypatch):
+    d = Desk(jm)
+    rid = _sent(d, (1, 2))["id"]
+    jm.load()                                                        # the app starts again
+    d.client = jm.app.app.test_client()
+    assert _now(d, rid)["status"] == "building"
+    assert jm.app.build_reprints() == 1
+    assert _now(d, rid)["status"] == "ready"
+
+    # The worker thread does the same by itself.
+    rid, real, built = _sent(d, (1, 3))["id"], jm.app.build_reprints, threading.Event()
+
+    def one_pass():
+        real()
+        built.set()
+        threading.Event().wait()                                     # the daemon thread stops here
+
+    monkeypatch.setattr(jm.app, "build_reprints", one_pass)
+    jm.app.start_reprint_worker()
+    assert built.wait(30) and _now(d, rid)["status"] == "ready"
+
+
+def test_changed_during_build(jm, monkeypatch):
+    d = Desk(jm)
+    sent = _sent(d, (1, 4), (2, 5))
+    real, made = jm.app.REPRINT_FILE.build, []
+
+    def then_roll_2_is_reset(*a):
+        made.append(real(*a))
+        if len(made) == 1:
+            d.sql("DELETE FROM reprint_items WHERE request_id=? AND roll_number=2", sent["id"])
+            d.sql("UPDATE reprint_requests SET rev=rev+1 WHERE id=?", sent["id"])
+        return made[-1]
+
+    monkeypatch.setattr(jm.app.REPRINT_FILE, "build", then_roll_2_is_reset)
+    assert jm.app.build_reprints() == 1 and len(made) == 2
+    ready = _now(d, sent["id"])
+    assert ready["status"] == "ready" and ready["files"] == made[1] == _on_disk(d)
+    assert _epcs(ready["files"][0]) == [d.epc(1, 4)]
+    assert len(d.sent_lines()) == 2
+
+
+def test_deleted_during_build(jm, monkeypatch):
+    d = Desk(jm)
+    _sent(d, (1, 4))
+    folder, real = _folder(d), jm.app.REPRINT_FILE.build
+
+    def then_the_job_is_deleted(*a):
+        out = real(*a)
+        assert d.client.delete(f"/api/jobs/{d.id}").status_code == 200
+        return out
+
+    monkeypatch.setattr(jm.app.REPRINT_FILE, "build", then_the_job_is_deleted)
+    assert jm.app.build_reprints() == 0
+    assert os.listdir(os.path.join(folder, "Reprints")) == [] and d.rows() == (0, 0)
+
+
+def test_one_bad_request_does_not_stop_others(jm, monkeypatch, capsys):
+    d = Desk(jm)
+    first, second = _sent(d, (1, 1))["id"], _sent(d, (1, 2), who="Lee")["id"]
+    real = jm.app.REPRINT_FILE.build
+
+    def broken(job_dir, seq, *a):
+        if seq == 1:
+            raise RuntimeError("boom " * 100)
+        return real(job_dir, seq, *a)
+
+    monkeypatch.setattr(jm.app.REPRINT_FILE, "build", broken)
+    assert jm.app.build_reprints() == 2
+    bad = _now(d, first)
+    assert bad["status"] == "failed" and len(bad["error"]) == 300
+    assert bad["error"].startswith("Could not build the reprint file: boom")
+    assert _now(d, second)["status"] == "ready"
+    assert "Traceback" in capsys.readouterr().err
+
+
+def test_old_files_on_rebuild(jm, monkeypatch):
+    d = Desk(jm)
+    rid = _sent(d, (1, 1), (2, 1))["id"]
+    jm.app.build_reprints()
+    (old,) = _on_disk(d)
+    keep = os.path.join(_folder(d), "Data", os.listdir(os.path.join(_folder(d), "Data"))[0])
+
+    def requeue(files):
+        d.sql("UPDATE reprint_requests SET status='building', files=?, rev=rev+1 WHERE id=?", json.dumps(files), rid)
+
+    # Roll 2 comes out, so the name changes. The old file is locked.
+    d.sql("DELETE FROM reprint_items WHERE request_id=? AND roll_number=2", rid)
+    requeue([old, keep])                                             # `keep` is outside Reprints
+    real_remove = os.remove
+
+    def locked(path, *a, **kw):
+        if os.path.normcase(path) == os.path.normcase(old):
+            raise PermissionError(13, "in use")
+        real_remove(path, *a, **kw)
+
+    monkeypatch.setattr(os, "remove", locked)
+    assert jm.app.build_reprints() == 1
+    failed = _now(d, rid)
+    assert failed["status"] == "failed" and failed["files"] == []
+    assert failed["error"] == f"Close {os.path.basename(old)}, then Retry."
+    assert _on_disk(d) == [old] and os.path.exists(keep)
+    assert d.sql("SELECT files FROM reprint_requests WHERE id=?", rid) == [(json.dumps([old]),)]
+
+    monkeypatch.setattr(os, "remove", real_remove)
+    assert _post(d, rid, "retry").status_code == 200
+    jm.app.build_reprints()
+    ready = _now(d, rid)
+    assert ready["status"] == "ready" and ready["files"] == _on_disk(d) != [old] and len(ready["files"]) == 1
+
+    # A rebuild that fails takes the out-of-date file away too.
+    def refuses(*a):
+        raise jm.app.REPRINT_FILE.ReprintFileError("No.")
+
+    monkeypatch.setattr(jm.app.REPRINT_FILE, "build", refuses)
+    requeue(ready["files"])
+    jm.app.build_reprints()
+    assert _now(d, rid)["error"] == "No." and _on_disk(d) == [] and os.path.exists(keep)
+
+
+def test_printed(jm):
+    d = Desk(jm)
+    rid = _sent(d, (1, 1))["id"]
+    d.mark("draft", 2)
+    draft = d.requests()[0]["id"]
+    _refused(_post(d, rid, "printed"), "still being built")
+    _refused(_post(d, draft, "printed"), "sent")
+    jm.app.build_reprints()
+    _refused(_post(d, rid, "printed", "  "), "name")
+    assert _post(d, 9999, "printed").status_code == 404
+    d.sql("UPDATE jobs SET archived_at='2026-12-22 10:00:00' WHERE id=?", d.id)    # the paper may be done late
+    r = _post(d, rid, "printed")
+    assert r.status_code == 200, r.get_json()
+    done = r.get_json()
+    assert (done["status"], done["printed_by"]) == ("printed", "Pat") and done["printed_at"] and done["files"]
+    again = _post(d, rid, "printed", "Sam")
+    assert again.status_code == 200 and again.get_json() == done
+    assert d.sent_lines()[2:] == [f"{_job_name(d)}: Reprint 1 printed"]
+
+
+def test_retry_only_failed(jm):
+    d = Desk(jm)
+    rid = _sent(d, (1, 1))["id"]
+    assert _post(d, 9999, "retry").status_code == 404
+    _refused(_post(d, rid, "retry", ""), "name")
+
+    def at(status):
+        d.sql("UPDATE reprint_requests SET status=? WHERE id=?", status, rid)
+        return _post(d, rid, "retry")
+
+    for status in ("building", "ready"):                              # nothing to do
+        r = at(status)
+        assert r.status_code == 200 and r.get_json()["status"] == status
+        assert d.sql("SELECT status, rev FROM reprint_requests WHERE id=?", rid)[0] == (status, r.get_json()["rev"])
+    for status, word in (("printed", "printed"), ("cancelled", "cancelled"), ("draft", "sent")):
+        _refused(at(status), word)
+    for column, value, word in (("archived_at", "2026-12-22 10:00:00", "archived"), ("status", "Cancelled", "cancelled")):
+        d.sql(f"UPDATE jobs SET {column}=? WHERE id=?", value, d.id)
+        _refused(at("failed"), word)
+        assert d.sql("SELECT status FROM reprint_requests WHERE id=?", rid) == [("failed",)]
+        d.sql(f"UPDATE jobs SET {column}=? WHERE id=?", None if column == "archived_at" else "Pending", d.id)
+    assert len(d.sent_lines()) == 1

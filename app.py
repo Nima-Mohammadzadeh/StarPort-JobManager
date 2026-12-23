@@ -37,7 +37,7 @@ from config import (DB_PATH, Z_DRIVE_BASE, Z_IS_DEFAULT, SERIAL_REGISTRY_DIR, TH
                     HOST, PORT, SYSTEM, PROOF_AUTO_PRINT, READY_NEW_JOBS, validate_and_prepare)
 from serial_registry import (allocate_serials, peek_next_start, get_upc_history,
                              SERIAL_START_DEFAULT)
-from generators import (validate_upc, production_qty, roll_plan, roll_plan_plain, db_file_split,
+from generators import (validate_upc, generate_epc, production_qty, roll_plan, roll_plan_plain, db_file_split,
                         generate_db_files, generate_go2_files, generate_cdo_files, generate_seq_files, DATA_SHEETS, GO2_SHEET, CDO_SHEET, SEQ_SHEET_KEYS, SEQ_FORMATS,
                         sheet_customer, qc_file_name, roll_plan_seq, read_go2_epcs, GO2_PREFIX, VENTURE_SHEET, VENTURE_PREFIX, CDO_EPC_LEN, go2_file_names, sheet_size_error, generate_qc_sheet, qc_html, _safe_name, safe_folder_name, sheet_for_customer, sheet_columns)
 import db as DB
@@ -56,6 +56,7 @@ import holds as HOLDS
 import job_proof as JPROOF
 import ready as READY
 import reprints as REPRINTS
+import reprint_file as REPRINT_FILE
 import epc_sample as SAMPLE
 import attention as ATTN
 from generators import decode_epc
@@ -2147,7 +2148,156 @@ def api_reprint_send(job_id):
                      f"{sent['labels']} label{'s' if sent['labels'] > 1 else ''} from "
                      f"roll{'s' if len(sent['rolls']) > 1 else ''} {rolls}", who)
         conn.commit()
+    wake_reprint_worker()
     return jsonify(sent)
+
+
+def _change_reprint(rid, change):
+    """Printed and Retry: `change(conn, row, job, who)` runs under the write lock and returns an error response
+    or None. Answers with the request as it is afterwards."""
+    who = _reprint_who(json_body())
+    if not who:
+        return err("Enter your name first")
+    with DB.connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        row = REPRINTS.get(conn, rid)
+        if not row:
+            return err("Reprint not found", 404)
+        try:
+            if (refusal := change(conn, row, _load_job(conn, row["job_id"]), who)):
+                return refusal
+        except REPRINTS.ReprintError as e:
+            return err(str(e), 409)
+        answer = REPRINTS.one(conn, rid)
+        conn.commit()
+    return jsonify(answer)
+
+
+@app.route("/api/reprints/<int:rid>/printed", methods=["POST"])
+def api_reprint_printed(rid):
+    def change(conn, row, job, who):                 # allowed on an archived job: the paper may be done late
+        if REPRINTS.mark_printed(conn, row, who, datetime.now()):
+            log_activity(conn, "reprint", job["id"], f"{job_label(job)}: Reprint {row['seq']} printed", who)
+
+    return _change_reprint(rid, change)
+
+
+@app.route("/api/reprints/<int:rid>/retry", methods=["POST"])
+def api_reprint_retry(rid):
+    def change(conn, row, job, who):
+        if (blocked := _reprint_blocked(job)):
+            return blocked
+        REPRINTS.retry(conn, row)
+
+    answer = _change_reprint(rid, change)
+    wake_reprint_worker()
+    return answer
+
+
+# One build at a time, so the worker and a direct call can't build the same request together.
+_reprint_lock = threading.Lock()
+_reprint_wake = threading.Event()
+
+
+def wake_reprint_worker():
+    _reprint_wake.set()
+
+
+def build_reprints() -> int:
+    """Build the file of every request waiting for one. Returns how many ended up ready or failed."""
+    done = 0
+    with _reprint_lock:
+        with DB.connect() as conn:
+            waiting = REPRINTS.waiting(conn)
+        for rid in waiting:
+            try:
+                done += _build_reprint(rid)
+            except Exception:                         # it stays at 'building' and is tried again later
+                print(f"  [REPRINT] request {rid} could not be saved")
+                traceback.print_exc()
+    return done
+
+
+def _build_reprint(rid) -> int:
+    """Build one request's file, again if the request changes meanwhile. No database connection is held while
+    building, which reads and writes the job folder on the share."""
+    leftover = []                                     # files of a thrown-away build that couldn't be removed
+    while True:
+        with DB.connect() as conn:
+            work = REPRINTS.work(conn, rid)
+        if not work:
+            return 0
+        job, folder = work["job"], work["job"]["folder_path"]
+        old, new, error = work["files"] + leftover, [], None
+        try:
+            if not folder:
+                raise REPRINT_FILE.ReprintFileError("This job has no job folder.")
+            epcs = [generate_epc(job["upc"], n) for n in work["serials"]]
+            new = REPRINT_FILE.build(folder, work["seq"], epcs, work["rolls"])
+        except REPRINT_FILE.ReprintFileError as e:
+            error = str(e)
+        except Exception as e:
+            print(f"  [REPRINT] request {rid} failed")
+            traceback.print_exc()
+            error = f"Could not build the reprint file: {e}"[:300]
+        # Every older file is out of date, whether or not there is a new one.
+        kept = {os.path.normcase(p) for p in new}
+        stuck = _delete_reprint_files(folder, [p for p in old if os.path.normcase(p) not in kept])
+        if stuck and not error:
+            error = f"Close {os.path.basename(stuck[0])}, then Retry."
+        if error:
+            stuck += _delete_reprint_files(folder, new)
+            new = []
+        status, saved = "failed" if error else "ready", False
+        try:
+            with DB.connect() as conn:
+                saved = REPRINTS.finish(conn, rid, work["rev"], status, new + stuck, error)
+                if saved:
+                    if not error:
+                        n = len(work["serials"])
+                        log_activity(conn, "reprint", job["id"], f"{job_label(job)}: Reprint {work['seq']} ready, "
+                                     f"{n} label{'s' if n > 1 else ''}", "System")
+                    elif error != work["error"]:
+                        log_activity(conn, "reprint", job["id"],
+                                     f"{job_label(job)}: Reprint {work['seq']} failed. {error}", "System")
+                    conn.commit()
+        finally:
+            if not saved:                             # no record of them would be left
+                leftover = stuck + _delete_reprint_files(folder, new)
+        if saved:
+            return 1
+
+
+def _delete_reprint_files(folder, paths) -> list:
+    """Delete reprint files this app recorded, and only those inside the job's Reprints folder.
+    Returns the ones that may still be there."""
+    if not folder:
+        return []
+    home = os.path.normcase(os.path.abspath(os.path.join(folder, "Reprints")))
+    left = []
+    for path in dict.fromkeys(paths):
+        if os.path.normcase(os.path.dirname(os.path.abspath(path))) != home:
+            continue
+        try:
+            os.remove(path)
+        except FileNotFoundError:
+            if not os.path.isdir(home):               # the folder or share is away, so it can't be told
+                left.append(path)
+        except OSError:
+            left.append(path)
+    return left
+
+
+def start_reprint_worker():
+    def run():
+        while True:
+            _reprint_wake.clear()                     # before building, so a wake during it isn't lost
+            try:
+                build_reprints()
+            except Exception as e:
+                print(f"  [REPRINT] build failed: {e}")
+            _reprint_wake.wait(60)
+    threading.Thread(target=run, daemon=True, name="reprint-worker").start()
 
 
 @app.route("/api/jobs/<int:job_id>/rolls/bulk", methods=["POST"])
@@ -5154,6 +5304,7 @@ if __name__ == "__main__":
     start_template_sync()
     start_serial_keeper()
     start_auto_archive()
+    start_reprint_worker()
     print(f"[APP] Job Manager {APP_VERSION} is running.")
     print(f"      On this PC open:   http://localhost:{PORT}")
     for ip in _lan_ips():
