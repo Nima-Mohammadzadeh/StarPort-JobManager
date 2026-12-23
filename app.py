@@ -4171,7 +4171,7 @@ def api_template_upload():
     if bad:
         return err(bad)
     try:
-        dest_dir = inside(root, os.path.join(root, *parts))
+        dest_dir = inside(root, os.path.join(root, *parts)) if parts else os.path.normpath(root)      # no folder = the top level
         dest = inside(root, os.path.join(dest_dir, stem + ".btw"))
     except ValueError:
         return err("That folder is outside Master Templates")
