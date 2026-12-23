@@ -51,7 +51,7 @@ import proofs as PROOFS
 import proof_library as PLIB
 import proof_pdf as PROOF_PDF
 import proof_todo as PTODO
-from safe import inside
+from safe import explain, inside
 import rollprint as ROLLPRINT
 import holds as HOLDS
 import job_proof as JPROOF
@@ -4657,7 +4657,7 @@ def api_settings_save():
         try:
             data[FORECAST.SETTING] = FORECAST.clean_hours(data[FORECAST.SETTING])
         except ValueError as e:
-            return err(str(e))
+            return err(explain(e))
     with DB.connect() as conn:
         for k, v in data.items():
             if k in allowed:
