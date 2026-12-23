@@ -26,6 +26,15 @@ def test_job_pane_node_tests():
     assert r.returncode == 0, r.stdout + r.stderr
 
 
+def test_reprints_section_node_tests():
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed")
+    r = subprocess.run([node, "--test", os.path.join(HERE, "reprints_section_test.js")],
+                       capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
 def test_jobs_screen_node_tests():
     node = shutil.which("node")
     if not node:

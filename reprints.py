@@ -149,6 +149,11 @@ def has_unprinted(job):
             "AND (q.status<>'draft' OR EXISTS (SELECT 1 FROM reprint_items i WHERE i.request_id=q.id)))")
 
 
+def waiting_count(job):
+    """SQL: how many sent requests of the job `job` (a table name or alias) are not printed yet."""
+    return f"(SELECT COUNT(*) FROM reprint_requests q WHERE q.job_id={job}.id AND q.status IN ('building','ready','failed'))"
+
+
 def dropped_why(conn, uid):
     """Why the mark with this uid is gone, or None when it was never removed."""
     row = conn.execute("SELECT roll_number, reason FROM reprint_dropped WHERE uid=?", (uid,)).fetchone()

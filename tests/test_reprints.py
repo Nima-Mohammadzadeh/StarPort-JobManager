@@ -665,6 +665,68 @@ def test_printed(jm):
     assert d.sent_lines()[2:] == [f"{_job_name(d)}: Reprint 1 printed"]
 
 
+def test_printed_only_as_shown(jm, monkeypatch):
+    """The page sends the rev it showed, so a file that changed since is looked at before it is marked printed."""
+    d = Desk(jm)
+    rid = _sent(d, (1, 1), (2, 1))["id"]
+    jm.app.build_reprints()
+    shown = _now(d, rid)["rev"]
+
+    def printed(who="Pat", **kw):
+        return d.client.post(f"/api/reprints/{rid}/printed", json={"operator": who, **kw})
+
+    changed = "This reprint changed since you opened it. Check the file before you mark it printed."
+    roll = d.client.post(f"/api/jobs/{d.id}/rolls/2", json={"status": "pending", "operator": "Sam", "reprints_ok": 1})
+    assert roll.status_code == 200, roll.get_json()
+    r = printed(rev=shown)                                            # its file is being built again
+    assert (r.status_code, r.get_json()["error"]) == (409, changed)
+    jm.app.build_reprints()
+    r = printed(rev=shown)                                            # and is ready, with other labels in it
+    assert (r.status_code, r.get_json()["error"]) == (409, changed)
+    assert _now(d, rid)["status"] == "ready"
+    done = printed(rev=_now(d, rid)["rev"])
+    assert done.status_code == 200 and done.get_json()["status"] == "printed"
+    again = printed("Sam", rev=shown)                                 # already printed still succeeds
+    assert again.status_code == 200 and again.get_json() == done.get_json()
+
+
+def _lists(d):
+    """reprints_waiting of the desk's job on the jobs list and on Roll tracking."""
+    return [next(j["reprints_waiting"] for j in d.client.get(url).get_json()["jobs"] if j["id"] == d.id)
+            for url in ("/api/jobs", "/api/floor")]
+
+
+def test_waiting_count(jm):
+    d, other = Desk(jm), Desk(jm, 2)
+    assert _lists(d) == [0, 0]
+    d.mark("draft", 1)
+    with jm.db.connect() as c:
+        _request(c, d.id, "Lee")                                      # an empty draft
+        for status in ("printed", "cancelled"):
+            _request(c, d.id, "Dana", status)
+        c.commit()
+    assert _lists(d) == [0, 0]
+    for n, status in enumerate(("building", "ready", "failed"), 1):
+        with jm.db.connect() as c:
+            _request(c, d.id, "Dana", status)
+            c.commit()
+        assert _lists(d) == [n, n]
+    assert _lists(other) == [0, 0]
+
+
+def test_job_shows_its_reprints(jm):
+    d = Desk(jm)
+    url = f"/api/jobs/{d.id}"
+    assert d.client.get(url).get_json()["reprints"] == []
+    _sent(d, (1, 1))
+    d.mark("draft", 2)
+    draft, sent = shown = d.client.get(url).get_json()["reprints"]
+    assert shown == d.requests()
+    assert (draft["status"], draft["labels"], sent["status"], sent["files"]) == ("draft", 1, "building", [])
+    jm.app.build_reprints()
+    assert d.client.get(url).get_json()["reprints"][1]["files"] == _on_disk(d)
+
+
 def test_retry_only_failed(jm):
     d = Desk(jm)
     rid = _sent(d, (1, 1))["id"]

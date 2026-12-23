@@ -1661,7 +1661,7 @@ def _done_jobs_where():
 def api_jobs():
     view = request.args.get("view", "active")
     q    = request.args.get("q", "").strip()
-    sql  = f"SELECT j.*, {ROLL_SUMMARY} FROM jobs j WHERE "
+    sql  = f"SELECT j.*, {ROLL_SUMMARY}, {REPRINTS.waiting_count('j')} AS reprints_waiting FROM jobs j WHERE "
     sql += "j.archived_at IS NULL" if view == "active" else "j.archived_at IS NOT NULL"
     params = []
     for word in q.split():
@@ -1818,6 +1818,7 @@ def api_job_detail(job_id):
         bad = REPRINTS.bad_labels(conn, job_id)
         for r in rolls:
             r["bad_labels"] = bad.get(r["roll_number"], 0)
+        reprints = REPRINTS.view(conn, job)
         notes = _notes(conn, job_id)
         additions = job_additions(conn, job_id)
         ranges = job_serial_ranges(conn, job)
@@ -1830,7 +1831,7 @@ def api_job_detail(job_id):
         job["ready"] = _ready_view(conn, job)
     RIBBON.with_ribbon(job)
     return jsonify({"job": job, "rolls": rolls, "notes": notes, "files": _list_files(job["folder_path"]),
-                    "total_qty": total, "additions": additions, "serial_ranges": ranges,
+                    "total_qty": total, "additions": additions, "serial_ranges": ranges, "reprints": reprints,
                     "end_serial": ranges[-1]["end"] if ranges else None,
                     "folder_exists": bool(job["folder_path"] and os.path.isdir(job["folder_path"]))})
 
@@ -2235,9 +2236,14 @@ def _change_reprint(rid, change):
 
 @app.route("/api/reprints/<int:rid>/printed", methods=["POST"])
 def api_reprint_printed(rid):
+    """rev is optional: the one the page showed, so a file that changed since isn't taken for the printed one."""
+    rev = json_body().get("rev")
+
     def change(conn, row, job, who):                 # allowed on an archived job: the paper may be done late
         if job["status"] == "Cancelled":
             return _cancelled_job()
+        if rev is not None and rev != row["rev"] and row["status"] != "printed":
+            return err("This reprint changed since you opened it. Check the file before you mark it printed.", 409)
         if REPRINTS.mark_printed(conn, row, who, datetime.now()):
             log_activity(conn, "reprint", job["id"], f"{job_label(job)}: Reprint {row['seq']} printed", who)
 
@@ -2731,6 +2737,7 @@ def api_floor():
         rows = [dict(r) for r in conn.execute(f"""
         SELECT j.id, j.job_number, j.job_ticket, j.customer, j.title, j.status, j.due_date,
                j.label_size, j.inlay_type, j.upc, j.created_at, j.notes, {ROLL_SUMMARY},
+               {REPRINTS.waiting_count('j')} AS reprints_waiting,
                (SELECT MIN(roll_number) FROM job_rolls r WHERE r.job_id=j.id AND r.status='pending') AS next_roll,
                (SELECT GROUP_CONCAT(roll_number || ':' || COALESCE(started_by, '') || ':' || COALESCE(printer, ''), ',') FROM job_rolls r
                   WHERE r.job_id=j.id AND r.status='running') AS running_rolls,

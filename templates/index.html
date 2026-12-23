@@ -1322,6 +1322,14 @@ html[data-theme=dark]{--on-fill:#06161A; --amber-ink:#EBC98A; --red-ink:#F5B1AB;
 .rp-kv .rp-ser{white-space:normal;line-height:1.3}
 .rp-kv .data b{background:#FCEFD2;font-weight:700}
 .rp-copy{flex:none;height:24px;width:26px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:0;background:#F2F7F7;border-radius:4px;font-size:12px;color:#0B5A54;cursor:pointer}
+.rp-rewound{display:flex;align-items:center;gap:8px;font-size:12.5px;line-height:1.3}.rp-rewound span{flex:1;min-width:0;overflow-wrap:anywhere}
+.rp-reprints{padding:6px 10px 0;border-bottom:1px solid var(--row-line);max-height:38vh;overflow:auto;flex:none}
+.rp-reprints h4{margin:0 0 4px;font-size:13px}.rp-reprints h4 span{font-weight:400;color:var(--muted)}
+.rpq{padding:7px 0;border-top:1px solid var(--row-line);font-size:13px;line-height:1.4;overflow-wrap:anywhere}.rpq:first-child{border-top:0;padding-top:0}
+.rpq-h{display:flex;flex-wrap:wrap;gap:0 8px;align-items:baseline}.rpq-t{color:var(--muted);font-size:12.5px}
+.rpq.s-failed .rpq-s{color:var(--red);font-weight:600}.rpq.s-ready .rpq-s{color:var(--green);font-weight:600}.rpq.s-building .rpq-s{color:var(--blue);font-weight:600}.rpq.s-printed .rpq-s{color:var(--muted)}
+.rpq-f{display:flex;align-items:center;gap:6px}.rpq-f span{flex:1;min-width:0}.rpq-a{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}
+.rpqs>.btn{margin:0 0 8px}.rp-wait{font-size:12.5px;font-weight:600;color:var(--amber);margin-top:2px}
 .rp-notes{padding:6px 10px 10px;overflow:auto;min-height:0;flex:1}
 .rp-notes .rtabs{margin-bottom:6px;flex-wrap:nowrap}
 .rp-notes .rtabs button{font-size:13px;padding:5px 7px;white-space:nowrap}
@@ -2474,7 +2482,10 @@ function toast(msg, bad = false, sticky = false) {
   $('#toasts').appendChild(t);
 }
 function copyText(text) {
-  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text).catch(() => copyByHand(text));   // the browser may refuse
+  return copyByHand(text);
+}
+function copyByHand(text) {
   const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
   document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); return Promise.resolve();
 }
@@ -2576,12 +2587,12 @@ function renderJobs() {
     <tr data-id="${j.id}" style="--sc:${STATUS_COLOR[j.status] || 'var(--line-strong)'}" class="${CURRENT && CURRENT.job.id === j.id ? 'sel' : ''}" tabindex="0" onclick="openJob(${j.id})" onkeydown="if(event.key==='Enter'&&event.target===this)openJob(${j.id})">
       <td class="c-tk"><div class="tk">${esc(j.job_ticket || '—')}${j.priority_rank ? `<span class="rank" title="Priority">#${j.priority_rank}</span>` : ''}</div><div class="sub data">${esc(j.job_number)}</div></td>
       <td class="cust c-cust">${esc(j.customer)}</td>
-      <td><div class="item" title="${esc(j.title)}">${esc(j.title)}</div>${j.upc ? `<div class="sub data">${esc(j.upc)}</div>` : `<span class="chip-special">Special</span>`}${j.hold ? `<div class="hold-why hold-alt">${esc(holdText(j.hold))}</div>` : ''}</td>
+      <td><div class="item" title="${esc(j.title)}">${esc(j.title)}</div>${j.upc ? `<div class="sub data">${esc(j.upc)}</div>` : `<span class="chip-special">Special</span>`}${j.hold ? `<div class="hold-why hold-alt">${esc(holdText(j.hold))}</div>` : ''}${GROUP_BY === 'status' ? waitingLine(j) : ''}</td>
       <td class="hide-md nw">${esc(j.label_size || '')}</td>
       <td class="num data">${fmt(j.quantity)}</td>
       <td class="nw">${dueHtml(j, today)}</td>
       <td>${strip(j.roll_done, j.roll_total, (j.roll_running || 0) + (j.roll_paused || 0))}</td>
-      <td class="c-stat"><span class="pill ${stc(j.status)}">${esc(j.status)}</span>${j.hold ? `<div class="hold-why">${esc(holdText(j.hold))}</div>` : ''}${readyShort(j)}</td>
+      <td class="c-stat"><span class="pill ${stc(j.status)}">${esc(j.status)}</span>${j.hold ? `<div class="hold-why">${esc(holdText(j.hold))}</div>` : ''}${readyShort(j)}${waitingLine(j)}</td>
       <td class="hide-lg sub nw">${day(j.created_at)}</td>
     </tr>`;
   if (!rows.length) {
@@ -3224,7 +3235,7 @@ async function proofImportRun(btn) {
 
 /* ───────────────────────── drawer ───────────────────────── */
 let OPEN_SEQ = 0, NAV_ID = null;
-const FOLD = {notes: true, info: true, files: false};   // which drawer sections are open (kept between jobs)
+const FOLD = {reprints: true, notes: true, info: true, files: false};   // which drawer sections are open (kept between jobs)
 async function openJob(id, keepRoll) {
   const seq = ++OPEN_SEQ;                              // quick J/K presses: only the last request renders
   NAV_ID = id;
@@ -3401,6 +3412,8 @@ function renderDrawer(keepRoll) {
   if (j.folder_path && !folder_exists) h += `<div class="warnbox">The job folder can't be reached from the server right now.</div>`;
   if (j.notes) h += `<div class="ticketnote"><b>Notes from the ticket</b>${esc(j.notes)}</div>`;
 
+  const reprints = reprintsBlock(CURRENT);
+  if (reprints) h += fold('reprints', `Reprints <span class="cnt">${waitingHead(CURRENT)}</span>`, '', reprints);
   h += fold('notes', `Notes <span class="cnt">${CURRENT.notes.length}</span>`, '', `${composerHtml('d', rolls)}<div id="d-notes">${notesHtml(CURRENT.notes)}</div>`);
 
   const info = j.job_type === 'special' ? [
@@ -3448,6 +3461,92 @@ function groupFiles(files, id, folder) {
     h += `<div class="frow"><a href="/api/jobs/${id}/file/${f.path.split('/').map(encodeURIComponent).join('/')}" target="_blank"><span>${esc(f.name)}</span><small>${fmt(f.size_kb)} KB</small></a>${cp}</div>`;
   });
   return h;
+}
+/* ───────────────────────── reprints of bad labels ─────────────────────────
+   Marked and sent on the rewind page (reprints.py). The job pane and Roll tracking draw the same section. */
+/* reprints-logic:start */
+const reprintsWaiting = n => n ? `${fmt(n)} reprint${n === 1 ? '' : 's'} waiting` : '';
+const reprintTime = s => String(s || '').slice(5, 16).replace('-', '/');
+const RPQ_ORDER = ['failed', 'ready', 'building', 'draft', 'printed'], RPQ_LAST = 5;
+/* What the section lists, in its order. The server gives the newest first. */
+function reprintsShown(list) {
+  return list.filter(r => RPQ_ORDER.includes(r.status) && (r.status !== 'draft' || r.labels))
+    .sort((a, b) => RPQ_ORDER.indexOf(a.status) - RPQ_ORDER.indexOf(b.status)
+      || (a.status === 'printed' ? String(b.printed_at).localeCompare(String(a.printed_at)) : 0));
+}
+/* "9 Bad print, 2 no reason", or only the words when every label has the same reason. */
+function reprintReasons(items) {
+  const n = new Map();
+  items.forEach(i => { const k = i.reason || 'no reason'; n.set(k, (n.get(k) || 0) + i.serial_to - i.serial_from + 1); });
+  return n.size === 1 ? [...n.keys()][0] : [...n].map(([k, c]) => `${fmt(c)} ${k}`).join(', ');
+}
+function reprintHtml(j, r) {
+  const labels = `${fmt(r.labels)} label${r.labels === 1 ? '' : 's'}`;
+  if (r.status === 'draft') return `<div class="rpq s-draft">${esc(r.created_by)} collecting: ${labels}</div>`;
+  const status = {failed: `Failed: ${r.error || ''}`, ready: 'Ready to print', building: 'Building file…',
+    printed: `Printed ${reprintTime(r.printed_at)} by ${r.printed_by}`}[r.status];
+  const open = j.status !== 'Cancelled', id = `${+j.id}, ${+r.id}`;
+  const acts = !open ? '' : (r.status === 'ready' ? `<button class="btn sm primary" onclick="reprintPrinted(${id}, ${+r.rev})">Mark printed</button>` : '')
+    + (r.status === 'failed' && !j.archived_at ? `<button class="btn sm" onclick="reprintRetry(${id})">Retry</button>` : '')
+    + (r.files.length ? `<button class="btn sm" onclick="openFolder(${+j.id}, ${esc(JSON.stringify(j.folder_path || ''))})" ${j.folder_path ? '' : 'disabled'}>Open folder</button>` : '');
+  return `<div class="rpq s-${r.status}">
+    <div class="rpq-h"><b>Reprint ${+r.seq}</b><span class="rpq-s">${esc(status)}</span></div>
+    <div>${labels} on roll${r.rolls.length === 1 ? '' : 's'} ${esc(r.rolls.join(', '))} · ${esc(reprintReasons(r.items))}</div>
+    <div class="rpq-t">Sent by ${esc(r.sent_by)} ${esc(reprintTime(r.sent_at))}</div>
+    ${r.files.map(f => `<div class="rpq-f"><span>${esc(f.split(/[\\/]/).pop())}</span>${open ? `<button class="btn sm quiet" data-path="${esc(f)}" onclick="copyThis(this)">Copy path</button>` : ''}</div>`).join('')}
+    ${acts ? `<div class="rpq-a">${acts}</div>` : ''}</div>`;
+}
+/* '' when there is nothing to show. all: also the printed ones before the last few. */
+function reprintsHtml(j, list, all) {
+  const shown = reprintsShown(list), printed = shown.filter(r => r.status === 'printed');
+  const hidden = new Set(all ? [] : printed.slice(RPQ_LAST));
+  if (!shown.length) return '';
+  return `<div class="rpqs">${shown.filter(r => !hidden.has(r)).map(r => reprintHtml(j, r)).join('')}
+    ${hidden.size ? `<button class="btn sm quiet" onclick="reprintsAll(this, ${+j.id})">Show all</button>` : ''}</div>`;
+}
+/* Roll tracking's line on a roll that the rewinder has finished. */
+function rewoundHtml(j, r) {
+  if (!r.rewound_at) return '';
+  const n = r.bad_labels, bad = `${n ? fmt(n) : 'no'} bad label${n === 1 ? '' : 's'}`;
+  return `<div class="rp-rewound"><span><b>Rewound</b> ${esc(reprintTime(r.rewound_at))} by ${esc(r.rewound_by)} · ${bad}</span>
+    ${j.archived_at || j.status === 'Cancelled' ? '' : `<button class="rp-link" onclick="rewoundUndo(${+j.id}, ${+r.roll_number})">Undo</button>`}</div>`;
+}
+/* reprints-logic:end */
+const waitingLine = j => j.reprints_waiting ? `<div class="rp-wait">${reprintsWaiting(j.reprints_waiting)}</div>` : '';
+const waitingIn = d => d.reprints.filter(r => ['building', 'ready', 'failed'].includes(r.status)).length;
+const waitingHead = d => waitingIn(d) ? `${waitingIn(d)} waiting` : '';
+const RPQ_ALL = new Set();                              // jobs whose printed requests are all shown, kept until a reload
+const reprintsBlock = d => reprintsHtml(d.job, d.reprints, RPQ_ALL.has(d.job.id));
+function reprintsAll(btn, id) {
+  RPQ_ALL.add(id);
+  btn.closest('.rpqs').outerHTML = reprintsBlock(btn.closest('#job-pane') ? CURRENT : WORK);
+}
+/* Draw the job again wherever it is open, and the list behind it. */
+function reprintsRefresh(id) {
+  if (CURRENT && jobOpen() && CURRENT.job.id === id) openJob(id);
+  if (!$('#v-rolls').classList.contains('on')) return refreshList();
+  if (WORK && WORK.job.id === id) openWork(id);
+  loadFloor(true);
+}
+async function reprintDo(jobId, url, body, done) {
+  if (INFLIGHT.has(url)) return;
+  INFLIGHT.add(url);
+  try { await api(url, {method: 'POST', body}); toast(done); }
+  catch (e) { toast(e.message, true); }
+  finally { INFLIGHT.delete(url); }
+  reprintsRefresh(jobId);                               // after a refusal too: what is on screen is out of date
+}
+async function reprintPrinted(jobId, id, rev) {         // rev: the one on screen when the button was pressed
+  const who = await askName('Who printed this reprint?', 'Kept in the activity log.'); if (!who) return;
+  reprintDo(jobId, `/api/reprints/${id}/printed`, {operator: who, rev}, 'Reprint marked printed');
+}
+async function reprintRetry(jobId, id) {
+  const who = await askName('Who is retrying this reprint?'); if (!who) return;
+  reprintDo(jobId, `/api/reprints/${id}/retry`, {operator: who}, 'Building the file again');
+}
+async function rewoundUndo(jobId, n) {
+  const who = await askName(`Who is undoing the rewind of roll ${n}?`, 'Kept in the activity log.'); if (!who) return;
+  reprintDo(jobId, `/api/jobs/${jobId}/rolls/${n}/rewound`, {operator: who, undo: true}, `Roll ${n} is no longer marked rewound`);
 }
 /* ───────────────────────── ready to run checklist ─────────────────────────
    It opens in its own window (ov-ready); pages only carry a button. RB is the job in the window: from 'd' the job pane,
@@ -5190,6 +5289,7 @@ function renderFloor() {
       <span class="fc-l2"><span class="tk">${esc(j.job_ticket || j.job_number)}</span><span class="ti">${esc(j.title)}</span><span class="fr">${j.roll_done}/${total}</span></span>
       <span class="fc-bar"><i style="width:${pct}%"></i><i class="r" style="width:${total ? runN / total * 100 : 0}%"></i></span>
       <span class="fc-l3">${sub}${j.important_count ? `<span class="flag"> \u00b7 ${j.important_count} important</span>` : ''}</span>
+      ${j.reprints_waiting ? `<span class="rp-wait">${reprintsWaiting(j.reprints_waiting)}</span>` : ''}
     </button>`;
   }).join('') : `<div class="empty" style="padding:24px 10px">${q ? 'No jobs match.' : FLOOR_FILTER === 'running' ? 'No jobs are running. Start one from Queued.' : 'Nothing here.'}</div>`;
 }
@@ -5307,7 +5407,7 @@ function rollRowHtml(r, noteRolls) {
   const on = r.roll_number === WORK_ROLL, rec = RECS[r.roll_number], sg = rec.segs[0], n = r.roll_number;
   const pk = pickOf(rowKey(n)), namesOn = ENCODERS.length > 0;
   const more = rec.segs.slice(1).map(x => `${fileTag(x)} ${recText(x)}`).join(', ');   // a roll that runs on into the next file
-  const lbl = `Roll ${n}, records ${recText(sg)}${rec.multi ? ` in database file ${fileTag(sg)}` : ''}${more ? `, then ${more}` : ''}, ${RLABEL[st]}${r.printer ? ' on ' + r.printer : ''}${who ? ' by ' + who : ''}${noteRolls.has(n) ? ', has notes' : ''}`;
+  const lbl = `Roll ${n}, records ${recText(sg)}${rec.multi ? ` in database file ${fileTag(sg)}` : ''}${more ? `, then ${more}` : ''}, ${RLABEL[st]}${r.printer ? ' on ' + r.printer : ''}${who ? ' by ' + who : ''}${r.rewound_at ? ', rewound' : ''}${noteRolls.has(n) ? ', has notes' : ''}`;
   const tip = (rec.multi ? fileTag(sg) + ' ' + recText(sg) + (more ? ', then ' + more : '') + ' \u00b7 ' : '') + RLABEL[st] + (who ? ' \u00b7 ' + who : '');
   const act = rtRowAction(st, pk, namesOn), need = ROW_NEED && ROW_NEED.n === n ? ROW_NEED.missing : {};
   const printerVal = st === 'pending' ? pk.printer : r.printer, nameVal = st === 'done' ? r.completed_by : pk.name;
@@ -5317,7 +5417,7 @@ function rollRowHtml(r, noteRolls) {
         aria-label="${st === 'running' ? 'Complete' : 'Start'} roll ${n}" ${act.ready ? '' : `title="${esc(rtNeedText(n, act.missing))}"`}>${st === 'running' ? '\u2713 Complete' : '\u25b6 Start'}</button>`;
   return `<div class="rrow s-${st} ${on ? 'on' : ''}" data-n="${n}" role="listitem">
     <button class="rr-pick" ${on ? 'aria-current="true"' : ''} title="${esc(tip)}" aria-label="${esc(lbl)}" onclick="openRoll(${n})">
-      <b class="rr-n">${n}</b><span class="g" aria-hidden="true">${RGLYPH[st]}</span><span class="rr-rec data">${esc(recText(sg))}${rec.multi ? `<small><b>${esc(fileTag(sg))}</b>${more ? ' + ' + esc(more) : ''}</small>` : ''}</span>${noteRolls.has(n) ? '<span class="dot" title="Has notes"></span>' : ''}</button>
+      <b class="rr-n">${n}</b><span class="g" aria-hidden="true">${RGLYPH[st]}</span><span class="rr-rec data">${esc(recText(sg))}${rec.multi || r.rewound_at ? `<small>${[rec.multi && `<b>${esc(fileTag(sg))}</b>${more ? ' + ' + esc(more) : ''}`, r.rewound_at && 'Rewound'].filter(Boolean).join(' \u00b7 ')}</small>` : ''}</span>${noteRolls.has(n) ? '<span class="dot" title="Has notes"></span>' : ''}</button>
     <button class="rr-cp" data-copy="${esc(recCopy(sg))}" onclick="copyRaw(this)" title="Copy records ${esc(recCopy(sg))}" aria-label="Copy records ${esc(recCopy(sg))} for roll ${n}">${COPY_ICON}</button>
     <span class="rr-epc data" title="${r.epc_start ? esc('First ' + r.epc_start + '  Last ' + r.epc_end) : ''}"><span>${esc(rtEpcTail(r.epc_start, r.epc_end))}</span>${r.serial_start ? `<small>${fmt(r.serial_start)}\u2013${fmt(r.serial_end)}</small>` : ''}</span>
     ${rowSelectHtml('printer', r, st, printerVal, need.printer)}${namesOn ? rowSelectHtml('name', r, st, nameVal, need.name) : ''}${tail}</div>`;
@@ -5450,6 +5550,9 @@ function renderWorkKeep() {
 function renderWork() {
   const {job: j, rolls, notes, total_qty} = WORK;
   const oldList = document.querySelector('.rlist'), keepTop = oldList && +oldList.dataset.job === j.id ? oldList.scrollTop : 0;
+  /* The panel's own scrolling parts, when it is drawn again for the same roll. */
+  const parts = ['.rp-reprints', '.rp-jobnotes', '#rollnotes'], panel = $('#rollpanel');
+  const panelTops = panel && panel.dataset.at === `${j.id}:${WORK_ROLL}` ? parts.map(s => ($(s) || {}).scrollTop || 0) : [];
   RECS = recMap(j, rolls, WORK.additions || []);
   if (!rolls.some(r => r.roll_number === WORK_ROLL)) WORK_ROLL = pickDefaultRoll(rolls);
   const cnt = s => rolls.filter(r => RSTATE(r) === s).length;
@@ -5487,9 +5590,10 @@ function renderWork() {
     </div>
     <div class="w-body2 ${PANEL_OPEN || !currentRoll() ? '' : 'closed'}">
       <div class="w-rolls">${listHtml}</div>
-      <div class="w-roll" id="rollpanel">${rollPanelHtml()}</div>
+      <div class="w-roll" id="rollpanel" data-at="${j.id}:${WORK_ROLL}">${rollPanelHtml()}</div>
     </div>`;
   if (keepTop && $('.rlist')) $('.rlist').scrollTop = keepTop;
+  panelTops.forEach((top, i) => { if (top && $(parts[i])) $(parts[i]).scrollTop = top; });
   if (NOTE_TAB === 'hist') loadJobHistory(j.id);
 }
 
@@ -5514,6 +5618,7 @@ function setNoteTab(t) {
 function refreshCard() {
   const d = $('#w-note-body') ? [$('#w-note-body').value, $('#w-note-imp').checked] : null;
   $('#rollpanel').innerHTML = rollPanelHtml();
+  $('#rollpanel').dataset.at = `${WORK.job.id}:${WORK_ROLL}`;
   if (d && $('#w-note-body')) { $('#w-note-body').value = d[0]; $('#w-note-imp').checked = d[1]; }
   if (NOTE_TAB === 'hist') loadJobHistory(WORK.job.id);
 }
@@ -5560,12 +5665,16 @@ function panelJobNotesHtml() {
   const j = WORK.job;
   return j.notes ? `<div class="rp-jobnotes" id="rp-jobnotes"><div class="ticketnote"><b>Notes from the ticket</b>${esc(j.notes)}</div></div>` : '';
 }
+function panelReprintsHtml() {
+  const h = reprintsBlock(WORK);
+  return h ? `<div class="rp-reprints" role="region" aria-label="Reprints of this job" tabindex="0"><h4>Reprints <span>${waitingHead(WORK)}</span></h4>${h}</div>` : '';
+}
 const COPY_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8.5" rx="1.5"/><path d="M10.5 3.5v-.5A1.5 1.5 0 0 0 9 1.5H4A1.5 1.5 0 0 0 2.5 3v7A1.5 1.5 0 0 0 4 11.5h.5"/></svg>';
 function rollPanelHtml() {
   const {job: j, rolls} = WORK;
   const r = currentRoll();
   if (!r) return `<section class="rp" aria-label="Job notes">${panelJobNotesHtml()}<div class="rc-notes rp-notes" id="rollnotes">${notesBlockHtml(null)}</div></section>`;
-  if (!PANEL_OPEN) return `<button class="rp-closed" onclick="togglePanel()" aria-label="Show roll ${r.roll_number} details" title="Show roll details"><span aria-hidden="true">\u00ab</span><span class="v">Roll ${r.roll_number} details${WORK.notes.some(x => x.important) || j.notes ? ' \u00b7 notes' : ''}</span></button>`;
+  if (!PANEL_OPEN) return `<button class="rp-closed" onclick="togglePanel()" aria-label="Show roll ${r.roll_number} details" title="Show roll details"><span aria-hidden="true">\u00ab</span><span class="v">Roll ${r.roll_number} details${WORK.notes.some(x => x.important) || j.notes ? ' \u00b7 notes' : ''}${waitingIn(WORK) ? ' \u00b7 reprints' : ''}</span></button>`;
   const st = RSTATE(r), idx = rolls.indexOf(r), prev = rolls[idx - 1], next = rolls[idx + 1], n = r.roll_number;
   const t = s => s ? esc(s.slice(5, 16).replace('-', '/')) : '';
   const epc = e => `${esc(e.slice(0, -5))}<b>${esc(e.slice(-5))}</b>`;
@@ -5591,13 +5700,14 @@ function rollPanelHtml() {
         <span class="grow"></span>${acts}
       </div>
       <div class="rp-sub"><span class="rstate s-${st}">${RGLYPH[st]} ${RLABEL[st]}</span><span class="rp-st" title="${sub}">${sub}</span>${acts && ENCODERS.length ? panelNameHtml() : ''}</div>
+      ${rewoundHtml(j, r)}
       <div id="rp-need" class="rp-needrow">${PANEL_NEED ? '<div class="rp-alert" role="alert">Pick your name to sign this action.</div>' : ''}</div>
     </div>
     ${st === 'running' ? `<div class="rp-pause" id="pausebox"><input class="i" id="pause-why" aria-label="Where did it stop" placeholder="Where did it stop? (optional, saved as a note)" maxlength="300"
         onkeydown="if(event.key==='Enter')rollAction('paused')"><button class="rp-save" onclick="rollAction('paused')">Save as in progress</button>
         <button class="rp-link" onclick="$('#pausebox').classList.remove('on')">Cancel</button></div>` : ''}
     <div class="rp-data">${tags}</div>
-    ${panelJobNotesHtml()}
+    ${panelReprintsHtml()}${panelJobNotesHtml()}
     <div class="rc-notes rp-notes" id="rollnotes">${notesBlockHtml(r)}</div>
   </section>`;
 }
@@ -6719,14 +6829,16 @@ async function poll() {
   try {
     const {stamp, serials, backup, proofs_open} = await api('/api/stamp');
     showSerialStatus(serials); showBackupStatus(backup); proofsOpenCount(proofs_open || 0);
-    if (STAMP && stamp !== STAMP && !document.querySelector('.ov.on')) {
+    const windowOpen = !!document.querySelector('.ov.on');
+    let waits = windowOpen || ($('#v-rolls').classList.contains('on') && !!WORK && workBusy());   // what is typed or open is left alone
+    if (STAMP && stamp !== STAMP && !windowOpen) {
       if ($('#v-proofs').classList.contains('on')) loadProofs();
       refreshList(); if (!$('#v-jobs').classList.contains('on')) loadAttention();
       const a = document.activeElement, busy = (a && a.closest && a.closest('#job-pane') && a.matches('input,textarea,select')) || ($('#jm-more') && $('#jm-more').open);
-      if (CURRENT && jobOpen() && !busy) openJob(CURRENT.job.id, true);
+      if (CURRENT && jobOpen()) { if (busy) waits = true; else openJob(CURRENT.job.id, true); }
       if (PROOF && proofOpen()) openProof(PROOF.proof.id, true);
     }
-    STAMP = stamp;
+    if (!STAMP || !waits) STAMP = stamp;                  // else the change is drawn once the page is free
     if ($('#conn').textContent === 'Server not responding') loadMeta();
   } catch (_) { const c = $('#conn'); c.textContent = 'Server not responding'; c.className = 'conn bad'; }
 }
