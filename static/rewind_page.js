@@ -1,4 +1,5 @@
-/* Rewinding one roll: what the rewind page knows and does from "Rewind this roll" to Finish or Leave.
+/* The rewind page's own logic: rewinding one roll, from "Rewind this roll" to Finish or Leave, and what the
+   screen does with scans, dialogs, the reason box and a lost connection.
    Everything outside is passed in, so Node can test it (tests/rewind_page_test.js). Needs rewind_core.js first.
 
    createRewinder({get, set, request, now, newId, isOffline, changed, feedback, refresh, go})
@@ -8,6 +9,12 @@
      feedback(good)                         sound and vibration for a scan
      refresh()                              load the job again, ending in sync()
      go(hash, reply)                        open another screen, with the scan that led there
+   createScreen({rewinder, view, now, feedback, lookup, onList})
+     every scan comes in at scan({text, source}); call tick() every 50 ms
+     view: show(html), hide(), warn(text) for the dialog; several(), reason(text) for the reason box, focusScan()
+     lookup(raw, fromList, quiet, stale)    look a tag up outside rewinding; drop the answer when stale()
+   createConnection(draw)                   offline, and set(offline), which draws when the screen shows otherwise
+   nextFocus(count, at, back)               the button Tab goes to inside a dialog
    cardHtml, rowsHtml, noticeHtml           state() as HTML, with everything escaped */
 (function (root) {
   'use strict';
@@ -20,6 +27,7 @@
   const NOT_SAVED = 'Not saved on this device. Scan it again.';
   const MAYBE_SAVED = 'This mark may already be saved. It can be removed once you\'re back online.';
   const NO_ANSWER = 'No answer from Job Manager. Check the connection and try again.';
+  const BUSY = 'Job Manager is still busy with the last tap. Try again.';
   const SEVERAL = {tone: 'bad', title: 'Several labels', detail: 'Move closer to one label and pull again. None of them was used.'};
 
   const num = n => Number(n).toLocaleString('en-US');
@@ -70,7 +78,8 @@
     }
     if (dbId) openOutbox();
 
-    /* Ask the server who can mark, and which database this is. Rejects with no connection. */
+    /* Ask the server who can mark, and which database this is. Rejects with no connection.
+       names stay null until a real answer came. */
     async function connect() {
       const r = await request('GET', '/api/rewind/config', undefined, SAVE_MS);
       if (!isOk(r) || !r.data.db_id) return;
@@ -157,9 +166,11 @@
     }
 
     /* ── scanning ── */
-    function scan(text) {
-      if (!pin || !collector.push(splitTags(text), now())) return;
+    /* False when it was only the label already in hand, read again by a held trigger. */
+    function scan(text, {keepReason = false} = {}) {
+      if (!pin || !collector.push(splitTags(text), now())) return false;
       seq++;                                              // from here on the label before can't be marked
+      if (!range.state && !keepReason) reason = other = '';
       cur = {card: {tone: 'wait', title: 'Checking…', detail: ''}};
       if (notice && notice.tone !== 'bad') notice = null;
       if (confirm) {
@@ -167,6 +178,7 @@
         confirm = null;
       }
       changed();
+      return true;
     }
     function tick() {
       const got = pin && collector.due(now());
@@ -276,7 +288,12 @@
 
     async function remove(uid) {
       const row = allRows().find(r => r.uid === uid);
-      if (!row || row.state === 'removing' || busy) return;
+      if (!row || row.state === 'removing') return;
+      if (busy) {                                         // a request being sent may already hold it
+        say('warn', `${row.text} was not removed: ${BUSY}`);
+        changed();
+        return;
+      }
       const note = {uid, db_id: dbId, job_id: row.job, roll: row.roll, ticket: row.ticket, operator: row.operator, text: row.text};
       try {
         set(KEYS.removals, JSON.stringify([...noted(), note]));
@@ -376,11 +393,16 @@
     }
     function finishWhy() {
       if (range.state || confirm) return 'Mark or cancel the range first.';
+      if (cur && cur.card.tone === 'wait') return 'The last label is still being checked.';
       return sendWhy() || (!reqs || reqs.job !== pin.job ? 'Loading this job\'s marks…' : '');
     }
     /* One Finish, Send or Undo at a time. */
     async function once(work) {
-      if (busy) return undefined;
+      if (busy) {
+        say('warn', BUSY);
+        changed();
+        return undefined;
+      }
       busy = true;
       changed();
       try {
@@ -410,13 +432,17 @@
     /* Resolves 'not_done' when encoding hasn't marked the roll done: ask, then call again with notDoneOk. */
     async function finish(andSend, notDoneOk) {
       if (!pin || busy || finishWhy()) return undefined;
-      const {job, roll} = pin;
+      const {job, roll} = pin, asked = seq;
       return once(async () => {
         const r = await request('POST', `/api/jobs/${job}/rolls/${roll}/rewound`, {operator, ...(notDoneOk ? {not_done_ok: true} : {})}, SAVE_MS);
-        if (r.data.not_done) return 'not_done';
+        if (r.data.not_done && seq === asked) return 'not_done';
+        if (r.data.not_done) {                            // the question would land on another label or roll
+          say('warn', `Roll ${roll} isn't finished: encoding hasn't marked it done. Tap Finish again if it is ready.`);
+          return undefined;
+        }
         if (!isOk(r) || r.data.success !== true) { say('bad', `Roll ${roll} wasn't finished. ${why(r)}`); return undefined; }
         const sent = andSend ? await sendDraft(job) : {text: ''};
-        leave(`#/job/${job}`);
+        if (pin && pin.job === job && pin.roll === roll) leave(`#/job/${job}`);
         if (sent.problem) say('bad', `Roll ${roll} finished, but ${sent.problem}`);
         else say('ok', `Roll ${roll} finished. ${sent.text}`.trim());
         return 'done';
@@ -457,12 +483,194 @@
       connect, needsName, setOperator, start, leave, sync, gone, scan, tick, openOther, markBad, rangeFrom, confirmRange,
       cancelRange, flush, remove, pending, draft, sendWhy, finish, send, undo, state,
       activity: () => collector.activity(now()),
-      setReason(name) { reason = reason === name ? '' : name; changed(); },
+      setReason(name) { reason = reason === name ? '' : name; other = ''; changed(); },
       setOther(text) { other = text; },
       clearNotice() { notice = null; changed(); },
       get pinned() { return pin; },
       get connected() { return connected; },
     };
+  }
+
+  /* ── the screen ── */
+  const TAP_MS = 500, PAUSE_MS = 200, REASON_MAX = 70;
+  const CLOSE_FIRST = 'Close this first, then scan again.';
+  const TICKET_LIKE = 4;                                    // this many keys and Enter in a dialog is a scan
+  const plain = text => String(text).replace(/[\s:\-]/g, '');
+  const wholeTags = text => /^(0x)?([0-9a-f]{24})+$/i.test(plain(text));
+  const tagLike = text => /^((0x)?[0-9a-f]{24}|[0-9a-f]{20,})$/i.test(plain(text));
+
+  function createScreen({rewinder, view, now, feedback, lookup, onList}) {
+    /* ── dialogs ── */
+    let dialog = null, keys = '', keyAt = 0;                // dialog: {at, act} while one is open
+    function open(html, act) {
+      const mine = dialog = {at: now(), act};
+      keys = '';
+      view.show(html);
+      return mine;
+    }
+    function close() {
+      dialog = null;
+      keys = '';
+      view.hide();
+    }
+    /* data: the tapped button's data attributes. Right after opening, a tap was meant for what was underneath. */
+    function tap(data) {
+      if (!dialog || now() - dialog.at < TAP_MS) return;
+      const {act} = dialog;
+      close();
+      view.focusScan();
+      act(data);
+    }
+    const heading = text => `<h3 id="dlgname">${esc(text)}</h3>`;
+    const row = buttons => `<div class="row">${buttons}</div>`;
+    function ask(text, yes, act) {
+      open(heading(text) + row(`<button data-no="1">Cancel</button><button class="main" data-yes="1">${esc(yes)}</button>`),
+        d => { if (d.yes) act(); });
+    }
+    async function pickName(then) {
+      let shown, had;
+      const show = failed => {
+        const {names, operator} = rewinder.state();
+        had = JSON.stringify(names);
+        shown = open(failed ? heading('The names couldn\'t be loaded. Check the connection to Job Manager.') +
+              row('<button>Close</button><button class="main" data-again="1">Try again</button>')
+          : names === null ? heading('Loading names…') + row('<button>Close</button>')
+          : !names.length ? heading('No rewinder names are set up. Add them in Settings, Tablets and handhelds.') + row('<button>Close</button>')
+          : heading('Who is rewinding?') + `<div class="names">${names.map(n => `<button class="${n === operator ? 'on' : ''}" data-name="${esc(n)}">${esc(n)}</button>`).join('')}</div>`,
+          d => {
+            if (d.again) { pickName(then); return; }
+            if (!d.name) return;
+            rewinder.setOperator(d.name);
+            if (then) then();
+          });
+      };
+      show(false);
+      try { await rewinder.connect(); } catch (e) {}        // seen below: there are still no names
+      if (dialog !== shown) return;
+      const {names} = rewinder.state();
+      if (names === null) show(true);
+      else if (JSON.stringify(names) !== had) show(false);  // changed in Settings since
+    }
+    const withName = act => { if (rewinder.needsName()) pickName(act); else act(); };
+
+    /* A fob types into a dialog too. True: the key was the end of a scan, so it must not press a button. */
+    function key(k) {
+      if (now() - keyAt > 1000) keys = '';
+      if (k === 'Enter') {
+        const text = keys;
+        keys = '';
+        if (text.length < TICKET_LIKE) return false;
+        scan({text, source: 'typed'});
+        return true;
+      }
+      if (k.length !== 1 || (k === ' ' && !keys)) return false;       // a lone space presses the button
+      keys += k;
+      keyAt = now();
+      return k === ' ';
+    }
+
+    /* ── scans ── */
+    let collector = core.createCollector(), pulls = 0;      // for RFID outside rewinding; the rewinder has its own
+    function refuse() {
+      collector = core.createCollector();                   // so the same label can be scanned again at once
+      feedback(false);
+      view.warn(CLOSE_FIRST);
+    }
+    function lookUp(raw, quiet) {
+      const mine = pulls;
+      lookup(raw, onList(), quiet, () => mine !== pulls);
+    }
+    function several() {
+      view.several();
+      feedback(false);
+    }
+    /* Every scan. source: rfid, barcode or typed. None is dropped without a word. */
+    function scan({text, source} = {}, options) {
+      const tags = [...new Set(String(text == null ? '' : text).split(/[\r\n]+/).map(t => t.trim()).filter(Boolean))];
+      if (!tags.length) return;
+      if (rewinder.pinned) {
+        if (rewinder.scan(text, options) && dialog) {       // its question was about the label before
+          close();
+          view.focusScan();
+        }
+      } else if (dialog) {
+        refuse();
+      } else if (source === 'rfid') {                       // one label per pull: tick() has the answer
+        if (collector.push(splitTags(text), now())) pulls++;
+      } else if (tags.length > 1) {
+        several();
+      } else {
+        lookUp(tags[0], onList() && source === 'typed' && !tagLike(tags[0]));
+      }
+    }
+    function tick() {
+      if (dialog && wholeTags(keys) && now() - keyAt >= PAUSE_MS) key('Enter');
+      if (typing && now() - typedAt >= PAUSE_MS) takeReason();
+      rewinder.tick();
+      const got = collector.due(now());
+      if (!got) return;
+      if (rewinder.pinned) scan({text: got.kind === 'one' ? got.epc : got.epcs.join('\n'), source: 'rfid'});
+      else if (dialog) refuse();
+      else if (got.kind === 'one') lookUp(got.epc, false);
+      else several();
+    }
+
+    /* ── the reason box, which a fob can type a tag into ── */
+    let typing = false, typedText = '', typedAt = 0;
+    function reasonInput(text) {
+      typing = true;
+      typedText = text;
+      typedAt = now();
+      rewinder.activity();
+      rewinder.setOther(text.slice(0, REASON_MAX));
+    }
+    /* What was typed, once it is whole: the tags at its end are a scan, the rest is the reason. */
+    function takeReason() {
+      if (!typing) return;
+      typing = false;
+      const digits = typedText.match(/[0-9a-f]*$/i)[0].length, end = typedText.length - Math.floor(digits / 24) * 24;
+      const text = typedText.slice(0, end).slice(0, REASON_MAX), tags = typedText.slice(end);
+      if (rewinder.state().reason === 'Other') {            // not when another scan has cleared it
+        rewinder.setOther(text);
+        if (text !== typedText) view.reason(text);
+      }
+      if (!tags) return;
+      scan({text: tags, source: 'typed'}, {keepReason: true});
+      view.focusScan();
+    }
+
+    return {
+      scan, tick, tap, close, key, ask, pickName, withName, reasonInput,
+      reasonEnter() { takeReason(); view.focusScan(); },
+      markBad() { takeReason(); rewinder.markBad(); },
+      confirmRange() { takeReason(); rewinder.confirmRange(); },
+      async finishRoll(andSend) {
+        takeReason();
+        if (await rewinder.finish(andSend) !== 'not_done') return;
+        ask('Encoding hasn\'t marked this roll done. Finish anyway?', 'Finish anyway', () => rewinder.finish(andSend, true));
+      },
+      get dialogOpen() { return !!dialog; },
+    };
+  }
+
+  /* Several calls notice the connection come and go, so what counts is what the screen shows now. */
+  function createConnection(draw) {
+    let offline = false, drawn = false;
+    return {
+      get offline() { return offline; },
+      set(value) {
+        offline = value;
+        if (offline === drawn) return;
+        drawn = offline;
+        draw();
+      },
+    };
+  }
+
+  /* at: the focused button's place, or -1 when none is. */
+  function nextFocus(count, at, back) {
+    if (!count) return -1;
+    return back ? (at <= 0 ? count : at) - 1 : (at + 1) % count;
   }
 
   /* ── drawing ── */
@@ -489,7 +697,7 @@
     return notice ? `<div class="rwnote t-${esc(notice.tone)}"><span>${esc(notice.text)}</span><button data-act="ok">OK</button></div>` : '';
   }
 
-  const api = {createRewinder, cardHtml, rowsHtml, noticeHtml, REASONS};
+  const api = {createRewinder, createScreen, createConnection, nextFocus, cardHtml, rowsHtml, noticeHtml, REASONS};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.RewindPage = api;
 })(this);

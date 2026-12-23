@@ -195,7 +195,7 @@ def _stem(seq, rolls):
         which = f"{nums[0]} to {nums[-1]}"
     else:
         which = ", ".join(str(n) for n in nums)
-    return f"Reprint {seq} - rolls {which}"
+    return f"Reprint {seq} - roll{'s' if len(nums) > 1 else ''} {which}"
 
 
 def _write_checked(path, epcs, items):

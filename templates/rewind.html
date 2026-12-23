@@ -155,6 +155,7 @@ header .theme-btn svg{width:22px;height:22px}
 #dlg .box{background:var(--surface);width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:18px 16px 22px;max-height:90vh;overflow-y:auto}
 #dlg h3{margin:0 0 12px;font-size:20px}#dlg .names{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #dlg button{min-height:58px;overflow-wrap:anywhere}#dlg button.on{border:3px solid var(--blue)}
+#dlgwarn{margin:12px 0 0;border-radius:12px;padding:10px 14px;font-weight:700;background:#B33A3A;color:#fff}#dlgwarn:empty{display:none}
 #dlg .row{display:flex;gap:10px;margin-top:14px}#dlg .row button{flex:1}
 .rewinding main{padding-bottom:130px;display:flex;flex-direction:column}.rewinding #rwelse{order:1}.rewinding #toast{bottom:120px}.rewinding #smsg{display:none}
 .rewinding .scanbar{padding:4px 0;margin:-8px 0 2px}.rewinding .scanbar input{padding:9px 12px;font-size:17px}.rewinding .scanbar button{min-height:48px}
@@ -207,7 +208,7 @@ header .theme-btn svg{width:22px;height:22px}
     <div id="rwcard" aria-live="assertive"></div>
     <div id="rwmark">
       <div class="rwreasons" id="rwreasons" role="group" aria-label="Reason, if you want one"></div>
-      <input id="rwother" type="text" maxlength="70" placeholder="What is wrong with it?" aria-label="Other reason" autocomplete="off" hidden>
+      <input id="rwother" type="text" maxlength="200" placeholder="What is wrong with it?" aria-label="Other reason" autocomplete="off" hidden>
       <div class="rwwhy" id="rwmarkwhy"></div>
       <div class="rwtwo" id="rwone"><button class="main" id="rwbad">Mark bad</button><button id="rwfrom">Range from</button></div>
       <div class="rwtwo" id="rwrange" hidden><button id="rwcancel">Cancel</button><span id="rwfirst"></span><button class="main" id="rwconfirm"></button></div>
@@ -217,7 +218,7 @@ header .theme-btn svg{width:22px;height:22px}
   </section>
 </main>
 <div id="rwfoot" hidden><div class="rwwhy" id="rwwhy"></div><div class="rwtwo"><button class="main" id="rwsend">Finish and send<small id="rwsendn"></small></button><button id="rwfinish"></button></div></div>
-<div id="dlg" tabindex="-1" role="dialog" aria-modal="true" hidden></div>
+<div id="dlg" tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="dlgname" hidden></div>
 <div id="toast" role="status"></div>
 
 <script src="/static/rewind_core.js?v={{ version }}"></script>
@@ -233,21 +234,23 @@ const RLAB = {done: 'Done', running: 'In progress', pending: 'Not started'};
 const parse = ts => new Date(String(ts).replace(' ', 'T'));
 const epcHtml = e => e ? esc(e.slice(0, -5)) + '<b>' + esc(e.slice(-5)) + '</b>' : '';
 
-const S = {scan: null, sound: localStorage.getItem('rw_sound') !== '0', tab: 'open', counts: {}, jobs: [], openCount: 0, q: '', now: null, d: null, rf: 'all', stamp: null, updated: null, offline: false, loaded: false, loads: 0};
+const S = {scan: null, sound: localStorage.getItem('rw_sound') !== '0', tab: 'open', counts: {}, jobs: [], openCount: 0, q: '', now: null, d: null, rf: 'all', stamp: null, updated: null, loaded: false, loads: 0};
+
+const NET = RewindPage.createConnection(() => { setBar(); drawRewind(); });
 
 /* Every call to the server. Resolves {status, data}; rejects when no whole answer came within ms. */
 async function request(method, url, body, ms = 10000) {
-  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), ms), was = S.offline;
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), ms);
   try {
     const r = await fetch(url, {method, cache: 'no-store', signal: stop.signal,
       ...(body === undefined ? {} : {headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)})});
     const text = await r.text();
     let data = null;
     try { data = JSON.parse(text); } catch (e) {}
-    S.offline = false;
+    NET.set(false);
     return {status: r.status, data: data || {}};
-  } catch (e) { S.offline = true; throw e; }
-  finally { clearTimeout(timer); if (S.offline !== was) { setBar(); drawRewind(); } }
+  } catch (e) { NET.set(true); throw e; }
+  finally { clearTimeout(timer); }
 }
 async function answer(...call) {
   const r = await request(...call);
@@ -273,12 +276,13 @@ function feedback(good) {
     o.connect(g); g.connect(audio.destination); o.start(); o.stop(audio.currentTime + (good ? .14 : .4));
   } catch (e) {}
 }
-async function lookup(raw, fromList, quietIfListed) {
+/* stale(): a newer RFID scan came in, so this answer is no longer wanted. */
+async function lookup(raw, fromList, quietIfListed, stale) {
   const rt = route(), box = fromList ? $('#lmsg') : $('#smsg');
   box.innerHTML = '';
   let r;
-  try { r = await post('/api/rewind/lookup', {raw, job_id: fromList ? '' : rt.job}); S.offline = false; if (RW.pinned) return; }
-  catch (e) { S.offline = true; setBar(); box.innerHTML = '<div class="smsg bad">No connection to the server, so that scan wasn\'t looked up. Scan again when it reconnects.</div>'; feedback(false); return; }
+  try { r = await post('/api/rewind/lookup', {raw, job_id: fromList ? '' : rt.job}); NET.set(false); if (RW.pinned || stale()) return; }
+  catch (e) { NET.set(true); if (stale()) return; box.innerHTML = '<div class="smsg bad">No connection to the server, so that scan wasn\'t looked up. Scan again when it reconnects.</div>'; feedback(false); return; }
   if (r.result === 'found') {
     const x = r.roll; S.scan = {r, at: Date.now()}; feedback(true);
     const h = '#/job/' + x.job_id + '/roll/' + x.roll_number;
@@ -302,17 +306,7 @@ async function lookup(raw, fromList, quietIfListed) {
 function openOther() { const r = S.other; if (!r) return; S.scan = {r, at: Date.now()}; $('#smsg').innerHTML = ''; go('#/job/' + r.roll.job_id + '/roll/' + r.roll.roll_number); }
 /* Every scan comes in here: the Android app calls it, and so do the scan box and the job search.
    source: rfid, barcode or typed. */
-window.jmScan = ({text, source} = {}) => {
-  if (dialogOpen()) return;
-  if (RW.pinned) { RW.scan(text); return; }
-  const tags = [...new Set(String(text == null ? '' : text).split(/[\r\n]+/).map(t => t.trim()).filter(Boolean))], onList = route().job === null;
-  if (tags.length > 1) {
-    $(onList ? '#lmsg' : '#smsg').innerHTML = '<div class="smsg bad">Several labels were read. Move closer to one label and pull again.</div>';
-    feedback(false);
-  } else if (tags.length) {
-    lookup(tags[0], onList, onList && source === 'typed' && !TAGLIKE(tags[0]));
-  }
-};
+window.jmScan = scan => SC.scan(scan);
 function fromScanBox() { clearTimeout(scanTimer); const v = $('#scan').value.trim(); $('#scan').value = ''; if (v) window.jmScan({text: v, source: 'typed'}); }
 $('#scanf').addEventListener('submit', e => { e.preventDefault(); fromScanBox(); });
 $('#scan').addEventListener('input', () => { clearTimeout(scanTimer); RW.activity(); if (HEX24($('#scan').value) || (RW.pinned && WHOLE_TAGS($('#scan').value))) scanTimer = setTimeout(fromScanBox, 200); });
@@ -329,7 +323,7 @@ $('#q').addEventListener('input', () => { clearTimeout(scanTimer); if (HEX24($('
 function focusScan() {
   if (route().job === null) return;
   setTimeout(() => {
-    if (dialogOpen()) return;
+    if (SC.dialogOpen) return;
     if (RW.pinned) $('#scan').inputMode = 'none'; else $('#scan').removeAttribute('inputmode');    // no on-screen keyboard over the buttons...
     $('#scan').focus({preventScroll: true});
   }, 60);
@@ -342,17 +336,17 @@ function route() {
   const m = (location.hash || '#/').match(/^#\/job\/(\d+)(?:\/roll\/(\d+))?$/);
   return m ? {job: +m[1], roll: m[2] ? +m[2] : null} : {job: null, roll: null};
 }
-window.addEventListener('hashchange', () => { closeDlg(); render(); });
+window.addEventListener('hashchange', () => { SC.close(); render(); });
 function go(h) { location.hash = h; }
 
 function setBar() {
   const rt = route(), el = $('#sync');
-  el.className = 'sync' + (S.offline ? ' off' : '');
-  el.innerHTML = '<i></i>' + (S.offline ? 'Offline' : 'Live') + (S.updated ? '<br>' + S.updated.toTimeString().slice(0, 8) : '');
+  el.className = 'sync' + (NET.offline ? ' off' : '');
+  el.innerHTML = '<i></i>' + (NET.offline ? 'Offline' : 'Live') + (S.updated ? '<br>' + S.updated.toTimeString().slice(0, 8) : '');
   const b = $('#banner');
-  b.hidden = !S.offline;
-  if (S.offline && rt.rewinding) b.textContent = 'No connection. Marks are kept on this device and sent when it is back.';
-  else if (S.offline) b.textContent = 'No connection to the server. Showing what was loaded at ' + (S.updated ? S.updated.toTimeString().slice(0, 8) : 'start') + '. It will reconnect by itself.';
+  b.hidden = !NET.offline;
+  if (NET.offline && rt.rewinding) b.textContent = 'No connection. Marks are kept on this device and sent when it is back.';
+  else if (NET.offline) b.textContent = 'No connection to the server. Showing what was loaded at ' + (S.updated ? S.updated.toTimeString().slice(0, 8) : 'start') + '. It will reconnect by itself.';
   $('#back').hidden = rt.job === null;
   $('#back').textContent = rt.rewinding ? 'Leave' : '\u2190';
   $('#back').setAttribute('aria-label', rt.rewinding ? 'Leave this roll' : 'Back');
@@ -379,23 +373,23 @@ async function refresh() {
   const rt = route();
   try {
     if (rt.job === null) await loadList(); else await loadJob(rt.job);
-    S.offline = false; S.updated = new Date();
-  } catch (e) { S.offline = e.status !== 404; }
+    NET.set(false); S.updated = new Date();
+  } catch (e) { NET.set(e.status !== 404); }
   render(true);
 }
 async function poll() {
-  const was = S.offline;
+  const was = NET.offline;
   try {
     const r = await api('/api/stamp');
     const changed = was || (S.stamp !== null && r.stamp !== S.stamp);
-    S.stamp = r.stamp; S.offline = false; S.updated = new Date();
+    S.stamp = r.stamp; NET.set(false); S.updated = new Date();
     if (changed) { await refresh(); return; }
-  } catch (e) { S.offline = true; }
+  } catch (e) { NET.set(true); }
   setBar();
 }
 setInterval(poll, 8000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
-$('#rf').onclick = async () => { await refresh(); toast(S.offline ? 'Still offline' : 'Up to date'); };
+$('#rf').onclick = async () => { await refresh(); toast(NET.offline ? 'Still offline' : 'Up to date'); };
 $('#back').onclick = () => { if (RW.pinned) { RW.leave(); return; } const rt = route(); go(rt.roll !== null ? '#/job/' + rt.job : '#/'); window.scrollTo(0, 0); };
 
 /* ── rendering ── */
@@ -410,13 +404,13 @@ async function render(dataOnly) {
   if (!dataOnly) { $('#smsg').innerHTML = ''; if (rt.job === null) $('#lmsg').innerHTML = ''; focusScan(); }
   if (rt.job === null) {
     $('#title').textContent = 'Rewind'; $('#sub').textContent = 'Jobs running in encoding';
-    if (!S.loaded) { $('#cards').innerHTML = '<div class="spin">Loading jobs…</div>'; try { await loadList(); S.updated = new Date(); } catch (e) { S.offline = true; } }
+    if (!S.loaded) { $('#cards').innerHTML = '<div class="spin">Loading jobs…</div>'; try { await loadList(); S.updated = new Date(); } catch (e) { NET.set(true); } }
     drawList();
   } else {
     if (rt.rewinding) drawRewind();                        // from what the device kept, before anything loads
     if (!S.d || S.d.job.id !== rt.job) {
       S.rf = 'all'; $('#jhead').innerHTML = '<div class="spin">Loading job…</div>'; $('#rolls').innerHTML = ''; $('#rtabs').innerHTML = ''; $('#rview').innerHTML = '';
-      try { await loadJob(rt.job); S.offline = false; S.updated = new Date(); } catch (e) { S.offline = e.status !== 404; $('#jhead').innerHTML = '<div class="empty">Could not load this job. Check the connection, then tap refresh.</div>'; setBar(); return; }
+      try { await loadJob(rt.job); NET.set(false); S.updated = new Date(); } catch (e) { NET.set(e.status !== 404); $('#jhead').innerHTML = '<div class="empty">Could not load this job. Check the connection, then tap refresh.</div>'; setBar(); return; }
     }
     const at = route();
     if (at.job !== rt.job || at.roll !== rt.roll || at.rewinding !== rt.rewinding || !S.d || S.d.job.id !== rt.job) return;   // moved on while it loaded
@@ -515,11 +509,25 @@ const RW = RewindPage.createRewinder({
   set: (key, text) => text === null ? localStorage.removeItem(key) : localStorage.setItem(key, text),
   request, now: () => performance.now(),
   newId: () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''),
-  isOffline: () => S.offline, changed: () => drawRewind(), feedback, refresh,
+  isOffline: () => NET.offline, changed: () => drawRewind(), feedback, refresh,
   go: (hash, reply) => {
-    closeDlg();
+    SC.close();
     if (reply) S.scan = {r: reply, at: Date.now()};
     if (location.hash === hash) render(); else go(hash);
+  },
+});
+const SC = RewindPage.createScreen({
+  rewinder: RW, now: () => performance.now(), feedback, lookup, onList: () => route().job === null,
+  view: {
+    show: html => {
+      $('#dlg').innerHTML = `<div class="box">${html}<p id="dlgwarn" role="alert"></p></div>`;
+      $('#dlg').hidden = false; $('#dlg').focus();
+    },
+    hide: () => { $('#dlg').hidden = true; $('#dlg').innerHTML = ''; },
+    warn: text => { $('#dlgwarn').textContent = text; },
+    several: () => { $(route().job === null ? '#lmsg' : '#smsg').innerHTML = '<div class="smsg bad">Several labels were read. Move closer to one label and pull again.</div>'; },
+    reason: text => { $('#rwother').value = text; },
+    focusScan,
   },
 });
 const closedJob = () => !!(S.d && (S.d.job.archived_at || S.d.job.status === 'Cancelled'));
@@ -572,70 +580,43 @@ function rewoundHtml(r) {
   return `<div class="rwdone"><span><b>Rewound</b> ${esc(when(r.rewound_at))}${r.rewound_by ? ' by ' + esc(r.rewound_by) : ''}</span>${closedJob() ? '' : `<button data-act="undo" data-roll="${r.roll_number}">Undo</button>`}</div>`;
 }
 
-/* dialogs: a second tap that was meant for the button underneath is ignored */
-const dialogOpen = () => !$('#dlg').hidden;
-function closeDlg() { $('#dlg').hidden = true; $('#dlg').innerHTML = ''; }
-function openDlg(html, onTap) {
-  const at = performance.now();
-  $('#dlg').innerHTML = `<div class="box">${html}</div>`;
-  $('#dlg').hidden = false; $('#dlg').focus();
-  $('#dlg').onclick = e => {
-    const b = e.target.closest('button');
-    if (!b || performance.now() - at < 500) return;
-    closeDlg(); focusScan(); onTap(b.dataset);
-  };
-}
-$('#dlg').addEventListener('keydown', e => { if (e.key === 'Escape') { closeDlg(); focusScan(); } });
-function ask(text, yes, act) {
-  openDlg(`<h3>${esc(text)}</h3><div class="row"><button data-no="1">Cancel</button><button class="main" data-yes="1">${esc(yes)}</button></div>`, d => { if (d.yes) act(); });
-}
-async function pickName(then) {
-  const show = () => {
-    const {names, operator} = RW.state();
-    openDlg(names === null ? '<h3>Loading names…</h3><div class="row"><button>Close</button></div>'
-      : !names.length ? '<h3>No rewinder names are set up. Add them in Settings, Tablets and handhelds.</h3><div class="row"><button>Close</button></div>'
-      : `<h3>Who is rewinding?</h3><div class="names">${names.map(n => `<button class="${n === operator ? 'on' : ''}" data-name="${esc(n)}">${esc(n)}</button>`).join('')}</div>`,
-      d => { if (d.name) { RW.setOperator(d.name); if (then) then(); } });
-  };
-  show();
-  const before = JSON.stringify(RW.state().names);
-  try { await RW.connect(); } catch (e) { if (dialogOpen() && before === 'null') $('#dlg h3').textContent = 'No connection to Job Manager, so the names can\'t be loaded.'; return; }
-  if (dialogOpen() && JSON.stringify(RW.state().names) !== before) show();       // names added in Settings since
-}
-const withName = act => { if (RW.needsName()) pickName(act); else act(); };
-function startRewind(n) { withName(() => { RW.start(S.d, n); render(); window.scrollTo(0, 0); }); }
-async function finishRoll(send) {
-  if (await RW.finish(send) === 'not_done') ask('Encoding hasn\'t marked this roll done. Finish anyway?', 'Finish anyway', () => RW.finish(send, true));
-}
-
-$('#who').onclick = () => pickName();
-$('#rwbad').onclick = () => RW.markBad();
-$('#rwfrom').onclick = () => RW.rangeFrom();
-$('#rwconfirm').onclick = () => RW.confirmRange();
-$('#rwcancel').onclick = () => RW.cancelRange();
-$('#rwsend').onclick = () => finishRoll(true);
-$('#rwfinish').onclick = () => finishRoll(false);
-$('#rwother').addEventListener('input', e => {
-  RW.activity();
-  const tag = e.target.value.match(/[0-9a-fA-F]{24}$/);                      // the fob typed a tag into the reason
-  if (tag) { e.target.value = e.target.value.slice(0, -24); window.jmScan({text: tag[0], source: 'typed'}); focusScan(); }
-  RW.setOther(e.target.value);
+/* dialogs: SC decides, this passes on the taps and keys */
+$('#dlg').onclick = e => { const b = e.target.closest('button'); if (b) SC.tap(b.dataset); };
+$('#dlg').addEventListener('keydown', e => {
+  if (e.key === 'Escape') { SC.close(); focusScan(); return; }
+  if (e.key === 'Tab') {                                                     // stay inside
+    const buttons = [...$('#dlg').querySelectorAll('button')], to = RewindPage.nextFocus(buttons.length, buttons.indexOf(document.activeElement), e.shiftKey);
+    e.preventDefault();
+    if (to >= 0) buttons[to].focus();
+    return;
+  }
+  if (!e.ctrlKey && !e.altKey && !e.metaKey && SC.key(e.key)) e.preventDefault();
 });
-$('#rwother').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); focusScan(); } });
+function startRewind(n) { SC.withName(() => { RW.start(S.d, n); render(); window.scrollTo(0, 0); }); }
+
+$('#who').onclick = () => SC.pickName();
+$('#rwbad').onclick = () => SC.markBad();
+$('#rwfrom').onclick = () => RW.rangeFrom();
+$('#rwconfirm').onclick = () => SC.confirmRange();
+$('#rwcancel').onclick = () => RW.cancelRange();
+$('#rwsend').onclick = () => SC.finishRoll(true);
+$('#rwfinish').onclick = () => SC.finishRoll(false);
+$('#rwother').addEventListener('input', e => SC.reasonInput(e.target.value));
+$('#rwother').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); SC.reasonEnter(); } });
 const ACTS = {
   ok: () => RW.clearNotice(),
   open: () => RW.openOther(),
   reason: d => { RW.setReason(d.reason); if (RW.state().reason === 'Other') $('#rwother').focus(); },
   dismiss: d => RW.remove(d.uid),
-  remove: d => { const s = RW.state(), row = [...s.rows, ...s.elsewhere].find(r => r.uid === d.uid); if (row) ask(`Remove the mark? ${row.text}`, 'Remove', () => RW.remove(d.uid)); },
+  remove: d => { const s = RW.state(), row = [...s.rows, ...s.elsewhere].find(r => r.uid === d.uid); if (row) SC.ask(`Remove the mark? ${row.text}`, 'Remove', () => RW.remove(d.uid)); },
   send: () => RW.send(route().job),
-  undo: d => { const job = route().job; ask(`Undo the finish on roll ${d.roll}?`, 'Undo', () => withName(() => RW.undo(job, +d.roll))); },
+  undo: d => { const job = route().job; SC.ask(`Undo the finish on roll ${d.roll}?`, 'Undo', () => SC.withName(() => RW.undo(job, +d.roll))); },
 };
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]');
   if (b && !b.disabled) ACTS[b.dataset.act](b.dataset);
   // Back to the scan box, or the Enter after the next typed tag would press the button that was tapped.
-  if (RW.pinned && !dialogOpen() && !['scan', 'rwother'].includes((document.activeElement || {}).id)) focusScan();
+  if (RW.pinned && !SC.dialogOpen && !['scan', 'rwother'].includes((document.activeElement || {}).id)) focusScan();
 });
 
 /* Send what waits: when the page opens, when the network is back, and every 15 s. */
@@ -643,7 +624,7 @@ async function sendWaiting() {
   if (!RW.connected) { try { await RW.connect(); } catch (e) {} }
   await RW.flush();
 }
-setInterval(() => RW.tick(), 50);
+setInterval(() => SC.tick(), 50);
 setInterval(() => { if (!RW.connected || RW.pending()) sendWaiting(); }, 15000);
 window.addEventListener('online', () => { poll(); sendWaiting(); });
 window.addEventListener('storage', e => { if (e.key === null || e.key.startsWith('jm_rewind_')) { drawRewind(); poll(); } });

@@ -1,7 +1,7 @@
 // Tests for static/rewind_page.js: rewinding one roll, from the first scan to Finish and Send, without a browser.
 const test = require('node:test');
 const assert = require('node:assert');
-const {createRewinder, cardHtml, rowsHtml, noticeHtml} = require('../static/rewind_page.js');
+const {createRewinder, createScreen, createConnection, nextFocus, cardHtml, rowsHtml, noticeHtml} = require('../static/rewind_page.js');
 
 const epc = n => '3000000000000000' + String(n).padStart(8, '0');
 const KEY = {operator: 'jm_rewind_operator', roll: 'jm_rewind_roll', outbox: 'jm_rewind_outbox', db: 'jm_rewind_db',
@@ -582,6 +582,349 @@ test('the name is asked for when none is known or it is no longer in Settings', 
   d.r.setOperator('Lee');
   assert.strictEqual(d.r.needsName(), false);
   assert.strictEqual(d.open().state().operator, 'Lee');
+});
+
+/* ── what the review found ── */
+test('a finish that answers after another roll was started does not leave that roll', async () => {
+  const slow = held();
+  const d = await device({on: {'POST /api/jobs/7/rolls/3/rewound': () => slow.reply}}).ready();
+  const done = d.r.finish(false);
+  d.r.leave();
+  d.r.start(job(), 4);
+  d.went.length = 0;
+  slow.answer({status: 200, data: {success: true}});
+  await done;
+  assert.strictEqual(d.r.state().pin.roll, 4);
+  assert.deepStrictEqual(d.went, []);
+  assert.strictEqual(d.r.state().notice.text, 'Roll 3 finished.');
+});
+
+test('the not-done question is not asked about a roll or a label that came later', async () => {
+  for (const later of [d => { d.r.leave(); d.r.start(job(), 4); }, d => d.r.scan(epc(1205))]) {
+    const slow = held();
+    const d = await device({on: {'POST /api/jobs/7/rolls/3/rewound': () => slow.reply}}).ready();
+    const done = d.r.finish(false);
+    later(d);
+    slow.answer({status: 409, data: {error: 'x', not_done: true}});
+    assert.strictEqual(await done, undefined);
+    assert.match(d.r.state().notice.text, /Roll 3 isn't finished/);
+  }
+});
+
+test('Finish waits for the label being checked, and says so', async () => {
+  const slow = held();
+  const d = await device({on: {'POST /api/rewind/lookup': () => slow.reply}}).ready();
+  d.r.scan(epc(1204));
+  assert.match(d.r.state().finishWhy, /being checked/);
+  d.clock += 400; d.r.tick();
+  await d.r.finish(false);
+  assert.deepStrictEqual(d.calledTo('/rewound'), []);
+  slow.answer(label(204));
+  await settle();
+  assert.strictEqual(d.r.state().finishWhy, '');
+});
+
+test('a new label starts without the last one\'s reason, but a range keeps its reason to the end', async () => {
+  const d = await device().ready();
+  await d.scan(epc(1204));
+  d.r.setReason('Other'); d.r.setOther('faded');
+  await d.scan(epc(1205));
+  assert.deepStrictEqual([d.r.state().reason, d.r.state().other], ['', '']);
+  d.r.rangeFrom();
+  d.r.setReason('Bad print');
+  await d.scan(epc(1210));
+  assert.strictEqual(d.r.state().reason, 'Bad print');
+  assert.strictEqual(d.r.state().confirm, 'Mark labels 205 to 210 (6 labels)');
+  await d.scan(epc(1220));                                                 // instead of confirming
+  assert.strictEqual(d.r.state().reason, '');
+});
+
+test('the same label again from a held trigger changes nothing', async () => {
+  const d = await device().ready();
+  await d.scan(epc(1204));
+  d.r.setReason('Damaged');
+  assert.strictEqual(d.r.scan(epc(1204)), false);
+  assert.deepStrictEqual([d.r.state().reason, d.r.state().canMark], ['Damaged', true]);
+});
+
+test('other text goes when another reason is picked', async () => {
+  const d = await device().ready();
+  d.r.setReason('Other'); d.r.setOther('faded');
+  d.r.setReason('Damaged'); d.r.setReason('Other');
+  assert.strictEqual(d.r.state().other, '');
+});
+
+test('removing or undoing while a finish is under way says why nothing happened', async () => {
+  const slow = held();
+  const d = await device({on: {'POST /api/jobs/7/rolls/3/rewound': () => slow.reply}}).ready(job(), SAVED);
+  d.r.finish(false);
+  await d.r.remove('a');
+  assert.strictEqual(d.r.state().notice.text, 'Label 10 was not removed: Job Manager is still busy with the last tap. Try again.');
+  await d.r.undo(7, 3);
+  assert.match(d.r.state().notice.text, /still busy/);
+  assert.deepStrictEqual(d.calls.length, 1);
+});
+
+/* ── the screen: scans, dialogs, the reason box and the connection ── */
+/* A device with its screen. `v` is what the page shows. */
+async function screen({pinned = true, on, requests = []} = {}) {
+  const d = await device({pinned, on}).ready(job(), requests);
+  const v = {html: '', warn: '', several: 0, looked: [], reason: null, focused: 0, list: true};
+  d.v = v;
+  d.s = createScreen({rewinder: d.r, now: () => d.clock, feedback: good => d.sounds.push(good), onList: () => v.list,
+    lookup: (raw, fromList, quiet, stale) => v.looked.push({raw, fromList, quiet, stale}),
+    view: {show: html => { v.html = html; v.warn = ''; }, hide: () => { v.html = ''; v.warn = ''; }, warn: text => { v.warn = text; },
+           several: () => { v.several++; }, reason: text => { v.reason = text; }, focusScan: () => { v.focused++; }}});
+  d.wait = async ms => { for (let t = 0; t < ms; t += 50) { d.clock += 50; d.s.tick(); } await settle(); };
+  d.sounds.length = 0;
+  return d;
+}
+const rfid = text => ({text, source: 'rfid'});
+const typed = text => ({text, source: 'typed'});
+
+test('while rewinding, a scan closes any dialog without acting on it and is checked', async () => {
+  const opens = {
+    'remove a mark': d => d.s.ask('Remove the mark?', 'Remove', () => d.acted = true),
+    names: d => { d.s.pickName(() => d.acted = true); },
+    'finish anyway': d => d.s.finishRoll(false),
+  };
+  for (const [name, open] of Object.entries(opens)) {
+    const d = await screen({on: {'POST /api/jobs/7/rolls/3/rewound': b => b.not_done_ok ? {status: 200, data: {success: true}} : {status: 409, data: {not_done: true}}}});
+    d.s.scan(rfid(epc(1204)));
+    await d.wait(400);
+    await open(d);
+    await settle();
+    assert.strictEqual(d.s.dialogOpen, true, name);
+    d.clock += 2000;
+    d.s.scan(rfid(epc(1205)));
+    assert.deepStrictEqual([d.s.dialogOpen, d.v.html], [false, ''], name);
+    assert.strictEqual(d.r.state().canMark, false, name);                  // the label before can't be marked
+    d.s.tap({yes: '1', name: 'Lee'});                                       // the finger was already on its way
+    await d.wait(400);
+    assert.strictEqual(d.r.state().card.detail, 'Label 205 of 2,500', name);
+    assert.strictEqual(d.acted, undefined, name);
+    assert.strictEqual(d.r.state().operator, 'Dana', name);
+    assert.strictEqual(d.calls.filter(c => c.body && c.body.not_done_ok).length, 0, name);
+  }
+});
+
+test('names that load after a scan closed the picker do not open it again', async () => {
+  const slow = held();
+  const d = await screen();
+  d.on['GET /api/rewind/config'] = () => slow.reply;
+  const picking = d.s.pickName();
+  d.s.scan(typed(epc(1204)));
+  slow.answer({status: 200, data: {rewinders: ['New'], db_id: 'db-1'}});
+  await picking;
+  assert.strictEqual(d.s.dialogOpen, false);
+});
+
+test('a held trigger on the label already shown does not close the dialog', async () => {
+  const d = await screen();
+  d.s.scan(rfid(epc(1204)));
+  await d.wait(400);
+  d.s.ask('Remove the mark?', 'Remove', () => {});
+  d.s.scan(rfid(epc(1204)));
+  assert.strictEqual(d.s.dialogOpen, true);
+});
+
+test('when no roll is being rewound, a scan keeps the dialog and says to close it', async () => {
+  for (const source of ['rfid', 'typed', 'barcode']) {
+    const d = await screen({pinned: false});
+    let yes = 0;
+    d.s.ask('Undo the finish?', 'Undo', () => yes++);
+    d.s.scan({text: epc(1204), source});
+    assert.deepStrictEqual([d.s.dialogOpen, d.v.warn, d.sounds], [true, 'Close this first, then scan again.', [false]]);
+    await d.wait(600);
+    d.s.tap({yes: '1'});
+    assert.strictEqual(yes, 1);
+    d.s.scan({text: epc(1204), source});                                   // again, as it asked
+    await d.wait(400);
+    assert.deepStrictEqual(d.v.looked.map(l => l.raw), [epc(1204)]);
+  }
+});
+
+test('a pull that a dialog interrupts is refused, not dropped', async () => {
+  const d = await screen({pinned: false});
+  d.s.scan(rfid(epc(1204)));
+  d.s.ask('Undo the finish?', 'Undo', () => {});
+  await d.wait(400);
+  assert.deepStrictEqual([d.v.warn, d.sounds, d.v.looked], ['Close this first, then scan again.', [false], []]);
+  d.s.close();
+  d.s.scan(rfid(epc(1204)));
+  await d.wait(400);
+  assert.strictEqual(d.v.looked.length, 1);
+});
+
+test('a pull just before Rewind this roll is checked on that roll', async () => {
+  const d = await screen({pinned: false});
+  d.s.scan(rfid(epc(1204)));
+  d.r.start(job(), 3);
+  await d.wait(900);
+  assert.strictEqual(d.r.state().card.detail, 'Label 204 of 2,500');
+  assert.deepStrictEqual(d.v.looked, []);
+});
+
+test('a tag typed while a dialog is open is a scan, and its Enter presses nothing', async () => {
+  const d = await screen();
+  for (const enter of [true, false]) {
+    d.clock += 5000;
+    d.s.ask('Remove the mark?', 'Remove', () => assert.fail('pressed'));
+    for (const c of epc(1204)) { d.clock += 20; assert.strictEqual(d.s.key(c), false); }
+    if (enter) assert.strictEqual(d.s.key('Enter'), true);
+    await d.wait(700);
+    assert.strictEqual(d.s.dialogOpen, false);
+    assert.strictEqual(d.r.state().card.detail, 'Label 204 of 2,500');
+  }
+  d.s.ask('Remove the mark?', 'Remove', () => {});
+  assert.strictEqual(d.s.key('Enter'), false);                             // an ordinary Enter still works
+  assert.strictEqual(d.s.key(' '), false);
+});
+
+test('a second tap meant for the button underneath is ignored, and a dialog acts once', async () => {
+  const d = await screen();
+  let yes = 0;
+  d.s.ask('Remove the mark?', 'Remove', () => yes++);
+  d.clock += 499; d.s.tap({yes: '1'});
+  assert.deepStrictEqual([yes, d.s.dialogOpen], [0, true]);
+  d.clock += 1; d.s.tap({yes: '1'}); d.s.tap({yes: '1'});
+  assert.deepStrictEqual([yes, d.s.dialogOpen], [1, false]);
+  d.s.ask('Remove the mark?', 'Remove', () => yes++);
+  d.clock += 500; d.s.tap({no: '1'});
+  assert.deepStrictEqual([yes, d.s.dialogOpen], [1, false]);
+});
+
+test('outside rewinding, one RFID pull with two labels is refused however they arrive', async () => {
+  for (const texts of [[epc(1204) + '\n' + epc(1205)], [epc(1204), epc(1205)], [epc(1204) + epc(1205)]]) {
+    const d = await screen({pinned: false});
+    for (const text of texts) { d.s.scan(rfid(text)); await d.wait(200); }
+    await d.wait(400);
+    assert.deepStrictEqual([d.v.several, d.v.looked, d.sounds], [1, [], [false]]);
+  }
+});
+
+test('outside rewinding, one RFID label is looked up once, after the pull', async () => {
+  const d = await screen({pinned: false});
+  d.s.scan(rfid(epc(1204)));
+  d.s.scan(rfid(epc(1204)));
+  assert.deepStrictEqual(d.v.looked, []);
+  await d.wait(400);
+  d.s.scan(rfid(epc(1204)));
+  await d.wait(400);
+  assert.deepStrictEqual(d.v.looked.map(l => [l.raw, l.fromList, l.quiet]), [[epc(1204), true, false]]);
+  assert.strictEqual(d.v.looked[0].stale(), false);
+  d.s.scan(rfid(epc(1205)));                                               // a newer pull: the older answer is not shown
+  assert.strictEqual(d.v.looked[0].stale(), true);
+});
+
+test('outside rewinding, typed and barcode scans are looked up at once, as before', async () => {
+  for (const source of ['typed', 'barcode']) {
+    const d = await screen({pinned: false});
+    d.s.scan({text: ' ' + epc(1204) + '\r\n', source});
+    d.s.scan({text: epc(1205), source});
+    d.s.scan({text: '40133', source});
+    assert.deepStrictEqual(d.v.looked.map(l => [l.raw, l.fromList, l.quiet]),
+      [[epc(1204), true, false], [epc(1205), true, false], ['40133', true, source === 'typed']]);
+    d.s.scan({text: epc(1204) + '\n' + epc(1205), source});
+    assert.strictEqual(d.v.several, 1);
+    d.v.list = false;
+    d.s.scan({text: '40133', source});
+    assert.deepStrictEqual([d.v.looked[3].fromList, d.v.looked[3].quiet], [false, false]);
+  }
+  const d = await screen({pinned: false});
+  d.s.scan(); d.s.scan(typed('  '));
+  assert.deepStrictEqual([d.v.looked, d.v.several], [[], 0]);
+});
+
+test('a tag typed after the reason text is scanned whole and the text stays', async () => {
+  for (const enter of [true, false]) {
+    const d = await screen();
+    d.s.scan(rfid(epc(1300)));
+    await d.wait(400);
+    d.r.setReason('Other');
+    let box = '';
+    for (const c of 'faded' + epc(1204)) { box += c; d.clock += 20; d.s.reasonInput(box); d.s.tick(); }
+    assert.strictEqual(d.calledTo('lookup').length, 1);                    // "faded" is hexadecimal too
+    if (enter) d.s.reasonEnter();
+    await d.wait(700);
+    assert.deepStrictEqual(d.calledTo('lookup').map(c => c.body.raw), [epc(1300), epc(1204)]);
+    assert.deepStrictEqual([d.v.reason, d.r.state().reason, d.r.state().other], ['faded', 'Other', 'faded']);
+    d.r.markBad();
+    await settle();
+    assert.strictEqual(d.calledTo('/marks')[0].body.reason, 'Other: faded');
+  }
+});
+
+test('two tags in the reason box are several labels, and a long reason does not cut a tag short', async () => {
+  const d = await screen();
+  d.r.setReason('Other');
+  d.s.reasonInput('faded' + epc(1204) + epc(1205));
+  await d.wait(700);
+  assert.strictEqual(d.r.state().card.title, 'Several labels');
+  d.s.reasonInput('z'.repeat(80) + epc(1206));
+  await d.wait(700);
+  assert.strictEqual(d.r.state().card.detail, 'Label 206 of 2,500');
+  assert.strictEqual(d.v.reason, 'z'.repeat(70));
+});
+
+test('Mark bad tapped before the typed tag settles does not mark the label before it', async () => {
+  const d = await screen();
+  d.s.scan(rfid(epc(1300)));
+  await d.wait(400);
+  d.r.setReason('Other');
+  d.s.reasonInput('faded' + epc(1204));
+  d.s.markBad();
+  await d.wait(700);
+  assert.deepStrictEqual(d.calledTo('/marks'), []);
+  assert.strictEqual(d.r.state().card.detail, 'Label 204 of 2,500');
+});
+
+test('names that cannot be loaded say so and can be tried again', async () => {
+  for (const reply of [NO_NET, {status: 500, data: {error: 'x'}}, {status: 200, data: {}}]) {
+    const d = device({pinned: false, on: {'GET /api/rewind/config': () => reply}});
+    let html = '', done = 0;
+    const s = createScreen({rewinder: d.r, now: () => d.clock, feedback() {}, onList: () => true, lookup() {},
+      view: {show: h => { html = h; }, hide: () => { html = ''; }, warn() {}, several() {}, reason() {}, focusScan() {}}});
+    const first = s.pickName(() => done++);
+    assert.match(html, /Loading names…/);
+    await first;
+    assert.doesNotMatch(html, /Loading/);
+    assert.match(html, /names couldn&#39;t be loaded/);
+    assert.match(html, /Try again/);
+    d.on['GET /api/rewind/config'] = () => ({status: 200, data: {rewinders: ['Dana', 'Lee'], db_id: 'db-1'}});
+    d.clock += 500;
+    s.tap({again: '1'});
+    await settle();
+    assert.match(html, /data-name="Lee"/);
+    d.clock += 500;
+    s.tap({name: 'Lee'});
+    assert.deepStrictEqual([d.r.state().operator, done, html], ['Lee', 1, '']);
+  }
+});
+
+test('names in the picker are escaped and the dialog has a heading to be named by', async () => {
+  const d = await screen({pinned: false, on: {'GET /api/rewind/config': () => ({status: 200, data: {rewinders: ['<img src=x>'], db_id: 'db-1'}})}});
+  await d.s.pickName();
+  assert.ok(!d.v.html.includes('<img'));
+  assert.match(d.v.html, /<h3 id="dlgname">/);
+  d.s.ask('<b>', 'Yes', () => {});
+  assert.match(d.v.html, /<h3 id="dlgname">&lt;b&gt;<\/h3>/);
+});
+
+test('Tab goes round inside a dialog', () => {
+  assert.deepStrictEqual([[3, -1, false], [3, 0, false], [3, 2, false], [3, -1, true], [3, 0, true], [3, 2, true], [0, -1, false]].map(a => nextFocus(...a)),
+    [0, 1, 0, 2, 2, 1, -1]);
+});
+
+test('the connection is drawn whenever it differs from what is on screen, whoever noticed', () => {
+  const drawn = [];
+  const net = createConnection(() => drawn.push(net.offline));
+  net.set(false);
+  assert.deepStrictEqual(drawn, []);
+  net.set(true); net.set(true);
+  net.set(false);
+  net.set(true);
+  assert.deepStrictEqual(drawn, [true, false, true]);
 });
 
 /* ── drawing ── */

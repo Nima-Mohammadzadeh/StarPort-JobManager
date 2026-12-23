@@ -22,6 +22,14 @@ def test_page_loads_its_scripts_for_this_version(jm):
         assert c.get(src).status_code == 200
 
 
+def test_page_leaves_scans_dialogs_and_the_connection_to_the_tested_script(jm):
+    """rewind_page.js holds the rules and has the tests, so the page must not keep its own."""
+    html = jm.app.app.test_client().get("/rewind").get_data(as_text=True)
+    assert "window.jmScan = scan => SC.scan(scan);" in html
+    assert 'aria-labelledby="dlgname"' in html
+    assert not re.search(r"S\.offline", html)
+
+
 def test_rewind_page_node_tests():
     node = shutil.which("node")
     if not node:

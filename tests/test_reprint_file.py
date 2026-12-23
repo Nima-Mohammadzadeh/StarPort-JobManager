@@ -110,7 +110,7 @@ def test_exact_rows_csv(job):
     data = [r + [f'Shirt, "large" {r[0]}'] for r in rows(1, 9)]
     text(job, "a.csv", data, header=header, delimiter=";")
     out = build(job, [3, 4])
-    assert names(out) == ["Reprint 1 - rolls 1.csv"]
+    assert names(out) == ["Reprint 1 - roll 1.csv"]
     assert read_text(out[0], ";") == [header] + [[str(v) for v in r] for r in data[2:4]]
     assert not Path(out[0]).read_bytes().startswith(b"\xef\xbb\xbf")
 
@@ -118,7 +118,7 @@ def test_exact_rows_csv(job):
 def test_csv_keeps_byte_order_mark_and_txt_keeps_tabs(job):
     text(job, "a.txt", rows(1, 3), delimiter="\t", encoding="utf-8-sig")
     out = build(job, [2])
-    assert names(out) == ["Reprint 1 - rolls 1.txt"]
+    assert names(out) == ["Reprint 1 - roll 1.txt"]
     assert Path(out[0]).read_bytes().startswith(b"\xef\xbb\xbfSerial #\tUPC\tEPC")
     assert read_text(out[0], "\t")[1] == [str(v) for v in row(2)]
 
@@ -136,7 +136,7 @@ def test_formula_like_text_stays_text_and_xlsm_becomes_xlsx(job):
     xlsx(job, "d.xlsx", [row(1) + ["x"]], header=header)
     edit_sheet(job / "Data" / "d.xlsx", rb'<c r="D2"[^>]*>.*?</c>', b'<c r="D2" t="inlineStr"><is><t>=1+1</t></is></c>')
     out = build(job, [2, 1])
-    assert names(out) == ["Reprint 1 - rolls 1.xlsx"]
+    assert names(out) == ["Reprint 1 - roll 1.xlsx"]
     with closing(load_workbook(out[0])) as wb:
         cell = wb.worksheets[0]["D3"]
         assert (cell.value, cell.data_type) == ("=1+1", "s")
@@ -170,7 +170,7 @@ def test_formula_never_calculated(job, formula):
         build(job, [2], seq=2)
     assert str(e.value) == ("made.xlsx has formulas that were never calculated. "
                             "Open it in Excel, save it, then Retry.")
-    assert reprints(job) == ["Reprint 1 - rolls 1.xlsx"]
+    assert reprints(job) == ["Reprint 1 - roll 1.xlsx"]
 
 
 def test_formula_never_calculated_is_named_over_the_difference_it_causes(job):
@@ -259,7 +259,7 @@ def test_each_row_goes_to_its_own_file_type(job):
     xlsx(job, "b.xlsx", rows(4, 6))
     xlsx(job, "c.xlsm", rows(7, 8))
     out = build(job, [5, 1, 7])
-    assert names(out) == ["Reprint 1 - rolls 1.xlsx", "Reprint 1 - rolls 1.csv"]
+    assert names(out) == ["Reprint 1 - roll 1.xlsx", "Reprint 1 - roll 1.csv"]
     assert read_xlsx(out[0]) == [HEADER, row(5), row(7)]
     assert read_text(out[1]) == [HEADER, [str(v) for v in row(1)]]
 
@@ -268,11 +268,13 @@ def test_two_files_of_one_type_are_numbered(job):
     text(job, "a.csv", rows(1, 3))
     text(job, "b.csv", [[epc(9)]], header=["EPC"])
     xlsx(job, "c.xlsx", rows(4, 6))
-    assert names(build(job, [1, 4, 9])) == ["Reprint 1 - rolls 1.csv", "Reprint 1 - rolls 1.xlsx",
-                                            "Reprint 1 - rolls 1 (2).csv"]
+    assert names(build(job, [1, 4, 9])) == ["Reprint 1 - roll 1.csv", "Reprint 1 - roll 1.xlsx",
+                                            "Reprint 1 - roll 1 (2).csv"]
 
 
 @pytest.mark.parametrize("rolls, label", [
+    ([4], "roll 4"),
+    ([4, 4], "roll 4"),
     ([8, 1, 2, 3, 4, 5, 6, 7], "rolls 1, 2, 3, 4, 5, 6, 7, 8"),
     ([1, 2, 3, 4, 5, 6, 7, 8, 12], "rolls 1 to 12"),
 ])
@@ -287,7 +289,7 @@ def test_copy_in_folder(job):
     text(job, "a.csv", rows(1, 9))                      # 5 and "5" are the same value
     text(job, "padded.csv", [[f" {v} " for v in row(4)] + [""]], header=HEADER + [""])
     out = build(job, [4, 5])
-    assert names(out) == ["Reprint 1 - rolls 1.xlsx"]
+    assert names(out) == ["Reprint 1 - roll 1.xlsx"]
     assert read_xlsx(out[0]) == [HEADER, row(4), row(5)]
 
 
@@ -374,7 +376,7 @@ def test_locked_target(job, monkeypatch):
     monkeypatch.setattr(RF.os, "replace", replace)
     with pytest.raises(RF.ReprintFileError) as e:
         build(job, [1, 9])
-    assert str(e.value) == "Close Reprint 1 - rolls 1.csv, then Retry."
+    assert str(e.value) == "Close Reprint 1 - roll 1.csv, then Retry."
     assert reprints(job) == []                           # the first output is taken back, no temporary file stays
 
 
@@ -388,7 +390,7 @@ def test_second_output_fails(job, monkeypatch, fails):
         monkeypatch.setattr(RF, "_write_text", bad)
     else:
         monkeypatch.setattr(RF, "_write_text", lambda path, header, data, *a: open(path, "w").write("EPC\nwrong\n"))
-    with pytest.raises(RF.ReprintFileError, match=r"rolls 1\.csv"):
+    with pytest.raises(RF.ReprintFileError, match=r"roll 1\.csv"):
         build(job, [1, 9])
     assert reprints(job) == []
 
