@@ -1,5 +1,5 @@
-{# Light/dark button, included in the header of every page. The other themes are chosen in Settings -> Appearance,
-   which is any element with id="theme-choices". Set theme_btn_class before including to style the button. #}
+{# The theme list for Settings -> Appearance: include this right after the element with id="theme-choices".
+   The floor and rewind pages have no Settings, so they set theme_btn_class and get a light/dark button instead. #}
 <style>
 .theme-btn{width:auto;min-width:32px;padding:0 6px;flex:none}
 .theme-btn svg{width:17px;height:17px}
@@ -24,9 +24,9 @@
 #theme-choices .tp-pv .tp-ln{flex:1;height:2px;border-radius:1px;opacity:.35}
 #theme-choices .tp-pv .tp-pl{width:8px;height:3px;border-radius:2px}
 </style>
-<button class="{{ theme_btn_class|default('btn quiet theme-btn') }}" id="theme-btn" type="button" onclick="toggleTheme()"></button>
+{% if theme_btn_class %}<button class="{{ theme_btn_class }}" id="theme-btn" type="button" onclick="toggleTheme()"></button>{% endif %}
 <script>
-/* ── Color themes: Ocean unless another was chosen; the header button flips between a light and a dark one ── */
+/* ── Color themes: Ocean unless another was chosen; on handhelds a button flips between a light and a dark one ── */
 const THEME_ICON = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/>',
   moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
@@ -106,9 +106,11 @@ function toggleTheme() {
 }
 function renderThemePicker() {
   const cur = currentTheme(), btn = document.getElementById('theme-btn'), dark = cur.mode === 'dark';
-  btn.innerHTML = themeSvg(dark ? 'sun' : 'moon');
-  btn.title = dark ? 'Switch to light' : 'Switch to dark';
-  btn.setAttribute('aria-label', btn.title);
+  if (btn) {
+    btn.innerHTML = themeSvg(dark ? 'sun' : 'moon');
+    btn.title = dark ? 'Switch to light' : 'Switch to dark';
+    btn.setAttribute('aria-label', btn.title);
+  }
   const box = document.getElementById('theme-choices');
   if (!box) return;
   if (!themeColors) readThemeColors();
@@ -120,5 +122,4 @@ function renderThemePicker() {
   box.innerHTML = group('Light', 'light') + group('Dark', 'dark');
 }
 renderThemePicker();
-document.addEventListener('DOMContentLoaded', renderThemePicker);   // the Settings list comes later in the page
 </script>
