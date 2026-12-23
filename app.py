@@ -31,7 +31,7 @@ from html import escape
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 
-from flask import Flask, jsonify, render_template, request, send_file, abort, Response
+from flask import Flask, g, jsonify, render_template, request, send_file, abort, Response
 
 from config import (DB_PATH, Z_DRIVE_BASE, Z_IS_DEFAULT, SERIAL_REGISTRY_DIR, THUMBNAIL_DIR, LABEL_FONTS_DIR, CONFIG_INI,
                     HOST, PORT, SYSTEM, PROOF_AUTO_PRINT, READY_NEW_JOBS, UPDATE_CHECK, validate_and_prepare)
@@ -51,9 +51,11 @@ import proofs as PROOFS
 import proof_library as PLIB
 import proof_pdf as PROOF_PDF
 import proof_todo as PTODO
+from safe import inside
 import rollprint as ROLLPRINT
 import holds as HOLDS
 import job_proof as JPROOF
+import host_stop
 import ready as READY
 import epc_sample as SAMPLE
 import attention as ATTN
@@ -66,11 +68,13 @@ import ribbon_stock as RSTOCK
 import suggestions as SUGGEST
 import custom_sheets as CUSTOM
 import data_rolls as DATA_ROLLS
+import template_groups as TGROUPS
+import template_zip as TZIP
 import help_pages as HELP
 import help_store as HELP_STORE
 import update_check as UPDATES
 
-APP_VERSION = "3.12.0"
+APP_VERSION = "3.13.0"
 DEFAULT_TEMPLATE_DIR = r"Z:\3 Encoding and Printing Files\Master Templates"
 STATUSES    = ["Pending", "In Progress", "On Hold", "Complete", "Cancelled"]
 JUNK_PO     = {"0", "00", "000", "na", "n/a", "none", "-", "--", "tbd", "x"}
@@ -78,6 +82,37 @@ EDITABLE    = ["title", "job_ticket", "customer", "status", "due_date", "notes",
                "inlay_type", "part_number", "po_number", "label_size", "ribbon", "material", "ribbon_color"]
 
 app = Flask(__name__)
+
+STOP_WAIT_SECONDS = 60          # how long the updater's stop waits for saves and backups to finish
+
+
+@app.before_request
+def _count_save():
+    """Saves are counted, so a stop for an update waits for them and lets no new one start."""
+    if request.method in ("GET", "HEAD", "OPTIONS") or request.path == "/api/host/stop":
+        return None
+    if not host_stop.GATE.enter():
+        return jsonify({"error": "Job Manager is updating. Try again in a few minutes."}), 503
+    g.counted_save = True
+    return None
+
+
+@app.teardown_request
+def _save_done(_exc):
+    if g.pop("counted_save", False):
+        host_stop.GATE.leave()
+
+
+@app.route("/api/host/stop", methods=["POST"])
+def api_host_stop():
+    """update.py asks the app to close. Only from this PC, with the token written at start."""
+    if request.remote_addr not in ("127.0.0.1", "::1", HOST) or not host_stop.token_matches(request.headers.get("X-Stop-Token")):
+        return jsonify({"error": "Only the updater on the host PC can do this."}), 403
+    if not host_stop.GATE.stop(STOP_WAIT_SECONDS, lambda: not _backup_lock.locked() and ROLLPRINT.idle() and host_stop.sent()):
+        return jsonify({"error": "Job Manager is still busy saving."}), 409
+    print("[APP] Closing for an update.")
+    host_stop.exit_soon()
+    return jsonify({"success": True})
 app.config["MAX_CONTENT_LENGTH"] = 250 * 1024 * 1024   # uploads into job folders
 
 
@@ -274,6 +309,7 @@ def get_settings() -> dict:
         "printers":              s.get("printers", DEFAULT_PRINTERS),
         "encoders":              s.get("encoders", ""),
         "auto_archive_hours":    _number_setting(s, "auto_archive_hours"),
+        "auto_archive_cancelled": s.get("auto_archive_cancelled", "1") == "1",
         **{k: _saved_ribbon_setting(s, k) for k in RIBBON_SETTINGS},
     }
 
@@ -1677,16 +1713,8 @@ ARCHIVE_SORTS = {
 }
 
 
-@app.route("/api/archive")
-def api_archive_list():
-    """Archived jobs, one page at a time: search, filters, sorting and paging happen here so the
-    page stays fast however many jobs pile up."""
-    a = request.args
-    try:
-        size = max(10, min(200, int(a.get("size", 50))))
-        page = max(1, int(a.get("page", 1)))
-    except ValueError:
-        return err("Bad page or size")
+def _archive_query(a):
+    """WHERE clause, its parameters and ORDER BY for the Archive filters in request args a."""
     where, params = ["j.archived_at IS NOT NULL"], []
     for word in a.get("q", "").split():
         where.append("(j.job_number LIKE ? OR j.customer LIKE ? OR j.title LIKE ? OR j.job_ticket LIKE ?"
@@ -1702,20 +1730,95 @@ def api_archive_list():
         where.append("j.archived_at <= ?"); params.append(a["to"] + " 23:59:59")
     d = "ASC" if a.get("dir") == "asc" else "DESC"
     order = ARCHIVE_SORTS.get(a.get("sort"), ARCHIVE_SORTS["archived"]).format(d=d) + ", j.id DESC"
-    w = " AND ".join(where)
+    return " AND ".join(where), params, order
+
+
+def _archive_meta(conn):
+    """Customer and status choices for the Archive filters."""
+    return {
+        "customers": [r[0] for r in conn.execute(
+            "SELECT DISTINCT customer FROM jobs WHERE archived_at IS NOT NULL AND customer IS NOT NULL "
+            "ORDER BY customer COLLATE NOCASE")],
+        "statuses": [r[0] for r in conn.execute(
+            "SELECT DISTINCT status FROM jobs WHERE archived_at IS NOT NULL ORDER BY status")]}
+
+
+@app.route("/api/archive")
+def api_archive_list():
+    """Archived jobs, one page at a time: search, filters, sorting and paging happen here so the
+    page stays fast however many jobs pile up. The page's ids are picked first and the roll counts
+    worked out for those rows only, so sorting by ticket or customer doesn't count rolls for every
+    archived job. The filter choices come only with meta=1 (the page asks once, then on refresh)."""
+    a = request.args
+    try:
+        size = max(10, min(200, int(a.get("size", 50))))
+        page = max(1, int(a.get("page", 1)))
+    except ValueError:
+        return err("Bad page or size")
+    w, params, order = _archive_query(a)
     with DB.connect() as conn:
         total = conn.execute(f"SELECT COUNT(*) FROM jobs j WHERE {w}", params).fetchone()[0]
         pages = max(1, -(-total // size)); page = min(page, pages)
-        rows = [dict(r) for r in conn.execute(
-            f"SELECT j.*, {ROLL_SUMMARY} FROM jobs j WHERE {w} ORDER BY {order} LIMIT ? OFFSET ?",
+        ids = [r[0] for r in conn.execute(
+            f"SELECT j.id FROM jobs j WHERE {w} ORDER BY {order} LIMIT ? OFFSET ?",
             params + [size, (page - 1) * size])]
-        customers = [r[0] for r in conn.execute(
-            "SELECT DISTINCT customer FROM jobs WHERE archived_at IS NOT NULL AND customer IS NOT NULL "
-            "ORDER BY customer COLLATE NOCASE")]
-        statuses = [r[0] for r in conn.execute(
-            "SELECT DISTINCT status FROM jobs WHERE archived_at IS NOT NULL ORDER BY status")]
-    return jsonify({"jobs": rows, "total": total, "page": page, "pages": pages, "size": size,
-                    "customers": customers, "statuses": statuses})
+        rows = {}
+        if ids:
+            rows = {r["id"]: dict(r) for r in conn.execute(
+                f"SELECT j.*, {ROLL_SUMMARY} FROM jobs j WHERE j.id IN ({','.join('?' * len(ids))})", ids)}
+        out = {"jobs": [rows[i] for i in ids if i in rows], "total": total, "page": page, "pages": pages, "size": size}
+        if a.get("meta") == "1":
+            out.update(_archive_meta(conn))
+    return jsonify(out)
+
+
+ARCHIVE_EXPORT_MAX = 100_000
+ARCHIVE_EXPORT_COLS = [("Ticket", "job_ticket"), ("Job number", "job_number"), ("Customer", "customer"),
+                       ("Item", "title"), ("UPC", "upc"), ("Part #", "part_number"), ("PO", "po_number"),
+                       ("Label size", "label_size"), ("Inlay", "inlay_type"), ("Quantity", "quantity"),
+                       ("Status", "status"), ("Created", "created_at"), ("Completed", "completed_at"),
+                       ("Archived", "archived_at")]
+
+
+@app.route("/api/archive/export.csv")
+def api_archive_export():
+    """Every archived job that matches the Archive filters, as a CSV file for Excel (no paging)."""
+    import csv
+    w, params, order = _archive_query(request.args)
+    with DB.connect() as conn:
+        rows = conn.execute(f"SELECT j.* FROM jobs j WHERE {w} ORDER BY {order} LIMIT ?",
+                            params + [ARCHIVE_EXPORT_MAX]).fetchall()
+    buf = io.StringIO()
+    out = csv.writer(buf)
+    out.writerow([h for h, _ in ARCHIVE_EXPORT_COLS])
+    for r in rows:
+        # A leading = + - @, tab or line break can make Excel read the cell as a formula; quote it as text instead.
+        out.writerow(["'" + v if isinstance(v, str) and v.startswith(("=", "+", "-", "@", "\t", "\r", "\n")) else ("" if v is None else v)
+                      for v in (r[k] for _, k in ARCHIVE_EXPORT_COLS)])
+    name = f"JobManager-archive-{datetime.now():%Y-%m-%d}.csv"
+    return Response("\ufeff" + buf.getvalue(), mimetype="text/csv",
+                    headers={"Content-Disposition": f"attachment; filename={name}"})
+
+
+@app.route("/api/archive/restore", methods=["POST"])
+def api_archive_restore():
+    """Move several archived jobs back to jobs at once (same as Move back to jobs on each)."""
+    ids = json_body().get("ids")
+    # type() rather than isinstance(): true/false are ints in Python. SQLite can't take ids past 64 bits.
+    if not isinstance(ids, list) or not 0 < len(ids) <= 500 or not all(type(i) is int and 0 < i < 2**63 for i in ids):
+        return err("Pick between 1 and 500 jobs to move back")
+    ts, moved = now_str(), []
+    with DB.connect() as conn:
+        for job_id in dict.fromkeys(ids):
+            job = _load_job(conn, job_id)
+            if not job or not job["archived_at"]:
+                continue
+            conn.execute("UPDATE jobs SET archived_at=NULL, updated_at=? WHERE id=?", (ts, job_id))
+            conn.execute("UPDATE jobs SET completed_at=? WHERE id=? AND status='Complete'", (ts, job_id))
+            log_activity(conn, "archived", job_id, f"{job_label(job)} moved back to jobs")
+            moved.append(job_id)
+        conn.commit()
+    return jsonify({"success": True, "moved": len(moved), "ids": moved})
 
 
 @app.route("/api/jobs", methods=["POST"])
@@ -2919,8 +3022,11 @@ def api_job_file(job_id, rel):
         job = _load_job(conn, job_id)
     if not job or not job["folder_path"]:
         abort(404)
-    root   = os.path.realpath(job["folder_path"])
-    target = os.path.realpath(os.path.join(root, rel))
+    root = os.path.realpath(job["folder_path"])
+    try:
+        target = os.path.realpath(inside(job["folder_path"], rel))
+    except ValueError:
+        abort(404)
     if os.path.commonpath([root, target]) != root or not os.path.isfile(target):
         abort(404)
     return send_file(target, as_attachment=not target.lower().endswith((".html", ".pdf", ".png", ".jpg")))
@@ -3403,12 +3509,17 @@ def _tokens(t):
 
 def _sizes(text):
     """All 'W x H' sizes in a string, as sorted float pairs."""
-    out = []
-    for a, b in re.findall(r"(\d*\.?\d+)\s*[xX×]\s*(\d*\.?\d+)", text or ""):
-        try:
-            out.append(tuple(sorted((float(a), float(b)))))
-        except ValueError:
-            pass
+    out, nums, i = [], list(re.finditer(r"[\d.]+", text or "")), 0    # numbers first: no backtracking regex
+    while i + 1 < len(nums):
+        a, b = nums[i], nums[i + 1]
+        if text[a.end():b.start()].strip() in ("x", "X", "×"):
+            try:
+                out.append(tuple(sorted((float(a.group()), float(b.group())))))
+                i += 2
+                continue
+            except ValueError:
+                pass
+        i += 1
     return out
 
 
@@ -3477,7 +3588,7 @@ def match_templates(upc="", customer="", label_size="", part_number="", limit=8)
                 seen[k].update(id=r["id"], file_path=r["file_path"], name=r["name"])
             continue
         seen[k] = r; uniq.append(r)
-    out = uniq[:limit]
+    out = _prefer_newest(uniq)[:limit]
 
     thumbs = set()
     try:
@@ -3498,6 +3609,37 @@ def match_templates(upc="", customer="", label_size="", part_number="", limit=8)
         elif top["score"] >= 70 and not tied:
             confidence, auto = "guess", top["id"]
     return {"candidates": out, "auto_id": auto, "confidence": confidence, "ambiguous": ambiguous}
+
+
+def _prefer_newest(cands):
+    """An older version never ranks above the newest file of the same label: it drops just below it, and the newest is
+    added when the matching didn't list it. Each candidate gets "newer": that newest file, or None."""
+    if not cands:
+        return cands
+    with DB.connect() as conn:
+        every = _tpl_index(conn)
+    groups, by_id = TGROUPS.by_label(every), {r["id"]: r for r in every}
+    listed = {c["id"]: c for c in cands}
+    for c in list(cands):
+        n = TGROUPS.newer(by_id[c["id"]], groups, os.path.isfile) if c["id"] in by_id else None
+        c["newer"] = _tpl_newer_public(n)
+        if not n:
+            continue
+        top = listed.get(n["id"])
+        if not top:
+            top = listed[n["id"]] = {"id": n["id"], "name": n["name"], "file_path": n["file_path"], "score": c["score"],
+                                     "file_name": re.split(r"[\\/]", n["file_path"])[-1], "newer": None,
+                                     "reasons": [w for w in c["reasons"] if not w.startswith("Used before")]}
+            cands.append(top)
+        if "Newest file" not in top["reasons"]:
+            top["reasons"] = top["reasons"] + ["Newest file"]
+        top["score"] = max(top["score"], c["score"])
+        c["reasons"] = ["Older version"] + c["reasons"]
+    for c in cands:                                          # after every score is final
+        if c["newer"]:
+            c["score"] = min(c["score"], listed[c["newer"]["id"]]["score"] - 1)
+    cands.sort(key=lambda r: (-r["score"], r["file_name"].lower()))
+    return cands
 
 
 _last_sync = {"t": 0.0}
@@ -3557,6 +3699,10 @@ def _tpl_rel_dir(root, file_path):
 
 
 def _tpl_stat_update(conn, path):
+    root = os.path.realpath(_tpl_root())
+    path = os.path.realpath(path)
+    if not path.startswith(root + os.sep):
+        return
     try:
         st = os.stat(path)
     except OSError:
@@ -3622,6 +3768,45 @@ def _tpl_public(r, root, thumbs, used):
             "used": used.get(base.lower(), 0)}
 
 
+def _tpl_index(conn):
+    """Every template with its folder: what template_groups works from."""
+    root = _tpl_root()
+    return [dict(r, folder=_tpl_rel_dir(root, r["file_path"])) for r in
+            conn.execute("SELECT id, name, file_path, file_mtime FROM btw_templates WHERE active=1")]
+
+
+def _tpl_newer_public(r):
+    return {"id": r["id"], "name": r["name"], "modified": r["file_mtime"], "folder": r["folder"]} if r else None
+
+
+def _tpl_with_versions(items):
+    """Read the size and date of these templates from disk, so an edit made minutes ago counts, then add "missing",
+    "customer" and "newer" to each."""
+    changed = []
+    for t in items:
+        try:
+            st = os.stat(t["file_path"])
+        except OSError:
+            t["missing"] = True
+            continue
+        t["missing"] = False
+        now = (st.st_size, datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%d %H:%M"))
+        if now != (t["size"], t["modified"]):
+            t["size"], t["modified"] = now
+            changed.append((*now, t["id"]))
+    with DB.connect() as conn:
+        if changed:
+            conn.executemany("UPDATE btw_templates SET file_size=?, file_mtime=? WHERE id=?", changed)
+            conn.commit()
+        every = _tpl_index(conn)
+    groups, by_id = TGROUPS.by_label(every), {r["id"]: r for r in every}
+    for t in items:
+        row = by_id.get(t["id"])
+        t["customer"] = TGROUPS.customer(t["name"], t["folder"])
+        t["newer"] = _tpl_newer_public(TGROUPS.newer(row, groups, os.path.isfile)) if row else None
+    return items
+
+
 def _thumb_ids():
     try:
         return {os.path.splitext(f)[0] for f in os.listdir(THUMBNAIL_DIR)}
@@ -3632,10 +3817,12 @@ def _thumb_ids():
 @app.route("/api/templates")
 def api_templates():
     """List templates. With no `per` it returns the first 40 matches (the job-picker's shape);
-    with `per` it pages. `folder` limits to a folder and its subfolders ('.' = top level only)."""
+    with `per` it pages. `folder` limits to a folder and its subfolders ('.' = top level only),
+    `customer` to one customer."""
     a = request.args
     q = a.get("q", "").strip()
     folder = a.get("folder")
+    customer = TGROUPS.key(a.get("customer"))
     sort = a.get("sort") if a.get("sort") in ("name", "modified", "size", "used") else "name"
     desc = a.get("dir") == "desc"
     sql, params = "SELECT * FROM btw_templates WHERE active=1", []
@@ -3649,6 +3836,8 @@ def api_templates():
         used = _tpl_used_counts(conn)
     thumbs = _thumb_ids()
     items = [_tpl_public(r, root, thumbs, used) for r in rows]
+    if customer:
+        items = [t for t in items if TGROUPS.key(TGROUPS.customer(t["name"], t["folder"])) == customer]
     if folder is not None:
         if folder == ".":
             items = [t for t in items if t["folder"] == ""]
@@ -3669,9 +3858,16 @@ def api_templates():
     pages = max(1, -(-matched // per))
     page = min(page, pages)
     items = items[(page - 1) * per: page * per]
-    for t in items:
-        t["missing"] = not os.path.isfile(t["file_path"])
+    _tpl_with_versions(items)
     return jsonify({"templates": items, "total": total, "matched": matched, "page": page, "pages": pages, "per": per})
+
+
+@app.route("/api/templates/customers")
+def api_template_customers():
+    root = _tpl_root()
+    with DB.connect() as conn:
+        rows = _tpl_index(conn)
+    return jsonify({"root": root, "root_ok": os.path.isdir(root), "total": len(rows), "customers": TGROUPS.customers(rows)})
 
 
 @app.route("/api/templates/folders")
@@ -3724,10 +3920,32 @@ def api_template_detail(tid):
            WHERE template_path IS NOT NULL AND lower(template_path) LIKE ? ORDER BY id DESC LIMIT 8""",
             (f"%- {base.lower()}",))]
     t = _tpl_public(row, root, _thumb_ids(), used)
-    t["missing"] = not os.path.isfile(row["file_path"])
+    _tpl_with_versions([t])
+    pic = _thumb_for(tid)
+    t["picture_date"] = datetime.fromtimestamp(os.path.getmtime(pic)).strftime("%Y-%m-%d %H:%M") if pic else None
     t["jobs"] = jobs
     t["versions"] = _tpl_versions(root, os.path.splitext(base)[0])
+    t["added_picture"] = bool(_added_pictures(tid))
+    t["same_label"] = _tpl_same_label(root, tid)
     return jsonify(t)
+
+
+def _tpl_same_label(root, tid):
+    """The other files for this template's label, newest first."""
+    with DB.connect() as conn:
+        rows = [dict(r, folder=_tpl_rel_dir(root, r["file_path"])) for r in
+                conn.execute("SELECT id, name, file_path, file_mtime FROM btw_templates WHERE active=1")]
+    group = next((g for g in TGROUPS.by_label(rows).values() if any(r["id"] == tid for r in g)), [])
+    return [{"id": r["id"], "name": r["name"], "folder": r["folder"], "modified": r["file_mtime"]}
+            for r in group if r["id"] != tid and os.path.isfile(r["file_path"])]
+
+
+def _added_pictures(tid):
+    """The picture files people added to this template on the Templates page."""
+    try:
+        return [os.path.join(THUMBNAIL_DIR, f) for f in os.listdir(THUMBNAIL_DIR) if os.path.splitext(f)[0] == str(tid)]
+    except OSError:
+        return []
 
 
 def _tpl_versions(root, stem):
@@ -3763,6 +3981,10 @@ def _tpl_save_upload(f, dest):
         return "That file is empty"
     if len(data) > TPL_MAX_BYTES:
         return "That file is larger than 200 MB"
+    try:
+        dest = inside(_tpl_root(), dest)
+    except ValueError:
+        return "That folder is outside Master Templates"
     tmp = dest + ".uploading"
     try:
         with open(tmp, "wb") as fh:
@@ -3783,8 +4005,12 @@ def api_template_rename(tid):
     stem, bad = _clean_name(json_body().get("name"))
     if bad:
         return err(bad)
-    old = row["file_path"]
-    new = os.path.join(os.path.dirname(old), stem + ".btw")
+    root = _tpl_root()
+    try:
+        old = inside(root, row["file_path"])
+        new = inside(root, os.path.join(os.path.dirname(old), stem + ".btw"))
+    except ValueError:
+        return err("That template is outside Master Templates")
     if _same(new) == _same(old):
         return jsonify({"success": True})
     if os.path.exists(new):
@@ -3793,11 +4019,14 @@ def api_template_rename(tid):
         return err("The file isn't on disk any more. Rescan Master Templates.")
     try:
         os.rename(old, new)
-        root = _tpl_root()
         old_stem = os.path.splitext(os.path.basename(old))[0]
+        prev = os.path.join(root, "_Previous versions")
+        prev = os.path.realpath(prev)
         for v in _tpl_versions(root, old_stem):           # keep the version history with the template
-            src = os.path.join(root, "_Previous versions", v["file"])
-            os.rename(src, os.path.join(root, "_Previous versions", stem + v["file"][len(old_stem):]))
+            src = os.path.realpath(os.path.join(prev, v["file"]))
+            dst = os.path.realpath(os.path.join(prev, stem + v["file"][len(old_stem):]))
+            if src.startswith(prev + os.sep) and dst.startswith(prev + os.sep):
+                os.rename(src, dst)
     except OSError as e:
         return err(str(e))
     with DB.connect() as conn:
@@ -3848,11 +4077,18 @@ def api_template_duplicate(tid):
                             os.path.splitext(os.path.basename(row["file_path"]))[0] + " copy")
     if bad:
         return err(bad)
-    new = os.path.join(os.path.dirname(row["file_path"]), stem + ".btw")
+    try:
+        src = inside(_tpl_root(), row["file_path"])
+        new = inside(_tpl_root(), os.path.join(os.path.dirname(src), stem + ".btw"))
+    except ValueError:
+        return err("That template is outside Master Templates")
     if os.path.exists(new):
         return err(f'A template called "{stem}" is already in that folder')
+    if not (src.startswith(os.path.normpath(os.path.abspath(_tpl_root())) + os.sep)
+            and new.startswith(os.path.normpath(os.path.abspath(_tpl_root())) + os.sep)):
+        return err("That template is outside Master Templates")
     try:
-        shutil.copy2(row["file_path"], new)
+        shutil.copy2(src, new)
     except OSError as e:
         return err(str(e))
     with DB.connect() as conn:
@@ -3924,7 +4160,10 @@ def api_template_version_download(tid, fname):
     row = _tpl_get(tid)
     root = _tpl_root()
     vdir = os.path.join(root, "_Previous versions")
-    p = os.path.join(vdir, os.path.basename(fname))
+    try:
+        p = inside(vdir, os.path.basename(fname))
+    except ValueError:
+        return err("Version not found", 404)
     stem = os.path.splitext(os.path.basename(row["file_path"]))[0] if row else None
     if not row or not os.path.basename(fname).startswith(stem + " (replaced ") or not os.path.isfile(p):
         return err("Version not found", 404)
@@ -3962,8 +4201,11 @@ def api_template_upload():
     stem, bad = _clean_name(os.path.basename(f.filename))
     if bad:
         return err(bad)
-    dest_dir = os.path.join(root, *parts)
-    dest = os.path.join(dest_dir, stem + ".btw")
+    try:
+        dest_dir = inside(root, os.path.join(root, *parts))
+        dest = inside(root, os.path.join(dest_dir, stem + ".btw"))
+    except ValueError:
+        return err("That folder is outside Master Templates")
     if os.path.exists(dest):
         return err(f'"{stem}.btw" is already in that folder. Use Replace file on it instead.')
     try:
@@ -4062,8 +4304,10 @@ def start_template_sync():
     def run():
         while True:
             try:
-                r = sync_templates()
-                print(f"  [TPL] {r['found']} templates, {r['added']} new" if r["success"] else f"  [TPL] {r['error']}")
+                with host_stop.GATE.work() as ok:
+                    if ok:
+                        r = sync_templates()
+                        print(f"  [TPL] {r['found']} templates, {r['added']} new" if r["success"] else f"  [TPL] {r['error']}")
             except Exception as e:
                 print(f"  [TPL] sync failed: {e}")
             time.sleep(6 * 3600)
@@ -4074,6 +4318,26 @@ def start_template_sync():
 def api_thumb_get(tid):
     p = _thumb_for(tid)
     return send_file(p, max_age=0) if p else abort(404)
+
+
+@app.route("/api/templates/<int:tid>/thumbnail", methods=["DELETE"])
+def api_thumb_delete(tid):
+    row = _tpl_get(tid)
+    if not row:
+        return err("Template not found", 404)
+    pics = _added_pictures(tid)
+    if not pics:
+        return err("This template has no added picture", 404)
+    try:
+        for p in pics:
+            os.remove(p)
+    except OSError:
+        return err("The picture couldn't be removed. Close it if it is open somewhere, then try again.")
+    with DB.connect() as conn:
+        conn.execute("UPDATE btw_templates SET thumbnail_path=NULL, updated_at=? WHERE id=?", (now_str(), tid))
+        _tpl_log(conn, f"Added picture removed from template {row['name']}")
+        conn.commit()
+    return jsonify({"success": True})
 
 
 @app.route("/api/templates/<int:tid>/thumbnail", methods=["POST"])
@@ -4087,17 +4351,59 @@ def api_thumb_put(tid):
     data = f.read()
     if len(data) > 5 * 1024 * 1024:
         return err("Image is larger than 5 MB")
-    old = _thumb_for(tid)
-    if old:
-        os.remove(old)
-    os.makedirs(THUMBNAIL_DIR, exist_ok=True)
-    path = os.path.join(THUMBNAIL_DIR, f"{tid}{ext}")
-    with open(path, "wb") as fh:
-        fh.write(data)
+    if not _tpl_get(tid):
+        return err("Template not found", 404)
+    path = _thumb_save(tid, data, ext)
     with DB.connect() as conn:
         conn.execute("UPDATE btw_templates SET thumbnail_path=?, updated_at=? WHERE id=?", (path, now_str(), tid))
         conn.commit()
     return jsonify({"success": True})
+
+
+def _thumb_save(tid, data, ext):
+    """Store a template's picture and return its path. The old one is only dropped once the new one is on disk."""
+    ext = next(e for e in (".png", ".jpg", ".jpeg", ".gif", ".webp") if e == ext)
+    old = _thumb_for(tid)
+    os.makedirs(THUMBNAIL_DIR, exist_ok=True)
+    path = inside(THUMBNAIL_DIR, f"{int(tid)}{ext}")
+    tmp = path + ".saving"
+    with open(tmp, "wb") as fh:
+        fh.write(data)
+    os.replace(tmp, path)
+    if old and old != path:
+        os.remove(old)
+    return path
+
+
+@app.route("/api/templates/pictures/import", methods=["POST"])
+def api_template_pictures_import():
+    """Pictures for many templates from a zip, matched by name (template_zip.py). Without apply=1 nothing is saved: it
+    only says what would happen. A template that has a picture keeps it unless replace=1."""
+    f = request.files.get("file")
+    if not f or not f.filename:
+        return err("Choose a .zip file")
+    apply, replace = request.form.get("apply") == "1", request.form.get("replace") == "1"
+    with DB.connect() as conn:
+        rows = _tpl_index(conn)
+    problem, matches, unmatched, bad = TZIP.read(f.stream, rows)
+    if problem:
+        return err(problem)
+    have, new, had = _thumb_ids(), [], []
+    for file, t, data in matches:
+        item = {"file": file, "id": t["id"], "template": t["name"]}
+        (had if str(t["id"]) in have else new).append((item, data))
+    todo = new + had if replace else new
+    if apply and todo:
+        saved = []
+        for item, data in todo:                              # files first, so the database isn't held while they are written
+            pic = data()
+            saved.append((_thumb_save(item["id"], pic, TZIP.kind(pic)), now_str(), item["id"]))
+        with DB.connect() as conn:
+            conn.executemany("UPDATE btw_templates SET thumbnail_path=?, updated_at=? WHERE id=?", saved)
+            _tpl_log(conn, f"Pictures for {len(todo)} template{'' if len(todo) == 1 else 's'} imported from {f.filename}")
+            conn.commit()
+    return jsonify({"success": True, "saved": len(todo) if apply else 0, "new": [i for i, _ in new], "had": [i for i, _ in had],
+                    "unmatched": unmatched, "bad": bad})
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -4353,7 +4659,7 @@ def api_settings_save():
     data = json_body()
     allowed = {"btw_template_dir", "default_overage_pct", "backup_dir",
                "backup_interval_hours", "backup_auto", "backup_keep", "rewind_base_url", "printers",
-               "encoders", "auto_archive_hours", *RIBBON_SETTINGS}
+               "encoders", "auto_archive_hours", "auto_archive_cancelled", *RIBBON_SETTINGS}
     for k, label in (("backup_interval_hours", "Hours between backups"), ("backup_keep", "Backups to keep")):
         if data.get(k) not in (None, ""):
             try:
@@ -4374,7 +4680,7 @@ def api_settings_save():
         for k, v in data.items():
             if k in allowed:
                 v = "" if v is None else v
-                if k == "backup_auto":
+                if k in ("backup_auto", "auto_archive_cancelled"):
                     v = "1" if v in (True, "1", 1, "true") else "0"
                 if k == "printers":
                     v = clean_printers(v)
@@ -4699,8 +5005,10 @@ def _start_backup_scheduler():
     interval = s["backup_interval_hours"] * 3600
 
     def one():
-        r = make_backup()
-        print(f"  [BAK] {'saved ' + r['file'] if r['success'] else 'FAILED: ' + r['error']}")
+        with host_stop.GATE.work() as ok:
+            if ok:
+                r = make_backup()
+                print(f"  [BAK] {'saved ' + r['file'] if r['success'] else 'FAILED: ' + r['error']}")
 
     def run():
         if stop.wait(BACKUP_STARTUP_DELAY):
@@ -4758,9 +5066,11 @@ def _log_conflicts(conflicts):
 
 
 def auto_archive_completed():
-    """Archive jobs that have been Complete for longer than the 'auto_archive_hours' setting (0 = off).
+    """Archive jobs that have been Complete for longer than the 'auto_archive_hours' setting (0 = off),
+    and, unless 'auto_archive_cancelled' is off, Cancelled jobs untouched for that long.
     Same effect as the Archive button: the record, folder and serials are untouched."""
-    hours = get_settings()["auto_archive_hours"]
+    st = get_settings()
+    hours = st["auto_archive_hours"]
     if hours <= 0:
         return 0
     cutoff = (datetime.now() - timedelta(hours=hours)).strftime("%Y-%m-%d %H:%M:%S")
@@ -4770,12 +5080,19 @@ def auto_archive_completed():
            AND completed_at IS NOT NULL AND completed_at <= ?
            AND NOT EXISTS (SELECT 1 FROM job_rolls r WHERE r.job_id = jobs.id
                            AND r.status NOT IN ('complete','verified'))""", (cutoff,))]
+        if st["auto_archive_cancelled"]:
+            # A cancelled job's rolls may never have run, so only a roll still running or paused holds it.
+            jobs += [dict(r) for r in conn.execute(
+                """SELECT * FROM jobs WHERE status='Cancelled' AND archived_at IS NULL AND updated_at <= ?
+               AND NOT EXISTS (SELECT 1 FROM job_rolls r WHERE r.job_id = jobs.id
+                               AND r.status IN ('running','paused'))""", (cutoff,))]
         ts, ranked = now_str(), False
         for job in jobs:
             conn.execute("UPDATE jobs SET archived_at=?, updated_at=?, priority_rank=NULL WHERE id=?", (ts, ts, job["id"]))
             ranked = ranked or job["priority_rank"] is not None
+            how = "completed" if job["status"] == "Complete" else "cancelled"
             log_activity(conn, "archived", job["id"],
-                         f"{job_label(job)} archived automatically ({hours} h after it was completed)", "System")
+                         f"{job_label(job)} archived automatically ({hours} h after it was {how})", "System")
         if ranked:
             _renumber_priority(conn); _bump_priority(conn)
         conn.commit()
@@ -4786,9 +5103,10 @@ def start_auto_archive():
     def run():
         while True:
             try:
-                n = auto_archive_completed()
+                with host_stop.GATE.work() as ok:
+                    n = auto_archive_completed() if ok else 0
                 if n:
-                    print(f"  [ARCHIVE] {n} completed job(s) archived automatically")
+                    print(f"  [ARCHIVE] {n} finished job(s) archived automatically")
             except Exception as e:
                 print(f"  [ARCHIVE] auto-archive failed: {e}")
             time.sleep(600)
@@ -4800,8 +5118,9 @@ def start_serial_keeper():
         while True:
             time.sleep(60)
             try:
-                if SS.health()["pending"]:
-                    _log_conflicts(SS.sync_pending()["conflicts"])
+                with host_stop.GATE.work() as ok:
+                    if ok and SS.health()["pending"]:
+                        _log_conflicts(SS.sync_pending()["conflicts"])
             except Exception as e:
                 print(f"  [SER] sync failed: {e}")
     threading.Thread(target=run, daemon=True, name="serial-keeper").start()
@@ -5020,7 +5339,9 @@ def tool_checklist():
         r = generate_checklist_html(tmp, j)
         if not r.get("success"):
             return Response(f"Checklist error: {escape(str(r.get('error')))}", status=500)
-        html = open(r["path"], encoding="utf-8").read()
+        made = [f for f in os.listdir(tmp) if f.endswith(".html")]      # the one checklist just written there
+        with open(os.path.join(tmp, made[0]), encoding="utf-8") as fh:
+            html = fh.read()
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     if request.args.get("print") == "1":
@@ -5075,7 +5396,9 @@ def tool_database():
         info = generate_db_files(tmp, upc, start, total, qty_db)
         files = info["files"]
         if len(files) == 1:
-            buf = io.BytesIO(open(files[0], "rb").read())
+            made = [os.path.join(d, f) for d, _, fs in os.walk(tmp) for f in fs]   # the one database file just written
+            with open(made[0], "rb") as fh:
+                buf = io.BytesIO(fh.read())
             name = f"{label} - {os.path.basename(files[0])}"
         else:
             buf = io.BytesIO()
@@ -5134,6 +5457,7 @@ if __name__ == "__main__":
         print("=" * 64)
         raise SystemExit(1)
     serial_startup()
+    host_stop.write_token(os.path.dirname(os.path.abspath(__file__)), HOST, PORT)
     init_backup_state()
     start_backup_scheduler()
     start_template_sync()
@@ -5149,9 +5473,10 @@ if __name__ == "__main__":
     if os.environ.get("JM_NO_BROWSER") != "1":
         threading.Timer(2.0, lambda: __import__("webbrowser").open(f"http://localhost:{PORT}")).start()
     try:
-        from waitress import serve        # multi-user production server (pure Python, Windows-friendly)
+        from waitress.server import create_server        # multi-user production server (pure Python, Windows-friendly)
         print("[APP] Serving with waitress")
-        serve(app, host=HOST, port=PORT, threads=16)
+        host_stop.SERVER = create_server(app, host=HOST, port=PORT, threads=16)
+        host_stop.SERVER.run()
     except ImportError:
         print("[APP] waitress not installed; using Flask's built-in server")
         app.run(host=HOST, port=PORT, debug=False, threaded=True)

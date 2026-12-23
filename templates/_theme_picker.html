@@ -4,14 +4,25 @@
 .theme-btn{width:auto;min-width:32px;padding:0 6px;flex:none}
 .theme-btn svg{width:17px;height:17px}
 #theme-choices .tm-h{font-size:11.5px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:14px 0 6px}
-#theme-choices .tm-row{display:flex;flex-wrap:wrap;gap:8px}
-#theme-choices button{display:flex;align-items:center;gap:10px;min-width:170px;height:40px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);cursor:pointer;font:inherit;font-size:13.5px;color:var(--ink)}
-#theme-choices button:hover{background:var(--hover,var(--sunk))}
-#theme-choices button svg{width:18px;height:18px;flex:none;color:var(--muted)}
-#theme-choices button .sw{display:flex;gap:3px;margin-left:auto}
-#theme-choices button .sw i{width:12px;height:12px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
-#theme-choices button.on{background:var(--accent-soft,var(--blue-soft));border-color:var(--accent,var(--blue));font-weight:650}
-#theme-choices button.on svg{color:var(--accent,var(--blue))}
+#theme-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,300px));gap:0 24px}
+#theme-choices .tm-list{display:flex;flex-direction:column;gap:6px}
+/* each theme is a row painted in that theme's own colors, with a tiny picture of the app on the right */
+#theme-choices button{display:flex;align-items:center;gap:9px;width:100%;height:40px;padding:0 6px 0 10px;border:1px solid var(--tc-line);border-radius:7px;background:var(--tc-bg);color:var(--tc-ink);cursor:pointer;text-align:left;font:inherit;font-size:13.5px;font-weight:550}
+#theme-choices button:hover{border-color:var(--tc-acc)}
+#theme-choices button.on{border-color:var(--tc-acc);box-shadow:0 0 0 2px var(--tc-acc);font-weight:700}
+#theme-choices button svg{width:18px;height:18px;flex:none;color:var(--tc-acc)}
+#theme-choices button .nm{flex:1;min-width:0}
+/* the picture: side bar, a button and three job rows with status colors (in progress, waiting, done) */
+#theme-choices .tp-pv{flex:none;display:flex;width:64px;height:28px;border-radius:5px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--tc-line)}
+#theme-choices .tp-pv .tp-nv{width:9px;flex:none;display:flex;flex-direction:column;gap:2px;padding:4px 2px}
+#theme-choices .tp-pv .tp-nv i{height:2px;border-radius:1px;opacity:.55}
+#theme-choices .tp-pv .tp-nv i.hi{opacity:1}
+#theme-choices .tp-pv .tp-mn{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;padding:3px}
+#theme-choices .tp-pv .tp-tb{display:flex;justify-content:flex-end}
+#theme-choices .tp-pv .tp-bt{width:14px;height:4px;border-radius:2px}
+#theme-choices .tp-pv .tp-rw{flex:1;display:flex;align-items:center;gap:3px;border-radius:2px;padding:0 3px}
+#theme-choices .tp-pv .tp-ln{flex:1;height:2px;border-radius:1px;opacity:.35}
+#theme-choices .tp-pv .tp-pl{width:8px;height:3px;border-radius:2px}
 </style>
 <button class="{{ theme_btn_class|default('btn quiet theme-btn') }}" id="theme-btn" type="button" onclick="toggleTheme()"></button>
 <script>
@@ -21,28 +32,18 @@ const THEME_ICON = {
   moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
   wave: '<path d="M2.5 9c2.4 0 2.4-2 4.8-2s2.4 2 4.7 2 2.4-2 4.7-2 2.4 2 4.8 2M2.5 13.5c2.4 0 2.4-2 4.8-2s2.4 2 4.7 2 2.4-2 4.7-2 2.4 2 4.8 2M2.5 18c2.4 0 2.4-2 4.8-2s2.4 2 4.7 2 2.4-2 4.7-2 2.4 2 4.8 2"/>',
   leaf: '<path d="M5 19c0-8 5-14 15-15-.5 10-6.5 15-14 15"/><path d="M5 19c3-4 6-6.5 9.5-8.5"/>',
-  sunset: '<path d="M7 16a5 5 0 0 1 10 0M2.5 16h19M5 20h14M12 3.5v3.5M9.5 5.5 12 3l2.5 2.5M4.6 9.6l1.5 1.5M19.4 9.6l-1.5 1.5"/>',
   star: '<path d="m12 3 2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 17l-5.4 2.8 1.1-6.1-4.5-4.3 6.1-.8z"/>',
-  flame: '<path d="M12 21.5c-3.9 0-7-2.8-7-6.6 0-3.2 2.2-5.3 3.6-7.2.4 1.8 1.4 3 2.6 3.6C11 7.6 12.5 4.6 15 2.5c.3 3.5 4 6.3 4 11.2 0 4.4-3.1 7.8-7 7.8z"/><path d="M12 21.5c-1.7 0-3-1.3-3-3 0-1.9 1.6-3 3-4.8 1.4 1.8 3 2.9 3 4.8 0 1.7-1.3 3-3 3z"/>',
+  beach: '<circle cx="4.6" cy="4" r="1.7"/><path d="M11 19.5c.2-3.4.6-6.7 1.5-10"/><path d="M12.5 9.5C11 7.4 8.6 7 6.3 8.4M12.5 9.5c-.3-2.4 1-4.4 3.4-5.2M12.5 9.5c2.3-1.3 5-.8 6.6 1.3M12.5 9.5c-2.4.3-4.3 1.9-5 4.2"/><path d="M2.5 20.5c1.6 0 1.6-1 3.2-1s1.6 1 3.2 1 1.6-1 3.1-1 1.6 1 3.2 1 1.6-1 3.2-1 1.6 1 3.1 1"/>',
 };
 const THEMES = [
-  {id: 'light',    name: 'Light',    mode: 'light', icon: 'sun',    sw: ['#F0F3F4', '#0F766E']},
-  {id: 'ocean',    name: 'Ocean',    mode: 'light', icon: 'wave',   sw: ['#E9EFF6', '#0369A1']},
-  {id: 'forest',   name: 'Forest',   mode: 'light', icon: 'leaf',   sw: ['#ECF1E8', '#3F6B12']},
-  {id: 'sunset',   name: 'Sunset',   mode: 'light', icon: 'sunset', sw: ['#F6EEE8', '#C2410C']},
-  {id: 'dark',     name: 'Dark',     mode: 'dark',  icon: 'moon',   sw: ['#0B1619', '#2DB3A6']},
-  {id: 'midnight', name: 'Midnight', mode: 'dark',  icon: 'star',   sw: ['#0A0F1F', '#8B95F9']},
-  {id: 'ember',    name: 'Ember',    mode: 'dark',  icon: 'flame',  sw: ['#16100D', '#FB923C']},
-  {id: 'vice',     name: 'Vice',     mode: 'dark',  icon: 'vi',     sw: ['#2EE6D6', '#FF5FAE']},
+  {id: 'light',    name: 'Light',    mode: 'light', icon: 'sun'},
+  {id: 'ocean',    name: 'Ocean',    mode: 'light', icon: 'wave'},
+  {id: 'forest',   name: 'Forest',   mode: 'light', icon: 'leaf'},
+  {id: 'dark',     name: 'Dark',     mode: 'dark',  icon: 'moon'},
+  {id: 'midnight', name: 'Midnight', mode: 'dark',  icon: 'star'},
+  {id: 'vice',     name: 'Vice',     mode: 'dark',  icon: 'beach'},
 ];
-let themeSvgN = 0;
 function themeSvg(k) {
-  if (k === 'vi') {   // Vice: a bold "VI" monogram in a sunset gradient (teal, pink, orange)
-    const id = 'jm-vi-' + (++themeSvgN);
-    return '<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-      '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2EE6D6"/><stop offset=".55" stop-color="#FF4FA3"/><stop offset="1" stop-color="#FF9A3C"/></linearGradient></defs>' +
-      '<path d="M3.2 4.5 8.6 19.5 14 4.5M19.5 4.5v15" stroke="url(#' + id + ')" stroke-width="3.2"/></svg>';
-  }
   return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + THEME_ICON[k] + '</svg>';
 }
 function currentTheme() {
@@ -52,18 +53,56 @@ function currentTheme() {
 function themePref(k, v) {
   try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; }
 }
-function setTheme(id) {
-  const t = THEMES.find(x => x.id === id) || THEMES.find(x => x.id === 'ocean'), h = document.documentElement;
+function applyThemeAttrs(t) {
+  const h = document.documentElement;
   h.dataset.theme = t.mode;
   if (t.id === t.mode) delete h.dataset.palette; else h.dataset.palette = t.id;
+}
+function setTheme(id) {
+  const t = THEMES.find(x => x.id === id) || THEMES.find(x => x.id === 'ocean');
+  applyThemeAttrs(t);
   themePref('jm-theme', t.id); themePref('jm-theme-' + t.mode, t.id);
   renderThemePicker();
+}
+// Each theme's real colors, read from this page's own CSS so the preview always matches it.
+let themeColors = null;
+function readThemeColors() {
+  const h = document.documentElement, off = document.createElement('style'), nav = document.querySelector('.sidenav');
+  off.textContent = '*,*::before,*::after{transition:none!important}';   // no color fades while reading
+  document.head.appendChild(off);
+  const keep = currentTheme();
+  themeColors = {};
+  THEMES.forEach(t => {
+    applyThemeAttrs(t);
+    const cs = getComputedStyle(h), v = n => cs.getPropertyValue(n).trim();
+    const navBg = v('--nav-bg') || v('--hdr') || (nav && getComputedStyle(nav).backgroundColor) || v('--ink');
+    themeColors[t.id] = {line: v('--line'), page: v('--canvas'), card: v('--surface'), nav: navBg, navInk: v('--nav-ink') || v('--hdr-muted') || '#9AA',
+                         navHi: v('--nav-hi') || v('--accent') || v('--blue'), accent: v('--accent') || v('--blue'), ink: v('--ink'),
+                         st: [v('--blue'), v('--pend') || v('--amber'), v('--green')]};
+  });
+  applyThemeAttrs(keep);
+  getComputedStyle(h).getPropertyValue('--canvas');
+  off.remove();
+}
+function themePreview(t) {
+  const c = themeColors[t.id], bg = x => ' style="background:' + x + '"';
+  return '<span class="tp-pv" aria-hidden="true"' + bg(c.page) + '>' +
+    '<span class="tp-nv"' + bg(c.nav) + '><i class="hi"' + bg(c.navHi) + '></i><i' + bg(c.navInk) + '></i><i' + bg(c.navInk) + '></i></span>' +
+    '<span class="tp-mn"><span class="tp-tb"><i class="tp-bt"' + bg(c.accent) + '></i></span>' +
+    c.st.map(x => '<span class="tp-rw"' + bg(c.card) + '><i class="tp-ln"' + bg(c.ink) + '></i><i class="tp-pl"' + bg(x) + '></i></span>').join('') +
+    '</span></span>';
+}
+// The row itself is painted in its theme: page color behind, that theme's text, lines and accent.
+function themeRowStyle(t) {
+  const c = themeColors[t.id];
+  return '--tc-bg:' + c.page + ';--tc-ink:' + c.ink + ';--tc-line:' + c.line + ';--tc-acc:' + c.accent;
 }
 /* Light goes to the dark theme last used (Dark at first), and back to the light one last used (Ocean at first). */
 function toggleTheme() {
   const cur = currentTheme(), mode = cur.mode === 'dark' ? 'light' : 'dark';
   themePref('jm-theme-' + cur.mode, cur.id);
-  setTheme(themePref('jm-theme-' + mode) || (mode === 'light' ? 'ocean' : 'dark'));
+  const last = THEMES.find(t => t.mode === mode && t.id === themePref('jm-theme-' + mode));   // skips a theme that was removed
+  setTheme(last ? last.id : mode === 'light' ? 'ocean' : 'dark');
 }
 function renderThemePicker() {
   const cur = currentTheme(), btn = document.getElementById('theme-btn'), dark = cur.mode === 'dark';
@@ -72,11 +111,12 @@ function renderThemePicker() {
   btn.setAttribute('aria-label', btn.title);
   const box = document.getElementById('theme-choices');
   if (!box) return;
-  const group = (label, mode) => '<div class="tm-h">' + label + '</div><div class="tm-row">' + THEMES.filter(t => t.mode === mode).map(t =>
-    '<button type="button" aria-pressed="' + (t.id === cur.id) + '" class="' + (t.id === cur.id ? 'on' : '') +
+  if (!themeColors) readThemeColors();
+  const check = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+  const group = (label, mode) => '<div><div class="tm-h">' + label + '</div><div class="tm-list">' + THEMES.filter(t => t.mode === mode).map(t =>
+    '<button type="button" aria-pressed="' + (t.id === cur.id) + '" class="' + (t.id === cur.id ? 'on' : '') + '" style="' + themeRowStyle(t) +
     '" data-theme-id="' + t.id + '" onclick="setTheme(\'' + t.id + '\');document.querySelector(\'[data-theme-id=' + t.id + ']\').focus()">' +
-    themeSvg(t.icon) + '<span>' + t.name + '</span>' +
-    '<span class="sw"><i style="background:' + t.sw[0] + '"></i><i style="background:' + t.sw[1] + '"></i></span></button>').join('') + '</div>';
+    themeSvg(t.icon) + '<span class="nm">' + t.name + '</span>' + (t.id === cur.id ? check : '') + themePreview(t) + '</button>').join('') + '</div></div>';
   box.innerHTML = group('Light', 'light') + group('Dark', 'dark');
 }
 renderThemePicker();

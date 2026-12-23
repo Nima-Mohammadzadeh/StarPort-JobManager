@@ -30,7 +30,7 @@ Click the note in the header and read what it says. If it stays, tell your Encod
 A new version of Job Manager is out. Keep working. Whoever looks after the host PC installs it:
 
 1. Pick a time when nobody is adding jobs. Everyone is disconnected for a few minutes.
-2. On the host PC, open **update.bat** in the Job Manager folder, answer **Y**, and close the Job Manager window when it asks.
+2. On the host PC, open **update.bat** in the Job Manager folder, and answer **Y**. It closes Job Manager once saves have finished. On 3.12.0 or older, close the Job Manager window when it asks.
 3. When your page says Job Manager was updated, click **Reload**.
 
 If the new version causes trouble, **revert.bat** goes back to the one before.

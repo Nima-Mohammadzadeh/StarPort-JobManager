@@ -8,7 +8,7 @@
 <style>
 :root{
   --canvas:#EEF1F0; --surface:#FFFFFF; --sunk:#F6F8F7; --ink:#1B2A2E; --muted:#5E6E72;
-  --line:#D3DADB; --blue:#1F4E79; --blue-soft:#E3ECF4; --green:#2F7D4F; --amber:#A8670F; --amber-soft:#FBEFD9; --red:#A23B3B;
+  --line:#D3DADB; --blue:#1F4E79; --blue-soft:#E3ECF4; --green:#2A7348; --amber:#8F560A; --amber-soft:#FBEFD9; --red:#A23B3B;
   --sans:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
   --data:Consolas,"Cascadia Mono",Menlo,"Roboto Mono",monospace;
 }
@@ -16,6 +16,7 @@
 html,body{margin:0;min-height:100%}
 body{font:16px/1.45 var(--sans);color:var(--ink);background:var(--canvas)}
 button,input{font:inherit;color:inherit}
+::placeholder{color:var(--muted);opacity:1}
 header{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:6px;background:var(--hdr,var(--ink));color:#fff;padding:4px 8px;min-height:52px}
 .ib{display:flex;align-items:center;justify-content:center;background:none;border:0;color:#fff;font-size:24px;min-width:44px;height:44px;border-radius:12px;cursor:pointer;text-decoration:none;flex:0 0 auto}
 .ib:active{background:var(--hdr-press,#2c4046)}
@@ -101,7 +102,7 @@ document.addEventListener('click', e => {
   e.preventDefault(); history.pushState(null, '', a.getAttribute('href')); render();
 });
 window.addEventListener('popstate', render);
-fetch('/api/help').then(r => r.ok ? r.json() : Promise.reject(new Error('Server said ' + r.status))).then(d => {
+fetch('/api/help').catch(() => { throw new Error('no answer from the server'); }).then(r => r.ok ? r.json() : Promise.reject(new Error('Server said ' + r.status))).then(d => {
   for (const a of d.areas) for (const p of a.pages) { p.area = a; p.text = mdPlain(p.md); PAGES.push(p); BY[p.id] = p; }
   const team = {id: 'team', num: '', title: 'Team tips', short: 'Team tips'};
   for (const t of d.tips || []) {

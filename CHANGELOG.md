@@ -14,12 +14,48 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ## [Unreleased]
 
 ### Added
-- Every desktop screen shows "Update required" with what's new when a newer release is out. `[updates] check = no` in `config.ini` turns it off.
-- After an update, pages left open say Job Manager was updated and offer Reload.
 - Tools > Suggestions box: anyone can send an idea or a problem, with or without a name. The suggestions hub lists the open ones. Complete saves who worked on it and when. Clear drops one, and it can be put back for 30 days.
 - Tools > Ribbon inventory: rolls on hand for every stocked ribbon, what the open jobs still need, and what is left after them. Reorder shows when fewer than 12 rolls are left (each ribbon's reorder point can be changed), and Short when the jobs need more than there is. In, Out and typed counts are kept with a name.
 - Ribbon estimate: New job, the job's details and Roll tracking show how many ribbon rolls to pull. Roll length, gap between labels and waste are in Settings > Shared settings. Colored ribbons count as 300 m rolls and hang tags as no gap.
 - Tools: Fill from ticket # copies a job's details into Print roll sheet, or picks the job in Encoding database so its recorded serials are used. The job doesn't change.
+
+## [3.13.0] - 2026-12-23
+
+### Added
+- Every desktop screen shows "Update required" with what's new when a newer release is out. `[updates] check = no` in `config.ini` turns it off.
+- After an update, pages left open say Job Manager was updated and offer Reload.
+- Archive: tick jobs and move them all back to jobs with one button.
+- Archive: Export CSV downloads every archived job that matches the search and filters, for Excel.
+- Cancelled jobs move to the Archive by themselves after the same hours as completed jobs. Turn it off in Settings, Shared settings.
+- Archive: when the list can't be loaded, a message says so with a Retry button. The jobs already on screen stay there.
+- Templates: Remove added picture takes a picture off a template. The template file isn't changed.
+- Templates: Other files for the same label lists files with the same customer and label, newest first. Click one to open it.
+- Templates: a customer list on the left, with how many templates each has, when one last changed and how many are older versions. Folders are still there beside it.
+- Templates: a file is marked Older version when a newer one exists for the same customer and label, with a link to the newest.
+- Templates: Import pictures adds label pictures for many templates from a zip, matched by name, and shows what matches before saving. A copied picture can be pasted on a template with Ctrl+V.
+- New job: Preview label shows the picked template's picture and when the template last changed. Picking an older version says so and offers Use the newest.
+
+### Changed
+- Archive: sorting by ticket, customer or item is much faster on a large archive.
+- New job and Batch add no longer pick an older version of a template by themselves. The newest file for the same label ranks first, even when the older one was used last time.
+- Settings > Appearance shows each theme in its own colors, with a small picture of the app.
+- Forest and Vice: job statuses and late dates are easier to tell apart. Several of them were close to the same color.
+- Vice theme: its icon is now a beach (palm tree, sun and waves) in plain lines, like the other theme icons.
+- When the connection drops, messages say "No answer from the server" and what to check, instead of "Failed to fetch". If something was being saved, the message says to check whether it was saved before trying again.
+- New job: one Ribbon list instead of the Ribbon box and the Colored ribbon list. It shows the automatic ribbon for the material and label size, each stocked colored ribbon, and Other to pick or type one.
+- Job details: the main button follows the job. It says Start job before any roll starts, Roll tracking while rolls are left, Mark complete once every roll is done, and View completed job after that. Reopen job is in the ⋯ menu.
+- Questions like "Delete this note?" open in the app's own window, in your theme, and say what will happen. Esc cancels, and Cancel is the one selected when something would be lost.
+- Jobs and Roll tracking remember the status you filter by on each PC. An empty list says why and offers Show all jobs.
+- Roll tracking: the job list is wider on larger screens, a desktop opens the job at the top of the list, and the job's header shows its status, due date and whether it is late.
+- `update.bat` and `revert.bat` close Job Manager themselves, after running saves, backups and roll sheets have finished. While it closes, new saves are refused with a short message. A Job Manager on 3.12.0 or older is still closed by hand.
+
+### Removed
+- The Sunset and Ember themes. A PC that used Sunset now gets Ocean, and one that used Ember gets Dark.
+
+### Fixed
+- Themes: text is easier to read in every theme, on every screen and on the handhelds. This covers status labels, main buttons, small grey text, hint text in boxes and switched-off buttons.
+- Themes: error messages stand out in the dark themes. In Midnight and Vice they looked like ordinary messages, and in Dark the text was hard to see.
+- A very long number typed as a label size can no longer tie up the app. File names built from typed text are checked to stay inside their folder.
 
 ## [3.12.0] - 2026-12-22
 
