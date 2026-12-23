@@ -78,7 +78,7 @@ import help_store as HELP_STORE
 from safe import PathError, explain, inside
 import update_check as UPDATES
 
-APP_VERSION = "3.13.0"
+APP_VERSION = "3.14.0"
 DEFAULT_TEMPLATE_DIR = r"Z:\3 Encoding and Printing Files\Master Templates"
 STATUSES    = ["Pending", "In Progress", "On Hold", "Complete", "Cancelled"]
 JUNK_PO     = {"0", "00", "000", "na", "n/a", "none", "-", "--", "tbd", "x"}
@@ -3705,19 +3705,31 @@ def _tokens(t):
     return {w for w in re.findall(r"[a-z0-9]+", (t or "").lower()) if len(w) >= 3 and w not in _GENERIC}
 
 
+def _number_start(s):
+    """Where the number at the end of s starts (len(s) if there is none). Reads each character once, so a very
+    long name can't tie up the server."""
+    i = len(s)
+    while i and s[i - 1].isdecimal():
+        i -= 1
+    if i < len(s) and i and s[i - 1] == ".":
+        i -= 1
+        while i and s[i - 1].isdecimal():
+            i -= 1
+    return i
+
+
 def _sizes(text):
     """All 'W x H' sizes in a string, as sorted float pairs."""
-    out, nums, i = [], list(re.finditer(r"[\d.]+", text or "")), 0    # numbers first: no backtracking regex
-    while i + 1 < len(nums):
-        a, b = nums[i], nums[i + 1]
-        if text[a.end():b.start()].strip() in ("x", "X", "×"):
-            try:
-                out.append(tuple(sorted((float(a.group()), float(b.group())))))
-                i += 2
-                continue
-            except ValueError:
-                pass
-        i += 1
+    out = []
+    parts, used = re.split("[xX×]", text or ""), 0      # used: characters of a part already read as the second number
+    for left, right in zip(parts, parts[1:]):
+        left, used = left[used:].rstrip(), 0
+        start = _number_start(left)
+        b = re.match(r"\s*(\d*\.?\d+)", right)
+        if start == len(left) or not b:
+            continue
+        out.append(tuple(sorted((float(left[start:]), float(b.group(1))))))
+        used = b.end()
     return out
 
 
@@ -4392,7 +4404,7 @@ def api_template_upload():
     if bad:
         return err(bad)
     try:
-        dest_dir = inside(root, os.path.join(root, *parts))
+        dest_dir = inside(root, *parts) if parts else root   # no folder: the top level
         dest = inside(root, os.path.join(dest_dir, stem + ".btw"))
     except ValueError:
         return err("That folder is outside Master Templates")
