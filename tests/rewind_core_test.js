@@ -34,6 +34,10 @@ test('a label found in a different job never shows green, even on the same roll 
   const v = verdict(found({job_id: 8}), PIN);
   assert.strictEqual(v.tone, 'bad');
   assert.strictEqual(v.canMark, false);
+  assert.strictEqual(v.title, 'Other job');
+  assert.strictEqual(v.detail, 'This label is from another job.');
+  assert.strictEqual(verdict(found({job_id: 8, customer: 'Acme', job_ticket: '40133'}), PIN).detail,
+                     'This label is from Acme, ticket 40133.');
 });
 
 test('a wrong or unusable tag shows red with the server\'s reason and cannot be marked', () => {
@@ -111,6 +115,16 @@ test('a held trigger does not repeat the label for 1.5 s, but the next label is 
   assert.strictEqual(c.push(B, 2400), true);
 });
 
+test('two tags typed slowly in one pull are still refused', () => {
+  const c = createCollector();
+  c.push(A, 0);
+  for (let t = 50; t <= 1250; t += 50) { c.activity(t); assert.strictEqual(c.due(t), null); }
+  c.push(B, 1250);
+  assert.deepStrictEqual(c.due(1650), {kind: 'many', epcs: [A, B]});
+  c.activity(2000); c.activity(2050);                        // typing with nothing read yet starts nothing
+  assert.strictEqual(c.due(9000), null);
+});
+
 test('an empty read does nothing', () => {
   const c = createCollector();
   assert.strictEqual(c.push(' \n ', 0), false);
@@ -155,7 +169,7 @@ test('after Cancel, or with no first end, a scan does not make a range', () => {
 /* ── outbox ── */
 const mark = (uid, operator = 'Dana') => ({uid, job_id: 7, body: {operator, roll_number: 3, epc_from: A}});
 
-/* A device: its storage, the server's answers (one per post, default 200; an Error means no reply) and what was sent. */
+/* A device: its storage, the server's answers (one per post, default: saved; an Error means no reply) and what was sent. */
 function device({stored = null, dbId = 'db-1', replies = []} = {}) {
   const d = {stored, sent: [], replies, full: false, changes: []};
   d.open = (id = dbId) => createOutbox({
@@ -163,8 +177,8 @@ function device({stored = null, dbId = 'db-1', replies = []} = {}) {
     save: text => { if (d.full) throw new Error('storage full'); d.stored = text; },
     post: async item => {
       d.sent.push(item);
-      const reply = d.replies.length ? d.replies.shift() : {status: 200, data: {}};
-      const got = await (typeof reply === 'function' ? reply() : reply);
+      const reply = d.replies.length ? d.replies.shift() : ok(item.uid);
+      const got = await (typeof reply === 'function' ? reply(item) : reply);
       if (got instanceof Error) throw got;
       return got;
     },
@@ -175,6 +189,7 @@ function device({stored = null, dbId = 'db-1', replies = []} = {}) {
   return d;
 }
 const lost = new Error('no connection');
+const ok = uid => ({status: 200, data: {uid}});
 const refuse = (status, error, extra) => ({status, data: {error, ...extra}});
 const uids = list => list.map(i => i.uid);
 /* A reply that arrives when the test says so. */
@@ -216,16 +231,39 @@ test('marks are sent in the order made and cleared once saved', async () => {
   assert.deepStrictEqual(d.changes, ['u1:waiting', 'u1:waiting,u2:waiting', 'u2:waiting', '']);
 });
 
-test('no connection or a server error keeps the mark and those behind it, and the same ID is sent again', async () => {
-  for (const reply of [lost, refuse(500, 'Server error'), refuse(502), refuse(408), refuse(429)]) {
+test('no connection keeps the mark and those behind it, and the same ID is sent again', async () => {
+  for (const reply of [lost, refuse(408), refuse(429)]) {
     const d = device({replies: [reply]});
     d.box.add(mark('u1')); d.box.add(mark('u2'));
-    await d.box.flush();
+    assert.strictEqual(await d.box.flush(), 'offline');
     assert.deepStrictEqual(uids(d.sent), ['u1']);
     assert.strictEqual(d.box.waiting(), 2);
-    await d.box.flush();
+    assert.strictEqual(await d.box.flush(), 'done');
     assert.deepStrictEqual(uids(d.sent), ['u1', 'u1', 'u2']);
     assert.strictEqual(d.box.waiting(), 0);
+  }
+});
+
+test('a mark the server keeps failing on does not stop the others, and can be dismissed', async () => {
+  const boom = refuse(500, 'boom');
+  const d = device({replies: [boom]});
+  d.box.add(mark('u1')); d.box.add(mark('u2'));
+  assert.strictEqual(await d.box.flush(), 'server');
+  assert.deepStrictEqual(uids(d.sent), ['u1', 'u2']);        // each tried once
+  assert.deepStrictEqual(uids(d.box.items()), ['u1']);
+  assert.strictEqual(d.box.waiting(), 1);
+  d.replies.push(boom);
+  assert.deepStrictEqual(await d.box.dismiss('u1'), {removed: true, onServer: null});
+  assert.deepStrictEqual(d.open().items(), []);
+});
+
+test('a login or proxy page does not clear a mark', async () => {
+  for (const data of [undefined, {}, '<html>', {uid: 'other'}]) {
+    const d = device({replies: [{status: 200, data}]});
+    d.box.add(mark('u1')); d.box.add(mark('u2'));
+    assert.strictEqual(await d.box.flush(), 'server');
+    assert.deepStrictEqual(uids(d.box.items()), ['u1']);
+    assert.strictEqual(d.box.waiting(), 1);
   }
 });
 
@@ -258,7 +296,7 @@ test('sending twice at once saves each mark once, including one made while sendi
   await tick();
   d.box.add(mark('u2'));
   const three = d.box.flush();
-  first.answer({status: 200, data: {}});
+  first.answer(ok('u1'));
   await Promise.all([one, two, three]);
   assert.deepStrictEqual(uids(d.sent), ['u1', 'u2']);
   d.box.add(mark('u3'));                                     // and sending still works afterwards
@@ -276,15 +314,75 @@ test('sending an empty outbox does not stop later marks from being sent', async 
 
 test('a mark saved by the server but not cleared on the device stays waiting and is sent again', async () => {
   const d = device();
+  d.replies.push(item => { d.full = true; return ok(item.uid); });
   d.box.add(mark('u1')); d.box.add(mark('u2'));
-  d.full = true;
-  await d.box.flush();
+  assert.strictEqual(await d.box.flush(), 'storage');
   assert.deepStrictEqual(uids(d.sent), ['u1']);
   assert.strictEqual(d.box.waiting(), 2);
   d.full = false;
-  await d.box.flush();
+  assert.strictEqual(await d.box.flush(), 'done');
   assert.deepStrictEqual(uids(d.sent), ['u1', 'u1', 'u2']);
   assert.strictEqual(d.box.waiting(), 0);
+});
+
+test('a mark is not sent when the device cannot note that it was', async () => {
+  const d = device();
+  d.box.add(mark('u1'));
+  d.full = true;
+  assert.strictEqual(await d.box.flush(), 'storage');
+  assert.deepStrictEqual(d.sent, []);
+  assert.strictEqual(d.box.waiting(), 1);
+});
+
+test('a mark that could not be read back after a reload is refused when made', () => {
+  for (const [dbId, m] of [['db-1', mark(undefined)], ['db-1', mark('')], [null, mark('u1')], ['', mark('u1')]]) {
+    const d = device({dbId});
+    assert.throws(() => d.box.add(m), /can't be saved/);
+    assert.strictEqual(d.stored, null);
+    assert.deepStrictEqual(d.box.items(), []);
+  }
+});
+
+/* ── two pages open on one device ── */
+const two = opts => { const d = device(opts); return [d, d.box, d.open()]; };
+
+test('a mark made in one page is not wiped by a mark made in the other', () => {
+  const [d, a, b] = two();
+  b.add(mark('u2'));
+  a.add(mark('u3'));
+  assert.deepStrictEqual(uids(d.open().items()), ['u2', 'u3']);
+  assert.deepStrictEqual(uids(b.items()), ['u2', 'u3']);
+  assert.strictEqual(b.waiting(), 2);
+});
+
+test('a mark dismissed in one page is not sent by the other', async () => {
+  const [d, a, b] = two();
+  a.add(mark('u1'));
+  const c = d.open();                                        // a page opened while the mark was still waiting
+  assert.deepStrictEqual(await a.dismiss('u1'), {removed: true, onServer: false});
+  await c.flush();
+  await b.flush();
+  assert.deepStrictEqual(d.sent, []);
+  assert.deepStrictEqual(b.items(), []);
+});
+
+test('a mark the other page is sending is not reported as never sent', async () => {
+  const first = held();
+  const [d, a, b] = two({replies: [first.reply]});
+  b.add(mark('u1'));
+  const sending = b.flush();
+  await tick();
+  assert.deepStrictEqual(await a.dismiss('u1'), {removed: true, onServer: true});
+  first.answer(ok('u1'));
+  await sending;
+  assert.deepStrictEqual(d.open().items(), []);
+});
+
+test('a mark the other page already sent may be on the server', async () => {
+  const [, a, b] = two();
+  a.add(mark('u1'));
+  await b.flush();
+  assert.deepStrictEqual(await a.dismiss('u1'), {removed: true, onServer: null});
 });
 
 test('a mark made on a different database is shown in red and never sent', async () => {
@@ -307,7 +405,7 @@ test('dismissing a mark that was never sent removes it and it is never sent', as
   const sending = d.box.flush();
   await tick();
   assert.deepStrictEqual(await d.box.dismiss('u2'), {removed: true, onServer: false});
-  first.answer({status: 200, data: {}});
+  first.answer(ok('u1'));
   await sending;
   assert.deepStrictEqual(uids(d.sent), ['u1']);
 });
@@ -322,10 +420,10 @@ test('dismissing a refused mark removes it', async () => {
 
 test('dismissing a mark while it is being sent waits, then says whether the server has it', async () => {
   for (const [reply, want, left] of [
-      [{status: 200, data: {}}, {removed: true, onServer: true}, []],
+      [ok('u1'), {removed: true, onServer: true}, []],
       [refuse(409, 'No'), {removed: true, onServer: false}, []],
       [lost, {removed: false, onServer: null}, ['u1']],
-      [refuse(500, 'boom'), {removed: false, onServer: null}, ['u1']]]) {
+      [refuse(500, 'boom'), {removed: true, onServer: null}, []]]) {
     const first = held();
     const d = device({replies: [first.reply]});
     d.box.add(mark('u1'));
@@ -391,4 +489,5 @@ test('storage that cannot be read does not stop the page from opening', () => {
                             dbId: 'db-1', onChange: () => {}});
   assert.deepStrictEqual(box.items(), []);
   assert.ok(box.unreadable);
+  assert.throws(() => box.add(mark('u1')), /blocked/);       // never written over what can't be read
 });

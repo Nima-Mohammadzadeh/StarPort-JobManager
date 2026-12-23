@@ -1,6 +1,18 @@
 /* The rewind page's decisions: what a scan is shown as, one label per trigger pull, ranges, and the marks
    waiting to be sent. No page, network, storage or clock in here: the caller passes them in.
-   Loaded as a script tag (its functions are globals) and by Node (tests/rewind_core_test.js). */
+   Loaded as a script tag (its functions are globals) and by Node (tests/rewind_core_test.js).
+
+   verdict(result, pinned) -> {tone, title, detail, canMark, open}
+   createCollector({burstMs, cooldownMs}) -> {push(text, now), activity(now), due(now)}
+     activity: a keystroke, so a tag being typed slowly stays in the same pull.
+   createRange() -> {start(scan), step(scan), cancel(), state}
+   createOutbox({load, save, post, dbId, onChange}) -> {add(mark), flush(), items(), dismiss(uid), waiting(), unreadable}
+     Storage is read again for every call, so two open pages share it. onChange fires for this page's own changes.
+     add throws, with nothing saved, when the mark can't be saved or read back.
+     flush resolves with why it stopped: "done", "offline", "server" (a mark got a 5xx, or a reply that doesn't
+     name it, and stays waiting) or "storage" (the device couldn't read or save).
+     dismiss resolves {removed, onServer}. onServer null with removed true: the server may have it, so delete it
+     there too. removed false: still waiting, because the server can't be asked. */
 (function (root) {
   'use strict';
 
@@ -18,7 +30,12 @@
       return shown('unknown', 'Not checked', 'Job Manager couldn\'t check this tag.', true);
     }
     const roll = result.roll;
-    if (result.result === 'found' && roll && same(roll.job_id, pinned.job)) {
+    if (result.result === 'found' && roll) {
+      if (!same(roll.job_id, pinned.job)) {
+        const job = [roll.customer, roll.job_ticket || roll.job_number].filter(Boolean);
+        const named = job.length > 1 ? `${job[0]}, ticket ${job[1]}` : job[0] || 'another job';
+        return shown('bad', 'Other job', `This label is from ${named}.`);
+      }
       if (same(roll.roll_number, pinned.roll)) {
         const end = roll.position === 'first' || roll.position === 'last' ? ' · ' + roll.position.toUpperCase() : '';
         const label = roll.label_no ? `Label ${num(roll.label_no)} of ${num(roll.quantity)}${end}` : '';
@@ -55,6 +72,9 @@
         }
         return taken;
       },
+      activity(now) {                        // a keystroke while a burst is open keeps it open (slow typing)
+        if (tags.length) lastAt = now;
+      },
       due(now) {
         if (!tags.length || now - lastAt < burstMs) return null;
         const got = tags; tags = [];
@@ -87,76 +107,115 @@
 
   /* ── outbox: marks waiting to reach Job Manager ── */
   const OTHER_DB = 'Saved for a different Job Manager database. Scan the label again.';
-  const usable = i => !!i && typeof i.uid === 'string' && typeof i.db_id === 'string' && !!i.body &&
-                      typeof i.body === 'object' && (i.state === 'waiting' || i.state === 'refused');
+  const usable = i => !!i && typeof i.uid === 'string' && !!i.uid && typeof i.db_id === 'string' && !!i.db_id &&
+                      !!i.body && typeof i.body === 'object' && (i.state === 'waiting' || i.state === 'refused');
 
-  /* load() gives back the text save(text) was last given, or nothing. post(item) resolves to {status, data} and
-     rejects when there is no connection. dbId is the database the page is talking to. */
+  /* load() gives back the text save(text) was last given, or nothing; both are synchronous. post(item) resolves to
+     {status, data} and rejects when there is no connection. It must settle: nothing else is sent until it does,
+     so the page has to time it out. dbId is the database the page is talking to. */
   function createOutbox({load, save, post, dbId, onChange}) {
     let list = [], unreadable, running = null, sending = null;
     const accepted = new Set();                                  // uids the server took since the page opened
+    const outcomes = new Map();                                  // uid -> how its last post ended
 
-    let stored;
-    try {
-      stored = load();
+    /* What is stored now. Throws only when load() does, so what can't be read is never written over. */
+    function read() {
+      const stored = load();
+      list = [];
       if (stored) {
-        const got = JSON.parse(stored);
-        if (!Array.isArray(got) || !got.every(usable)) throw new Error('not a list of marks');
-        list = got;
+        try {
+          const got = JSON.parse(stored);
+          if (!Array.isArray(got) || !got.every(usable)) throw new Error('not a list of marks');
+          list = got;
+        } catch (e) {
+          unreadable = stored;
+        }
       }
-    } catch (e) {
-      unreadable = stored || String(e);
+      return list;
     }
+    /* For showing: the last good read when storage can't be read now. */
+    function current() {
+      try { return read(); } catch (e) { unreadable = unreadable || String(e); return list; }
+    }
+    current();
 
-    const find = uid => list.find(i => i.uid === uid);
-    const without = uid => list.filter(i => i.uid !== uid);
+    const find = uid => current().find(i => i.uid === uid);
     /* An item as the page sees it. `tried` (posted, so the server may have it) stays internal. */
     function view(item) {
       const out = JSON.parse(JSON.stringify(item));
       delete out.tried;
       return out.db_id === dbId ? out : {...out, state: 'refused', error: OTHER_DB};
     }
-    /* Saved first: when save() throws, nothing has changed. */
-    function commit(next) {
+    function write(next) {
       save(JSON.stringify(next));
       list = next;
+    }
+    /* Read again, change, save. When either end throws, nothing has changed. */
+    function commit(change) {
+      write(change(read()));
       try { if (onChange) onChange(); } catch (e) { console.error(e); }
     }
+    /* Remove (change gives null) or replace one stored item. One another page removed stays removed. */
+    function update(uid, change) {
+      if (!read().some(i => i.uid === uid)) return;
+      commit(now => now.map(i => i.uid === uid ? change(i) : i).filter(Boolean));
+    }
 
-    /* One post. False stops the flush and leaves the item, and those behind it, waiting. */
-    async function send(item) {
-      let finished;
-      sending = {uid: item.uid, done: new Promise(resolve => finished = resolve)};
-      try {
+    /* One post. 'ok' (saved or refused), '5xx', 'odd' (a reply that doesn't settle it), 'offline' or 'storage'. */
+    async function attempt(uid) {
+      const item = read().find(i => i.uid === uid);
+      if (!item) return 'ok';
+      if (!item.tried) {                        // noted first: unless it is, a lost reply could not be told apart
         item.tried = true;
-        try { save(JSON.stringify(list)); } catch (e) {}          // only remembers the try; the mark is already saved
-        const reply = await post(view(item));
-        const status = reply.status;
-        if (status >= 200 && status < 300) {
-          accepted.add(item.uid);
-          commit(without(item.uid));
-          return true;
-        }
-        if (!(status >= 400 && status < 500) || status === 408 || status === 429) return false;
-        const data = reply.data || {};
-        const refused = {...item, state: 'refused', error: data.error || `Refused (HTTP ${status}).`};
-        if (data.dropped) refused.dropped = true;
-        commit(list.map(i => i.uid === item.uid ? refused : i));
-        return true;
-      } catch (e) {
-        return false;                                             // no connection, or the result couldn't be saved
-      } finally {
-        sending = null;
-        finished();
+        write(list);
       }
+      let reply;
+      try { reply = await post(view(item)); } catch (e) { return 'offline'; }
+      const status = reply && reply.status, data = (reply && reply.data) || {};
+      if (status >= 200 && status < 300 && data.uid === uid) {
+        accepted.add(uid);
+        update(uid, () => null);
+        return 'ok';
+      }
+      if (status === 408 || status === 429) return 'offline';
+      if (status >= 500) return '5xx';
+      if (!(status >= 400)) return 'odd';
+      const refused = {state: 'refused', error: data.error || `Refused (HTTP ${status}).`};
+      if (data.dropped) refused.dropped = true;
+      update(uid, i => ({...i, ...refused}));
+      return 'ok';
+    }
+    async function send(uid) {
+      let finished, outcome = 'storage';
+      sending = {uid, done: new Promise(resolve => finished = resolve)};
+      try {
+        outcome = await attempt(uid);
+      } catch (e) {
+        // load or save failed: the item is as it was
+      }
+      outcomes.set(uid, outcome);
+      sending = null;
+      finished();
+      return outcome;
     }
 
     async function run() {
       await null;                    // so `running` is set before it can be cleared, even with nothing to send
       try {
-        let item;
-        while ((item = list.find(i => i.state === 'waiting' && i.db_id === dbId))) {
-          if (!await send(item)) return;
+        const tried = new Set();
+        let why = 'done';
+        for (;;) {
+          let item;
+          try {
+            item = read().find(i => i.state === 'waiting' && i.db_id === dbId && !tried.has(i.uid));
+          } catch (e) {
+            return 'storage';
+          }
+          if (!item) return why;
+          tried.add(item.uid);
+          const outcome = await send(item.uid);
+          if (outcome === 'offline' || outcome === 'storage') return outcome;
+          if (outcome !== 'ok') why = 'server';
         }
       } finally {
         running = null;
@@ -167,27 +226,37 @@
     }
 
     return {
-      unreadable,
+      get unreadable() { return unreadable; },
       add({uid, job_id, body}) {
         const item = JSON.parse(JSON.stringify(
           {uid, db_id: dbId, job_id, body: {...body, uid, db_id: dbId}, state: 'waiting', error: null}));
-        commit([...list, item]);
+        if (!usable(item)) throw new Error('This mark can\'t be saved: it has no ID or database.');
+        commit(now => [...now, item]);
         return view(item);
       },
       flush,
-      items: () => list.map(view),
-      waiting: () => list.filter(i => view(i).state === 'waiting').length,
+      items: () => current().map(view),
+      waiting: () => current().filter(i => view(i).state === 'waiting').length,
       /* A mark the server may have is sent first, so it is never dropped from the device alone. */
       async dismiss(uid) {
-        let item = find(uid);
+        let item = read().find(i => i.uid === uid), onServer = false;   // rejects when storage can't be read
         if (item && item.tried && view(item).state === 'waiting') {
-          await (sending && sending.uid === uid ? sending.done : flush());
+          if (sending && sending.uid === uid) {
+            await sending.done;
+          } else {
+            while (running) await running;                         // that pass may already be past this mark
+            outcomes.delete(uid);
+            await flush();
+          }
           item = find(uid);
-          if (item && view(item).state === 'waiting') return {removed: false, onServer: null};
+          if (item && view(item).state === 'waiting') {
+            if (outcomes.get(uid) !== '5xx') return {removed: false, onServer: null};
+            onServer = null;                                       // the server fails on it: it may have it
+          }
         }
-        if (!item) return {removed: true, onServer: accepted.has(uid)};
-        commit(without(uid));
-        return {removed: true, onServer: false};
+        if (!item) return {removed: true, onServer: accepted.has(uid) || null};
+        update(uid, () => null);
+        return {removed: true, onServer};
       },
     };
   }
