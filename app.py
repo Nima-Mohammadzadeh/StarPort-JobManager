@@ -2080,6 +2080,8 @@ def api_roll_printer(job_id, roll_number):
             conn.execute("UPDATE job_rolls SET printer=NULL WHERE job_id=? AND roll_number=?", (job_id, roll_number))
             msg = f"{job_label(job)}: roll {roll_number} taken off {row['printer'] or 'its printer'}"
         conn.execute("UPDATE jobs SET updated_at=? WHERE id=?", (ts, job_id))
+        if starting:
+            _reopen_if_rolls_unfinished(conn, job, who, "started")
         log_activity(conn, "roll_start", job_id, msg + _roll_progress(conn, job_id), who)
         conn.commit()
     return jsonify({"success": True, "printer": printer or None})
@@ -2177,7 +2179,7 @@ def _hold_asks(conn, job, data):
     return err(f"{job['job_ticket'] or job['job_number']} is on hold: {HOLDS.summary(hold)}.", 409, hold=hold)
 
 
-def _reopen_if_rolls_unfinished(conn, job, who):
+def _reopen_if_rolls_unfinished(conn, job, who, why="reopened"):
     """A Complete job with a roll that is no longer done goes back to In Progress, so it shows up on the
     floor and rewind lists again and auto-archive leaves it alone. (Setting Complete stays the user's job.)"""
     if job["status"] != "Complete":
@@ -2187,7 +2189,7 @@ def _reopen_if_rolls_unfinished(conn, job, who):
     if not open_rolls:
         return False
     conn.execute("UPDATE jobs SET status='In Progress', completed_at=NULL WHERE id=?", (job["id"],))
-    log_activity(conn, "status", job["id"], f"{job_label(job)} set to In Progress (a roll was reopened)", who)
+    log_activity(conn, "status", job["id"], f"{job_label(job)} set to In Progress (a roll was {why})", who)
     return True
 
 
@@ -3461,7 +3463,7 @@ def _thumb_for(tid):
 
 
 # ── Template matching ─────────────────────────────────────────────────────────
-# Master Templates are named "<Customer> - <UPC>.btw" (most of them) or
+# Master Templates are named "<Customer>_<UPC or NoUPC>_<label size>.btw" (the team's naming), "<Customer> - <UPC>.btw" or
 # "<Customer> - <size / description>.btw". The UPC decides; customer, size, part #
 # and what was used last time for this UPC break ties and cover the rest.
 _GENERIC = {"label", "labels", "products", "product", "master", "file", "inc", "llc", "co",
@@ -3519,7 +3521,7 @@ def match_templates(upc="", customer="", label_size="", part_number="", limit=8)
     for t in rows:
         fname = re.split(r"[\\/]", t["file_path"])[-1]
         stem = fname[:-4] if fname.lower().endswith(".btw") else fname
-        t_cust = stem.split(" - ", 1)[0]
+        t_cust = TGROUPS.underscore(stem) or stem.split(" - ", 1)[0]     # "Customer_UPC_Size" or "Customer - UPC"
         digits = set(re.findall(r"\d{11,14}", stem))
         score, why = 0, []
         if any(f in digits for f in forms["exact"]):
@@ -3587,10 +3589,11 @@ def _prefer_newest(cands):
         return cands
     with DB.connect() as conn:
         every = _tpl_index(conn)
-    groups, by_id = TGROUPS.by_label(every), {r["id"]: r for r in every}
+        who = _tpl_who(conn, every)
+    groups, by_id = TGROUPS.by_label(every, who), {r["id"]: r for r in every}
     listed = {c["id"]: c for c in cands}
     for c in list(cands):
-        n = TGROUPS.newer(by_id[c["id"]], groups, os.path.isfile) if c["id"] in by_id else None
+        n = TGROUPS.newer(by_id[c["id"]], groups, os.path.isfile, who) if c["id"] in by_id else None
         c["newer"] = _tpl_newer_public(n)
         if not n:
             continue
@@ -3668,12 +3671,14 @@ def _tpl_rel_dir(root, file_path):
 
 
 def _tpl_stat_update(conn, path):
+    """Save a template's size and date. The row is found by the path it was saved with: on Windows the real path of a
+    file on Z: starts with \\\\server, which would match nothing."""
     root = os.path.realpath(_tpl_root())
-    path = os.path.realpath(path)
-    if not path.startswith(root + os.sep):
+    real = os.path.realpath(path)
+    if not real.startswith(root.rstrip(os.sep) + os.sep):
         return
     try:
-        st = os.stat(path)
+        st = os.stat(real)
     except OSError:
         return
     conn.execute("UPDATE btw_templates SET file_size=?, file_mtime=? WHERE file_path=?",
@@ -3744,6 +3749,27 @@ def _tpl_index(conn):
             conn.execute("SELECT id, name, file_path, file_mtime FROM btw_templates WHERE active=1")]
 
 
+def _tpl_who(conn, rows):
+    """template_groups.Who for these templates: known customers (the starter list, job history and the customer job
+    folders on Z:), and what the jobs that used a template, a job number or a UPC say."""
+    used, jobs, upcs = {}, {}, {}
+    for r in conn.execute("SELECT job_number, customer, upc, template_path FROM jobs WHERE customer IS NOT NULL "
+                          "AND customer != '' ORDER BY id"):
+        jobs[(r["job_number"] or "").upper()] = r["customer"]
+        if r["upc"]:
+            upcs.setdefault(r["upc"], {}).setdefault(r["customer"], 0)
+            upcs[r["upc"]][r["customer"]] += 1
+        if r["template_path"]:
+            base = re.split(r"[\\/]", r["template_path"])[-1]
+            m = re.match(r"^JOB-\d+ - (.+)$", base, re.I)
+            k = (m.group(1) if m else base).lower()
+            used.setdefault(k, {}).setdefault(r["customer"], 0)
+            used[k][r["customer"]] += 1
+    most = lambda d: {k: max(v.items(), key=lambda kv: kv[1])[0] for k, v in d.items()}
+    known = CUSTOMERS + [r[0] for r in conn.execute("SELECT DISTINCT customer FROM jobs") if r[0]] + _customer_folders()
+    return TGROUPS.Who(known=known, used=most(used), jobs=jobs, upcs=most(upcs), names=[r["name"] for r in rows])
+
+
 def _tpl_newer_public(r):
     return {"id": r["id"], "name": r["name"], "modified": r["file_mtime"], "folder": r["folder"]} if r else None
 
@@ -3768,11 +3794,12 @@ def _tpl_with_versions(items):
             conn.executemany("UPDATE btw_templates SET file_size=?, file_mtime=? WHERE id=?", changed)
             conn.commit()
         every = _tpl_index(conn)
-    groups, by_id = TGROUPS.by_label(every), {r["id"]: r for r in every}
+        who = _tpl_who(conn, every)
+    groups, by_id = TGROUPS.by_label(every, who), {r["id"]: r for r in every}
     for t in items:
         row = by_id.get(t["id"])
-        t["customer"] = TGROUPS.customer(t["name"], t["folder"])
-        t["newer"] = _tpl_newer_public(TGROUPS.newer(row, groups, os.path.isfile)) if row else None
+        t["customer"] = who(t["name"], t["folder"], t["file_name"])
+        t["newer"] = _tpl_newer_public(TGROUPS.newer(row, groups, os.path.isfile, who)) if row else None
     return items
 
 
@@ -3803,10 +3830,11 @@ def api_templates():
         rows = [dict(r) for r in conn.execute(sql, params)]
         total = conn.execute("SELECT COUNT(*) FROM btw_templates WHERE active=1").fetchone()[0]
         used = _tpl_used_counts(conn)
+        who = _tpl_who(conn, _tpl_index(conn)) if customer else None
     thumbs = _thumb_ids()
     items = [_tpl_public(r, root, thumbs, used) for r in rows]
     if customer:
-        items = [t for t in items if TGROUPS.key(TGROUPS.customer(t["name"], t["folder"])) == customer]
+        items = [t for t in items if TGROUPS.key(who(t["name"], t["folder"], t["file_name"])) == customer]
     if folder is not None:
         if folder == ".":
             items = [t for t in items if t["folder"] == ""]
@@ -3836,7 +3864,9 @@ def api_template_customers():
     root = _tpl_root()
     with DB.connect() as conn:
         rows = _tpl_index(conn)
-    return jsonify({"root": root, "root_ok": os.path.isdir(root), "total": len(rows), "customers": TGROUPS.customers(rows)})
+        who = _tpl_who(conn, rows)
+    return jsonify({"root": root, "root_ok": os.path.isdir(root), "total": len(rows),
+                    "customers": TGROUPS.customers(rows, who)})
 
 
 @app.route("/api/templates/folders")
@@ -3904,7 +3934,8 @@ def _tpl_same_label(root, tid):
     with DB.connect() as conn:
         rows = [dict(r, folder=_tpl_rel_dir(root, r["file_path"])) for r in
                 conn.execute("SELECT id, name, file_path, file_mtime FROM btw_templates WHERE active=1")]
-    group = next((g for g in TGROUPS.by_label(rows).values() if any(r["id"] == tid for r in g)), [])
+        who = _tpl_who(conn, rows)
+    group = next((g for g in TGROUPS.by_label(rows, who).values() if any(r["id"] == tid for r in g)), [])
     return [{"id": r["id"], "name": r["name"], "folder": r["folder"], "modified": r["file_mtime"]}
             for r in group if r["id"] != tid and os.path.isfile(r["file_path"])]
 
@@ -4171,7 +4202,7 @@ def api_template_upload():
     if bad:
         return err(bad)
     try:
-        dest_dir = inside(root, os.path.join(root, *parts))
+        dest_dir = inside(root, *parts) if parts else root   # no folder: the top level
         dest = inside(root, os.path.join(dest_dir, stem + ".btw"))
     except ValueError:
         return err("That folder is outside Master Templates")

@@ -13,6 +13,16 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Changed
+- Templates: the page opens on pictures, newest first, and each card says when the file was last changed. The list view has a Last modified column. Customers on the left have initials and when they were last updated. The Folders switch only shows when templates are kept in folders.
+
+### Fixed
+- Templates: the customer list reads the team's naming, Customer_UPC_LabelSize and Customer_NoUPC_LabelSize. Before, almost every template was listed under Other, and a job's saved copy (JOB-0104 - ...) showed as its own customer. Names that follow no pattern go by a known customer name at the start, or by the jobs that used the file or its UPC.
+- Tests can no longer reach the real Master Templates folder. A test run on a PC with Z: mapped had made empty folders there (-1, 5, [1], abc, inf, True).
+- Templates: adding a template with no folder picked works again. It said "That folder is outside Master Templates".
+- Templates on a network drive: a new or replaced template gets its date again. Without it, New job and Batch add could pick an older version of a label, and Older version was missing on the Templates page.
+- Starting a roll on a completed job puts the job back to In Progress. It stayed Complete with a roll running, so it was missing from Roll tracking.
+
 ## [3.14.0] - 2026-12-23
 
 ### Added

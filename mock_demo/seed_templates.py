@@ -78,19 +78,17 @@ def put(rel, seed, kb, days=None):
 
 rnd = random.Random(11)
 n = 0
-for ci, cust in enumerate(CUSTOMERS):
+SIZES = ["1.764x0.719", "2x1", "2x3", "4x2", "1.5x0.5", "2.953x0.59"]
+for ci, cust in enumerate(CUSTOMERS):                      # the team's naming, all in one folder: Customer_UPC_LabelSize
     for upc in rnd.sample(UPCS, rnd.randint(2, 4)):
-        n += 1; put(f"{cust}/{cust} - {upc}.btw", n, rnd.randint(40, 700))
-    for desc in rnd.sample(DESCRIPTIONS, rnd.randint(0, 2)):
-        n += 1; put(f"{cust}/{cust} - {desc}.btw", n, rnd.randint(40, 700))
-for upc in UPCS[:2]:                                      # an older subfolder, to show nesting and older versions
-    n += 1; put(f"Acme Apparel/Archive 2024/Acme Apparel - {upc} (old layout).btw", n, 220, days=700)
-    if not os.path.exists(os.path.join(MASTER, "Acme Apparel", f"Acme Apparel - {upc}.btw")):
-        n += 1; put(f"Acme Apparel/Acme Apparel - {upc}.btw", n, 220, days=12)
-for name in ("Blank 4x2 RFID master", "Blank 2x3 hang tag master", "Blank 1x2 care label master"):
-    n += 1; put(f"Generic/{name}.btw", n, 120)
-n += 1; put("Needs sorting - Initech sample.btw", n, 90)            # a top-level file
-os.makedirs(os.path.join(MASTER, "Hooli Home", "2026 artwork"), exist_ok=True)   # an empty folder
+        n += 1; put(f"{cust}_{upc}_{rnd.choice(SIZES)}.btw", n, rnd.randint(40, 700))
+    for size in rnd.sample(SIZES, rnd.randint(0, 2)):
+        n += 1; put(f"{cust}_NoUPC_{size}.btw", n, rnd.randint(40, 700))
+for upc in UPCS[:2]:                                      # older versions of a current label
+    n += 1; put(f"Acme Apparel_{upc}_2x1 (old).btw", n, 220, days=700)
+    n += 1; put(f"Acme Apparel_{upc}_2x1.btw", n, 220, days=12)
+n += 1; put("Blank 4x2 RFID master.btw", n, 120)                   # names that say no customer: Other
+n += 1; put("Initech sample.btw", n, 90)
 
 c = A.app.test_client()
 c.post("/api/settings", json={"btw_template_dir": MASTER})
