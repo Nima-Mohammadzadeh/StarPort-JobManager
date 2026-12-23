@@ -18,10 +18,10 @@ _WAITING = {"nsDesc": "description", "nsItem": "item number", "nsUpc": "UPC / EA
 
 
 def _jobs_by_upc(conn, today):
-    """{UPC: its open jobs, the earliest due first}."""
+    """{UPC, or ("id", the proof chosen for it): its open jobs, the earliest due first}."""
     out = {}
     for j in conn.execute(f"SELECT * FROM jobs j WHERE {OPEN} ORDER BY id"):
-        k = _key(j["upc"])
+        k = ("id", j["proof_id"]) if j["proof_id"] else _key(j["upc"])
         if k:
             due = due_iso(j["due_date"])
             out.setdefault(k, []).append({"job": j, "due": due, "late": bool(due and due < today)})
@@ -30,17 +30,17 @@ def _jobs_by_upc(conn, today):
     return out
 
 
-def _job_facts(row):
+def _due_facts(row):
     if not row:
         return {"job_id": None, "ticket": None, "due": None, "late": False}
     j = row["job"]
     return {"job_id": j["id"], "ticket": j["job_ticket"] or j["job_number"], "due": row["due"], "late": row["late"]}
 
 
-def _from_job(j):
+def job_facts(j):
     """What the builder starts from, named like a proof's own details."""
     width, height = PLIB.plain_size(j["label_size"]) or (None, None)
-    return {"customer": j["customer"], "kind": "upc", "item": j["upc"].strip(), "description": j["title"],
+    return {"customer": j["customer"], "kind": "upc" if j["upc"] else "item", "item": (j["upc"] or "").strip(), "description": j["title"],
             "client_item_code": j["part_number"], "width": width, "height": height,
             "inlay": j["inlay_type"], "serial": str(j["start_serial"]) if j["start_serial"] else None}
 
@@ -60,10 +60,10 @@ def todo(conn, now):
     need = []
     for k, rows in jobs.items():
         rows = [r for r in rows if r["job"]["proof_status"] in ("missing", "unapproved")]
-        if rows and k not in covered:
+        if rows and not isinstance(k, tuple) and k not in covered:
             j = rows[0]["job"]
-            need.append({**_job_facts(rows[0]), "jobs": len(rows), "customer": j["customer"], "description": j["title"],
-                         "label_size": PLIB.shown_size(j["label_size"]), "proof": _from_job(j)})
+            need.append({**_due_facts(rows[0]), "jobs": len(rows), "customer": j["customer"], "description": j["title"],
+                         "label_size": PLIB.shown_size(j["label_size"]), "proof": job_facts(j)})
     drafts, awaiting = [], []
     for p in conn.execute(f"""SELECT b.id, b.customer, b.item, b.description, b.label_size, b.pending_n AS n, b.pending_state, b.updated_at, b.versions,
                                      v.id AS version_id, v.made_by, v.asked_by, v.needed_by, v.request, json_extract(v.spec, '$.checks') AS checks,
@@ -71,7 +71,8 @@ def todo(conn, now):
                                 FROM ({PLIB._BASE}) b JOIN proof_versions v ON v.proof_id=b.id AND v.n=b.pending_n
                                WHERE b.pending_state IN ('draft','awaiting')"""):
         row = {k: p[k] for k in ("id", "customer", "item", "description", "n", "version_id", "versions", "asked_by", "needed_by", "request")}
-        row.update(_job_facts((jobs.get(_key(p["item"])) or [None])[0]), label_size=PLIB.shown_size(p["label_size"]))
+        rows = sorted(jobs.get(("id", p["id"]), []) + jobs.get(_key(p["item"]), []), key=lambda r: r["due"] or "9999")
+        row.update(_due_facts(rows[0] if rows else None), label_size=PLIB.shown_size(p["label_size"]))
         if p["pending_state"] == "draft":
             checks = _checks(p["checks"])
             when = min((d for d in (row["needed_by"], row["due"]) if d), default=None)

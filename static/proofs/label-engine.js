@@ -25,7 +25,13 @@ const INLAY_SIZE={"EOS-241-M830":"L","EOS-261-M830":"Y","EOS-261-M730":"Y","EOS-
 const VARS={1:["Text only","Description, item no., UPC"],2:["Barcode","Description, barcode"],3:["Barcode + item no.","Description, item no., barcode"]};
 const layoutName=(L,v,sh)=>v?((L==="S"&&v===1)?"Description, UPC":VARS[v][1]):["Description",sh.n&&"item no.",sh.u&&"UPC number",sh.b&&"barcode"].filter((x,i)=>i===0?sh.d:x).filter(Boolean).join(", ")||"Nothing printed";
 const S1_NOTE="Layout S1 shows description and UPC only, following the approved proof.";
-const FONT="Helvetica, Arial, sans-serif",INK="#1a1a1a";
+const FONT="Helvetica, Arial, sans-serif",BLACK="#1a1a1a";
+/* The whole label prints with one ribbon, so its text, barcodes and EPC mark take the print color. White print is drawn on
+   a gray label, or nothing would show. A color with no entry here is drawn black. */
+const PRINT_COLORS={Blue:"#1f4fa3",Silver:"#8b9096",Gold:"#a98528",Red:"#c1272d",White:"#ffffff"};
+let INK=BLACK,_ground="#fff";
+const setPrint=name=>{INK=PRINT_COLORS[name]||BLACK;_ground=name==="White"?"#4b5563":"#fff"};
+const epcMark=k=>{const t=EPC_VEC[k].inner;return INK===BLACK?t:t.replace(/#fff/g,_ground).replace(/#000/g,INK).replace('<path fill-rule="evenodd"',`<path fill="${INK}" fill-rule="evenodd"`)};
 const MOD=1.1,GUARD=4;
 
 /* ---------- UPC-A ---------- */
@@ -244,12 +250,19 @@ function parseCode(raw){const d=String(raw||"").replace(/\D/g,"");
 
 /* ---------- text fitting (wrap first, then shrink) ---------- */
 /* text widths come from the browser's canvas; tests give their own measurer */
-let _cx=null,_measure=(t,fs,face)=>{_cx=_cx||document.createElement("canvas").getContext("2d");_cx.font=fs+"px "+face;return _cx.measureText(t).width};
+let _cx=null,_measure=(t,fs,face,look="")=>{_cx=_cx||document.createElement("canvas").getContext("2d");_cx.font=look+fs+"px "+face;return _cx.measureText(t).width};
 /* licensed fonts a label can use; the files are on the host PC (label-fonts.js). _face is the font of the label being drawn. */
 const LABEL_FONTS=["Bogle","Bogle Bold","Bogle Black"],faceOf=name=>LABEL_FONTS.includes(name)?`'${name}', ${FONT}`:FONT;
 let _face=FONT;
-const faceAttr=()=>_face===FONT?"":` font-family="${_face}"`;
-const setMeasurer=fn=>{_measure=fn},meas=(t,fs,face=_face)=>_measure(t,fs,face);
+/* an item's own style, over the label font: {b: bold, i: italic, u: underline, f: font}. _style is the item's being drawn. */
+const TEXT_FONTS=["Arial","Arial Narrow","Arial Black","Verdana","Tahoma","Times New Roman","Georgia","Courier New"];
+let _styles={},_style=null;
+const styled=(key,fn)=>{const face=_face,was=_style;_style=_styles[key]||null;
+  if(_style&&_style.f)_face=LABEL_FONTS.includes(_style.f)?faceOf(_style.f):`'${_style.f}', ${FONT}`;
+  try{return fn()}finally{_face=face;_style=was}};
+const look=()=>_style?(_style.i?"italic ":"")+(_style.b?"bold ":""):"";
+const faceAttr=()=>(_face===FONT?"":` font-family="${_face}"`)+(_style?(_style.b?' font-weight="700"':"")+(_style.i?' font-style="italic"':"")+(_style.u?' text-decoration="underline"':""):"");
+const setMeasurer=fn=>{_measure=fn},meas=(t,fs,face)=>face?_measure(t,fs,face):_measure(t,fs,_face,look());
 const PT=100/72;
 function wrapText(t,fs,maxW,maxLines){
   const words=t.split(/\s+/).filter(Boolean);let lines=[];let cur="";
@@ -279,18 +292,18 @@ function makeArt(L,show,W,H,f,notes){
   let minRatio=1;const o=[];const off=f.off||{};
   const G=(k,s)=>s?`<g data-obj="${k}"${off[k]?` transform="${offTf(off[k])}"`:""}>${s}</g>`:"";
   const bc=(cx,y,h,ds,m,gp)=>f.code?f.code(cx,y,h,ds,m,gp):barcode(cx,y,h,f.upc,ds,m,gp);
-  const EPC=(x,y,sz0)=>{const sz=sz0-PT,d=PT/2;x+=d;y+=d;return f.epc==="none"?"":`<svg x="${x}" y="${y}" width="${sz}" height="${sz}" viewBox="${EPC_VEC[f.epc].vb.join(" ")}">${EPC_VEC[f.epc].inner}</svg>`};
+  const EPC=(x,y,sz0)=>{const sz=sz0-PT,d=PT/2;x+=d;y+=d;return f.epc==="none"?"":`<svg x="${x}" y="${y}" width="${sz}" height="${sz}" viewBox="${EPC_VEC[f.epc].vb.join(" ")}">${epcMark(f.epc)}</svg>`};
   const D=show.d?f.desc:"",N=show.n?f.item:"",U=show.u?f.upc:"",hasBC=!!show.b;
   const items=[D&&[D,2,"desc"],N&&[N,1,"item"],U&&[U,1,"upc"]].filter(Boolean);
   const LH=1.2,GAP=3;
   const stackH=bl=>bl.reduce((a,x)=>a+x.lines.length*(x.fs*LH+GAP),0)-(bl.length?GAP:0);
   const fit=(FS,MIN,mw,maxH,extra)=>{
     for(let fs=FS;fs>=MIN-0.001;fs-=0.2){
-      const bl=items.map(([t,ml])=>fitBlock(t,fs,fs,mw,ml));
+      const bl=items.map(([t,ml,k])=>styled(k,()=>fitBlock(t,fs,fs,mw,ml)));
       if(bl.some(b=>b.over))continue;
       if(stackH(bl)+extra(bl)<=maxH)return bl}
-    const bl=items.map(([t,ml])=>fitBlock(t,MIN,MIN,mw,ml));bl.forEach(b=>b.over=true);return bl};
-  const text=(cx,y,bl)=>{bl.forEach((b,i)=>{let s="";for(const ln of b.lines){s+=`<text x="${cx.toFixed(1)}" y="${(y+b.fs*0.9).toFixed(2)}" font-size="${b.fs.toFixed(2)}" text-anchor="middle" fill="${INK}"${faceAttr()}>${esc(ln)}</text>`;y+=b.fs*LH+GAP}o.push(G(items[i][2],s))});return y};
+    const bl=items.map(([t,ml,k])=>styled(k,()=>fitBlock(t,MIN,MIN,mw,ml)));bl.forEach(b=>b.over=true);return bl};
+  const text=(cx,y,bl)=>{bl.forEach((b,i)=>styled(items[i][2],()=>{let s="";for(const ln of b.lines){s+=`<text x="${cx.toFixed(1)}" y="${(y+b.fs*0.9).toFixed(2)}" font-size="${b.fs.toFixed(2)}" text-anchor="middle" fill="${INK}"${faceAttr()}>${esc(ln)}</text>`;y+=b.fs*LH+GAP}o.push(G(items[i][2],s))}));return y};
   const note=(bl,FS)=>{if(!bl.length)return;const minFs=Math.min(...bl.map(b=>b.fs));
     if(L==="L")notes.L={descPt:(bl[0].fs)/PT,descLines:D?bl[0].lines.length:0,over:bl.some(b=>b.over),minPt:minFs/PT};
     else minRatio=Math.min(minRatio,minFs/FS)};
@@ -305,7 +318,7 @@ function makeArt(L,show,W,H,f,notes){
     /* barcode left, text block right, both centered top to bottom */
     const mS=W*0.40/95,h0S=21,dsS=Math.max(Math.min(0.25*h0S/0.72,9.4*mS),7),gpS=0.125*h0S,FSs=8+PT*0.5,MINs=5*PT,ds=dsS,h=Math.min(h0S,H-12-gpS-0.72*dsS),bcT=h+gpS+0.72*ds;
     const bwS=2*((47.5+7.2)*mS+4),bl=fit(FSs,MINs,(W-46)-bwS-12,H-10,()=>0);
-    const tw=Math.max(...bl.flatMap(b=>b.lines.map(ln=>meas(ln,b.fs)))),bw=bwS,gap=12,gw=bw+gap+tw,x0=6+((W-46)-gw)/2;
+    const tw=Math.max(...bl.flatMap((b,i)=>styled(items[i][2],()=>b.lines.map(ln=>meas(ln,b.fs))))),bw=bwS,gap=12,gw=bw+gap+tw,x0=6+((W-46)-gw)/2;
     o.push(G("bc",bc(x0+bw/2,(H-bcT)/2,h,ds,mS,gpS)));
     text(x0+bw+gap+tw/2,(H-stackH(bl))/2,bl);note(bl,FSs);o.push(G("epc",C.epc))
   }else{
@@ -326,7 +339,7 @@ function makeArt(L,show,W,H,f,notes){
     note(bl,FS);o.push(G("epc",C.epc))}
   notes.shrink=minRatio;
   const rx=Math.min(10,H*0.2);
-  return`<rect x="0.5" y="0.5" width="${(W-1).toFixed(1)}" height="${(H-1).toFixed(1)}" rx="${rx.toFixed(1)}" fill="#fff" stroke="#333" stroke-width="1"/>`+o.join("");
+  return`<rect x="0.5" y="0.5" width="${(W-1).toFixed(1)}" height="${(H-1).toFixed(1)}" rx="${rx.toFixed(1)}" fill="${_ground}" stroke="#333" stroke-width="1"/>`+o.join("");
 }
 
 function offTf(o){return o.length>2?`translate(${o[0]} ${o[1]}) translate(${o[3]} ${o[4]}) scale(${o[2]}) translate(${-o[3]} ${-o[4]})`:`translate(${o[0]} ${o[1]})`}
@@ -346,8 +359,8 @@ function extraArt(list,off,W,H,c){
     else if(x.k==="img"){const ar=x.ar>0?x.ar:1;let ih=H*0.7,iw=ih*ar;if(iw>W*0.6){iw=W*0.6;ih=iw/ar}
       body=`<image href="${esc(x.src||"")}" x="${(W/2-iw/2).toFixed(2)}" y="${(H/2-ih/2).toFixed(2)}" width="${iw.toFixed(2)}" height="${ih.toFixed(2)}" preserveAspectRatio="xMidYMid meet"/>`}
     else if(x.k==="epc"){const mk=c.epcmark==="none"?"tm":c.epcmark,sz=26-PT;
-      body=`<svg x="${(W/2-sz/2).toFixed(1)}" y="${(H/2-sz/2).toFixed(1)}" width="${sz}" height="${sz}" viewBox="${EPC_VEC[mk].vb.join(" ")}">${EPC_VEC[mk].inner}</svg>`}
-    else{const fs=Math.min(7.2,H*0.22);body=`<text x="${(W/2).toFixed(1)}" y="${(H/2+fs*0.35).toFixed(2)}" font-size="${fs.toFixed(2)}" text-anchor="middle" fill="${INK}"${faceAttr()}>${esc(x.t||"Text")}</text>`}
+      body=`<svg x="${(W/2-sz/2).toFixed(1)}" y="${(H/2-sz/2).toFixed(1)}" width="${sz}" height="${sz}" viewBox="${EPC_VEC[mk].vb.join(" ")}">${epcMark(mk)}</svg>`}
+    else{const fs=Math.min(7.2,H*0.22);body=`<text x="${(W/2).toFixed(1)}" y="${(H/2+fs*0.35).toFixed(2)}" font-size="${fs.toFixed(2)}" text-anchor="middle" fill="${INK}"${styled(x.id,faceAttr)}>${esc(x.t||"Text")}</text>`}
     return body?`<g data-obj="${x.id}"${tf}>${body}</g>`:""}).join("")}
 /* what the barcode holds on the first label; per-label kinds change on every label */
 function barcodeSpec(type,src,c){
@@ -384,9 +397,13 @@ function codeDrawer(spec,notes){
 const parseJ=(s,def)=>{try{const v=JSON.parse(s||"null");return v??def}catch(e){return def}};
 const FIELD_DEFAULTS={customer:"",ref:"",qty:"",desc:"",item:"",upc:"",bctype:"upca",bcsrc:"",bctext:"",scheme:"SGTIN-96",filter:"1",gcp:"",plen:"",
   ssccext:"0",assettype:"",hexprefix:"",epcbits:"96",serfmt:"hex",sertext:"",serial:"26000000001",notes:"",inlay:"",epcmark:"tm",offs:"",xtra:"",cw:"",ch:"",
-  clientcode:"",dmnumber:"N/A",locking:"",printcolor:"Black",font:""};
-const CHECK_KEYS=["sd","sn","su","sb","nsDesc","nsItem","nsUpc","nsPlen","nsPfx"];
-const LOCKING=["Permalock","Locked","Not locked"];
+  clientcode:"",dmnumber:"N/A",locking:"",printcolor:"Black",font:"",
+  sty:"",killpw:"",accesspw:"",fontsize:"",printmethod:"",speed:"",darkness:"",rewind:"",human:""};
+const CHECK_KEYS=["sd","sn","su","sb","nsDesc","nsItem","nsUpc","nsPlen","nsPfx","shownotes","sign"];
+/* locked or not, and whether that can still be changed. */
+const LOCKING=["Permalock","Locked","Not locked","Permanently unlocked"];
+/* a kill or access password as it is written to the tag: 8 hex digits, "" when there is none, null when it can't be one */
+const cleanPassword=t=>{const p=String(t||"").replace(/[\s-]/g,"").replace(/^0x/i,"").toUpperCase();return!p||/^[0-9A-F]{8}$/.test(p)?p:null};
 const showChecks=p=>({sd:!!p.d,sn:!!p.n,su:!!p.u,sb:!!p.b});
 function newSpec(size){const s=SIZES.find(x=>x.k===size)||SIZES[0],checks={};CHECK_KEYS.forEach(k=>checks[k]=false);
   return{v:1,size:s.k,fields:{...FIELD_DEFAULTS,inlay:s.inlay,epcmark:s.epc},checks:Object.assign(checks,showChecks(PRESETS(s.k,1)))}}
@@ -399,12 +416,21 @@ function cleanSpec(s){
   if(!EPC_VEC[out.fields.epcmark]&&out.fields.epcmark!=="none")out.fields.epcmark=SIZES.find(x=>x.k===out.size).epc;
   if(out.fields.locking&&!LOCKING.includes(out.fields.locking))out.fields.locking="";
   if(!LABEL_FONTS.includes(out.fields.font))out.fields.font="";
+  const sty=readStyles(out.fields.sty);out.fields.sty=Object.keys(sty).length?JSON.stringify(sty):"";
   return out}
 /* hand moves: {item: [dx,dy] or [dx,dy,scale,originX,originY]}. They go into the drawing unescaped, so only numbers get through. */
 const isOff=o=>Array.isArray(o)&&(o.length===2||o.length===5)&&o.every(n=>n!==""&&n!==null&&typeof n!=="boolean"&&Number.isFinite(+n));
 function readOffs(text){const o=parseJ(text,{}),out={};
   if(o&&typeof o==="object"&&!Array.isArray(o))for(const k of Object.keys(o))if(/^(desc|item|upc|bc|epc|x\d+)$/.test(k)&&isOff(o[k]))out[k]=o[k].map(Number);
   return out}
+/* {item: {b, i, u, f}}, only for items that differ from the label's own text */
+function readStyles(text){const o=parseJ(text,{}),out={};
+  if(o&&typeof o==="object"&&!Array.isArray(o))for(const k of Object.keys(o)){const v=o[k];if(!/^(desc|item|upc|x\d+)$/.test(k)||!v||typeof v!=="object")continue;
+    const y={};["b","i","u"].forEach(n=>{if(v[n])y[n]=1});if(LABEL_FONTS.includes(v.f)||TEXT_FONTS.includes(v.f))y.f=v.f;
+    if(Object.keys(y).length)out[k]=y}
+  return out}
+/* the licensed fonts a label needs from the host PC */
+const fontsUsed=spec=>[...new Set([spec.fields.font,...Object.values(readStyles(spec.fields.sty)).map(y=>y.f)])].filter(f=>LABEL_FONTS.includes(f));
 const isPicture=src=>/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(src||"");
 function readXtra(text){const a=parseJ(text,[]);
   return(Array.isArray(a)?a:[]).filter(x=>x&&/^x\d+$/.test(x.id)&&["desc","item","upc","bc","epc","img"].includes(x.k)&&(x.k!=="img"||isPicture(x.src)))
@@ -423,13 +449,15 @@ function readInputs(spec){
   const sch=SCHEMES[f.scheme]?f.scheme:"SGTIN-96",S=SCHEMES[sch],fam=S.fam,fl=FILTERS[fam]||[[0,"0"]];
   const bct=f.bctype in BC_NAMES?f.bctype:"upca",src=BC_SRC[bct]||[];
   const show={d:!!k.sd,n:!!k.sn,u:!!k.su,b:!!k.sb},v=matchV(s.k,show);
-  return{f,s,W,H,sch,S,fam,show,v,lcode:`${s.k}${v||"-C"}`,off:readOffs(f.offs),xtra:readXtra(f.xtra),epcmark:EPC_VEC[f.epcmark]||f.epcmark==="none"?f.epcmark:s.epc,
+  return{f,shownotes:!!k.shownotes,s,W,H,sch,S,fam,show,v,lcode:`${s.k}${v||"-C"}`,off:readOffs(f.offs),xtra:readXtra(f.xtra),epcmark:EPC_VEC[f.epcmark]||f.epcmark==="none"?f.epcmark:s.epc,
     un:{desc:!!k.nsDesc,item:!!k.nsItem,upc:!!k.nsUpc,plen:!!k.nsPlen,pfx:!!k.nsPfx},
     bct,bcs:src.some(o=>o[0]===f.bcsrc)?f.bcsrc:(src[0]||[""])[0],twoD:bct==="qr"||bct==="dm",
     /* SGTIN stays on filter 1 (item at checkout) without asking; the others choose */
     filter:fam==="sgtin"?1:fl.some(o=>String(o[0])===f.filter)?+f.filter:fl[0][0],
     desc:f.desc.trim(),item:f.item.trim(),code:parseCode(k.nsUpc?"":f.upc)}}
 /* company prefix, EPC plan, first and last tag, barcode content */
+/* roughly how many lines the notes take on the proof's second page, and how many fit */
+const NOTE_LINES=20,noteLines=t=>t.trim()?t.trim().split("\n").reduce((n,l)=>n+Math.max(1,Math.ceil(l.length/85)),0):0;
 function workOutEncoding(c,issues,open){
   const {f,fam,un,code,show,bct}=c,hints=c.hints={};
   c.bcNeedsCode=show.b&&(bct==="upca"||bct==="ean13"||(bct in BC_SRC&&["code","link","gs1"].includes(c.bcs)));
@@ -449,6 +477,9 @@ function workOutEncoding(c,issues,open){
   if((!show.n||c.item)&&un.item)open.push("Item number");
   if(!show.n&&c.item)issues.push(iss("ok","Item number is not printed on this label.",1));
   if(!LOCKING.includes(f.locking))issues.push(iss("bad","Choose the locking status",2,"locking"));
+  [["killpw","kill"],["accesspw","access"]].forEach(([k,n])=>{if(cleanPassword(f[k])===null)issues.push(iss("bad",`The ${n} password must be 8 hex digits (0-9, A-F)`,2,k))});
+  if(f.locking==="Locked"&&/^0*$/.test(cleanPassword(f.accesspw)??"x"))issues.push(iss("warn","Locked with no access password: any reader can unlock the tag",2,"accesspw"));
+  if(c.shownotes&&noteLines(f.notes)>NOTE_LINES)issues.push(iss("bad","The notes are too long to show on the proof. Shorten them or untick the box.",2,"notes"));
 
   const qty=BigInt(Math.min(1e12,Math.max(1,Math.floor(+f.qty||1)))),serRaw=f.serial.trim(),serialOk=/^\d+$/.test(serRaw),serial=serialOk?BigInt(serRaw):0n;
   Object.assign(c,{qty,serialOk,serial});
@@ -505,6 +536,10 @@ function drawLabel(c,issues){
     if(bspec.per&&!bspec.err)issues.push(iss("ok","The barcode shown is the first label's; it changes on every label.",1))}
   c.xtra.filter(x=>x.k==="bc").forEach((x,i)=>{const b=xbc[i],n={};if(!b.ph&&!b.err)codeDrawer(b,n)(0,0,18,7,1,2);
     const t=b.err||(n.tooLong&&!qrWait?`${BC_NAMES[x.ty||"c128"]} cannot hold that much text`:"");if(t)issues.push(iss("bad",`Added barcode: ${t}`,1))});
+  const pc=c.f.printcolor.trim();
+  if(pc==="White")issues.push(iss("ok","White print is drawn on gray so that it can be seen",1,"printcolor"));
+  if(pc&&pc!=="Black"&&!PRINT_COLORS[pc])issues.push(iss("warn",`${pc} is not a listed print color, so the label is drawn in black`,1,"printcolor"));
+  else if(pc!=="Black"&&pc!=="Blue"&&pc&&(bspec||xbc.length))issues.push(iss("warn",`A ${pc.toLowerCase()} barcode may not scan. Test a printed label first.`,1,"printcolor"));
   if(f.epc==="none")issues.push(iss("warn","No EPC mark on this label",1));
   if(s.custom)issues.push(s.bad?iss("bad","Custom size must be 1 to 8 in wide and 0.5 to 6 in tall",1,"cw"):iss("warn",`Custom size ${s.w} x ${s.h} in: the layout is automatic, so check the preview and confirm the inlay fit with the encoding team.`,1));
 }
@@ -513,10 +548,10 @@ function drawLabel(c,issues){
 function render(spec){
   const c=readInputs(spec),issues=[],open=[];
   workOutEncoding(c,issues,open);
-  _face=faceOf(spec.fields.font);
-  try{drawLabel(c,issues)}finally{_face=FONT}
+  _face=faceOf(spec.fields.font);_styles=readStyles(spec.fields.sty);setPrint(spec.fields.printcolor);
+  try{drawLabel(c,issues)}finally{_face=FONT;_styles={};setPrint("")}
   return{inner:c.inner,W:c.W,H:c.H,lcode:c.lcode,encoding:c.first?{first:c.first,last:c.last,plan:c.plan}:null,issues,open,placeholders:c.ph,
-    v:c.v,show:c.show,size:c.s,fam:c.fam,scheme:c.sch,filter:c.filter,bcsrc:c.bcs,plen:c.pf.plen,fromPrefix:c.pf.fromPrefix,prefix:c.pf.prefix,
+    onGray:spec.fields.printcolor==="White",v:c.v,show:c.show,size:c.s,fam:c.fam,scheme:c.sch,filter:c.filter,bcsrc:c.bcs,plen:c.pf.plen,fromPrefix:c.pf.fromPrefix,prefix:c.pf.prefix,
     code:c.code,opts:c.o,serial:c.serialOk?c.serial.toString():null,firstSerial:c.firstSerial,off:c.off,xtra:c.xtra,hints:c.hints}}
 const usesQr=spec=>(!!spec.checks.sb&&spec.fields.bctype==="qr")||readXtra(spec.fields.xtra).some(x=>x.k==="bc"&&x.ty==="qr");
 
@@ -528,13 +563,13 @@ function drawnSize(href){const m=/^data:image\/svg\+xml;base64,([A-Za-z0-9+/=]+)
   return w&&h?{w,h}:null}
 /* the antenna, centred: at its real size when the drawing gives one that fits the label, else fitted. An inlay with no
    drawing yet is a plain dashed outline */
-function antenna(W,H,href){const m=Math.min(6,H*0.08),real=drawnSize(href),fits=real&&real.w<=W&&real.h<=H,w=fits?real.w:W-2*m,h=fits?real.h:H-2*m;
+function antenna(W,H,href,onGray){const m=Math.min(6,H*0.08),real=drawnSize(href),fits=real&&real.w<=W&&real.h<=H,w=fits?real.w:W-2*m,h=fits?real.h:H-2*m;
   const box=`x="${((W-w)/2).toFixed(2)}" y="${((H-h)/2).toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}"`;
   return href&&/^data:image\/(png|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(href)
-    ?`<image class="antenna" href="${href}" ${box} opacity="0.2" preserveAspectRatio="xMidYMid meet" pointer-events="none"/>`
+    ?`<image class="antenna" href="${href}" ${box} opacity="${onGray?0.5:0.2}" preserveAspectRatio="xMidYMid meet" pointer-events="none"/>`
     :`<rect class="antenna" ${box} rx="3" fill="none" stroke="#9aa3ad" stroke-width="0.8" stroke-dasharray="4 3" pointer-events="none"/>`}
 /* the label's content with the antenna between its white background and the print */
-function artInner(r,href){const cut=r.inner.indexOf("/>")+2;return r.inner.slice(0,cut)+antenna(r.W,r.H,href)+r.inner.slice(cut)}
+function artInner(r,href){const cut=r.inner.indexOf("/>")+2;return r.inner.slice(0,cut)+antenna(r.W,r.H,href,r.onGray)+r.inner.slice(cut)}
 const num=n=>String(Math.round(n*1000)/1000);
 /* fontCss: the label font's @font-face, for the PDF */
 function proofArt(r,href,fontCss){
@@ -547,7 +582,7 @@ function proofArt(r,href,fontCss){
     +line(L,ay,x2,ay)+tip(x2,ay,1,0)+tip(L,ay,-1,0)+text(L+W/2,ay-5,`${num(r.size.w)} in (${mm(r.size.w)} mm)`,"middle")
     +line(ax,T,ax,y2)+tip(ax,y2,0,1)+tip(ax,T,0,-1)+text(ax+5,my-1,`${num(r.size.h)} in`,"start")+text(ax+5,my+9,`(${mm(r.size.h)} mm)`,"start")
     +`<svg x="${L}" y="${T}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${artInner(r,href)}</svg></svg>`}
-/* [[label, value], ...] in the order of the MCC proof. Print colour is internal and is never among them. */
+/* [[label, value], ...] in the order of the MCC proof. The print color shows in the drawing, and by name on the second page. */
 function pdfRows(spec,r){
   const f=spec.fields,e=r.encoding,or=v=>v||"-",code=r.code;
   const rows=[["Customer",or(f.customer.trim())],
@@ -563,8 +598,20 @@ function pdfRows(spec,r){
     ["EPC Hex Value",e?e.first.hex:"-"],["Locking Status",or(f.locking)]);
   if(r.fam!=="pfx")rows.push(["Filter Value",String(r.filter)]);
   return rows}
+/* The proof's second page: {rows, notes, sign}, or null when nothing goes on it. Rows are how the tags are printed and
+   locked, and only the ones filled in; notes only when ticked. */
+function productionPage(spec,r){
+  const f=spec.fields,t=k=>f[k].trim(),pw=k=>cleanPassword(f[k])??t(k);
+  const rows=[["Kill Password",pw("killpw")],["Access Password",pw("accesspw")]].filter(x=>x[1]);
+  const set=[["Font Type and Size",t("fontsize")],["Print",t("printmethod")],["Printer Speed",t("speed")],["Printer Darkness",t("darkness")],["Rewind Orientation",t("rewind")],["Human Readable",t("human")]];
+  if(t("printcolor")&&t("printcolor")!=="Black")rows.push(["Print Color",t("printcolor")]);
+  if(set.some(x=>x[1])){
+    if(!set[5][1])set[5][1]=[r.show.d&&"Item description",r.show.n&&"Item number",r.show.u&&"UPC / EAN"].filter(Boolean).join(", ")||"None";
+    rows.push(...set.filter(x=>x[1]))}
+  const notes=spec.checks.shownotes?f.notes.trim():"",sign=!!spec.checks.sign;
+  return rows.length||notes||sign?{rows,notes,sign}:null}
 
-return{EPC_VEC,SIZES,INLAYS,INLAY_SIZE,VARS,SCHEMES,FILTERS,PRESETS,BC_NAMES,BC_SRC,LOCKING,LABEL_FONTS,FONT,PT,layoutName,esc,fmtBig,offTf,
+return{EPC_VEC,SIZES,INLAYS,INLAY_SIZE,VARS,SCHEMES,FILTERS,PRESETS,BC_NAMES,BC_SRC,LOCKING,LABEL_FONTS,TEXT_FONTS,FONT,PT,layoutName,esc,fmtBig,offTf,
   parseCode,prefixCheck,epcPlan,gtinCheck,upcModules,eanModules,code128Modules,dataMatrix,setMeasurer,setQr,usesQr,
-  newSpec,cleanSpec,showChecks,isPicture,render,artInner,proofArt,pdfRows};
+  newSpec,cleanSpec,showChecks,isPicture,cleanPassword,readStyles,fontsUsed,render,artInner,proofArt,pdfRows,productionPage};
 });

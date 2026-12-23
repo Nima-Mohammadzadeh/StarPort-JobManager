@@ -12,6 +12,7 @@ import os
 import csv
 import math
 from html import escape
+from safe import explain, inside
 
 try:
     from openpyxl import Workbook
@@ -694,4 +695,4 @@ def generate_qc_sheet(job_dir: str, job: dict, rolls: list) -> dict:
             fh.write(html)
         return {"success": True, "path": path, "write_in": write_in, "error": None}
     except Exception as e:
-        return {"success": False, "path": None, "error": str(e)}
+        return {"success": False, "path": None, "error": explain(e)}

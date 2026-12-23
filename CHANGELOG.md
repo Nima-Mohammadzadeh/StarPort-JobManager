@@ -13,6 +13,33 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Proofs: a two-year renewal check. An approved proof whose artwork or approval is over two years old shows Renewal required, one with 90 days left shows its renew by date, and one with no approval date shows Approval not documented. The Archive has a Renewal filter, and the proof says what to do.
+- Proofs: Record approval writes down the date a customer approved an imported proof. It doesn't renew a proof that is over two years old.
+- Proofs: a Follow-ups tab lists what needs chasing, most urgent first, each with a status, owner, next date and note. Track items adds something a customer orders that has no proof yet, one at a time or from a CSV file.
+- Proofs: Reports for follow-ups, follow-up history, artwork age and what is missing, as CSV files.
+- New job: a Proof line shows whether the proof is approved, waiting for the customer, a draft or missing before the job is made.
+- New job and the job pane warn when the proof's UPC or label size doesn't match the job.
+- Jobs with no UPC can have a proof. Choose proof picks one from the Proofs screen, and Job Manager offers it again for the next job with that customer and item code.
+- Job pane: a Proof section to open, build, choose or get the job's proof. Print proof is in the ⋯ menu.
+- Proofs: search by job number or ticket number.
+- Proof builder: a proof started from a job shows the print preview of the job's BarTender template beside the label.
+- Templates: pictures come from the Template Pictures folder. When a template has none, Make it with BarTender makes one on the host PC. Settings can do this by itself for new templates; it is off until you switch it on.
+- Proof builder: kill and access passwords, a Permanently unlocked choice, and print settings (font, print method, speed, darkness, rewind, human readable). They print on a second page of the proof when filled in, and show in the proof's details.
+- Proof builder: a page for the customer to sign, with boxes they can fill in on the PDF or on paper. It is ticked for new labels. The notes can be shown on that page too.
+- Proofs: a New PDFs tab lists proof PDFs found in the customer folders that are not on the Proofs screen, checked every 30 minutes (Settings can switch it off). File one as a new proof or a new version, or hide it. A signed copy that comes back can approve its proof.
+- Proofs: a proof can replace another item's proof when an item number changes. The old one is superseded when the new one is approved, and undoing the approval brings it back.
+- Proofs: opening a proof warns when its PDF was changed after it was filed. A changed PDF is not printed.
+- Proof builder: change the words, size, font, bold, italic and underline of a text item on the label. Double-click it, or click it and press Aa.
+- Proof builder: the label is drawn in the print color, on screen and on the proof. A color other than black is also named on the proof's second page.
+
+### Changed
+- Ready to run: a job with no UPC and no proof now shows an open Proof line. Choose its proof, or close it with No proof needed.
+- The first start after this update upgrades the database to version 15 and saves a copy of it first. 3.12.0 can't open the upgraded database.
+
+### Fixed
+- Error messages say what went wrong in plain words. The technical detail goes to the Job Manager window on the host PC.
+
 ## [3.14.0] - 2026-12-23
 
 ### Added

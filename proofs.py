@@ -19,10 +19,13 @@ import shutil
 import hashlib
 import threading
 import subprocess
+from datetime import datetime
 
 import db as DB
 import proof_library as PLIB
+import proof_renewals as RENEW
 from config import PROOF_REGISTRY, PROOF_AUTO_PRINT, PROOF_PRINT_COMMAND, SYSTEM
+from safe import explain
 
 SHEET = "Proof Registry"
 HEADER = {"id": "Proof ID", "customer": "Customer", "kind": "UPC / Non-UPC", "item": "UPC / Item Number",
@@ -79,17 +82,38 @@ def _load(path):
     return by_upc
 
 
-def find(upc, customer=None):
+def _hit(p):
+    v = p["approved"]
+    return {"id": v["pf_number"], "customer": p["customer"], "kind": "UPC", "item": v["item"], "size": v["label_size"] or "", "inlay": v["inlay"] or "",
+            "date": v["date"], "pdf": v["pdf_path"] or "", "src": "", "sha": v["sha256"] or "", "desc": v["description"] or "",
+            "color": v["color"] or "", "waiting": p["waiting"], "own": True}
+
+
+def _chosen(proof_id):
+    """find() for a proof a person chose for the job."""
+    with DB.connect() as conn:
+        p = next(iter(PLIB.for_job(PLIB.by_upc(conn), None, None, proof_id)), None)
+        there = conn.execute("SELECT 1 FROM proofs WHERE id=?", (proof_id,)).fetchone()
+        live = conn.execute("SELECT 1 FROM proof_versions WHERE proof_id=? AND state != 'superseded'", (proof_id,)).fetchone()
+    if p and p["approved"]:
+        note = f"Proof {p['approved']['pf_number']} is approved, but a newer version is waiting for approval." if p["waiting"] else ""
+        return {"proof": _hit(p), "others": 0, "note": note, "status": "revising" if p["waiting"] else "found"}
+    return {"proof": None, "others": 0, "status": "unapproved" if live else "missing",
+            "note": "The proof chosen for this job is not approved yet." if live
+                    else f"The proof chosen for this job was {'replaced' if there else 'deleted'}. Choose another."}
+
+
+def find(upc, customer=None, proof_id=None):
     """The proof for this UPC: {"proof": row | None, "others": n, "note": text, "status"}. Status is what the job's
     proof_status becomes once its PDF is copied: found, revising (a newer version awaits approval), unapproved or missing.
     Raises nothing the caller must handle except OSError / ValueError, which mean the workbook could not be read
-    and the Proofs screen had nothing for this UPC."""
+    and the Proofs screen had nothing for this UPC. proof_id: the proof chosen for the job, which wins over its UPC."""
+    if proof_id:
+        return _chosen(proof_id)
     with DB.connect() as conn:
         own = PLIB.for_job(PLIB.by_upc(conn), upc, customer)
         known = {r[0] for r in conn.execute("SELECT pf_number FROM proof_versions")}
-    hits = [{"id": v["pf_number"], "customer": p["customer"], "kind": "UPC", "item": v["item"], "size": v["label_size"] or "", "inlay": v["inlay"] or "",
-             "date": v["date"], "pdf": v["pdf_path"] or "", "src": "", "sha": v["sha256"] or "", "desc": v["description"] or "",
-             "color": v["color"] or "", "waiting": p["waiting"], "own": True} for p in own if (v := p["approved"])]
+    hits = [_hit(p) for p in own if p["approved"]]
     book = bool(PROOF_REGISTRY) and os.path.isfile(PROOF_REGISTRY)      # no workbook on this PC: quietly nothing from it
     if book:
         try:
@@ -170,7 +194,7 @@ def copy_into(proof, job_dir):
     except OSError as e:
         try: os.remove(tmp)
         except OSError: pass
-        return None, f"The proof PDF could not be copied: {e}"
+        return None, f"The proof PDF could not be copied: {explain(e)}"
     warn = None
     want = (proof.get("sha") or "").lower()
     if want and _sha256(dest) != want:
@@ -208,7 +232,7 @@ def print_pdf(path):
     Order: the print_command from config.ini, then an installed SumatraPDF (silent) or Adobe, then Windows' own Print for PDFs."""
     try:
         if PROOF_PRINT_COMMAND:
-            subprocess.Popen(PROOF_PRINT_COMMAND.replace("{file}", path), shell=(SYSTEM == "Windows"))
+            subprocess.Popen(PROOF_PRINT_COMMAND.replace("{file}", path))      # no shell: a file name is never read as a command
             return None
         if SYSTEM != "Windows":
             subprocess.Popen(["lp", path])
@@ -225,15 +249,22 @@ def print_pdf(path):
                 raise
             return f"The proof was copied but not printed. {NO_PRINTER_HELP}"
     except Exception as e:
-        return f"The proof was copied but could not be sent to the printer: {e}"
+        return f"The proof was copied but could not be sent to the printer: {explain(e)}"
 
 
-def attach(upc, customer, job_dir, print_it=None, printer=None):
+def _renewal_due(pf_number):
+    with DB.connect() as conn:
+        v = conn.execute("SELECT * FROM proof_versions WHERE pf_number=?", (pf_number,)).fetchone()
+    r = RENEW.assess(v, datetime.now())
+    return f"Proof {pf_number}: renewal required. {r['advice']}" if r and r["status"] == "required" else None
+
+
+def attach(upc, customer, job_dir, print_it=None, printer=None, proof_id=None):
     """Everything above for one new job. Returns {"found", "status", "proof_id", "file", "printed", "warnings",
     "facts"} and never raises. facts: what the proof said when it was copied (see job_proof.py)."""
     out = {"found": False, "status": "missing", "proof_id": None, "color": "", "file": None, "printed": False, "warnings": [], "facts": None}
     try:
-        r = find(upc, customer)
+        r = find(upc, customer, proof_id)
         if r["note"]:
             out["warnings"].append(r["note"])
         p = r["proof"]
@@ -241,6 +272,9 @@ def attach(upc, customer, job_dir, print_it=None, printer=None):
             out["status"] = r["status"]
             return out
         out.update(found=True, proof_id=p["id"], color=print_color(p))
+        due = _renewal_due(p["id"])
+        if due:
+            out["warnings"].append(due)
         dest, warn = copy_into(p, job_dir)
         if warn:
             out["warnings"].append(warn)
@@ -256,5 +290,5 @@ def attach(upc, customer, job_dir, print_it=None, printer=None):
             else:
                 out["printed"] = True
     except Exception as e:
-        out["warnings"].append(f"The proof registry could not be used: {e}")
+        out["warnings"].append(f"The proof registry could not be used: {explain(e)}")
     return out

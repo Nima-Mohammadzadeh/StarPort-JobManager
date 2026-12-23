@@ -103,6 +103,13 @@ for t in rows:                                            # most, but not all, h
         c.post(f"/api/templates/{t['id']}/thumbnail", data={"file": (io.BytesIO(preview(t["id"])), "p.png")},
                content_type="multipart/form-data")
 
+for t in rows:                                            # the team's own folder has some of the others
+    if t["id"] % 10 == 0:
+        path = os.path.join(site, "Template Pictures", os.path.relpath(t["file_path"], MASTER)[:-4] + ".png")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as fh:
+            fh.write(preview(t["id"]))
+
 conn = A.get_db()
 jobs = [dict(r) for r in conn.execute("SELECT id, customer FROM jobs WHERE folder_path IS NOT NULL ORDER BY id LIMIT 14")]
 conn.close()

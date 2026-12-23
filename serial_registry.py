@@ -42,6 +42,7 @@ import time
 import socket
 import threading
 from datetime import datetime
+from safe import PlainError, explain, inside
 
 # ── Constants ─────────────────────────────────────────────────────────────────
 SERIAL_START_DEFAULT = 26_000_000_001
@@ -68,7 +69,7 @@ def _thread_lock_for(upc: str) -> threading.Lock:
 
 # ── File paths ────────────────────────────────────────────────────────────────
 def _registry_path(upc: str) -> str:
-    return inside(REGISTRY_DIR, f"{upc}.txt")     # a UPC can never name a file elsewhere
+    return inside(REGISTRY_DIR, f"{upc}.txt")
 
 
 def _lock_path(upc: str) -> str:
@@ -76,7 +77,7 @@ def _lock_path(upc: str) -> str:
 
 
 # ── Cross-process file lock ───────────────────────────────────────────────────
-class FileLockTimeout(Exception):
+class FileLockTimeout(PlainError):
     """Raised when a file lock could not be acquired within the timeout."""
 
 
@@ -218,7 +219,7 @@ def allocate_serials(upc: str, job_number: str, adjusted_qty: int,
             try:
                 _append_allocation(upc, job_number, start, end, adjusted_qty, overage_note)
             except Exception as e:
-                raise RuntimeError(f"Failed to write serial registry for UPC {upc}: {e}") from e
+                raise RuntimeError(f"Failed to write serial registry for UPC {upc}: {explain(e)}") from e
 
             return {
                 "start":      start,
@@ -276,7 +277,7 @@ def allocate_range(upc: str, job_number: str, start: int, adjusted_qty: int,
             try:
                 _append_allocation(upc, job_number, start, end, adjusted_qty, overage_note)
             except Exception as e:
-                raise RuntimeError(f"Failed to write serial registry for UPC {upc}: {e}") from e
+                raise RuntimeError(f"Failed to write serial registry for UPC {upc}: {explain(e)}") from e
             return {"start": start, "end": end, "qty": adjusted_qty, "upc": upc, "job_number": job_number,
                     "is_new_upc": last_end is None, "skipped": max(0, start - natural)}
         finally:

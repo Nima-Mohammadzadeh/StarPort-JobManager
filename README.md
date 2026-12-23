@@ -64,7 +64,15 @@ a second, empty one. A database newer than the app is refused the same way.
   with **Get approved proof** once it is. Each job remembers the version it got: if a newer one is approved, or the approval is
   undone, or it is for another customer, UPC, size or inlay than the job, open jobs show a warning, and one that hasn't started can't start until someone gets the new proof or keeps the old one.
   No match, an unreachable `Z:` or a missing PDF only adds a warning.
+  An approved proof is good for two years from its artwork date, or from the approval if that is earlier (`proof_renewals.py`);
+  the Follow-ups tab lists what needs renewing. The check warns, it doesn't stop a job.
+  A job with no UPC uses the proof a person chose for it (`jobs.proof_id`, `proof_jobs.py`), offered again for that customer and item code.
+  The New PDFs tab lists files in the customer folders under `[proofs] folder` that aren't on the Proofs screen (`proof_files.py`). It only reads them;
+  filing saves Job Manager's own copy.
   The registry is read-only. `auto_print = 0` copies without printing; `print_command` can name SumatraPDF.
+- **Template pictures**: read from the Template Pictures folder beside Master Templates (same subfolders and names, set in Settings).
+  With BarTender Automation or Enterprise on the host PC, Job Manager can make missing ones: 300 dpi, database use off, nothing
+  printed, templates never saved. The first one builds `bartender/template_picture.cs` with the compiler that comes with Windows.
 - **Label fonts**: the proof builder offers Bogle, Bogle Bold and Bogle Black when `Bogle-Regular.otf`, `Bogle-Bold.otf` and
   `Bogle-Black.otf` are in a `label_fonts` folder next to `app.py` on the host PC. Bogle is licensed, so the files are never in
   the repo or in backups: keep a copy, and add the folder again on a new PC.
@@ -125,6 +133,7 @@ is flagged as a conflict.
 | `migrations.py` | Database version and the numbered steps that update it, each run once |
 | `serial_store.py` | Registry + database copy + journal, health, sync |
 | `serial_registry.py` | Per-UPC registry files with locks |
+| `template_pictures.py`, `bartender/` | Template pictures, and the small program that has BarTender make them |
 | `generators.py` | EPC encoding, UPC checks, databases, roll plans, QC sheet |
 | `checklist_generator.py` | Encoding checklist |
 | `config.py`, `config.ini.example` | Paths and port |

@@ -51,7 +51,10 @@ import proofs as PROOFS
 import proof_library as PLIB
 import proof_pdf as PROOF_PDF
 import proof_todo as PTODO
-from safe import inside
+import proof_followups as FOLLOW
+import proof_jobs as PJOBS
+import proof_files as PFILES
+import template_pictures as PICS
 import rollprint as ROLLPRINT
 import holds as HOLDS
 import job_proof as JPROOF
@@ -70,6 +73,7 @@ import template_groups as TGROUPS
 import template_zip as TZIP
 import help_pages as HELP
 import help_store as HELP_STORE
+from safe import PathError, explain, inside
 import update_check as UPDATES
 
 APP_VERSION = "3.14.0"
@@ -271,6 +275,9 @@ def get_settings() -> dict:
         s = {r["key"]: r["value"] for r in conn.execute("SELECT key, value FROM app_settings")}
     return {
         "btw_template_dir":      s.get("btw_template_dir") or DEFAULT_TEMPLATE_DIR,
+        "template_pictures_dir": s.get("template_pictures_dir", ""),
+        "template_pictures_make": s.get("template_pictures_make", "0") == "1",      # off until someone has tried it on this host PC
+        "proof_files_look":      s.get("proof_files_look", "1") == "1",
         "default_overage_pct":   s.get("default_overage_pct", "0"),
         "backup_dir":            s.get("backup_dir", ""),
         "backup_interval_hours": _number_setting(s, "backup_interval_hours"),
@@ -468,7 +475,7 @@ def _read_new_job(data) -> SimpleNamespace:
         s.offline_start  = _int(data.get("offline_start"), "Start serial") if (upc and data.get("offline_confirm")) else None
         s.overage  = _overage(data.get("overage_pct"))
     except ValueError as e:
-        raise refuse(str(e), 400)
+        raise refuse(explain(e), 400)
     if upc:
         v = validate_upc(upc)
         if not v["valid"]:
@@ -490,6 +497,14 @@ def _read_new_job(data) -> SimpleNamespace:
         if too_big:
             raise refuse(too_big, 400)
     s.template_id = data.get("template_id")
+    s.proof_id = data.get("proof_id")                   # chosen by a person, for a job whose UPC doesn't lead to its proof
+    if s.proof_id is not None and type(s.proof_id) is not int:
+        raise refuse("Choose a proof from the list.", 400)
+    with DB.connect() as conn:
+        if s.proof_id and not PJOBS.exists(conn, s.proof_id):
+            raise refuse("That proof no longer exists. Choose another.", 400)
+        if "proof_id" not in data and not upc:          # batch add: the one used for this item last time
+            s.proof_id = PJOBS.remembered(conn, s.customer, s.part)
     s.kind = "standard" if upc else data_sheet          # what gets encoded: "standard", a data sheet, or None
     return s
 
@@ -538,7 +553,7 @@ def _reserve_job_number(build, s):
             raise
         except Exception as e:
             conn.rollback()
-            raise refuse(f"Could not reserve a job number: {e}", 500)
+            raise refuse(f"Could not reserve a job number: {explain(e)}", 500)
     s.job_number, s.job_id = job_number, job_id
     # Undo drops the row. The number itself is given back only if no serial or sheet number was
     # recorded under it: those records name the job number, so reusing it would make two jobs share one.
@@ -560,7 +575,7 @@ def _make_job_folder(build, s):
         for sub in ("", "Data", "Print", "Proof"):
             os.makedirs(os.path.join(job_dir, sub), exist_ok=True)
     except Exception as e:
-        raise build.stop(f"The job folder couldn't be created, so nothing was created: {e}", 500)
+        raise build.stop(f"The job folder couldn't be created, so nothing was created: {explain(e)}", 500)
 
 
 NUMBERS_RECORDED = "numbers recorded under the job number"
@@ -631,11 +646,11 @@ def _take_new_job_numbers(build, s):
                                        exact_start=s.start_override if s.manual_start else None,
                                        offline_start=s.offline_start)
         except SS.SerialsOffline as e:
-            raise build.stop(f"{e} Nothing was created.", 423, serial_offline=True, **e.info)
+            raise build.stop(f"{explain(e)} Nothing was created.", 423, serial_offline=True, **e.info)
         except ValueError as e:
-            raise build.stop(str(e), 400)
+            raise build.stop(explain(e), 400)
         except Exception as e:
-            raise build.stop(f"Serial allocation failed, job not created: {e}", 500)
+            raise build.stop(f"Serial allocation failed, job not created: {explain(e)}", 500)
         if s.alloc["offline"]:
             build.warn("Created while the serial registry was offline. The range is saved in the app "
                        "database and will be written to the registry when it is back.")
@@ -646,9 +661,9 @@ def _take_new_job_numbers(build, s):
         try:
             s.seq_alloc = _reserve_numbers(build, s.kind, None, s.job_number, s.total_qty, base, s.created_by)
         except SHEETS_SEQ.SheetSerialError as e:
-            raise build.stop(f"{e} Nothing was created.", 400)
+            raise build.stop(f"{explain(e)} Nothing was created.", 400)
         except Exception as e:
-            raise build.stop(f"{DATA_SHEETS[s.kind]['customer']} serial allocation failed, job not created: {e}", 500)
+            raise build.stop(f"{DATA_SHEETS[s.kind]['customer']} serial allocation failed, job not created: {explain(e)}", 500)
     s.start_serial = s.alloc["start"] if s.alloc else (s.seq_alloc["start"] if s.seq_alloc else None)
 
 
@@ -665,7 +680,7 @@ def _write_new_job_files(build, s):
         try:
             _generate_data_files("standard", s.job_dir, s.upc, None, s.start_serial, s.total_qty, s.qty_db)
         except Exception as e:
-            build.warn(f"Encoding database not written: {e}")
+            build.warn(f"Encoding database not written: {explain(e)}")
     elif s.kind:
         try:
             _generate_data_files(s.kind, s.job_dir, None, s.ticket or s.job_number, s.start_serial, s.total_qty, s.qty_db)
@@ -673,7 +688,7 @@ def _write_new_job_files(build, s):
             # Nothing is half-written (the generator removes its own files). Any sequential
             # numbers already taken stay used (marked VOID), so they can never repeat.
             raise build.stop(f"The {DATA_SHEETS[s.kind]['customer']} data sheet could not be written, "
-                             f"so nothing was created: {e}", 500, because=f"sheet not written for {s.job_number}")
+                             f"so nothing was created: {explain(e)}", 500, because=f"sheet not written for {s.job_number}")
     r = generate_checklist_html(s.job_dir, job)
     if not r.get("success"):
         build.warn(f"Checklist not written: {r.get('error')}")
@@ -693,11 +708,11 @@ def _copy_job_template(build, s):
 
 
 def _copy_proof(build, s):
-    """Standard (UPC) jobs: copy the customer's approved proof from the proof library into the job's Proof folder.
+    """Jobs with a UPC or a chosen proof: copy the approved proof into the job's Proof folder.
     Never stops the job: anything wrong becomes a warning. Printing waits until the job is saved."""
     s.proof = None
-    if s.kind == "standard" and s.upc:
-        s.proof = PROOFS.attach(s.upc, s.customer, s.job_dir, print_it=False)
+    if (s.kind == "standard" and s.upc) or s.proof_id:
+        s.proof = PROOFS.attach(s.upc, s.customer, s.job_dir, print_it=False, proof_id=s.proof_id)
         for w in s.proof["warnings"]:
             build.warn(w)
         if s.proof["found"]:
@@ -770,10 +785,10 @@ def _save_new_job(build, s):
             conn.execute("""UPDATE jobs SET job_ticket=?, po_number=?, part_number=?, due_date=?,
                 notes=?, upc=?, quantity=?, lpr=?, qty_db=?, start_serial=?, overage_pct=?,
                 label_size=?, inlay_type=?, ribbon=?, folder_path=?, template_path=?, job_type=?, created_by=?,
-                material=?, ribbon_color=?, proof_status=?, updated_at=? WHERE id=?""",
+                material=?, ribbon_color=?, proof_status=?, proof_id=?, updated_at=? WHERE id=?""",
                 (s.ticket, s.po, s.part, s.due, s.notes, s.upc, s.quantity, s.lpr, s.qty_db, s.start_serial, s.overage,
                  s.label_size, s.inlay, s.ribbon, s.job_dir, s.template_path, s.job_type, s.created_by,
-                 s.material, s.ribbon_color, _proof_status(s), now_str(), s.job_id))
+                 s.material, s.ribbon_color, _proof_status(s), s.proof_id or None, now_str(), s.job_id))
             if getattr(s, "proof", None) and s.proof["file"]:
                 JPROOF.got(conn, s.job_id, s.proof, now_str())
             _insert_rolls(conn, s.job_id, s.rolls)
@@ -792,7 +807,7 @@ def _save_new_job(build, s):
             saved = RIBBON.with_ribbon(dict(conn.execute("SELECT * FROM jobs WHERE id=?", (s.job_id,)).fetchone()))
         except Exception as e:
             conn.rollback()
-            raise refuse(f"Files were created but the job record could not be saved: {e}. "
+            raise refuse(f"Files were created but the job record could not be saved: {explain(e)}. "
                          f"Serials {s.start_serial} onward are recorded under {s.job_number}.", 500)
 
     return {"success": True, "job": saved, "job_number": s.job_number,
@@ -869,7 +884,7 @@ def _read_addition(data) -> SimpleNamespace:
     try:
         a.qty = _int(data.get("quantity"), "Quantity", required=True)
     except ValueError as e:
-        raise refuse(str(e), 400)
+        raise refuse(explain(e), 400)
     if a.qty > MAX_ADDITION:
         raise refuse(f"Add at most {MAX_ADDITION:,} labels at a time.", 400)
     a.reason = (str(data.get("reason") or "")).strip()[:200] or None
@@ -878,7 +893,7 @@ def _read_addition(data) -> SimpleNamespace:
     try:
         a.offline_start = _int(data.get("offline_start"), "Start serial") if data.get("offline_confirm") else None
     except ValueError as e:
-        raise refuse(str(e), 400)
+        raise refuse(explain(e), 400)
     return a
 
 
@@ -936,11 +951,11 @@ def _take_addition_numbers(build, a):
     try:
         alloc = _reserve_numbers(build, a.kind, job["upc"], job["job_number"], a.qty, f"addition #{a.seq}", a.who, **opts)
     except SS.SerialsOffline as e:
-        raise build.stop(f"{e} Nothing was added.", 423, serial_offline=True, **e.info)
+        raise build.stop(f"{explain(e)} Nothing was added.", 423, serial_offline=True, **e.info)
     except (ValueError, SHEETS_SEQ.SheetSerialError) as e:
-        raise build.stop(str(e), 400)
+        raise build.stop(explain(e), 400)
     except Exception as e:
-        raise build.stop(f"Serial allocation failed, nothing was added: {e}", 500)
+        raise build.stop(f"Serial allocation failed, nothing was added: {explain(e)}", 500)
     if a.kind == "standard" and alloc["offline"]:
         build.warn("Added while the serial registry was offline. The range is saved in the app "
                    "database and will be written to the registry when it is back.")
@@ -957,7 +972,7 @@ def _write_addition_files(build, a):
                 else {"exclude": read_go2_epcs(a.folder)} if a.kind not in SEQ_SHEET_KEYS else {})
         gen = _generate_data_files(a.kind, a.folder, job["upc"], a.label, start, a.qty, a.qty_db, **opts)
     except Exception as e:
-        raise build.stop(f"The data files could not be written, so nothing was added: {e}"
+        raise build.stop(f"The data files could not be written, so nothing was added: {explain(e)}"
                          + (f" Serials {start:,}–{end:,} stay recorded as used, so they are never handed out again." if start else ""),
                          500, because=f"addition data not written for {job['job_number']}")
     a.files = gen["files"]
@@ -999,7 +1014,7 @@ def _save_addition(build, a):
             a.saved = _load_job(conn, job_id)
         except Exception as e:
             conn.rollback()
-            raise build.stop(f"The addition could not be saved, so nothing was added: {e}"
+            raise build.stop(f"The addition could not be saved, so nothing was added: {explain(e)}"
                              + (f" Serials {start:,}–{end:,} stay recorded as used." if start else ""),
                              500, because=f"addition not saved for {job['job_number']}")
     build.keep()                    # saved: the files and numbers now belong to the job
@@ -1010,7 +1025,7 @@ def _finish_addition(build, a):
         for m in regenerate_sheets(a.job_id):
             build.warn(f"Checklist / QC sheet not rewritten: {m}")
     except Exception as e:
-        build.warn(f"Checklist / QC sheet not rewritten: {e}")
+        build.warn(f"Checklist / QC sheet not rewritten: {explain(e)}")
     return {"success": True, "addition": a.addition, "job": a.saved, "rolls_added": len(a.rolls),
             "files": a.names, "warnings": build.warnings}, 201
 
@@ -1307,8 +1322,8 @@ def api_meta():
                          "retired": bool(c.get("retired"))} for k, c in list(DATA_SHEETS.items())],
         "cdo_next": SHEETS_SEQ.next_start(CDO_SHEET),
         "roll_print_host": ROLLPRINT.host_prints(),
-        "roll_print_off": ROLLPRINT.ROLL_SHEET_PRINT == "off",
         "seq_next": seq_next,
+        "roll_print_off": ROLLPRINT.ROLL_SHEET_PRINT == "off",
     })
 
 
@@ -1384,7 +1399,7 @@ def _proof_write(fn):
             out = fn(conn, datetime.now(), actor())
             conn.commit()
     except PLIB.ProofError as e:
-        return err(str(e), e.code, **e.extra)
+        return err(explain(e), e.code, **e.extra)
     except sqlite3.IntegrityError:          # e.g. two PCs adding a version to one proof at once
         return err("Someone else changed this proof just now. Reload it and try again.", 409)
     return out
@@ -1409,7 +1424,7 @@ def api_proofs():
         return err("Bad page or size")
     with DB.connect() as conn:
         out = PLIB.search(conn, a.get("q", ""), a.get("state", ""), a.get("customer", ""), a.get("label_size", ""),
-                          a.get("kind", ""), a.get("sort", "customer"), a.get("dir") == "desc", page, per)
+                          a.get("kind", ""), a.get("sort", "customer"), a.get("dir") == "desc", page, per, a.get("renewal", ""), first=a.get("first", ""))
         out["open"] = PTODO.todo(conn, datetime.now())["total"]
     return jsonify(out)
 
@@ -1420,13 +1435,27 @@ def api_proofs_todo():
     with DB.connect() as conn:
         out = PTODO.todo(conn, datetime.now())
         out["archive"] = conn.execute("SELECT COUNT(*) FROM proofs").fetchone()[0]
+        out["followups"] = FOLLOW.overdue_count(conn, datetime.now())
+        out["files"] = PFILES.count(conn)
     return jsonify(out)
+
+
+@app.route("/api/proofs/for-job")
+def api_proof_for_job():
+    """What New job shows about the proof before the job is made."""
+    a = request.args
+    upc = a.get("upc", "").strip()
+    with DB.connect() as conn:
+        return jsonify(PJOBS.state(conn, datetime.now(), upc if validate_upc(upc)["valid"] else "", a.get("customer", ""), a.get("part", ""),
+                                   a.get("proof_id", type=int), a.get("size", "")))
 
 
 @app.route("/api/proofs/<int:pid>")
 def api_proof(pid):
     with DB.connect() as conn:
         out = PLIB.get(conn, pid)
+        if out:
+            out["followup"] = (FOLLOW.for_proof(conn, pid, datetime.now()) or {}).get("followup")
     return jsonify(out) if out else err("Proof not found", 404)
 
 
@@ -1479,6 +1508,132 @@ def api_proof_unapprove(vid):
     return out if isinstance(out, tuple) else jsonify({"success": True})
 
 
+@app.route("/api/proofs/versions/<int:vid>/approval", methods=["POST"])
+def api_proof_record_approval(vid):
+    """The approval a proof from the old registry already had."""
+    d = json_body()
+    out = _proof_write(lambda c, now, who: FOLLOW.record_approval(
+        c, vid, text_of(d, "on"), text_of(d, "by"), text_of(d, "reference"), who, now))
+    return out if isinstance(out, tuple) else jsonify({"success": True})
+
+
+@app.route("/api/proofs/followups")
+def api_proof_followups():
+    a = request.args
+    try:
+        page, per = int(a.get("page", 1)), int(a.get("per", 50))
+    except ValueError:
+        return err("Bad page or size")
+    with DB.connect() as conn:
+        return jsonify(FOLLOW.page(conn, datetime.now(), a.get("q", ""), a.get("scope", "actions"), page, per))
+
+
+@app.route("/api/proofs/followups", methods=["POST"])
+def api_proof_followup_save():
+    d = json_body()
+    ids = [d.get(k) if type(d.get(k)) is int else None for k in ("proof_id", "tracked_id")]
+    out = _proof_write(lambda c, now, who: FOLLOW.save(c, *ids, d, who, now))
+    return out if isinstance(out, tuple) else jsonify({"success": True})
+
+
+@app.route("/api/proofs/tracked", methods=["POST"])
+def api_proof_track():
+    """Track one item (JSON), or every item in a CSV file."""
+    def add(c, now, who):
+        return FOLLOW.track(c, FOLLOW.read_csv(_proof_upload()) if "file" in request.files else [json_body()], who, now)
+    out = _proof_write(add)
+    return out if isinstance(out, tuple) else (jsonify(out), 201)
+
+
+@app.route("/api/proofs/tracked/<int:tid>", methods=["DELETE"])
+def api_proof_untrack(tid):
+    out = _proof_write(lambda c, now, who: FOLLOW.untrack(c, tid, who, now))
+    return out if isinstance(out, tuple) else jsonify({"success": True})
+
+
+@app.route("/api/proofs/<int:pid>/replaces", methods=["POST"])
+def api_proof_replaces(pid):
+    """Which other item's proof this one replaces ({"proof_id": null} for none)."""
+    old = json_body().get("proof_id")
+    if type(old) not in (int, type(None)):
+        return err("Choose a proof")
+    out = _proof_write(lambda c, now, who: PLIB.set_replaces(c, pid, old, who, now))
+    return out if isinstance(out, tuple) else jsonify({"success": True})
+
+
+# New PDFs: files in the proofs folder that are not on the Proofs screen yet.
+@app.route("/api/proofs/files")
+def api_proof_files():
+    with DB.connect() as conn:
+        return jsonify(PFILES.listing(conn, request.args.get("hidden") == "1"))
+
+
+@app.route("/api/proofs/files/scan", methods=["POST"])
+def api_proof_files_scan():
+    PFILES.start_scan()
+    return jsonify(PFILES.status())
+
+
+@app.route("/api/proofs/files/hide", methods=["POST"])
+def api_proof_files_hide():
+    d = json_body()
+    out = _proof_write(lambda c, now, who: PFILES.hide(c, d.get("ids"), d.get("hidden", True), who, now))
+    return out if isinstance(out, tuple) else jsonify(out)
+
+
+@app.route("/api/proofs/files/<int:fid>", methods=["POST"])
+def api_proof_file(fid):
+    """File a found PDF as a new proof, as a new version, or as the signed copy that approves one."""
+    d = json_body()
+    out = _proof_write(lambda c, now, who: PFILES.file(c, fid, d, who, now))
+    return out if isinstance(out, tuple) else (jsonify(out), 201)
+
+
+@app.route("/api/proofs/files/<int:fid>/pdf")
+def api_proof_file_pdf(fid):
+    try:
+        with DB.connect() as conn:
+            path = PFILES.path_of(conn, fid)["path"]
+    except PLIB.ProofError as e:
+        return err(explain(e), e.code)
+    if not path.lower().endswith(".pdf") or not os.path.isfile(path):
+        return err("This PDF can't be read right now.", 404, path=path)
+    return send_file(path, mimetype="application/pdf", max_age=0)
+
+
+def start_proof_files():
+    """Look in the proofs folder a minute after the start, then every half hour, when Settings says so."""
+    def run():
+        wait = 60
+        while True:
+            time.sleep(wait)
+            wait = PROOF_FILES_EVERY
+            try:
+                with DB.connect() as conn:
+                    early = PFILES.import_first(conn)
+                if PLIB.PROOF_ROOT and get_settings()["proof_files_look"] and not early:
+                    PFILES.start_scan()
+            except Exception as e:
+                print(f"  [PROOFS] looking for new PDFs failed: {e}")
+    threading.Thread(target=run, daemon=True, name="proof-files-timer").start()
+
+
+PROOF_REPORTS = {"artwork-age": ("Proof artwork age", FOLLOW.report_age), "coverage": ("Proof coverage", FOLLOW.report_coverage),
+                 "follow-ups": ("Proof follow-ups", FOLLOW.report_followups), "history": ("Proof follow-up history", FOLLOW.report_history)}
+
+
+@app.route("/api/proofs/reports/<name>")
+def api_proof_report(name):
+    if name not in PROOF_REPORTS:
+        return err("There is no report with that name", 404)
+    title, make = PROOF_REPORTS[name]
+    now = datetime.now()
+    more = (request.args.get("q", ""), request.args.get("scope", "actions")) if name == "follow-ups" else ()
+    with DB.connect() as conn:
+        data = make(conn, now, *more)
+    return send_file(io.BytesIO(data), as_attachment=True, download_name=f"{title} {now:%Y-%m-%d}.csv", mimetype="text/csv")
+
+
 @app.route("/api/proofs/versions/<int:vid>/pdf")
 def api_proof_pdf(vid):
     v = _proof_version(vid)
@@ -1490,6 +1645,13 @@ def api_proof_pdf(vid):
     return send_file(path, mimetype="application/pdf", max_age=0)
 
 
+@app.route("/api/proofs/versions/<int:vid>/check")
+def api_proof_check(vid):
+    """Whether the PDF on disk is still the one that was filed."""
+    v = _proof_version(vid)
+    return jsonify({"file": PLIB.check_file(v)}) if v else err("Proof version not found", 404)
+
+
 @app.route("/api/proofs/versions/<int:vid>/print", methods=["POST"])
 def api_proof_print(vid):
     v = _proof_version(vid)
@@ -1497,6 +1659,8 @@ def api_proof_print(vid):
         return err("Proof version not found", 404)
     if not v["pdf_path"] or not os.path.isfile(v["pdf_path"]):
         return err("This PDF can't be read right now.", 404, path=v["pdf_path"])
+    if PLIB.check_file(v) == "changed":
+        return err("This PDF was changed after it was filed, so it was not printed. Open it and check it first.", 409)
     msg = PROOFS.print_pdf(v["pdf_path"])
     # print_pdf's messages are worded for job creation (a copied proof, a job folder), so they aren't shown here.
     return err("This proof could not be printed. Open the PDF and print it from there.", detail=msg) if msg \
@@ -1520,10 +1684,16 @@ def api_proof_open_folder(vid):
 def api_proof_save_draft():
     d = request.get_json(silent=True)
     d = d if isinstance(d, dict) else {}
-    pid, base = d.get("proof_id"), d.get("base")
+    pid, base, job_id = d.get("proof_id"), d.get("base"), d.get("job_id")
     if type(pid) not in (int, type(None)) or not isinstance(base, (str, type(None))):
         return err("That is not a label spec.")
-    out = _proof_write(lambda c, now, who: PLIB.save_draft(c, pid, d.get("spec"), base, who, now, d.get("request")))
+
+    def save(c, now, who):
+        saved = PLIB.save_draft(c, pid, d.get("spec"), base, who, now, d.get("request"))
+        if type(job_id) is int:                          # built from this job
+            PJOBS.link(c, job_id, saved["proof_id"], now)
+        return saved
+    out = _proof_write(save)
     return out if isinstance(out, tuple) else jsonify(out)
 
 
@@ -1531,19 +1701,19 @@ def api_proof_save_draft():
 def api_proof_make_pdf(vid):
     d = request.get_json(silent=True)
     d = d if isinstance(d, dict) else {}
-    base, art, rows = d.get("base"), d.get("art"), d.get("rows")
+    base, art, rows, two = d.get("base"), d.get("art"), d.get("rows"), d.get("page2")
     saved = " The draft is saved."
     try:
         with DB.connect() as conn:
             v = PLIB.draft(conn, vid, base)
     except PLIB.ProofError as e:
-        return err(str(e), e.code)
+        return err(explain(e), e.code)
     spec = json.loads(v["spec"])
-    problem = PLIB.pdf_blocker(spec) or PROOF_PDF.problem(art, rows)
+    problem = PLIB.pdf_blocker(spec) or PROOF_PDF.problem(art, rows, two)
     if problem:
         return err(problem)
     # Made before anything is written, so the database isn't held while the browser runs.
-    pdf, problem = PROOF_PDF.make(PROOF_PDF.page_html(art, rows, spec["fields"].get("inlay"), v["pf_number"], v["n"]))
+    pdf, problem = PROOF_PDF.make(PROOF_PDF.page_html(art, rows, spec["fields"].get("inlay"), v["pf_number"], v["n"], two), form=bool(two and two["sign"]))
     if problem:
         return err(problem + saved, 500)
     out = _proof_write(lambda c, now, who: PLIB.file_draft(c, vid, base, pdf, who, now))
@@ -1833,7 +2003,7 @@ def api_batch_create():
         try:
             res, code = create_job(row)
         except Exception as e:
-            res, code = {"error": str(e)}, 500
+            res, code = {"error": explain(e)}, 500
         made = code == 201
         results.append({"row": i, "ok": made, "job_number": res.get("job_number"),
                         "job_id": (res.get("job") or {}).get("id") if made else None,
@@ -1886,8 +2056,9 @@ def api_job_detail(job_id):
             conn.commit()
         job["proof"] = JPROOF.view(conn, job)
         job["ready"] = _ready_view(conn, job)
+        proof = PJOBS.for_pane(conn, job, datetime.now())
     RIBBON.with_ribbon(job)
-    return jsonify({"job": job, "rolls": rolls, "notes": notes, "files": _list_files(job["folder_path"]),
+    return jsonify({"job": job, "proof": proof, "rolls": rolls, "notes": notes, "files": _list_files(job["folder_path"]),
                     "total_qty": total, "additions": additions, "serial_ranges": ranges,
                     "end_serial": ranges[-1]["end"] if ranges else None,
                     "folder_exists": bool(job["folder_path"] and os.path.isdir(job["folder_path"]))})
@@ -1920,7 +2091,7 @@ def api_job_edit(job_id):
         try:
             hold = HOLDS.clean(data.get("hold"))
         except HOLDS.HoldError as e:
-            return err(str(e))
+            return err(explain(e))
     sets, vals, saved = [], [], {}
     for f in EDITABLE:
         if f in data:
@@ -2416,7 +2587,7 @@ def api_activity():
         limit = min(_int(request.args.get("limit"), "limit") or 40, 200)
         job_id = _int(request.args.get("job_id"), "job_id")
     except ValueError as e:
-        return err(str(e))
+        return err(explain(e))
     sql = """SELECT a.*, j.job_ticket, j.customer, j.job_number FROM activity a
              LEFT JOIN jobs j ON j.id = a.job_id"""
     params = []
@@ -2481,7 +2652,7 @@ def _qr_sign(path, title, subtitle, page_title):
     url, source, shareable = rewind_link(path)
     try:
         import segno  # noqa: F401
-        qr = f'<img src="{path}/qr.svg" alt="QR code" style="width:5.2in;height:5.2in">'
+        qr = f'<img src="{escape(path)}/qr.svg" alt="QR code" style="width:5.2in;height:5.2in">'
     except ImportError:
         qr = '<p style="font-size:14pt">The QR package isn\'t installed (run run.bat again). Type the address below instead.</p>'
     warn = ("" if shareable else '<p style="color:#a23b3b;font-size:13pt">This address only works on this PC. '
@@ -2801,7 +2972,7 @@ def api_regenerate(job_id):
                               production_qty(job["quantity"], job["overage_pct"] or 0), job["qty_db"])
             rebuilt = True
         except Exception as e:
-            return err(f"Encoding database not rebuilt: {e}", 500)
+            return err(f"Encoding database not rebuilt: {explain(e)}", 500)
     errors = regenerate_sheets(job_id)
     return err("; ".join(errors), 500) if errors else jsonify({"success": True, "rebuilt_database": rebuilt})
 
@@ -2851,7 +3022,7 @@ def api_job_ready(job_id):
                      else READY.tick(conn, job, data.get("line"), data.get("answer"), who, datetime.now(),
                                      lambda typed: _check_sample(conn, job, typed)))
         except READY.ReadyError as e:
-            return err(str(e))
+            return err(explain(e))
         if words:
             log_activity(conn, "ready", job_id, f"{job_label(job)}: {words}", who)
             conn.execute("UPDATE jobs SET updated_at=? WHERE id=?", (now_str(), job_id))
@@ -2862,20 +3033,37 @@ def api_job_ready(job_id):
 
 @app.route("/api/jobs/<int:job_id>/proof", methods=["POST"])
 def api_job_find_proof(job_id):
-    """Find proof / Get approved proof: copy the approved proof into the job. Never prints, and never deletes an older one."""
+    """Find proof / Get approved proof: copy the approved proof into the job. Never prints, and never deletes an older one.
+    With proof_id, that proof becomes the job's first (null: no chosen proof)."""
+    data = json_body()
+    choose, pick = "proof_id" in data, data.get("proof_id")
+    if type(pick) not in (int, type(None)):
+        return err("Choose a proof from the list")
     with DB.connect() as conn:
         job = _load_job(conn, job_id)
-    if not job:
-        return err("Job not found", 404)
-    if not job["upc"]:
-        return err("This job has no UPC, so there is no proof to match")
+        if not job:
+            return err("Job not found", 404)
+        if choose:
+            if pick and not PJOBS.exists(conn, pick):
+                return err("That proof no longer exists. Choose another.", 404)
+            conn.execute("UPDATE jobs SET proof_id=?, proof_status=?, proof_pf=NULL, proof_at=NULL, proof_kept=NULL, proof_facts=NULL, updated_at=? WHERE id=?",
+                         (pick, "unapproved" if pick else "missing" if job["upc"] else None, now_str(), job_id))
+            log_activity(conn, "proof", job_id, f"{job_label(job)}: proof {'chosen' if pick else 'choice removed'}")
+            conn.commit()
+            job = _load_job(conn, job_id)
+            if not pick:
+                return jsonify({"success": True, "copied": False, "warnings": []})
+    if not job["upc"] and not job["proof_id"]:
+        return err("This job has no UPC. Choose its proof.")
     if not job["folder_path"] or not os.path.isdir(job["folder_path"]):
         return err("The job folder isn't reachable")
-    p = PROOFS.attach(job["upc"], job["customer"], job["folder_path"], print_it=False)
+    p = PROOFS.attach(job["upc"], job["customer"], job["folder_path"], print_it=False, proof_id=job["proof_id"])
     if not (p["found"] and p["file"]):
+        if choose and p["status"] == "unapproved":        # saved: it is copied once the customer approves it
+            return jsonify({"success": True, "copied": False, "warnings": p["warnings"]})
         return err("No approved proof was found" + (f": {'; '.join(p['warnings'])}" if p["warnings"] else "."), 404)
     folder, name = os.path.split(p["file"])
-    if (job["proof_status"] == "revising" or job["proof_pf"] not in (None, p["proof_id"])) and any(f.lower().endswith(".pdf") and f != name for f in os.listdir(folder)):
+    if (choose or job["proof_status"] == "revising" or job["proof_pf"] not in (None, p["proof_id"])) and os.path.isdir(folder) and any(f.lower().endswith(".pdf") and f != name for f in os.listdir(folder)):
         p["warnings"].append("Proof copied. The older proof is still in the job's Proof folder, so remove it if it shouldn't be used.")
     clash = RIBBON.proof_mismatch(p.get("color"), job["ribbon_color"])
     with DB.connect() as conn:
@@ -2883,7 +3071,26 @@ def api_job_find_proof(job_id):
         JPROOF.got(conn, job_id, p, now_str())
         log_activity(conn, "proof", job_id, f"{job_label(job)}: proof {p['proof_id']} copied to the job")
         conn.commit()
-    return jsonify({"success": True, "proof_id": p["proof_id"], "warnings": p["warnings"] + ([f"Ribbon: {clash}"] if clash else [])})
+    return jsonify({"success": True, "copied": True, "proof_id": p["proof_id"], "warnings": p["warnings"] + ([f"Ribbon: {clash}"] if clash else [])})
+
+
+@app.route("/api/jobs/<int:job_id>/print-proof", methods=["POST"])
+def api_job_print_proof(job_id):
+    """Print the newest PDF in the job's Proof folder on the host PC."""
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+    if not job:
+        return err("Job not found", 404)
+    path = PJOBS.newest_pdf(job["folder_path"])
+    if not path:
+        return err("There is no PDF in this job's Proof folder", 404)
+    problem = PROOFS.print_pdf(path)
+    if problem:
+        return err("The proof could not be printed. Open the PDF and print it from there.", detail=problem)
+    with DB.connect() as conn:
+        log_activity(conn, "print", job_id, f"{job_label(job)}: proof {os.path.basename(path)} sent to the printer")
+        conn.commit()
+    return jsonify({"success": True, "file": os.path.basename(path)})
 
 
 @app.route("/api/jobs/<int:job_id>/proof/keep", methods=["POST"])
@@ -3019,12 +3226,12 @@ def api_job_upload(job_id):
         saved = []
         for f in files:
             name = _safe_name(os.path.basename(f.filename or "").strip())
-            if not name:
+            if not name.strip("."):
                 continue
             stem, ext = os.path.splitext(name)
-            target, n = os.path.join(dest_dir, name), 2
+            target, n = inside(dest_dir, name), 2
             while os.path.exists(target):          # never overwrite
-                target = os.path.join(dest_dir, f"{stem} ({n}){ext}"); n += 1
+                target = inside(dest_dir, f"{stem} ({n}){ext}"); n += 1
             f.save(target)
             saved.append(os.path.basename(target))
         if saved:
@@ -3032,7 +3239,8 @@ def api_job_upload(job_id):
                          f"{job_label(job)}: added {', '.join(saved[:3])}{' and more' if len(saved) > 3 else ''} to {sub or 'job folder'}")
             conn.execute("UPDATE jobs SET updated_at=? WHERE id=?", (now_str(), job_id))
             if sub == "Proof":
-                conn.execute("UPDATE jobs SET proof_status='added' WHERE id=? AND proof_status IN ('missing','unapproved')", (job_id,))
+                conn.execute("UPDATE jobs SET proof_status='added' WHERE id=? AND (proof_status IN ('missing','unapproved') "
+                             "OR (proof_status IS NULL AND COALESCE(upc,'')=''))", (job_id,))
             conn.commit()
     return jsonify({"success": True, "saved": saved})
 
@@ -3224,7 +3432,7 @@ def api_upc_range(upc):
     try:
         start, qty = _int(request.args.get("start"), "Start serial", required=True),                      _int(request.args.get("qty"), "Quantity", required=True)
     except ValueError as e:
-        return jsonify({"error": str(e)}), 400
+        return jsonify({"error": explain(e)}), 400
     return jsonify(SS.range_conflicts(upc, start, qty))
 
 
@@ -3282,7 +3490,7 @@ def api_stock_add():
                             else " (waiting for size and inlay)"))
             conn.commit()
     except STOCK.StockError as e:
-        return err(str(e), 409 if "already" in str(e) else 400)
+        return err(explain(e), 409 if "already" in explain(e) else 400)
     return jsonify({"part": row}), 201
 
 
@@ -3298,7 +3506,7 @@ def api_stock_edit(pid):
                          f" ({row['label_size'] or 'no size'}, {row['inlay'] or 'no inlay'})")
             conn.commit()
     except STOCK.StockError as e:
-        return err(str(e), 409 if "already" in str(e) else 400)
+        return err(explain(e), 409 if "already" in explain(e) else 400)
     return jsonify({"part": row})
 
 
@@ -3328,7 +3536,7 @@ def api_stock_import():
                              f"{len(res['added'])} added, {len(res['filled'])} filled in")
             conn.commit()
     except STOCK.StockError as e:
-        return err(str(e))
+        return err(explain(e))
     except Exception:                            # a damaged or password-protected workbook
         app.logger.exception("Stock list import failed")
         return err("Couldn't read that file. Check it opens in Excel and isn't password-protected.")
@@ -3446,18 +3654,8 @@ def copy_template(tid, job_dir, job_number):
             os.remove(dest)
             return {"error": "The copied template didn't match the original; nothing was kept. Try again."}
     except OSError as e:
-        return {"error": str(e)}
+        return {"error": explain(e)}
     return {"dest_path": dest, "source": src}
-
-
-def _thumb_for(tid):
-    try:
-        for f in os.listdir(THUMBNAIL_DIR):
-            if os.path.splitext(f)[0] == str(tid):
-                return os.path.join(THUMBNAIL_DIR, f)
-    except OSError:
-        pass
-    return None
 
 
 # ── Template matching ─────────────────────────────────────────────────────────
@@ -3476,19 +3674,31 @@ def _tokens(t):
     return {w for w in re.findall(r"[a-z0-9]+", (t or "").lower()) if len(w) >= 3 and w not in _GENERIC}
 
 
+def _number_start(s):
+    """Where the number at the end of s starts (len(s) if there is none). Reads each character once, so a very
+    long name can't tie up the server."""
+    i = len(s)
+    while i and s[i - 1].isdecimal():
+        i -= 1
+    if i < len(s) and i and s[i - 1] == ".":
+        i -= 1
+        while i and s[i - 1].isdecimal():
+            i -= 1
+    return i
+
+
 def _sizes(text):
     """All 'W x H' sizes in a string, as sorted float pairs."""
-    out, nums, i = [], list(re.finditer(r"[\d.]+", text or "")), 0    # numbers first: no backtracking regex
-    while i + 1 < len(nums):
-        a, b = nums[i], nums[i + 1]
-        if text[a.end():b.start()].strip() in ("x", "X", "×"):
-            try:
-                out.append(tuple(sorted((float(a.group()), float(b.group())))))
-                i += 2
-                continue
-            except ValueError:
-                pass
-        i += 1
+    out = []
+    parts, used = re.split("[xX×]", text or ""), 0      # used: characters of a part already read as the second number
+    for left, right in zip(parts, parts[1:]):
+        left, used = left[used:].rstrip(), 0
+        start = _number_start(left)
+        b = re.match(r"\s*(\d*\.?\d+)", right)
+        if start == len(left) or not b:
+            continue
+        out.append(tuple(sorted((float(left[start:]), float(b.group(1))))))
+        used = b.end()
     return out
 
 
@@ -3559,13 +3769,9 @@ def match_templates(upc="", customer="", label_size="", part_number="", limit=8)
         seen[k] = r; uniq.append(r)
     out = _prefer_newest(uniq)[:limit]
 
-    thumbs = set()
-    try:
-        thumbs = {os.path.splitext(f)[0] for f in os.listdir(THUMBNAIL_DIR)}
-    except OSError:
-        pass
+    settings, mine = get_settings(), PICS.added()
     for r in out:
-        r["has_thumb"] = str(r["id"]) in thumbs
+        r["has_thumb"] = bool(PICS.find(settings, r["id"], r["file_path"], mine))
 
     auto, confidence, ambiguous = None, None, False
     if out:
@@ -3729,11 +3935,11 @@ def _tpl_used_counts(conn):
     return used
 
 
-def _tpl_public(r, root, thumbs, used):
+def _tpl_public(r, root, pics, used):
     base = os.path.basename(r["file_path"])
     return {"id": r["id"], "name": r["name"], "file_name": base, "file_path": r["file_path"],
             "folder": _tpl_rel_dir(root, r["file_path"]), "size": r.get("file_size"),
-            "modified": r.get("file_mtime"), "has_thumb": str(r["id"]) in thumbs,
+            "modified": r.get("file_mtime"), "has_thumb": bool(PICS.find(pics[0], r["id"], r["file_path"], pics[1])),
             "used": used.get(base.lower(), 0)}
 
 
@@ -3776,11 +3982,8 @@ def _tpl_with_versions(items):
     return items
 
 
-def _thumb_ids():
-    try:
-        return {os.path.splitext(f)[0] for f in os.listdir(THUMBNAIL_DIR)}
-    except OSError:
-        return set()
+def _pics():
+    return get_settings(), PICS.added()
 
 
 @app.route("/api/templates")
@@ -3803,8 +4006,8 @@ def api_templates():
         rows = [dict(r) for r in conn.execute(sql, params)]
         total = conn.execute("SELECT COUNT(*) FROM btw_templates WHERE active=1").fetchone()[0]
         used = _tpl_used_counts(conn)
-    thumbs = _thumb_ids()
-    items = [_tpl_public(r, root, thumbs, used) for r in rows]
+    pics = _pics()
+    items = [_tpl_public(r, root, pics, used) for r in rows]
     if customer:
         items = [t for t in items if TGROUPS.key(TGROUPS.customer(t["name"], t["folder"])) == customer]
     if folder is not None:
@@ -3888,9 +4091,10 @@ def api_template_detail(tid):
             """SELECT id, job_number, job_ticket, customer, status FROM jobs
            WHERE template_path IS NOT NULL AND lower(template_path) LIKE ? ORDER BY id DESC LIMIT 8""",
             (f"%- {base.lower()}",))]
-    t = _tpl_public(row, root, _thumb_ids(), used)
+    t = _tpl_public(row, root, _pics(), used)
     _tpl_with_versions([t])
-    pic = _thumb_for(tid)
+    t["picture"] = _picture(row)
+    pic = PICS.find(get_settings(), tid, row["file_path"])
     t["picture_date"] = datetime.fromtimestamp(os.path.getmtime(pic)).strftime("%Y-%m-%d %H:%M") if pic else None
     t["jobs"] = jobs
     t["versions"] = _tpl_versions(root, os.path.splitext(base)[0])
@@ -3962,7 +4166,7 @@ def _tpl_save_upload(f, dest):
     except OSError as e:
         try: os.remove(tmp)
         except OSError: pass
-        return str(e)
+        return explain(e)
     return None
 
 
@@ -3997,7 +4201,7 @@ def api_template_rename(tid):
             if src.startswith(prev + os.sep) and dst.startswith(prev + os.sep):
                 os.rename(src, dst)
     except OSError as e:
-        return err(str(e))
+        return err(explain(e))
     with DB.connect() as conn:
         conn.execute("UPDATE btw_templates SET name=?, file_path=?, updated_at=? WHERE id=?", (stem, new, now_str(), tid))
         _tpl_log(conn, f'Template renamed: "{os.path.basename(old)}" to "{stem}.btw"')
@@ -4029,7 +4233,7 @@ def api_template_move(tid):
         os.makedirs(dest_dir, exist_ok=True)
         shutil.move(old, new)
     except OSError as e:
-        return err(str(e))
+        return err(explain(e))
     with DB.connect() as conn:
         conn.execute("UPDATE btw_templates SET file_path=?, updated_at=? WHERE id=?", (new, now_str(), tid))
         _tpl_log(conn, f'Template "{os.path.basename(old)}" moved to {"/".join(parts) or "the top level"}')
@@ -4059,7 +4263,7 @@ def api_template_duplicate(tid):
     try:
         shutil.copy2(src, new)
     except OSError as e:
-        return err(str(e))
+        return err(explain(e))
     with DB.connect() as conn:
         nid = _tpl_register(conn, new)
         _tpl_log(conn, f'Template "{os.path.basename(row["file_path"])}" duplicated as "{stem}.btw"')
@@ -4084,7 +4288,7 @@ def api_template_replace(tid):
             shutil.copy2(path, _unique_path(os.path.join(
                 vdir, f"{stem} (replaced {datetime.now().strftime('%Y-%m-%d %H%M%S')}).btw")))
         except OSError as e:
-            return err(f"Couldn't keep the old version, so nothing was changed: {e}")
+            return err(f"Couldn't keep the old version, so nothing was changed: {explain(e)}")
     bad = _tpl_save_upload(f, path)
     if bad:
         return err(bad)
@@ -4108,7 +4312,7 @@ def api_template_remove(tid):
             os.makedirs(os.path.join(root, "_Removed"), exist_ok=True)
             shutil.move(path, _unique_path(os.path.join(root, "_Removed", os.path.basename(path))))
         except OSError as e:
-            return err(str(e))
+            return err(explain(e))
     with DB.connect() as conn:
         conn.execute("UPDATE btw_templates SET active=0, updated_at=? WHERE id=?", (now_str(), tid))
         _tpl_log(conn, f'Template "{os.path.basename(path)}" removed (the file is in _Removed)')
@@ -4129,13 +4333,11 @@ def api_template_version_download(tid, fname):
     row = _tpl_get(tid)
     root = _tpl_root()
     vdir = os.path.join(root, "_Previous versions")
-    try:
-        p = inside(vdir, os.path.basename(fname))
-    except ValueError:
-        return err("Version not found", 404)
     stem = os.path.splitext(os.path.basename(row["file_path"]))[0] if row else None
-    if not row or not os.path.basename(fname).startswith(stem + " (replaced ") or not os.path.isfile(p):
+    kept = next((v["file"] for v in _tpl_versions(root, stem) if v["file"] == fname), None) if row else None
+    if not kept:                                         # only a file that is listed for this template
         return err("Version not found", 404)
+    p = os.path.join(vdir, kept)
     return send_file(p, as_attachment=True, download_name=os.path.basename(p))
 
 
@@ -4148,13 +4350,13 @@ def api_template_folder_create():
     root = _tpl_root()
     if not os.path.isdir(root):
         return err("The Master Templates folder isn't reachable")
-    path = os.path.join(root, *parts)
+    path = inside(root, *parts)
     if os.path.exists(path):
         return err("That folder already exists")
     try:
         os.makedirs(path)
     except OSError as e:
-        return err(str(e))
+        return err(explain(e))
     return jsonify({"success": True, "path": "/".join(parts)})
 
 
@@ -4171,7 +4373,7 @@ def api_template_upload():
     if bad:
         return err(bad)
     try:
-        dest_dir = inside(root, os.path.join(root, *parts))
+        dest_dir = inside(root, *parts) if parts else root   # no folder: the top level
         dest = inside(root, os.path.join(dest_dir, stem + ".btw"))
     except ValueError:
         return err("That folder is outside Master Templates")
@@ -4180,7 +4382,7 @@ def api_template_upload():
     try:
         os.makedirs(dest_dir, exist_ok=True)
     except OSError as e:
-        return err(str(e))
+        return err(explain(e))
     bad = _tpl_save_upload(f, dest)
     if bad:
         return err(bad)
@@ -4266,7 +4468,25 @@ def _sync_templates() -> dict:
 @app.route("/api/templates/sync", methods=["POST"])
 def api_templates_sync():
     r = sync_templates()
+    if r["success"]:
+        threading.Thread(target=_make_pictures, daemon=True, name="template-pictures").start()
     return jsonify(r) if r["success"] else err(r["error"])
+
+
+def _make_pictures():
+    """Have BarTender make pictures for templates that have none, when that is switched on."""
+    settings = get_settings()
+    if not (settings["template_pictures_make"] and PICS.can_make()):
+        return
+    with DB.connect() as conn:
+        rows = [(r["id"], r["file_path"]) for r in conn.execute("SELECT id, file_path FROM btw_templates WHERE active=1 ORDER BY id DESC")]
+    try:
+        out = PICS.make_missing(settings, rows)
+    except PICS.PictureError as e:
+        print(f"  [TPL] pictures: {e}")
+        return
+    if out:
+        print(f"  [TPL] pictures: {sum(1 for w in out.values() if not w)} made, {sum(1 for w in out.values() if w)} not")
 
 
 def start_template_sync():
@@ -4277,6 +4497,8 @@ def start_template_sync():
                     if ok:
                         r = sync_templates()
                         print(f"  [TPL] {r['found']} templates, {r['added']} new" if r["success"] else f"  [TPL] {r['error']}")
+                        if r["success"]:
+                            _make_pictures()
             except Exception as e:
                 print(f"  [TPL] sync failed: {e}")
             time.sleep(6 * 3600)
@@ -4285,7 +4507,8 @@ def start_template_sync():
 
 @app.route("/api/templates/<int:tid>/thumbnail")
 def api_thumb_get(tid):
-    p = _thumb_for(tid)
+    row = _tpl_get(tid)
+    p = row and PICS.find(get_settings(), tid, row["file_path"])
     return send_file(p, max_age=0) if p else abort(404)
 
 
@@ -4307,6 +4530,52 @@ def api_thumb_delete(tid):
         _tpl_log(conn, f"Added picture removed from template {row['name']}")
         conn.commit()
     return jsonify({"success": True})
+
+
+def _picture(row):
+    """What the pages say about a template's picture: {"id", "name", "has", "older", "making", "why", "can_make", "added"}."""
+    settings, mine = get_settings(), PICS.added()
+    p, (now, why) = PICS.find(settings, row["id"], row["file_path"], mine), PICS.state(row["file_path"])
+    return {"id": row["id"], "name": row["name"], "has": bool(p), "older": bool(p) and PICS.older(p, row["file_path"]), "making": now == "making",
+            "why": why, "can_make": PICS.can_make(), "added": row["id"] in mine}
+
+
+@app.route("/api/templates/<int:tid>/picture", methods=["GET", "POST"])
+def api_template_picture(tid):
+    """GET: is there a picture, or is one being made. POST {"replace"}: make one with BarTender on the host PC."""
+    row = _tpl_get(tid)
+    if not row:
+        return err("Template not found", 404)
+    if request.method == "GET":
+        return jsonify(_picture(row))
+    if not PICS.can_make():
+        return err("BarTender pictures can only be made when Job Manager runs on a Windows PC with BarTender.")
+    if not os.path.isfile(row["file_path"]):
+        return err("The template file is no longer on disk", 404)
+    PICS.make_soon(get_settings(), row["file_path"], json_body().get("replace") is True)
+    return jsonify(_picture(row)), 202
+
+
+@app.route("/api/jobs/<int:job_id>/label-picture")
+def api_job_label_picture(job_id):
+    """The print preview while building a proof from a job: its template's picture. Without one, BarTender starts on it."""
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+        rows = [dict(r) for r in conn.execute("SELECT * FROM btw_templates WHERE active=1")]
+    if not job:
+        return err("Job not found", 404)
+    base = re.sub(r"^JOB-\d+ - ", "", re.split(r"[\\/]", job["template_path"] or "")[-1], flags=re.I).lower()
+    row = next((r for r in rows if base and re.split(r"[\\/]", r["file_path"])[-1].lower() == base), None)
+    if not row and not base:
+        best = match_templates(job["upc"] or "", job["customer"], job["label_size"] or "", job["part_number"] or "")["auto_id"]
+        row = next((r for r in rows if r["id"] == best), None)
+    if not row:
+        return jsonify({"id": None})
+    p = _picture(row)
+    if not p["has"] and not p["making"] and not p["why"] and p["can_make"] and get_settings()["template_pictures_make"] and os.path.isfile(row["file_path"]):
+        PICS.make_soon(get_settings(), row["file_path"])
+        p["making"] = True
+    return jsonify(p)
 
 
 @app.route("/api/templates/<int:tid>/thumbnail", methods=["POST"])
@@ -4332,7 +4601,7 @@ def api_thumb_put(tid):
 def _thumb_save(tid, data, ext):
     """Store a template's picture and return its path. The old one is only dropped once the new one is on disk."""
     ext = next(e for e in (".png", ".jpg", ".jpeg", ".gif", ".webp") if e == ext)
-    old = _thumb_for(tid)
+    old = PICS.added().get(int(tid))
     os.makedirs(THUMBNAIL_DIR, exist_ok=True)
     path = inside(THUMBNAIL_DIR, f"{int(tid)}{ext}")
     tmp = path + ".saving"
@@ -4357,10 +4626,10 @@ def api_template_pictures_import():
     problem, matches, unmatched, bad = TZIP.read(f.stream, rows)
     if problem:
         return err(problem)
-    have, new, had = _thumb_ids(), [], []
+    settings, mine, new, had = get_settings(), PICS.added(), [], []
     for file, t, data in matches:
         item = {"file": file, "id": t["id"], "template": t["name"]}
-        (had if str(t["id"]) in have else new).append((item, data))
+        (had if PICS.find(settings, t["id"], t["file_path"], mine) else new).append((item, data))
     todo = new + had if replace else new
     if apply and todo:
         saved = []
@@ -4421,7 +4690,7 @@ def api_job_data_files(job_id):
             pk = DATA_ROLLS.peek(_data_paths(job, [name])[0])
             files.append({"name": name, **pk, **DATA_ROLLS.guess_columns(pk["header"], pk["sample"], _sheet_epc_header(job))})
         except DATA_ROLLS.DataFileError as e:
-            files.append({"name": name, "error": str(e)})
+            files.append({"name": name, "error": explain(e)})
         except Exception:
             files.append({"name": name, "error": "This file couldn't be read. Is it open in Excel, or damaged?"})
     return jsonify({"files": files, "lpr": job["lpr"], "rolls": n_rolls, "rolls_started": started,
@@ -4445,7 +4714,7 @@ def api_rolls_from_data(job_id):
     try:
         lpr = _int(data.get("lpr"), "Labels per roll", required=True)
     except ValueError as e:
-        return err(str(e))
+        return err(explain(e))
     try:
         epc_col = int(data.get("epc_column"))
         serial_col = None if data.get("serial_column") in (None, "", -1, "-1") else int(data.get("serial_column"))
@@ -4467,7 +4736,7 @@ def api_rolls_from_data(job_id):
         try:
             p = DATA_ROLLS.plan(_data_paths(job, names), epc_col, serial_col, lpr)
         except DATA_ROLLS.DataFileError as e:
-            return err(str(e))
+            return err(explain(e))
         except Exception:
             return err("The data file couldn't be read. Is it open in Excel, or damaged?", 500)
         expected = job_total_qty_safe(job_id)
@@ -4523,7 +4792,7 @@ def _help_call(fn, *args):
     try:
         out = fn(*args)
     except HELP_STORE.HelpError as e:
-        return err(str(e))
+        return err(explain(e))
     return jsonify({"success": True, **(out if isinstance(out, dict) else {"id": out} if out is not None else {})})
 
 
@@ -4628,7 +4897,7 @@ def api_settings_save():
     data = json_body()
     allowed = {"btw_template_dir", "default_overage_pct", "backup_dir",
                "backup_interval_hours", "backup_auto", "backup_keep", "rewind_base_url", "printers",
-               "encoders", "auto_archive_hours", "auto_archive_cancelled"}
+               "encoders", "auto_archive_hours", "auto_archive_cancelled", "template_pictures_dir", "template_pictures_make", "proof_files_look"}
     for k, label in (("backup_interval_hours", "Hours between backups"), ("backup_keep", "Backups to keep")):
         if data.get(k) not in (None, ""):
             try:
@@ -4636,19 +4905,19 @@ def api_settings_save():
                     raise ValueError(f"{label} must be a whole number")
                 _int(data[k], label)
             except ValueError as e:
-                return err(str(e))
+                return err(explain(e))
     try:
         _overage(data.get("default_overage_pct"))
     except ValueError as e:
-        return err(str(e))
-    for k in ("btw_template_dir", "backup_dir", "rewind_base_url"):
+        return err(explain(e))
+    for k in ("btw_template_dir", "template_pictures_dir", "backup_dir", "rewind_base_url"):
         if not isinstance(data.get(k, ""), (str, type(None))):
             return err("Folders and addresses must be text")
     with DB.connect() as conn:
         for k, v in data.items():
             if k in allowed:
                 v = "" if v is None else v
-                if k in ("backup_auto", "auto_archive_cancelled"):
+                if k in ("backup_auto", "auto_archive_cancelled", "template_pictures_make", "proof_files_look"):
                     v = "1" if v in (True, "1", 1, "true") else "0"
                 if k == "printers":
                     v = clean_printers(v)
@@ -4668,6 +4937,7 @@ def api_settings_save():
 
 _backup_lock = threading.Lock()
 BACKUP_DEFAULT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "backups")
+PROOF_FILES_EVERY = 1800             # seconds between looks for new proof PDFs
 BACKUP_STARTUP_DELAY = 30            # seconds after start before an overdue backup is taken
 _STARTED = time.time()
 _backup_state = {"last_ok_at": None, "last_file": None, "last_error": None, "last_error_at": None, "verify": None}
@@ -4753,8 +5023,8 @@ def make_backup(label=""):
             _backup_state.update(verify=check, last_error=msg, last_error_at=time.time())
             return {"success": False, "error": msg, "file": failed, "verify": check}
         except Exception as e:
-            _backup_state.update(last_error=str(e), last_error_at=time.time())
-            return {"success": False, "error": str(e)}
+            _backup_state.update(last_error=explain(e), last_error_at=time.time())
+            return {"success": False, "error": explain(e)}
         finally:
             if part and os.path.exists(part):
                 try: os.remove(part)
@@ -5133,9 +5403,9 @@ def api_serials_change(upc):
             r = {"changed": True, **a}
             msg = f"UPC {upc}: reserved {a['start']:,}–{a['end']:,} — {note}"
     except SS.SerialsOffline as e:
-        return err(f"{e} Nothing was changed.", 423)
+        return err(f"{explain(e)} Nothing was changed.", 423)
     except ValueError as e:
-        return err(str(e))
+        return err(explain(e))
     if r.get("changed"):
         with DB.connect() as conn:
             log_activity(conn, "serials", None, msg, who); conn.commit()
@@ -5152,9 +5422,9 @@ def api_serials_resolve(row_id):
     try:
         row = SS.resolve_conflict(row_id, who, note)
     except SS.SerialsOffline as e:
-        return err(str(e), 423)
+        return err(explain(e), 423)
     except ValueError as e:
-        return err(str(e))
+        return err(explain(e))
     with DB.connect() as conn:
         log_activity(conn, "serials", None, f"Serial conflict for {row['job_number']} (UPC {row['upc']}, "
                      f"{row['start']:,}–{row['end']:,}) reviewed: {note}. The range stays recorded.", who)
@@ -5249,7 +5519,7 @@ def tool_database():
                 qty_db = _int(data.get("qty_db"), "Qty per DB file")
                 overage = _overage(data.get("overage_pct"))
             except ValueError as e:
-                return err(str(e))
+                return err(explain(e))
             who = text_of(data, "operator")[:40] or actor()
             reason = text_of(data, "note")[:120]
             if not who or not reason:
@@ -5259,9 +5529,9 @@ def tool_database():
             try:
                 a = SS.reserve(upc, label, total, f"Tools database: {reason}", who=who)
             except SS.SerialsOffline as e:
-                return err(f"{e} The Tools page never gives out serials without the registry.", 423)
+                return err(f"{explain(e)} The Tools page never gives out serials without the registry.", 423)
             except ValueError as e:
-                return err(str(e))
+                return err(explain(e))
             start = a["start"]
             with DB.connect() as conn:
                 log_activity(conn, "serials", None, f"Tools: {total:,} serials {start:,}–{a['end']:,} for UPC {upc} "
@@ -5292,7 +5562,8 @@ def tool_database():
 @app.errorhandler(500)
 def _err500(e):
     if request.path.startswith("/api/"):
-        return err(f"Server error: {getattr(e, 'original_exception', e)}", 500)
+        return err("Server error. Try again; if it keeps happening, tell your Encoding Lead "
+                   "(details are in the Job Manager window on the host PC).", 500)
     return e
 
 
@@ -5337,6 +5608,7 @@ if __name__ == "__main__":
     start_template_sync()
     start_serial_keeper()
     start_auto_archive()
+    start_proof_files()
     if UPDATE_CHECK:
         UPDATES.start(APP_VERSION)
     print(f"[APP] Job Manager {APP_VERSION} is running.")
