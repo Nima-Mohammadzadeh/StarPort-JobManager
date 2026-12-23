@@ -79,7 +79,7 @@ Everyone sees the reason, also on the handheld. **Change** updates it. **Resume 
 
 ### Will it be done on time? {#forecast}
 
-Open jobs show an estimate under Rolls on the Jobs list, in job details and in Roll tracking.
+Open jobs show an estimate beside the status on the Jobs list, in job details and in Roll tracking.
 
 | Label | Meaning |
 |---|---|

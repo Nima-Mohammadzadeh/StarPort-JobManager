@@ -164,7 +164,11 @@ table.jobs{width:100%;border-collapse:collapse}
 .fcst-l1{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}.fcst p{margin:4px 0 0;overflow-wrap:anywhere}.fcst .why{color:var(--ink)}.fcst small{display:block;margin-top:4px;color:var(--muted);font-size:12.5px}
 .fc-ahead{background:var(--blue-soft);color:var(--blue)}.fc-on_track{background:var(--green-soft);color:var(--green)}.fc-at_risk{background:var(--amber-soft);color:var(--amber)}.fc-behind{background:var(--red-soft);color:var(--red)}.fc-insufficient{background:var(--sunk);color:var(--ink-2,var(--ink));border:1px solid var(--line-strong)}
 .attn-kind.k-forecast{background:var(--red-soft);color:var(--red)}
-.fcst-t{display:block;margin-top:3px;font-size:12.5px;color:var(--muted)}.fcst-t .pill{font-size:11.5px;padding:1px 7px}
+.st-fc{display:flex;align-items:center;gap:4px 10px}.st-main{flex:1 1 100px;min-width:96px}.st-fc [data-fcst-row],.th-fc{flex:0 0 126px;white-space:nowrap}.jobs.no-fcst :is([data-fcst-row],.th-fc){display:none}
+.jobs.g-status .st-main{display:none}.jobs.g-status.no-fcst .c-stat{display:none}
+@container app (max-width:1400px){.jobs.g-none .st-fc{flex-wrap:wrap}.jobs.g-none .th-fc{display:none}.jobs:not(.no-fcst):not(.g-customer) .item{max-width:150px}.jobs.g-customer:not(.no-fcst) .item{max-width:190px}}
+@container app (max-width:1220px){.jobs.g-customer .st-fc{flex-wrap:wrap}.jobs.g-customer .th-fc{display:none}.jobs.g-customer:not(.no-fcst) .item{max-width:150px}}
+.fcst-t{display:block;font-size:12.5px;color:var(--muted)}.fcst-t .pill{font-size:11px;padding:1px 6px}
 .ph-days{display:flex;flex-wrap:wrap;gap:6px 14px}.ph-shift{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:6px}.ph-shift .i{width:130px}
 .hold-band.proof-band{background:var(--amber-soft);color:var(--amber);flex-wrap:wrap}.proof-band>div{min-width:200px}
 .rdy-n{display:flex;align-items:center;gap:10px}
@@ -682,7 +686,7 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 .grp-btn .gmeta{color:var(--muted);font-size:12.5px}
 .grp-btn .gbar{width:90px;height:5px;background:#D9E0E6;border-radius:3px;overflow:hidden}
 .grp-btn .gbar i{display:block;height:100%;background:var(--green)}
-.jobs.g-customer .c-cust,.jobs.g-status .c-stat{display:none}
+.jobs.g-customer .c-cust{display:none}
 .jobs.g-customer .c-tk{padding-left:22px}
 .jobs.d-compact td{padding:4px 9px}
 .jobs.d-compact .tk{font-size:14px}
@@ -1655,7 +1659,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     <div class="with-feed">
       <div class="attn" id="attn" hidden></div>
       <div class="tablewrap jobs-wrap"><table class="jobs" id="jobs-table">
-        <thead><tr><th class="c-tk">Ticket</th><th class="c-cust">Customer</th><th>Item</th><th class="hide-md">Label size</th><th class="num">Qty</th><th>Due</th><th>Rolls</th><th class="c-stat">Status</th><th class="hide-lg">Created</th></tr></thead>
+        <thead><tr><th class="c-tk">Ticket</th><th class="c-cust">Customer</th><th>Item</th><th class="hide-md">Label size</th><th class="num">Qty</th><th>Due</th><th>Rolls</th><th class="c-stat"><span class="st-fc"><span class="st-main">Status</span><span class="th-fc">Forecast</span></span></th><th class="hide-lg">Created</th></tr></thead>
         <tbody id="jobs-body"><tr><td colspan="9"><div class="empty">Loading jobs…</div></td></tr></tbody>
       </table></div>
       <div class="side">
@@ -2636,7 +2640,7 @@ function renderJobs() {
   const rows = JOBS.filter(filterFn(STATUS_FILTER));
   const today = localIso();
   const tbl = $('#jobs-table');
-  tbl.className = `jobs g-${GROUP_BY} d-${DENSITY}`;
+  tbl.className = `jobs g-${GROUP_BY} d-${DENSITY}${FCST.hours_set ? '' : ' no-fcst'}`;
   $('#group-by').value = GROUP_BY;
   document.querySelectorAll('#density-seg button').forEach(b => { const on = b.dataset.d === DENSITY; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   $('#grp-toggle-all').hidden = GROUP_BY === 'none';
@@ -2648,8 +2652,8 @@ function renderJobs() {
       <td class="hide-md nw">${esc(j.label_size || '')}</td>
       <td class="num data">${fmt(j.quantity)}</td>
       <td class="nw">${dueHtml(j, today)}</td>
-      <td>${strip(j.roll_done, j.roll_total, (j.roll_running || 0) + (j.roll_paused || 0))}<span data-fcst-row="${j.id}">${fcRow(FCST.jobs[j.id], FCST.hours_set, esc)}</span></td>
-      <td class="c-stat"><span class="pill ${stc(j.status)}">${esc(j.status)}</span>${j.hold ? `<div class="hold-why">${esc(holdText(j.hold))}</div>` : ''}${readyShort(j)}</td>
+      <td>${strip(j.roll_done, j.roll_total, (j.roll_running || 0) + (j.roll_paused || 0))}</td>
+      <td class="c-stat"><div class="st-fc"><div class="st-main"><span class="pill ${stc(j.status)}">${esc(j.status)}</span>${j.hold ? `<div class="hold-why">${esc(holdText(j.hold))}</div>` : ''}${readyShort(j)}</div><span class="nw" data-fcst-row="${j.id}">${fcRow(FCST.jobs[j.id], FCST.hours_set, esc)}</span></div></td>
       <td class="hide-lg sub nw">${day(j.created_at)}</td>
     </tr>`;
   if (!rows.length) {
@@ -2694,11 +2698,11 @@ function fcWhen(s) {
   return d.toLocaleDateString('en-US', {weekday: 'short', month: 'numeric', day: 'numeric'}) + ' ' + d.toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'});
 }
 function fcHours(h) { return h < 1 ? 'under 1 production hour' : `${h < 10 ? +h.toFixed(1) : Math.round(h)} production hours`; }
-/* Under the roll progress in the jobs list. Quiet until the production hours are filled in; job details say what is missing. */
+/* Right of the status in the jobs list, or under it on a narrow screen. Hidden until the production hours are filled in; job details say what is missing. */
 function fcRow(f, hoursSet, esc) {
   if (!f || !hoursSet) return '';
   if (f.state === 'insufficient') return `<span class="fcst-t" title="${esc(f.missing.join(' '))}"><span class="pill fc-insufficient">${esc(f.label)}</span></span>`;
-  return `<span class="fcst-t"><span class="pill fc-${f.state}">${esc(f.label)}</span>${f.finish ? `<br>est. ${esc(fcWhen(f.finish))}` : ''}</span>`;
+  return `<span class="fcst-t"><span class="pill fc-${f.state}">${esc(f.label)}</span>${f.finish ? `<br>est. ${esc(fcWhen(f.finish).replace(/^\w+, /, ''))}` : ''}</span>`;
 }
 /* The block in job details and Roll tracking. */
 function fcBox(f, at, esc) {
@@ -6727,6 +6731,7 @@ async function saveRewind(btn) {
 /* Will each open job be done on time? Worked out by the server (forecast.py); this only shows it. */
 async function loadForecasts() {
   try { FCST = await api('/api/forecasts'); } catch (_) { return; }      // keep the last one: it shows when it was worked out
+  $('#jobs-table').classList.toggle('no-fcst', !FCST.hours_set);
   document.querySelectorAll('[data-fcst-row]').forEach(el => { el.innerHTML = fcRow(FCST.jobs[el.dataset.fcstRow], FCST.hours_set, esc); });
   document.querySelectorAll('[data-fcst]').forEach(el => { el.innerHTML = fcBox(FCST.jobs[el.dataset.fcst], FCST.calculated_at, esc); });
 }

@@ -17,7 +17,7 @@ const NONE = {...F, state: 'insufficient', label: 'Insufficient Data', finish: n
 test('the list shows the state and an estimated finish', () => {
   const h = fcRow(F, true, esc);
   assert.match(h, /fc-behind">Behind Schedule/);
-  assert.match(h, /est\. Tue, 12\/22 10:30 AM/);
+  assert.match(h, /est\. 12\/22 10:30 AM/);
 });
 test('the list is quiet for jobs without a forecast and until the hours are set', () => {
   assert.strictEqual(fcRow(undefined, true, esc), '');
