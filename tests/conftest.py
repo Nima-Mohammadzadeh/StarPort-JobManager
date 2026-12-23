@@ -12,7 +12,7 @@ import pytest
 
 SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP_MODULES = ("config", "db", "migrations", "job_build", "serial_registry", "serial_store", "sheet_serials", "generators", "custom_sheets", "checklist_generator", "data_rolls",
-               "lists", "stock_parts", "proofs", "rollprint", "holds", "job_proof", "ready", "epc_sample", "attention", "host_stop", "proof_library", "proof_todo", "proof_pdf", "help_pages", "help_store", "update", "update_check", "app", "backup", "restore_backup", "import_old")
+               "lists", "stock_parts", "ribbon_stock", "suggestions", "proofs", "rollprint", "holds", "job_proof", "ready", "epc_sample", "attention", "host_stop", "proof_library", "proof_todo", "proof_pdf", "help_pages", "help_store", "update", "update_check", "app", "backup", "restore_backup", "import_old")
 
 
 # No test may reach a real printer. The test config turns printing off; this is the backstop, in place for the whole run

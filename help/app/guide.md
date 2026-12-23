@@ -177,6 +177,12 @@ Nothing here creates a job.
 - **Roll tracker from data file:** cuts a job's data file into rolls. Check the preview before you replace the tracker.
 - **Serial numbers:** look up every range used for a UPC. Only the Encoding Lead reserves or records serials.
 
+**Fill from ticket #** copies an existing job's details into the form. The job doesn't change.
+
+In **Ribbon inventory**, press **+ In** when rolls arrive and **− Out** when they're used.
+
+Send an idea or a problem from the **Suggestions box**. **Open suggestions hub** lists them all.
+
 **Customer data sheets** is for a customer whose labels carry their own numbers instead of a UPC. Set the columns and the first serial once. New job then picks the sheet when you type that customer. It shows the saved prefix and the next label's numbers, so nothing is made up or typed again.
 
 The first serial is the last number the customer ever used, plus 1. Check their last sheet or proof first.

@@ -297,6 +297,16 @@ if up1:
          {"on": f"{datetime.now():%Y-%m-%d}", "by": "Kim Alvarez", "reference": "Email from Kim, new price line"}, headers={"X-Operator": "Dana"})
 print("proofs seeded")
 
+# Tools: ribbon on some jobs, a few rolls on hand, and suggestions in each state.
+for i, mat, color in ((0, "Paper", ""), (1, "Paper", ""), (2, "BOPP", ""), (4, "Clear Wet", "H-GLD-80-Z")):
+    c.patch(f"/api/jobs/{ids[i]}", json={"material": mat, "ribbon_color": color, "operator": "Dana"})
+for code, width, n in (("AWXFH", '2.56"', 20), ("AXR1", '4.33"', 6)):
+    post("/api/ribbon/inventory", {"code": code, "width": width, "on_hand": n, "operator": "Dana"})
+sent = [post("/api/suggestions", {"text": t, "name": who})["result"] for t, who in (
+    ("Put the label size on the roll sheet in bigger type.", "Priya"), ("A second scanner at the rewind table.", ""),
+    ("Show the due date on the floor page.", "Sam"))]
+post(f"/api/suggestions/{sent[0]}/complete", {"by": "Dana"})
+
 # Tools > Customer data sheets: one that a job uses.
 key = post("/api/custom-sheets", {"customer": "Northline Labs", "first_serial": 1201, "epc_column": "EPC", "operator": "Dana", "columns": [
     {"header": "Prefix", "type": "text", "value": "4E4C5200000000"}, {"header": "Serial", "type": "serial", "digits": 10, "base": "dec"},

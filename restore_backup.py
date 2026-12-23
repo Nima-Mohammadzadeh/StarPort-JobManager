@@ -19,6 +19,8 @@ Rules it never breaks
   • Job numbers never go backwards, so a job number is never used twice.
   • Proofs are never lost. The proofs, versions, approvals and inlays here now are kept whatever is
     chosen for jobs, and proofs only the backup has are added.
+  • The ribbon count and the suggestions box here now are kept. The backup's are used only when
+    there is nothing here.
   • Customer data sheets set up in Tools here now are kept. One only the backup has is added,
     retired if there are any here.
   • Before changing anything it copies the current database, registry, previews and
@@ -58,6 +60,8 @@ import custom_sheets as CUSTOM                 # noqa: E402
 from generators import DATA_SHEETS             # noqa: E402
 import holds as HOLDS                          # noqa: E402
 import ready as READY                          # noqa: E402
+import ribbon_stock as RSTOCK                  # noqa: E402
+import suggestions as SUGGEST                  # noqa: E402
 import migrations as MIG                       # noqa: E402
 import backup                                  # noqa: E402
 from import_old import merge_registry          # noqa: E402
@@ -259,6 +263,7 @@ def print_plan(p):
     print("  Data sheets     : " + ", ".join(f"{DATA_SHEETS.get(k, {}).get('customer', k)} next {v:,}" for k, v in sorted(p["sheet_next_before"].items()))
           + ". Their logs are merged; no number is reused.")
     print("  Proofs          : all proofs here are kept, and any only the backup has are added.")
+    print("  Tools           : the ribbon count and suggestions here are kept.")
     if p["conflict"]:
         print("-" * 66)
         print(f"  Work since the backup: {len(p['new_jobs'])} new job(s), {len(p['changed_jobs'])} changed job(s)")
@@ -448,6 +453,17 @@ def _restore_proofs(cur, new):
     return len(version_ids)
 
 
+def _keep_tools(cur, new):
+    """The ribbon count and the suggestions here now replace the backup's; an empty one here leaves the backup's."""
+    for tables in (("ribbon_stock", "ribbon_stock_log"), ("suggestions",)):
+        if not _cols(cur, tables[0]) or not cur.execute(f"SELECT 1 FROM {tables[0]}").fetchone():
+            continue
+        for t in tables:
+            new.execute(f"DELETE FROM {t}")
+            for r in cur.execute(f"SELECT * FROM {t}"):
+                _insert(new, t, r)
+
+
 def _renumber(entry, version_ids):
     """An approval's log line lists the versions it replaced by id, and undoing it reads them: point them at the new ids."""
     if entry["kind"] != "approved":
@@ -471,6 +487,8 @@ def _build_db(tmp, keep, plan):
         CUSTOM.init_schema(new)                   # ...or the customer data sheets set up in Tools
         HOLDS.init_schema(new)                    # ...or the reasons for holds
         READY.init_schema(new)                    # ...or the Ready to run checklist
+        RSTOCK.init_schema(new)                   # ...or the ribbon count
+        SUGGEST.init_schema(new)                  # ...or the suggestions box
         for step in (MIG._v5_attention, MIG._v6_proofs, MIG._v7_inlays, MIG._v10_requests, MIG._v11_job_proof,
                      MIG._v12_proof_facts):
             step(new)                             # ...or proofs; each is safe to run again at the next start
@@ -504,6 +522,7 @@ def _build_db(tmp, keep, plan):
                     new.execute("INSERT INTO activity (ts, job_id, kind, actor, message) VALUES (?,?,?,?,?)",
                                 (a["ts"], id_map.get(a["job_id"]), a["kind"], a["actor"], a["message"]))
             proofs_added = _restore_proofs(cur, new)
+            _keep_tools(cur, new)
             # Settings: the current ones win (folder paths, schedule), job numbers never go back.
             for r in cur.execute("SELECT key, value FROM app_settings"):
                 new.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)", (r["key"], r["value"]))

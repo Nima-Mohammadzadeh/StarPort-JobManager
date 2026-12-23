@@ -31,7 +31,9 @@ COLORED = [
     {"name": "RL GENIUS CSO DC200RD 80mmx300m", "color": "Red", "mm": 80},
     {"name": "RL GENIUS CSO DC200Swe 80mmx300m", "color": "White", "mm": 80},
 ]
+COLORED_ROLL_M = 300.0    # metres on a roll of every colored ribbon (Brett)
 for _c in COLORED:
+    _c["roll_m"] = COLORED_ROLL_M
     _c["inches"] = round(_c["mm"] / 25.4, 2)          # 110mm -> 4.33, 80mm -> 3.15
     _c["width"] = f'{_c["inches"]:g}"'
 
@@ -125,6 +127,66 @@ def callout(material, label_size, color=None):
         text = f"{code} {width}" if width else f"{code} (label size needed for the width)"
     return {"code": code, "width": width, "color": shade or color, "colored": bool(color),
             "material": mat, "text": text, "too_narrow": too_narrow}
+
+
+def catalog():
+    """Every ribbon the shop stocks, in the order the inventory lists them: each standard ribbon in both
+    widths, then the colored ribbons at their own width. [{code, width, color}]"""
+    out, seen = [], set()
+    for code in RIBBONS.values():
+        if code not in seen:
+            seen.add(code)
+            out += [{"code": code, "width": w, "color": None} for w in (NARROW, WIDE)]
+    out += [{"code": c["name"], "width": c["width"], "color": c["color"]} for c in COLORED]
+    return out
+
+
+# ── how much ribbon a job uses ───────────────────────────────────────────────
+# Ribbon runs the length of the label plus the gap to the next one, for every label printed.
+# The standard ribbons' roll length, the gap and a setup/waste allowance are shared settings;
+# a stocked colored ribbon brings its own roll length.
+DEFAULT_ROLL_M = 450.0          # Brett confirmed 450 m for AWXFH / AXR1 / AWR1
+DEFAULT_REORDER_AT = 12.0       # Brett: fewer than 12 rolls left = reorder
+DEFAULT_GAP_IN = 0.125
+DEFAULT_WASTE_PCT = 2.0
+_HANGTAG = re.compile(r"hang[\s_-]*tags?\b", re.I)
+
+
+def is_hangtag(*texts):
+    """Hang tags run butted together with no gap between them (Brett). Found from the item / part text."""
+    return any(_HANGTAG.search(str(t or "")) for t in texts)
+
+
+def label_length(label_size):
+    """Length along the roll in inches: the second number of the label size, or None."""
+    nums = _NUM.findall(str(label_size or ""))
+    if len(nums) < 2:
+        return None
+    v = float(nums[1])
+    return v if v > 0 else None
+
+
+def roll_length_m(ribbon, standard_m=DEFAULT_ROLL_M):
+    """Metres on one roll of this ribbon (a callout dict)."""
+    c = colored_ribbon((ribbon or {}).get("code"))
+    return c["roll_m"] if c else float(standard_m)
+
+
+def estimate(ribbon, label_size, labels, roll_m=DEFAULT_ROLL_M, gap_in=DEFAULT_GAP_IN, waste_pct=DEFAULT_WASTE_PCT):
+    """Ribbon a job will use, or None when there is no ribbon, no label count or no label length.
+    {labels, metres, roll_m, rolls (exact), pull (whole rolls to take from stock), text}"""
+    length = label_length(label_size)
+    labels = int(labels or 0)
+    if not ribbon or not length or labels <= 0:
+        return None
+    per_roll = roll_length_m(ribbon, roll_m)
+    metres = labels * (length + max(0.0, float(gap_in))) * 0.0254 * (1 + max(0.0, float(waste_pct)) / 100)
+    rolls = metres / per_roll if per_roll > 0 else 0
+    pull = max(1, -(-int(round(rolls * 1000)) // 1000))          # ceiling, ignoring float dust
+    return {"labels": labels, "metres": round(metres, 1), "roll_m": per_roll, "rolls": round(rolls, 2), "pull": pull,
+            "gap_in": max(0.0, float(gap_in)),
+            "text": f"{rolls:.2f} rolls ({round(metres):,} m of {per_roll:g} m rolls): pull {pull}"
+                    + (" (no gap)" if float(gap_in) == 0 else "")}
 
 
 def with_ribbon(job):
