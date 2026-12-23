@@ -13,6 +13,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Removed
+- The light and dark button in the top bar. Pick your theme in Settings > Appearance. The floor and rewind pages keep theirs, because they have no Settings.
+
 ## [3.14.0] - 2026-12-23
 
 ### Added
