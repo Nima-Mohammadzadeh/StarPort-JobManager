@@ -12,7 +12,7 @@ import pytest
 
 SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP_MODULES = ("config", "db", "migrations", "job_build", "serial_registry", "serial_store", "sheet_serials", "safe", "generators", "custom_sheets", "checklist_generator", "data_rolls",
-               "lists", "stock_parts", "proofs", "rollprint", "holds", "job_proof", "ready", "epc_sample", "attention", "proof_library", "proof_renewals", "proof_followups", "proof_jobs", "proof_todo", "proof_pdf", "proof_files", "template_pictures", "help_pages", "help_store", "app", "backup", "restore_backup", "import_old")
+               "lists", "stock_parts", "proofs", "rollprint", "holds", "job_proof", "ready", "epc_sample", "attention", "proof_library", "proof_renewals", "proof_followups", "proof_jobs", "proof_todo", "proof_pdf", "proof_files", "template_pictures", "help_pages", "help_store", "update", "update_check", "app", "backup", "restore_backup", "import_old")
 
 
 # No test may reach a real printer. The test config turns printing off; this is the backstop, in place for the whole run
@@ -132,7 +132,7 @@ def jm(tmp_path):
     with open(os.path.join(root, "config.ini"), "w") as fh:
         fh.write(f"[paths]\ndatabase =\nserial_registry =\nz_drive_base = {h.customers}\n"
                  f"[proofs]\nregistry = {os.path.join(root, 'no_proofs', 'Proof_Registry.xlsx')}\n"      # never the real one on the share
-                 "auto_print = 0\n[printing]\nroll_sheet = off\n"      # never print from a test
+                 "auto_print = 0\n[updates]\ncheck = no\n[printing]\nroll_sheet = off\n"      # never print from a test
                  "[checklist]\nnew_jobs = no\n"          # most tests start a job straight away; test_ready.py turns it on
                  "[server]\nhost = 127.0.0.1\nport = 5999\n")
     h.load()

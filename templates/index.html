@@ -445,6 +445,9 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 .toast.bad{background:var(--red)}
 .loaderr{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px;padding:8px 12px;border:1px solid var(--red);border-radius:var(--r);background:var(--red-soft);color:var(--red-ink);font-size:13.5px;font-weight:550}
 .floor-list .loaderr{margin:8px}
+.upd{margin:0 0 14px;padding:10px 14px;border:1px solid var(--amber);border-left-width:5px;border-radius:var(--r);background:var(--amber-soft);color:var(--amber-ink);font-size:13.5px}
+.upd-row{display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap}.upd-row b{font-size:14.5px}.upd-row .btn{margin-left:auto}
+.upd details{margin-top:4px}.upd summary{cursor:pointer;font-weight:600;width:max-content}.upd ul{margin:6px 0 2px;padding-left:20px;max-height:200px;overflow:auto}
 .jp-warn ul{margin:4px 0 8px;padding-left:18px}
 .toast.sticky{display:flex;align-items:center;gap:12px}
 .toast-x{flex:none;border:1px solid rgba(255,255,255,.6);background:transparent;color:inherit;border-radius:var(--r);padding:3px 10px;font-weight:600;cursor:pointer}
@@ -1621,6 +1624,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 </header>
 
 <main>
+  <div class="upd" id="update-alert" role="status" hidden></div>
   <!-- Jobs -->
   <section class="view on" id="v-jobs">
     <div class="bar">
@@ -7142,10 +7146,30 @@ async function tipPutBack(id) {
   toast('Tip is back'); helpReload('team/' + id);
 }
 
+/* ───────────────────────── update alert ───────────────────────── */
+/* update-logic:start */
+/* '' = nothing to say. The server was updated while this page was open, or a newer release is out. */
+function updateAlertHtml(server, update, page, esc) {
+  if (server && server !== page) return `<div class="upd-row"><b>Job Manager was updated to ${esc(server)}</b><span>Finish what you are typing, then reload this page.</span><button class="btn sm" onclick="location.reload()">Reload</button></div>`;
+  if (!update) return '';
+  const notes = (update.notes || []).map(n => `<li>${esc(n)}</li>`).join('');
+  return `<div class="upd-row"><b>Update required: Job Manager ${esc(update.version)}</b><span>This is ${esc(page)}. On the host PC, open <b>update.bat</b> in the Job Manager folder.</span></div>`
+    + (notes ? `<details><summary>What's new</summary><ul>${notes}</ul></details>` : '');
+}
+/* update-logic:end */
+const PAGE_VERSION = '{{ version }}';
+let UPDATE_HTML = '';
+function showUpdateAlert(server, update) {
+  const h = updateAlertHtml(server, update, PAGE_VERSION, esc);
+  if (h === UPDATE_HTML) return;             // unchanged: leave What's new open
+  UPDATE_HTML = h; const el = $('#update-alert'); el.innerHTML = h; el.hidden = !h;
+}
+
 /* ───────────────────────── live refresh ───────────────────────── */
 async function poll() {
   try {
-    const {stamp, serials, backup, proofs_open} = await api('/api/stamp');
+    const {stamp, serials, backup, proofs_open, version, update} = await api('/api/stamp');
+    showUpdateAlert(version, update);
     showSerialStatus(serials); showBackupStatus(backup); proofsOpenCount(proofs_open || 0);
     if (STAMP && stamp !== STAMP && !document.querySelector('.ov.on')) {
       if ($('#v-proofs').classList.contains('on')) loadProofs();

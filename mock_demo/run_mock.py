@@ -52,6 +52,9 @@ print_command = rem
 
 [printing]
 roll_sheet = off
+
+[updates]
+check = no
 """)
 
 env = dict(os.environ, JM_NO_BROWSER="1")
