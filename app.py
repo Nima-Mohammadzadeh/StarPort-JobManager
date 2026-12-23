@@ -2091,6 +2091,13 @@ def api_reprints(job_id):
         return jsonify({"requests": REPRINTS.view(conn, job)})
 
 
+_MARK_ID = re.compile(r"[A-Za-z0-9-]{1,64}")
+
+
+def _bad_mark_id():
+    return err("The mark has no usable ID. Reload the page.")
+
+
 def _saved_mark(conn, job_id, uid):
     """The answer for a uid that was saved or removed before, or None."""
     saved = REPRINTS.find_mark(conn, uid)
@@ -2120,8 +2127,8 @@ def api_reprint_mark(job_id):
     The tags are looked up before the write lock is taken: a lookup can read the share and the serial registry."""
     data = json_body()
     uid, who = text_of(data, "uid"), _reprint_who(data)
-    if not re.fullmatch(r"[A-Za-z0-9-]{1,64}", uid):
-        return err("The mark has no usable ID. Reload the page.")
+    if not _MARK_ID.fullmatch(uid):
+        return _bad_mark_id()
     resets = data.get("resets")                      # how often the roll had been reset when the label was marked
     if resets is not None and type(resets) is not int:
         return err("The mark's reset count isn't a number. Reload the page.")
@@ -2169,14 +2176,15 @@ def api_reprint_mark(job_id):
 
 @app.route("/api/jobs/<int:job_id>/reprints/marks/<uid>", methods=["DELETE"])
 def api_reprint_unmark(job_id, uid):
+    if not _MARK_ID.fullmatch(uid):
+        return _bad_mark_id()
     who = _reprint_who(json_body())
     if not who:
         return err("Enter your name first")
     with DB.connect() as conn:
         if (blocked := _reprint_blocked(_lock_job(conn, job_id))):
             return blocked
-        if (not REPRINTS.remove_mark(conn, job_id, uid, who, datetime.now())
-                and not REPRINTS.was_dropped(conn, job_id, uid)):
+        if not REPRINTS.remove_mark(conn, job_id, uid, who, datetime.now()):
             return err("That mark isn't in your draft.", 409)
         conn.commit()
     return jsonify({"success": True})

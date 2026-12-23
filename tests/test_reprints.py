@@ -199,7 +199,6 @@ def test_refusals(jm):
     _refused(d.send("  "), "name")
     _refused(d.remove("have", ""), "name")
     _refused(d.remove("have", "Lee"), "your draft")                          # own draft only
-    _refused(d.remove("nothing"), "your draft")
 
     d.sql("UPDATE job_rolls SET quantity=quantity+1 WHERE job_id=? AND roll_number=1", d.id)
     assert [r["can_mark"] for r in d.client.get(f"/api/rewind/jobs/{d.id}").get_json()["rolls"]][:2] == [False, True]
@@ -225,6 +224,40 @@ def test_refusals(jm):
     _refused(d.client.post("/api/jobs/9999/reprints/marks", json=good), "not found")
     assert d.client.get("/api/jobs/9999/reprints").status_code == 404
     assert d.rows() == before
+
+
+def test_removing_a_mark_the_server_never_saw(jm):
+    """The device may have sent it without getting a reply, and the add can still be on its way."""
+    d, other = Desk(jm), Desk(jm, 2)
+    assert d.remove("late").get_json() == {"success": True}
+    assert d.remove("late").status_code == 200                               # asked twice
+    late = d.post(d.body("late", 5))
+    _refused(late, "This mark was removed.")
+    assert late.get_json()["dropped"] is True
+    _refused(other.post(other.body("late", 5)), "removed")
+    assert d.rows() == (0, 0)
+    assert d.sql("SELECT uid, job_id, reason FROM reprint_dropped") == [("late", d.id, "removed")]
+    _refused(other.remove("late"), "your draft")                             # known, but on another job
+
+
+def test_removing_what_is_not_yours_is_still_refused(jm):
+    d, other = Desk(jm), Desk(jm, 2)
+    d.mark("lee", 1, who="Lee")
+    d.mark("sent", 2)
+    assert d.send().status_code == 200
+    other.mark("other", 3)
+    for uid in ("lee", "sent", "other"):
+        _refused(d.remove(uid), "your draft")
+    for uid in ("a_b", "x" * 65, "%C3%A91"):
+        assert d.remove(uid).status_code == 400, uid
+    _refused(d.client.delete("/api/jobs/9999/reprints/marks/new", json={"operator": "Dana"}), "not found")
+    for column, value in (("archived_at", "2026-12-22 10:00:00"), ("status", "Cancelled")):
+        was = d.sql(f"SELECT {column} FROM jobs WHERE id=?", d.id)[0][0]
+        d.sql(f"UPDATE jobs SET {column}=? WHERE id=?", value, d.id)
+        _refused(d.remove("new"), value.lower() if column == "status" else "archived")
+        d.sql(f"UPDATE jobs SET {column}=? WHERE id=?", was, d.id)
+    assert d.sql("SELECT COUNT(*) FROM reprint_dropped") == [(0,)]
+    assert d.rows()[1] == 3
 
 
 def test_warns_when_elsewhere(jm):

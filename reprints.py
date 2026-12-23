@@ -8,8 +8,8 @@ building until its file is ready or has failed, then printed. files and error st
 again, but are only shown when they apply. job_rolls.rewound_at and
 rewound_by say who finished rewinding a roll, and resets
 counts how often it went back to not started. A mark that was removed leaves its uid in reprint_dropped, so
-a retry can't bring it back. _meta db_id tells one database from another, so a mark saved on
-a device only goes to the database it was made on.
+a retry can't bring it back; roll_number is 0 when the mark was never saved here. _meta db_id tells one
+database from another, so a mark saved on a device only goes to the database it was made on.
 """
 import json
 import uuid
@@ -253,21 +253,32 @@ def add_mark(conn, job, roll, uid, serial_a, serial_b, reason, who, now):
     return find_mark(conn, uid)[1]
 
 
-def _drop(conn, job_id, items, reason, now):
-    """Delete items, keeping each uid so it is never saved again."""
+def _remember_dropped(conn, job_id, marks, reason, now):
+    """Keep these (uid, roll number) pairs, so the marks are never saved again."""
     ts = f"{now:%Y-%m-%d %H:%M:%S}"
     conn.executemany("INSERT OR REPLACE INTO reprint_dropped (uid, job_id, roll_number, reason, dropped_at) "
-                     "VALUES (?,?,?,?,?)", [(i["uid"], job_id, i["roll_number"], reason, ts) for i in items])
+                     "VALUES (?,?,?,?,?)", [(uid, job_id, roll, reason, ts) for uid, roll in marks])
+
+
+def _drop(conn, job_id, items, reason, now):
+    """Delete items, keeping each uid so it is never saved again."""
+    _remember_dropped(conn, job_id, [(i["uid"], i["roll_number"]) for i in items], reason, now)
     conn.executemany("DELETE FROM reprint_items WHERE id=?", [(i["id"],) for i in items])
 
 
 def remove_mark(conn, job_id, uid, who, now):
-    """Take a mark out of this rewinder's own draft. False when it isn't there."""
+    """Take a mark out of this rewinder's own draft. A uid never seen here is remembered as removed, because the
+    device may have sent it without getting a reply. False when the mark is somewhere else. The caller holds the
+    write lock."""
     draft = _draft(conn, job_id, who)
     item = draft and conn.execute("SELECT * FROM reprint_items WHERE request_id=? AND uid=?",
                                   (draft["id"], uid)).fetchone()
     if not item:
-        return False
+        if find_mark(conn, uid):
+            return False
+        if not dropped_why(conn, uid):
+            _remember_dropped(conn, job_id, [(uid, 0)], "removed", now)
+        return was_dropped(conn, job_id, uid)
     _drop(conn, job_id, [item], "removed", now)
     conn.execute("UPDATE reprint_requests SET rev=rev+1 WHERE id=?", (draft["id"],))
     return True

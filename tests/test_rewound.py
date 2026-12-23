@@ -237,7 +237,7 @@ def test_removed_mark_stays_removed(jm):
     for uid in ("u1", "u2"):                                          # removing it again is fine
         assert d.remove(uid).status_code == 200, uid
     assert (d.rows(), _stamp(d)) == before == ((1, 0), before[1])
-    assert d.remove("never-seen").status_code == 409
+    assert d.remove("never-seen").status_code == 200                  # its add may still be on the way
     other = Desk(jm, 2)
     assert other.remove("u1").status_code == 409                      # not this job's mark
     _gone(other.post(other.body("u2", 7)), "This mark was removed.")
