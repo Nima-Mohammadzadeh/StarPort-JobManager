@@ -122,6 +122,7 @@ header .theme-btn svg{width:22px;height:22px}
 <style>.help-ib{display:flex;align-items:center;justify-content:center;text-decoration:none;font-weight:700;font-size:22px}</style>
 {% include '_theme_init.html' %}
 {% include '_theme_mobile.html' %}
+{% include '_job_progress.html' %}
 </head>
 <body>
 <header>
@@ -338,7 +339,7 @@ function drawJob() {
     j.job_type === 'special' && '<span>Special job: no serials</span>'].filter(Boolean).join('');
   const imp = notes.filter(n => n.important);
   $('#jhead').innerHTML = `<div class="jh"><div class="jt"><span class="tk" style="font-size:24px;font-weight:800">${esc(j.job_ticket || j.job_number)}</span>${j.priority_rank ? `<span class="badge">#${j.priority_rank}</span>` : ''}<span class="pill ${stc(j.status)}">${esc(j.status)}</span></div>
-      <div class="cu">${esc(j.customer)}</div><div class="it">${esc(j.title)}</div><div class="cl">${chips}</div></div>
+      <div class="cu">${esc(j.customer)}</div><div class="it">${esc(j.title)}</div><div class="cl">${chips}</div><div style="margin-top:14px">${jobLineHtml(j.progress)}</div></div>
     ${imp.map(n => `<div class="note imp"><b class="l">Important${n.roll_number ? ' · roll ' + n.roll_number : ''}</b>${esc(n.body)}<small>${esc(n.author || '')} · ${when(n.created_at)}</small></div>`).join('')}
     ${j.ticket_notes ? `<div class="note tk"><b class="l" style="color:var(--muted)">Notes from the ticket</b>${esc(j.ticket_notes)}</div>` : ''}`;
   const f = S.rf;

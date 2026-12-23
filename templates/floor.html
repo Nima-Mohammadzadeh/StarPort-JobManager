@@ -151,6 +151,7 @@ header .theme-btn svg{width:22px;height:22px}
 <style>.help-ib{display:flex;align-items:center;justify-content:center;text-decoration:none;font-weight:700;font-size:22px}</style>
 {% include '_theme_init.html' %}
 {% include '_theme_mobile.html' %}
+{% include '_job_progress.html' %}
 </head>
 <body>
 <header>
@@ -423,7 +424,7 @@ function who(r, st) { return st === 'done' ? r.completed_by : st === 'running' ?
 function drawJob() {
   if (!S.d || S.d.job.id !== route().job) { $('#jhead').innerHTML = '<div class="empty">Loading job...</div>'; $('#rolls').innerHTML = ''; return; }
   const {job: j, rolls} = S.d;
-  $('#jhead').innerHTML = `<div class="hit"><div class="tk">${esc(j.job_ticket || j.job_number)}</div><div class="cu">${esc(j.customer)}</div><div class="it">${esc(j.title)}</div>${j.ribbon ? `<div class="it rb">Ribbon: <b>${esc(j.ribbon.code)}</b>${j.ribbon.colored ? (j.ribbon.color && j.ribbon.color !== j.ribbon.code ? ' · <b>' + esc(j.ribbon.color) + '</b>' : ' · colored') : j.ribbon.width ? ' <b>' + esc(j.ribbon.width) + '</b>' : ''}${j.ribbon.too_narrow ? ' · label is wider than this ribbon' : ''}</div>` : ''}</div>
+  $('#jhead').innerHTML = `<div class="hit"><div class="tk">${esc(j.job_ticket || j.job_number)}</div><div class="cu">${esc(j.customer)}</div><div class="it">${esc(j.title)}</div>${j.ribbon ? `<div class="it rb">Ribbon: <b>${esc(j.ribbon.code)}</b>${j.ribbon.colored ? (j.ribbon.color && j.ribbon.color !== j.ribbon.code ? ' · <b>' + esc(j.ribbon.color) + '</b>' : ' · colored') : j.ribbon.width ? ' <b>' + esc(j.ribbon.width) + '</b>' : ''}${j.ribbon.too_narrow ? ' · label is wider than this ribbon' : ''}</div>` : ''}<div style="margin-top:8px">${jobLineHtml(j.progress, {small: true})}</div></div>
     ${holdHtml(j.hold)}${proofHtml(j.proof)}${readyHtml(j.ready)}
     <div class="jhint">Scan a tag or tap a roll</div>`;
   $('#rolls').innerHTML = rolls.length ? rolls.map(r => { const st = rstate(r);

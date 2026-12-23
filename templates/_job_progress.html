@@ -1,0 +1,54 @@
+{# The job's progress line (job_progress.py), shared by the job pane, Roll tracking, the floor page and the rewind page.
+   Each page has its own esc(). links: false on the handhelds, which have no other screen to open.
+   small: only the current step is named, for a handheld's narrow screen. #}
+<style>
+.jl{--jl-on:var(--blue);isolation:isolate}
+.jl-line{display:flex;list-style:none;margin:0;padding:0}
+.jl-line li{flex:1;min-width:0;position:relative;text-align:center;font-size:11px;line-height:1.25;color:var(--muted)}
+.jl-line li::before{content:"";position:absolute;top:8px;left:-50%;width:100%;height:2px;background:var(--line-strong,var(--line))}
+.jl-line li:first-child::before{display:none}
+.jl-line li.done::before,.jl-line li.active::before,.jl-line li.blocked::before{background:var(--green)}
+.jl-line li.active,.jl-line li.blocked{color:var(--ink);font-weight:650}
+.jl-line time{display:block;font-weight:400;color:var(--muted);font-variant-numeric:tabular-nums}
+.jl-m{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;width:18px;height:18px;margin:0 auto 3px;border-radius:50%;box-sizing:border-box;
+  border:2px solid var(--line-strong,var(--muted));background:var(--surface);color:var(--muted);font-size:11px;font-weight:800;line-height:1}
+.done>.jl-m{background:var(--green);border-color:var(--green);color:var(--on-fill,#fff)}
+.active>.jl-m{border-color:var(--jl-on);box-shadow:0 0 0 3px var(--blue-soft)}
+.active>.jl-m::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--jl-on)}
+.blocked>.jl-m{border-color:var(--red);color:var(--red)}
+.skipped>.jl-m{border-style:dashed}
+.jl-small .jl-line li{font-size:12px;white-space:nowrap}.jl-small time,.jl-small .jl-line li:not([aria-current])>span:not(.jl-m){display:none}
+.jl-small .jl-line li>span:not(.jl-m){display:block;margin:0 -30px}
+.jl-next{margin:7px 0 0;font-size:13px;color:var(--ink);overflow-wrap:anywhere}
+.jl button.jl-go{background:none;border:0;padding:0;font:inherit;color:var(--accent);text-decoration:underline;text-underline-offset:2px;cursor:pointer;text-align:left}
+.jl button.jl-go:focus-visible,.jl summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+.jl details{margin-top:4px}
+.jl summary{cursor:pointer;font-size:12.5px;color:var(--muted);width:max-content}
+.jl-all{list-style:none;margin:8px 0 0;padding:0}
+.jl-all li{display:flex;gap:10px;position:relative;padding:0 0 10px;font-size:13px}
+.jl-all li:not(:last-child)::before{content:"";position:absolute;left:8px;top:18px;bottom:0;width:2px;background:var(--line-strong,var(--line))}
+.jl-all li.done:not(:last-child)::before{background:var(--green)}
+.jl-all .jl-m{flex:none;margin:0}
+.jl-all b{display:block;font-weight:600}
+.jl-all small{display:block;font-size:12.5px;color:var(--muted)}
+.jl-all .pending b,.jl-all .skipped b{color:var(--muted)}
+</style>
+<script>
+/* job-progress:start */
+/* Drawn from job.progress; the server works out every state (tests/job_progress_test.js). */
+const JL_WORDS = {done: 'done', active: 'now', blocked: 'stopped', pending: 'not yet', skipped: 'not ticked'};
+const JL_MARK = {done: '✓', blocked: '!', skipped: '–'};
+const jlWhen = ts => ts ? String(ts).slice(5, 16).replace('-', '/') : '';
+function jobLineHtml(p, {id = 0, links = false, all = false, open = false, small = false} = {}) {
+  if (!p) return '';
+  const mark = s => `<span class="jl-m" aria-hidden="true">${JL_MARK[s.state] || ''}</span>`;
+  const go = (text, to) => links && to ? `<button type="button" class="jl-go" onclick="jobLineGo('${to}', ${+id})">${esc(text)}</button>` : esc(text);
+  const line = p.stages.map(s => `<li class="${s.state}"${s.key === p.now ? ' aria-current="step"' : ''} title="${esc([s.title, JL_WORDS[s.state], jlWhen(s.at)].filter(Boolean).join(', '))}">${mark(s)}<span>${esc(s.short)}</span><time>${esc(jlWhen(s.at).slice(0, 5))}</time></li>`).join('');
+  const next = p.next ? `<p class="jl-next"><b>Next:</b> ${go(p.next.text, p.next.go)}</p>` : '';
+  const steps = !all ? '' : `<details ${open ? 'open' : ''} ontoggle="jobLineFold(this.open)"><summary>All steps</summary><ol class="jl-all">${p.stages.map(s =>
+    `<li class="${s.state}">${mark(s)}<div><b>${go(s.title, s.go)}</b><small>${esc([s.state === 'done' || s.state === 'skipped' && s.detail ? '' : JL_WORDS[s.state][0].toUpperCase() + JL_WORDS[s.state].slice(1), jlWhen(s.at), s.by, s.detail].filter(Boolean).join(' · '))}</small></div></li>`).join('')}</ol>
+    ${p.outstanding.length ? `<p class="jl-next"><b>Still open:</b> ${esc(p.outstanding.join('; '))}</p>` : ''}</details>`;
+  return `<div class="jl${small ? ' jl-small' : ''}"><ol class="jl-line" aria-label="Job progress: ${esc(p.label)}">${line}</ol>${next}${steps}</div>`;
+}
+/* job-progress:end */
+</script>
