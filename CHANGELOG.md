@@ -14,6 +14,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ## [Unreleased]
 
 ### Added
+- Every desktop screen shows "Update required" with what's new when a newer release is out. `[updates] check = no` in `config.ini` turns it off.
+- After an update, pages left open say Job Manager was updated and offer Reload.
 - Archive: tick jobs and move them all back to jobs with one button.
 - Archive: Export CSV downloads every archived job that matches the search and filters, for Excel.
 - Cancelled jobs move to the Archive by themselves after the same hours as completed jobs. Turn it off in Settings, Shared settings.
@@ -28,8 +30,6 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Tools > Ribbon inventory: rolls on hand for every stocked ribbon, what the open jobs still need, and what is left after them. Reorder shows when fewer than 12 rolls are left (each ribbon's reorder point can be changed), and Short when the jobs need more than there is. In, Out and typed counts are kept with a name.
 - Ribbon estimate: New job, the job's details and Roll tracking show how many ribbon rolls to pull. Roll length, gap between labels and waste are in Settings > Shared settings. Colored ribbons count as 300 m rolls and hang tags as no gap.
 - Tools: Fill from ticket # copies a job's details into Print roll sheet, or picks the job in Encoding database so its recorded serials are used. The job doesn't change.
-- Every desktop screen shows "Update required" with what's new when a newer release is out. `[updates] check = no` in `config.ini` turns it off.
-- After an update, pages left open say Job Manager was updated and offer Reload.
 - Proofs: a two-year renewal check. An approved proof whose artwork or approval is over two years old shows Renewal required, one with 90 days left shows its renew by date, and one with no approval date shows Approval not documented. The Archive has a Renewal filter, and the proof says what to do.
 - Proofs: Record approval writes down the date a customer approved an imported proof. It doesn't renew a proof that is over two years old.
 - Proofs: a Follow-ups tab lists what needs chasing, most urgent first, each with a status, owner, next date and note. Track items adds something a customer orders that has no proof yet, one at a time or from a CSV file.
@@ -62,6 +62,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Roll tracking: the job list is wider on larger screens, a desktop opens the job at the top of the list, and the job's header shows its status, due date and whether it is late.
 - Ready to run: a job with no UPC and no proof now shows an open Proof line. Choose its proof, or close it with No proof needed.
 - The first start after this update upgrades the database to version 15 and saves a copy of it first. 3.12.0 can't open the upgraded database.
+- `update.bat` and `revert.bat` close Job Manager themselves, after running saves, backups and roll sheets have finished. While it closes, new saves are refused with a short message. A Job Manager on 3.12.0 or older is still closed by hand.
 
 ### Fixed
 - Themes: text is easier to read in every theme, on every screen and on the handhelds. This covers status labels, main buttons, small grey text, hint text in boxes and switched-off buttons.
