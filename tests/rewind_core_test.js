@@ -68,12 +68,13 @@ test('a GO2 tag of this job shows amber, because it does not say which roll', ()
 });
 
 test('a GO2 tag of another job, or a job ticket, shows red and cannot be marked', () => {
-  for (const r of [{result: 'job', message: '', epc: GO2, job_id: 8, customer: 'Acme'},
-                   {result: 'job', message: '', epc: '40133', job_id: 7, customer: 'Acme'}]) {
+  for (const [r, detail] of [
+      [{result: 'job', message: '', epc: GO2, job_id: 8, customer: 'Acme'}, 'This GO2 tag is from Acme.'],
+      [{result: 'job', message: '', epc: '40133', job_id: 7, customer: 'Acme'}, 'That\'s a job ticket. Leave this roll to open it.']]) {
     const v = verdict(r, PIN);
     assert.strictEqual(v.tone, 'bad');
     assert.strictEqual(v.canMark, false);
-    assert.ok(v.detail.includes('Acme'), v.detail);
+    assert.strictEqual(v.detail, detail);
   }
 });
 

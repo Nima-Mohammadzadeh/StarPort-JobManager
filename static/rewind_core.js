@@ -50,7 +50,7 @@
       if (go2 && same(result.job_id, pinned.job)) return shown('warn', 'Right job. A GO2 tag doesn\'t say which roll', '');
       const whose = result.customer || 'another job';
       return go2 ? shown('bad', 'Other job', `This GO2 tag is from ${whose}.`)
-                 : shown('bad', 'Not a label', `That is a job ticket (${whose}). Scan a label.`);
+                 : shown('bad', 'Not a label', 'That\'s a job ticket. Leave this roll to open it.');
     }
     return shown('bad', TITLES[result.result] || 'Not accepted', result.message || 'Scan it again.');
   }

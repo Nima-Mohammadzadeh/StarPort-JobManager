@@ -117,6 +117,55 @@ h3.sec{font-size:15px;margin:18px 2px 8px;color:var(--muted);text-transform:uppe
 @media (min-width:760px){.roll .n{font-size:42px}}
 header .theme-btn{display:flex;align-items:center;justify-content:center;width:auto;min-width:48px;padding:0 6px}
 header .theme-btn svg{width:22px;height:22px}
+/* Rewinding a roll. Main buttons stay on screen at 320x533, and every target is at least 48px high. */
+#who{background:none;border:1px solid var(--hdr-muted,#B9C6C9);color:#fff;border-radius:12px;min-height:48px;padding:4px 10px;font-weight:700;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;flex:0 0 auto}
+#who[hidden]{display:none}
+.rwgo,.rwtwo button,.rwcard button,.rwnote button,.rwrow button,.rwdone button,#dlg button{font-size:17px;font-weight:700;min-height:48px;padding:8px 12px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.rwgo{display:block;width:100%;font-size:19px;min-height:58px;margin-bottom:12px}
+.rwgo,.rwtwo .main,#dlg .main{background:var(--blue);color:var(--on-fill,#fff);border-color:var(--blue)}
+.rwgo:disabled,.rwtwo button:disabled{opacity:.4;cursor:not-allowed}
+.rwgo small,.rwtwo small{display:block;font-size:13px;font-weight:600}
+.rwwhy{font-size:14px;color:var(--amber-ink,#6B4207);margin:0 2px 6px}.rwwhy:empty{display:none}
+.rwnote{display:flex;align-items:center;gap:10px;border-radius:14px;padding:8px 8px 8px 14px;margin-bottom:8px;font-size:16px;font-weight:600}
+.rwnote span{flex:1;min-width:0;overflow-wrap:anywhere}
+.rwcard{border-radius:16px;padding:10px 14px;margin-bottom:8px;min-height:104px;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.rwcard b{font-size:25px;font-weight:800;line-height:1.15}.rwcard b i{font-style:normal;margin-right:8px}
+.rwcard span{font-size:18px;font-weight:600;overflow-wrap:anywhere}.rwcard button{margin-top:6px;align-self:flex-start}
+.t-good,.t-ok{background:var(--ok,var(--green));color:var(--on-fill,#fff)}
+.t-bad{background:#B33A3A;color:#fff}.t-warn{background:#E0A526;color:#2B1D00}.t-unknown{background:#5B6B70;color:#fff}
+.t-wait,.t-marked{background:var(--surface);border:1px solid var(--line)}.t-marked{border:3px solid var(--ink)}
+.rwreasons{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:8px}
+.rwreasons button{font-size:14.5px;font-weight:700;line-height:1.15;min-height:48px;padding:4px;border-radius:12px;border:1px solid var(--line);background:var(--surface);cursor:pointer}
+.rwreasons button[aria-pressed=true]{border:3px solid var(--blue);background:var(--blue-soft)}
+#rwother{width:100%;font-size:17px;min-height:48px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);margin-bottom:8px}
+.rwtwo{display:flex;gap:8px;margin-bottom:8px}.rwtwo[hidden]{display:none}.rwtwo button{flex:1;min-height:54px}
+.rwtwo>span{flex:1.6;align-self:center;font-weight:700}#rwconfirm{flex:2}
+.rwrow{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:4px 4px 4px 12px;margin-bottom:6px;min-height:58px}
+.rwrow>div{flex:1;min-width:0;overflow-wrap:anywhere}.rwrow small,.rwrow em{display:block;font-size:14px;font-style:normal}
+.rwrow em{font-weight:700;color:var(--amber)}.rwrow small{color:var(--muted)}
+.rwrow.r-refused{border:2px solid var(--red)}.rwrow.r-refused em{color:var(--red)}.rwrow.r-refused small{color:var(--ink)}
+.rwrow .x{font-size:26px;line-height:1;width:52px;padding:0}
+#rwfoot{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--canvas);border-top:1px solid var(--line);padding:8px 12px 2px}
+#rwfoot[hidden]{display:none}#rwfoot>*{max-width:876px;margin-left:auto;margin-right:auto}
+.rwdone{display:flex;align-items:center;gap:10px;margin:-4px 2px 12px;font-size:15px}.rwdone span{flex:1;min-width:0}
+.rwoff{font-size:17px;margin:12px 2px}
+.rs.rewound{background:var(--green-soft);color:var(--green);border:1px solid var(--green)}
+#dlg{position:fixed;inset:0;background:rgba(10,20,23,.55);z-index:40;display:flex;align-items:flex-end;justify-content:center;outline:none}
+#dlg[hidden]{display:none}
+#dlg .box{background:var(--surface);width:100%;max-width:560px;border-radius:20px 20px 0 0;padding:18px 16px 22px;max-height:90vh;overflow-y:auto}
+#dlg h3{margin:0 0 12px;font-size:20px}#dlg .names{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#dlg button{min-height:58px;overflow-wrap:anywhere}#dlg button.on{border:3px solid var(--blue)}
+#dlg .row{display:flex;gap:10px;margin-top:14px}#dlg .row button{flex:1}
+.rewinding main{padding-bottom:130px;display:flex;flex-direction:column}.rewinding #rwelse{order:1}.rewinding #toast{bottom:120px}.rewinding #smsg{display:none}
+.rewinding .scanbar{padding:4px 0;margin:-8px 0 2px}.rewinding .scanbar input{padding:9px 12px;font-size:17px}.rewinding .scanbar button{min-height:48px}
+.rewinding #back{width:auto;font-size:16px;font-weight:700;padding:0 8px}
+.rewinding #banner{padding:6px 14px;font-size:13.5px}
+.rewinding h3.sec{margin:8px 2px 6px}
+@media (max-width:699px){.rewinding header .help-ib,.rewinding header .theme-btn,.rewinding #snd,.rewinding #rf{display:none}}
+/* With a name in the header, a phone needs a second row for the page's own buttons. */
+@media (max-width:479px){.named:not(.rewinding) header{flex-wrap:wrap;position:static}.named:not(.rewinding) header::after{content:'';order:1;flex-basis:100%}
+  .named:not(.rewinding) :is(.help-ib,.theme-btn,#snd,#rf){order:2}.named:not(.rewinding) .help-ib{margin-left:auto}.named:not(.rewinding) .scanbar{top:0}}
+@media (max-width:339px){.rwcard b{font-size:22px}.rwcard span{font-size:16px}.rwreasons button{font-size:13.5px}.rwtwo button{font-size:16px;padding:6px}}
 </style>
 <style>.help-ib{display:flex;align-items:center;justify-content:center;text-decoration:none;font-weight:700;font-size:22px}</style>
 {% include '_theme_init.html' %}
@@ -126,6 +175,7 @@ header .theme-btn svg{width:22px;height:22px}
 <header>
   <button class="ib" id="back" aria-label="Back" hidden>&#8592;</button>
   <div class="ttl"><b id="title">Rewind</b><span id="sub"></span></div>
+  <button id="who" title="Change name" hidden></button>
   <div class="sync" id="sync" aria-live="polite"></div>
   <a class="ib help-ib" href="/help/m?p=jm/rewind-scan" aria-label="Help">?</a>
   {% set theme_btn_class = 'ib theme-btn' %}{% include '_theme_picker.html' %}
@@ -138,6 +188,8 @@ header .theme-btn svg{width:22px;height:22px}
     <form id="scanf" autocomplete="off"><input id="scan" type="text" enterkeyhint="go" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Scan a tag with the fob"><button type="submit">Look up</button></form>
     <div id="smsg"></div>
   </div>
+  <div id="rwnotes" role="alert"></div>
+  <div id="rwelse"></div>
   <section id="v-list">
     <div class="sb"><input id="q" type="search" placeholder="Search ticket or customer, or scan a tag" autocomplete="off" autocapitalize="off" enterkeyhint="search"></div>
     <div id="lmsg"></div>
@@ -145,14 +197,31 @@ header .theme-btn svg{width:22px;height:22px}
     <div id="cards"></div>
   </section>
   <section id="v-job" hidden>
+    <div id="jsend"></div>
     <div id="jhead"></div>
     <div class="chips" id="rtabs"></div>
     <div id="rolls"></div>
   </section>
   <section id="v-roll" hidden><div id="rview"></div></section>
+  <section id="v-rewind" hidden>
+    <div id="rwcard" aria-live="assertive"></div>
+    <div id="rwmark">
+      <div class="rwreasons" id="rwreasons" role="group" aria-label="Reason, if you want one"></div>
+      <input id="rwother" type="text" maxlength="70" placeholder="What is wrong with it?" aria-label="Other reason" autocomplete="off" hidden>
+      <div class="rwwhy" id="rwmarkwhy"></div>
+      <div class="rwtwo" id="rwone"><button class="main" id="rwbad">Mark bad</button><button id="rwfrom">Range from</button></div>
+      <div class="rwtwo" id="rwrange" hidden><button id="rwcancel">Cancel</button><span id="rwfirst"></span><button class="main" id="rwconfirm"></button></div>
+    </div>
+    <h3 class="sec" id="rwcount"></h3>
+    <div id="rwrows"></div>
+  </section>
 </main>
+<div id="rwfoot" hidden><div class="rwwhy" id="rwwhy"></div><div class="rwtwo"><button class="main" id="rwsend">Finish and send<small id="rwsendn"></small></button><button id="rwfinish"></button></div></div>
+<div id="dlg" tabindex="-1" role="dialog" aria-modal="true" hidden></div>
 <div id="toast" role="status"></div>
 
+<script src="/static/rewind_core.js?v={{ version }}"></script>
+<script src="/static/rewind_page.js?v={{ version }}"></script>
 <script>
 const $ = s => document.querySelector(s);
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -164,23 +233,35 @@ const RLAB = {done: 'Done', running: 'In progress', pending: 'Not started'};
 const parse = ts => new Date(String(ts).replace(' ', 'T'));
 const epcHtml = e => e ? esc(e.slice(0, -5)) + '<b>' + esc(e.slice(-5)) + '</b>' : '';
 
-const S = {scan: null, sound: localStorage.getItem('rw_sound') !== '0', tab: 'open', counts: {}, jobs: [], openCount: 0, q: '', now: null, d: null, rf: 'all', stamp: null, updated: null, offline: false, loaded: false};
+const S = {scan: null, sound: localStorage.getItem('rw_sound') !== '0', tab: 'open', counts: {}, jobs: [], openCount: 0, q: '', now: null, d: null, rf: 'all', stamp: null, updated: null, offline: false, loaded: false, loads: 0};
 
-async function api(url) {
-  const r = await fetch(url, {cache: 'no-store'});
-  if (!r.ok) throw new Error('HTTP ' + r.status);
-  return r.json();
+/* Every call to the server. Resolves {status, data}; rejects when no whole answer came within ms. */
+async function request(method, url, body, ms = 10000) {
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), ms), was = S.offline;
+  try {
+    const r = await fetch(url, {method, cache: 'no-store', signal: stop.signal,
+      ...(body === undefined ? {} : {headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)})});
+    const text = await r.text();
+    let data = null;
+    try { data = JSON.parse(text); } catch (e) {}
+    S.offline = false;
+    return {status: r.status, data: data || {}};
+  } catch (e) { S.offline = true; throw e; }
+  finally { clearTimeout(timer); if (S.offline !== was) { setBar(); drawRewind(); } }
 }
+async function answer(...call) {
+  const r = await request(...call);
+  if (r.status < 200 || r.status > 299) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
+  return r.data;
+}
+const api = url => answer('GET', url);
+const post = (url, body) => answer('POST', url, body);
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', 2600); }
-
-async function post(url, body) {
-  const r = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body), cache: 'no-store'});
-  if (!r.ok) throw new Error('HTTP ' + r.status);
-  return r.json();
-}
 
 /* ── scanning: the fob reads the tag, Serial Magic Keys types it here and presses Enter ── */
 const HEX24 = v => /^(0x)?[0-9a-fA-F]{24}$/.test(String(v).replace(/[\s:\-]/g, ''));
+const TAGLIKE = v => HEX24(v) || /^[0-9a-fA-F]{20,}$/.test(v.replace(/[\s:\-]/g, ''));
+const WHOLE_TAGS = v => /^([0-9a-fA-F]{24})+$/.test(v.trim());          // two tags typed with no Enter between them
 let scanTimer = null, audio = null;
 function feedback(good) {
   try { if (navigator.vibrate) navigator.vibrate(good ? 40 : [120, 70, 120]); } catch (e) {}
@@ -196,7 +277,7 @@ async function lookup(raw, fromList, quietIfListed) {
   const rt = route(), box = fromList ? $('#lmsg') : $('#smsg');
   box.innerHTML = '';
   let r;
-  try { r = await post('/api/rewind/lookup', {raw, job_id: fromList ? '' : rt.job}); S.offline = false; }
+  try { r = await post('/api/rewind/lookup', {raw, job_id: fromList ? '' : rt.job}); S.offline = false; if (RW.pinned) return; }
   catch (e) { S.offline = true; setBar(); box.innerHTML = '<div class="smsg bad">No connection to the server, so that scan wasn\'t looked up. Scan again when it reconnects.</div>'; feedback(false); return; }
   if (r.result === 'found') {
     const x = r.roll; S.scan = {r, at: Date.now()}; feedback(true);
@@ -219,27 +300,49 @@ async function lookup(raw, fromList, quietIfListed) {
   S.other = r.result === 'other_job' ? r : null;
 }
 function openOther() { const r = S.other; if (!r) return; S.scan = {r, at: Date.now()}; $('#smsg').innerHTML = ''; go('#/job/' + r.roll.job_id + '/roll/' + r.roll.roll_number); }
-function fromScanBox() { clearTimeout(scanTimer); const v = $('#scan').value.trim(); $('#scan').value = ''; if (v) lookup(v, false); }
+/* Every scan comes in here: the Android app calls it, and so do the scan box and the job search.
+   source: rfid, barcode or typed. */
+window.jmScan = ({text, source} = {}) => {
+  if (dialogOpen()) return;
+  if (RW.pinned) { RW.scan(text); return; }
+  const tags = [...new Set(String(text == null ? '' : text).split(/[\r\n]+/).map(t => t.trim()).filter(Boolean))], onList = route().job === null;
+  if (tags.length > 1) {
+    $(onList ? '#lmsg' : '#smsg').innerHTML = '<div class="smsg bad">Several labels were read. Move closer to one label and pull again.</div>';
+    feedback(false);
+  } else if (tags.length) {
+    lookup(tags[0], onList, onList && source === 'typed' && !TAGLIKE(tags[0]));
+  }
+};
+function fromScanBox() { clearTimeout(scanTimer); const v = $('#scan').value.trim(); $('#scan').value = ''; if (v) window.jmScan({text: v, source: 'typed'}); }
 $('#scanf').addEventListener('submit', e => { e.preventDefault(); fromScanBox(); });
-$('#scan').addEventListener('input', () => { clearTimeout(scanTimer); if (HEX24($('#scan').value)) scanTimer = setTimeout(fromScanBox, 200); });
+$('#scan').addEventListener('input', () => { clearTimeout(scanTimer); RW.activity(); if (HEX24($('#scan').value) || (RW.pinned && WHOLE_TAGS($('#scan').value))) scanTimer = setTimeout(fromScanBox, 200); });
 /* on the job list, the search box also takes a scan */
 function fromSearch(byEnter) {
   clearTimeout(scanTimer); const v = $('#q').value.trim();
-  if (!HEX24(v) && !/^[0-9a-fA-F]{20,}$/.test(v.replace(/[\s:\-]/g, ''))) {
-    if (byEnter && v) { lookup(v, true, true); return true; }   // Enter on anything else: it may be a job ticket; the list stays filtered
+  if (!TAGLIKE(v)) {
+    if (byEnter && v) { window.jmScan({text: v, source: 'typed'}); return true; }   // Enter on anything else: it may be a job ticket; the list stays filtered
     return false;
   }
-  $('#q').value = ''; S.q = ''; drawList(); lookup(v, true); return true; }
+  $('#q').value = ''; S.q = ''; drawList(); window.jmScan({text: v, source: 'typed'}); return true; }
 $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); fromSearch(true); } });
 $('#q').addEventListener('input', () => { clearTimeout(scanTimer); if (HEX24($('#q').value)) scanTimer = setTimeout(fromSearch, 200); });
-function focusScan() { if (route().job !== null) setTimeout(() => $('#scan').focus({preventScroll: true}), 60); }
+function focusScan() {
+  if (route().job === null) return;
+  setTimeout(() => {
+    if (dialogOpen()) return;
+    if (RW.pinned) $('#scan').inputMode = 'none'; else $('#scan').removeAttribute('inputmode');    // no on-screen keyboard over the buttons...
+    $('#scan').focus({preventScroll: true});
+  }, 60);
+}
+$('#scan').addEventListener('pointerdown', () => { $('#scan').inputMode = 'text'; });               // ...until the box itself is tapped
 
 /* ── routing: #/  ·  #/job/12  ·  #/job/12/roll/3 (so the Android back button works) ── */
 function route() {
+  if (RW.pinned) return {job: RW.pinned.job, roll: RW.pinned.roll, rewinding: true};       // whatever the address says
   const m = (location.hash || '#/').match(/^#\/job\/(\d+)(?:\/roll\/(\d+))?$/);
   return m ? {job: +m[1], roll: m[2] ? +m[2] : null} : {job: null, roll: null};
 }
-window.addEventListener('hashchange', () => render());
+window.addEventListener('hashchange', () => { closeDlg(); render(); });
 function go(h) { location.hash = h; }
 
 function setBar() {
@@ -248,8 +351,11 @@ function setBar() {
   el.innerHTML = '<i></i>' + (S.offline ? 'Offline' : 'Live') + (S.updated ? '<br>' + S.updated.toTimeString().slice(0, 8) : '');
   const b = $('#banner');
   b.hidden = !S.offline;
-  if (S.offline) b.textContent = 'No connection to the server. Showing what was loaded at ' + (S.updated ? S.updated.toTimeString().slice(0, 8) : 'start') + '. It will reconnect by itself.';
+  if (S.offline && rt.rewinding) b.textContent = 'No connection. Marks are kept on this device and sent when it is back.';
+  else if (S.offline) b.textContent = 'No connection to the server. Showing what was loaded at ' + (S.updated ? S.updated.toTimeString().slice(0, 8) : 'start') + '. It will reconnect by itself.';
   $('#back').hidden = rt.job === null;
+  $('#back').textContent = rt.rewinding ? 'Leave' : '\u2190';
+  $('#back').setAttribute('aria-label', rt.rewinding ? 'Leave this roll' : 'Back');
 }
 
 /* ── data ── */
@@ -258,20 +364,30 @@ async function loadList() {
   S.jobs = d.jobs; S.counts = d.counts || {}; S.openCount = d.open_count; S.now = d.now; S.loaded = true;
 }
 async function loadJob(id) {
-  S.d = await api('/api/rewind/jobs/' + id);
+  const mine = ++S.loads, asked = performance.now();
+  try {
+    const [d, q] = await Promise.all([api('/api/rewind/jobs/' + id), api('/api/jobs/' + id + '/reprints')]);
+    if (mine !== S.loads) return;                          // a newer load is on its way
+    S.d = d;
+    RW.sync(d, q.requests, asked);
+  } catch (e) {
+    if (e.status === 404) RW.gone(id);
+    throw e;
+  }
 }
 async function refresh() {
   const rt = route();
   try {
     if (rt.job === null) await loadList(); else await loadJob(rt.job);
     S.offline = false; S.updated = new Date();
-  } catch (e) { S.offline = true; }
+  } catch (e) { S.offline = e.status !== 404; }
   render(true);
 }
 async function poll() {
+  const was = S.offline;
   try {
     const r = await api('/api/stamp');
-    const changed = S.stamp !== null && r.stamp !== S.stamp;
+    const changed = was || (S.stamp !== null && r.stamp !== S.stamp);
     S.stamp = r.stamp; S.offline = false; S.updated = new Date();
     if (changed) { await refresh(); return; }
   } catch (e) { S.offline = true; }
@@ -280,14 +396,16 @@ async function poll() {
 setInterval(poll, 8000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 $('#rf').onclick = async () => { await refresh(); toast(S.offline ? 'Still offline' : 'Up to date'); };
-$('#back').onclick = () => { const rt = route(); go(rt.roll !== null ? '#/job/' + rt.job : '#/'); window.scrollTo(0, 0); };
+$('#back').onclick = () => { if (RW.pinned) { RW.leave(); return; } const rt = route(); go(rt.roll !== null ? '#/job/' + rt.job : '#/'); window.scrollTo(0, 0); };
 
 /* ── rendering ── */
 async function render(dataOnly) {
   const rt = route();
   $('#v-list').hidden = rt.job !== null;
   $('#v-job').hidden = rt.job === null || rt.roll !== null;
-  $('#v-roll').hidden = rt.roll === null;
+  $('#v-roll').hidden = rt.roll === null || !!rt.rewinding;
+  $('#v-rewind').hidden = $('#rwfoot').hidden = !rt.rewinding;
+  document.body.classList.toggle('rewinding', !!rt.rewinding);
   $('#scanbar').hidden = rt.job === null;
   if (!dataOnly) { $('#smsg').innerHTML = ''; if (rt.job === null) $('#lmsg').innerHTML = ''; focusScan(); }
   if (rt.job === null) {
@@ -295,13 +413,17 @@ async function render(dataOnly) {
     if (!S.loaded) { $('#cards').innerHTML = '<div class="spin">Loading jobs…</div>'; try { await loadList(); S.updated = new Date(); } catch (e) { S.offline = true; } }
     drawList();
   } else {
+    if (rt.rewinding) drawRewind();                        // from what the device kept, before anything loads
     if (!S.d || S.d.job.id !== rt.job) {
       S.rf = 'all'; $('#jhead').innerHTML = '<div class="spin">Loading job…</div>'; $('#rolls').innerHTML = ''; $('#rtabs').innerHTML = ''; $('#rview').innerHTML = '';
-      try { await loadJob(rt.job); S.offline = false; S.updated = new Date(); } catch (e) { S.offline = true; $('#jhead').innerHTML = '<div class="empty">Could not load this job. Check the connection, then tap refresh.</div>'; setBar(); return; }
+      try { await loadJob(rt.job); S.offline = false; S.updated = new Date(); } catch (e) { S.offline = e.status !== 404; $('#jhead').innerHTML = '<div class="empty">Could not load this job. Check the connection, then tap refresh.</div>'; setBar(); return; }
     }
-    if (rt.roll === null) drawJob(); else drawRoll(rt.roll);
+    const at = route();
+    if (at.job !== rt.job || at.roll !== rt.roll || at.rewinding !== rt.rewinding || !S.d || S.d.job.id !== rt.job) return;   // moved on while it loaded
+    if (rt.rewinding) drawRewind(); else if (rt.roll === null) drawJob(); else drawRoll(rt.roll);
   }
   setBar();
+  if (!rt.rewinding) drawRewind();
 }
 
 function drawList() {
@@ -350,11 +472,11 @@ function drawJob() {
       return `<button class="roll s-${st}" onclick="go('#/job/${j.id}/roll/${r.roll_number}')">
         <span class="n">${r.roll_number}</span>
         <span class="body">
-          <span class="r1"><span class="q">${fmt(r.quantity)} labels${noteRolls.has(r.roll_number) ? '<span class="dot" title="Has notes"></span>' : ''}</span><span class="rs ${st}">${RLAB[st]}</span></span>
+          <span class="r1"><span class="q">${fmt(r.quantity)} labels${noteRolls.has(r.roll_number) ? '<span class="dot" title="Has notes"></span>' : ''}</span><span>${r.rewound_at ? '<span class="rs rewound">Rewound</span> ' : ''}<span class="rs ${st}">${RLAB[st]}</span></span></span>
           ${r.serial_start ? `<span class="r2"><span>Start <b>${esc(r.epc_start.slice(-5))}</b></span><span>End <b>${esc(r.epc_end.slice(-5))}</b></span></span>` : '<span class="r2" style="color:var(--muted)">No serials</span>'}
           <span class="r3"><span class="sr">${r.serial_start ? fmt(r.serial_start) + ' – ' + fmt(r.serial_end) : ''}</span><span class="who">${esc([who[0], who[1]].filter(Boolean).join(' · '))}</span></span>
         </span>
-      </button>`; }).join('') : '<div class="empty">No rolls in this group.</div>';
+      </button>${rewoundHtml(r)}`; }).join('') : '<div class="empty">No rolls in this group.</div>';
 }
 function setRf(k) { S.rf = k; drawJob(); }
 
@@ -373,7 +495,7 @@ function drawRoll(n) {
       <div class="e">${epcHtml(sc.epc)}</div>
       <div class="sm">Serial ${fmt(sc.roll.serial)} · scanned ${new Date(S.scan.at).toTimeString().slice(0, 8)}${sc.result === 'other_job' ? ' · opened from a different job' : ''}</div>
       ${sc.note ? `<div class="sm">${esc(sc.note)}</div>` : ''}</div>` : '';
-  $('#rview').innerHTML = `${hit}${nav}
+  $('#rview').innerHTML = `${hit}${closedJob() ? '' : `<button class="rwgo" onclick="startRewind(${r.roll_number})">Rewind this roll</button>`}${rewoundHtml(r)}${nav}
     <div class="rbig"><div style="display:flex;align-items:center;gap:10px"><div class="lab">${fmt(r.quantity)} <small>labels</small></div><span class="rs ${st}" style="margin-left:auto;font-size:15px">${RLAB[st]}</span></div>
       <div style="color:var(--muted);font-size:14.5px;margin-top:4px">${who}</div>
       ${r.serial_start ? `<div class="kv"><div class="k">First tag (matches the sheet)</div><div class="tail">${esc(r.epc_start.slice(-5))}</div><div class="v">${epcHtml(r.epc_start)}</div></div>
@@ -386,6 +508,145 @@ function drawRoll(n) {
     ${rn.length ? rn.map(x => `<div class="note ${x.important ? 'imp' : 'tk'}">${esc(x.body)}<small>${esc(x.author || '')} · ${when(x.created_at)}</small></div>`).join('') : '<div class="empty" style="padding:14px">No notes on this roll.</div>'}
     ${nav}`;
 }
+
+/* ── rewinding a roll: static/rewind_page.js decides, this draws it and passes on the taps ── */
+const RW = RewindPage.createRewinder({
+  get: key => localStorage.getItem(key),
+  set: (key, text) => text === null ? localStorage.removeItem(key) : localStorage.setItem(key, text),
+  request, now: () => performance.now(),
+  newId: () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''),
+  isOffline: () => S.offline, changed: () => drawRewind(), feedback, refresh,
+  go: (hash, reply) => {
+    closeDlg();
+    if (reply) S.scan = {r: reply, at: Date.now()};
+    if (location.hash === hash) render(); else go(hash);
+  },
+});
+const closedJob = () => !!(S.d && (S.d.job.archived_at || S.d.job.status === 'Cancelled'));
+/* Only touch what changed: replacing a button under a finger loses the tap. */
+function put(sel, html) { const el = $(sel); if (el.drawn === html) return false; el.innerHTML = html; el.drawn = html; return true; }
+
+function drawRewind() {
+  const s = RW.state(), p = s.pin;
+  document.body.classList.toggle('named', !!s.operator);
+  $('#who').hidden = !s.operator && !p; $('#who').textContent = s.operator || 'Name?'; $('#who').setAttribute('aria-label', s.operator ? 'Name: ' + s.operator + '. Tap to change' : 'Pick your name');
+  put('#rwnotes', RewindPage.noticeHtml(s.notice) +
+    (s.unreadable ? '<div class="rwnote t-bad"><span>Marks saved on this device can\'t be read. Check the list of bad labels and scan any that are missing.</span></div>' : '') +
+    (s.storageFailed ? '<div class="rwnote t-bad"><span>This device can\'t save changes right now, so marks are still waiting.</span></div>' : ''));
+  put('#rwelse', s.elsewhere.length ? `<h3 class="sec">${p ? 'Marks from other rolls' : 'Marks still on this device'}</h3>` + RewindPage.rowsHtml(s.elsewhere, true) : '');
+  if (!p) { drawSend(); return; }
+  $('#title').textContent = `Roll ${p.roll} of ${p.rolls}`; $('#sub').textContent = `${p.customer || ''} · ${p.ticket || ''}`;
+  if (put('#rwcard', RewindPage.cardHtml(s.card))) window.scrollTo(0, 0);      // a new answer is never left off screen
+  drawMarking(s);
+  $('#rwcount').textContent = s.marking || s.rows.length || s.badCount ? `Bad labels: ${s.badCount} on this roll` : 'Labels can\'t be marked on this roll. You can still finish it.';
+  $('#rwcount').className = s.marking ? 'sec' : 'rwoff';
+  put('#rwrows', RewindPage.rowsHtml(s.rows));
+  $('#rwwhy').textContent = s.finishWhy;
+  $('#rwsend').hidden = !s.sendLabels; $('#rwsendn').textContent = labelCount(s.sendLabels);
+  $('#rwfinish').textContent = s.sendLabels ? 'Finish, send later' : 'Finish roll';
+  $('#rwfinish').classList.toggle('main', !s.sendLabels);
+  $('#rwsend').disabled = $('#rwfinish').disabled = s.busy || !!s.finishWhy;
+}
+function drawMarking(s) {
+  $('#rwmark').hidden = !s.marking;
+  if (!s.marking) return;
+  const inRange = s.rangeFrom !== null || !!s.confirm;
+  put('#rwreasons', RewindPage.REASONS.map(r => `<button data-act="reason" data-reason="${r}" aria-pressed="${s.reason === r}">${r}</button>`).join(''));
+  $('#rwother').hidden = s.reason !== 'Other';
+  if (s.reason !== 'Other') $('#rwother').value = '';
+  $('#rwmarkwhy').textContent = s.markWhy;
+  $('#rwone').hidden = inRange; $('#rwrange').hidden = !inRange;
+  $('#rwbad').disabled = !s.canMark; $('#rwfrom').disabled = !s.canRange;
+  $('#rwfirst').hidden = !!s.confirm; $('#rwfirst').textContent = `Range from label ${fmt(s.rangeFrom)}. Scan the other end.`;
+  $('#rwconfirm').hidden = !s.confirm; $('#rwconfirm').textContent = s.confirm; $('#rwconfirm').disabled = s.busy;
+}
+const labelCount = n => `${fmt(n)} label${n === 1 ? '' : 's'}`;
+/* The job screen's Send button. */
+function drawSend() {
+  const rt = route(), id = rt.job, n = id !== null && rt.roll === null && S.d && S.d.job.id === id && !closedJob() ? RW.draft(id).labels : 0;
+  const why = RW.sendWhy();
+  put('#jsend', !n ? '' : `<button class="rwgo" data-act="send" ${why || RW.state().busy ? 'disabled' : ''}>Send reprint request (${labelCount(n)})</button><div class="rwwhy">${esc(why)}</div>`);
+}
+function rewoundHtml(r) {
+  if (!r.rewound_at) return '';
+  return `<div class="rwdone"><span><b>Rewound</b> ${esc(when(r.rewound_at))}${r.rewound_by ? ' by ' + esc(r.rewound_by) : ''}</span>${closedJob() ? '' : `<button data-act="undo" data-roll="${r.roll_number}">Undo</button>`}</div>`;
+}
+
+/* dialogs: a second tap that was meant for the button underneath is ignored */
+const dialogOpen = () => !$('#dlg').hidden;
+function closeDlg() { $('#dlg').hidden = true; $('#dlg').innerHTML = ''; }
+function openDlg(html, onTap) {
+  const at = performance.now();
+  $('#dlg').innerHTML = `<div class="box">${html}</div>`;
+  $('#dlg').hidden = false; $('#dlg').focus();
+  $('#dlg').onclick = e => {
+    const b = e.target.closest('button');
+    if (!b || performance.now() - at < 500) return;
+    closeDlg(); focusScan(); onTap(b.dataset);
+  };
+}
+$('#dlg').addEventListener('keydown', e => { if (e.key === 'Escape') { closeDlg(); focusScan(); } });
+function ask(text, yes, act) {
+  openDlg(`<h3>${esc(text)}</h3><div class="row"><button data-no="1">Cancel</button><button class="main" data-yes="1">${esc(yes)}</button></div>`, d => { if (d.yes) act(); });
+}
+async function pickName(then) {
+  const show = () => {
+    const {names, operator} = RW.state();
+    openDlg(names === null ? '<h3>Loading names…</h3><div class="row"><button>Close</button></div>'
+      : !names.length ? '<h3>No rewinder names are set up. Add them in Settings, Tablets and handhelds.</h3><div class="row"><button>Close</button></div>'
+      : `<h3>Who is rewinding?</h3><div class="names">${names.map(n => `<button class="${n === operator ? 'on' : ''}" data-name="${esc(n)}">${esc(n)}</button>`).join('')}</div>`,
+      d => { if (d.name) { RW.setOperator(d.name); if (then) then(); } });
+  };
+  show();
+  const before = JSON.stringify(RW.state().names);
+  try { await RW.connect(); } catch (e) { if (dialogOpen() && before === 'null') $('#dlg h3').textContent = 'No connection to Job Manager, so the names can\'t be loaded.'; return; }
+  if (dialogOpen() && JSON.stringify(RW.state().names) !== before) show();       // names added in Settings since
+}
+const withName = act => { if (RW.needsName()) pickName(act); else act(); };
+function startRewind(n) { withName(() => { RW.start(S.d, n); render(); window.scrollTo(0, 0); }); }
+async function finishRoll(send) {
+  if (await RW.finish(send) === 'not_done') ask('Encoding hasn\'t marked this roll done. Finish anyway?', 'Finish anyway', () => RW.finish(send, true));
+}
+
+$('#who').onclick = () => pickName();
+$('#rwbad').onclick = () => RW.markBad();
+$('#rwfrom').onclick = () => RW.rangeFrom();
+$('#rwconfirm').onclick = () => RW.confirmRange();
+$('#rwcancel').onclick = () => RW.cancelRange();
+$('#rwsend').onclick = () => finishRoll(true);
+$('#rwfinish').onclick = () => finishRoll(false);
+$('#rwother').addEventListener('input', e => {
+  RW.activity();
+  const tag = e.target.value.match(/[0-9a-fA-F]{24}$/);                      // the fob typed a tag into the reason
+  if (tag) { e.target.value = e.target.value.slice(0, -24); window.jmScan({text: tag[0], source: 'typed'}); focusScan(); }
+  RW.setOther(e.target.value);
+});
+$('#rwother').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); focusScan(); } });
+const ACTS = {
+  ok: () => RW.clearNotice(),
+  open: () => RW.openOther(),
+  reason: d => { RW.setReason(d.reason); if (RW.state().reason === 'Other') $('#rwother').focus(); },
+  dismiss: d => RW.remove(d.uid),
+  remove: d => { const s = RW.state(), row = [...s.rows, ...s.elsewhere].find(r => r.uid === d.uid); if (row) ask(`Remove the mark? ${row.text}`, 'Remove', () => RW.remove(d.uid)); },
+  send: () => RW.send(route().job),
+  undo: d => { const job = route().job; ask(`Undo the finish on roll ${d.roll}?`, 'Undo', () => withName(() => RW.undo(job, +d.roll))); },
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (b && !b.disabled) ACTS[b.dataset.act](b.dataset);
+  // Back to the scan box, or the Enter after the next typed tag would press the button that was tapped.
+  if (RW.pinned && !dialogOpen() && !['scan', 'rwother'].includes((document.activeElement || {}).id)) focusScan();
+});
+
+/* Send what waits: when the page opens, when the network is back, and every 15 s. */
+async function sendWaiting() {
+  if (!RW.connected) { try { await RW.connect(); } catch (e) {} }
+  await RW.flush();
+}
+setInterval(() => RW.tick(), 50);
+setInterval(() => { if (!RW.connected || RW.pending()) sendWaiting(); }, 15000);
+window.addEventListener('online', () => { poll(); sendWaiting(); });
+window.addEventListener('storage', e => { if (e.key === null || e.key.startsWith('jm_rewind_')) { drawRewind(); poll(); } });
 
 /* swipe between rolls */
 let tx = null, ty = null;
@@ -402,6 +663,7 @@ $('#snd').onclick = () => { S.sound = !S.sound; localStorage.setItem('rw_sound',
 sndBtn();
 render();
 poll();
+sendWaiting();
 </script>
 </body>
 </html>
