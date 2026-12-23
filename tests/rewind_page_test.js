@@ -810,6 +810,38 @@ test('a tag typed while a dialog is open is a scan, and its Enter presses nothin
   assert.strictEqual(d.s.key(' '), false);
 });
 
+test('a tag typed into a dialog wins over a tap that follows before it settles', async () => {
+  for (const pinned of [true, false]) {
+    const d = await screen({pinned});
+    d.s.ask('Remove the mark?', 'Remove', () => assert.fail('pressed'));
+    d.clock += 1000;
+    for (const c of epc(1204)) d.s.key(c);
+    d.clock += 100;
+    d.s.tap({yes: '1'});
+    if (pinned) {
+      assert.strictEqual(d.s.dialogOpen, false);
+      await d.wait(700);
+      assert.strictEqual(d.r.state().card.detail, 'Label 204 of 2,500');
+    } else {
+      assert.deepStrictEqual([d.s.dialogOpen, d.v.warn], [true, 'Close this first, then scan again.']);
+      await d.wait(700);
+      assert.deepStrictEqual(d.v.looked, []);
+    }
+  }
+});
+
+test('the label already in hand, typed again into a dialog, does not swallow the tap', async () => {
+  const d = await screen();
+  d.s.scan(rfid(epc(1204)));
+  await d.wait(400);
+  let yes = 0;
+  d.s.ask('Remove the mark?', 'Remove', () => yes++);
+  d.clock += 600;
+  for (const c of epc(1204)) d.s.key(c);
+  d.s.tap({yes: '1'});
+  assert.deepStrictEqual([yes, d.s.dialogOpen], [1, false]);
+});
+
 test('a second tap meant for the button underneath is ignored, and a dialog acts once', async () => {
   const d = await screen();
   let yes = 0;

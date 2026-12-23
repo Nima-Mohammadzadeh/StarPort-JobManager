@@ -1818,7 +1818,7 @@ def api_job_detail(job_id):
         bad = REPRINTS.bad_labels(conn, job_id)
         for r in rolls:
             r["bad_labels"] = bad.get(r["roll_number"], 0)
-        reprints = REPRINTS.view(conn, job)
+        reprints = REPRINTS.view(conn, job, warnings=False)
         notes = _notes(conn, job_id)
         additions = job_additions(conn, job_id)
         ranges = job_serial_ranges(conn, job)
@@ -2238,6 +2238,8 @@ def _change_reprint(rid, change):
 def api_reprint_printed(rid):
     """rev is optional: the one the page showed, so a file that changed since isn't taken for the printed one."""
     rev = json_body().get("rev")
+    if rev is not None and type(rev) is not int:     # True counts as an int
+        return err("rev must be a whole number")
 
     def change(conn, row, job, who):                 # allowed on an archived job: the paper may be done late
         if job["status"] == "Cancelled":

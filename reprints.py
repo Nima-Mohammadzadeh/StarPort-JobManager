@@ -78,12 +78,12 @@ def _starts(conn, job_id):
     return dict(conn.execute("SELECT roll_number, serial_start FROM job_rolls WHERE job_id=?", (job_id,)).fetchall())
 
 
-def _item(conn, job_id, row, starts):
+def _item(conn, job_id, row, starts, warnings=True):
     start = starts.get(row["roll_number"])
     label = lambda serial: serial - start + 1 if start else None
     return {"uid": row["uid"], "roll_number": row["roll_number"], "serial_from": row["serial_from"],
             "serial_to": row["serial_to"], "label_from": label(row["serial_from"]), "label_to": label(row["serial_to"]),
-            "reason": row["reason"], "warning": _warning(conn, job_id, row)}
+            "reason": row["reason"], **({"warning": _warning(conn, job_id, row)} if warnings else {})}
 
 
 def find_mark(conn, uid):
@@ -93,14 +93,14 @@ def find_mark(conn, uid):
     return (row["job_id"], _item(conn, row["job_id"], row, _starts(conn, row["job_id"]))) if row else None
 
 
-def _request(conn, row, starts):
+def _request(conn, row, starts, warnings=True):
     items = conn.execute("SELECT * FROM reprint_items WHERE request_id=? ORDER BY id", (row["id"],)).fetchall()
     return {**{k: row[k] for k in ("id", "seq", "status", "created_by", "created_at", "sent_by", "sent_at",
                                    "printed_by", "printed_at", "rev")},
             "error": row["error"] if row["status"] == "failed" else None,
             # Only these may be printed from: anything listed otherwise is out of date.
             "files": json.loads(row["files"] or "[]") if row["status"] in ("ready", "printed") else [],
-            "items": [_item(conn, row["job_id"], i, starts) for i in items],
+            "items": [_item(conn, row["job_id"], i, starts, warnings) for i in items],
             "labels": sum(i["serial_to"] - i["serial_from"] + 1 for i in items),
             "rolls": sorted({i["roll_number"] for i in items})}
 
@@ -150,8 +150,10 @@ def has_unprinted(job):
 
 
 def waiting_count(job):
-    """SQL: how many sent requests of the job `job` (a table name or alias) are not printed yet."""
-    return f"(SELECT COUNT(*) FROM reprint_requests q WHERE q.job_id={job}.id AND q.status IN ('building','ready','failed'))"
+    """SQL: how many sent requests of the job `job` (a table name or alias) are not printed yet.
+    None on a cancelled job, where nobody can finish them."""
+    return (f"(SELECT COUNT(*) FROM reprint_requests q WHERE q.job_id={job}.id AND {job}.status<>'Cancelled' "
+            "AND q.status IN ('building','ready','failed'))")
 
 
 def dropped_why(conn, uid):
@@ -213,11 +215,11 @@ def forget_files(conn, rid, paths):
         _set_files(conn, rid, [p for p in json.loads(row["files"] or "[]") if p not in paths])
 
 
-def view(conn, job):
-    """The job's requests, drafts included, newest first."""
+def view(conn, job, warnings=True):
+    """The job's requests, drafts included, newest first. warnings=False leaves `warning` out: it costs a query per mark."""
     rows = conn.execute("SELECT * FROM reprint_requests WHERE job_id=? ORDER BY id DESC", (job["id"],)).fetchall()
     starts = _starts(conn, job["id"])
-    return [_request(conn, r, starts) for r in rows]
+    return [_request(conn, r, starts, warnings) for r in rows]
 
 
 # ---------------------------------------------------------------- changing

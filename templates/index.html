@@ -2481,14 +2481,26 @@ function toast(msg, bad = false, sticky = false) {
   } else setTimeout(() => t.remove(), bad ? 6000 : 3200);
   $('#toasts').appendChild(t);
 }
-function copyText(text) {
-  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text).catch(() => copyByHand(text));   // the browser may refuse
-  return copyByHand(text);
-}
+/* copy-logic:start */
 function copyByHand(text) {
-  const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
-  document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); return Promise.resolve();
+  const had = document.activeElement, ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  try { ta.select(); if (!document.execCommand('copy')) throw new Error('Copy refused'); }
+  finally { ta.remove(); if (had && had.focus) had.focus({preventScroll: true}); }
 }
+async function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    try { return await navigator.clipboard.writeText(text); } catch (_) { /* the browser may refuse: try by hand */ }
+  }
+  copyByHand(text);
+}
+/* Every copy button ends here: it says `done` only once the text is on the clipboard. */
+async function copyAndSay(text, done, what = 'path') {
+  try { await copyText(text); }
+  catch (_) { toast(`Could not copy. Select the ${what} and copy it by hand.`, true); return false; }
+  toast(done); return true;
+}
+/* copy-logic:end */
 function checkDigit(u11) { const d = [...u11].map(Number); let o = 0, e = 0; d.forEach((v, i) => i % 2 ? e += v : o += v); return (10 - ((o * 3 + e) % 10)) % 10; }
 function upcProblem(u) {
   if (!u) return null;
@@ -3134,7 +3146,7 @@ async function proofOpenFolder() {
   catch (e) { if (e.status !== 403) return toast(e.message, true); }
   openFolderElsewhere(v.pdf_path.replace(/[\\/][^\\/]*$/, ''));
 }
-async function proofCopyPath() { await copyText(proofVersion().pdf_path); toast('Path copied.'); }
+function proofCopyPath() { return copyAndSay(proofVersion().pdf_path, 'Path copied.'); }
 
 function proofAdd() { return proofFormOpen('add'); }
 /* One dialog for adding a PDF (as a new proof or a new version) and Edit details. */
@@ -3239,8 +3251,8 @@ const FOLD = {reprints: true, notes: true, info: true, files: false};   // which
 async function openJob(id, keepRoll) {
   const seq = ++OPEN_SEQ;                              // quick J/K presses: only the last request renders
   NAV_ID = id;
-  let d;
-  try { d = await api('/api/jobs/' + id); } catch (e) { return toast(e.message, true); }
+  let d; const late = LATE.pane;
+  try { d = await api('/api/jobs/' + id); } catch (e) { if (e.status) lateDrawn('pane', late); return toast(e.message, true); }
   if (seq !== OPEN_SEQ) return;
   if (proofOpen()) closeProof(false);
   const pane = $('#job-pane');
@@ -3249,7 +3261,7 @@ async function openJob(id, keepRoll) {
   CURRENT = d;
   document.querySelectorAll('.jobs tbody tr').forEach(tr => tr.classList.toggle('sel', +tr.dataset.id === id));
   if (!wasOpen) JOB_OPENER = document.activeElement;
-  renderDrawer(keepRoll);
+  renderDrawer(keepRoll); lateDrawn('pane', late);
   pane.classList.add('on'); document.body.classList.add('pane-open'); syncPaneMode();
   placeResizer();
   pane.scrollTop = top;
@@ -3450,7 +3462,7 @@ function fullPath(folder, rel) {                       // as the host PC sees it
   const sep = folder.includes('\\') ? '\\' : '/';
   return folder.replace(/[\\/]+$/, '') + sep + rel.split('/').join(sep);
 }
-async function copyThis(btn) { await copyText(btn.dataset.path); toast('Path copied. Paste it into BarTender\'s file box.'); }
+function copyThis(btn) { return copyAndSay(btn.dataset.path, 'Path copied. Paste it into BarTender\'s file box.'); }
 function groupFiles(files, id, folder) {
   if (!files.length) return '<div class="sub" style="margin-top:8px;color:var(--muted)">No files found in the folder.</div>';
   let h = '', last = null;
@@ -3489,21 +3501,27 @@ function reprintHtml(j, r) {
   const acts = !open ? '' : (r.status === 'ready' ? `<button class="btn sm primary" onclick="reprintPrinted(${id}, ${+r.rev})">Mark printed</button>` : '')
     + (r.status === 'failed' && !j.archived_at ? `<button class="btn sm" onclick="reprintRetry(${id})">Retry</button>` : '')
     + (r.files.length ? `<button class="btn sm" onclick="openFolder(${+j.id}, ${esc(JSON.stringify(j.folder_path || ''))})" ${j.folder_path ? '' : 'disabled'}>Open folder</button>` : '');
-  return `<div class="rpq s-${r.status}">
+  return `<div class="rpq s-${r.status}" data-rid="${+r.id}" tabindex="-1">
     <div class="rpq-h"><b>Reprint ${+r.seq}</b><span class="rpq-s">${esc(status)}</span></div>
     <div>${labels} on roll${r.rolls.length === 1 ? '' : 's'} ${esc(r.rolls.join(', '))} · ${esc(reprintReasons(r.items))}</div>
     <div class="rpq-t">Sent by ${esc(r.sent_by)} ${esc(reprintTime(r.sent_at))}</div>
-    ${r.files.map(f => `<div class="rpq-f"><span>${esc(f.split(/[\\/]/).pop())}</span>${open ? `<button class="btn sm quiet" data-path="${esc(f)}" onclick="copyThis(this)">Copy path</button>` : ''}</div>`).join('')}
+    ${r.files.map(f => [f, esc(f.split(/[\\/]/).pop())]).map(([f, name]) => `<div class="rpq-f"><span>${name}</span>${open ? `<button class="btn sm quiet" data-path="${esc(f)}" aria-label="Copy path of ${name}" onclick="copyThis(this)">Copy path</button>` : ''}</div>`).join('')}
     ${acts ? `<div class="rpq-a">${acts}</div>` : ''}</div>`;
 }
-/* '' when there is nothing to show. all: also the printed ones before the last few. */
-function reprintsHtml(j, list, all) {
-  const shown = reprintsShown(list), printed = shown.filter(r => r.status === 'printed');
-  const hidden = new Set(all ? [] : printed.slice(RPQ_LAST));
+/* '' when there is nothing to show. The job pane lists the last few printed ones, then all when open.
+   panel (Roll tracking): the printed ones sit behind a link that opens and closes. A cancelled job has no buttons, so it lists every row. */
+function reprintsHtml(j, list, {open = false, panel = false} = {}) {
+  const shown = reprintsShown(list), printed = shown.filter(r => r.status === 'printed'), rest = shown.filter(r => r.status !== 'printed');
   if (!shown.length) return '';
-  return `<div class="rpqs">${shown.filter(r => !hidden.has(r)).map(r => reprintHtml(j, r)).join('')}
-    ${hidden.size ? `<button class="btn sm quiet" onclick="reprintsAll(this, ${+j.id})">Show all</button>` : ''}</div>`;
+  const rows = a => a.map(r => reprintHtml(j, r)).join(''), cancelled = j.status === 'Cancelled';
+  const link = panel && printed.length && !cancelled
+    ? `<button class="rp-link rpq-more" aria-expanded="${open}" onclick="reprintsMore(this, ${+j.id})">${open ? 'Hide printed' : `Show printed (${fmt(printed.length)})`}</button>` : '';
+  const some = open || cancelled ? printed : printed.slice(0, panel ? 0 : RPQ_LAST);
+  return `<div class="rpqs">${rows(rest)}${link}${rows(some)}
+    ${!panel && some.length < printed.length ? `<button class="btn sm quiet" onclick="reprintsMore(this, ${+j.id})">Show all</button>` : ''}</div>`;
 }
+const waitingIn = d => d.job.status === 'Cancelled' ? 0 : d.reprints.filter(r => ['building', 'ready', 'failed'].includes(r.status)).length;
+const waitingHead = d => waitingIn(d) ? `${waitingIn(d)} waiting` : '';
 /* Roll tracking's line on a roll that the rewinder has finished. */
 function rewoundHtml(j, r) {
   if (!r.rewound_at) return '';
@@ -3513,40 +3531,47 @@ function rewoundHtml(j, r) {
 }
 /* reprints-logic:end */
 const waitingLine = j => j.reprints_waiting ? `<div class="rp-wait">${reprintsWaiting(j.reprints_waiting)}</div>` : '';
-const waitingIn = d => d.reprints.filter(r => ['building', 'ready', 'failed'].includes(r.status)).length;
-const waitingHead = d => waitingIn(d) ? `${waitingIn(d)} waiting` : '';
-const RPQ_ALL = new Set();                              // jobs whose printed requests are all shown, kept until a reload
-const reprintsBlock = d => reprintsHtml(d.job, d.reprints, RPQ_ALL.has(d.job.id));
-function reprintsAll(btn, id) {
-  RPQ_ALL.add(id);
-  btn.closest('.rpqs').outerHTML = reprintsBlock(btn.closest('#job-pane') ? CURRENT : WORK);
+const RPQ_OPEN = {pane: new Set(), panel: new Set()};   // jobs whose printed requests are all shown, kept until a reload
+const reprintsBlock = (d, panel) => reprintsHtml(d.job, d.reprints, {panel, open: RPQ_OPEN[panel ? 'panel' : 'pane'].has(d.job.id)});
+function reprintsMore(btn, id) {
+  const panel = !btn.closest('#job-pane'), jobs = RPQ_OPEN[panel ? 'panel' : 'pane'];
+  const box = btn.closest('.rpqs'), root = box.parentNode, had = box.querySelectorAll('.rpq').length;
+  if (!jobs.delete(id)) jobs.add(id);
+  box.outerHTML = reprintsBlock(panel ? WORK : CURRENT, panel);
+  const to = panel ? root.querySelector('.rpq-more') : root.querySelectorAll('.rpq')[had];      // the first row that was hidden
+  if (to) to.focus({preventScroll: true});
 }
-/* Draw the job again wherever it is open, and the list behind it. */
-function reprintsRefresh(id) {
-  if (CURRENT && jobOpen() && CURRENT.job.id === id) openJob(id);
-  if (!$('#v-rolls').classList.contains('on')) return refreshList();
-  if (WORK && WORK.job.id === id) openWork(id);
-  loadFloor(true);
+/* Draw the job again wherever it is open, and the list behind it. back: what gets the focus, the first one that is there. */
+async function reprintsRefresh(id, back) {
+  const rolls = $('#v-rolls').classList.contains('on'), pane = CURRENT && jobOpen() && CURRENT.job.id === id;
+  if (rolls) loadFloor(true); else refreshList();
+  if (pane) await openJob(id);
+  if (rolls && WORK && WORK.job.id === id) await openWork(id);
+  const a = document.activeElement, root = $(pane ? '#job-pane' : '#work');
+  if (a && a !== document.body && !a.closest('.ov')) return;                                    // already somewhere else
+  const to = back.map(s => root.querySelector(s)).find(Boolean);
+  if (to) to.focus({preventScroll: true});
 }
-async function reprintDo(jobId, url, body, done) {
+async function reprintDo(jobId, url, body, done, back) {
   if (INFLIGHT.has(url)) return;
   INFLIGHT.add(url);
   try { await api(url, {method: 'POST', body}); toast(done); }
   catch (e) { toast(e.message, true); }
   finally { INFLIGHT.delete(url); }
-  reprintsRefresh(jobId);                               // after a refusal too: what is on screen is out of date
+  await reprintsRefresh(jobId, back);                   // after a refusal too: what is on screen is out of date
 }
+const reprintBack = id => [`.rpq[data-rid="${id}"]`, '.rpq-more', '.rp-reprints'];
 async function reprintPrinted(jobId, id, rev) {         // rev: the one on screen when the button was pressed
   const who = await askName('Who printed this reprint?', 'Kept in the activity log.'); if (!who) return;
-  reprintDo(jobId, `/api/reprints/${id}/printed`, {operator: who, rev}, 'Reprint marked printed');
+  reprintDo(jobId, `/api/reprints/${id}/printed`, {operator: who, rev}, 'Reprint marked printed', reprintBack(id));
 }
 async function reprintRetry(jobId, id) {
   const who = await askName('Who is retrying this reprint?'); if (!who) return;
-  reprintDo(jobId, `/api/reprints/${id}/retry`, {operator: who}, 'Building the file again');
+  reprintDo(jobId, `/api/reprints/${id}/retry`, {operator: who}, 'Building the file again', reprintBack(id));
 }
 async function rewoundUndo(jobId, n) {
   const who = await askName(`Who is undoing the rewind of roll ${n}?`, 'Kept in the activity log.'); if (!who) return;
-  reprintDo(jobId, `/api/jobs/${jobId}/rolls/${n}/rewound`, {operator: who, undo: true}, `Roll ${n} is no longer marked rewound`);
+  reprintDo(jobId, `/api/jobs/${jobId}/rolls/${n}/rewound`, {operator: who, undo: true}, `Roll ${n} is no longer marked rewound`, ['.rp-rewound button', '.rp-nav h3']);
 }
 /* ───────────────────────── ready to run checklist ─────────────────────────
    It opens in its own window (ov-ready); pages only carry a button. RB is the job in the window: from 'd' the job pane,
@@ -3817,11 +3842,10 @@ async function openFolderElsewhere(path) {
     window.location.href = 'jobmanager://open/' + hex;
     toast('Opening the folder… If nothing happens, run the Open folder setup again in Settings.');
   } else {
-    await copyText(path);
-    toast('Folder path copied. Paste it into File Explorer, or set up Open folder for this PC in Settings.');
+    await copyAndSay(path, 'Folder path copied. Paste it into File Explorer, or set up Open folder for this PC in Settings.');
   }
 }
-async function copyPath() { await copyText(CURRENT.job.folder_path); toast('Folder path copied. Paste it into File Explorer.'); }
+function copyPath() { return copyAndSay(CURRENT.job.folder_path, 'Folder path copied. Paste it into File Explorer.'); }
 async function regenerate(btn) {
   btn.disabled = true;
   try { await api(`/api/jobs/${CURRENT.job.id}/regenerate`, {method: 'POST'}); toast('Checklist and QC sheet rewritten'); openJob(CURRENT.job.id); }
@@ -4893,7 +4917,7 @@ function tlRenderDetail(t) {
     <div class="td-sec"><h3>Used on jobs</h3>${t.jobs.length ? `<ul>${t.jobs.map(j => `<li><a onclick="openJob(${j.id})">${esc(j.customer || '')} ${esc(j.job_ticket || j.job_number)}</a><span class="sub">${esc(j.status)}</span></li>`).join('')}</ul>${jobsMore > 0 ? `<p class="td-note">and ${fmt(jobsMore)} more</p>` : ''}` : '<p class="td-note">No job has copied this template yet.</p>'}</div>
     <div class="td-sec"><h3>Previous versions</h3>${t.versions.length ? `<ul>${t.versions.map(v => `<li><a href="/api/templates/${t.id}/versions/${encodeURIComponent(v.file)}">${esc(v.modified)}</a><span class="sub">${kb(v.size)}</span></li>`).join('')}</ul>` : '<p class="td-note">None. Replacing the file saves the old one here.</p>'}</div>`;
 }
-function tlCopyPath() { copyText(TL.cur.file_path).then(() => toast('Path copied')); }
+function tlCopyPath() { return copyAndSay(TL.cur.file_path, 'Path copied'); }
 
 /* changing templates */
 async function tlWho() { return operator() || !!(await askName('Who is changing this template?', 'Saved on this PC and shown in the activity log.')); }
@@ -5030,7 +5054,7 @@ async function savePrinters() {
   try { await api('/api/settings', {method: 'POST', body: {printers: $('#s-printers').value}}); await loadMeta(); $('#s-printers').value = META.settings.printers; toast('Printers saved'); loadPrinters(); }
   catch (e) { toast(e.message, true); }
 }
-function copyPlain(btn) { copyText(btn.dataset.path); toast('Path copied'); }
+function copyPlain(btn) { return copyAndSay(btn.dataset.path, 'Path copied'); }
 /* backups-logic:start */
 /* The Backups health card: level, title and plain lines from /api/data/status (tests/backups_test.js). */
 const BK_TITLES = {ok: '✓ Backups are healthy', warn: '⚠ Backups need attention', bad: '✗ Backups are not safe'};
@@ -5310,8 +5334,8 @@ function trackJob(id) { closeDrawer(); showView('rolls'); openWork(id); }
 const workBusy = () => { const a = document.activeElement, p = $('#pausebox');
   return !!((a && a.closest && a.closest('#work') && a.matches('input,textarea,select')) || (p && p.classList.contains('on'))); };
 async function openWork(id, quiet) {
-  let d;
-  try { d = await api('/api/jobs/' + id); } catch (e) { if (!quiet) toast(e.message, true); return; }
+  let d; const late = LATE.work;
+  try { d = await api('/api/jobs/' + id); } catch (e) { if (!quiet) toast(e.message, true); if (e.status) lateDrawn('work', late); return; }
   const draft = noteDraft();
   const sameJob = WORK && WORK.job.id === id;
   if (quiet && sameJob && workBusy()) return;   // background refresh: don't wipe an open dropdown or a typed note
@@ -5319,7 +5343,7 @@ async function openWork(id, quiet) {
     WORK_ROLL = null; ROLL_FILTER = 'all'; ROW_NEED = null; PANEL_NAME = null; PANEL_NEED = false;
     Object.keys(ROW_PICK).forEach(k => { if (!k.startsWith(id + ':')) delete ROW_PICK[k]; });
   }
-  WORK = d; renderWork();
+  WORK = d; renderWork(); lateDrawn('work', late);
   if (sameJob) noteDraftRestore(draft);
   renderFloor();
   if (!quiet && !sameJob) {   // narrow screens stack the job list above the job: bring the job into view
@@ -5534,11 +5558,14 @@ function rollBatchesHtml(rolls, noteRolls) {
 /* Keep a typed note across re-renders. The "Note is about" choice is kept only while the panel shows the same roll
    it was drawn for; when the selected roll changes, the new roll's default wins so a note isn't filed on the old roll. */
 function noteDraft() {
-  const b = $('#w-note-body'), r = $('#w-note-roll');
-  return b ? {body: b.value, imp: $('#w-note-imp').checked, roll: r.value, drawnFor: r.dataset.for} : null;
+  const b = $('#w-note-body'), r = $('#w-note-roll'), p = $('#pausebox');
+  return {...(b ? {body: b.value, imp: $('#w-note-imp').checked, roll: r.value, drawnFor: r.dataset.for} : {}),
+    left: p ? {at: $('#rollpanel').dataset.at, on: p.classList.contains('on'), text: $('#pause-why').value} : null};
 }
 function noteDraftRestore(d) {
-  const b = $('#w-note-body'); if (!d || !b) return;
+  const p = $('#pausebox');                             // "Where did it stop?", when the same roll is still in progress
+  if (p && d.left && d.left.at === $('#rollpanel').dataset.at) { p.classList.toggle('on', d.left.on); $('#pause-why').value = d.left.text; }
+  const b = $('#w-note-body'); if (d.body === undefined || !b) return;
   b.value = d.body; $('#w-note-imp').checked = d.imp;
   const r = $('#w-note-roll'); if (r.dataset.for === d.drawnFor) r.value = d.roll;
 }
@@ -5622,7 +5649,7 @@ function refreshCard() {
   if (d && $('#w-note-body')) { $('#w-note-body').value = d[0]; $('#w-note-imp').checked = d[1]; }
   if (NOTE_TAB === 'hist') loadJobHistory(WORK.job.id);
 }
-function copyRaw(btn) { copyText(btn.dataset.copy); toast('Copied'); }
+function copyRaw(btn) { return copyAndSay(btn.dataset.copy, 'Copied', 'text'); }
 /* Roll panel (right of the table): header with roll nav + status + sign-off actions, BarTender records, notes/history tabs.
    Reset / Reopen / "Left in progress" are signed with the panel Name pick (PANEL_NAME, memory only); pending rolls get no panel actions. */
 let PANEL_OPEN = true, PANEL_NAME = null, PANEL_NEED = false;   // PANEL_NAME null: nothing chosen yet, offer this PC's name
@@ -5666,7 +5693,7 @@ function panelJobNotesHtml() {
   return j.notes ? `<div class="rp-jobnotes" id="rp-jobnotes"><div class="ticketnote"><b>Notes from the ticket</b>${esc(j.notes)}</div></div>` : '';
 }
 function panelReprintsHtml() {
-  const h = reprintsBlock(WORK);
+  const h = reprintsBlock(WORK, true);
   return h ? `<div class="rp-reprints" role="region" aria-label="Reprints of this job" tabindex="0"><h4>Reprints <span>${waitingHead(WORK)}</span></h4>${h}</div>` : '';
 }
 const COPY_ICON = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8.5" rx="1.5"/><path d="M10.5 3.5v-.5A1.5 1.5 0 0 0 9 1.5H4A1.5 1.5 0 0 0 2.5 3v7A1.5 1.5 0 0 0 4 11.5h.5"/></svg>';
@@ -5695,7 +5722,7 @@ function rollPanelHtml() {
       <div class="rp-nav">
         <button class="rp-ico hide" onclick="togglePanel()" aria-label="Hide roll details" title="Hide roll details">\u00bb</button>
         <button class="rp-ico" onclick="openRoll(${prev ? prev.roll_number : n})" ${prev ? '' : 'disabled'} aria-label="Previous roll">\u2039</button>
-        <h3>Roll ${n} <span>of ${rolls.length}</span></h3>
+        <h3 tabindex="-1">Roll ${n} <span>of ${rolls.length}</span></h3>
         <button class="rp-ico" onclick="openRoll(${next ? next.roll_number : n})" ${next ? '' : 'disabled'} aria-label="Next roll">\u203a</button>
         <span class="grow"></span>${acts}
       </div>
@@ -5720,6 +5747,7 @@ function openRoll(n) {
   if (!b) { unfoldTo(n); renderWorkKeep(); }
   listReveal('.rrow.on');
 }
+function pauseDone() { const b = $('#pausebox'); if (b) { b.classList.remove('on'); $('#pause-why').value = ''; } }   // saved: not a draft any more
 function showLeft() { const b = $('#pausebox'); if (b) { b.classList.add('on'); $('#pause-why').focus(); } }
 async function rollAction(status, confirmText) {
   const n = WORK_ROLL, pk = 'panel:' + WORK.job.id + ':' + n;
@@ -5737,7 +5765,7 @@ async function rollActionRun(n, status, confirmText) {
     if (!note) { $('#pausebox').classList.remove('on'); return; }
     try {
       await api(`/api/jobs/${WORK.job.id}/notes`, {method: 'POST', body: {body: note, author: who, roll_number: n, important: false}});
-      toast(`Note added to roll ${n}`); PANEL_NAME = null; PANEL_NEED = false;
+      toast(`Note added to roll ${n}`); PANEL_NAME = null; PANEL_NEED = false; pauseDone();
       await openWork(WORK.job.id); loadFloor(true);
     } catch (e) { toast(e.message, true); }
     return;
@@ -5745,7 +5773,7 @@ async function rollActionRun(n, status, confirmText) {
   try {
     if (!await startRollApi(WORK.job, n, `/api/jobs/${WORK.job.id}/rolls/${n}`, {status, note, operator: who})) return;
     toast({paused: `Roll ${n} saved as in progress`, running: `Roll ${n} reopened`, pending: `Roll ${n} reset`}[status]);
-    PANEL_NAME = null; PANEL_NEED = false;
+    PANEL_NAME = null; PANEL_NEED = false; pauseDone();
     await openWork(WORK.job.id); loadFloor(true);
   } catch (e) { toast(e.message, true); }
 }
@@ -6825,20 +6853,38 @@ async function tipPutBack(id) {
 }
 
 /* ───────────────────────── live refresh ───────────────────────── */
+/* A change is loaded once into the lists. The open job (work: Roll tracking, pane: the job pane) is drawn when nothing in it
+   is in use; until then LATE keeps the stamp it still has to show. */
+let LATE = {work: null, pane: null};
+function lateDrawn(part, late) { if (LATE[part] === late) LATE[part] = null; }      // not when a newer change came in meanwhile
+/* refresh-logic:start */
+/* seen: the last stamp the lists were loaded for. work and pane: 'free', 'busy' or 'off' (no job open there). */
+function refreshPlan({seen, stamp, late, windowOpen, work, pane}) {
+  if (windowOpen && seen) return {seen, late, lists: false, work: false, pane: false};
+  const lists = !!seen && stamp !== seen;
+  const due = (state, had) => state === 'off' ? null : lists ? stamp : had;
+  const next = {work: due(work, late.work), pane: due(pane, late.pane)};
+  return {seen: stamp, late: next, lists, work: work === 'free' && !!next.work, pane: pane === 'free' && !!next.pane};
+}
+/* refresh-logic:end */
 async function poll() {
   try {
     const {stamp, serials, backup, proofs_open} = await api('/api/stamp');
     showSerialStatus(serials); showBackupStatus(backup); proofsOpenCount(proofs_open || 0);
-    const windowOpen = !!document.querySelector('.ov.on');
-    let waits = windowOpen || ($('#v-rolls').classList.contains('on') && !!WORK && workBusy());   // what is typed or open is left alone
-    if (STAMP && stamp !== STAMP && !windowOpen) {
+    const rolls = $('#v-rolls').classList.contains('on'), a = document.activeElement;
+    const paneBusy = (a && a.closest && a.closest('#job-pane') && a.matches('input,textarea,select')) || ($('#jm-more') && $('#jm-more').open);
+    const plan = refreshPlan({seen: STAMP, stamp, late: LATE, windowOpen: !!document.querySelector('.ov.on'),
+      work: !WORK ? 'off' : rolls && !workBusy() ? 'free' : 'busy', pane: !(CURRENT && jobOpen()) ? 'off' : paneBusy ? 'busy' : 'free'});
+    STAMP = plan.seen; LATE = plan.late;
+    let listed = null;
+    if (plan.lists) {
       if ($('#v-proofs').classList.contains('on')) loadProofs();
-      refreshList(); if (!$('#v-jobs').classList.contains('on')) loadAttention();
-      const a = document.activeElement, busy = (a && a.closest && a.closest('#job-pane') && a.matches('input,textarea,select')) || ($('#jm-more') && $('#jm-more').open);
-      if (CURRENT && jobOpen()) { if (busy) waits = true; else openJob(CURRENT.job.id, true); }
+      if (rolls) listed = loadFloor(true); else refreshList();
+      if (!$('#v-jobs').classList.contains('on')) loadAttention();
       if (PROOF && proofOpen()) openProof(PROOF.proof.id, true);
     }
-    if (!STAMP || !waits) STAMP = stamp;                  // else the change is drawn once the page is free
+    if (plan.pane) openJob(CURRENT.job.id, true);
+    if (plan.work) { const id = WORK.job.id; Promise.resolve(listed).then(() => { if (WORK && WORK.job.id === id) openWork(id, true); }); }   // after the list: it brings the printers and names
     if ($('#conn').textContent === 'Server not responding') loadMeta();
   } catch (_) { const c = $('#conn'); c.textContent = 'Server not responding'; c.className = 'conn bad'; }
 }

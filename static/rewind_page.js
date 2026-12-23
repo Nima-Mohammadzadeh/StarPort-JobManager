@@ -521,6 +521,11 @@
     /* data: the tapped button's data attributes. Right after opening, a tap was meant for what was underneath. */
     function tap(data) {
       if (!dialog || now() - dialog.at < TAP_MS) return;
+      if (wholeTags(keys)) {                                // typed a moment ago: the tag comes first
+        const mine = dialog;
+        key('Enter');
+        if (!rewinder.pinned || dialog !== mine) return;    // else it was the label already in hand
+      }
       const {act} = dialog;
       close();
       view.focusScan();

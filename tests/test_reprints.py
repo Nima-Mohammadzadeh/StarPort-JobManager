@@ -684,6 +684,9 @@ def test_printed_only_as_shown(jm, monkeypatch):
     r = printed(rev=shown)                                            # and is ready, with other labels in it
     assert (r.status_code, r.get_json()["error"]) == (409, changed)
     assert _now(d, rid)["status"] == "ready"
+    for bad in ("7", 1.5, True, [1]):
+        r = printed(rev=bad)
+        assert (r.status_code, r.get_json()["error"]) == (400, "rev must be a whole number")
     done = printed(rev=_now(d, rid)["rev"])
     assert done.status_code == 200 and done.get_json()["status"] == "printed"
     again = printed("Sam", rev=shown)                                 # already printed still succeeds
@@ -712,16 +715,26 @@ def test_waiting_count(jm):
             c.commit()
         assert _lists(d) == [n, n]
     assert _lists(other) == [0, 0]
+    d.sql("UPDATE jobs SET status='Cancelled' WHERE id=?", d.id)      # nobody can clear them there
+    jobs, floor = (d.client.get(url).get_json()["jobs"] for url in ("/api/jobs", "/api/floor"))
+    assert [j["reprints_waiting"] for j in jobs if j["id"] == d.id] == [0]
+    assert [j for j in floor if j["id"] == d.id] == []                # Roll tracking lists no cancelled jobs
+    with jm.db.connect() as c:                                        # so its count is checked on the SQL both lists use
+        assert c.execute(f"SELECT {jm.app.REPRINTS.waiting_count('j')} FROM jobs j WHERE id=?", (d.id,)).fetchone()[0] == 0
 
 
-def test_job_shows_its_reprints(jm):
+def test_job_shows_its_reprints(jm, monkeypatch):
     d = Desk(jm)
     url = f"/api/jobs/{d.id}"
     assert d.client.get(url).get_json()["reprints"] == []
     _sent(d, (1, 1))
     d.mark("draft", 2)
+    full = d.requests()
+    assert all("warning" in i for r in full for i in r["items"])      # the rewind page shows them
+    # Without one overlap query per mark, which the job page has no use for.
+    monkeypatch.setattr(jm.app.REPRINTS, "_warning", lambda *a: pytest.fail("looked for overlaps"))
     draft, sent = shown = d.client.get(url).get_json()["reprints"]
-    assert shown == d.requests()
+    assert shown == [{**r, "items": [{k: v for k, v in i.items() if k != "warning"} for i in r["items"]]} for r in full]
     assert (draft["status"], draft["labels"], sent["status"], sent["files"]) == ("draft", 1, "building", [])
     jm.app.build_reprints()
     assert d.client.get(url).get_json()["reprints"][1]["files"] == _on_disk(d)
