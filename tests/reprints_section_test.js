@@ -128,3 +128,39 @@ test('names, reasons, errors and paths are escaped', () => {
   assert.ok(!h.includes('"\''), h);
   for (const tag of h.match(/<[^>]*>/g)) assert.ok(!/onerror/.test(tag.replace(/"[^"]*"/g, '')), tag);
 });
+
+test('a path that could not be copied is shown in its row, escaped', () => {
+  const odd = 'Z:\\A&B <x>\\Reprint 2 - roll 3.xlsx';
+  const list = [ready({files: [odd, FILE]})];
+  assert.ok(!reprintsHtml(JOB, list).includes('rpq-path'));
+  const h = reprintsHtml(JOB, list, {byHand: new Set([odd])});
+  assert.deepStrictEqual([...h.matchAll(/<div class="rpq-path">([^<]*)<\/div>/g)].map(x => x[1]), ['Z:\\A&amp;B &lt;x&gt;\\Reprint 2 - roll 3.xlsx']);
+});
+
+/* copyReprint with the page around it stubbed. works: whether the copy succeeds. */
+function copier(works) {
+  const fn = html.match(/^async function copyReprint\([\s\S]*?^}/m);
+  assert.ok(fn, 'copyReprint not found');
+  const made = [], row = {querySelector: () => made[0] || null, append: el => made.push(el)};
+  const press = new Function('copyThis', 'document', 'RPQ_BYHAND', fn[0] + '; return copyReprint;');
+  const kept = new Set(), btn = {dataset: {path: FILE}, closest: () => row};
+  const run = press(async () => works, {createElement: () => ({})}, kept);
+  return {press: () => run(btn), made, kept};
+}
+
+test('Copy path puts the path in the row only when the copy failed, and only once', async () => {
+  const good = copier(true);
+  await good.press();
+  assert.deepStrictEqual([good.made.length, good.kept.size], [0, 0]);
+  const bad = copier(false);
+  await bad.press();
+  await bad.press();
+  assert.deepStrictEqual(bad.made, [{className: 'rpq-path', textContent: FILE}]);
+  assert.deepStrictEqual([...bad.kept], [FILE]);
+});
+
+test('the next action forgets the shown paths', () => {
+  for (const name of ['reprintsRefresh', 'reprintsMore']) {
+    assert.ok(html.match(new RegExp(`^(?:async )?function ${name}\\([\\s\\S]*?^}`, 'm'))[0].includes('RPQ_BYHAND.clear()'), name);
+  }
+});

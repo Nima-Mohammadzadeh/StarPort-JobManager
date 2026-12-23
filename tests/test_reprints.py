@@ -4,7 +4,7 @@ import os
 import sqlite3
 import threading
 import uuid
-from contextlib import closing
+from contextlib import closing, contextmanager
 
 import pytest
 from openpyxl import load_workbook
@@ -536,11 +536,41 @@ def test_restart_while_building(jm, monkeypatch):
 
     monkeypatch.setattr(jm.app, "build_reprints", one_pass)
     monkeypatch.setattr(threading, "excepthook", lambda args: None)
-    before = set(threading.enumerate())
+    made = []
+
+    class Kept(threading.Thread):                                    # holds on to it, however fast it ends
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            made.append(self)
+
+    monkeypatch.setattr(threading, "Thread", Kept)
     jm.app.start_reprint_worker()
-    (worker,) = [t for t in set(threading.enumerate()) - before if t.name == "reprint-worker"]
+    (worker,) = made
+    assert worker.name == "reprint-worker"
     worker.join(30)
     assert not worker.is_alive() and _now(d, rid)["status"] == "ready"
+
+
+def test_error_after_the_save_keeps_the_files(jm, monkeypatch):
+    d = Desk(jm)
+    rid = _sent(d, (1, 2))["id"]
+    real, raised = jm.app.DB.connect, []
+
+    @contextmanager
+    def fails_once_saved():
+        with real() as conn:
+            yield conn
+        with real() as conn:
+            status = conn.execute("SELECT status FROM reprint_requests WHERE id=?", (rid,)).fetchone()[0]
+        if status == "ready" and not raised:                         # the commit went through
+            raised.append(True)
+            raise OSError("closing the database failed")
+
+    monkeypatch.setattr(jm.app.DB, "connect", fails_once_saved)
+    jm.app.build_reprints()
+    ready = _now(d, rid)
+    assert raised and ready["status"] == "ready"
+    assert ready["files"] and ready["files"] == _on_disk(d)
 
 
 def test_changed_during_build(jm, monkeypatch):

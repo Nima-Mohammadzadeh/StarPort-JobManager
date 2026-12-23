@@ -1328,7 +1328,7 @@ html[data-theme=dark]{--on-fill:#06161A; --amber-ink:#EBC98A; --red-ink:#F5B1AB;
 .rpq{padding:7px 0;border-top:1px solid var(--row-line);font-size:13px;line-height:1.4;overflow-wrap:anywhere}.rpq:first-child{border-top:0;padding-top:0}
 .rpq-h{display:flex;flex-wrap:wrap;gap:0 8px;align-items:baseline}.rpq-t{color:var(--muted);font-size:12.5px}
 .rpq.s-failed .rpq-s{color:var(--red);font-weight:600}.rpq.s-ready .rpq-s{color:var(--green);font-weight:600}.rpq.s-building .rpq-s{color:var(--blue);font-weight:600}.rpq.s-printed .rpq-s{color:var(--muted)}
-.rpq-f{display:flex;align-items:center;gap:6px}.rpq-f span{flex:1;min-width:0}.rpq-a{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}
+.rpq-f{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px}.rpq-f span{flex:1;min-width:0}.rpq-path{flex-basis:100%;user-select:all;font-family:var(--data);font-size:12px}.rpq-a{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}
 .rpqs>.btn{margin:0 0 8px}.rp-wait{font-size:12.5px;font-weight:600;color:var(--amber);margin-top:2px}
 .rp-notes{padding:6px 10px 10px;overflow:auto;min-height:0;flex:1}
 .rp-notes .rtabs{margin-bottom:6px;flex-wrap:nowrap}
@@ -3252,7 +3252,7 @@ async function openJob(id, keepRoll) {
   const seq = ++OPEN_SEQ;                              // quick J/K presses: only the last request renders
   NAV_ID = id;
   let d; const late = LATE.pane;
-  try { d = await api('/api/jobs/' + id); } catch (e) { if (e.status) lateDrawn('pane', late); return toast(e.message, true); }
+  try { d = await api('/api/jobs/' + id); } catch (e) { if (e.status === 404) lateDrawn('pane', late); return toast(e.message, true); }
   if (seq !== OPEN_SEQ) return;
   if (proofOpen()) closeProof(false);
   const pane = $('#job-pane');
@@ -3492,7 +3492,7 @@ function reprintReasons(items) {
   items.forEach(i => { const k = i.reason || 'no reason'; n.set(k, (n.get(k) || 0) + i.serial_to - i.serial_from + 1); });
   return n.size === 1 ? [...n.keys()][0] : [...n].map(([k, c]) => `${fmt(c)} ${k}`).join(', ');
 }
-function reprintHtml(j, r) {
+function reprintHtml(j, r, byHand) {
   const labels = `${fmt(r.labels)} label${r.labels === 1 ? '' : 's'}`;
   if (r.status === 'draft') return `<div class="rpq s-draft">${esc(r.created_by)} collecting: ${labels}</div>`;
   const status = {failed: `Failed: ${r.error || ''}`, ready: 'Ready to print', building: 'Building file…',
@@ -3505,15 +3505,16 @@ function reprintHtml(j, r) {
     <div class="rpq-h"><b>Reprint ${+r.seq}</b><span class="rpq-s">${esc(status)}</span></div>
     <div>${labels} on roll${r.rolls.length === 1 ? '' : 's'} ${esc(r.rolls.join(', '))} · ${esc(reprintReasons(r.items))}</div>
     <div class="rpq-t">Sent by ${esc(r.sent_by)} ${esc(reprintTime(r.sent_at))}</div>
-    ${r.files.map(f => [f, esc(f.split(/[\\/]/).pop())]).map(([f, name]) => `<div class="rpq-f"><span>${name}</span>${open ? `<button class="btn sm quiet" data-path="${esc(f)}" aria-label="Copy path of ${name}" onclick="copyThis(this)">Copy path</button>` : ''}</div>`).join('')}
+    ${r.files.map(f => [f, esc(f.split(/[\\/]/).pop())]).map(([f, name]) => `<div class="rpq-f"><span>${name}</span>${open ? `<button class="btn sm quiet" data-path="${esc(f)}" aria-label="Copy path of ${name}" onclick="copyReprint(this)">Copy path</button>` : ''}${byHand && byHand.has(f) ? `<div class="rpq-path">${esc(f)}</div>` : ''}</div>`).join('')}
     ${acts ? `<div class="rpq-a">${acts}</div>` : ''}</div>`;
 }
 /* '' when there is nothing to show. The job pane lists the last few printed ones, then all when open.
-   panel (Roll tracking): the printed ones sit behind a link that opens and closes. A cancelled job has no buttons, so it lists every row. */
-function reprintsHtml(j, list, {open = false, panel = false} = {}) {
+   panel (Roll tracking): the printed ones sit behind a link that opens and closes. A cancelled job has no buttons, so it lists every row.
+   byHand: paths that would not copy, shown in full to select. */
+function reprintsHtml(j, list, {open = false, panel = false, byHand} = {}) {
   const shown = reprintsShown(list), printed = shown.filter(r => r.status === 'printed'), rest = shown.filter(r => r.status !== 'printed');
   if (!shown.length) return '';
-  const rows = a => a.map(r => reprintHtml(j, r)).join(''), cancelled = j.status === 'Cancelled';
+  const rows = a => a.map(r => reprintHtml(j, r, byHand)).join(''), cancelled = j.status === 'Cancelled';
   const link = panel && printed.length && !cancelled
     ? `<button class="rp-link rpq-more" aria-expanded="${open}" onclick="reprintsMore(this, ${+j.id})">${open ? 'Hide printed' : `Show printed (${fmt(printed.length)})`}</button>` : '';
   const some = open || cancelled ? printed : printed.slice(0, panel ? 0 : RPQ_LAST);
@@ -3532,11 +3533,19 @@ function rewoundHtml(j, r) {
 /* reprints-logic:end */
 const waitingLine = j => j.reprints_waiting ? `<div class="rp-wait">${reprintsWaiting(j.reprints_waiting)}</div>` : '';
 const RPQ_OPEN = {pane: new Set(), panel: new Set()};   // jobs whose printed requests are all shown, kept until a reload
-const reprintsBlock = (d, panel) => reprintsHtml(d.job, d.reprints, {panel, open: RPQ_OPEN[panel ? 'panel' : 'pane'].has(d.job.id)});
+const RPQ_BYHAND = new Set();                           // paths that would not copy, until an action draws the section again
+const reprintsBlock = (d, panel) => reprintsHtml(d.job, d.reprints, {panel, open: RPQ_OPEN[panel ? 'panel' : 'pane'].has(d.job.id), byHand: RPQ_BYHAND});
+async function copyReprint(btn) {
+  if (await copyThis(btn)) return;
+  RPQ_BYHAND.add(btn.dataset.path);                     // kept through the background refresh
+  const row = btn.closest('.rpq-f');
+  if (!row.querySelector('.rpq-path')) row.append(Object.assign(document.createElement('div'), {className: 'rpq-path', textContent: btn.dataset.path}));
+}
 function reprintsMore(btn, id) {
   const panel = !btn.closest('#job-pane'), jobs = RPQ_OPEN[panel ? 'panel' : 'pane'];
   const box = btn.closest('.rpqs'), root = box.parentNode, had = box.querySelectorAll('.rpq').length;
   if (!jobs.delete(id)) jobs.add(id);
+  RPQ_BYHAND.clear();
   box.outerHTML = reprintsBlock(panel ? WORK : CURRENT, panel);
   const to = panel ? root.querySelector('.rpq-more') : root.querySelectorAll('.rpq')[had];      // the first row that was hidden
   if (to) to.focus({preventScroll: true});
@@ -3544,6 +3553,7 @@ function reprintsMore(btn, id) {
 /* Draw the job again wherever it is open, and the list behind it. back: what gets the focus, the first one that is there. */
 async function reprintsRefresh(id, back) {
   const rolls = $('#v-rolls').classList.contains('on'), pane = CURRENT && jobOpen() && CURRENT.job.id === id;
+  RPQ_BYHAND.clear();
   if (rolls) loadFloor(true); else refreshList();
   if (pane) await openJob(id);
   if (rolls && WORK && WORK.job.id === id) await openWork(id);
@@ -5335,7 +5345,7 @@ const workBusy = () => { const a = document.activeElement, p = $('#pausebox');
   return !!((a && a.closest && a.closest('#work') && a.matches('input,textarea,select')) || (p && p.classList.contains('on'))); };
 async function openWork(id, quiet) {
   let d; const late = LATE.work;
-  try { d = await api('/api/jobs/' + id); } catch (e) { if (!quiet) toast(e.message, true); if (e.status) lateDrawn('work', late); return; }
+  try { d = await api('/api/jobs/' + id); } catch (e) { if (!quiet) toast(e.message, true); if (e.status === 404) lateDrawn('work', late); return; }
   const draft = noteDraft();
   const sameJob = WORK && WORK.job.id === id;
   if (quiet && sameJob && workBusy()) return;   // background refresh: don't wipe an open dropdown or a typed note

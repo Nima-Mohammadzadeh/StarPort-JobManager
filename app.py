@@ -2341,7 +2341,8 @@ def _build_reprint(rid) -> int:
                     conn.commit()
                     saved = True
         except BaseException:
-            _report_unremoved(stuck + _delete_reprint_files(folder, new))
+            if not saved:                             # once saved, the record points at these files
+                _report_unremoved(stuck + _delete_reprint_files(folder, new))
             raise
         if not saved:                                 # no record of them would be left
             leftover = stuck + _delete_reprint_files(folder, new)

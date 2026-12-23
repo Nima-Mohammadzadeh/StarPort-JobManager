@@ -85,3 +85,18 @@ test('a field in use holds back only its own part, and the lists load once', () 
     assert.deepStrictEqual([free.lists, free[busy], free[other]], [false, true, false]);
   }
 });
+
+/* openJob and openWork when /api/jobs/<id> fails: what becomes of the redraw that was waiting. */
+for (const [name, part] of [['openJob', 'pane'], ['openWork', 'work']]) {
+  test(`${name}: only a 404 drops the waiting redraw`, async () => {
+    const fn = html.match(new RegExp(`^async function ${name}\\([\\s\\S]*?^}`, 'm'));
+    assert.ok(fn, name + ' not found');
+    for (const [status, dropped] of [[404, true], [500, false], [503, false], [undefined, false]]) {
+      const calls = [];
+      const run = new Function('api', 'lateDrawn', 'toast', 'LATE', 'let OPEN_SEQ = 0, NAV_ID;' + fn[0] + `; return ${name};`)(
+        async () => { throw Object.assign(new Error('no'), {status}); }, (...a) => calls.push(a), () => {}, {work: 'b', pane: 'b'});
+      await run(7);
+      assert.deepStrictEqual(calls, dropped ? [[part, 'b']] : [], String(status));
+    }
+  });
+}
