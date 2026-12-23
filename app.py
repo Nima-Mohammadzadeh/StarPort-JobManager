@@ -72,7 +72,7 @@ import help_pages as HELP
 import help_store as HELP_STORE
 import update_check as UPDATES
 
-APP_VERSION = "3.14.1"
+APP_VERSION = "3.14.2"
 DEFAULT_TEMPLATE_DIR = r"Z:\3 Encoding and Printing Files\Master Templates"
 STATUSES    = ["Pending", "In Progress", "On Hold", "Complete", "Cancelled"]
 JUNK_PO     = {"0", "00", "000", "na", "n/a", "none", "-", "--", "tbd", "x"}
