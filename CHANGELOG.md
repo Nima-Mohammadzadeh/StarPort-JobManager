@@ -34,7 +34,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Proofs: a New PDFs tab lists proof PDFs found in the customer folders that are not on the Proofs screen, checked every 30 minutes (Settings can switch it off). File one as a new proof or a new version, or hide it. A signed copy that comes back can approve its proof.
 - Proofs: a proof can replace another item's proof when an item number changes. The old one is superseded when the new one is approved, and undoing the approval brings it back.
 - Proofs: opening a proof warns when its PDF was changed after it was filed. A changed PDF is not printed.
-- Proof builder: bold, italic, underline and a font for one text item. Click the item, then Aa.
+- Proof builder: change the words, size, font, bold, italic and underline of a text item on the label. Double-click it, or click it and press Aa.
+- Proof builder: the label is drawn in the print color, on screen and on the proof. A color other than black is also named on the proof's second page.
 
 ### Changed
 - Ready to run: a job with no UPC and no proof now shows an open Proof line. Choose its proof, or close it with No proof needed.

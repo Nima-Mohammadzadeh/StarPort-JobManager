@@ -40,7 +40,7 @@ window.LabelEditor = function (host) {
   /* ---------- after each drawing: the frame, handle and corner buttons of every item ---------- */
   const BTN = {
     rb: ['Put this item back', '<path d="M-3.6 -2.2 A4.2 4.2 0 1 1 -4.1 1.4"/><path d="M-3.6 -5.2 L-3.6 -2.2 L-0.6 -2.2"/>'],
-    fz: ['Text style', '<text y="2.8" font-size="8" font-weight="700" text-anchor="middle" font-family="system-ui,sans-serif">Aa</text>'],
+    fz: ['Edit text', '<text y="2.8" font-size="8" font-weight="700" text-anchor="middle" font-family="system-ui,sans-serif">Aa</text>'],
     tr: ['Remove from label', '<path d="M-3.6 -2.6 H3.6 M-1.4 -2.6 V-3.8 H1.4 V-2.6 M-2.6 -2.6 L-2.1 3.8 H2.1 L2.6 -2.6 M-0.8 -1 V2.3 M0.8 -1 V2.3"/>'],
   };
   function drawn() {
@@ -52,7 +52,7 @@ window.LabelEditor = function (host) {
       if (!b.width && !b.height) return;
       const key = g.dataset.obj, x = xs.find(y => y.id === key), o = off[key], sc = (o && o[2]) || 1, hs = 9 * k / sc;
       g.setAttribute('tabindex', '0'); g.setAttribute('role', 'button');
-      g.setAttribute('aria-label', `${x ? 'Added ' + EXTRA[x.k] : ITEM[key]} on the label. Arrow keys move it, plus and minus resize, Delete removes.${isText(key) ? ' Enter changes the text style.' : ''}`);
+      g.setAttribute('aria-label', `${x ? 'Added ' + EXTRA[x.k] : ITEM[key]} on the label. Arrow keys move it, plus and minus resize, Delete removes.${isText(key) ? ' Enter edits the text.' : ''}`);
       g.insertBefore(make('rect', {x: b.x - p, y: b.y - p, width: b.width + 2 * p, height: b.height + 2 * p}, 'hit'), g.firstChild);
       const right = b.x + b.width + p, low = b.y + b.height + p;
       g.appendChild(make('circle', {cx: right, cy: low, r: hs}, 'rh rhhit'));
@@ -194,7 +194,11 @@ window.LabelEditor = function (host) {
   stage.addEventListener('click', e => {
     const b = e.target.closest('.rb,.fz,.tr'); if (!b || !host.active()) return;
     const key = b.closest('g[data-obj]').dataset.obj;
-    if (b.classList.contains('rb')) { put(key, null); host.draw(); } else if (b.classList.contains('tr')) remove(key); else textStyle(b, key);
+    if (b.classList.contains('rb')) { put(key, null); host.draw(); } else if (b.classList.contains('tr')) remove(key); else editText(b, key);
+  });
+  stage.addEventListener('dblclick', e => {
+    const g = ACT && host.active() && !ARM && isText(ACT) && itemEl(ACT), b = g && boxOf(g, getOffs()); if (!b) return;
+    const [x, y] = point(svgOf(), e); if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) editText(g, ACT);
   });
   /* The active item's buttons stay put while the pointer moves toward them. */
   function hover(e) {
@@ -210,7 +214,13 @@ window.LabelEditor = function (host) {
   }
   stage.addEventListener('pointerleave', () => { if (drag || rsz) return; clearTimeout(actT); actT = setTimeout(() => setAct(null), 300); });
 
-  /* ---------- text style: size in points (it scales the text from its top left corner), font, bold, italic, underline ---------- */
+  /* ---------- edit text: the words, size in points (it scales the text from its top left corner), font, bold, italic, underline ---------- */
+  const wordsOf = key => { const x = getXtra().find(y => y.id === key); return x ? x.t : f()[key]; };
+  function setWords(key, t) {
+    const xs = getXtra(), x = xs.find(y => y.id === key);
+    if (x) { x.t = t; setXtra(xs); } else f()[key] = t;
+    host.fill(); host.draw();
+  }
   const basePt = key => { const t = stage.querySelector(`g[data-obj="${key}"]>text`); return t ? +t.getAttribute('font-size') : 0; };
   function setPt(key, pt) {
     const g = itemEl(key), fs = basePt(key); if (!g || !fs || !(pt >= 2 && pt <= 40)) return;
@@ -225,19 +235,22 @@ window.LabelEditor = function (host) {
   }
   function closePop(revert) {
     if (!pop) return; const p = pop; pop = null; p.el.remove();
-    if (revert && (f().offs !== p.offs || f().sty !== p.sty)) { f().offs = p.offs; f().sty = p.sty; host.draw(); }
+    if (revert && JSON.stringify(f()) !== JSON.stringify(p.was)) { Object.assign(f(), p.was); host.fill(); host.draw(); }
   }
-  function textStyle(btn, key) {
+  function editText(btn, key) {
     closePop(false);
-    const o = getOffs()[key], r = btn.getBoundingClientRect(), d = document.createElement('div'), st = styleOf(key); d.className = 'pb-pop';
-    d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Text style');
+    const r = btn.getBoundingClientRect(), d = document.createElement('div'), st = styleOf(key); d.className = 'pb-pop';
+    d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Edit text');
     const fonts = host.fonts().concat(st.f && !host.fonts().includes(st.f) ? [st.f] : []);
-    d.innerHTML = `<label>Size <input class="i" type="number" min="2" max="40" step="0.5" value="${(basePt(key) * ((o && o[2]) || 1) / E.PT).toFixed(1)}"> pt</label>
+    const pt = () => (basePt(key) * ((getOffs()[key] || [])[2] || 1) / E.PT).toFixed(1), waiting = host.spec().checks[{desc: 'nsDesc', item: 'nsItem', upc: 'nsUpc'}[key]];
+    d.innerHTML = `<label class="words">Text <input class="i" autocomplete="off"${key === 'upc' ? ' inputmode="numeric" maxlength="14"' : ''}${waiting ? ' disabled title="Waiting on customer"' : ''}></label>
+      <label>Size <input class="i" type="number" min="2" max="40" step="0.5" value="${pt()}"> pt</label>
       <span class="seg sm">${[['b', 'Bold', 'B'], ['i', 'Italic', 'I'], ['u', 'Underline', 'U']].map(([k, n, t]) => `<button type="button" data-st="${k}" aria-label="${n}" title="${n}" class="${st[k] ? 'on' : ''}" aria-pressed="${!!st[k]}"><${k}>${t}</${k}></button>`).join('')}</span>
       <label>Font <select class="i"><option value="">Same as the label</option>${fonts.map(n => `<option${n === st.f ? ' selected' : ''}>${E.esc(n)}</option>`).join('')}</select></label>`;
     document.body.appendChild(d);
     d.style.left = Math.max(8, Math.min(r.left, innerWidth - d.offsetWidth - 8)) + 'px'; d.style.top = r.bottom + 6 + 'px';
-    pop = {el: d, offs: f().offs, sty: f().sty}; const i = d.querySelector('input'); i.focus(); i.select();
+    pop = {el: d, was: {...f()}}; const [w, i] = d.querySelectorAll('input'), start = w.disabled ? i : w; w.value = wordsOf(key); start.focus(); start.select();
+    w.addEventListener('input', () => { setWords(key, w.value); i.value = pt(); });      // long text may be fitted to a smaller size
     i.addEventListener('input', () => setPt(key, parseFloat(i.value)));
     d.querySelector('select').addEventListener('change', e => setStyle(key, {f: e.target.value}));
     d.addEventListener('click', e => {
@@ -245,7 +258,7 @@ window.LabelEditor = function (host) {
       const on = !styleOf(key)[b.dataset.st]; setStyle(key, {[b.dataset.st]: on ? 1 : 0}); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
     });
     d.addEventListener('keydown', e => {
-      if (e.key !== 'Escape' && !(e.key === 'Enter' && e.target === i)) return;
+      if (e.key !== 'Escape' && !(e.key === 'Enter' && (e.target === i || e.target === w))) return;
       e.preventDefault(); e.stopPropagation(); KFOCUS = key; closePop(e.key === 'Escape'); focusItem();
     });
   }
@@ -266,7 +279,7 @@ window.LabelEditor = function (host) {
     } else if (['+', '=', '-', '_'].includes(e.key)) {
       e.preventDefault(); const sc = Math.round(limit(b.sc + (e.key === '+' || e.key === '=' ? 0.05 : -0.05), b, W, H, o[0], o[1]) * 1000) / 1000;
       put(key, offset(o[0], o[1], sc, b.ox, b.oy)); KFOCUS = key; host.draw(); announce(Math.round(sc * 100) + '%');
-    } else if (e.key === 'Enter' && isText(key)) { e.preventDefault(); textStyle(g, key); }
+    } else if (e.key === 'Enter' && isText(key)) { e.preventDefault(); editText(g, key); }
     else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); remove(key); announce(`${ITEM[key] || 'Item'} removed. Press Ctrl+Z to undo.`); }
   });
 

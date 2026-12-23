@@ -151,7 +151,7 @@ A job with no UPC can't find its proof by itself. Open the job, press **Choose p
 4. **Review and proof:** enter the customer and fix anything listed.
 5. Press **Make PDF**, then send it to the customer.
 
-To change a text item's size, font, bold, italic or underline, click it and press **Aa**.
+To change a text item's words, size, font, bold, italic or underline, double-click it, or click it and press **Aa**. The label is drawn in the **Print color** you choose, here and on the proof.
 
 Don't have a detail yet? Tick **Waiting on customer** and press **Save draft**. The PDF can be made once everything is filled in.
 
