@@ -112,3 +112,22 @@ def test_an_older_file_used_last_time_no_longer_wins(lib):
     assert m["auto_id"] == ids[NEW]
     old = next(x for x in m["candidates"] if x["id"] == ids[OLD])
     assert "Used before for this UPC" in old["reasons"]
+
+
+def test_dates_are_saved_when_the_folder_is_reached_by_another_path(jm, tmp_path):
+    """Z: is a mapped drive, so the real path of a template isn't the one it was saved with. A link does the same here."""
+    real, link = str(tmp_path / "share"), str(tmp_path / "Z")
+    _put(real, "Acme/Acme - 012345678905 old.btw", 30)
+    _put(real, "Acme/Acme - 012345678905.btw", 1)
+    try:
+        os.symlink(real, link, target_is_directory=True)
+    except OSError:
+        pytest.skip("this PC can't make links")
+    c = jm.app.app.test_client()
+    c.post("/api/settings", json={"btw_template_dir": link})
+    assert c.post("/api/templates/sync").json["added"] == 2
+    with jm.app.DB.connect() as conn:
+        assert all(r[0] for r in conn.execute("SELECT file_mtime FROM btw_templates"))
+    m = c.get("/api/templates/match?upc=012345678905&customer=Acme").json
+    assert m["candidates"][0]["file_name"] == "Acme - 012345678905.btw" and m["auto_id"] == m["candidates"][0]["id"]
+    assert c.get("/api/templates/customers").json["customers"][0]["older"] == 1

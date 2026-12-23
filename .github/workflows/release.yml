@@ -1,0 +1,53 @@
+# Tags a new version on main, so update.bat offers it. Nothing is tagged unless the full test suite passes.
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Is there a version to tag?
+        id: plan
+        run: python .github/scripts/release_plan.py
+
+      - uses: actions/setup-node@v4
+        if: steps.plan.outputs.needed == 'true'
+        with:
+          node-version: "22"
+
+      - name: Test the release commit
+        if: steps.plan.outputs.needed == 'true'
+        env:
+          COMMIT: ${{ steps.plan.outputs.commit }}
+        run: |
+          mv release-notes.md "$RUNNER_TEMP/"
+          git checkout --detach "$COMMIT"
+          pip install -r requirements.txt pytest pytest-xdist
+          python -m pytest -q -n auto -o tmp_path_retention_policy=none --basetemp="$RUNNER_TEMP/pytest"
+
+      - name: Tag and publish
+        if: steps.plan.outputs.needed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.plan.outputs.tag }}
+          COMMIT: ${{ steps.plan.outputs.commit }}
+        run: gh release create "$TAG" --target "$COMMIT" --title "$TAG" --notes-file "$RUNNER_TEMP/release-notes.md"

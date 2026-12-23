@@ -10,6 +10,10 @@ import subprocess
 
 import pytest
 
+import no_share
+
+no_share.block()
+
 SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP_MODULES = ("config", "db", "migrations", "job_build", "serial_registry", "serial_store", "sheet_serials", "generators", "custom_sheets", "checklist_generator", "data_rolls",
                "lists", "stock_parts", "proofs", "rollprint", "holds", "job_proof", "ready", "epc_sample", "attention", "host_stop", "proof_library", "proof_todo", "proof_pdf", "help_pages", "help_store", "update", "update_check", "app", "backup", "restore_backup", "import_old")
@@ -53,6 +57,15 @@ def no_printing():
     yield
     tried, BLOCKED_PRINTS[:] = list(BLOCKED_PRINTS), []
     assert not tried, f"Tried to print: {tried}"
+
+
+@pytest.fixture(autouse=True)
+def off_the_share():
+    """Fail the test that tried to use Z: or a network path."""
+    no_share.TRIED.clear()
+    yield
+    tried, no_share.TRIED[:] = list(no_share.TRIED), []
+    assert not tried, f"Tried to use the share: {tried[:5]}"
 
 
 def _upc(n):
@@ -128,6 +141,7 @@ def jm(tmp_path):
         "tests", ".git", "__pycache__", ".pytest_cache", "local.db*", "serial_registry",
         "backups", "template_thumbnails", "config.ini",
         "screenshots", "docs", ".claude", "tasks", "mock_demo"))      # big or unused by the app: copying them was most of each test's time
+    no_share.local_defaults(root)
     h = JM(root)
     os.makedirs(h.customers)
     with open(os.path.join(root, "config.ini"), "w") as fh:

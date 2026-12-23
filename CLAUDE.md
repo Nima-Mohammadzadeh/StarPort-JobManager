@@ -37,6 +37,7 @@ node --test tests/<name>_test.js        # front-end logic tests; pytest also run
 
 - Every test copies the app into a temp folder with its own database, registry, job folders and backups
   (`tests/conftest.py`), so nothing real is touched. Use the `jm` fixture for new tests.
+- `tests/no_share.py` keeps tests off the share: `Z:` and network paths look unplugged, and a test that uses one fails.
 - Keep `-o tmp_path_retention_policy=none --basetemp=...`: without it pytest keeps old copies and can fill the disk.
 - `-n auto` runs the tests on every CPU core; leave it off to run one at a time. Tests must not depend on each other.
 - The full suite takes under two minutes. `tests/test_go2.py` is the slowest (about 15 s): it writes a
@@ -60,8 +61,9 @@ node --test tests/<name>_test.js        # front-end logic tests; pytest also run
 - Every user-visible change adds a line to `CHANGELOG.md` under **Unreleased** (Added / Changed / Fixed),
   in the same pull request. Do not bump the version in feature PRs; that keeps open PRs from conflicting.
 - A release is its own small PR: move the Unreleased lines under `## [X.Y.Z] - date`, set `APP_VERSION`
-  in `app.py`, `VERSION` and the README title to the same number, then tag the merge commit `vX.Y.Z`.
-  `update.bat` only offers tagged versions, so a release without its tag never reaches the host PC.
+  in `app.py`, `VERSION` and the README title to the same number (the `release` skill). Once it is merged,
+  `.github/workflows/release.yml` runs the tests and tags it `vX.Y.Z`. `update.bat` only offers tagged versions,
+  so check that the run passed.
 - Features = MINOR, fixes only = PATCH, breaking = MAJOR.
 
 # Commits and pull requests

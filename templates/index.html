@@ -2518,11 +2518,26 @@ function toast(msg, bad = false, sticky = false) {
   } else setTimeout(() => t.remove(), bad ? 6000 : 3200);
   $('#toasts').appendChild(t);
 }
-function copyText(text) {
-  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
-  const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
-  document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); return Promise.resolve();
+/* copy-logic:start */
+function copyByHand(text) {
+  const had = document.activeElement, ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  try { ta.select(); if (!document.execCommand('copy')) throw new Error('Copy refused'); }
+  finally { ta.remove(); if (had && had.focus) had.focus({preventScroll: true}); }
 }
+async function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    try { return await navigator.clipboard.writeText(text); } catch (_) { /* the browser may refuse: try by hand */ }
+  }
+  copyByHand(text);
+}
+/* Every copy button ends here: it says `done` only once the text is on the clipboard. */
+async function copyAndSay(text, done, what = 'path') {
+  try { await copyText(text); }
+  catch (_) { toast(`Could not copy. Select the ${what} and copy it by hand.`, true); return false; }
+  toast(done); return true;
+}
+/* copy-logic:end */
 function checkDigit(u11) { const d = [...u11].map(Number); let o = 0, e = 0; d.forEach((v, i) => i % 2 ? e += v : o += v); return (10 - ((o * 3 + e) % 10)) % 10; }
 function upcProblem(u) {
   if (!u) return null;
@@ -3232,7 +3247,7 @@ async function proofOpenFolder() {
   catch (e) { if (e.status !== 403) return toast(e.message, true); }
   openFolderElsewhere(v.pdf_path.replace(/[\\/][^\\/]*$/, ''));
 }
-async function proofCopyPath() { await copyText(proofVersion().pdf_path); toast('Path copied.'); }
+function proofCopyPath() { return copyAndSay(proofVersion().pdf_path, 'Path copied.'); }
 
 function proofAdd() { return proofFormOpen('add'); }
 /* One dialog for adding a PDF (as a new proof or a new version) and Edit details. */
@@ -3556,7 +3571,7 @@ function fullPath(folder, rel) {                       // as the host PC sees it
   const sep = folder.includes('\\') ? '\\' : '/';
   return folder.replace(/[\\/]+$/, '') + sep + rel.split('/').join(sep);
 }
-async function copyThis(btn) { await copyText(btn.dataset.path); toast('Path copied. Paste it into BarTender\'s file box.'); }
+function copyThis(btn) { return copyAndSay(btn.dataset.path, 'Path copied. Paste it into BarTender\'s file box.'); }
 function groupFiles(files, id, folder) {
   if (!files.length) return '<div class="sub" style="margin-top:8px;color:var(--muted)">No files found in the folder.</div>';
   let h = '', last = null;
@@ -3832,11 +3847,10 @@ async function openFolderElsewhere(path) {
     window.location.href = 'jobmanager://open/' + hex;
     toast('Opening the folder… If nothing happens, run the Open folder setup again in Settings.');
   } else {
-    await copyText(path);
-    toast('Folder path copied. Paste it into File Explorer, or set up Open folder for this PC in Settings.');
+    await copyAndSay(path, 'Folder path copied. Paste it into File Explorer, or set up Open folder for this PC in Settings.');
   }
 }
-async function copyPath() { await copyText(CURRENT.job.folder_path); toast('Folder path copied. Paste it into File Explorer.'); }
+function copyPath() { return copyAndSay(CURRENT.job.folder_path, 'Folder path copied. Paste it into File Explorer.'); }
 async function regenerate(btn) {
   btn.disabled = true;
   try { await api(`/api/jobs/${CURRENT.job.id}/regenerate`, {method: 'POST'}); toast('Checklist and QC sheet rewritten'); openJob(CURRENT.job.id); }
@@ -5044,7 +5058,7 @@ function tlRenderDetail(t) {
     <div class="td-sec"><h3>Used on jobs</h3>${t.jobs.length ? `<ul>${t.jobs.map(j => `<li><a onclick="openJob(${j.id})">${esc(j.customer || '')} ${esc(j.job_ticket || j.job_number)}</a><span class="sub">${esc(j.status)}</span></li>`).join('')}</ul>${jobsMore > 0 ? `<p class="td-note">and ${fmt(jobsMore)} more</p>` : ''}` : '<p class="td-note">No job has copied this template yet.</p>'}</div>
     <div class="td-sec"><h3>Previous versions</h3>${t.versions.length ? `<ul>${t.versions.map(v => `<li><a href="/api/templates/${t.id}/versions/${encodeURIComponent(v.file)}">${esc(v.modified)}</a><span class="sub">${kb(v.size)}</span></li>`).join('')}</ul>` : '<p class="td-note">None. Replacing the file saves the old one here.</p>'}</div>`;
 }
-function tlCopyPath() { copyText(TL.cur.file_path).then(() => toast('Path copied')); }
+function tlCopyPath() { return copyAndSay(TL.cur.file_path, 'Path copied'); }
 
 /* changing templates */
 async function tlWho() { return operator() || !!(await askName('Who is changing this template?', 'Saved on this PC and shown in the activity log.')); }
@@ -5234,7 +5248,7 @@ async function savePrinters() {
   try { await api('/api/settings', {method: 'POST', body: {printers: $('#s-printers').value}}); await loadMeta(); $('#s-printers').value = META.settings.printers; toast('Printers saved'); loadPrinters(); }
   catch (e) { toast(e.message, true); }
 }
-function copyPlain(btn) { copyText(btn.dataset.path); toast('Path copied'); }
+function copyPlain(btn) { return copyAndSay(btn.dataset.path, 'Path copied'); }
 /* backups-logic:start */
 /* The Backups health card: level, title and plain lines from /api/data/status (tests/backups_test.js). */
 const BK_TITLES = {ok: '✓ Backups are healthy', warn: '⚠ Backups need attention', bad: '✗ Backups are not safe'};
@@ -5831,7 +5845,7 @@ function refreshCard() {
   if (d && $('#w-note-body')) { $('#w-note-body').value = d[0]; $('#w-note-imp').checked = d[1]; }
   if (NOTE_TAB === 'hist') loadJobHistory(WORK.job.id);
 }
-function copyRaw(btn) { copyText(btn.dataset.copy); toast('Copied'); }
+function copyRaw(btn) { return copyAndSay(btn.dataset.copy, 'Copied', 'text'); }
 /* Roll panel (right of the table): header with roll nav + status + sign-off actions, BarTender records, notes/history tabs.
    Reset / Reopen / "Left in progress" are signed with the panel Name pick (PANEL_NAME, memory only); pending rolls get no panel actions. */
 let PANEL_OPEN = true, PANEL_NAME = null, PANEL_NEED = false;   // PANEL_NAME null: nothing chosen yet, offer this PC's name
