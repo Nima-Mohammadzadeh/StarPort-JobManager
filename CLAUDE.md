@@ -30,14 +30,15 @@ python mock_demo/run_mock.py --reset    # throw the demo data away and re-seed
 # Testing
 
 ```bash
-pip install -r requirements.txt pytest
-python -m pytest -q -o tmp_path_retention_policy=none --basetemp=<scratch dir>
+pip install -r requirements.txt pytest pytest-xdist
+python -m pytest -q -n auto -o tmp_path_retention_policy=none --basetemp=<scratch dir>
 node --test tests/<name>_test.js        # front-end logic tests; pytest also runs them when node is installed
 ```
 
 - Every test copies the app into a temp folder with its own database, registry, job folders and backups
   (`tests/conftest.py`), so nothing real is touched. Use the `jm` fixture for new tests.
 - Keep `-o tmp_path_retention_policy=none --basetemp=...`: without it pytest keeps old copies and can fill the disk.
+- `-n auto` runs the tests on every CPU core; leave it off to run one at a time. Tests must not depend on each other.
 - The full suite takes under two minutes. `tests/test_go2.py` is the slowest (about 15 s): it writes a
   100,050-row GO2 sheet on purpose to prove the E2004 prefix never drifts. Do not shrink that number.
 - Run the tests that cover what you changed while iterating, then the full suite before opening a PR.
