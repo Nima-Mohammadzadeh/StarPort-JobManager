@@ -102,7 +102,7 @@ def api_host_stop():
     """update.py asks the app to close. Only from this PC, with the token written at start."""
     if request.remote_addr not in ("127.0.0.1", "::1", HOST) or not host_stop.token_matches(request.headers.get("X-Stop-Token")):
         return jsonify({"error": "Only the updater on the host PC can do this."}), 403
-    if not host_stop.GATE.stop(STOP_WAIT_SECONDS, lambda: not _backup_lock.locked() and ROLLPRINT.idle()):
+    if not host_stop.GATE.stop(STOP_WAIT_SECONDS, lambda: not _backup_lock.locked() and ROLLPRINT.idle() and host_stop.sent()):
         return jsonify({"error": "Job Manager is still busy saving."}), 409
     print("[APP] Closing for an update.")
     host_stop.exit_soon()
@@ -5059,9 +5059,10 @@ if __name__ == "__main__":
     if os.environ.get("JM_NO_BROWSER") != "1":
         threading.Timer(2.0, lambda: __import__("webbrowser").open(f"http://localhost:{PORT}")).start()
     try:
-        from waitress import serve        # multi-user production server (pure Python, Windows-friendly)
+        from waitress.server import create_server        # multi-user production server (pure Python, Windows-friendly)
         print("[APP] Serving with waitress")
-        serve(app, host=HOST, port=PORT, threads=16)
+        host_stop.SERVER = create_server(app, host=HOST, port=PORT, threads=16)
+        host_stop.SERVER.run()
     except ImportError:
         print("[APP] waitress not installed; using Flask's built-in server")
         app.run(host=HOST, port=PORT, debug=False, threaded=True)

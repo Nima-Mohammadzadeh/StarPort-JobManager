@@ -101,3 +101,40 @@ def test_a_second_copy_of_the_app_keeps_the_running_apps_token(tmp_path):
         (tmp_path / host_stop.TOKEN_FILE).write_text("first")
         host_stop.write_token(str(tmp_path), "0.0.0.0", running.getsockname()[1])
     assert (tmp_path / host_stop.TOKEN_FILE).read_text() == "first"
+
+
+def test_a_download_still_being_sent_counts_as_unfinished(monkeypatch):
+    import socket
+    import host_stop
+    from waitress.server import create_server
+    size = 30_000_000
+
+    def big(environ, start_response):
+        start_response("200 OK", [("Content-Length", str(size))])
+        return [b"x" * size]
+    server = create_server(big, host="127.0.0.1", port=0)
+    monkeypatch.setattr(host_stop, "SERVER", server)
+    threading.Thread(target=server.run, daemon=True).start()
+    client = socket.create_connection(("127.0.0.1", server.effective_port), timeout=10)
+    try:
+        client.sendall(b"GET / HTTP/1.1\r\nHost: x\r\n\r\n")
+        got = len(client.recv(1000))                  # started, and the rest is still waiting to go
+        time.sleep(0.5)
+        assert not host_stop.sent()
+        while got < size:
+            got += len(client.recv(1_000_000))
+        deadline = time.time() + 5
+        while not host_stop.sent() and time.time() < deadline:
+            time.sleep(0.05)
+        assert host_stop.sent()
+    finally:
+        client.close()
+        server.close()
+
+
+def test_stop_waits_for_downloads(web, monkeypatch):
+    import host_stop
+    monkeypatch.setattr(web.app, "STOP_WAIT_SECONDS", 0.2)
+    monkeypatch.setattr(host_stop, "sent", lambda: False)
+    assert web.stop().status_code == 409
+    assert web.exits == []

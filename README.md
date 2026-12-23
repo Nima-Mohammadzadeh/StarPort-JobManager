@@ -28,6 +28,7 @@ since, it stops and says so, because going back would lose that work. Publish a 
 
 - Only tagged releases (`3.10.0` or `v3.10.0`) are offered. A version on `main` without a tag is not.
 - The old files are kept in `backups\before-update-...`, for the last 5 updates.
+- Keep the updater window open until it says Done. If you close it early and Job Manager is closed, start `run.bat`.
 - Version 3.12.0 and older can't close itself: when asked, close the Job Manager window.
 - First time only: copy `update.bat`, `revert.bat` and `update.py` into the Job Manager folder.
 - By hand, without the updater: close the app, copy the new files over the folder, and start `run.bat`. `revert.bat` can't

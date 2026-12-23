@@ -48,6 +48,12 @@ node --test tests/<name>_test.js        # front-end logic tests; pytest also run
 - Say what you actually ran (sandbox, tests) and what you did not. Never claim something was checked
   against live data.
 
+# Review findings
+
+- Fix every review finding before calling the work done, then re-run the tests.
+- If one can't be fully fixed, say so in that first report, with why and what could go wrong. Never leave it for the
+  person to ask about.
+
 # Release rules
 
 - Every user-visible change adds a line to `CHANGELOG.md` under **Unreleased** (Added / Changed / Fixed),
