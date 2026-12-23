@@ -16,7 +16,7 @@ import job_proof as JPROOF
 import proof_library as PLIB
 from holds import next_working_day
 
-KINDS = ["running", "complete", "hold", "due", "proof", "late"]
+KINDS = ["running", "complete", "hold", "due", "forecast", "proof", "late"]
 OPEN = "j.status IN ('Pending','In Progress','On Hold') AND j.archived_at IS NULL"
 DONE = ("complete", "verified")
 
@@ -222,14 +222,32 @@ def _late(jobs, rolls, conn, now):
              "action": {"type": "late"}, "facts": _facts([n, oldest["id"]]), "due": oldest_due, "folder_path": None}]
 
 
+def _forecast(jobs, forecasts, now, taken):
+    """Jobs the forecast (forecast.py) expects to finish late, or only just in time. Held jobs, jobs already late
+    and jobs due with nothing started have their own lines."""
+    out = []
+    for j in jobs:
+        f = forecasts.get(j["id"])
+        if not f or f["state"] not in ("behind", "at_risk") or j["status"] == "On Hold" or j["id"] in taken \
+                or (due_iso(j["due_date"]) or "") < now.date().isoformat() or not f["labels_left"]:
+            continue
+        when = _ts(f["finish"]) if f["finish"] else None
+        text = "Likely to miss its due date" if f["state"] == "behind" else "Might miss its due date"
+        out.append(_item("forecast", j, text, _join(j["customer"], when and f"estimated finish {when:%m/%d %H:%M}", *f["reasons"][:2]),
+                         {"type": "open"}, [f["state"], j["due_date"]]))
+    return out
+
+
 RULES = [_running, _complete, _hold, _due, _proof, _late]
 
 
-def items(conn, now):
-    """Every line that needs attention right now, in kind order, then by due date, then by ticket."""
+def items(conn, now, forecasts=None):
+    """Every line that needs attention right now, in kind order, then by due date, then by ticket.
+    forecasts: {job id: forecast} from forecast.py."""
     jobs = _open_jobs(conn)
     rolls = _rolls(conn)
     out = [i for rule in RULES for i in rule(jobs, rolls, conn, now)]
+    out += _forecast(jobs, forecasts or {}, now, {i["job_id"] for i in out if i["kind"] == "due"})
     out.sort(key=lambda i: (KINDS.index(i["kind"]), i["due"] or "9999", str(i["ticket"] or "")))
     return out
 

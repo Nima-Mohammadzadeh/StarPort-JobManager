@@ -13,6 +13,12 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- On-time forecast: each open job shows Ahead of Schedule, On Track, At Risk, Behind Schedule or Insufficient Data, with an estimated finish. It is on the Jobs list, in job details and in Roll tracking.
+- Job details and Roll tracking say how much production time is left, what is slowing the job down, how sure the estimate is and when it was worked out. It is an estimate for encoding only and changes nothing on the job.
+- Needs attention lists jobs that are likely to miss their due date.
+- Settings > Production hours: work days, shifts and days closed. The forecast needs these before it gives a finish time.
+
 ## [3.14.0] - 2026-12-23
 
 ### Added

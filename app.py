@@ -59,6 +59,7 @@ import host_stop
 import ready as READY
 import epc_sample as SAMPLE
 import attention as ATTN
+import forecast as FORECAST
 from generators import decode_epc
 from checklist_generator import generate_checklist_html
 from lists import CUSTOMERS, LABEL_SIZES, RIBBONS
@@ -281,6 +282,7 @@ def get_settings() -> dict:
         "encoders":              s.get("encoders", ""),
         "auto_archive_hours":    _number_setting(s, "auto_archive_hours"),
         "auto_archive_cancelled": s.get("auto_archive_cancelled", "1") == "1",
+        "production_hours":      FORECAST.read_hours(s.get(FORECAST.SETTING)),      # None until someone fills them in
     }
 
 
@@ -1324,9 +1326,16 @@ def api_attention():
     """The Needs attention list on the Jobs screen (attention.py): lines to show, and lines hidden with Later."""
     now = datetime.now()
     with DB.connect() as conn:
-        shown, hidden = ATTN.split(conn, ATTN.items(conn, now), now)
+        shown, hidden = ATTN.split(conn, ATTN.items(conn, now, FORECAST.all_open(conn, now)["jobs"]), now)
         conn.commit()
     return jsonify({"items": shown, "hidden": hidden})
+
+
+@app.route("/api/forecasts")
+def api_forecasts():
+    """When each open job is likely to be done, and whether that is on time (forecast.py). Only reads."""
+    with DB.connect() as conn:
+        return jsonify(FORECAST.all_open(conn, datetime.now()))
 
 
 @app.route("/api/attention/hide", methods=["POST"])
@@ -1339,7 +1348,7 @@ def api_attention_hide():
         return err("Enter your name")
     now = datetime.now()
     with DB.connect() as conn:
-        item = next((i for i in ATTN.items(conn, now) if i["key"] == data.get("key")), None)
+        item = next((i for i in ATTN.items(conn, now, FORECAST.all_open(conn, now)["jobs"]) if i["key"] == data.get("key")), None)
         if not item:
             return err("That line has already cleared.", 404)
         ATTN.hide(conn, item, data["mode"], who, now)
@@ -4628,7 +4637,7 @@ def api_settings_save():
     data = json_body()
     allowed = {"btw_template_dir", "default_overage_pct", "backup_dir",
                "backup_interval_hours", "backup_auto", "backup_keep", "rewind_base_url", "printers",
-               "encoders", "auto_archive_hours", "auto_archive_cancelled"}
+               "encoders", "auto_archive_hours", "auto_archive_cancelled", FORECAST.SETTING}
     for k, label in (("backup_interval_hours", "Hours between backups"), ("backup_keep", "Backups to keep")):
         if data.get(k) not in (None, ""):
             try:
@@ -4644,6 +4653,11 @@ def api_settings_save():
     for k in ("btw_template_dir", "backup_dir", "rewind_base_url"):
         if not isinstance(data.get(k, ""), (str, type(None))):
             return err("Folders and addresses must be text")
+    if FORECAST.SETTING in data:
+        try:
+            data[FORECAST.SETTING] = FORECAST.clean_hours(data[FORECAST.SETTING])
+        except ValueError as e:
+            return err(str(e))
     with DB.connect() as conn:
         for k, v in data.items():
             if k in allowed:

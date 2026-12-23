@@ -160,6 +160,46 @@ for i in range(50):
         status(jid, "Complete")
 print("seeded", ids)
 
+# On-time forecast: production hours, finished jobs to learn the pace from, and a job in each state. The app's clock is
+# moved back so rolls have real start and done times.
+post("/api/settings", {"production_hours": {"days": [0, 1, 2, 3, 4], "shifts": [["07:00", "15:30"]], "closed": []}})
+real_now, real_clock = datetime.datetime.now(), A.now_str
+day = real_now.replace(hour=8, minute=0, second=0, microsecond=0) - datetime.timedelta(days=1)
+while day.weekday() > 4:
+    day -= datetime.timedelta(days=1)
+
+
+def clock(t):
+    A.now_str = lambda: f"{t:%Y-%m-%d %H:%M:%S}"
+
+
+def timed(ticket, title, qty, done, due, day=day, finish=False, printer_name="P2"):
+    """A job with `done` rolls of 500 run one after another, 30 minutes each."""
+    clock(day)
+    j = post("/api/jobs", {"customer": "Forecast Foods", "title": title, "job_ticket": ticket, "upc": "012345678905", "quantity": qty,
+                           "lpr": 500, "label_size": '3" x 1"', "inlay_type": "Dogbone", "due_date": due and f"{due:%m/%d/%y}"})["job"]["id"]
+    ready(j)
+    for n in range(1, done + 1):
+        clock(day + datetime.timedelta(minutes=30 * (n - 1)))
+        printer(j, n, printer_name, "Sam")
+        clock(day + datetime.timedelta(minutes=30 * n))
+        roll(j, n, "complete", "Sam")
+    if finish:
+        status(j, "Complete")
+    return j
+
+
+for i in range(3):
+    timed(f"4210{i}", "Finished, sets the pace", 3000, 6, None, finish=True)
+soon, later = real_now.date() + datetime.timedelta(days=1), real_now.date() + datetime.timedelta(days=14)
+timed("42110", "Ahead of schedule", 5000, 6, later)
+timed("42111", "Behind schedule", 60000, 6, soon)
+timed("42112", "Queued, on track if it starts now", 5000, 0, later)
+hold(timed("42113", "Held, at risk", 5000, 4, later), "Equipment", "Maintenance", "Print head")
+timed("42114", "No due date", 5000, 4, None)
+A.now_str = real_clock
+print("forecast jobs seeded")
+
 
 # ---- Proofs: 12 registry rows imported from a small workbook, then uploads, a second version and an approval.
 def tiny_pdf(lines):
