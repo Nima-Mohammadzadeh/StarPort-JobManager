@@ -3692,7 +3692,7 @@ def copy_template(tid, job_dir, job_number):
 
 
 # ── Template matching ─────────────────────────────────────────────────────────
-# Master Templates are named "<Customer> - <UPC>.btw" (most of them) or
+# Master Templates are named "<Customer>_<UPC or NoUPC>_<label size>.btw" (the team's naming), "<Customer> - <UPC>.btw" or
 # "<Customer> - <size / description>.btw". The UPC decides; customer, size, part #
 # and what was used last time for this UPC break ties and cover the rest.
 _GENERIC = {"label", "labels", "products", "product", "master", "file", "inc", "llc", "co",
@@ -3762,7 +3762,7 @@ def match_templates(upc="", customer="", label_size="", part_number="", limit=8)
     for t in rows:
         fname = re.split(r"[\\/]", t["file_path"])[-1]
         stem = fname[:-4] if fname.lower().endswith(".btw") else fname
-        t_cust = stem.split(" - ", 1)[0]
+        t_cust = TGROUPS.underscore(stem) or stem.split(" - ", 1)[0]     # "Customer_UPC_Size" or "Customer - UPC"
         digits = set(re.findall(r"\d{11,14}", stem))
         score, why = 0, []
         if any(f in digits for f in forms["exact"]):
@@ -3826,10 +3826,11 @@ def _prefer_newest(cands):
         return cands
     with DB.connect() as conn:
         every = _tpl_index(conn)
-    groups, by_id = TGROUPS.by_label(every), {r["id"]: r for r in every}
+        who = _tpl_who(conn, every)
+    groups, by_id = TGROUPS.by_label(every, who), {r["id"]: r for r in every}
     listed = {c["id"]: c for c in cands}
     for c in list(cands):
-        n = TGROUPS.newer(by_id[c["id"]], groups, os.path.isfile) if c["id"] in by_id else None
+        n = TGROUPS.newer(by_id[c["id"]], groups, os.path.isfile, who) if c["id"] in by_id else None
         c["newer"] = _tpl_newer_public(n)
         if not n:
             continue
@@ -3985,6 +3986,27 @@ def _tpl_index(conn):
             conn.execute("SELECT id, name, file_path, file_mtime FROM btw_templates WHERE active=1")]
 
 
+def _tpl_who(conn, rows):
+    """template_groups.Who for these templates: known customers (the starter list, job history and the customer job
+    folders on Z:), and what the jobs that used a template, a job number or a UPC say."""
+    used, jobs, upcs = {}, {}, {}
+    for r in conn.execute("SELECT job_number, customer, upc, template_path FROM jobs WHERE customer IS NOT NULL "
+                          "AND customer != '' ORDER BY id"):
+        jobs[(r["job_number"] or "").upper()] = r["customer"]
+        if r["upc"]:
+            upcs.setdefault(r["upc"], {}).setdefault(r["customer"], 0)
+            upcs[r["upc"]][r["customer"]] += 1
+        if r["template_path"]:
+            base = re.split(r"[\\/]", r["template_path"])[-1]
+            m = re.match(r"^JOB-\d+ - (.+)$", base, re.I)
+            k = (m.group(1) if m else base).lower()
+            used.setdefault(k, {}).setdefault(r["customer"], 0)
+            used[k][r["customer"]] += 1
+    most = lambda d: {k: max(v.items(), key=lambda kv: kv[1])[0] for k, v in d.items()}
+    known = CUSTOMERS + [r[0] for r in conn.execute("SELECT DISTINCT customer FROM jobs") if r[0]] + _customer_folders()
+    return TGROUPS.Who(known=known, used=most(used), jobs=jobs, upcs=most(upcs), names=[r["name"] for r in rows])
+
+
 def _tpl_newer_public(r):
     return {"id": r["id"], "name": r["name"], "modified": r["file_mtime"], "folder": r["folder"]} if r else None
 
@@ -4009,11 +4031,12 @@ def _tpl_with_versions(items):
             conn.executemany("UPDATE btw_templates SET file_size=?, file_mtime=? WHERE id=?", changed)
             conn.commit()
         every = _tpl_index(conn)
-    groups, by_id = TGROUPS.by_label(every), {r["id"]: r for r in every}
+        who = _tpl_who(conn, every)
+    groups, by_id = TGROUPS.by_label(every, who), {r["id"]: r for r in every}
     for t in items:
         row = by_id.get(t["id"])
-        t["customer"] = TGROUPS.customer(t["name"], t["folder"])
-        t["newer"] = _tpl_newer_public(TGROUPS.newer(row, groups, os.path.isfile)) if row else None
+        t["customer"] = who(t["name"], t["folder"], t["file_name"])
+        t["newer"] = _tpl_newer_public(TGROUPS.newer(row, groups, os.path.isfile, who)) if row else None
     return items
 
 
@@ -4041,10 +4064,11 @@ def api_templates():
         rows = [dict(r) for r in conn.execute(sql, params)]
         total = conn.execute("SELECT COUNT(*) FROM btw_templates WHERE active=1").fetchone()[0]
         used = _tpl_used_counts(conn)
+        who = _tpl_who(conn, _tpl_index(conn)) if customer else None
     pics = _pics()
     items = [_tpl_public(r, root, pics, used) for r in rows]
     if customer:
-        items = [t for t in items if TGROUPS.key(TGROUPS.customer(t["name"], t["folder"])) == customer]
+        items = [t for t in items if TGROUPS.key(who(t["name"], t["folder"], t["file_name"])) == customer]
     if folder is not None:
         if folder == ".":
             items = [t for t in items if t["folder"] == ""]
@@ -4074,7 +4098,9 @@ def api_template_customers():
     root = _tpl_root()
     with DB.connect() as conn:
         rows = _tpl_index(conn)
-    return jsonify({"root": root, "root_ok": os.path.isdir(root), "total": len(rows), "customers": TGROUPS.customers(rows)})
+        who = _tpl_who(conn, rows)
+    return jsonify({"root": root, "root_ok": os.path.isdir(root), "total": len(rows),
+                    "customers": TGROUPS.customers(rows, who)})
 
 
 @app.route("/api/templates/folders")
@@ -4143,7 +4169,8 @@ def _tpl_same_label(root, tid):
     with DB.connect() as conn:
         rows = [dict(r, folder=_tpl_rel_dir(root, r["file_path"])) for r in
                 conn.execute("SELECT id, name, file_path, file_mtime FROM btw_templates WHERE active=1")]
-    group = next((g for g in TGROUPS.by_label(rows).values() if any(r["id"] == tid for r in g)), [])
+        who = _tpl_who(conn, rows)
+    group = next((g for g in TGROUPS.by_label(rows, who).values() if any(r["id"] == tid for r in g)), [])
     return [{"id": r["id"], "name": r["name"], "folder": r["folder"], "modified": r["file_mtime"]}
             for r in group if r["id"] != tid and os.path.isfile(r["file_path"])]
 

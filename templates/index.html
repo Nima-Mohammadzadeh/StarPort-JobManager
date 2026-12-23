@@ -310,7 +310,7 @@ table.jobs{width:100%;border-collapse:collapse}
 .bt .m-foot .msg{color:var(--muted)}
 
 /* Templates page */
-.tl{display:grid;grid-template-columns:220px minmax(0,1fr) 370px;gap:14px;align-items:start}
+.tl{display:grid;grid-template-columns:250px minmax(0,1fr) 370px;gap:14px;align-items:start}
 .tl-sort{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
 .tl-sort select{width:auto;padding:5px 8px}
 .tl-acts{margin-left:auto;display:flex;gap:8px;align-items:center}
@@ -327,12 +327,19 @@ table.jobs{width:100%;border-collapse:collapse}
 .tl-folders .btn{margin-top:6px}
 .tl-by{display:flex;margin-bottom:8px}.tl-by button{flex:1}
 #tl-cq{margin-bottom:6px;padding:6px 9px;font-size:13px}
-.tl-c{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px;width:100%;text-align:left;border:0;background:none;border-radius:var(--r);padding:6px 8px;cursor:pointer;font-size:13.5px;color:var(--ink)}
+.tl-c{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:0 9px;width:100%;text-align:left;border:0;background:none;border-radius:var(--r);padding:6px 8px;cursor:pointer;font-size:13.5px;color:var(--ink)}
 .tl-c:hover{background:var(--sunk)}
 .tl-c.on{background:var(--accent-soft);color:var(--accent-dark)}
 .tl-c .n{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tl-c .c,.tl-c .s{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
-.tl-c .s{grid-column:1/-1}
+.tl-c .s{grid-column:2/-1}
+.tl-c .av{grid-row:span 2;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:700;color:#fff;background:hsl(var(--h) 38% 42%)}
+.tl-c.all .av{background:var(--muted)}
+.tcard .b .tl-when{color:var(--muted);font-weight:400;font-size:12px;display:block;margin-top:2px}
+.tcard .b .tl-when.new{color:var(--accent-dark);font-weight:600}
+.td-mod{background:var(--sunk);border-radius:8px;padding:9px 12px;margin:0 0 12px}
+.td-mod span{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:650;margin-right:8px}
+.td-mod b{font-size:15px}.td-mod small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
 .tl-old{display:inline-block;font-size:11.5px;font-weight:600;color:var(--amber-ink);background:var(--amber-soft);border-radius:4px;padding:0 6px;white-space:nowrap}
 .tl-nm .tl-old{margin-left:6px}
 .tl-main{background:var(--surface);border:1px solid var(--line);border-radius:8px;min-width:0}
@@ -417,8 +424,8 @@ table.tl-table{width:100%;border-collapse:collapse}
 .ti-list li{padding:2px 0;overflow-wrap:anywhere}
 #ti-body summary{cursor:pointer;font-size:13px;font-weight:600}
 .td-warn{background:var(--red-soft);color:var(--red);border-radius:6px;padding:8px 10px;font-size:13px;margin-bottom:10px}
-@container app (max-width:1400px){.tl{grid-template-columns:190px minmax(0,1fr) 330px}.tl-md{display:none}}
-@container app (max-width:1050px){.tl{grid-template-columns:190px minmax(0,1fr)}.tl-detail{grid-column:2;position:static;max-height:none}.tl-md{display:table-cell}}
+@container app (max-width:1400px){.tl{grid-template-columns:230px minmax(0,1fr) 330px}.tl-md{display:none}}
+@container app (max-width:1050px){.tl{grid-template-columns:220px minmax(0,1fr)}.tl-detail{grid-column:2;position:static;max-height:none}.tl-md{display:table-cell}}
 @container app (max-width:900px){.tl{grid-template-columns:minmax(0,1fr)}.tl-folders,.tl-detail{position:static;grid-column:1;max-height:none}
   .tl-fsel{display:flex;flex-direction:column}#tl-tree,#tl-clist,#tl-cq{display:none}.tl-hide-sm{display:none}}
 
@@ -1821,14 +1828,14 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <div class="tl-acts">
         <label class="btn primary" id="tl-upload-lbl">Add template
           <input type="file" id="tl-upload" accept=".btw" hidden></label>
-        <label class="btn" title="A zip of pictures named like the templates, for example Acme - 012345678905.png">Import pictures
+        <label class="btn" title="A zip of pictures named like the templates, for example Shopify_NoUPC_1.764x0.719.png">Import pictures
           <input type="file" id="tl-zip" accept=".zip" hidden></label>
         <button class="btn" onclick="syncTemplates(this)" title="Look for templates added or removed on disk">Rescan folder</button>
       </div>
     </div>
     <div class="tl">
       <nav class="tl-folders" aria-label="Customers and folders">
-        <div class="seg tl-by" role="group" aria-label="Browse by">
+        <div class="seg tl-by" id="tl-by" role="group" aria-label="Browse by" hidden>
           <button type="button" id="tl-by-customer" onclick="tlBrowse('customer')">Customers</button>
           <button type="button" id="tl-by-folder" onclick="tlBrowse('folder')">Folders</button></div>
         <div id="tl-cust">
@@ -5355,8 +5362,8 @@ async function applyTemplate(btn) {
 }
 
 /* ───────────────────────── templates page ───────────────────────── */
-const TL = {by: 'customer', customer: null, custs: null, folder: null, sort: 'name', dir: 'asc', page: 1, per: 25, layout: 'list', sel: null, cur: null, data: null, tree: null, v: Date.now()};
-try { TL.layout = localStorage.getItem('jm_tpl_layout') === 'grid' ? 'grid' : 'list'; TL.by = localStorage.getItem('jm_tpl_by') === 'folder' ? 'folder' : 'customer'; } catch (_) {}
+const TL = {by: 'customer', customer: null, custs: null, folder: null, sort: 'modified', dir: 'desc', page: 1, per: 24, layout: 'grid', sel: null, cur: null, data: null, tree: null, v: Date.now()};
+try { TL.layout = localStorage.getItem('jm_tpl_view') === 'list' ? 'list' : 'grid'; TL.by = localStorage.getItem('jm_tpl_by') === 'folder' ? 'folder' : 'customer'; } catch (_) {}
 const kb = n => n == null ? '—' : n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 const ICON_FOLDER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
 const thumbUrl = id => `/api/templates/${id}/thumbnail?v=${TL.v}`;
@@ -5371,12 +5378,32 @@ function tlSyncControls() {
   $('#tl-v-list').classList.toggle('on', TL.layout === 'list'); $('#tl-v-grid').classList.toggle('on', TL.layout === 'grid');
   $('#tl-sort').value = `${TL.sort}:${TL.dir}`;
   ['customer', 'folder'].forEach(k => { const b = $('#tl-by-' + k); b.setAttribute('aria-pressed', TL.by === k); b.classList.toggle('on', TL.by === k); });
+  $('#tl-by').hidden = !tlHasFolders();
   $('#tl-cust').hidden = TL.by !== 'customer'; $('#tl-fold').hidden = TL.by !== 'folder';
 }
-function tlSetLayout(l) { TL.layout = l; try { localStorage.setItem('jm_tpl_layout', l); } catch (_) {} tlSyncControls(); if (TL.data) tlRenderList(); }
+function tlSetLayout(l) { TL.layout = l; try { localStorage.setItem('jm_tpl_view', l); } catch (_) {} tlSyncControls(); if (TL.data) tlRenderList(); }
 
 /* customers and folders: two ways to narrow the same list, one at a time */
-const tlLoadSide = () => Promise.all([tlLoadCustomers(), tlLoadFolders()]);
+const tlLoadSide = async () => {
+  await Promise.all([tlLoadCustomers(), tlLoadFolders()]);
+  if (TL.by === 'folder' && !tlHasFolders()) { TL.by = 'customer'; TL.folder = null; }
+};
+/* The Folders view only helps when templates are kept in folders; a flat Master Templates folder shows customers only. */
+const tlHasFolders = () => !!(TL.tree && TL.tree.folders.some(f => f.count > 0));
+const tlInitials = n => (n.match(/[A-Za-z0-9]+/g) || ['?']).slice(0, 2).map(w => w[0].toUpperCase()).join('');
+const tlHue = n => [...n.toLowerCase()].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 360, 7);
+/* "Modified 15 Dec 2026 · 3 days ago" */
+/* a long "Customer_UPC_Size" name wraps after an underscore, not in the middle of the UPC */
+/* Inside one customer the cards drop the customer from the name: "Acme Apparel_012345678905_2x1" shows 012345678905_2x1 */
+const tlShort = t => { const c = TL.customer, n = t.name; return c && n.toLowerCase().startsWith(c.toLowerCase() + '_') && n.length > c.length + 1 ? n.slice(c.length + 1) : n; };
+const tlBreaks = n => esc(n).replace(/_/g, '_<wbr>');
+const tlFresh = ts => !!ts && (Date.now() - new Date(ts.slice(0, 10) + 'T00:00').getTime()) < 14 * 86400000;
+const tlWhen = ts => ts ? `Modified ${tlDate(ts)} · ${tlAge(ts)}` : 'No date yet';
+function tlDate(ts) {
+  if (!ts) return '';
+  const [y, m, d] = ts.slice(0, 10).split('-').map(Number);
+  return `${d} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1]} ${y}`;
+}
 function tlBrowse(by) {
   if (by === TL.by) return;
   TL.by = by; TL.customer = TL.folder = null; TL.page = 1;
@@ -5409,10 +5436,10 @@ async function tlLoadCustomers() {
 const tlCustomer = () => TL.custs && TL.customer !== null ? TL.custs.customers.find(c => c.name.toLowerCase() === TL.customer.toLowerCase()) : null;
 function tlRenderCustomers() {
   const d = TL.custs, on = tlCustomer(), q = $('#tl-cq').value.trim().toLowerCase();
-  const row = (value, name, count, note, cur) => `<button type="button" class="tl-c${cur ? ' on' : ''}" data-c="${esc(value)}" ${cur ? 'aria-current="true"' : ''}><span class="n" title="${esc(name)}">${esc(name)}</span><span class="c">${fmt(count)}</span>${note}</button>`;
-  const note = c => `<span class="s">${c.latest ? 'Changed ' + esc(tlAge(c.latest)) : 'No dates yet'}${c.older ? ` <span class="tl-old">${fmt(c.older)} older</span>` : ''}</span>`;
+  const row = (value, name, count, note, cur) => `<button type="button" class="tl-c${cur ? ' on' : ''}${value ? '' : ' all'}" data-c="${esc(value)}" ${cur ? 'aria-current="true"' : ''}><span class="av" style="--h:${tlHue(name)}" aria-hidden="true">${value ? esc(tlInitials(name)) : 'All'}</span><span class="n" title="${esc(name)}">${esc(name)}</span><span class="c">${fmt(count)}</span>${note}</button>`;
+  const note = c => `<span class="s">${c.latest ? 'Updated ' + esc(tlAge(c.latest)) : 'No dates yet'}${c.older ? ` <span class="tl-old">${fmt(c.older)} older</span>` : ''}</span>`;
   const shown = d.customers.filter(c => !q || c.name.toLowerCase().includes(q));
-  $('#tl-clist').innerHTML = (q ? '' : row('', 'All customers', d.total, '', !on)) + shown.map(c => row(c.name, c.name, c.count, note(c), c === on)).join('')
+  $('#tl-clist').innerHTML = (q ? '' : row('', 'All customers', d.total, `<span class="s">${fmt(d.customers.length)} customers</span>`, !on)) + shown.map(c => row(c.name, c.name, c.count, note(c), c === on)).join('')
     + (q && !shown.length ? '<p class="td-note">No customer matches.</p>' : '');
   $('#tl-cust-sel').innerHTML = `<option value="">All customers (${fmt(d.total)})</option>` + d.customers.map(c => `<option value="${esc(c.name)}"${c === on ? ' selected' : ''}>${esc(c.name)} (${fmt(c.count)})</option>`).join('');
 }
@@ -5444,7 +5471,8 @@ function tlRenderPath() {
   const parts = f && f !== '.' ? f.split('/') : [];
   let h = parts.length || f === '.' ? '<button type="button" class="btn sm quiet" onclick="tlPickFolder(\'\')">All templates</button>' : '<b>All templates</b>';
   if (f === '.') h += ' / <b>Top level</b>';
-  if (TL.customer !== null) h = `<button type="button" class="btn sm quiet" onclick="tlPickCustomer('')">All templates</button> / <b>${esc(TL.customer)}</b>`;
+  const cu = tlCustomer();
+  if (TL.customer !== null) h = `<button type="button" class="btn sm quiet" onclick="tlPickCustomer('')">All customers</button> / <b>${esc(TL.customer)}</b>${cu ? `<span> · ${fmt(cu.count)} template${cu.count === 1 ? '' : 's'}${cu.latest ? ' · last change ' + esc(tlDate(cu.latest)) : ''}</span>` : ''}`;
   parts.forEach((p, i) => { const path = parts.slice(0, i + 1).join('/');
     h += i === parts.length - 1 ? ` / <b>${esc(p)}</b>` : ` / <button type="button" class="btn sm quiet" data-f="${esc(path)}" onclick="tlPickFolder(this.dataset.f)">${esc(p)}</button>`; });
   if (q) h += ` <span>matching “${esc(q)}”</span> <button type="button" class="btn sm quiet" onclick="$('#q-templates').value='';TL.page=1;tlLoadList()">Clear search</button>`;
@@ -5461,16 +5489,16 @@ function tlRenderList() {
   if (TL.layout === 'grid') {
     box.innerHTML = `<div class="tgrid">${d.templates.map(t => `<button type="button" class="tcard${t.id === TL.sel ? ' sel' : ''}" data-id="${t.id}" aria-label="${esc(t.name)}" aria-pressed="${t.id === TL.sel}">
       <span class="img">${t.has_thumb ? `<img src="${thumbUrl(t.id)}" alt="" loading="lazy">` : 'No preview'}</span>
-      <span class="b">${esc(t.name)}<small>${esc(t.folder || 'Top level')} · ${kb(t.size)}${t.missing ? ' · file missing' : ''}</small>${t.newer ? '<span class="tl-old">Older version</span>' : ''}</span></button>`).join('')}</div>`;
+      <span class="b">${tlBreaks(tlShort(t))}<span class="tl-when${tlFresh(t.modified) ? ' new' : ''}">${esc(tlWhen(t.modified))}${t.missing ? ' · file missing' : ''}</span>${TL.customer === null ? `<small>${esc(t.customer || '')}</small>` : ''}${t.newer ? '<span class="tl-old">Older version</span>' : ''}</span></button>`).join('')}</div>`;
     return;
   }
   const sortBtn = (k, label, cls = '') => `<th class="${cls}" scope="col" aria-sort="${TL.sort === k ? (TL.dir === 'asc' ? 'ascending' : 'descending') : 'none'}"><button type="button" class="th-sort${TL.sort === k ? ' on' : ''}" onclick="tlSortBy('${k}')">${label}<span class="arrow" aria-hidden="true">${TL.sort === k ? (TL.dir === 'asc' ? '▲' : '▼') : '↕'}</span></button></th>`;
-  box.innerHTML = `<table class="tl-table"><thead><tr><th class="th" scope="col"><span class="sr">Preview</span></th>${sortBtn('name', 'Name')}<th class="tl-hide-sm" scope="col">Folder</th>${sortBtn('modified', 'Modified', 'num tl-hide-sm tl-md')}${sortBtn('size', 'Size', 'num tl-hide-sm tl-md')}${sortBtn('used', 'Used', 'num')}</tr></thead>
+  box.innerHTML = `<table class="tl-table"><thead><tr><th class="th" scope="col"><span class="sr">Preview</span></th>${sortBtn('name', 'Name')}${tlHasFolders() ? '<th class="tl-hide-sm" scope="col">Folder</th>' : `<th class="tl-hide-sm" scope="col">Customer</th>`}${sortBtn('modified', 'Last modified', 'num tl-hide-sm')}${sortBtn('size', 'Size', 'num tl-hide-sm tl-md')}${sortBtn('used', 'Used', 'num')}</tr></thead>
     <tbody id="tl-rows">${d.templates.map(t => `<tr tabindex="0" data-id="${t.id}" class="${t.id === TL.sel ? 'sel' : ''}" ${t.id === TL.sel ? 'aria-current="true"' : ''}>
       <td class="th"><span class="thumb">${t.has_thumb ? `<img src="${thumbUrl(t.id)}" alt="" loading="lazy">` : 'none'}</span></td>
       <td><span class="tl-nm">${esc(t.name)}${t.missing ? '<span class="tl-flag">file missing</span>' : ''}${t.newer ? '<span class="tl-old">Older version</span>' : ''}</span></td>
-      <td class="tl-hide-sm sub">${esc(t.folder || 'Top level')}</td>
-      <td class="num tl-hide-sm tl-md">${esc(day(t.modified))}</td><td class="num tl-hide-sm tl-md">${kb(t.size)}</td>
+      <td class="tl-hide-sm sub">${esc(tlHasFolders() ? t.folder || 'Top level' : t.customer || '')}</td>
+      <td class="num tl-hide-sm">${esc(tlDate(t.modified)) || '—'}<div class="sub">${esc(tlAge(t.modified))}</div></td><td class="num tl-hide-sm tl-md">${kb(t.size)}</td>
       <td class="num">${t.used ? fmt(t.used) + (t.used === 1 ? ' job' : ' jobs') : '<span class="sub">–</span>'}</td></tr>`).join('')}</tbody></table>`;
 }
 function tlSortBy(k) { if (TL.sort === k) TL.dir = TL.dir === 'asc' ? 'desc' : 'asc'; else { TL.sort = k; TL.dir = k === 'name' ? 'asc' : 'desc'; } TL.page = 1; tlSyncControls(); tlLoadList(); }
@@ -5520,9 +5548,9 @@ function tlRenderDetail(t) {
       ${t.picture.older ? '<p class="td-note">The template was changed after this picture was made.</p>' : ''}${t.picture.why && !t.picture.making ? `<p class="td-note">No new picture: ${esc(t.picture.why)}</p>` : ''}
       <p class="td-note" style="margin-top:2px">Or copy a picture and press Ctrl+V here.</p></div>
     <h2>${esc(t.name)}</h2>
+    <div class="td-mod"><span>Last modified</span><b>${t.modified ? esc(tlDate(t.modified) + ', ' + t.modified.slice(11, 16)) : 'Not known'}</b>${t.modified ? `<small>${esc(tlAge(t.modified))}${t.newer ? '' : ' · newest file for this label'}</small>` : ''}</div>
     <div class="td-path"><span>${esc(t.file_path)}</span><button type="button" class="btn sm quiet" onclick="tlCopyPath()">Copy path</button></div>
-    <dl class="td-meta"><dt>Folder</dt><dd>${esc(t.folder || 'Top level')}</dd><dt>Size</dt><dd>${kb(t.size)}</dd>
-      <dt>Modified</dt><dd>${esc(t.modified || '—')}</dd><dt>Used on</dt><dd>${t.used ? fmt(t.used) + (t.used === 1 ? ' job' : ' jobs') : 'no jobs yet'}</dd></dl>
+    <dl class="td-meta"><dt>Customer</dt><dd>${esc(t.customer || '—')}</dd>${tlHasFolders() ? `<dt>Folder</dt><dd>${esc(t.folder || 'Top level')}</dd>` : ''}<dt>Size</dt><dd>${kb(t.size)}</dd><dt>Used on</dt><dd>${t.used ? fmt(t.used) + (t.used === 1 ? ' job' : ' jobs') : 'no jobs yet'}</dd></dl>
     <div class="td-acts">
       <a class="btn primary full" href="/api/templates/${t.id}/download" ${t.missing ? 'aria-disabled="true"' : ''}>Download .btw to edit in BarTender</a>
       <label class="btn">Replace file<input type="file" accept=".btw" hidden onchange="tlReplace(${t.id}, this)"></label>
@@ -5575,7 +5603,7 @@ async function tlRefresh(selectId) {
 }
 async function tlRename() {
   const t = TL.cur; if (!await tlWho()) return;
-  tlDialog({title: 'Rename template', sub: 'Jobs that already have a copy keep their old name. Keep the "Customer - UPC" pattern so matching still finds it.', label: 'File name',
+  tlDialog({title: 'Rename template', sub: 'Jobs that already have a copy keep their old name. Keep the "Customer_UPC_LabelSize" pattern (NoUPC when there is none) so the customer list and matching still find it.', label: 'File name',
     value: t.name, ok: 'Rename', submit: async v => { await api(`/api/templates/${t.id}/rename`, {method: 'POST', body: {name: v}}); toast('Renamed'); await tlRefresh(t.id); }});
 }
 async function tlMove() {

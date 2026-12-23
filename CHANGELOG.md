@@ -38,10 +38,13 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Proof builder: the label is drawn in the print color, on screen and on the proof. A color other than black is also named on the proof's second page.
 
 ### Changed
+- Templates: the page opens on pictures, newest first, and each card says when the file was last changed. The list view has a Last modified column. Customers on the left have initials and when they were last updated. The Folders switch only shows when templates are kept in folders.
 - Ready to run: a job with no UPC and no proof now shows an open Proof line. Choose its proof, or close it with No proof needed.
 - The first start after this update upgrades the database to version 15 and saves a copy of it first. 3.12.0 can't open the upgraded database.
 
 ### Fixed
+- Tests can no longer reach the real Master Templates folder. A test run on a PC with Z: mapped had made empty folders there (-1, 5, [1], abc, inf, True).
+- Templates: the customer list reads the team's naming, Customer_UPC_LabelSize and Customer_NoUPC_LabelSize. Before, almost every template was listed under Other, and a job's saved copy (JOB-0104 - ...) showed as its own customer. Names that follow no pattern go by a known customer name at the start, or by the jobs that used the file or its UPC.
 - Starting a roll on a completed job puts the job back to In Progress. It stayed Complete with a roll running, so it was missing from Roll tracking.
 - Templates on a network drive: a new or replaced template gets its date again. Without it, New job and Batch add could pick an older version of a label, and Older version was missing on the Templates page.
 - Templates: adding a template with no folder picked works again. It said "That folder is outside Master Templates".

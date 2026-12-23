@@ -125,6 +125,58 @@ def test_templates_page_logic():
     assert r.returncode == 0, r.stdout + r.stderr
 
 
+def test_tests_never_use_the_real_master_templates(jm):
+    root = jm.app._tpl_root()
+    assert root.startswith(os.path.normpath(jm.root)) and "Z:" not in root
+
+
+@pytest.mark.parametrize("name, want", [
+    ("Shopify_NoUPC_1.764x0.719", "Shopify"),             # the team's "Customer_UPC/NoUPC_LabelSize"
+    ("Stephen Gould_012345678905_4x2", "Stephen Gould"),
+    ("acme apparel_NoUPC_2x1", "Acme Apparel"),           # spelled as the known customer
+    ("4x2_blank", "Other"),                                # a size is not a customer
+    ("Shopify 2x1 hangtag", "Shopify"),                    # first word shared with another file
+    ("Acme Apparel_012345678905", "Acme Apparel"),        # a known customer at the start
+    ("AcmeApparel_0123", "Acme Apparel"),
+    ("Bayer - Monsanto Caribe - 0123", "Bayer - Monsanto Caribe"),
+    ("ALS 2x1", "ALS"),
+    ("Also good", "Other"),                                # "ALS" only as a whole word
+    ("Lone thing", "Other"),                               # a first word no other file has
+    ("JOB-0104 - 0123", "Fabrikam"),                       # a job's copy: that job's customer
+    ("JOB-0116 - Beta - 1", "Beta"),
+    ("stephen gould 4x2", "Stephen Gould"),                # the jobs that used the file
+    ("012345678905 v2", "Acme Apparel"),                   # the jobs for that UPC
+    ("Beta - 1", "Beta"),
+])
+def test_who_reads_names_that_do_not_follow_the_pattern(name, want):
+    who = G.Who(known=["Acme Apparel", "Bayer - Monsanto Caribe", "Bayer", "ALS"],
+                used={"stephen gould 4x2.btw": "Stephen Gould"}, jobs={"JOB-0104": "Fabrikam"},
+                upcs={"012345678905": "acme apparel"},
+                names=["Shopify_NoUPC_1.764x0.719", "Shopify 2x1 tag", "Lone thing", "Kroger 1"])
+    assert who(name) == want
+
+
+def test_customer_list_from_job_history(lib, jm):
+    c, root, _ = lib
+    _put(root, "Shopify_NoUPC_1.764x0.719.btw", 3)
+    _put(root, "shopify_012345678905_2x1.btw", 4)
+    _put(root, "Northwind 4x2.btw", 6)
+    jm.job(1)
+    with jm.db.connect() as conn:
+        conn.execute("UPDATE jobs SET customer='Northwind Retail', template_path=? WHERE id=1",
+                     (r"Z:\Customers\JOB-0001 - Northwind 4x2.btw",))
+        conn.commit()
+    assert c.post("/api/templates/sync").get_json()["found"] == 9
+    got = {x["name"]: x["count"] for x in c.get("/api/templates/customers").get_json()["customers"]}
+    assert got["Shopify"] == 2 and got["Northwind Retail"] == 1 and got["Other"] == 1
+    rows = c.get("/api/templates?per=50&customer=shopify").get_json()["templates"]
+    assert {t["customer"] for t in rows} == {"Shopify"} and len(rows) == 2
+
+
+def test_versions_in_the_team_naming():
+    assert G.label("Shopify_NoUPC_1.764x0.719") == G.label("Shopify_NoUPC_1.764x0.719 (old)") == ("shopify", "noupc 1.764x0.719")
+    assert G.label("Shopify_NoUPC_1.764x0.719") != G.label("Shopify_NoUPC_2x1")
+    assert G.label("Shopify_NoUPC_2x1") != G.label("Kroger_NoUPC_2x1")
 def test_dates_are_saved_when_the_folder_is_reached_by_another_path(jm, tmp_path):
     """Z: is a mapped drive, so the real path of a template isn't the one it was saved with. A link does the same here."""
     real, link = str(tmp_path / "share"), str(tmp_path / "Z")
