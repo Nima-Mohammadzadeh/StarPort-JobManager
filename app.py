@@ -1648,7 +1648,14 @@ ROLL_SUMMARY = """(SELECT COUNT(*) FROM job_rolls r WHERE r.job_id=j.id) AS roll
                   (SELECT COUNT(*) FROM job_rolls r WHERE r.job_id=j.id
                      AND r.status IN ('complete','verified')) AS roll_done,
                   (SELECT COUNT(*) FROM job_rolls r WHERE r.job_id=j.id AND r.status='running') AS roll_running,
-                  (SELECT COUNT(*) FROM job_rolls r WHERE r.job_id=j.id AND r.status='paused') AS roll_paused"""
+                  (SELECT COUNT(*) FROM job_rolls r WHERE r.job_id=j.id AND r.status='paused') AS roll_paused,
+                  (SELECT COALESCE(SUM(r.quantity),0) FROM job_rolls r WHERE r.job_id=j.id) AS roll_qty,
+                  (SELECT COALESCE(SUM(r.quantity),0) FROM job_rolls r WHERE r.job_id=j.id
+                     AND r.status IN ('complete','verified')) AS roll_done_qty,
+                  (SELECT GROUP_CONCAT(r.roll_number) FROM job_rolls r WHERE r.job_id=j.id AND r.status='running') AS roll_running_nos,
+                  (SELECT COALESCE(SUM(r.quantity),0) FROM job_rolls r WHERE r.job_id=j.id AND r.status='running') AS roll_running_qty,
+                  (SELECT GROUP_CONCAT(r.roll_number) FROM job_rolls r WHERE r.job_id=j.id AND r.status='paused') AS roll_paused_nos,
+                  (SELECT COALESCE(SUM(r.quantity),0) FROM job_rolls r WHERE r.job_id=j.id AND r.status='paused') AS roll_paused_qty"""
 
 
 @app.route("/api/jobs")

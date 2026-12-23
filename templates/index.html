@@ -104,15 +104,15 @@ table.jobs{width:100%;border-collapse:collapse}
 .empty{padding:48px 20px;text-align:center;color:var(--muted)}
 .empty .btn{margin-top:12px}
 
-/* Roll strip — the thing that mirrors the paper roll tracker */
-.strip{display:flex;gap:2px;align-items:center}
-.minibar{width:110px;height:8px;border-radius:2px;background:#D9E0E6;overflow:hidden}
-.minibar i{display:block;height:100%;background:var(--green)}
+/* Rolls column: labels encoded, a bar (done, running, left partway), then the roll count */
 .jobs td.nw{white-space:nowrap}
-.strip i{width:9px;height:12px;border-radius:2px;background:#D9E0E6;display:block}
-.strip i.d{background:var(--green)}
-.strip .more{font-size:11.5px;color:var(--muted);margin-left:4px}
-.strip-label{font-size:12px;color:var(--muted);margin-top:2px}
+.rcol{min-width:150px;max-width:260px;font-size:12.5px;font-variant-numeric:tabular-nums}
+.rcol b{font-weight:600}
+.rcol-bar{display:flex;height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin:3px 0 2px}
+.rcol-bar i{display:block;height:100%;background:var(--green)}
+.rcol-line{font-size:12px;color:var(--muted)}
+.jobs.d-compact .rcol{line-height:1.2}
+.jobs.d-compact .rcol-bar{height:4px;margin:2px 0 1px}
 
 .pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12.5px;font-weight:600;white-space:nowrap}
 .st-pending{background:var(--amber-soft);color:var(--amber)}
@@ -576,9 +576,9 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 @container app (max-width:900px){.floor{grid-template-columns:minmax(0,1fr)}}
 
 /* roll tracking: one roll at a time */
-.strip i.r,.minibar i.r,.fc-bar i.r,.stack-bar i.r{background:var(--blue-bright)}
-.strip i.p,.minibar i.p,.stack-bar i.p{background:#E0A93B}
-.minibar,.stack-bar{display:flex}
+.rcol-bar i.r,.fc-bar i.r,.stack-bar i.r{background:var(--blue-bright)}
+.rcol-bar i.p,.stack-bar i.p{background:#E0A93B}
+.stack-bar{display:flex}
 .stack-bar{height:8px;background:#D9E0E6;border-radius:4px;overflow:hidden}
 .stack-bar i.d{background:var(--green)}
 .alldone{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--green-soft);border:1px solid #B9DCC5;border-radius:7px;padding:9px 12px;margin-bottom:10px;font-size:13.5px}
@@ -683,9 +683,6 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 .jobs.d-compact td.cust{font-size:13.5px}
 .jobs.d-compact .sub{font-size:11.5px}
 .jobs.d-compact td .sub.data{display:inline;margin-left:8px}
-.jobs.d-compact .strip-label{display:inline;margin-left:8px}
-.jobs.d-compact .strip{display:inline-flex}
-.jobs.d-compact .minibar{display:inline-block;vertical-align:middle;width:80px}
 .due small{display:block;font-size:11.5px;font-weight:600}
 .due-soon{color:var(--amber);font-weight:600}
 .pill{border:1px solid transparent}
@@ -938,8 +935,7 @@ label.f span.hint{color:var(--muted)}
 .grp-btn{padding:6px 10px}
 .grp-btn .gname{font-size:13.5px;letter-spacing:-.005em}
 .grp-btn .gcount{font-size:11px;padding:1px 7px;font-weight:700}
-.minibar,.strip i,.progress,.fc-bar,.stack-bar,.rb-head .rb-bar,.grp-btn .gbar{background:var(--line)}
-.strip i{width:8px;height:11px;border-radius:2px}
+.rcol-bar,.progress,.fc-bar,.stack-bar,.rb-head .rb-bar,.grp-btn .gbar{background:var(--line)}
 
 /* side cards (feed / priority) */
 .feed,.pcard{border-radius:var(--r-lg);box-shadow:var(--sh-2)}
@@ -1231,7 +1227,7 @@ html[data-theme=dark]{--on-fill:#06161A; --amber-ink:#EBC98A; --red-ink:#F5B1AB;
 :where(html[data-theme=dark]) .tl-table tbody tr:hover,:where(html[data-theme=dark]) .rb-head:hover,
 :where(html[data-theme=dark]) .grp-btn:hover{background:var(--hover)}
 :where(html[data-theme=dark]) .jobs tr.grp td{background:linear-gradient(180deg,#14262B,#112024);border-color:var(--line)}
-:where(html[data-theme=dark]) .minibar,:where(html[data-theme=dark]) .strip i,:where(html[data-theme=dark]) .progress,:where(html[data-theme=dark]) .fc-bar,
+:where(html[data-theme=dark]) .rcol-bar,:where(html[data-theme=dark]) .progress,:where(html[data-theme=dark]) .fc-bar,
 :where(html[data-theme=dark]) .stack-bar,:where(html[data-theme=dark]) .rb-head .rb-bar,:where(html[data-theme=dark]) .grp-btn .gbar{background:#25393F}
 :where(html[data-theme=dark]) .ov{background:rgba(0,0,0,.6)}
 :where(html[data-theme=dark]) .d-head,:where(html[data-theme=dark]) .w-head{background:linear-gradient(180deg,#152A30,#122126)}
@@ -1450,7 +1446,7 @@ html[data-palette] .st-pending{border-color:color-mix(in srgb,var(--amber) 30%,t
 html[data-palette] .st-complete{border-color:color-mix(in srgb,var(--green) 30%,transparent)}
 html[data-palette] .st-cancelled{background:var(--st-cancel-soft);color:var(--st-cancel);border-color:color-mix(in srgb,var(--st-cancel) 30%,transparent)}
 html[data-palette] .rstate.s-running,html[data-palette] .rp-pause{background:var(--blue-soft)}
-html[data-palette] .strip i.p,html[data-palette] .minibar i.p,html[data-palette] .stack-bar i.p{background:var(--pend)}
+html[data-palette] .rcol-bar i.p,html[data-palette] .stack-bar i.p{background:var(--pend)}
 html[data-palette] .rrow.s-done .g{color:var(--green)}html[data-palette] .rrow.s-running .g{color:var(--blue)}
 html[data-palette] .rr-sel.run{border-color:var(--blue-bright);color:var(--blue)}
 html[data-palette] .rr-sel.need{border-color:var(--red);box-shadow:0 0 0 2px var(--red-soft)}
@@ -1483,8 +1479,7 @@ html[data-theme=dark] .toast.toast.bad{background:var(--red);border-color:var(--
 html[data-palette][data-theme=dark] .d-head,html[data-palette][data-theme=dark] .w-head{background:linear-gradient(180deg,var(--sunk-2),var(--surface))}
 html[data-palette][data-theme=dark] .jobs tr.grp td{background:linear-gradient(180deg,var(--sunk-2),var(--sunk))}
 /* track colors only: :where keeps the done/running fills on top */
-:where(html[data-palette]) .strip i{background:var(--line)}
-:where(html[data-palette][data-theme=dark]) .minibar,:where(html[data-palette][data-theme=dark]) .strip i,:where(html[data-palette][data-theme=dark]) .progress,:where(html[data-palette][data-theme=dark]) .fc-bar,
+:where(html[data-palette][data-theme=dark]) .rcol-bar,:where(html[data-palette][data-theme=dark]) .progress,:where(html[data-palette][data-theme=dark]) .fc-bar,
 :where(html[data-palette][data-theme=dark]) .stack-bar,:where(html[data-palette][data-theme=dark]) .rb-head .rb-bar,:where(html[data-palette][data-theme=dark]) .grp-btn .gbar{background:var(--line)}
 
 /* ── Help: Master Work Instructions + Job Manager fixes ── */
@@ -1649,7 +1644,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     <div class="with-feed">
       <div class="attn" id="attn" hidden></div>
       <div class="tablewrap jobs-wrap"><table class="jobs" id="jobs-table">
-        <thead><tr><th class="c-tk">Ticket</th><th class="c-cust">Customer</th><th>Item</th><th class="hide-md">Label size</th><th class="num">Qty</th><th>Due</th><th>Rolls</th><th class="c-stat">Status</th><th class="hide-lg">Created</th></tr></thead>
+        <thead><tr><th class="c-tk">Ticket</th><th class="c-cust">Customer</th><th>Item</th><th class="hide-md">Label size</th><th class="num hide-md">Qty</th><th>Due</th><th>Rolls</th><th class="c-stat">Status</th><th class="hide-lg">Created</th></tr></thead>
         <tbody id="jobs-body"><tr><td colspan="9"><div class="empty">Loading jobs…</div></td></tr></tbody>
       </table></div>
       <div class="side">
@@ -2628,9 +2623,9 @@ function renderJobs() {
       <td class="cust c-cust">${esc(j.customer)}</td>
       <td><div class="item" title="${esc(j.title)}">${esc(j.title)}</div>${j.upc ? `<div class="sub data">${esc(j.upc)}</div>` : `<span class="chip-special">Special</span>`}${j.hold ? `<div class="hold-why hold-alt">${esc(holdText(j.hold))}</div>` : ''}</td>
       <td class="hide-md nw">${esc(j.label_size || '')}</td>
-      <td class="num data">${fmt(j.quantity)}</td>
+      <td class="num data hide-md">${fmt(j.quantity)}</td>
       <td class="nw">${dueHtml(j, today)}</td>
-      <td>${strip(j.roll_done, j.roll_total, (j.roll_running || 0) + (j.roll_paused || 0))}</td>
+      <td class="c-rolls">${rollProgress(j)}</td>
       <td class="c-stat"><span class="pill ${stc(j.status)}">${esc(j.status)}</span>${j.hold ? `<div class="hold-why">${esc(holdText(j.hold))}</div>` : ''}${readyShort(j)}</td>
       <td class="hide-lg sub nw">${day(j.created_at)}</td>
     </tr>`;
@@ -2639,7 +2634,7 @@ function renderJobs() {
        ${$('#q-jobs').value.trim() || STATUS_FILTER !== 'all' ? '<button class="btn" onclick="showAllJobs()">Show all jobs</button>' : '<button class="btn primary" onclick="openNewJob()">Create a job</button>'}</div></td></tr>`;
     return;
   }
-  if (GROUP_BY === 'none') { $('#jobs-body').innerHTML = rows.map(rowHtml).join(''); return; }
+  if (GROUP_BY === 'none') { $('#jobs-body').innerHTML = [...rows].sort(jsByStatus).map(rowHtml).join(''); return; }
   const groups = groupJobs(rows, today);
   const allShut = groups.every(g => COLLAPSED.has(GROUP_BY + ':' + g.key)), tg = $('#grp-toggle-all');
   tg.title = tg.ariaLabel = allShut ? 'Expand all groups' : 'Collapse all groups';
@@ -2656,7 +2651,6 @@ function renderJobs() {
 }
 /* Grouping: rows cascade under a header that can be folded away, so long lists stay scannable. */
 const STATUS_COLOR = {'In Progress': 'var(--blue)', 'On Hold': 'var(--violet)', 'Pending': 'var(--amber)', 'Complete': 'var(--green)', 'Cancelled': 'var(--st-cancel, var(--red))'};
-const STATUS_ORDER = ['In Progress', 'On Hold', 'Pending', 'Complete', 'Cancelled'];
 function pref(k, d) { try { return localStorage.getItem('jm_' + k) || d; } catch (_) { return d; } }
 function setPref(k, v) { try { localStorage.setItem('jm_' + k, v); } catch (_) {} }
 /* Only a filter somebody picks is remembered on this PC, not the ones the app sets itself (a new job, "jobs are late"). */
@@ -2692,6 +2686,27 @@ function jsEmptyText(q, filter) {
   if (q) return filter === 'all' ? 'No jobs match that search.' : 'No jobs match that search with this status.';
   return filter === 'all' ? 'No jobs yet.' : filter === 'late' ? 'No jobs are late.' : 'No jobs with this status.';
 }
+/* Jobs list order: running first, then pending, then the rest. Jobs with the same status keep their order. */
+const JS_STATUS_ORDER = ['In Progress', 'Pending', 'On Hold', 'Complete', 'Cancelled'];
+function jsByStatus(a, b) { return JS_STATUS_ORDER.indexOf(a.status) - JS_STATUS_ORDER.indexOf(b.status); }
+/* Customer groups ({name: jobs}): those with a running job, then those with a pending one, then the rest; A to Z. */
+function jsCustomerOrder(by) {
+  const tier = k => by[k].some(j => j.status === 'In Progress') ? 0 : by[k].some(j => j.status === 'Pending') ? 1 : 2;
+  return Object.keys(by).sort((a, b) => tier(a) - tier(b) || a.localeCompare(b));
+}
+/* What the Rolls column shows: labels encoded (finished rolls only) and which rolls are open. */
+function jsRollProgress(j) {
+  if (!j.roll_total) return null;
+  const total = j.roll_qty || 0, done = j.roll_done_qty || 0, share = q => total ? (q || 0) / total * 100 : 0;
+  const open = (nos, what) => {
+    const n = nos ? String(nos).split(',').map(Number).sort((a, b) => a - b) : [];
+    return !n.length ? '' : n.length > 4 ? `${n.length} rolls ${what}` : `roll${n.length > 1 ? 's' : ''} ${n.join(', ')} ${what}`;
+  };
+  const line = [`${j.roll_done || 0} of ${j.roll_total} roll${j.roll_total > 1 ? 's' : ''}`,
+    open(j.roll_running_nos, 'running'), open(j.roll_paused_nos, 'left in progress')].filter(Boolean).join(' \u00b7 ');
+  return {done, total, pct: Math.floor(share(done)), line,
+    bar: {done: share(done), running: share(j.roll_running_qty), paused: share(j.roll_paused_qty)}};
+}
 /* jobs-screen-logic:end */
 function setSideTab(name, focus) {
   document.querySelectorAll('#side-tabs [role=tab]').forEach(t => {
@@ -2726,28 +2741,26 @@ function dueHtml(j, today) {
 // Due dates are typed as MM/DD/YY or ISO; return ISO or null.
 function groupJobs(rows, today) {
   const rank = j => j.priority_rank || 9999;
-  const inner = (a, b) => rank(a) - rank(b) || (dueIso(a.due_date || '') || '9').localeCompare(dueIso(b.due_date || '') || '9') || String(a.job_ticket).localeCompare(String(b.job_ticket));
+  const inner = (a, b) => (GROUP_BY === 'due' ? 0 : jsByStatus(a, b)) || rank(a) - rank(b) || (dueIso(a.due_date || '') || '9').localeCompare(dueIso(b.due_date || '') || '9') || String(a.job_ticket).localeCompare(String(b.job_ticket));
   const by = {}; const keyOf = {
     status: j => j.status, customer: j => j.customer || 'No customer',
     due: j => { const i = dueIso(j.due_date || ''); if (!i || ['Complete', 'Cancelled'].includes(j.status)) return i ? 'Later' : 'No due date';
       const d = Math.round((new Date(i) - new Date(today)) / 864e5); return d < 0 ? 'Overdue' : d <= 7 ? 'Due this week' : 'Later'; }}[GROUP_BY];
   rows.forEach(j => (by[keyOf(j)] = by[keyOf(j)] || []).push(j));
   let keys = Object.keys(by);
-  if (GROUP_BY === 'status') keys.sort((a, b) => STATUS_ORDER.indexOf(a) - STATUS_ORDER.indexOf(b));
+  if (GROUP_BY === 'status') keys.sort((a, b) => JS_STATUS_ORDER.indexOf(a) - JS_STATUS_ORDER.indexOf(b));
   else if (GROUP_BY === 'due') keys.sort((a, b) => ['Overdue', 'Due this week', 'Later', 'No due date'].indexOf(a) - ['Overdue', 'Due this week', 'Later', 'No due date'].indexOf(b));
-  else keys.sort((a, b) => a.localeCompare(b));
+  else keys = jsCustomerOrder(by);
   const dueColor = {'Overdue': 'var(--red)', 'Due this week': 'var(--amber)', 'Later': 'var(--line-strong)', 'No due date': 'var(--line-strong)'};
   return keys.map(k => ({key: k, label: k, rows: by[k].sort(inner),
     color: GROUP_BY === 'status' ? STATUS_COLOR[k] : GROUP_BY === 'due' ? dueColor[k] : 'var(--accent)'}));
 }
-function strip(done, total, running = 0, paused = 0) {
-  if (!total) return '<span class="sub">—</span>';
-  let h;
-  if (total <= 12) {
-    h = '<div class="strip">'; for (let i = 0; i < total; i++) h += `<i class="${i < done ? 'd' : i < done + running ? 'r' : i < done + running + paused ? 'p' : ''}"></i>`; h += '</div>';
-  } else h = `<div class="minibar"><i style="width:${done / total * 100}%"></i><i class="r" style="width:${running / total * 100}%"></i><i class="p" style="width:${paused / total * 100}%"></i></div>`;
-  const extra = [running && `${running} running`, paused && `${paused} left in progress`].filter(Boolean).join(', ');
-  return h + `<div class="strip-label">${done} of ${total}${extra ? ', ' + extra : ''}</div>`;
+function rollProgress(j) {
+  const p = jsRollProgress(j);
+  if (!p) return '<span class="sub">—</span>';
+  return `<div class="rcol"><div><b>${fmt(p.done)}</b> of ${fmt(p.total)} · ${p.pct}%</div>
+    <div class="rcol-bar" aria-hidden="true"><i style="width:${p.bar.done}%"></i><i class="r" style="width:${p.bar.running}%"></i><i class="p" style="width:${p.bar.paused}%"></i></div>
+    <div class="rcol-line">${esc(p.line)}</div></div>`;
 }
 $('#q-jobs').oninput = debounce(loadJobs, 250);
 

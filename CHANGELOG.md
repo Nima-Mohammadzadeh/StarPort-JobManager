@@ -13,6 +13,10 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Changed
+- Jobs: customers with a job in progress are listed first, then customers with pending jobs. Inside each customer the order is in progress, pending, on hold, complete, cancelled.
+- Jobs: the Rolls column shows labels encoded out of the total with a progress bar, the rolls done, and which rolls are running or left in progress. On smaller screens the Qty column is hidden.
+
 ### Fixed
 - Templates: adding a template with no customer or folder picked now puts it at the top level. It was refused as "outside Master Templates".
 
