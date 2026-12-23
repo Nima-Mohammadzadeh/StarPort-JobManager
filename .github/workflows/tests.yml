@@ -1,0 +1,33 @@
+# Runs the full test suite on every pull request. release.yml runs it again before tagging a version.
+name: Tests
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels the run for the previous one.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Test
+        run: |
+          pip install -r requirements.txt pytest pytest-xdist
+          python -m pytest -q -n auto -o tmp_path_retention_policy=none --basetemp="$RUNNER_TEMP/pytest"
