@@ -13,6 +13,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Fixed
+- Copy buttons say when a copy did not work, instead of saying it did.
+
 ## [3.14.1] - 2026-12-23
 
 ### Fixed
