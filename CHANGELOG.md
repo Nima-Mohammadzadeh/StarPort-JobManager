@@ -13,6 +13,10 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Every desktop screen shows "Update required" with what's new when a newer release is out. `[updates] check = no` in `config.ini` turns it off.
+- After an update, pages left open say Job Manager was updated and offer Reload.
+
 ### Changed
 - `update.bat` and `revert.bat` close Job Manager themselves, after running saves, backups and roll sheets have finished. While it closes, new saves are refused with a short message. A Job Manager on 3.12.0 or older is still closed by hand.
 
