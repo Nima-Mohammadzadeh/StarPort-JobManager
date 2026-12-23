@@ -26,6 +26,7 @@ Job folders and Master Templates are on the share, which IT backs up. A restore 
    - **K, keep (recommended):** those jobs, their rolls, notes and reprint requests come along.
    - **D, drop:** the backup's jobs are used exactly. Dropped jobs are listed in
      `restore_log.txt`; their serials stay used and their folders on the share stay.
+     Check the job's `Reprints` folder: files made after the backup stay there and may not match the restored requests.
    If nothing changed since the backup, there is no question.
 5. Start Job Manager with `run.bat`, then open Settings and press **Back up now**.
 

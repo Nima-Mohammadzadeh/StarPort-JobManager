@@ -384,7 +384,14 @@ def test_rewind_work_counts_as_new_work(jm, RB):
 
 
 def test_keep_new_work_keeps_reprints(jm, RB):
-    d = Desk(jm)
+    d, same = Desk(jm), Desk(jm, 2)                           # nothing happens to job 2 after the backup
+    _sent(same, (1, 1), (2, 3), who="Pat")
+    assert jm.app.build_reprints() == 1
+    same.mark("same", 9, who="Pat")
+    same.mark("same-gone", 10, who="Pat")
+    assert same.remove("same-gone", who="Pat").status_code == 200
+    untouched = lambda: (same.requests(), _on_disk(same), d.sql("SELECT * FROM reprint_dropped WHERE job_id=?", same.id))
+    unchanged = untouched()
     first = _sent(d, (1, 1), (2, 1))["id"]
     second = _sent(d, (1, 3), (3, 2))["id"]
     d.mark("u1", 5)
@@ -392,8 +399,6 @@ def test_keep_new_work_keeps_reprints(jm, RB):
     d.sql("UPDATE _meta SET value='the-current-one' WHERE key='db_id'")
     d.db_id = "the-current-one"
 
-    jm.job(2)
-    d.client.delete("/api/jobs/2")                            # so job 3 gets another row ID in the restored database
     new = Desk(jm, 3)
     assert jm.app.build_reprints() == 2
     assert d.client.post(f"/api/reprints/{first}/printed", json={"operator": "Pat"}).status_code == 200
@@ -420,9 +425,49 @@ def test_keep_new_work_keeps_reprints(jm, RB):
     old_row, new.id = new.id, d.sql("SELECT id FROM jobs WHERE job_number='JOB-0003'")[0][0]
     assert new.id != old_row
     assert _rewind_state(jm) == before and (_on_disk(d), _on_disk(new)) == files
+    assert untouched() == unchanged                           # its row IDs too
     assert _database_id(jm) == "the-current-one"
     assert jm.app.build_reprints() == 1                       # what was still building is built
     assert d.sql("SELECT status FROM reprint_requests WHERE seq=? AND created_by='Ana'", building["seq"]) == [("ready",)]
+
+
+def _owners(jm):
+    """What each request ID and each job ID stands for."""
+    with jm.db.connect() as c:
+        return (dict(c.execute("SELECT q.id, j.job_number || ' reprint ' || q.seq FROM reprint_requests q "
+                               "JOIN jobs j ON j.id=q.job_id").fetchall()),
+                dict(c.execute("SELECT id, job_number FROM jobs").fetchall()))
+
+
+def test_keep_never_gives_an_id_to_something_else(jm, RB):
+    """A page opened before the restore still has the old IDs: they may be gone, but never mean something else."""
+    one, two = Desk(jm), Desk(jm, 2)
+    ids = [_sent(one, (1, 1))["id"], _sent(two, (1, 1), who="Lee")["id"], _sent(two, (1, 2), who="Lee")["id"]]
+    z = _zip(jm)
+    ids += [_sent(two, (1, 3), who="Lee")["id"], _sent(one, (1, 2))["id"]]
+    assert ids == [1, 2, 3, 4, 5]
+    gone = jm.job(3)["job"]["id"]
+    jm.job(4)
+    requests, jobs = _owners(jm)
+    assert one.client.delete(f"/api/jobs/{gone}").status_code == 200
+    RB.apply_restore(z, keep=True)
+    requests_now, jobs_now = _owners(jm)
+    assert sorted(requests_now.values()) == sorted(requests.values())
+    assert {i: requests_now[i] for i in requests if i in requests_now}.items() <= requests.items()
+    assert {i: jobs_now[i] for i in jobs if i in jobs_now}.items() <= jobs.items()
+
+
+@pytest.mark.parametrize("had_one", [True, False], ids=["requests in the backup", "never had a request"])
+def test_drop_never_gives_out_a_dropped_id_again(jm, RB, had_one):
+    d = Desk(jm)
+    if had_one:
+        _sent(d, (1, 1))
+    z = _zip(jm)
+    request, job = _sent(d, (1, 2))["id"], jm.job(2)["job"]["id"]
+    RB.apply_restore(z, keep=False)
+    d.db_id = _database_id(jm)
+    assert _sent(d, (1, 3))["id"] > request
+    assert jm.job(3)["job"]["id"] > job
 
 
 def test_a_mark_is_never_doubled_by_a_restore(jm, RB):
@@ -481,6 +526,19 @@ def test_restoring_a_version_12_backup(jm, RB):
     jm.app.init_db()
     assert d.sql("PRAGMA user_version") == [(13,)] and _database_id(jm) == current
     assert _jobs(jm) == {"JOB-0001"}
+
+
+def test_a_database_without_an_id_gets_a_new_one(jm, RB):
+    d = Desk(jm)
+    with_id, old_id = _zip(jm), _database_id(jm)
+    _to_version_12(d)
+    v12 = _zip(jm)
+    RB.apply_restore(v12)                                     # version 12 on both sides
+    made = _database_id(jm)
+    assert made and made != old_id
+    _to_version_12(d)
+    RB.apply_restore(with_id)                                 # not the backup's: marks made after it may still be waiting
+    assert _database_id(jm) not in (None, old_id, made)
 
 
 def test_no_database_here_gives_a_new_database_id(jm, RB):

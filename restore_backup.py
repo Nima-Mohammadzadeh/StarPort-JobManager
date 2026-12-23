@@ -378,6 +378,27 @@ def _merge_sheet_logs_from_zip(z):
     return stats
 
 
+def _never_reuse_ids(cur, new, table):
+    """New rows in the restored database get IDs above every one the current database gave out, deleted rows
+    included. A page opened before the restore, or a log, can still hold an old ID, which must not mean another row."""
+    last = cur.execute("SELECT seq FROM sqlite_sequence WHERE name=?", (table,)).fetchone()
+    if last and not new.execute("UPDATE sqlite_sequence SET seq=max(seq, ?) WHERE name=?", (last[0], table)).rowcount:
+        new.execute("INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)", (table, last[0]))
+
+
+def _take_marks(cur, new, job_id):
+    """The job's marks in cur, to copy. new forgets their IDs and those of its removed marks: the backup may have
+    the same mark on another job, and the one here now wins."""
+    marks = cur.execute("SELECT i.* FROM reprint_items i JOIN reprint_requests r ON r.id=i.request_id "
+                        "WHERE r.job_id=? ORDER BY i.id", (job_id,)).fetchall() if _cols(cur, "reprint_items") else []
+    dropped = cur.execute("SELECT uid FROM reprint_dropped WHERE job_id=?", (job_id,)).fetchall() \
+        if _cols(cur, "reprint_dropped") else []
+    for m in marks + dropped:
+        for t in ("reprint_items", "reprint_dropped"):
+            new.execute(f"DELETE FROM {t} WHERE uid=?", (m["uid"],))
+    return marks
+
+
 def _copy_job(cur, new, job_number, job_cols):
     """Copy one job with its rolls, notes and reprints from cur into new. A job already in new keeps
     its id (so its activity lines still point at it) and gets cur's details."""
@@ -394,13 +415,7 @@ def _copy_job(cur, new, job_number, job_cols):
     else:
         new_id = new.execute(f"INSERT INTO jobs ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})",
                              [row[c] for c in cols]).lastrowid
-    marks = cur.execute("SELECT i.* FROM reprint_items i JOIN reprint_requests r ON r.id=i.request_id "
-                        "WHERE r.job_id=? ORDER BY i.id", (row["id"],)).fetchall() if _cols(cur, "reprint_items") else []
-    dropped = cur.execute("SELECT uid FROM reprint_dropped WHERE job_id=?", (row["id"],)).fetchall() \
-        if _cols(cur, "reprint_dropped") else []
-    for m in marks + dropped:                      # the backup may have the same mark on another job: the one here now wins
-        for t in ("reprint_items", "reprint_dropped"):
-            new.execute(f"DELETE FROM {t} WHERE uid=?", (m["uid"],))
+    marks = _take_marks(cur, new, row["id"])
     add_ids, request_ids = {}, {}                  # these ids differ after the copy; rolls and marks must follow
     for t in JOB_TABLES:
         if not _cols(cur, t):
@@ -445,9 +460,7 @@ def _restore_proofs(cur, new):
     for t in tables:
         for r in cur.execute(f"SELECT * FROM {t} ORDER BY id"):
             _insert(new, t, r)
-        # Ids of deleted drafts are not given out again, or a new proof would show the old one's history.
-        new.execute("UPDATE sqlite_sequence SET seq=max(seq, ?) WHERE name=?",
-                    ((cur.execute("SELECT seq FROM sqlite_sequence WHERE name=?", (t,)).fetchone() or [0])[0], t))
+        _never_reuse_ids(cur, new, t)             # or a new proof would show a deleted draft's history
     here = {r["pf_number"]: r["proof_id"] for r in cur.execute("SELECT pf_number, proof_id FROM proof_versions")}
     deleted = {(r["proof_id"], r["version_id"]) for r in cur.execute("SELECT * FROM proof_log WHERE kind='deleted'")}
     proof_ids, version_ids, stamp = {}, {}, f"{datetime.now():%Y-%m-%d %H:%M:%S}"
@@ -521,6 +534,8 @@ def _build_db(tmp, keep, plan):
             cur = sqlite3.connect(config.DB_PATH); cur.row_factory = sqlite3.Row
         kept = []
         if cur:
+            for t in ("jobs", "reprint_requests"):
+                _never_reuse_ids(cur, new, t)     # before anything is copied, and whatever is chosen
             # Serial ranges: every one in the current database survives, whatever is chosen.
             scols = [c for c in _cols(new, "serial_allocations") if c in _cols(cur, "serial_allocations") and c != "id"]
             if scols:
