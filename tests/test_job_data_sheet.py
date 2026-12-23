@@ -172,3 +172,14 @@ def test_a_roll_sheet_that_cant_be_rewritten_is_a_plain_warning(jm, cl, monkeypa
     monkeypatch.setattr(jm.app, "regenerate_sheets", lambda job_id: ["[Errno 13] secret path"])
     r = _add(cl, job["id"])
     assert r.status_code == 201 and r.get_json()["warnings"] == ["Checklist / roll sheet not rewritten. Open the job and use Rewrite checklist."]
+
+
+def test_refused_once_a_roll_is_rewound(jm, cl):
+    job = _job(jm)
+    r = cl.post(f"/api/jobs/{job['id']}/rolls/1/rewound", json={"operator": "Dana", "not_done_ok": True})
+    assert r.status_code == 200, r.get_json()
+    before = _detail(cl, job["id"])["rolls"]
+    for body in ({"preview": True}, {"operator": "Dana"}):
+        r = _add(cl, job["id"], **body)
+        assert r.status_code == 409 and "rewound" in r.get_json()["error"], r.get_json()
+    assert _detail(cl, job["id"])["rolls"] == before and _data(job) == [] and jm.SHEETS.next_start(cl.key) == 500

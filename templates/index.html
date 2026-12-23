@@ -3640,7 +3640,7 @@ async function startRollApi(j, n, url, body) {
     const marked = e.status === 409 && (e.data || {}).reprint_labels;   // a reset would remove reprint marks
     if (marked) {
       if (!confirm(`${marked} label${marked === 1 ? ' on this roll is' : 's on this roll are'} marked for reprint. Resetting removes ${marked === 1 ? 'it' : 'them'}. Continue?`)) return false;
-      await api(url, {method: 'POST', body: {...body, reprints_ok: true}}); return true;
+      return startRollApi(j, n, url, {...body, reprints_ok: marked});   // asks again if more were marked meanwhile
     }
     if (readyBlocked(e, j)) return false;
     if (e.status !== 409 || !(e.data || {}).hold) throw e;

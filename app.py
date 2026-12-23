@@ -1019,6 +1019,15 @@ def _started_rolls(conn, job_id) -> int:
                         (job_id,)).fetchone()[0]
 
 
+def _rewind_work(conn, job_id):
+    """What rewinding has put on this job's rolls that replacing them would lose, or None."""
+    if REPRINTS.bad_labels(conn, job_id):
+        return "has labels marked for reprint"
+    if conn.execute("SELECT 1 FROM job_rolls WHERE job_id=? AND rewound_at IS NOT NULL", (job_id,)).fetchone():
+        return "has rewound rolls"
+    return None
+
+
 def _job_sheet_refusal(conn, job):
     """Why this job can't be given a data sheet now, or None."""
     if job["upc"]:
@@ -1032,6 +1041,8 @@ def _job_sheet_refusal(conn, job):
     started = _started_rolls(conn, job["id"])
     if started:
         return f"{started} roll(s) of this job have been started, so its roll tracker can't be replaced."
+    if (work := _rewind_work(conn, job["id"])):
+        return f"This job {work}, so its roll tracker can't be replaced."
     return None
 
 
@@ -1628,6 +1639,16 @@ def _all_rewound(job):
             f"(SELECT 1 FROM job_rolls r WHERE r.job_id={job}.id AND r.rewound_at IS NULL))")
 
 
+def _done_jobs_where():
+    """(SQL, its values) for the rewind page's completed list, over jobs j: every job completed lately that still
+    has a roll to rewind, and the 40 most recently changed of the others."""
+    since = f"{datetime.now() - timedelta(hours=REWIND_WAIT_HOURS):%Y-%m-%d %H:%M:%S}"
+    waiting = lambda job: f"(COALESCE({job}.completed_at, '') > ? AND NOT {_all_rewound(job)})"
+    return (f"""j.status='Complete' AND ({waiting('j')} OR j.id IN (SELECT id FROM jobs x
+                WHERE x.status='Complete' AND x.archived_at IS NULL AND NOT {waiting('x')}
+                ORDER BY x.updated_at DESC LIMIT 40))""", (since, since))
+
+
 @app.route("/api/jobs")
 def api_jobs():
     view = request.args.get("view", "active")
@@ -1947,7 +1968,7 @@ def api_roll_update(job_id, roll_number):
     data = json_body()
     return _set_rolls(job_id, [roll_number], data.get("status", "complete"),
                       text_of(data, "operator")[:40] or actor(),
-                      text_of(data, "note")[:2000], data.get("hold_ok") is True, data.get("reprints_ok") is True)
+                      text_of(data, "note")[:2000], data.get("hold_ok") is True, data.get("reprints_ok"))
 
 
 @app.route("/api/jobs/<int:job_id>/rolls/<int:roll_number>/printer", methods=["POST"])
@@ -2063,10 +2084,11 @@ def api_reprints(job_id):
 
 
 def _saved_mark(conn, job_id, uid):
-    """The answer for a uid that was saved before, or None."""
+    """The answer for a uid that was saved or removed before, or None."""
     saved = REPRINTS.find_mark(conn, uid)
     if not saved:
-        return None
+        why = REPRINTS.dropped_why(conn, uid)
+        return err(why, 409, dropped=True) if why else None
     if saved[0] != job_id:
         return err("That mark ID was already used on a different job.", 409)
     return jsonify(saved[1])
@@ -2092,6 +2114,9 @@ def api_reprint_mark(job_id):
     uid, who = text_of(data, "uid"), _reprint_who(data)
     if not re.fullmatch(r"[A-Za-z0-9-]{1,64}", uid):
         return err("The mark has no usable ID. Reload the page.")
+    resets = data.get("resets")                      # how often the roll had been reset when the label was marked
+    if resets is not None and type(resets) is not int:
+        return err("The mark's reset count isn't a number. Reload the page.")
     number = text_of(data, "roll_number")
     with DB.connect() as conn:
         if (answer := _saved_mark(conn, job_id, uid)):               # before every other check: a retry never fails
@@ -2122,6 +2147,8 @@ def api_reprint_mark(job_id):
         roll, refusal = _markable_roll(conn, job, number)
         if refusal:
             return refusal
+        if resets is not None and resets != roll["resets"]:
+            return err(f"Roll {roll['roll_number']} was reset since this was marked.", 409, dropped=True)
         if not all(roll["serial_start"] <= n <= roll["serial_end"] for n in serials):
             return err("That roll changed while the tag was being checked. Scan it again.", 409)
         try:
@@ -2140,7 +2167,8 @@ def api_reprint_unmark(job_id, uid):
     with DB.connect() as conn:
         if (blocked := _reprint_blocked(_lock_job(conn, job_id))):
             return blocked
-        if not REPRINTS.remove_mark(conn, job_id, uid, who):
+        if (not REPRINTS.remove_mark(conn, job_id, uid, who, datetime.now())
+                and not REPRINTS.was_dropped(conn, job_id, uid)):
             return err("That mark isn't in your draft.", 409)
         conn.commit()
     return jsonify({"success": True})
@@ -2245,6 +2273,11 @@ def _build_reprint(rid) -> int:
             work = REPRINTS.work(conn, rid)
         if not work:
             _report_unremoved(leftover)
+            if leftover:                              # cancelled meanwhile: keep them listed
+                with DB.connect() as conn:
+                    conn.execute("BEGIN IMMEDIATE")
+                    REPRINTS.keep_files(conn, rid, leftover)
+                    conn.commit()
             return 0
         job, folder = work["job"], work["job"]["folder_path"]
         old, new, error = work["files"] + leftover, [], None
@@ -2343,7 +2376,7 @@ def api_rolls_bulk(job_id):
         return err("Select at least one roll")
     return _set_rolls(job_id, nums, data.get("status", "complete"),
                       text_of(data, "operator")[:40] or actor(), hold_ok=data.get("hold_ok") is True,
-                      reprints_ok=data.get("reprints_ok") is True)
+                      reprints_ok=data.get("reprints_ok"))
 
 
 def _ranges(nums):
@@ -2479,11 +2512,12 @@ def _remove_cancelled_reprint_files(job):
         left = _delete_reprint_files(job["folder_path"], files)
         _report_unremoved(left)
         with DB.connect() as conn:
-            REPRINTS.set_files(conn, rid, left)
+            conn.execute("BEGIN IMMEDIATE")
+            REPRINTS.forget_files(conn, rid, [p for p in files if p not in left])
             conn.commit()
 
 
-def _set_rolls(job_id, nums, status, who, note="", hold_ok=False, reprints_ok=False):
+def _set_rolls(job_id, nums, status, who, note="", hold_ok=False, reprints_ok=None):
     """Roll states: pending (not started) → running (in progress) ⇄ paused → complete.
     Any state can be reset to pending. An optional note (e.g. why it was paused) is
     saved on the roll."""
@@ -2508,7 +2542,8 @@ def _set_rolls(job_id, nums, status, who, note="", hold_ok=False, reprints_ok=Fa
         # A reset roll is made again, so its labels that wait for reprint go. Ask first, counted under the lock.
         marked = {n: REPRINTS.unprinted_labels(conn, job_id, [n]) for n in nums} if status == "pending" else {}
         labels = sum(marked.values())
-        if labels and not reprints_ok:
+        # reprints_ok is the number of labels the person agreed to lose; more may have been marked since.
+        if labels > (reprints_ok if type(reprints_ok) is int else 0):
             return err(f"{labels} label{'s are' if labels > 1 else ' is'} marked for reprint. Resetting removes "
                        f"{'them' if labels > 1 else 'it'}.", 409, reprint_labels=labels)
         ts, changed, words, cleared = now_str(), [], [], []
@@ -2543,7 +2578,7 @@ def _set_rolls(job_id, nums, status, who, note="", hold_ok=False, reprints_ok=Fa
                 words.append("paused")
             else:
                 conn.execute("""UPDATE job_rolls SET status='pending', started_at=NULL, started_by=NULL,
-                paused_at=NULL, paused_by=NULL, completed_at=NULL, completed_by=NULL, printer=NULL
+                paused_at=NULL, paused_by=NULL, completed_at=NULL, completed_by=NULL, printer=NULL, resets=resets+1
                 WHERE job_id=? AND roll_number=?""", (job_id, n))
                 words.append("reset to not started")
             changed.append(n)
@@ -2573,7 +2608,10 @@ def _set_rolls(job_id, nums, status, who, note="", hold_ok=False, reprints_ok=Fa
         conn.commit()
     if labels:
         wake_reprint_worker()
-        _remove_cancelled_reprint_files(job)
+        try:
+            _remove_cancelled_reprint_files(job)
+        except Exception as e:                        # the reset is saved; the next one tries these files again
+            print(f"  [REPRINT] could not clean up after a reset: {e}")
     return jsonify({"success": True, "changed": changed})
 
 
@@ -2835,13 +2873,11 @@ def api_rewind_jobs():
     view=running: only jobs marked In Progress. view=done: the 40 most recently changed completed jobs,
     plus every job completed in the last 7 days that still has a roll to rewind."""
     view = request.args.get("view", "open")
-    waiting = lambda a: f"(COALESCE({a}.completed_at, '') > ? AND NOT {_all_rewound(a)})"
-    since = f"{datetime.now() - timedelta(hours=REWIND_WAIT_HOURS):%Y-%m-%d %H:%M:%S}"
-    params = (since, since) if view == "done" else ()
-    where = {"done": f"""j.status='Complete' AND ({waiting('j')} OR j.id IN (SELECT id FROM jobs x
-                 WHERE x.status='Complete' AND x.archived_at IS NULL AND NOT {waiting('x')}
-                 ORDER BY x.updated_at DESC LIMIT 40))""",
-             "open": "j.status IN ('Pending','In Progress','On Hold')"}.get(view, "j.status='In Progress'")
+    params, where = (), "j.status='In Progress'"
+    if view == "done":
+        where, params = _done_jobs_where()
+    elif view == "open":
+        where = "j.status IN ('Pending','In Progress','On Hold')"
     order = ("j.updated_at DESC" if view == "done" else
              "(j.priority_rank IS NULL), j.priority_rank, CASE j.status WHEN 'In Progress' THEN 0 "
              "WHEN 'Pending' THEN 1 ELSE 2 END, j.created_at DESC")
@@ -2879,7 +2915,7 @@ def api_rewind_job(job_id):
         bad = REPRINTS.bad_labels(conn, job_id)
     keep = ("roll_number", "quantity", "serial_start", "serial_end", "epc_start", "epc_end", "status",
             "started_at", "started_by", "paused_at", "paused_by", "completed_at", "completed_by", "printer",
-            "rewound_at", "rewound_by")
+            "rewound_at", "rewound_by", "resets")
     return jsonify({"job": job, "rolls": [{**{k: r.get(k) for k in keep}, "can_mark": REPRINTS.can_mark(full, r),
                                            "bad_labels": bad.get(r["roll_number"], 0)}
                                           for r in rolls], "notes": notes,
@@ -4589,10 +4625,7 @@ def api_rolls_from_data(job_id):
                 if started:
                     conn.rollback()
                     return err(f"{started} roll(s) of this job have been started, so the roll tracker can't be replaced.", 409)
-                why = ("has labels marked for reprint" if REPRINTS.bad_labels(conn, job_id) else
-                       "has rewound rolls" if conn.execute("SELECT 1 FROM job_rolls WHERE job_id=? AND rewound_at "
-                                                           "IS NOT NULL", (job_id,)).fetchone() else None)
-                if why:
+                if (why := _rewind_work(conn, job_id)):
                     conn.rollback()
                     return err(f"This job {why}, so the roll tracker can't be replaced.", 409)
                 conn.execute("DELETE FROM job_rolls WHERE job_id=?", (job_id,))
@@ -5151,9 +5184,7 @@ def auto_archive_completed():
            AND completed_at IS NOT NULL AND completed_at <= ? AND (all_rewound OR completed_at <= ?)
            AND NOT EXISTS (SELECT 1 FROM job_rolls r WHERE r.job_id = jobs.id
                            AND r.status NOT IN ('complete','verified'))
-           AND NOT EXISTS (SELECT 1 FROM reprint_requests q WHERE q.job_id = jobs.id
-                           AND (q.status IN ('building','ready','failed') OR q.status = 'draft'
-                                AND EXISTS (SELECT 1 FROM reprint_items i WHERE i.request_id = q.id)))""",
+           AND NOT {REPRINTS.has_unprinted('jobs')}""",
             (ago(hours), ago(late)))]
         ts, ranked = now_str(), False
         for job in jobs:

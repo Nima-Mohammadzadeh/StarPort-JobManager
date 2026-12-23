@@ -1,6 +1,7 @@
 """Rewound rolls (Finish on the rewind page), resetting a roll with marks, and what holds back archiving."""
 import json
 import os
+import sqlite3
 from datetime import datetime, timedelta
 
 from test_reprints import Desk, _epcs, _folder, _now, _on_disk, _sent
@@ -154,6 +155,11 @@ def test_reset_asks(jm, monkeypatch, capsys):
         assert response.status_code == 409 and response.get_json()["reprint_labels"] == labels
         assert state() == before
 
+    for not_the_number in (True, 2, "3"):                             # only the number that was confirmed counts
+        response = _set(d, 1, "pending", reprints_ok=not_the_number)
+        assert response.status_code == 409 and response.get_json()["reprint_labels"] == 3, not_the_number
+        assert state() == before
+
     both_files, (one_file,) = _now(d, ready_both)["files"], _now(d, ready_one)["files"]
     printed_before = _now(d, printed)
     stuck, real_remove, unlocked = one_file, os.remove, []
@@ -171,7 +177,7 @@ def test_reset_asks(jm, monkeypatch, capsys):
     monkeypatch.setattr(os, "remove", locked)
     jm.app._reprint_wake.clear()
     stamp = _stamp(d)
-    assert _set(d, 1, "pending", reprints_ok=True).status_code == 200
+    assert _set(d, 1, "pending", reprints_ok=3).status_code == 200
     assert jm.app._reprint_wake.is_set() and _stamp(d) != stamp and unlocked
     assert stuck in capsys.readouterr().out
     assert _lines(d, "roll_undo")[-1].endswith("3 labels taken off reprints")
@@ -200,8 +206,8 @@ def test_reset_asks(jm, monkeypatch, capsys):
     def then_roll_2_is_reset(*a):
         made.append(real_build(*a))
         if len(made) == 1:
-            assert _bulk(d, [2], "pending").status_code == 409
-            assert _bulk(d, [2], "pending", reprints_ok=True).status_code == 200
+            assert _bulk(d, [2], "pending").get_json()["reprint_labels"] == 3
+            assert _bulk(d, [2], "pending", reprints_ok=3).status_code == 200
         return made[-1]
 
     monkeypatch.setattr(jm.app.REPRINT_FILE, "build", then_roll_2_is_reset)
@@ -211,6 +217,91 @@ def test_reset_asks(jm, monkeypatch, capsys):
     # Its own locked file from before goes too, now that it can.
     assert _on_disk(d) == sorted(_now(d, printed)["files"] + _now(d, failed)["files"])
     assert d.sql("SELECT files FROM reprint_requests WHERE id=?", ready_one) == [("[]",)]
+
+
+def _gone(response, message):
+    body = response.get_json()
+    assert response.status_code == 409 and body == {"error": message, "dropped": True}, body
+
+
+def test_removed_mark_stays_removed(jm):
+    d = Desk(jm)
+    by_reset, by_hand = d.body("u1", 4), d.body("u2", 7, roll=2)
+    for body in (by_reset, by_hand):
+        assert d.post(body).status_code == 200
+    assert _set(d, 1, "pending", reprints_ok=1).status_code == 200
+    _gone(d.post(by_reset), "Roll 1 was reset, so this mark was removed.")
+    assert d.remove("u2").status_code == 200
+    _gone(d.post(by_hand), "This mark was removed.")
+    before = (d.rows(), _stamp(d))
+    for uid in ("u1", "u2"):                                          # removing it again is fine
+        assert d.remove(uid).status_code == 200, uid
+    assert (d.rows(), _stamp(d)) == before == ((1, 0), before[1])
+    assert d.remove("never-seen").status_code == 409
+    assert Desk(jm, 2).remove("u1").status_code == 409                # not this job's mark
+    assert d.client.delete(f"/api/jobs/{d.id}").status_code == 200
+    assert d.sql("SELECT COUNT(*) FROM reprint_dropped") == [(0,)]
+
+
+def test_marked_before_a_reset(jm):
+    d = Desk(jm)
+    assert [_roll(d, n)["resets"] for n in (1, 2)] == [0, 0]
+    assert _set(d, 1, "running").status_code == 200
+    assert _set(d, 1, "pending").status_code == 200                   # no marks, and it still counts
+    assert [_roll(d, n)["resets"] for n in (1, 2)] == [1, 0]
+    _gone(d.post(d.body("u1", 4, resets=0)), "Roll 1 was reset since this was marked.")
+    assert d.rows() == (0, 0)
+    r = d.post(d.body("u1", 4, resets="0"))
+    assert r.status_code == 400 and d.rows() == (0, 0)
+    d.mark("u1", 4, resets=1)
+    d.mark("u2", 5)                                                   # a page that doesn't send it works as before
+    assert _bulk(d, [1, 2], "running").status_code == 200
+    assert _bulk(d, [1, 2], "pending", reprints_ok=2).status_code == 200
+    assert [_roll(d, n)["resets"] for n in (1, 2)] == [2, 1]
+
+
+def test_schema_added_to_an_earlier_13(jm):
+    with jm.db.connect() as c:
+        c.execute("DROP TABLE reprint_dropped")
+        c.execute("ALTER TABLE job_rolls DROP COLUMN resets")
+        for _ in range(2):
+            jm.app.REPRINTS.init_schema(c)
+        assert "resets" in {r[1] for r in c.execute("PRAGMA table_info(job_rolls)")}
+        assert c.execute("SELECT COUNT(*) FROM reprint_dropped").fetchone()[0] == 0
+
+
+def test_cancelled_while_building(jm, monkeypatch, capsys):
+    d = Desk(jm)
+    rid = _sent(d, (1, 4))["id"]
+    real_build, real_remove, made = jm.app.REPRINT_FILE.build, os.remove, []
+
+    def locked(path, *a, **kw):
+        if made and os.path.normcase(path) == os.path.normcase(made[0]):
+            raise PermissionError(13, "in use")
+        real_remove(path, *a, **kw)
+
+    def then_the_roll_is_reset(*a):
+        made.extend(real_build(*a))
+        assert _set(d, 1, "pending", reprints_ok=1).status_code == 200
+        return list(made)
+
+    monkeypatch.setattr(jm.app.REPRINT_FILE, "build", then_the_roll_is_reset)
+    monkeypatch.setattr(os, "remove", locked)
+    assert jm.app.build_reprints() == 0
+    assert d.sql("SELECT status, files FROM reprint_requests WHERE id=?", rid) == [("cancelled", json.dumps(made))]
+    assert made[0] in capsys.readouterr().out and _now(d, rid)["files"] == []
+
+
+def test_reset_succeeds_when_file_cleanup_fails(jm, monkeypatch, capsys):
+    d = Desk(jm)
+    d.mark("u1", 4)
+
+    def broken(*a):
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(jm.app.REPRINTS, "cancelled_files", broken)
+    assert _set(d, 1, "pending", reprints_ok=1).status_code == 200
+    assert d.rows() == (1, 0) and "database is locked" in capsys.readouterr().out
 
 
 def test_replace_rolls_refused(jm):

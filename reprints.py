@@ -6,7 +6,9 @@ draft, one per job and rewinder; seq is its number within the job and stays empt
 JSON list of full paths, and rev rises on every change to the request or its items. A sent request is
 building until its file is ready or has failed, then printed. files and error stay stored while it is building
 again, but are only shown when they apply. job_rolls.rewound_at and
-rewound_by say who finished rewinding a roll. _meta db_id tells one database from another, so a mark saved on
+rewound_by say who finished rewinding a roll, and resets
+counts how often it went back to not started. A mark that was removed leaves its uid in reprint_dropped, so
+a retry can't bring it back. _meta db_id tells one database from another, so a mark saved on
 a device only goes to the database it was made on.
 """
 import json
@@ -14,6 +16,7 @@ import uuid
 
 REASONS = ["No read", "Bad print", "Damaged", "Other"]
 REASON_MAX = 80
+UNPRINTED = "('draft','building','ready','failed')"         # for SQL: the statuses still to be printed
 
 
 class ReprintError(ValueError):
@@ -36,10 +39,13 @@ def init_schema(conn):
     conn.execute("CREATE INDEX IF NOT EXISTS ix_reprint_items_request ON reprint_items(request_id)")
     conn.execute("""CREATE UNIQUE INDEX IF NOT EXISTS ux_reprint_draft
         ON reprint_requests(job_id, created_by COLLATE NOCASE) WHERE status='draft'""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS reprint_dropped (
+        uid TEXT PRIMARY KEY, job_id INTEGER NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+        roll_number INTEGER NOT NULL, reason TEXT NOT NULL, dropped_at TEXT NOT NULL)""")
     have = {r[1] for r in conn.execute("PRAGMA table_info(job_rolls)")}
-    for c in ("rewound_at", "rewound_by"):
+    for c, kind in (("rewound_at", "TEXT"), ("rewound_by", "TEXT"), ("resets", "INTEGER NOT NULL DEFAULT 0")):
         if c not in have:
-            conn.execute(f"ALTER TABLE job_rolls ADD COLUMN {c} TEXT")
+            conn.execute(f"ALTER TABLE job_rolls ADD COLUMN {c} {kind}")
     conn.execute("CREATE TABLE IF NOT EXISTS _meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
     conn.execute("INSERT OR IGNORE INTO _meta VALUES ('db_id', ?)", (str(uuid.uuid4()),))
 
@@ -59,9 +65,9 @@ def can_mark(job, roll):
 def _warning(conn, job_id, item):
     """Where else these labels were already marked and not yet printed: other drafts and sent requests.
     Only marks older than this one count, so a retried mark reads the same as it did the first time."""
-    rows = conn.execute("""SELECT DISTINCT r.seq, r.created_by FROM reprint_items i
+    rows = conn.execute(f"""SELECT DISTINCT r.seq, r.created_by FROM reprint_items i
         JOIN reprint_requests r ON r.id=i.request_id
-        WHERE r.job_id=? AND r.id<>? AND r.status IN ('draft','building','ready','failed') AND i.id<?
+        WHERE r.job_id=? AND r.id<>? AND r.status IN {UNPRINTED} AND i.id<?
               AND i.roll_number=? AND i.serial_from<=? AND i.serial_to>=? ORDER BY r.id""",
         (job_id, item["request_id"], item["id"], item["roll_number"], item["serial_to"], item["serial_from"])).fetchall()
     names = [f"Reprint {r['seq']}" if r["seq"] else f"{r['created_by']}'s draft" for r in rows]
@@ -137,7 +143,23 @@ def work(conn, rid):
             "job": dict(job), "serials": [n for _, n in labels], "rolls": sorted({roll for roll, _ in labels})}
 
 
-UNPRINTED = "('draft','building','ready','failed')"
+def has_unprinted(job):
+    """SQL: the job `job` (a table name or alias) has a reprint not yet printed. An empty draft isn't one."""
+    return (f"EXISTS (SELECT 1 FROM reprint_requests q WHERE q.job_id={job}.id AND q.status IN {UNPRINTED} "
+            "AND (q.status<>'draft' OR EXISTS (SELECT 1 FROM reprint_items i WHERE i.request_id=q.id)))")
+
+
+def dropped_why(conn, uid):
+    """Why the mark with this uid is gone, or None when it was never removed."""
+    row = conn.execute("SELECT roll_number, reason FROM reprint_dropped WHERE uid=?", (uid,)).fetchone()
+    if not row:
+        return None
+    return (f"Roll {row['roll_number']} was reset, so this mark was removed." if row["reason"] == "reset"
+            else "This mark was removed.")
+
+
+def was_dropped(conn, job_id, uid):
+    return bool(conn.execute("SELECT 1 FROM reprint_dropped WHERE job_id=? AND uid=?", (job_id, uid)).fetchone())
 
 
 def _on_rolls(conn, job_id, roll_numbers):
@@ -168,8 +190,22 @@ def cancelled_files(conn, job_id) -> list:
         "SELECT id, files FROM reprint_requests WHERE job_id=? AND status='cancelled' AND files<>'[]'", (job_id,))]
 
 
-def set_files(conn, rid, files):
-    conn.execute("UPDATE reprint_requests SET files=? WHERE id=?", (json.dumps(files), rid))
+def _set_files(conn, rid, files):
+    conn.execute("UPDATE reprint_requests SET files=? WHERE id=?", (json.dumps(list(dict.fromkeys(files))), rid))
+
+
+def keep_files(conn, rid, paths):
+    """Also list these files on a cancelled request, so they are deleted later. The caller holds the write lock."""
+    row = get(conn, rid)
+    if row and row["status"] == "cancelled":
+        _set_files(conn, rid, json.loads(row["files"] or "[]") + paths)
+
+
+def forget_files(conn, rid, paths):
+    """Take deleted files off a request's list. The caller holds the write lock."""
+    row = get(conn, rid)
+    if row:
+        _set_files(conn, rid, [p for p in json.loads(row["files"] or "[]") if p not in paths])
 
 
 def view(conn, job):
@@ -217,11 +253,22 @@ def add_mark(conn, job, roll, uid, serial_a, serial_b, reason, who, now):
     return find_mark(conn, uid)[1]
 
 
-def remove_mark(conn, job_id, uid, who):
+def _drop(conn, job_id, items, reason, now):
+    """Delete items, keeping each uid so it is never saved again."""
+    ts = f"{now:%Y-%m-%d %H:%M:%S}"
+    conn.executemany("INSERT OR REPLACE INTO reprint_dropped (uid, job_id, roll_number, reason, dropped_at) "
+                     "VALUES (?,?,?,?,?)", [(i["uid"], job_id, i["roll_number"], reason, ts) for i in items])
+    conn.executemany("DELETE FROM reprint_items WHERE id=?", [(i["id"],) for i in items])
+
+
+def remove_mark(conn, job_id, uid, who, now):
     """Take a mark out of this rewinder's own draft. False when it isn't there."""
     draft = _draft(conn, job_id, who)
-    if not draft or not conn.execute("DELETE FROM reprint_items WHERE request_id=? AND uid=?", (draft["id"], uid)).rowcount:
+    item = draft and conn.execute("SELECT * FROM reprint_items WHERE request_id=? AND uid=?",
+                                  (draft["id"], uid)).fetchone()
+    if not item:
         return False
+    _drop(conn, job_id, [item], "removed", now)
     conn.execute("UPDATE reprint_requests SET rev=rev+1 WHERE id=?", (draft["id"],))
     return True
 
@@ -231,7 +278,7 @@ def drop_roll_marks(conn, job_id, roll_numbers, now) -> int:
     request goes back to building, or is cancelled when nothing is left in it. Returns how many labels went.
     The caller holds the write lock, and deletes the files of cancelled requests after its commit."""
     items = _on_rolls(conn, job_id, roll_numbers)
-    conn.executemany("DELETE FROM reprint_items WHERE id=?", [(i["id"],) for i in items])
+    _drop(conn, job_id, items, "reset", now)
     for rid in {i["request_id"] for i in items}:
         conn.execute("""UPDATE reprint_requests SET rev=rev+1, status=CASE
                           WHEN status='draft' THEN 'draft'
