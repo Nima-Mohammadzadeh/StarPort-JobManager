@@ -78,7 +78,7 @@ import help_store as HELP_STORE
 from safe import PathError, explain, inside
 import update_check as UPDATES
 
-APP_VERSION = "3.12.0"
+APP_VERSION = "3.13.0"
 DEFAULT_TEMPLATE_DIR = r"Z:\3 Encoding and Printing Files\Master Templates"
 STATUSES    = ["Pending", "In Progress", "On Hold", "Complete", "Cancelled"]
 JUNK_PO     = {"0", "00", "000", "na", "n/a", "none", "-", "--", "tbd", "x"}
@@ -112,7 +112,7 @@ def api_host_stop():
     """update.py asks the app to close. Only from this PC, with the token written at start."""
     if request.remote_addr not in ("127.0.0.1", "::1", HOST) or not host_stop.token_matches(request.headers.get("X-Stop-Token")):
         return jsonify({"error": "Only the updater on the host PC can do this."}), 403
-    if not host_stop.GATE.stop(STOP_WAIT_SECONDS, lambda: not _backup_lock.locked() and ROLLPRINT.idle()):
+    if not host_stop.GATE.stop(STOP_WAIT_SECONDS, lambda: not _backup_lock.locked() and ROLLPRINT.idle() and host_stop.sent()):
         return jsonify({"error": "Job Manager is still busy saving."}), 409
     print("[APP] Closing for an update.")
     host_stop.exit_soon()
@@ -3231,11 +3231,10 @@ def api_job_file(job_id, rel):
         abort(404)
     root = os.path.realpath(job["folder_path"])
     try:
-        target = inside(root, rel)
-        inside(root, os.path.realpath(target))               # a link inside the folder can't lead out of it
-    except PathError:
+        target = os.path.realpath(inside(job["folder_path"], rel))
+    except ValueError:
         abort(404)
-    if not os.path.isfile(target):
+    if os.path.commonpath([root, target]) != root or not os.path.isfile(target):
         abort(404)
     return send_file(target, as_attachment=not target.lower().endswith((".html", ".pdf", ".png", ".jpg")))
 
@@ -3708,30 +3707,18 @@ def _tokens(t):
 
 def _sizes(text):
     """All 'W x H' sizes in a string, as sorted float pairs."""
-    out = []
-    parts, used = re.split("[xX×]", text or ""), 0      # used: characters of a part already read as the second number
-    for left, right in zip(parts, parts[1:]):
-        left, used = left[used:].rstrip(), 0
-        start = _number_start(left)
-        b = re.match(r"\s*(\d*\.?\d+)", right)
-        if start == len(left) or not b:
-            continue
-        out.append(tuple(sorted((float(left[start:]), float(b.group(1))))))
-        used = b.end()
+    out, nums, i = [], list(re.finditer(r"[\d.]+", text or "")), 0    # numbers first: no backtracking regex
+    while i + 1 < len(nums):
+        a, b = nums[i], nums[i + 1]
+        if text[a.end():b.start()].strip() in ("x", "X", "×"):
+            try:
+                out.append(tuple(sorted((float(a.group()), float(b.group())))))
+                i += 2
+                continue
+            except ValueError:
+                pass
+        i += 1
     return out
-
-
-def _number_start(s):
-    """Where the number at the end of s starts (len(s) if there is none). Reads each character once, so a very
-    long name can't tie up the server."""
-    i = len(s)
-    while i and s[i - 1].isdecimal():
-        i -= 1
-    if i < len(s) and i and s[i - 1] == ".":
-        i -= 1
-        while i and s[i - 1].isdecimal():
-            i -= 1
-    return i
 
 
 def _upc_forms(upc):
@@ -3906,6 +3893,10 @@ def _tpl_rel_dir(root, file_path):
 
 
 def _tpl_stat_update(conn, path):
+    root = os.path.realpath(_tpl_root())
+    path = os.path.realpath(path)
+    if not path.startswith(root + os.sep):
+        return
     try:
         st = os.stat(path)
     except OSError:
@@ -4182,6 +4173,10 @@ def _tpl_save_upload(f, dest):
         return "That file is empty"
     if len(data) > TPL_MAX_BYTES:
         return "That file is larger than 200 MB"
+    try:
+        dest = inside(_tpl_root(), dest)
+    except ValueError:
+        return "That folder is outside Master Templates"
     tmp = dest + ".uploading"
     try:
         with open(tmp, "wb") as fh:
@@ -4202,8 +4197,12 @@ def api_template_rename(tid):
     stem, bad = _clean_name(json_body().get("name"))
     if bad:
         return err(bad)
-    old = row["file_path"]
-    new = inside(os.path.dirname(old), stem + ".btw")
+    root = _tpl_root()
+    try:
+        old = inside(root, row["file_path"])
+        new = inside(root, os.path.join(os.path.dirname(old), stem + ".btw"))
+    except ValueError:
+        return err("That template is outside Master Templates")
     if _same(new) == _same(old):
         return jsonify({"success": True})
     if os.path.exists(new):
@@ -4212,11 +4211,14 @@ def api_template_rename(tid):
         return err("The file isn't on disk any more. Rescan Master Templates.")
     try:
         os.rename(old, new)
-        root = _tpl_root()
         old_stem = os.path.splitext(os.path.basename(old))[0]
+        prev = os.path.join(root, "_Previous versions")
+        prev = os.path.realpath(prev)
         for v in _tpl_versions(root, old_stem):           # keep the version history with the template
-            vdir = os.path.join(root, "_Previous versions")
-            os.rename(inside(vdir, v["file"]), inside(vdir, stem + v["file"][len(old_stem):]))
+            src = os.path.realpath(os.path.join(prev, v["file"]))
+            dst = os.path.realpath(os.path.join(prev, stem + v["file"][len(old_stem):]))
+            if src.startswith(prev + os.sep) and dst.startswith(prev + os.sep):
+                os.rename(src, dst)
     except OSError as e:
         return err(explain(e))
     with DB.connect() as conn:
@@ -4267,11 +4269,18 @@ def api_template_duplicate(tid):
                             os.path.splitext(os.path.basename(row["file_path"]))[0] + " copy")
     if bad:
         return err(bad)
-    new = inside(os.path.dirname(row["file_path"]), stem + ".btw")
+    try:
+        src = inside(_tpl_root(), row["file_path"])
+        new = inside(_tpl_root(), os.path.join(os.path.dirname(src), stem + ".btw"))
+    except ValueError:
+        return err("That template is outside Master Templates")
     if os.path.exists(new):
         return err(f'A template called "{stem}" is already in that folder')
+    if not (src.startswith(os.path.normpath(os.path.abspath(_tpl_root())) + os.sep)
+            and new.startswith(os.path.normpath(os.path.abspath(_tpl_root())) + os.sep)):
+        return err("That template is outside Master Templates")
     try:
-        shutil.copy2(row["file_path"], new)
+        shutil.copy2(src, new)
     except OSError as e:
         return err(explain(e))
     with DB.connect() as conn:
@@ -4382,8 +4391,11 @@ def api_template_upload():
     stem, bad = _clean_name(os.path.basename(f.filename))
     if bad:
         return err(bad)
-    dest_dir = os.path.join(root, *parts)
-    dest = inside(dest_dir, stem + ".btw")
+    try:
+        dest_dir = inside(root, os.path.join(root, *parts))
+        dest = inside(root, os.path.join(dest_dir, stem + ".btw"))
+    except ValueError:
+        return err("That folder is outside Master Templates")
     if os.path.exists(dest):
         return err(f'"{stem}.btw" is already in that folder. Use Replace file on it instead.')
     try:
@@ -4610,7 +4622,7 @@ def _thumb_save(tid, data, ext):
     ext = next(e for e in (".png", ".jpg", ".jpeg", ".gif", ".webp") if e == ext)
     old = PICS.added().get(int(tid))
     os.makedirs(THUMBNAIL_DIR, exist_ok=True)
-    path = os.path.join(THUMBNAIL_DIR, f"{int(tid)}{ext}")
+    path = inside(THUMBNAIL_DIR, f"{int(tid)}{ext}")
     tmp = path + ".saving"
     with open(tmp, "wb") as fh:
         fh.write(data)
@@ -5586,7 +5598,9 @@ def tool_checklist():
         r = generate_checklist_html(tmp, j)
         if not r.get("success"):
             return Response(f"Checklist error: {escape(str(r.get('error')))}", status=500)
-        html = open(r["path"], encoding="utf-8").read()
+        made = [f for f in os.listdir(tmp) if f.endswith(".html")]      # the one checklist just written there
+        with open(os.path.join(tmp, made[0]), encoding="utf-8") as fh:
+            html = fh.read()
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     if request.args.get("print") == "1":
@@ -5641,7 +5655,9 @@ def tool_database():
         info = generate_db_files(tmp, upc, start, total, qty_db)
         files = info["files"]
         if len(files) == 1:
-            buf = io.BytesIO(open(files[0], "rb").read())
+            made = [os.path.join(d, f) for d, _, fs in os.walk(tmp) for f in fs]   # the one database file just written
+            with open(made[0], "rb") as fh:
+                buf = io.BytesIO(fh.read())
             name = f"{label} - {os.path.basename(files[0])}"
         else:
             buf = io.BytesIO()
@@ -5718,9 +5734,10 @@ if __name__ == "__main__":
     if os.environ.get("JM_NO_BROWSER") != "1":
         threading.Timer(2.0, lambda: __import__("webbrowser").open(f"http://localhost:{PORT}")).start()
     try:
-        from waitress import serve        # multi-user production server (pure Python, Windows-friendly)
+        from waitress.server import create_server        # multi-user production server (pure Python, Windows-friendly)
         print("[APP] Serving with waitress")
-        serve(app, host=HOST, port=PORT, threads=16)
+        host_stop.SERVER = create_server(app, host=HOST, port=PORT, threads=16)
+        host_stop.SERVER.run()
     except ImportError:
         print("[APP] waitress not installed; using Flask's built-in server")
         app.run(host=HOST, port=PORT, debug=False, threaded=True)

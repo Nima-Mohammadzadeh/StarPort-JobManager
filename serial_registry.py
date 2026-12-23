@@ -36,6 +36,7 @@ immediately after. Stale locks (>30s old) are automatically broken to
 prevent zombie locks from crashed processes.
 """
 
+from safe import inside
 import os
 import time
 import socket

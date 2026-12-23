@@ -235,11 +235,42 @@ def request_stop(root, host, port):
     return True
 
 
-def close_app(root, paths):
-    """Close the app, then keep its port until the work is done."""
-    print("Closing Job Manager. Leave this window open...")
-    request_stop(root, paths["host"], paths["port"])
-    return hold_port(paths["host"], paths["port"])
+def port_free(host, port):
+    """True when nothing answers on the app's port."""
+    try:
+        socket.create_connection(("127.0.0.1" if host in ("0.0.0.0", "") else host, port), timeout=1).close()
+        return False
+    except OSError:
+        return True
+
+
+def reopen(root, paths, wait=75):
+    """Start the app again after closing it led nowhere. Waits, as it may still be finishing its saves."""
+    print("\nReopening Job Manager...")
+    deadline = time.time() + wait
+    while time.time() < deadline:
+        if port_free(paths["host"], paths["port"]):
+            start(root, paths["host"], paths["port"])
+            return
+        time.sleep(1)
+
+
+def close_app(root, paths, check):
+    """Close the app and keep its port until the work is done. check() runs once it is closed."""
+    print("Closing Job Manager. Keep this window open until it says Done.")
+    stopped, port = False, None
+    try:
+        stopped = request_stop(root, paths["host"], paths["port"])
+        port = hold_port(paths["host"], paths["port"])
+        check()
+    except BaseException as e:
+        if port:
+            port.close()
+        # Ctrl+C can land while the app is still answering the request to stop, so that counts too.
+        if stopped or isinstance(e, KeyboardInterrupt):
+            reopen(root, paths)
+        raise
+    return port
 
 
 def start(root, host, port):
@@ -467,9 +498,8 @@ def update(root):
                 print("Nothing was changed.")
                 return 0
             still_the_same(root, old, state)        # before closing an app another window just started
-            port = close_app(root, paths)
+            port = close_app(root, paths, lambda: still_the_same(root, old, state))
             try:
-                still_the_same(root, old, state)
                 return _update_closed(root, paths, release, files, old, new, protected, port)
             finally:
                 port.close()
@@ -526,9 +556,8 @@ def revert(root):
             print("Nothing was changed.")
             return 0
         still_the_same(root, version, state)
-        port = close_app(root, paths)
+        port = close_app(root, paths, lambda: still_the_same(root, version, state))
         try:
-            still_the_same(root, version, state)
             return _revert_closed(root, paths, state, port)
         finally:
             port.close()

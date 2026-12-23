@@ -560,3 +560,34 @@ def test_a_late_second_window_leaves_the_app_running(U, site, monkeypatch, actio
     monkeypatch.setattr("builtins.input", answer)
     assert getattr(U, action)(site.root) == 1
     assert "asked to stop" not in site.calls
+
+
+@pytest.mark.parametrize("action", ["update", "revert"])
+@pytest.mark.parametrize("stopped_by", [KeyboardInterrupt, "another window"])
+def test_app_is_reopened_when_closing_leads_nowhere(U, site, monkeypatch, action, stopped_by):
+    if action == "revert":
+        U.update(site.root)
+    site.calls.clear()
+    monkeypatch.setattr(U, "request_stop", lambda *a: True)
+    monkeypatch.setattr(U, "port_free", lambda h, p: True)
+
+    def hold(h, p):
+        if stopped_by is KeyboardInterrupt:
+            raise KeyboardInterrupt
+        write(site.root, {"VERSION": "9.9.9\n"})
+        return io.BytesIO()
+    monkeypatch.setattr(U, "hold_port", hold)
+    if stopped_by is KeyboardInterrupt:
+        with pytest.raises(KeyboardInterrupt):
+            getattr(U, action)(site.root)
+    else:
+        assert getattr(U, action)(site.root) == 1
+    assert site.calls[-1] == "start"
+
+
+def test_port_free(U):
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0)); s.listen()
+        port = s.getsockname()[1]
+        assert not U.port_free("0.0.0.0", port)
+    assert U.port_free("0.0.0.0", port)

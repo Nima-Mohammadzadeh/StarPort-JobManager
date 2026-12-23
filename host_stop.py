@@ -61,6 +61,13 @@ class Gate:
 
 
 GATE = Gate()
+SERVER = None                   # the waitress server, so unsent answers and downloads can be seen
+
+
+def sent():
+    """True when every answer and download has left this PC."""
+    channels = getattr(SERVER, "_map", None) or getattr(SERVER, "map", None) or {}
+    return not any(getattr(c, "total_outbufs_len", 0) for c in list(channels.values()))
 _token = None
 
 
@@ -83,9 +90,12 @@ def token_matches(given):
     return bool(_token) and secrets.compare_digest(_token.encode(), (given or "").encode())
 
 
-def exit_soon(delay=3):
+def exit_soon(delay=0.5, limit=60):
     """End the process once the answers still being sent, such as a download, have gone out."""
     def end():
+        deadline = time.time() + limit
+        while not sent() and time.time() < deadline:
+            time.sleep(0.1)
         sys.stdout.flush()
         os._exit(EXIT_CODE)
     threading.Timer(delay, end).start()

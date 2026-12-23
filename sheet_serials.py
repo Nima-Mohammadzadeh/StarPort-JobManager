@@ -64,9 +64,13 @@ def init_schema(conn):
 
 # ── the three records ────────────────────────────────────────────────────────
 def _log_path(sheet):
-    if not _SHEET_NAME.fullmatch(str(sheet)):          # a sheet key like cdo_seq or custom_1a2b3c4d, never a path
+    if not _SHEET_NAME.fullmatch(str(sheet)):          # sheet keys are like cdo_seq / custom_12
         raise SheetSerialError("That isn't a data sheet name.")
-    return os.path.join(SERIAL_REGISTRY_DIR, "data_sheets", f"{sheet}.txt")
+    base = os.path.normpath(os.path.join(SERIAL_REGISTRY_DIR, "data_sheets"))
+    path = os.path.normpath(os.path.join(base, f"{sheet}.txt"))
+    if not path.startswith(base + os.sep):              # never outside the data_sheets folder
+        raise SheetSerialError("That isn't a data sheet name.")
+    return path
 
 
 def _journal_file():
