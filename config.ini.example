@@ -43,5 +43,5 @@ browser =
 new_jobs = yes
 
 [updates]
-# yes = this PC asks GitHub every half hour whether a newer release is out, and every screen shows "Update required".
+# yes = this PC asks GitHub every 10 minutes whether a newer release is out, and every screen shows "Update required".
 check = yes
