@@ -135,3 +135,12 @@ def test_statuses_look_different(theme):
     close = [f"{a} {t[a]} and {b} {t[b]}" for a, b in itertools.combinations(STATUS, 2)
              if math.dist(oklab(t[a]), oklab(t[b])) < .08]
     assert not close
+
+
+def test_theme_button_is_only_on_the_handheld_pages(jm):
+    """The main page picks a theme in Settings. Floor and rewind have no Settings, so they keep the button."""
+    page_client = jm.app.app.test_client()
+    main = page_client.get("/").get_data(as_text=True)
+    assert 'id="theme-btn"' not in main and 'id="theme-choices"' in main
+    for page in ("/floor", "/rewind"):
+        assert 'id="theme-btn"' in page_client.get(page).get_data(as_text=True)

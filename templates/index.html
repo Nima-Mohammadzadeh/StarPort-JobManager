@@ -1187,7 +1187,7 @@ html[data-theme=dark] .job-pane .d-sec,html[data-theme=dark] .job-pane .jp-top,h
 #proof-pane .d-title .nw{white-space:nowrap}
 .pi-probs{margin:6px 0 0;padding-left:18px;font-size:12.5px;max-height:220px;overflow:auto;color:var(--ink-2)}
 
-/* ── Dark theme (picked from the theme menu in the header; see Color themes below) ── */
+/* ── Dark theme (picked in Settings; see Color themes below) ── */
 html[data-theme=dark]{
   color-scheme:dark;
   --field:#122126; --canvas:#0B1619; --surface:#122126; --sunk:#0F1D21; --sunk-2:#1A2C32;
@@ -1613,7 +1613,6 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     <span class="conn" id="conn">Connecting…</span>
     <button type="button" class="conn" id="serial-status" title="Serial records" onclick="openSerialTool()"></button>
     <button type="button" class="conn" id="backup-status" title="Backups: open Settings" onclick="showView('settings'); setSettingsSection('data')" hidden></button>
-    {% include '_theme_picker.html' %}
     <button class="btn hide-sm" onclick="openBatch()">Batch add</button>
     <button class="btn primary" onclick="openNewJob()">New job</button>
   </div>
@@ -1917,8 +1916,9 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     <div class="set-body">
     <div class="panel" data-sec="look">
       <h2>Appearance</h2>
-      <p class="d">The theme for this PC. Each one is shown in its own colors. The sun and moon button at the top switches between your light and your dark theme.</p>
+      <p class="d">The theme for this PC. Each one is shown in its own colors.</p>
       <div id="theme-choices"></div>
+      {% include '_theme_picker.html' %}
     </div>
     <div class="panel show" data-sec="data" id="data-panel">
       <h2>Backups</h2>
