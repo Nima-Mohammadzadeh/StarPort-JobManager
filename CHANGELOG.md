@@ -16,6 +16,20 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ### Added
 - Every desktop screen shows "Update required" with what's new when a newer release is out. `[updates] check = no` in `config.ini` turns it off.
 - After an update, pages left open say Job Manager was updated and offer Reload.
+- Archive: tick jobs and move them all back to jobs with one button.
+- Archive: Export CSV downloads every archived job that matches the search and filters, for Excel.
+- Cancelled jobs move to the Archive by themselves after the same hours as completed jobs. Turn it off in Settings, Shared settings.
+- Archive: when the list can't be loaded, a message says so with a Retry button. The jobs already on screen stay there.
+- Templates: Remove added picture takes a picture off a template. The template file isn't changed.
+- Templates: Other files for the same label lists files with the same customer and label, newest first. Click one to open it.
+- Templates: a customer list on the left, with how many templates each has, when one last changed and how many are older versions. Folders are still there beside it.
+- Templates: a file is marked Older version when a newer one exists for the same customer and label, with a link to the newest.
+- Templates: Import pictures adds label pictures for many templates from a zip, matched by name, and shows what matches before saving. A copied picture can be pasted on a template with Ctrl+V.
+- New job: Preview label shows the picked template's picture and when the template last changed. Picking an older version says so and offers Use the newest.
+
+### Changed
+- Archive: sorting by ticket, customer or item is much faster on a large archive.
+- New job and Batch add no longer pick an older version of a template by themselves. The newest file for the same label ranks first, even when the older one was used last time.
 
 ## [3.12.0] - 2026-12-22
 

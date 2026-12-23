@@ -115,6 +115,12 @@ If the job has no UPC and no data yet, choose **⋯ > Add data sheet**. It write
 
 Finished jobs move to **Archive**. **Move back to jobs** brings one back.
 
+- **Several at once:** tick them, then press **Move … back to jobs** at the top.
+- **Export CSV** downloads every job that matches the search and filters, for Excel.
+- Cancelled jobs move here by themselves too, unless that is turned off in Settings.
+
+If the list can't be loaded, press **Retry**.
+
 ### Proofs {#proofs}
 
 **Working on** lists drafts, proofs with the customer and jobs with no proof. **Archive** has every proof.
@@ -140,7 +146,17 @@ Don't have a detail yet? Tick **Waiting on customer** and press **Save draft**. 
 
 ### Templates {#templates}
 
-Search for a BarTender template by customer, UPC or name.
+Search for a BarTender template by customer, UPC or name, or pick a customer on the left.
+
+**Older version** means a newer file exists for the same label. Open it to get a link to the newest.
+
+To add a picture, open the template, copy the picture and press Ctrl+V. **Import pictures** takes a zip of pictures named like the templates.
+
+In New job, **Preview label** shows the picture of the picked template.
+
+Open a template to see **Other files for the same label**, newest first.
+
+**Remove added picture** takes off a wrong picture. The template file isn't changed.
 
 To change one:
 
