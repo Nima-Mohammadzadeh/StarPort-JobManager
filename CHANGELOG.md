@@ -13,6 +13,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Fixed
+- Templates: adding a template with no folder picked works again. It said "That folder is outside Master Templates".
+
 ## [3.14.0] - 2026-12-23
 
 ### Added
