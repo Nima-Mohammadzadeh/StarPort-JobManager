@@ -4,7 +4,9 @@ Job Manager keeps track of each job, its serial numbers and its rolls. Pick a to
 
 ### Find a job {#jobs}
 
-Type a ticket number, customer or UPC in the search box on **Jobs**, then click the job.
+Type a ticket number, customer or UPC in the search box on **Jobs**, then click the job. The status you filter by is remembered on this PC. **Show all jobs** clears it when the list is empty.
+
+The job's main button is the next step: **Start job**, **Roll tracking**, then **Mark complete** once every roll is done. To reopen a completed job, choose **⋯ > Reopen job**.
 
 - **Status** shows only some jobs. Set it back to **All** if a job seems to be missing.
 - **Group by** sorts the list by status, customer or due date.
@@ -23,7 +25,7 @@ The list on **Jobs** shows what is stuck: rolls left running overnight, finished
 
 Click a job to open it on the right.
 
-- The main button starts, resumes, completes or reopens the job.
+- The main button is the job's next step.
 - Completing a job with rolls not done? Pick **Mark rolls complete** or **Leave not complete**. **✕** goes back.
 - **Edit** changes the ticket details.
 - **⋯** has Put on hold, Print roll sheet, Add data, Add to priority, Archive and Set status.
@@ -33,7 +35,7 @@ Click a job to open it on the right.
 ### Create a job {#new-job}
 
 1. Press **New job**.
-2. Fill in the ticket details. A stock item code fills in the label size and inlay.
+2. Fill in the ticket details. A stock item code fills in the label size and inlay. **Ribbon** is automatic from the material and label size. Pick a colored ribbon or **Other** only when the job needs it.
 3. Type the UPC and leave serials on **Automatic: next free**. No UPC? Pick **Special: no UPC**.
 4. Check the BarTender template it picked.
 5. Pick your name and press **Create job**.

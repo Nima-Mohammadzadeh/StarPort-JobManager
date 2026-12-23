@@ -30,6 +30,22 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ### Changed
 - Archive: sorting by ticket, customer or item is much faster on a large archive.
 - New job and Batch add no longer pick an older version of a template by themselves. The newest file for the same label ranks first, even when the older one was used last time.
+- Settings > Appearance shows each theme in its own colors, with a small picture of the app.
+- Forest and Vice: job statuses and late dates are easier to tell apart. Several of them were close to the same color.
+- Vice theme: its icon is now a beach (palm tree, sun and waves) in plain lines, like the other theme icons.
+- When the connection drops, messages say "No answer from the server" and what to check, instead of "Failed to fetch". If something was being saved, the message says to check whether it was saved before trying again.
+- New job: one Ribbon list instead of the Ribbon box and the Colored ribbon list. It shows the automatic ribbon for the material and label size, each stocked colored ribbon, and Other to pick or type one.
+- Job details: the main button follows the job. It says Start job before any roll starts, Roll tracking while rolls are left, Mark complete once every roll is done, and View completed job after that. Reopen job is in the ⋯ menu.
+- Questions like "Delete this note?" open in the app's own window, in your theme, and say what will happen. Esc cancels, and Cancel is the one selected when something would be lost.
+- Jobs and Roll tracking remember the status you filter by on each PC. An empty list says why and offers Show all jobs.
+- Roll tracking: the job list is wider on larger screens, a desktop opens the job at the top of the list, and the job's header shows its status, due date and whether it is late.
+
+### Removed
+- The Sunset and Ember themes. A PC that used Sunset now gets Ocean, and one that used Ember gets Dark.
+
+### Fixed
+- Themes: text is easier to read in every theme, on every screen and on the handhelds. This covers status labels, main buttons, small grey text, hint text in boxes and switched-off buttons.
+- Themes: error messages stand out in the dark themes. In Midnight and Vice they looked like ordinary messages, and in Dark the text was hard to see.
 
 ## [3.12.0] - 2026-12-22
 
