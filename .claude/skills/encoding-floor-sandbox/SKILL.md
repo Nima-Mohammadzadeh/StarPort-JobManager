@@ -31,6 +31,7 @@ database, serial registry, job folders and backups, listening on `127.0.0.1:5051
 ```bash
 python mock_demo/run_mock.py            # start (seeds demo data on first run)
 python mock_demo/run_mock.py --reset    # delete demo data and re-seed
+python mock_demo/run_mock.py --lan      # also answer other devices, for a device trial (anyone on the network can open it)
 ```
 
 - Code and `templates/` are re-copied on every start. After editing `templates/index.html` or any
@@ -47,7 +48,7 @@ python mock_demo/run_mock.py --reset    # delete demo data and re-seed
 | Ticket | State | Use it to check |
 |---|---|---|
 | 40121 Acme | In progress, roll 4 left with a note, important note | Left-in-progress display, notes, "who is on which roll" |
-| 40133 Northwind | 12 rolls, 8 done, 2 running | Long list scrolling, roll filter, auto-advance after Complete |
+| 40133 Northwind | 12 rolls, 8 done, 2 running; roll 1 rewound, a sent reprint on roll 2, Lee's draft on roll 3 | Long list scrolling, roll filter, auto-advance after Complete, reprints |
 | 40152 Fabrikam | All rolls done | "Mark job complete" prompt, done styling |
 | 40140 Contoso | On hold | On-hold tab, resume flow |
 | 40161 Tailspin, 40170 Initech | Queued (Initech is special, no UPC) | Queued tab, Start job, no-serial roll panel |
@@ -86,6 +87,24 @@ reset to `desktop` afterwards):
 
 Also glance at the Jobs drawer (Rolls section) and `/rewind` if the change touched shared roll
 logic or helpers.
+
+## Rewind page (`/rewind`)
+
+Check at 360x640, 320x533 and 800x1280. The demo seeds rewinder names Dana and Lee. There is no scanner, so type a tag
+into the scan box. Take EPCs from `GET /api/rewind/jobs/<id>` (`epc_start`, `epc_end`).
+
+1. **Name**: the first **Rewind this roll** asks for a name; it is remembered, shown in the header, and tapping it changes it.
+2. **Every scan answer**: right roll (FIRST and LAST too), wrong roll with **Leave and open roll N**, other job, wrong
+   product, a ticket number, two tags at once, and a failed lookup (**Not checked**).
+3. **Marks**: **Mark bad** with each reason; **Range from** and the confirm button; **×** then **Remove**; a double tap on
+   **Mark bad**, **Send** and **Finish** makes one mark, one request and one activity line.
+4. **Offline**: mark with the server unreachable ("Not sent yet"; **Range from** and Finish are greyed out with the
+   reason), reconnect, reload, and see one mark saved.
+5. **Finish**: **Finish and send**, **Finish, send later**, **Finish roll**, the "not marked done" question, **Undo**, and
+   **Send reprint request** on the job screen.
+6. **Desktop**: "N reprints waiting", the **Reprints** section (Copy path, Mark printed, Retry), "Rewound" on Roll
+   tracking, and the question before resetting a roll with marked labels.
+7. **Unchanged**: looking up tags without rewinding, `/floor`, and no console errors.
 
 ## Floor page (Zebra handhelds, `/floor`)
 

@@ -82,7 +82,11 @@ a second, empty one. A database newer than the app is refused the same way.
   (new jobs appear within seconds), see every roll as on the printed sheet, and **scan a tag with the fob** (Serial Magic
   types it): the page jumps to that roll and shows its label, calling out FIRST and LAST. The job list search takes a
   scan too, and a **ticket number plus Enter** opens that job; the scan box inside a job takes a ticket as well.
-  Read-only.
+  Looking up tags changes nothing. **Rewind this roll** checks each scan against one roll: operators pick their name
+  (Settings, Tablets and handhelds, **Rewinder names**), mark bad labels, send them for reprint and finish the roll.
+- **Reprints**: Job Manager builds a file with only the marked labels in the job's `Reprints` folder. The job shows it
+  with **Copy path**, **Mark printed** and **Retry**. A completed job waits up to 7 days for its rolls to be rewound
+  before it archives itself, and stays while a reprint is not printed.
 - **Floor page (Zebra RFID handhelds)**: for encoders at `http://<host-ip>:5050/floor`, from its own QR sign
   (Settings, Tablets and handhelds, Print QR sign). Pull the trigger on a tag to open its roll with one big button
   for the next step; names come from the **Encoders** box in Settings. DataWedge setup and tuning:
@@ -128,6 +132,8 @@ is flagged as a conflict.
 | `help_pages.py`, `help_store.py`, `help/` | Help pages, What's new, team tips and page feedback |
 | `templates/index.html` | The desktop interface |
 | `templates/rewind.html` | The rewind operators' page (tablets, phones) |
+| `static/rewind_core.js`, `static/rewind_page.js` | The rewind page's scan, mark and send logic |
+| `reprints.py`, `reprint_file.py` | Marks and reprint requests, and the reprint file |
 | `templates/floor.html` | The encoders' page for Zebra RFID handhelds |
 | `run.bat`, `run.sh` | Start the app |
 | `new_install.bat` | Make the empty database for a brand-new install (once) |

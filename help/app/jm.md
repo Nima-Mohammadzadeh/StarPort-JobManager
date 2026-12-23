@@ -143,6 +143,27 @@ Scan one tag again, away from other rolls. If it's still red, set the label asid
 
 Check you picked the right job, then scan the tag again on its own.
 
+Red card while rewinding a roll? See what each [colour and message](#help/guide/rewind-colours) means. If the label doesn't belong on the roll, set it aside and tell your Encoding Lead.
+
+Grey **Not checked**? Check the Wi-Fi, then scan again. If the roll allows marking, you can mark it bad and it is checked later.
+
+### Rewind mark won't send {#rewind-mark}
+
+- **Not sent yet:** get the device back on the Wi-Fi and leave the page open. It sends by itself.
+- **Not saved:** read the reason on the line, press **Dismiss**, then scan and mark the label again.
+- **Finish** greyed out: the reason is above it. It waits for marks that are still being sent or removed.
+
+### Reprint says Failed {#reprint-failed}
+
+Read the reason on the request.
+
+- **Close …, then Retry:** close that file on whichever PC has it open.
+- **Can't reach** or **Can't open** a folder: check that the shared drive opens on the host PC.
+- **Formulas that were never calculated:** open the data file it names in Excel and save it.
+- Anything else about the data files: don't edit them. Call your Encoding Lead.
+
+Then press **Retry**.
+
 ### Tablet or handheld lost the page {#lost-page}
 
 Scan the QR sign again and add the page to the home screen.

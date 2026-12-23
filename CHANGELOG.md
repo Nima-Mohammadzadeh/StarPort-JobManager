@@ -25,13 +25,25 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Each job remembers which proof version it got and shows it in Job info. If a newer version is approved, or the approval is undone, open jobs with the old one show a warning in the job, Roll tracking, the handheld page and Needs attention, with Get approved proof and Keep this proof. A job that hasn't started can't start until one of them is done; a running job is only warned. Jobs made before this are filled in from their history where possible.
 - The Approved proof check stays open until someone confirms it when the proof is for another customer, UPC, size or inlay than the job, or its PDF was changed after it was saved. Blanks and different spellings don't count. Only proofs copied from now on are compared.
 - Editing the UPC, size or inlay on an approved proof sends it back for approval. Filling in a blank one doesn't.
+- Rewind page: press Rewind this roll to check each scanned label against the roll, with a clear answer by colour, words and sound.
+- Rewind page: mark one bad label or a range, with a reason if you want. Marks made with no connection are sent when it is back.
+- Rewind page: send marked labels for reprint. Job Manager builds a file holding only those labels.
+- Jobs and Roll tracking show reprints waiting. Each job has a Reprints section to copy the file path, mark it printed or retry it.
+- Finish a roll on the rewind page. The roll shows Rewound with the name and time, and Undo takes it back.
+- Rewinder names: set them up in Settings, Tablets and handhelds, apart from encoder names.
+- Help: how to rewind a roll, mark labels and print a reprint.
 
 ### Changed
+- A completed job waits up to 7 days for its rolls to be rewound before it archives itself, or longer while a reprint is not printed.
+- The rewind page's Completed tab also lists every job completed in the last 7 days that still has a roll to rewind.
+- Resetting a roll with labels marked for reprint asks first, and removes those marks.
+- Restoring a backup keeps reprint requests and rewound rolls with the jobs you keep.
 - Roll tracking: jobs with over 100 rolls fold into hundreds, then tens. Only the groups with a running roll or the selected roll start open.
 - Roll tracking: the Left in progress button on a roll now says In progress, so it fits beside roll numbers of 100 and up.
 - Ready to run checklist: the checks are numbered 1 to 6. A check keeps its number when only the open ones are shown.
 
 ### Fixed
+- Copy buttons say when a copy did not work, instead of saying it did.
 - Restoring a backup over a damaged database works on Windows. It could stop with "The process cannot access the file because it is being used by another process". The damaged files now go into the safety copy exactly as they were, including the newest work in `local.db-wal`.
 
 ## [3.11.0] - 2026-12-22

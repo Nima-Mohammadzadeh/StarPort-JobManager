@@ -87,7 +87,9 @@ Click a roll number to see its serials, first and last EPC and notes.
 
 Stopping before a roll is done? Open the roll, press **In progress** and say where it stopped.
 
-**Reopen** and **Reset** undo a roll. Ask your Encoding Lead first.
+**Reopen** and **Reset** undo a roll. Ask your Encoding Lead first. Both clear a roll's **Rewound** mark.
+
+**Reset** means the whole roll is made again. If it has labels marked for reprint, the app asks first. Going ahead removes those marks, sent or not, unless already printed. Reprint files are built again without them. **Reopen** keeps the marks.
 
 ### What the statuses mean {#statuses}
 
@@ -96,7 +98,7 @@ Stopping before a roll is done? Open the roll, press **In progress** and say whe
 | Pending | Created, not started |
 | In Progress | Running in encoding |
 | On Hold | Waiting on something. The reason is on the job |
-| Complete | Finished. Moves to Archive by itself |
+| Complete | Finished. [Moves to Archive](#help/guide/archive) by itself |
 | Cancelled | Stopped for good. Its serials are never used again |
 
 | Roll | Means |
@@ -113,7 +115,11 @@ If the job has no UPC and no data yet, choose **⋯ > Add data sheet**. It write
 
 ### Archive {#archive}
 
-Finished jobs move to **Archive**. **Move back to jobs** brings one back.
+Finished jobs move to **Archive** by themselves, after the time set in **Settings > Shared settings**. **Move back to jobs** brings one back.
+
+- A job waits for every roll to be rewound, but no more than 7 days after it was completed. A set time longer than 7 days counts instead.
+- A job with marked labels that are not printed yet stays until they are printed.
+- With the time set to 0, jobs don't move by themselves.
 
 ### Proofs {#proofs}
 
@@ -171,11 +177,91 @@ The first serial is the last number the customer ever used, plus 1. Check their 
 
 **Checks still open** means the job can't start yet. Tap it to close the ones you can. The rest are fixed on a PC.
 
-### Rewind page {#rewind}
+### Rewind a roll {#rewind}
 
-Scan the rewind QR sign, pick the job, then scan a tag to see its roll and which label it is.
+The rewind page is for checking finished rolls. Scan the rewind QR sign and add the page to the home screen.
 
-This page only shows information. It never changes a job.
+Just looking? Pick the job, then scan a tag to see its roll and which label it is. Nothing is saved and you don't need a name. Finished jobs are under **Completed**.
+
+To check a roll and mark bad labels:
+
+1. Pick the job and the roll, then press **Rewind this roll**.
+2. Pick your name. The device remembers it. Press the name at the top to change it.
+3. Pull the trigger on a label. The [card](#help/guide/rewind-colours) says whether it belongs on this roll.
+4. [Mark](#help/guide/rewind-mark) any bad label. A scan by itself never marks one.
+5. Press a [finish button](#help/guide/rewind-finish) at the bottom.
+
+**Leave** goes back without finishing. Your marks are kept.
+
+**Rewinder names** are set up on a PC: **Settings > Tablets and handhelds**, one name per line, then **Save names**.
+
+### Rewind colours and messages {#rewind-colours}
+
+| Card | Means |
+|---|---|
+| Green **Right roll** | The label belongs here. It shows the label number, and FIRST or LAST |
+| Red **Label 40 is from roll 4** | Right job, other roll. **Leave and open roll 4** takes you there |
+| Red **Other job** | The label is from a different job |
+| Red **Wrong product**, **Not issued**, **Not valid**, **TID, not an EPC**, **In more than one job**, **Job archived** or **Not accepted** | Not accepted on this roll. Read the line under it |
+| Red **Not a label** | You scanned a job ticket. To open that job, press **Leave**, then scan it again |
+| Red **Several labels** | Two or more tags were read. Move closer to one label and pull again |
+| Amber **Right job. A GO2 tag doesn't say which roll** | The job is right. The roll can't be checked |
+| Grey **Not checked** | Job Manager couldn't check the tag, usually because the connection is down |
+| Framed **Marked bad** | Your mark is kept |
+| Red **Not saved on this device. Scan it again.** | The mark was not kept. Scan the label and mark it again |
+
+### Mark a bad label {#rewind-mark}
+
+1. Scan the label.
+2. Pick a reason if you want one: **No read**, **Bad print**, **Damaged** or **Other**. With **Other**, you can type what is wrong.
+3. Press **Mark bad**.
+
+**Several in a row:** scan one end, press **Range from**, then scan the other end. Either order works. Press the **Mark labels … to …** button to confirm, or **Cancel**. A range needs a connection.
+
+**Marked by mistake?** Press **×** on the line, then **Remove**. You can't remove it after it has been sent for reprint.
+
+| On a line | Means |
+|---|---|
+| Not sent yet | The mark is on this device. It sends itself when the connection is back |
+| Removing… | The mark is being removed. With no connection, it waits |
+| Not saved | Job Manager refused it. Read the reason, then press **Dismiss** |
+
+**Not checked** tags can be marked too. Job Manager checks the tag when the mark arrives.
+
+Some rolls have no label numbers that can be trusted, such as GO2, CDO, Venture Research and Excelta rolls. The page says **Labels can't be marked on this roll. You can still finish it.**
+
+### Finish a roll {#rewind-finish}
+
+| Button | Does |
+|---|---|
+| **Finish roll** | Shown when you have nothing to send. Marks the roll rewound |
+| **Finish and send** | Marks the roll rewound and sends your marks for reprint |
+| **Finish, send later** | Marks the roll rewound and keeps your marks |
+
+Your marks on one job go together, even from several rolls. To send kept marks, open the job on the rewind page and press **Send reprint request**.
+
+If encoding hasn't marked the roll done, the page asks first. **Finish anyway** does not change the roll in encoding.
+
+A greyed out button has the reason above it, such as marks still waiting to be sent.
+
+**Finished by mistake?** Press **Undo** next to **Rewound**, then **Undo** again. A request already sent stays sent.
+
+### Print a reprint {#reprints}
+
+A sent request shows under **Reprints** when you open the job, and on **Roll tracking**. The lists on **Jobs** and **Roll tracking** say how many are waiting.
+
+1. Wait for **Ready to print**.
+2. Press **Copy path** and use that file as the data in BarTender, with the job's template. It holds only the marked labels.
+3. Print. If the request has two files, print both.
+4. Press **Mark printed** and enter your name.
+
+**Open folder** opens the job folder. The files are in its **Reprints** folder.
+
+**Dana collecting: 4 labels** means a rewinder has marks that are not sent yet.
+
+**Failed?** Read the reason, fix it, then press **Retry**. See [Reprint says Failed](#help/jm/reprint-failed).
+
+On **Roll tracking**, open a roll the rewinder finished. It shows **Rewound**, who did it and how many bad labels it has. **Undo** takes that back.
 
 ### Settings {#settings}
 
@@ -187,7 +273,7 @@ Mostly for the Encoding Lead.
 | Printers | Printer names for Roll tracking |
 | This PC | Your name, roll sheet printing and Open folder setup |
 | Appearance | Themes |
-| Tablets and handhelds | Encoder names and the QR signs |
+| Tablets and handhelds | Encoder and rewinder names, and the QR signs |
 | Stock list | Item codes with their label size and inlay |
 | Inlays | Label size and antenna drawing for proofs |
 | Shared settings | Templates folder, default overage and when jobs archive |

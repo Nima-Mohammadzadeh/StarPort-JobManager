@@ -108,6 +108,26 @@ printer(a, 4, "P1", "Priya")
 printer(b, 9, "P2", "Sam")
 printer(b, 10, "P3", "Priya")
 
+# The rewind page, on Northwind's encoded rolls: roll 1 is rewound, Dana has sent a reprint from roll 2 (the app
+# builds its file when it starts) and Lee is still collecting marks on roll 3.
+post("/api/settings", {"rewinders": "Dana\nLee"})
+db_id = c.get("/api/rewind/config").get_json()["db_id"]
+northwind = c.get(f"/api/rewind/jobs/{b}").get_json()
+
+
+def mark(uid, n, label, who, to=None, reason=""):
+    first = next(r for r in northwind["rolls"] if r["roll_number"] == n)["serial_start"]
+    epc = lambda x: A.generate_epc(northwind["job"]["upc"], first + x - 1)
+    post(f"/api/jobs/{b}/reprints/marks", {"uid": uid, "db_id": db_id, "operator": who, "roll_number": n,
+                                           "epc_from": epc(label), "epc_to": epc(to or label), "reason": reason})
+
+
+post(f"/api/jobs/{b}/rolls/1/rewound", {"operator": "Dana"})
+mark("demo-1", 2, 12, "Dana", reason="No read")
+mark("demo-2", 2, 40, "Dana", to=42, reason="Bad print")
+post(f"/api/jobs/{b}/reprints/send", {"operator": "Dana"})
+mark("demo-3", 3, 204, "Lee", reason="Damaged")
+
 # Job 3: on hold. Job 4: all rolls done (shows the Mark complete prompt). Job 5, 6: queued.
 status(ids[2], "In Progress"); roll(ids[2], 1, "complete", "Sam"); hold(ids[2], "Proof", "Dana", "New artwork approval")
 note(ids[2], "Waiting on new artwork approval.", "Dana", imp=True)

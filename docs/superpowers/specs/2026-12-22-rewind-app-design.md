@@ -136,7 +136,7 @@ activity log; single marks do not. The change marker other PCs poll covers all o
 **Reprint file.** Send returns at once and a background worker builds the file.
 
 - It reads the job's files in `Data`, including `_ADD<n>`, and finds each marked label by its full EPC.
-- It copies the header and those rows, values unchanged, in label order, to `<job folder>\Reprints\Reprint <n> - rolls <list>`,
+- It copies the header and those rows, values unchanged, in label order, to `<job folder>\Reprints\Reprint <n> - roll 4` for one roll or `Reprint <n> - rolls 4, 5` for several,
   in the source's file type. Sources with different columns give one file each.
 - It writes to a temporary name, reads the result back, checks the EPCs are exactly the marked ones, then renames it.
 - A missing label, conflicting rows for one EPC, an unreachable folder or a locked file gives `failed`, a plain reason and Retry.
