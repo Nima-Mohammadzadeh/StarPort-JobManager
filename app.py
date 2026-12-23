@@ -34,7 +34,7 @@ from types import SimpleNamespace
 from flask import Flask, jsonify, render_template, request, send_file, abort, Response
 
 from config import (DB_PATH, Z_DRIVE_BASE, Z_IS_DEFAULT, SERIAL_REGISTRY_DIR, THUMBNAIL_DIR, LABEL_FONTS_DIR, CONFIG_INI,
-                    HOST, PORT, SYSTEM, PROOF_AUTO_PRINT, READY_NEW_JOBS, validate_and_prepare)
+                    HOST, PORT, SYSTEM, PROOF_AUTO_PRINT, READY_NEW_JOBS, UPDATE_CHECK, validate_and_prepare)
 from serial_registry import (allocate_serials, peek_next_start, get_upc_history,
                              SERIAL_START_DEFAULT)
 from generators import (validate_upc, production_qty, roll_plan, roll_plan_plain, db_file_split,
@@ -66,6 +66,7 @@ import custom_sheets as CUSTOM
 import data_rolls as DATA_ROLLS
 import help_pages as HELP
 import help_store as HELP_STORE
+import update_check as UPDATES
 
 APP_VERSION = "3.12.0"
 DEFAULT_TEMPLATE_DIR = r"Z:\3 Encoding and Printing Files\Master Templates"
@@ -1331,7 +1332,7 @@ def api_stamp():
         proofs_open = PTODO.todo(conn, datetime.now())["total"]
     h = {**SS.health(), "registry_gaps": _registry_gap_count["n"]}
     return jsonify({"stamp": f"{r['c']}|{r['m']}|{r['a']}|{r['p']}|{r['h']}|{r['pl']}",
-                    "proofs_open": proofs_open,
+                    "proofs_open": proofs_open, "version": APP_VERSION, "update": UPDATES.available(),
                     "serials_ok": h["registry_ok"] and not h["conflicts"], "serials": h,
                     "backup": backup_health()})
 
@@ -5012,6 +5013,8 @@ if __name__ == "__main__":
     start_template_sync()
     start_serial_keeper()
     start_auto_archive()
+    if UPDATE_CHECK:
+        UPDATES.start(APP_VERSION)
     print(f"[APP] Job Manager {APP_VERSION} is running.")
     print(f"      On this PC open:   http://localhost:{PORT}")
     for ip in _lan_ips():

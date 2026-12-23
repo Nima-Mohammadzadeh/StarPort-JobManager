@@ -13,6 +13,10 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Every desktop screen shows "Update required" with what's new when a newer release is out. `[updates] check = no` in `config.ini` turns it off.
+- After an update, pages left open say Job Manager was updated and offer Reload.
+
 ### Changed
 - Settings > Appearance shows each theme in its own colors, with a small picture of the app.
 - Forest and Vice: job statuses and late dates are easier to tell apart. Several of them were close to the same color.
