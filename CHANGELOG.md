@@ -17,6 +17,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Updates install only what the app runs, not the tests, design documents and demo sandbox. On a PC that has used `update.bat` before, the next update also removes the old copies and keeps them with that update's saved files. Close anything opened from the Job Manager folder before updating.
 
 ### Fixed
+- Serials: a registry line that was typed by hand, is in an older format or was cut short now always counts as used. Before, a typed start serial could land inside such a range, and with commas, a missing end or swapped numbers an automatic one could too.
 - Templates: adding pictures from a zip failed with a server error when the host PC runs Python 3.10.
 - Start-up installs `pypdf` when it is missing. The check looked for four of the five packages, so an install without it could not read a proof's print color.
 
