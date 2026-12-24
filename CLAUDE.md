@@ -47,8 +47,9 @@ node --test tests/<name>_test.js        # front-end logic tests; pytest also run
   `app.get_settings`, `app.SS` keep their names (`tests/test_update_contract.py`). Smaller modules go in `jobmanager/`
   and are imported as `from jobmanager import holds`, never `import holds`.
 - `-n auto` runs the tests on every CPU core; leave it off to run one at a time. Tests must not depend on each other.
-- The full suite takes under two minutes. `tests/test_go2.py` is the slowest (about 15 s): it writes a
-  100,050-row GO2 sheet on purpose to prove the E2004 prefix never drifts. Do not shrink that number.
+- The full suite takes about two and a half minutes. The slowest tests are `tests/test_mock_demo.py` (about 20 s: it
+  seeds the whole demo sandbox) and `tests/test_go2.py` (about 15 s: it writes a 100,050-row GO2 sheet on purpose to
+  prove the E2004 prefix never drifts. Do not shrink that number).
 - Run the tests that cover what you changed while iterating, then the full suite before opening a PR.
 
 # Answering questions
