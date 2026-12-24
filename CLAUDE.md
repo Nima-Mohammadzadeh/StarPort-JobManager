@@ -30,15 +30,22 @@ python mock_demo/run_mock.py --reset    # throw the demo data away and re-seed
 # Testing
 
 ```bash
-pip install -r requirements.txt pytest pytest-xdist
-python -m pytest -q -n auto -o tmp_path_retention_policy=none --basetemp=<scratch dir>
+pip install -r requirements-dev.txt
+python -m pytest -q -n auto --basetemp=<scratch dir>
 node --test tests/<name>_test.js        # front-end logic tests; pytest also runs them when node is installed
 ```
 
 - Every test copies the app into a temp folder with its own database, registry, job folders and backups
-  (`tests/conftest.py`), so nothing real is touched. Use the `jm` fixture for new tests.
+  (`tests/conftest.py`), so nothing real is touched. Use the `jm` fixture for new tests. A test that imports app code
+  from the repo itself fails; for a module that stands alone use `source.load("jobmanager.ribbon")` (`tests/source.py`).
 - `tests/no_share.py` keeps tests off the share: `Z:` and network paths look unplugged, and a test that uses one fails.
-- Keep `-o tmp_path_retention_policy=none --basetemp=...`: without it pytest keeps old copies and can fill the disk.
+- Keep `--basetemp=...`. `pytest.ini` sets `tmp_path_retention_policy = none`: without it pytest keeps old copies and
+  can fill the disk.
+- The Tests workflow runs the suite on every pull request (Windows and Linux).
+- The updater already on the host PC installs the new release and then calls into it, so `app.py`, `config.py`,
+  `run.bat`, `VERSION` and `requirements.txt` stay in the top folder and `app.init_db`, `app.make_backup`,
+  `app.get_settings`, `app.SS` keep their names (`tests/test_update_contract.py`). Smaller modules go in `jobmanager/`
+  and are imported as `from jobmanager import holds`, never `import holds`.
 - `-n auto` runs the tests on every CPU core; leave it off to run one at a time. Tests must not depend on each other.
 - The full suite takes under two minutes. `tests/test_go2.py` is the slowest (about 15 s): it writes a
   100,050-row GO2 sheet on purpose to prove the E2004 prefix never drifts. Do not shrink that number.

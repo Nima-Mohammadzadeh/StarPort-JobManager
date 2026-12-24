@@ -13,6 +13,12 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Changed
+- Updates install only what the app runs. Tests, design documents and the demo sandbox are no longer copied to the host PC; the next update removes them from the install and keeps a copy with that update's saved files.
+
+### Fixed
+- Start-up installs `pypdf` when it is missing. The check looked for four of the five packages, so an install without it could not read a proof's print color.
+
 ## [3.15.0] - 2026-12-23
 
 ### Changed
