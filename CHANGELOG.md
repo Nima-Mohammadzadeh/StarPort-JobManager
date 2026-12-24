@@ -19,6 +19,13 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ### Fixed
 - Start-up installs `pypdf` when it is missing. The check looked for four of the five packages, so an install without it could not read a proof's print color.
 
+## [3.15.1] - 2026-12-23
+
+### Changed
+- All pages: corners now follow one set of sizes. Cards are a little squarer, and boxes, buttons and tags inside them are squarer again.
+- Rewind and Floor: cards, buttons and scan boxes are less round, to match the main app. The Rewind filter buttons no longer look like status labels.
+- Boxes with a colored stripe on one edge (backup status, important notes, rolls on Rewind and Floor) have a straight stripe instead of one that bends around the corners.
+
 ## [3.15.0] - 2026-12-23
 
 ### Changed
