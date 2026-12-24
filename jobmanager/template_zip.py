@@ -6,6 +6,8 @@ inside the zip don't matter. Names in the zip are only compared, never used to w
 """
 import os
 import re
+import shutil
+import tempfile
 import zipfile
 import zlib
 
@@ -40,12 +42,23 @@ def _read(z, info):
     return (data, None) if kind(data) else (None, "not a PNG, JPG, GIF or WEBP picture")
 
 
+def _for_zipfile(stream):
+    """zipfile asks stream.seekable(). Before Python 3.11 an upload's temporary file has no such method, so it gets a
+    copy in a file that has. The copy is on disk, not in memory: an upload can be large."""
+    if hasattr(stream, "seekable"):
+        return stream
+    copy = tempfile.TemporaryFile()
+    shutil.copyfileobj(stream, copy)
+    copy.seek(0)
+    return copy
+
+
 def read(stream, templates):
     """Match a zip to templates [{"id", "name", "file_path"}]. Returns (problem, matches, unmatched,
     bad): problem says why the zip can't be used at all, matches is a list of (file name, template, function that returns
     its bytes), and bad says why a file was left out."""
     try:
-        z = zipfile.ZipFile(stream)
+        z = zipfile.ZipFile(_for_zipfile(stream))
     except _BAD_READ + (ValueError,):
         return "That isn't a zip file, or it is damaged", [], [], []
     files = [i for i in z.infolist() if not i.is_dir()]

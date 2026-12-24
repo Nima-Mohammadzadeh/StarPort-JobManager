@@ -95,3 +95,19 @@ def test_a_changed_picture_type_leaves_one_file(lib):
     assert picture(c, tid) == JPG
     assert [f for f in os.listdir(jm.app.THUMBNAIL_DIR) if f.startswith(f"{tid}.")] == [f"{tid}.jpg"]
     assert c.post("/api/templates/99999/thumbnail", data={"file": (io.BytesIO(PNG), "a.png")}, content_type="multipart/form-data").status_code == 404
+
+
+class OldUpload:
+    """What an upload's temporary file looks like before Python 3.11: it can seek, but has no seekable()."""
+
+    def __init__(self, data):
+        self._file = io.BytesIO(data)
+        self.read, self.seek, self.tell = self._file.read, self._file.seek, self._file.tell
+
+
+def test_a_zip_is_read_on_python_3_10_too():
+    upload = OldUpload(make([("Acme - tag.png", PNG)]))
+    assert not hasattr(upload, "seekable")
+    problem, matches, unmatched, bad = Z.read(upload, [{"id": 1, "name": "Acme - tag", "file_path": "Acme/Acme - tag.btw"}])
+    assert not problem and not unmatched and not bad
+    assert [(name, t["id"], data()) for name, t, data in matches] == [("Acme - tag.png", 1, PNG)]
