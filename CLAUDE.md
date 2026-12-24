@@ -14,6 +14,10 @@ encoding team. One host PC runs it on port 5050; everyone else uses a browser.
   restore as high risk and cover it with tests.
 - Never stop the process on port 5050 (the real app). The sandbox is on 5051.
 
+# Screens
+
+- Before changing a screen, read its page in `docs/screens/`. Update the page in the same pull request.
+
 # Running it: the mock_demo sandbox
 
 ```bash
