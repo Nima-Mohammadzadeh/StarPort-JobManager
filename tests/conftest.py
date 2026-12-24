@@ -6,6 +6,7 @@ import os
 import sys
 import shutil
 import importlib
+import importlib.util
 import subprocess
 
 import pytest
@@ -30,6 +31,14 @@ def _app_modules():
 
 APP_MODULES = _app_modules()
 FROM_THE_CHECKOUT = {"update"}          # the updater never imports the app; release_plan.py loads it by name
+
+
+def load_updater():
+    """update.py as its own module, the way update.bat runs it: by path, with nothing of the app imported."""
+    spec = importlib.util.spec_from_file_location("jm_update", os.path.join(SRC, "update.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def forget_app():
@@ -179,13 +188,8 @@ class JM:
                 self.SS.reserve(_upc(1000 + n), f"FIX-{n}-{k}", qty)
 
 
-@pytest.fixture
-def jm(tmp_path):
-    root = str(tmp_path / "app")
-    shutil.copytree(SRC, root, ignore=shutil.ignore_patterns(
-        "tests", ".git", "__pycache__", ".pytest_cache", "local.db*", "serial_registry",
-        "backups", "template_thumbnails", "config.ini",
-        "screenshots", "docs", ".claude", "tasks", "mock_demo"))      # big or unused by the app: copying them was most of each test's time
+def set_up(root):
+    """Make the app files at `root` a test install: no share, no printing, its own data folders. Returns its handle."""
     no_share.local_defaults(root)
     h = JM(root)
     os.makedirs(h.customers)
@@ -197,5 +201,15 @@ def jm(tmp_path):
                  "[server]\nhost = 127.0.0.1\nport = 5999\n")
     h.load()
     h.set_backup_dir()
-    yield h
+    return h
+
+
+@pytest.fixture
+def jm(tmp_path):
+    root = str(tmp_path / "app")
+    shutil.copytree(SRC, root, ignore=shutil.ignore_patterns(
+        "tests", ".git", "__pycache__", ".pytest_cache", "local.db*", "serial_registry",
+        "backups", "template_thumbnails", "config.ini", "restore_safety_*", ".venv", "venv", "dist", "node_modules",
+        "docs", ".claude", ".github", "mock_demo"))      # big or unused by the app: copying them was most of each test's time
+    yield set_up(root)
     forget_app()
