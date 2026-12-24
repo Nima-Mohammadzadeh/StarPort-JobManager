@@ -12,7 +12,7 @@ app, and a test checklist) is the separate **Job Manager 3.0 documentation**.
      (`\\10.44.4.15\Starport Tech Shared Drive\3 Encoding and Printing Files\Customers Encoding Files`).
    - `database` and `serial_registry` blank = next to `app.py` on the host.
 3. **New install only:** double-click `new_install.bat` once. It makes the empty database.
-4. Double-click `run.bat`. It installs Flask, openpyxl and waitress the first time.
+4. Double-click `run.bat`. It installs the Python packages it needs the first time.
 5. In Settings, set the **Backup folder** on the share. It also turns on the serial journal.
    Backups run every 6 hours by default (adjustable). Each zip is a full snapshot and is only
    kept as a good backup if its serial history checks out. To restore, see `RESTORE.md`.
@@ -121,14 +121,13 @@ is flagged as a conflict.
 |---|---|
 | `app.py` | Server and API |
 | `db.py` | The one way to open the app database (connections close themselves) |
-| `job_build.py` | Remembers what a half-made job has taken so a failure is undone in one place |
 | `migrations.py` | Database version and the numbered steps that update it, each run once |
 | `serial_store.py` | Registry + database copy + journal, health, sync |
 | `serial_registry.py` | Per-UPC registry files with locks |
 | `generators.py` | EPC encoding, UPC checks, databases, roll plans, QC sheet |
 | `checklist_generator.py` | Encoding checklist |
 | `config.py`, `config.ini.example` | Paths and port |
-| `lists.py` | Starter customer and label size lists |
+| `jobmanager/` | The smaller modules: holds, the ready checklist, needs attention, ribbon, stock list, template grouping, starter lists, and undoing a half-made job |
 | `help_pages.py`, `help_store.py`, `help/` | Help pages, What's new, team tips and page feedback |
 | `templates/index.html` | The desktop interface |
 | `templates/rewind.html` | The rewind operators' page (tablets, phones) |
@@ -140,4 +139,4 @@ is flagged as a conflict.
 | `seed_serials.py`, `.bat` | Find serials used before the app and reserve them |
 | `backup.py` | Snapshot zips and their serial check |
 | `restore_backup.py`, `.bat` | Emergency restore (see RESTORE.md) |
-| `tests/` | Automated tests (`pip install pytest`, then `python -m pytest -q`) |
+| `tests/` | Automated tests, in a git copy only (`pip install -r requirements-dev.txt`, then `python -m pytest -q -n auto`) |

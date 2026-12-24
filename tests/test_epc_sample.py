@@ -6,7 +6,7 @@ UPC, START = "719195001340", 26000000001
 
 @pytest.fixture
 def S(jm):
-    import epc_sample
+    from jobmanager import epc_sample
     return epc_sample
 
 

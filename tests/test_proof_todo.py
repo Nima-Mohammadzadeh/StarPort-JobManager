@@ -10,7 +10,7 @@ UPC, UPC2 = "719195001340", "036000291452"
 
 @pytest.fixture
 def todo(lib):  # noqa: F811
-    import proof_todo
+    from jobmanager import proof_todo
     n = iter(range(1, 99))
 
     def job(upc=UPC2, due="12/30/26", proof="missing", status="Pending", archived=None, customer="Acme", **k):

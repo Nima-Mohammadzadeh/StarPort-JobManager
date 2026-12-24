@@ -13,6 +13,13 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Changed
+- Updates install only what the app runs, not the tests, design documents and demo sandbox. On a PC that has used `update.bat` before, the next update also removes the old copies and keeps them with that update's saved files. Close anything opened from the Job Manager folder before updating.
+
+### Fixed
+- Templates: adding pictures from a zip failed with a server error when the host PC runs Python 3.10.
+- Start-up installs `pypdf` when it is missing. The check looked for four of the five packages, so an install without it could not read a proof's print color.
+
 ## [3.15.1] - 2026-12-23
 
 ### Changed

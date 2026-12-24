@@ -214,7 +214,7 @@ def test_pause_done_reset_and_moving_never_ask(jm, cl):
     ("2026-12-19 10:00:00", "2026-12-21 09:00:00", 0), ("2026-12-19 10:00:00", "2026-12-21 10:00:00", 1),   # Saturday to Monday
     ("2026-12-14 09:00:00", "2026-12-21 09:00:00", 5), ("2026-12-21 09:00:00", "2026-12-20 09:00:00", 0)])
 def test_working_days(jm, start, now, days):
-    import holds
+    from jobmanager import holds
     assert holds.working_days(datetime.fromisoformat(start), datetime.fromisoformat(now)) == days
 
 
@@ -247,7 +247,7 @@ def test_restore_keeps_holds_from_an_older_backup(jm, cl):
     _sql(jm, "DROP TABLE job_holds")
     z = _zip(jm)
     c = jm.app.get_db()
-    import holds
+    from jobmanager import holds
     holds.init_schema(c); c.commit(); c.close()
     assert _patch(cl, jid, "On Hold", HOLD).status_code == 200
     rb = _restore(jm)

@@ -4,7 +4,6 @@ import io
 
 import pytest
 
-import proof_library as L
 from test_job_proof_version import keep, make, newer, proof, start
 from test_job_proofs import NEW, add, api, attention, line, ok, row  # noqa: F401  (api is a fixture)
 from test_proofs import _job, _pdf, _registry, _row, lib  # noqa: F401
@@ -37,20 +36,20 @@ def states(jm, p):
     ("2 x 3", '2" x 3"', True), ("2x3", "2.00 x 3.00", True), ("1.764 x 0.718", "1.76 x 0.7188", True), ("3.80 x 0.50", "3.825 x 0.50", True),
     ("2 x 3", "2 x 1", False), ("2 x 3", "3 x 2", False), ("", "2 x 3", True), (None, None, True), ("Large", "2 x 3", True)])
 def test_sizes(jm, a, b, same):
-    assert L.sizes_fit(a, b) is same
+    assert jm.app.PLIB.sizes_fit(a, b) is same
 
 
 @pytest.mark.parametrize("a, b, same", [
     ("EOS-430", "eos 430", True), ("EOS-241", "EOS-241-M830", True), ("EOS430", "EOS-430", True), ("Dogbone", "", True), ("N/A", "Dogbone", True),
     ("EOS-430", "EOS-241-M830", False), ("Dogbone", "Monza R6", False)])
 def test_inlays(jm, a, b, same):
-    assert L.inlays_fit(a, b) is same
+    assert jm.app.PLIB.inlays_fit(a, b) is same
 
 
 @pytest.mark.parametrize("a, b, same", [
     ("Acme", "ACME, Inc.", True), ("Acme Co", "Acme", True), ("Acme", "Other Co", False), ("Acme", "Acme Foods", False)])
 def test_customer_names(jm, a, b, same):
-    assert L.customers_fit(a, b) is same
+    assert jm.app.PLIB.customers_fit(a, b) is same
 
 
 def test_a_matching_job_ticks_by_itself(jm, lib, api):  # noqa: F811

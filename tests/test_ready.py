@@ -325,7 +325,7 @@ def test_the_migration_leaves_older_jobs_alone(jm, cl):
     jid = _new(jm)
     _sql(jm, "DROP TABLE job_ready"); _sql(jm, "ALTER TABLE jobs DROP COLUMN ready_state"); _sql(jm, "ALTER TABLE jobs DROP COLUMN ready_at")
     c = jm.app.get_db()
-    import ready
+    from jobmanager import ready
     ready.init_schema(c); ready.init_schema(c); c.commit(); c.close()
     assert _job(cl, jid)["ready"] is None and _patch(cl, jid, status="In Progress").status_code == 200
 
@@ -354,7 +354,7 @@ def test_restore_keeps_ticks_from_an_older_backup(jm, cl):
     _sql(jm, "DROP TABLE job_ready"); _sql(jm, "ALTER TABLE jobs DROP COLUMN ready_state"); _sql(jm, "ALTER TABLE jobs DROP COLUMN ready_at")
     z = _zip(jm)
     c = jm.app.get_db()
-    import ready
+    from jobmanager import ready
     ready.init_schema(c); c.commit(); c.close()
     jm.app.READY_NEW_JOBS = True
     jid = _new(jm, job_ticket="T2", upc=jm.upc(2))

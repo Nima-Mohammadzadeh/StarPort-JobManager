@@ -60,8 +60,13 @@ def test_using_the_share_is_stopped_and_noted(call, tmp_path):
 
 
 def test_the_share_looks_unplugged(monkeypatch):
-    asked = []
-    monkeypatch.setattr(no_share, "_real_stat", lambda *a, **k: asked.append(a))
+    asked, real = [], no_share._real_stat
+
+    def stat(path, *a, **k):
+        if no_share.is_share(path):
+            asked.append(path)
+        return real(path, *a, **k)                         # a background thread may be checking an ordinary file right now
+    monkeypatch.setattr(no_share, "_real_stat", stat)
     assert not os.path.exists(FAKE) and not os.path.isdir(FAKE) and not os.path.isfile(FAKE) and not pathlib.Path(FAKE).exists()
     assert os.path.realpath(FAKE) == FAKE and list(os.walk(FAKE)) == [] and asked == []
     no_share.TRIED.clear()                                 # os.walk tried to list it

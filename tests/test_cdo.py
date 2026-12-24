@@ -5,6 +5,8 @@ import threading
 import pytest
 from openpyxl import load_workbook
 
+import source
+
 FIRST = 3_768_677_565
 
 
@@ -27,7 +29,7 @@ def _cdo(jm, n, qty, **kw):
 
 
 def test_epc_is_dec2hex_8():
-    import generators as g
+    g = source.load("generators")
     assert g.cdo_epc(3768662565) == "E0A13A25"          # first row of the sample sheet
     assert g.cdo_epc(3768677564) == "E0A174BC"          # last row
     assert g.cdo_epc(255) == "000000FF"

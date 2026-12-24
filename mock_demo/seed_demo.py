@@ -1,4 +1,5 @@
-"""Seeds the demo database through the app's own API (test client), so the data is realistic."""
+"""Seeds the demo database through the app's own API (test client), so the data is realistic.
+A call the app refuses is printed as FAILED, and the script then ends with an error so it can't go unnoticed."""
 import io
 import os
 import sys
@@ -11,13 +12,18 @@ A.validate_and_prepare()
 A.init_db(create=True)
 A.serial_startup()
 c = A.app.test_client()
+failed = []
+
+
+def check(url, r, bad=False):
+    if r.status_code >= 400 or bad:
+        failed.append(url)
+        print("FAILED", url, r.status_code, r.get_json())
+    return r.get_json()
 
 
 def post(url, body, **kw):
-    r = c.post(url, json=body, **kw)
-    if r.status_code >= 400:
-        print("FAILED", url, r.status_code, r.get_json())
-    return r.get_json()
+    return check(url, c.post(url, json=body, **kw))
 
 
 JOBS = [  # customer, title, ticket, upc, qty, lpr, size, inlay, due
@@ -183,11 +189,8 @@ def tiny_pdf(lines):
 
 
 def upload(url, pdf, fields):
-    r = c.post(url, data={**fields, "file": (io.BytesIO(pdf), "proof.pdf")}, content_type="multipart/form-data",
-               headers={"X-Operator": "Dana"})
-    if r.status_code >= 400:
-        print("FAILED", url, r.status_code, r.get_json())
-    return r.get_json()
+    return check(url, c.post(url, data={**fields, "file": (io.BytesIO(pdf), "proof.pdf")}, content_type="multipart/form-data",
+                             headers={"X-Operator": "Dana"}))
 
 
 proof_root = os.path.join(site, "proofs")
@@ -241,8 +244,7 @@ os.makedirs(os.path.dirname(reg), exist_ok=True)
 wb.save(reg)
 
 r = c.post("/api/proofs/import", headers={"X-Operator": "Dana"})
-if r.status_code >= 400 or r.get_json().get("problems"):
-    print("FAILED /api/proofs/import", r.status_code, r.get_json())
+check("/api/proofs/import", r, bad=bool((r.get_json() or {}).get("problems")))
 
 up1 = upload("/api/proofs", tiny_pdf(["Tailspin Outdoor", "Swing tag", "UPC: 049000000054", "Awaiting approval"]),
              {"customer": "Tailspin Outdoor", "item": "049000000054", "kind": "upc", "description": "Swing tag",
@@ -301,8 +303,11 @@ print("proofs seeded")
 key = post("/api/custom-sheets", {"customer": "Northline Labs", "first_serial": 1201, "epc_column": "EPC", "operator": "Dana", "columns": [
     {"header": "Prefix", "type": "text", "value": "4E4C5200000000"}, {"header": "Serial", "type": "serial", "digits": 10, "base": "dec"},
     {"header": "Barcode", "type": "combine", "template": "NL-{Serial:last 6}"}, {"header": "EPC", "type": "combine", "template": "{Prefix}{Serial}"}]})["sheet"]["sheet_key"]
-post("/api/jobs", {"customer": "Northline Labs", "title": "Sample kit label", "job_ticket": "40190", "job_type": "special",
+post("/api/jobs", {"customer": "Northline Labs", "title": "Sample kit label", "job_ticket": "40192", "job_type": "special",
                    "data_sheet": key, "quantity": 500, "lpr": 250, "label_size": "2 x 1", "created_by": "Dana"})
 # One made without its data sheet: the job's menu > Add data sheet.
-post("/api/jobs", {"customer": "Northline Labs", "title": "Reagent label", "job_ticket": "40191", "job_type": "special",
+post("/api/jobs", {"customer": "Northline Labs", "title": "Reagent label", "job_ticket": "40193", "job_type": "special",
                    "quantity": 1000, "lpr": 300, "label_size": "2 x 1", "created_by": "Dana"})
+
+if failed:
+    sys.exit(f"{len(failed)} seed call(s) FAILED: {', '.join(failed)}")

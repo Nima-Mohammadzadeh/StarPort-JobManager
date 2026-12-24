@@ -5,6 +5,8 @@ import re
 import pytest
 from openpyxl import load_workbook, Workbook
 
+import source
+
 
 def _rows(path):
     wb = load_workbook(path, read_only=True)
@@ -92,7 +94,7 @@ def test_special_job_without_sheet_unchanged(jm):
 
 
 def test_verifier_rejects_a_drifting_prefix(tmp_path):
-    import generators as g
+    g = source.load("generators")
     wb = Workbook()
     ws = wb.active
     ws.append(["Prefix", "Random Gen", "EPC"])

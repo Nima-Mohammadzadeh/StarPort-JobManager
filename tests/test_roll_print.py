@@ -97,7 +97,7 @@ def fake_browser(monkeypatch, body):
 WRITE = "open(out, 'wb').write(b'%PDF-1.4' + b'0' * 200 + b'%%EOF\\n')\n"
 
 
-def test_to_pdf_runs_headless_with_its_own_profile(monkeypatch, tmp_path):
+def test_to_pdf_runs_headless_with_its_own_profile(jm, monkeypatch, tmp_path):
     import rollprint
     monkeypatch.setenv("__COMPAT_LAYER", "DetectorsAppHealth")
     ran = fake_browser(monkeypatch, WRITE)
@@ -110,7 +110,7 @@ def test_to_pdf_runs_headless_with_its_own_profile(monkeypatch, tmp_path):
     assert not (tmp_path / "Roll sheet.pdf.part").exists()
 
 
-def test_to_pdf_closes_a_browser_that_stays_open(monkeypatch, tmp_path):
+def test_to_pdf_closes_a_browser_that_stays_open(jm, monkeypatch, tmp_path):
     import time
     import rollprint
     ran = fake_browser(monkeypatch, WRITE + "time.sleep(60)")
@@ -120,7 +120,7 @@ def test_to_pdf_closes_a_browser_that_stays_open(monkeypatch, tmp_path):
     assert ran[0][2].poll() is not None
 
 
-def test_to_pdf_says_what_went_wrong(monkeypatch, tmp_path):
+def test_to_pdf_says_what_went_wrong(jm, monkeypatch, tmp_path):
     import rollprint
     html = tmp_path / "s.html"; html.write_text("<p>x</p>")
     fake_browser(monkeypatch, "")

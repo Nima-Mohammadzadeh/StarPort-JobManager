@@ -3,6 +3,8 @@ import os
 
 from openpyxl import load_workbook
 
+import source
+
 FIRST = 380_021                     # the last sheet ended at 0000380020
 PREFIX = "34083328448A2E"
 
@@ -26,7 +28,7 @@ def _v(jm, n, qty, **kw):
 
 
 def test_formats_match_the_old_sheet():
-    import generators as g
+    g = source.load("generators")
     assert g.venture_serial(380020) == "0000380020"
     assert g.venture_epc(360021) == PREFIX + "0000360021"      # first row of the old sheet
     assert len(g.venture_epc(1)) == 24

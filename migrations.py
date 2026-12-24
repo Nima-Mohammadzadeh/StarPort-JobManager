@@ -24,12 +24,12 @@ import os
 import sqlite3
 from datetime import datetime
 
-import holds as HOLDS
-import job_proof as JPROOF
-import ready as READY
+from jobmanager import holds as HOLDS
+from jobmanager import job_proof as JPROOF
+from jobmanager import ready as READY
 import serial_store as SS
 import sheet_serials as SHEETS_SEQ
-import stock_parts as STOCK
+from jobmanager import stock_parts as STOCK
 
 
 class SchemaError(Exception):
