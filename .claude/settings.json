@@ -1,0 +1,32 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(/local.db*)",
+      "Read(/config.ini)",
+      "Read(/serial_registry/**)",
+      "Read(/backups/**)",
+      "Read(//z/**)",
+      "Edit(/local.db*)",
+      "Edit(/config.ini)",
+      "Edit(/serial_registry/**)",
+      "Edit(/backups/**)",
+      "Edit(//z/**)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell|Monitor|Read|Edit|Write|NotebookEdit|Glob|Grep",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard_live_data.py"],
+            "timeout": 15,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ]
+  }
+}
