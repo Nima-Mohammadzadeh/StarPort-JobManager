@@ -68,7 +68,7 @@ for (const {name, text} of JSON.parse(fs.readFileSync(process.argv[2], 'utf8')))
 process.stdout.write(JSON.stringify(out));
 """
 
-SCRIPT_TAG = re.compile(r"<script\b([^>]*)>(.*?)</script\s*>", re.S | re.I)
+SCRIPT_TAG = re.compile(r"<script\b([^>]*)>(.*?)</script\b[^>]*>", re.S | re.I)
 ON_ATTR = re.compile(r"""(?<![\w$.\-])on[a-z]+\s*=\s*(\\?["'])""")
 ON_WINDOW = re.compile(r"\b(?:window|self|globalThis)\.([A-Za-z_$][\w$]*)\s*=(?!=)")
 ON_ROOT = re.compile(r"\broot\.([A-Za-z_$][\w$]*)\s*=(?!=)")                                    # in a (function (root, make) {...})(self) wrapper
