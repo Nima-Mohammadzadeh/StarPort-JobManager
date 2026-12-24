@@ -23,3 +23,6 @@ mock_demo/site/
 
 # local release copies
 dist/
+
+# worktrees made by coding agents
+.claude/worktrees/
