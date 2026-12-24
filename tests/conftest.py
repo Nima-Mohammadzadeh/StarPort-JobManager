@@ -43,15 +43,15 @@ def load_updater():
 
 def forget_app():
     """Drop every loaded app module, so the next import comes from the install that asks for it."""
-    for name in list(sys.modules):
+    for name in sys.modules.copy():     # a copy in one step: a background thread of the app may be importing right now
         if name.split(".")[0] in APP_MODULES:
-            del sys.modules[name]
+            sys.modules.pop(name, None)
 
 
 def from_the_checkout():
     """App modules loaded from the repo itself and not from a test's own copy."""
     found = []
-    for name, module in list(sys.modules.items()):
+    for name, module in sys.modules.copy().items():
         path = getattr(module, "__file__", None)
         if not path or name.split(".")[0] not in APP_MODULES - FROM_THE_CHECKOUT:
             continue
