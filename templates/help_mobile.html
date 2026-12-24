@@ -7,6 +7,7 @@
 <title>Help</title>
 <style>
 :root{
+  --r-sm:5px; --r:8px; --r-lg:10px; --r-pill:999px;   /* corners: tags, controls, cards, status; same scale as index.html, a step larger for touch */
   --canvas:#EEF1F0; --surface:#FFFFFF; --sunk:#F6F8F7; --ink:#1B2A2E; --muted:#5E6E72;
   --line:#D3DADB; --blue:#1F4E79; --blue-soft:#E3ECF4; --green:#2A7348; --amber:#8F560A; --amber-soft:#FBEFD9; --red:#A23B3B;
   --sans:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
@@ -18,12 +19,12 @@ body{font:16px/1.45 var(--sans);color:var(--ink);background:var(--canvas)}
 button,input{font:inherit;color:inherit}
 ::placeholder{color:var(--muted);opacity:1}
 header{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:6px;background:var(--hdr,var(--ink));color:#fff;padding:4px 8px;min-height:52px}
-.ib{display:flex;align-items:center;justify-content:center;background:none;border:0;color:#fff;font-size:24px;min-width:44px;height:44px;border-radius:12px;cursor:pointer;text-decoration:none;flex:0 0 auto}
+.ib{display:flex;align-items:center;justify-content:center;background:none;border:0;color:#fff;font-size:24px;min-width:44px;height:44px;border-radius:var(--r);cursor:pointer;text-decoration:none;flex:0 0 auto}
 .ib:active{background:var(--hdr-press,#2c4046)}
 header b{flex:1;font-size:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 main{max-width:760px;margin:0 auto;padding:10px 14px 60px}
-.sb{width:100%;font-size:17px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);margin:4px 0 12px}
-.card{display:block;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px;color:inherit;text-decoration:none}
+.sb{width:100%;font-size:17px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);margin:4px 0 12px}
+.card{display:block;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;margin-bottom:8px;color:inherit;text-decoration:none}
 .card b{display:block;font-size:17px}.card span{display:block;color:var(--muted);font-size:14px;margin-top:2px}
 .card:active{background:var(--blue-soft)}
 h1{font-size:22px;line-height:1.25;margin:6px 0 10px}
@@ -32,14 +33,14 @@ h1{font-size:22px;line-height:1.25;margin:6px 0 10px}
 .md{font-size:16px}.md p,.md ul,.md ol{margin:0 0 10px}.md li{margin:3px 0}
 .md h3,.md h4{font-size:17px;margin:16px 0 6px}
 .md a,.crumb a{color:var(--blue)}
-.md img{max-width:100%;height:auto;border-radius:8px;border:1px solid var(--line)}
-.md code{font-family:var(--data);background:var(--sunk);padding:1px 4px;border-radius:4px}
-.md pre{background:var(--sunk);padding:10px;border-radius:8px;overflow:auto}
+.md img{max-width:100%;height:auto;border-radius:var(--r-sm);border:1px solid var(--line)}
+.md code{font-family:var(--data);background:var(--sunk);padding:1px 4px;border-radius:var(--r-sm)}
+.md pre{background:var(--sunk);padding:10px;border-radius:var(--r-sm);overflow:auto}
 .md table{border-collapse:collapse;width:100%;font-size:14.5px;margin:0 0 10px}
 .md th,.md td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
 .md-table{overflow-x:auto}
-.md .note,.md blockquote{margin:0 0 10px;padding:8px 12px;border-left:4px solid var(--amber);background:var(--amber-soft);border-radius:6px}
-.note-t{border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:10px;padding:10px 12px;margin:10px 0;background:var(--surface)}
+.md .note,.md blockquote{margin:0 0 10px;padding:8px 12px;border-left:4px solid var(--amber);background:var(--amber-soft);border-radius:0 var(--r-sm) var(--r-sm) 0}
+.note-t{border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:0 var(--r) var(--r) 0;padding:10px 12px;margin:10px 0;background:var(--surface)}
 .note-t small{color:var(--muted)}
 .foot{margin-top:22px;color:var(--muted);font-size:14px}
 html[data-theme=dark] header{border-bottom:1px solid var(--line)}
