@@ -17,6 +17,11 @@ no_share.block()
 
 SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+# `python -m pytest` puts the repo on the import path. Then a module missing from a test's own copy would quietly come from
+# the repo, whose config.py points at the real database and serial registry. Off the path, it is an ImportError instead.
+sys.path[:] = [p for p in sys.path if os.path.realpath(p or os.getcwd()) != os.path.realpath(SRC)]
+
+
 def _app_modules():
     """Every module and package of the app, read from the folder so a new file is never left out."""
     names = set()
@@ -41,8 +46,13 @@ def load_updater():
     return module
 
 
-def forget_app():
+FROM_THE_REPO = []                      # app modules seen loaded from the repo, noted before they are dropped
+
+
+def forget_app(note=True):
     """Drop every loaded app module, so the next import comes from the install that asks for it."""
+    if note:
+        FROM_THE_REPO.extend(from_the_checkout())
     for name in sys.modules.copy():     # a copy in one step: a background thread of the app may be importing right now
         if name.split(".")[0] in APP_MODULES:
             sys.modules.pop(name, None)
@@ -107,10 +117,11 @@ def own_copy_only():
     and points at the real database and serial registry. Use the jm fixture, or source.load() for a module that
     stands alone."""
     path = list(sys.path)
+    FROM_THE_REPO.clear()
     yield
     sys.path[:] = path                  # some app scripts add their own folder; the next test must not find it
-    loaded = from_the_checkout()
     forget_app()
+    loaded, FROM_THE_REPO[:] = sorted(set(FROM_THE_REPO)), []
     assert not loaded, f"App code was imported from the repo, not from the test's own copy: {loaded}"
 
 
@@ -152,6 +163,8 @@ class JM:
             self.SHEETS = importlib.import_module("sheet_serials")
         finally:
             sys.path.remove(self.root)
+        for m in (self.config, self.db, self.migrations, self.app, self.SS, self.R, self.SHEETS):      # before anything is written
+            assert os.path.samefile(os.path.dirname(m.__file__), self.root), f"{m.__name__} is not this install's own: {m.__file__}"
         self.config.validate_and_prepare()
         self.app.init_db(create=True)          # a new install, made on purpose
         self.SS.set_journal_dir(self.backups)

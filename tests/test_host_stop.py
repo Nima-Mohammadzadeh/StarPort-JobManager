@@ -50,10 +50,14 @@ def test_only_the_host_pc_with_the_token_can_ask(web, token, addr):
 
 def test_waits_for_a_save_in_progress(web):
     assert web.gate.enter()
-    threading.Timer(0.3, web.gate.leave).start()
-    started = time.time()
+    done = []
+
+    def finish():
+        done.append("saved")
+        web.gate.leave()
+    threading.Timer(0.3, finish).start()
     assert web.stop().status_code == 200
-    assert time.time() - started >= 0.3
+    assert done == ["saved"]                     # it answered only after the save finished
 
 
 @pytest.mark.parametrize("busy", ["save", "background", "backup", "roll sheet"])

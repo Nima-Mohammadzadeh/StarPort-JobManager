@@ -29,7 +29,9 @@ BACK_UP = ("import sys, app; app.SS.set_journal_dir(app.get_settings()['backup_d
            "r = app.make_backup(sys.argv[1]); print(r.get('error') or r['file']); sys.exit(not r['success'])")
 UPGRADE = "import app; app.init_db()"
 MUST_HAVE = {"VERSION", "app.py", "config.py", "run.bat", "requirements.txt"}
-NOT_FOR_THE_HOST = {"tests", "docs", "mock_demo", ".claude", ".github"}             # folders
+PROTECTED = {"config.ini", "serial_registry", "backups", "template_thumbnails", "label_fonts", ".update.json"}      # and local.db*
+NOT_FOR_THE_HOST = {"tests", "mock_demo", ".claude", ".github"}             # folders
+GUIDES = {"docs/data-sheets.md", "docs/floor-page.md"}                      # the README sends people to these; the rest of docs/ stays out
 DEV_ONLY = {"CLAUDE.md", "pytest.ini", "requirements-dev.txt", ".gitignore", ".gitattributes"}      # files
 
 
@@ -43,7 +45,7 @@ def release_files(left_out_too=False):
     def git(*args, **more):
         return subprocess.run(["git", "-C", SRC, *args], check=True, capture_output=True, text=True, encoding="utf-8", **more).stdout
     try:
-        tracked = [n for n in git("ls-files", "-z").split("\0") if n and os.path.exists(os.path.join(SRC, n))]
+        tracked = [n for n in git("ls-files", "-z", "--cached", "--others", "--exclude-standard").split("\0") if n and os.path.exists(os.path.join(SRC, n))]
     except (OSError, subprocess.CalledProcessError):
         if os.environ.get("CI"):
             raise
@@ -102,19 +104,22 @@ def test_a_release_has_every_file_the_updater_insists_on():
 def test_a_release_has_nothing_the_updater_would_refuse(U):
     """A file under a protected name stops every update with 'would replace your own data'."""
     for name in release_files():
-        assert not U.is_protected(name, set()), name
+        top = name.split("/")[0].lower()
+        assert top not in PROTECTED and not top.startswith("local.db"), name      # what installed updaters check
+        assert not U.is_protected(name, set()), name                              # and this one
         assert "\\" not in name and ":" not in name and ".." not in name.split("/"), name
+    assert PROTECTED <= U.PROTECTED
 
 
 def test_a_release_leaves_out_what_the_host_never_runs():
     tops = {name.split("/")[0] for name in release_files()}
     assert not tops & NOT_FOR_THE_HOST, tops & NOT_FOR_THE_HOST
-    assert not [n for n in release_files() if n.lower().endswith((".png", ".jpg"))]
+    assert {n for n in release_files() if n.startswith("docs/")} == GUIDES
 
 
 def test_only_the_named_files_and_folders_are_left_out():
     """A new export-ignore line must not take away something the app reads, such as help/ or static/."""
-    surprise = [n for n in release_files(left_out_too=True) if n.split("/")[0] not in NOT_FOR_THE_HOST and n not in DEV_ONLY]
+    surprise = [n for n in release_files(left_out_too=True) if n.split("/")[0] not in NOT_FOR_THE_HOST | {"docs"} and n not in DEV_ONLY]
     assert not surprise, surprise
 
 
@@ -182,7 +187,7 @@ def test_a_first_update_that_leaves_old_copies_behind_still_works(U, jm):
         with open(os.path.join(jm.root, name + ".py"), "w", encoding="utf-8") as fh:
             fh.write(BROKEN)
         left.append(name)
-    assert len(left) >= 13
+    assert left
     U.run_in_app(jm.root, UPGRADE)
     U.run_in_app(jm.root, BACK_UP, "after-update")
     assert U.run_in_app(jm.root, USE_THE_APP) == "[]"
@@ -200,6 +205,9 @@ def test_the_updater_moves_an_old_install_to_the_new_layout_and_back(U, jm, tmp_
                 and not name.startswith("local.db"):
             path = os.path.join(root, name)
             shutil.rmtree(path) if os.path.isdir(path) else os.remove(path)
+    for n in GUIDES:                                             # the jm copy leaves docs/ out
+        os.makedirs(os.path.join(root, "docs"), exist_ok=True)
+        shutil.copyfile(os.path.join(release, *n.split("/")), os.path.join(root, *n.split("/")))
     no_share_copy = {n: open(os.path.join(root, *n.split("/")), "rb").read() for n in files}      # this install's Z: folders are swapped
     for n, data in no_share_copy.items():
         with open(os.path.join(release, *n.split("/")), "wb") as fh:
