@@ -50,8 +50,6 @@ h2.pick{font-size:22px;margin:6px 2px 12px}
 .hit .tk{font-size:24px;font-weight:800}
 .hit .cu{font-size:18px;font-weight:700;margin-top:2px}
 .hit .it{font-size:15px;color:var(--muted)}
-.hit .lab{font-size:34px;font-weight:800;line-height:1.1;margin-top:12px}
-.hit .lab small{font-size:16px;font-weight:600;color:var(--muted)}
 .pos{display:inline-block;margin-top:8px;background:var(--ok,var(--green));color:var(--on-fill,#fff);font-weight:800;font-size:15px;padding:4px 10px;border-radius:var(--r-sm)}
 .ser{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px}.ser .kv .v{font-size:clamp(13px,4.4vw,16px);white-space:nowrap}
 .kv{margin-top:14px}.kv .k{font-size:13px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
@@ -105,7 +103,6 @@ h2.pick{font-size:22px;margin:6px 2px 12px}
 .browse{font-size:19px;font-weight:700;padding:16px 24px;border-radius:var(--r);border:1px solid var(--line);background:var(--surface);min-height:60px;cursor:pointer}
 .smsg.ok{background:var(--ok,var(--green));color:var(--on-fill,#fff)}
 .smsg.float{position:fixed;left:12px;right:12px;bottom:12px;z-index:30;margin:0;pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.25)}
-#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--hdr,var(--ink));color:#fff;padding:10px 16px;border-radius:var(--r);font-size:14.5px;display:none;z-index:30}
 #jhead .jhint{font-size:13px;color:var(--muted);margin:2px 2px 6px}
 /* Handheld density (approved 2026-11-14): tighter sizes for Zebra screens. Buttons stay at least 44px tall. */
 header{min-height:40px;padding:2px 6px}
@@ -188,7 +185,6 @@ header .theme-btn svg{width:22px;height:22px}
   </section>
 </main>
 <div id="dlg" tabindex="-1" hidden></div>
-<div id="toast" role="status"></div>
 
 <script>
 /* scan-collector:start */
@@ -247,7 +243,6 @@ const OP_KEY = 'jm_floor_operator';
 const S = {jobs: [], d: null, q: '', busy: false, operator: '', cfg: null, picking: false, offline: false, cur: null, seq: 0, lastRaw: null, lastResult: '', lastScanAt: Date.now(), updated: null};
 try { S.operator = localStorage.getItem(OP_KEY) || ''; } catch (e) {}
 
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', 2600); }
 async function api(url, body) {
   const opt = body === undefined ? {cache: 'no-store'} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body), cache: 'no-store'};
   let r;

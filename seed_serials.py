@@ -50,7 +50,7 @@ def _rows(path):
 
 def scan_file(path):
     """Returns {upc: (max_serial, rows)} for one file, or {} if it has no usable data."""
-    from generators import decode_epc, upc_check_digit
+    from generators import decode_epc
     epc_col = serial_col = upc_col = None
     by_prefix, by_upc = {}, {}
     name_upc = next((m for m in UPC12.findall(os.path.basename(path))), None)

@@ -4,13 +4,12 @@ Job Manager — encoding team edition
 One job = one Radius ticket. Creating a job:
   1. reserves a job number
   2. allocates a serial range for the UPC (serial_registry, file-locked)
-  3. creates  <customer>\\<label size>\\<date> - <PO> - <ticket>\\{Data,Print,Proof}
+  3. creates  <customer>\\<label size>\\<date> - <ticket>\\{Data,Print,Proof}
   4. writes the encoding database file(s), checklist and QC sheet
   5. optionally copies a BarTender template into Print\\
   6. sets up the digital roll tracker
 
-Everything else from the old app (inventory, audits, email, rewind, Zebra
-roll tags, analytics, template rules) was removed on purpose.
+Everything else from the old app (inventory, audits, email, Zebra roll tags, analytics, template rules) was removed on purpose.
 """
 import os
 import re
@@ -35,9 +34,7 @@ from flask import Flask, g, jsonify, render_template, request, send_file, abort,
 
 from config import (DB_PATH, Z_DRIVE_BASE, Z_IS_DEFAULT, SERIAL_REGISTRY_DIR, THUMBNAIL_DIR, LABEL_FONTS_DIR, CONFIG_INI,
                     HOST, PORT, SYSTEM, PROOF_AUTO_PRINT, READY_NEW_JOBS, UPDATE_CHECK, validate_and_prepare)
-from serial_registry import (allocate_serials, peek_next_start, get_upc_history,
-                             SERIAL_START_DEFAULT)
-from generators import (validate_upc, production_qty, roll_plan, roll_plan_plain, db_file_split,
+from generators import (decode_epc, validate_upc, production_qty, roll_plan, roll_plan_plain, db_file_split,
                         generate_db_files, generate_go2_files, generate_cdo_files, generate_seq_files, DATA_SHEETS, GO2_SHEET, CDO_SHEET, SEQ_SHEET_KEYS, SEQ_FORMATS,
                         sheet_customer, qc_file_name, roll_plan_seq, read_go2_epcs, GO2_PREFIX, VENTURE_SHEET, VENTURE_PREFIX, CDO_EPC_LEN, go2_file_names, sheet_size_error, generate_qc_sheet, qc_html, _safe_name, safe_folder_name, sheet_for_customer, sheet_columns)
 import db as DB
@@ -59,7 +56,6 @@ import host_stop
 from jobmanager import ready as READY
 from jobmanager import epc_sample as SAMPLE
 from jobmanager import attention as ATTN
-from generators import decode_epc
 from checklist_generator import generate_checklist_html
 from jobmanager.lists import CUSTOMERS, LABEL_SIZES, RIBBONS
 from jobmanager import stock_parts as STOCK
@@ -80,6 +76,7 @@ EDITABLE    = ["title", "job_ticket", "customer", "status", "due_date", "notes",
                "inlay_type", "part_number", "po_number", "label_size", "ribbon", "material", "ribbon_color"]
 
 app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 250 * 1024 * 1024   # uploads into job folders
 
 STOP_WAIT_SECONDS = 60          # how long the updater's stop waits for saves and backups to finish
 
@@ -111,7 +108,6 @@ def api_host_stop():
     print("[APP] Closing for an update.")
     host_stop.exit_soon()
     return jsonify({"success": True})
-app.config["MAX_CONTENT_LENGTH"] = 250 * 1024 * 1024   # uploads into job folders
 
 
 def now_str():
@@ -236,12 +232,6 @@ def clean_encoders(raw) -> str:
     return "\n".join(out[:40])
 
 
-def get_setting(key, default=""):
-    with DB.connect() as conn:
-        row = conn.execute("SELECT value FROM app_settings WHERE key=?", (key,)).fetchone()
-    return row["value"] if row else default
-
-
 # Number settings: lowest, highest, and what a blank or unreadable one counts as.
 NUMBER_SETTINGS = {"backup_interval_hours": (1, 8760, 6), "backup_keep": (1, 100000, 60),
                    "auto_archive_hours": (0, 8760, 32)}
@@ -308,7 +298,7 @@ def clean_po(po):
     return None if po.lower() in JUNK_PO else (po or None)
 
 
-def job_folder_parts(customer, label_size, po, ticket, job_number):
+def job_folder_parts(customer, label_size, ticket, job_number):
     """<customer>\\<label size>\\<MM.DD.YY> - <job ticket>   (job number if there is no ticket).
     A folder that already holds another job gets " - JOB-####" added (see create_job)."""
     name   = safe_folder_name(f"{datetime.now():%m.%d.%y} - {ticket or job_number}")
@@ -547,7 +537,7 @@ def _reserve_job_number(build, s):
 
 def _make_job_folder(build, s):
     """<customer>\\<label size>\\<date> - <ticket>\\{Data,Print,Proof}. Undo: remove it, if this job made it."""
-    job_dir = os.path.join(Z_DRIVE_BASE, *job_folder_parts(s.customer, s.label_size, s.po, s.ticket, s.job_number))
+    job_dir = os.path.join(Z_DRIVE_BASE, *job_folder_parts(s.customer, s.label_size, s.ticket, s.job_number))
     try:
         if os.path.isdir(job_dir) and os.listdir(job_dir):
             job_dir = f"{job_dir} - {s.job_number}"       # never mix two jobs in one folder
@@ -2442,7 +2432,7 @@ def api_activity():
 # ══════════════════════════════════════════════════════════════════════════════
 @app.route("/rewind")
 def rewind_page():
-    return render_template("rewind.html", version=APP_VERSION)
+    return render_template("rewind.html")
 
 
 def rewind_link(path="/rewind"):
@@ -2523,7 +2513,7 @@ def rewind_qr_sign():
 
 @app.route("/floor")
 def floor_page():
-    return render_template("floor.html", version=APP_VERSION)
+    return render_template("floor.html")
 
 
 @app.route("/api/floor/link")
@@ -4387,9 +4377,6 @@ def api_template_pictures_import():
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# Settings + backups
-# ══════════════════════════════════════════════════════════════════════════════
-# ══════════════════════════════════════════════════════════════════════════════
 # Roll tracker built from a job's data file (Tools, data_rolls.py)
 # ══════════════════════════════════════════════════════════════════════════════
 def _data_paths(job, names):
@@ -4527,7 +4514,7 @@ def api_help():
 @app.route("/help/m")
 def help_mobile():
     """Help sized for the Zebra handhelds and rewind tablets (opened from their "?" button)."""
-    return render_template("help_mobile.html", version=APP_VERSION)
+    return render_template("help_mobile.html")
 
 
 def _help_call(fn, *args):
@@ -4538,30 +4525,26 @@ def _help_call(fn, *args):
     return jsonify({"success": True, **(out if isinstance(out, dict) else {"id": out} if out is not None else {})})
 
 
-def _hb():
-    return json_body()
-
-
 @app.route("/api/help/tips", methods=["POST"])
 def api_help_tip_new():
-    d = _hb()
+    d = json_body()
     return _help_call(HELP_STORE.save_tip, None, d.get("title"), d.get("body"), d.get("page_id"), d.get("name"))
 
 
 @app.route("/api/help/tips/<int:tip_id>", methods=["POST"])
 def api_help_tip_save(tip_id):
-    d = _hb()
+    d = json_body()
     return _help_call(HELP_STORE.save_tip, tip_id, d.get("title"), d.get("body"), d.get("page_id"), d.get("name"))
 
 
 @app.route("/api/help/tips/<int:tip_id>/remove", methods=["POST"])
 def api_help_tip_remove(tip_id):
-    return _help_call(HELP_STORE.remove_tip, tip_id, _hb().get("name"))
+    return _help_call(HELP_STORE.remove_tip, tip_id, json_body().get("name"))
 
 
 @app.route("/api/help/tips/<int:tip_id>/put-back", methods=["POST"])
 def api_help_tip_put_back(tip_id):
-    return _help_call(HELP_STORE.put_back_tip, tip_id, _hb().get("name"))
+    return _help_call(HELP_STORE.put_back_tip, tip_id, json_body().get("name"))
 
 
 @app.route("/api/help/tips/removed")
@@ -4576,7 +4559,7 @@ def api_help_tip_history(tip_id):
 
 @app.route("/api/help/tips/<int:tip_id>/restore", methods=["POST"])
 def api_help_tip_restore(tip_id):
-    d = _hb()
+    d = json_body()
     try:
         hid = int(d.get("history_id"))
     except (TypeError, ValueError, OverflowError):
@@ -4608,13 +4591,13 @@ def api_help_feedback():
 
 @app.route("/api/help/feedback", methods=["POST"])
 def api_help_feedback_add():
-    d = _hb()
+    d = json_body()
     return _help_call(HELP_STORE.add_feedback, d.get("page_id"), bool(d.get("helpful")), d.get("note"), d.get("name"))
 
 
 @app.route("/api/help/feedback/done", methods=["POST"])
 def api_help_feedback_done():
-    d = _hb()
+    d = json_body()
     return _help_call(HELP_STORE.feedback_done, str(d.get("page_id") or ""), d.get("name"))
 
 
