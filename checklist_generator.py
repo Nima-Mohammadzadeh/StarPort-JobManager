@@ -19,7 +19,6 @@ def generate_checklist_html(job_dir, job_data):
         po_number    = _esc(str(job_data.get("po_number",   "") or ""))
         part_number  = _esc(str(job_data.get("part_number", "") or ""))
         inlay_type   = _esc(str(job_data.get("inlay_type",  "") or ""))
-        ribbon       = _esc(str(job_data.get("ribbon",      "") or ""))
         label_size   = _esc(str(job_data.get("label_size",  "") or ""))
         title        = _esc(str(job_data.get("title",       "") or ""))
         rib          = RIBBON.with_ribbon(dict(job_data))["ribbon"]

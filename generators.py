@@ -167,15 +167,9 @@ def _write_xlsx(path, records, sheet_title):
 # is a constant, the random digits are drawn once, and every file is re-read and checked
 # after it is written. A file that fails the check is deleted and the job is not created.
 GO2_SHEET = "go2_rand"
-GO2_CUSTOMER = "go2"
 GO2_PREFIX = "E2004"
 GO2_RAND_LEN = 19
 GO2_EPC_LEN = len(GO2_PREFIX) + GO2_RAND_LEN       # 24
-
-
-def is_go2_customer(name) -> bool:
-    """GO2 in any capitalization, ignoring surrounding spaces."""
-    return (name or "").strip().lower() == GO2_CUSTOMER
 
 
 def go2_random_epcs(count: int, exclude=()) -> list:
@@ -278,7 +272,6 @@ def verify_go2_file(path: str, expected_rows: int) -> None:
 # serial as 8 hex digits, the same as the Excel formula =DEC2HEX(serial, 8). The numbers come
 # from sheet_serials.py, which never hands the same one out twice. Written as plain values.
 CDO_SHEET = "cdo_seq"
-CDO_CUSTOMER = "cdo"
 CDO_EPC_LEN = 8
 
 
@@ -348,10 +341,6 @@ def _write_seq_xlsx(sheet, path, start, rows, sheet_title):
     wb.save(path)
 
 
-def _write_cdo_xlsx(path, start, rows, sheet_title):
-    _write_seq_xlsx(CDO_SHEET, path, start, rows, sheet_title)
-
-
 def _generate_seq_files(sheet, verify, job_dir, label, start_serial, total_qty, qty_db) -> dict:
     """Write the sequential data sheet(s) for serials start..start+total-1 into <job_dir>/Data and verify each."""
     if not XLSX_AVAILABLE:
@@ -406,14 +395,6 @@ def verify_cdo_file(path: str, start_serial: int, expected_rows: int) -> None:
 def generate_seq_files(sheet: str, job_dir: str, label: str, start_serial: int, total_qty: int, qty_db) -> dict:
     """Any sequential data sheet (CDO, Venture Research, Excelta), written and verified."""
     return _generate_seq_files(sheet, lambda *a: _verify_seq_file(sheet, *a), job_dir, label, start_serial, total_qty, qty_db)
-
-
-def generate_venture_files(job_dir: str, label: str, start_serial: int, total_qty: int, qty_db: int | None) -> dict:
-    return _generate_seq_files(VENTURE_SHEET, lambda *a: verify_venture_file(*a), job_dir, label, start_serial, total_qty, qty_db)
-
-
-def verify_venture_file(path: str, start_serial: int, expected_rows: int) -> None:
-    _verify_seq_file(VENTURE_SHEET, path, start_serial, expected_rows)
 
 
 # Limits for a data sheet job, so one request can't tie the PC up writing files nobody can open.
@@ -588,7 +569,6 @@ def qc_html(job: dict, rolls: list, auto_print: bool = False) -> tuple[str, bool
     # The original sheet kept the whole table on one page, which pushed longer tables
     # to page 2 and left page 1 mostly blank. Rows still never split across pages.
     section_avoid = "\n    .roll-table tr { break-inside: avoid; page-break-inside: avoid; }"
-    table_avoid = ""
     printer = ("\n<script>window.addEventListener('load',()=>setTimeout(()=>window.print(),300));</script>"
                if auto_print else "")
 
@@ -640,7 +620,7 @@ h2 {{
     .qc-sheet {{ max-width: none; margin: 0; padding: 0; }}
     .header h1 {{ font-size: 20pt; }}
     h2 {{ font-size: 14pt; }}
-    .roll-table {{ font-size: 10pt;{table_avoid} }}
+    .roll-table {{ font-size: 10pt; }}
     .roll-table th {{ font-size: 9pt; }}{section_avoid}
 }}
 </style>
