@@ -13,6 +13,8 @@ encoding team. One host PC runs it on port 5050; everyone else uses a browser.
 - Serial numbers must never be reused. Treat any change to serials, the registry, the journal, backups or
   restore as high risk and cover it with tests.
 - Never stop the process on port 5050 (the real app). The sandbox is on 5051.
+- `.claude/settings.json` and `.claude/hooks/guard_live_data.py` enforce these. The hook reads command text, so a script that
+  opens live data can still get past it: the rules above apply either way.
 
 # Running it: the mock_demo sandbox
 
