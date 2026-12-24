@@ -65,8 +65,9 @@ check = no
 
 env = dict(os.environ, JM_NO_BROWSER="1")
 if not os.path.exists(os.path.join(SITE, "demo.db")):
-    subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "seed_demo.py"), SITE],
-                   cwd=SITE, env=env, check=True)
+    if subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "seed_demo.py"), SITE],
+                      cwd=SITE, env=env).returncode:
+        sys.exit("\nSeeding the demo data failed (see above). Fix it, then run this again with --reset.")
 if not os.path.isdir(os.path.join(SITE, "Master Templates")):      # mock BarTender templates
     subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "seed_templates.py"), SITE],
                    cwd=SITE, env=env, check=True)

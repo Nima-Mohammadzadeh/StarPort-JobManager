@@ -43,7 +43,7 @@ Do not add placeholder values, "not set yet" switches or new features to work ar
 
 | Fact | Value | Source (file, row, or who said it) |
 |---|---|---|
-| Customer name, exactly as in the Z: drive customer folder and `lists.py` | | |
+| Customer name, exactly as in the Z: drive customer folder and `jobmanager/lists.py` | | |
 | Sample sheet or proof: the real file they sent (path) | | |
 | Column headers, exact text and order | | |
 | Each column: how it's built from the serial (copy the old Excel formula if there is one) | | |
@@ -88,7 +88,7 @@ Use a sheet key `<short>_seq` (e.g. `excelta_seq`). Every item is required.
 | 4 | `sheet_serials.py` | `SEQ_SHEETS["<key>"] = {"first": <last used + 1>, "max": <largest the width holds>, "limit": "..."}` with a comment saying where `first` came from (file and row). |
 | 5 | `app.py` `_seq_serial` | A branch that reads the serial back out of the EPC. **Required** (the shared tests fail without it): the last line is Excelta's "last 8 digits" fallback, so a missing branch gives the right roll but the wrong label number and FIRST/LAST call-out. |
 | 6 | `app.py` `_lookup` | Only if the EPC starts with `30` or isn't 8/24 long: route tags that start with **this sheet's fixed prefix** to `_lookup_sequential` before the SGTIN decode. Match on the prefix only; do not move the sequential lookup ahead of SGTIN for every tag. |
-| 7 | `lists.py` | The customer name, in alphabetical place, if not already there. |
+| 7 | `jobmanager/lists.py` | The customer name, in alphabetical place, if not already there. |
 | 8 | `README.md` | A "<Customer> data sheet" bullet after Excelta's: columns, how each is built, `<key>`, where the first number comes from, the limit. |
 | 9 | `CHANGELOG.md` | One line under **Unreleased → Added**. Do not bump the version (see CLAUDE.md). |
 | 10 | `docs/encoding-schemes/<Customer> - Encoding Scheme.docx` | New or updated in Step 0, matching what was built (first serial, columns, cell types). The README bullet names it. |
@@ -121,7 +121,7 @@ skip a shared test for one sheet or loosen it; fix the sheet, or stop and ask.
 
 Also update `tests/test_cdo.py` `test_meta_lists_both_sheets`: add the key to the expected set.
 
-Run `python -m pytest -q` and `node --test tests/*.js`; both must pass, and the shared test file must
+Run `python -m pytest -q -n auto --basetemp=<scratch>` and `node --test tests/*.js`; both must pass, and the shared test file must
 show the new key in its test names (`pytest -q tests/test_seq_sheet_contract.py -v | grep <key>`). To see
 the New job form with the new sheet, use the **encoding-floor-sandbox** skill, never the live app.
 

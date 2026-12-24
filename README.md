@@ -12,7 +12,7 @@ app, and a test checklist) is the separate **Job Manager 3.0 documentation**.
      (`\\10.44.4.15\Starport Tech Shared Drive\3 Encoding and Printing Files\Customers Encoding Files`).
    - `database` and `serial_registry` blank = next to `app.py` on the host.
 3. **New install only:** double-click `new_install.bat` once. It makes the empty database.
-4. Double-click `run.bat`. It installs Flask, openpyxl and waitress the first time.
+4. Double-click `run.bat`. It installs the Python packages it needs the first time.
 5. In Settings, set the **Backup folder** on the share. It also turns on the serial journal.
    Backups run every 6 hours by default (adjustable). Each zip is a full snapshot and is only
    kept as a good backup if its serial history checks out. To restore, see `RESTORE.md`.
@@ -139,4 +139,4 @@ is flagged as a conflict.
 | `seed_serials.py`, `.bat` | Find serials used before the app and reserve them |
 | `backup.py` | Snapshot zips and their serial check |
 | `restore_backup.py`, `.bat` | Emergency restore (see RESTORE.md) |
-| `tests/` | Automated tests (`pip install -r requirements-dev.txt`, then `python -m pytest -q -n auto`) |
+| `tests/` | Automated tests, in a git copy only (`pip install -r requirements-dev.txt`, then `python -m pytest -q -n auto`) |

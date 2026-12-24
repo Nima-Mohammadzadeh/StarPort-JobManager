@@ -14,7 +14,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ## [Unreleased]
 
 ### Changed
-- Updates install only what the app runs. Tests, design documents and the demo sandbox are no longer copied to the host PC; the next update removes them from the install and keeps a copy with that update's saved files.
+- Updates install only what the app runs, not the tests, design documents and demo sandbox. On a PC that has used `update.bat` before, the next update also removes the old copies and keeps them with that update's saved files. Close anything opened from the Job Manager folder before updating.
 
 ### Fixed
 - Templates: adding pictures from a zip failed with a server error when the host PC runs Python 3.10.

@@ -41,8 +41,8 @@ jobs:
         run: |
           mv release-notes.md "$RUNNER_TEMP/"
           git checkout --detach "$COMMIT"
-          pip install -r requirements.txt pytest pytest-xdist
-          python -m pytest -q -n auto -o tmp_path_retention_policy=none --basetemp="$RUNNER_TEMP/pytest"
+          pip install -r requirements-dev.txt
+          python -m pytest -q -n auto --basetemp="$RUNNER_TEMP/pytest"
 
       - name: Tag and publish
         if: steps.plan.outputs.needed == 'true'
