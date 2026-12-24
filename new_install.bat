@@ -7,9 +7,9 @@ echo copy the new files over your existing Job Manager folder instead.
 echo.
 choice /c YN /m "Create a new, empty database here"
 if errorlevel 2 exit /b 0
-python -c "import flask, openpyxl, waitress, segno" >nul 2>&1
+python -c "import flask, openpyxl, waitress, segno, pypdf" >nul 2>&1
 if errorlevel 1 (
-    echo Installing Flask, openpyxl, waitress and segno...
+    echo Installing the Python packages Job Manager needs...
     python -m pip install -r requirements.txt --quiet
 )
 python app.py --create-database
