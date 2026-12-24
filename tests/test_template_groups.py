@@ -6,7 +6,7 @@ import pytest
 
 import source
 
-G = source.load("template_groups")
+G = source.load("jobmanager.template_groups")
 
 
 @pytest.mark.parametrize("a, b", [

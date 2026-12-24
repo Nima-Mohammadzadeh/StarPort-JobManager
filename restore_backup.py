@@ -56,8 +56,8 @@ import serial_store as SS                      # noqa: E402
 import sheet_serials as SHEETS                 # noqa: E402
 import custom_sheets as CUSTOM                 # noqa: E402
 from generators import DATA_SHEETS             # noqa: E402
-import holds as HOLDS                          # noqa: E402
-import ready as READY                          # noqa: E402
+from jobmanager import holds as HOLDS                          # noqa: E402
+from jobmanager import ready as READY                          # noqa: E402
 import migrations as MIG                       # noqa: E402
 import backup                                  # noqa: E402
 from import_old import merge_registry          # noqa: E402

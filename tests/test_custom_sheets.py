@@ -157,7 +157,7 @@ def test_scan_and_printed_sample_find_the_label(jm):
                                 "data_sheet": key, "quantity": 40, "lpr": 20})
     hit = cl.post("/api/rewind/lookup", json={"raw": "BEEF000000000000000FFFF3"}).get_json()
     assert hit["result"] == "found" and hit["roll"]["label_no"] == 4 and hit["roll"]["roll_number"] == 1
-    import epc_sample
+    from jobmanager import epc_sample
     rng = [{"start": 0xFFFF0, "end": 0xFFFF0 + 39}]
     assert epc_sample.find({"data_sheet": key}, rng, "FFFF3") == 0xFFFF3
     assert epc_sample.find({"data_sheet": key}, rng, "00002") == 0x100002

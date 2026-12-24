@@ -7,7 +7,7 @@ import pytest
 
 import source
 
-Z = source.load("template_zip")
+Z = source.load("jobmanager.template_zip")
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"picture"
 JPG = b"\xff\xd8\xff" + b"picture"

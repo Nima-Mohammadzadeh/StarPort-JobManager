@@ -75,7 +75,7 @@ def block():
 def local_defaults(root):
     """Swap every built-in Z: folder in this copy of the app for one inside it that isn't there, also for tests that start app.py by itself."""
     swapped = 0
-    for path in glob.glob(os.path.join(root, "*.py")):
+    for path in glob.glob(os.path.join(root, "**", "*.py"), recursive=True):
         with open(path, encoding="utf-8", newline="") as f:
             text = f.read()
         new, n = re.subn(r'r"Z:\\', lambda m: f'r"{os.path.join(root, "no_share")}{os.sep}', text)

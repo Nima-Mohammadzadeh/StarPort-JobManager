@@ -7,9 +7,9 @@ template by itself, worked out from the job each time; people close the rest, an
 jobs.ready_state is empty for a job without a checklist, 'open' until it starts, then 'passed'. When a job
 passes, the app's own lines are saved too, so later edits don't change what was checked.
 """
-import epc_sample as SAMPLE
-import job_proof as JPROOF
-import ribbon as RIBBON
+from jobmanager import epc_sample as SAMPLE
+from jobmanager import job_proof as JPROOF
+from jobmanager import ribbon as RIBBON
 
 LOCATIONS = ["Stage 1", "Stage 2", "Shelf"]
 # key, title, hold reason, answers a person picks from (None = a plain tick; app lines list their by-hand answers), app line

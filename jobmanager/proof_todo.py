@@ -9,7 +9,7 @@ from datetime import timedelta
 
 import proof_library as PLIB
 from proof_library import upc_key as _key
-from attention import OPEN, due_iso
+from jobmanager.attention import OPEN, due_iso
 
 SLOW_DAYS = 5          # with the customer longer than this turns amber
 SOON_DAYS = 2          # a draft needed today or within this many days turns amber

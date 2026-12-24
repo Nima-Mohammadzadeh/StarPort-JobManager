@@ -41,7 +41,7 @@ from generators import (validate_upc, production_qty, roll_plan, roll_plan_plain
                         generate_db_files, generate_go2_files, generate_cdo_files, generate_seq_files, DATA_SHEETS, GO2_SHEET, CDO_SHEET, SEQ_SHEET_KEYS, SEQ_FORMATS,
                         sheet_customer, qc_file_name, roll_plan_seq, read_go2_epcs, GO2_PREFIX, VENTURE_SHEET, VENTURE_PREFIX, CDO_EPC_LEN, go2_file_names, sheet_size_error, generate_qc_sheet, qc_html, _safe_name, safe_folder_name, sheet_for_customer, sheet_columns)
 import db as DB
-from job_build import Build, Stop, refuse
+from jobmanager.job_build import Build, Stop, refuse
 import migrations as MIG
 import serial_registry as R
 import serial_store as SS
@@ -50,24 +50,24 @@ import backup
 import proofs as PROOFS
 import proof_library as PLIB
 import proof_pdf as PROOF_PDF
-import proof_todo as PTODO
+from jobmanager import proof_todo as PTODO
 from safe import inside
 import rollprint as ROLLPRINT
-import holds as HOLDS
-import job_proof as JPROOF
+from jobmanager import holds as HOLDS
+from jobmanager import job_proof as JPROOF
 import host_stop
-import ready as READY
-import epc_sample as SAMPLE
-import attention as ATTN
+from jobmanager import ready as READY
+from jobmanager import epc_sample as SAMPLE
+from jobmanager import attention as ATTN
 from generators import decode_epc
 from checklist_generator import generate_checklist_html
-from lists import CUSTOMERS, LABEL_SIZES, RIBBONS
-import stock_parts as STOCK
-import ribbon as RIBBON
+from jobmanager.lists import CUSTOMERS, LABEL_SIZES, RIBBONS
+from jobmanager import stock_parts as STOCK
+from jobmanager import ribbon as RIBBON
 import custom_sheets as CUSTOM
-import data_rolls as DATA_ROLLS
-import template_groups as TGROUPS
-import template_zip as TZIP
+from jobmanager import data_rolls as DATA_ROLLS
+from jobmanager import template_groups as TGROUPS
+from jobmanager import template_zip as TZIP
 import help_pages as HELP
 import help_store as HELP_STORE
 import update_check as UPDATES

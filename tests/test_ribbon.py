@@ -5,7 +5,7 @@ import pytest
 
 import source
 
-R = source.load("ribbon")
+R = source.load("jobmanager.ribbon")
 
 
 @pytest.mark.parametrize("material, code", [("Paper", "AWXFH"), ("BOPP", "AXR1"), ("HDPE", "AXR1"), ("Clear Wet", "AWR1"),

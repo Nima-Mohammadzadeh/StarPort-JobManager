@@ -5,7 +5,7 @@ import os, math, json
 from html import escape as _esc
 from datetime import datetime
 
-import ribbon as RIBBON
+from jobmanager import ribbon as RIBBON
 from generators import safe_folder_name
 from safe import explain, inside
 

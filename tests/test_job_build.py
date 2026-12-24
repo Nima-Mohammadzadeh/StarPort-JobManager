@@ -5,7 +5,7 @@ import pytest
 
 import source
 
-JB = source.load("job_build")
+JB = source.load("jobmanager.job_build")
 
 
 def test_stop_undoes_everything_newest_first_and_carries_the_answer():

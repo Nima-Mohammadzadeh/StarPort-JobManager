@@ -11,10 +11,10 @@ import json
 import re
 from datetime import datetime, timedelta
 
-import holds as HOLDS
-import job_proof as JPROOF
+from jobmanager import holds as HOLDS
+from jobmanager import job_proof as JPROOF
 import proof_library as PLIB
-from holds import next_working_day
+from jobmanager.holds import next_working_day
 
 KINDS = ["running", "complete", "hold", "due", "proof", "late"]
 OPEN = "j.status IN ('Pending','In Progress','On Hold') AND j.archived_at IS NULL"

@@ -29,7 +29,8 @@ BACK_UP = ("import sys, app; app.SS.set_journal_dir(app.get_settings()['backup_d
            "r = app.make_backup(sys.argv[1]); print(r.get('error') or r['file']); sys.exit(not r['success'])")
 UPGRADE = "import app; app.init_db()"
 MUST_HAVE = {"VERSION", "app.py", "config.py", "run.bat", "requirements.txt"}
-NOT_FOR_THE_HOST = {"tests", "docs", "mock_demo", ".claude", ".github"}
+NOT_FOR_THE_HOST = {"tests", "docs", "mock_demo", ".claude", ".github"}             # folders
+DEV_ONLY = {"CLAUDE.md", "pytest.ini", "requirements-dev.txt", ".gitignore", ".gitattributes"}      # files
 
 
 @pytest.fixture
@@ -37,7 +38,7 @@ def U():
     return conftest.load_updater()
 
 
-def release_files():
+def release_files(left_out_too=False):
     """The files GitHub puts in a release zip: everything tracked, less what .gitattributes marks export-ignore."""
     def git(*args, **more):
         return subprocess.run(["git", "-C", SRC, *args], check=True, capture_output=True, text=True, encoding="utf-8", **more).stdout
@@ -50,7 +51,8 @@ def release_files():
     paths = sorted({"/".join(n.split("/")[:k]) for n in tracked for k in range(1, n.count("/") + 2)})      # files and their folders
     answer = git("check-attr", "-z", "--stdin", "export-ignore", input="\0".join(paths)).split("\0")
     left_out = {answer[i] for i in range(0, len(answer) - 2, 3) if answer[i + 2] == "set"}
-    return sorted(n for n in tracked if not any("/".join(n.split("/")[:k]) in left_out for k in range(1, n.count("/") + 2)))
+    kept = sorted(n for n in tracked if not any("/".join(n.split("/")[:k]) in left_out for k in range(1, n.count("/") + 2)))
+    return sorted(set(tracked) - set(kept)) if left_out_too else kept
 
 
 def copy_release(root):
@@ -110,6 +112,12 @@ def test_a_release_leaves_out_what_the_host_never_runs():
     assert not [n for n in release_files() if n.lower().endswith((".png", ".jpg"))]
 
 
+def test_only_the_named_files_and_folders_are_left_out():
+    """A new export-ignore line must not take away something the app reads, such as help/ or static/."""
+    surprise = [n for n in release_files(left_out_too=True) if n.split("/")[0] not in NOT_FOR_THE_HOST and n not in DEV_ONLY]
+    assert not surprise, surprise
+
+
 def test_the_updater_unpacks_the_release(U, tmp_path):
     files = release_files()
     with zipfile.ZipFile(tmp_path / "release.zip", "w", zipfile.ZIP_DEFLATED) as z:
@@ -132,3 +140,107 @@ def test_an_app_made_only_of_release_files_works(tmp_path):
         assert h.app.make_backup("check")["success"]
     finally:
         conftest.forget_app()
+
+
+# ── A release that moves files ────────────────────────────────────────────────
+# An update only deletes a file that an earlier update wrote down in .update.json. On a host's first update there is
+# no such list, so the old copy of a moved module stays in the top folder next to the new one.
+def moved_modules(root):
+    """(folder, name) of every module that lives in a folder of app code, e.g. ("jobmanager", "holds")."""
+    return sorted((pkg, f[:-3]) for pkg in os.listdir(root) if os.path.isfile(os.path.join(root, pkg, "__init__.py"))
+                  for f in os.listdir(os.path.join(root, pkg)) if f.endswith(".py") and f != "__init__.py")
+
+
+BROKEN = 'raise RuntimeError("the old copy of a moved module was loaded")\n'
+USE_THE_APP = ("import app; app.init_db(); c = app.app.test_client(); "
+               "bad = [p for p in ('/', '/floor', '/rewind', '/api/meta', '/api/jobs', '/api/attention') if c.get(p).status_code != 200]; "
+               "print(bad); raise SystemExit(bool(bad))")
+
+
+def old_layout(root):
+    """Turn a new install into what a host has before the update: the moved modules in the top folder, no folders of code."""
+    names = []
+    for pkg, name in moved_modules(root):
+        with open(os.path.join(root, name + ".py"), "w", encoding="utf-8") as fh:
+            fh.write(BROKEN)
+        names.append(name + ".py")
+    for pkg in {pkg for pkg, _ in moved_modules(root)}:
+        shutil.rmtree(os.path.join(root, pkg))
+    return names
+
+
+def test_no_module_is_in_two_places():
+    assert moved_modules(SRC), "the folder of smaller modules is gone; update these tests"
+    twice = [name for _pkg, name in moved_modules(SRC) if os.path.isfile(os.path.join(SRC, name + ".py"))]
+    assert not twice, twice
+
+
+def test_a_first_update_that_leaves_old_copies_behind_still_works(U, jm):
+    """No .update.json yet: the old files stay. The app must never load them."""
+    left = []
+    for _pkg, name in moved_modules(jm.root):
+        with open(os.path.join(jm.root, name + ".py"), "w", encoding="utf-8") as fh:
+            fh.write(BROKEN)
+        left.append(name)
+    assert len(left) >= 13
+    U.run_in_app(jm.root, UPGRADE)
+    U.run_in_app(jm.root, BACK_UP, "after-update")
+    assert U.run_in_app(jm.root, USE_THE_APP) == "[]"
+    for script in ("restore_backup", "import_old", "seed_serials"):          # the tools people run by hand
+        U.run_in_app(jm.root, f"import {script}")
+
+
+@pytest.mark.parametrize("has_list", [True, False], ids=["later update", "first update"])
+def test_the_updater_moves_an_old_install_to_the_new_layout_and_back(U, jm, tmp_path, has_list):
+    release = copy_release(str(tmp_path / "release"))
+    files = release_files()
+    root = jm.root
+    for name in os.listdir(root):                                # keep only what a release puts on a host, plus its data
+        if name not in {n.split("/")[0] for n in files} | {"config.ini", "local.db", "serial_registry", "customers", "share_backups"} \
+                and not name.startswith("local.db"):
+            path = os.path.join(root, name)
+            shutil.rmtree(path) if os.path.isdir(path) else os.remove(path)
+    no_share_copy = {n: open(os.path.join(root, *n.split("/")), "rb").read() for n in files}      # this install's Z: folders are swapped
+    for n, data in no_share_copy.items():
+        with open(os.path.join(release, *n.split("/")), "wb") as fh:
+            fh.write(data)
+    old_files = old_layout(root)
+    before = sorted(set(files) - {f"{p}/{n}.py" for p, n in moved_modules(release)} - {f"{p}/__init__.py" for p, _ in moved_modules(release)} | set(old_files))
+    if has_list:
+        U.write_state(root, {"from": "0.0.1", "to": "0.0.2", "saved": "backups/none", "replaced": [], "added": [], "removed": [],
+                             "files": before, "done": True})
+    was = {n: open(os.path.join(root, *n.split("/")), "rb").read() for n in before}
+    saved = U.new_saved_folder(root, "0.0.2")
+    U.copy_db(jm.config.DB_PATH, os.path.join(saved, "database.db"))
+
+    U.apply_files(root, release, files, saved, "0.0.2", "9.9.9", set())
+    for name in old_files:
+        assert os.path.exists(os.path.join(root, name)) is not has_list, name      # deleted only when the list knew them
+    for pkg, name in moved_modules(release):
+        assert os.path.isfile(os.path.join(root, pkg, name + ".py"))
+    U.run_in_app(root, UPGRADE)
+    assert U.run_in_app(root, USE_THE_APP) == "[]"
+
+    U.put_back(root, U.read_state(root))                         # revert.bat
+    assert {n: open(os.path.join(root, *n.split("/")), "rb").read() for n in before} == was
+    assert not [n for pkg, name in moved_modules(release) for n in [os.path.join(root, pkg, name + ".py")] if os.path.exists(n)]
+
+
+def test_nothing_imports_a_moved_module_by_its_old_name(jm):
+    """`import holds` would load a stale copy left in the top folder. It must be `from jobmanager import holds`."""
+    import ast
+    moved = {name for _pkg, name in moved_modules(jm.root)}
+    wrong = []
+    for folder, dirs, names in os.walk(jm.root):
+        dirs[:] = [d for d in dirs if d not in ("__pycache__", "customers", "share_backups", "serial_registry")]
+        for f in names:
+            if not f.endswith(".py"):
+                continue
+            path = os.path.join(folder, f)
+            with open(path, encoding="utf-8") as fh:
+                tree = ast.parse(fh.read())
+            for node in ast.walk(tree):
+                tops = ([a.name.split(".")[0] for a in node.names] if isinstance(node, ast.Import)
+                        else [node.module.split(".")[0]] if isinstance(node, ast.ImportFrom) and node.module and not node.level else [])
+                wrong += [f"{os.path.relpath(path, jm.root)}:{node.lineno} {t}" for t in tops if t in moved]
+    assert not wrong, wrong
