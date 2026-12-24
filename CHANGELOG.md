@@ -13,6 +13,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+## [3.15.1] - 2026-12-23
+
 ### Changed
 - All pages: corners now follow one set of sizes. Cards are a little squarer, and boxes, buttons and tags inside them are squarer again.
 - Rewind and Floor: cards, buttons and scan boxes are less round, to match the main app. The Rewind filter buttons no longer look like status labels.
