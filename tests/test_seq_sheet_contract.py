@@ -5,7 +5,6 @@ These tests run once per sheet in generators.SEQ_SHEET_KEYS, so a new customer s
 moment it is registered. The customer's own test file only has to prove the format is theirs (rows
 copied from their real sheet). See .claude/skills/add-customer-data-sheet.
 """
-import importlib
 import os
 import re
 import sys
@@ -14,18 +13,13 @@ import threading
 import pytest
 from openpyxl import load_workbook
 
-SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+import source
 
 
 def _sheets():
     """(key, customer) for every sequential sheet, read from the source tree at collection time."""
-    sys.path.insert(0, SRC)
-    try:
-        g = importlib.import_module("generators")
-        return [(k, g.DATA_SHEETS[k]["customer"]) for k in g.SEQ_SHEET_KEYS]
-    finally:
-        sys.path.remove(SRC)
-        sys.modules.pop("generators", None)
+    g = source.load("generators")
+    return [(k, g.DATA_SHEETS[k]["customer"]) for k in g.SEQ_SHEET_KEYS]
 
 
 # A sheet set up in Tools (custom_sheets.py) must keep the same rules. The fixture below saves it into each test's own app.

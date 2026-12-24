@@ -1,13 +1,11 @@
 """job_build.Build: remembers what a job has taken so far and can undo it in one place."""
-import importlib
 import os
-import sys
 
 import pytest
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-JB = importlib.import_module("job_build")
-sys.path.pop(0)
+import source
+
+JB = source.load("job_build")
 
 
 def test_stop_undoes_everything_newest_first_and_carries_the_answer():

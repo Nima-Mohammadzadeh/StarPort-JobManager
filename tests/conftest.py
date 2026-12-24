@@ -15,8 +15,41 @@ import no_share
 no_share.block()
 
 SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-APP_MODULES = ("config", "db", "migrations", "job_build", "serial_registry", "serial_store", "sheet_serials", "generators", "custom_sheets", "checklist_generator", "data_rolls",
-               "lists", "stock_parts", "proofs", "rollprint", "holds", "job_proof", "ready", "epc_sample", "attention", "host_stop", "proof_library", "proof_todo", "proof_pdf", "help_pages", "help_store", "update", "update_check", "app", "backup", "restore_backup", "import_old")
+
+def _app_modules():
+    """Every module and package of the app, read from the folder so a new file is never left out."""
+    names = set()
+    for entry in os.listdir(SRC):
+        path = os.path.join(SRC, entry)
+        if entry.endswith(".py"):
+            names.add(entry[:-3])
+        elif os.path.isfile(os.path.join(path, "__init__.py")):
+            names.add(entry)
+    return frozenset(names)
+
+
+APP_MODULES = _app_modules()
+FROM_THE_CHECKOUT = {"update"}          # the updater never imports the app; release_plan.py loads it by name
+
+
+def forget_app():
+    """Drop every loaded app module, so the next import comes from the install that asks for it."""
+    for name in list(sys.modules):
+        if name.split(".")[0] in APP_MODULES:
+            del sys.modules[name]
+
+
+def from_the_checkout():
+    """App modules loaded from the repo itself and not from a test's own copy."""
+    found = []
+    for name, module in list(sys.modules.items()):
+        path = getattr(module, "__file__", None)
+        if not path or name.split(".")[0] not in APP_MODULES - FROM_THE_CHECKOUT:
+            continue
+        folder = os.path.dirname(os.path.abspath(path))
+        if folder == SRC or (os.path.dirname(folder) == SRC and os.path.basename(folder) in APP_MODULES):
+            found.append(name)
+    return sorted(found)
 
 
 # No test may reach a real printer. The test config turns printing off; this is the backstop, in place for the whole run
@@ -60,6 +93,19 @@ def no_printing():
 
 
 @pytest.fixture(autouse=True)
+def own_copy_only():
+    """Fail the test that ran app code from the repo itself. There, config.py reads the real config.ini (or makes one)
+    and points at the real database and serial registry. Use the jm fixture, or source.load() for a module that
+    stands alone."""
+    path = list(sys.path)
+    yield
+    sys.path[:] = path                  # some app scripts add their own folder; the next test must not find it
+    loaded = from_the_checkout()
+    forget_app()
+    assert not loaded, f"App code was imported from the repo, not from the test's own copy: {loaded}"
+
+
+@pytest.fixture(autouse=True)
 def off_the_share():
     """Fail the test that tried to use Z: or a network path."""
     no_share.TRIED.clear()
@@ -85,8 +131,7 @@ class JM:
 
     def load(self):
         """(Re)import the app modules from this install."""
-        for m in APP_MODULES:
-            sys.modules.pop(m, None)
+        forget_app()
         sys.path.insert(0, self.root)
         try:
             self.config = importlib.import_module("config")
@@ -153,5 +198,4 @@ def jm(tmp_path):
     h.load()
     h.set_backup_dir()
     yield h
-    for m in APP_MODULES:
-        sys.modules.pop(m, None)
+    forget_app()

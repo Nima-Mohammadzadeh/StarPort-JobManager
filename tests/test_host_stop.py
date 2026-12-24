@@ -4,6 +4,8 @@ import time
 
 import pytest
 
+import source
+
 SAVE = ("/api/settings", {"encoders": "Sam"})
 
 
@@ -94,7 +96,7 @@ def test_a_second_stop_cannot_reopen_saving(web):
 
 def test_a_second_copy_of_the_app_keeps_the_running_apps_token(tmp_path):
     import socket
-    import host_stop
+    host_stop = source.load("host_stop")
     with socket.socket() as running:
         running.bind(("127.0.0.1", 0))
         running.listen()
@@ -105,7 +107,7 @@ def test_a_second_copy_of_the_app_keeps_the_running_apps_token(tmp_path):
 
 def test_a_download_still_being_sent_counts_as_unfinished(monkeypatch):
     import socket
-    import host_stop
+    host_stop = source.load("host_stop")
     from waitress.server import create_server
     size = 30_000_000
 

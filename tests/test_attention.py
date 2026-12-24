@@ -267,13 +267,8 @@ def test_items_have_keys_and_facts(jm):
     assert isinstance(json.loads(it["facts"]), list)
 
 
-def test_due_iso():
-    import importlib, sys, os
-    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    try:
-        attention = importlib.import_module("attention")
-    finally:
-        sys.path.pop(0)
+def test_due_iso(jm):
+    import attention
     for s in ("2026-12-21", "12/21/26", "12/21/2026", "12.21.26", "2026-12-21 00:00"):
         assert attention.due_iso(s) == "2026-12-21", s
     for s in ("soon", "", None, "13/45/26"):

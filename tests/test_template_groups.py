@@ -4,7 +4,9 @@ import time
 
 import pytest
 
-import template_groups as G
+import source
+
+G = source.load("template_groups")
 
 
 @pytest.mark.parametrize("a, b", [
