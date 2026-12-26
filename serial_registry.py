@@ -134,24 +134,44 @@ def _release_file_lock(lock_path: str) -> None:
 
 
 # ── Registry I/O ──────────────────────────────────────────────────────────────
-def _read_last_end(upc: str) -> int | None:
-    path = _registry_path(upc)
-    if not os.path.isfile(path):
+def _number(text: str) -> int | None:
+    """A serial or quantity as typed ("26,000,000,001" too), or None when it isn't a whole number."""
+    try:
+        n = int(text.replace(",", ""))
+    except ValueError:
         return None
-    last_end = None
+    return n if n >= 0 else None
+
+
+def _used_by(line: str) -> dict | None:
+    """The serials one registry line uses up: {job_number, start, end}, or None for a comment or a line without any.
+    Lines typed by hand, in an older format or cut short count too. What can't be read is taken the safe way, so more
+    counts as used and never less: a missing quantity doesn't matter, and without a start everything up to the end counts."""
+    line = line.strip()
+    parts = [p.strip() for p in line.split("|")]
+    if line.startswith("#") or len(parts) < 4:
+        return None
+    start, end = _number(parts[2]), _number(parts[3])
+    if end is None:
+        qty = _number(parts[4]) if len(parts) > 4 else None
+        end = start + qty - 1 if start and qty else start
+    if end is None:
+        return None
+    start = 1 if start is None else start
+    return {"job_number": parts[1] or "a line without a job number", "start": min(start, end), "end": max(start, end)}
+
+
+def used_ranges(upc: str) -> list[dict]:
+    """Every range this UPC's registry file says is used, also from lines read_records() has to leave out."""
+    path = _registry_path(upc.strip())
+    if not os.path.isfile(path):
+        return []
     with open(path, "r", encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if not line or line.startswith("#"):
-                continue
-            parts = [p.strip() for p in line.split("|")]
-            if len(parts) >= 4:
-                try:
-                    end = int(parts[3])
-                    last_end = end if last_end is None else max(last_end, end)
-                except ValueError:
-                    pass
-    return last_end
+        return [r for r in map(_used_by, f) if r]
+
+
+def _read_last_end(upc: str) -> int | None:
+    return max((r["end"] for r in used_ranges(upc)), default=None)
 
 
 def _append_allocation(upc: str, job_number: str,
@@ -265,7 +285,7 @@ def allocate_range(upc: str, job_number: str, start: int, adjusted_qty: int,
     with _thread_lock_for(upc):
         lock_path = _acquire_file_lock(upc)
         try:
-            clash = overlapping(read_records(upc), start, end)
+            clash = overlapping(used_ranges(upc), start, end)
             if clash:
                 raise SerialOverlap(start, end, clash)
             last_end = _read_last_end(upc)
@@ -307,7 +327,8 @@ def peek_next_start(upc: str) -> int:
 
 
 def read_records(upc: str) -> list[dict]:
-    """All allocation lines for one UPC (reads only that UPC's file)."""
+    """All complete allocation lines for one UPC (reads only that UPC's file). To see whether a serial is used, ask
+    used_ranges(): it also counts lines that are incomplete."""
     path = _registry_path(upc.strip())
     out = []
     if not os.path.isfile(path):

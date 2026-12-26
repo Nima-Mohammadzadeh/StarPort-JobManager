@@ -207,7 +207,7 @@ def used_ranges(upc, conn=None, include_registry=True):
                 for r in conn.execute('SELECT job_number, start, "end" FROM serial_allocations WHERE upc=?', (upc,))]
         rows += _journal_ranges(upc) + _jobs_ranges(conn, upc)
         if include_registry and registry_ok()[0]:
-            rows += [{"job_number": r["job_number"], "start": r["start"], "end": r["end"]} for r in R.read_records(upc)]
+            rows += R.used_ranges(upc)
         return rows
     finally:
         if own:
@@ -449,7 +449,7 @@ def sync_pending():
                 'SELECT id, upc, job_number, start, "end", qty, note, created_at FROM serial_allocations '
                 'WHERE registry_state=0 ORDER BY id')]
             for row in rows:
-                clash = [r for r in R.read_records(row["upc"])
+                clash = [r for r in R.used_ranges(row["upc"])
                          if (r["job_number"], r["start"]) != (row["job_number"], row["start"])
                          and r["start"] <= row["end"] and row["start"] <= r["end"]]
                 if clash:
