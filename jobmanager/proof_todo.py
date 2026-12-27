@@ -7,8 +7,8 @@ A job and a proof belong together when their UPC is the same. Customer names oft
 import json
 from datetime import timedelta
 
-import proof_library as PLIB
-from proof_library import upc_key as _key
+from jobmanager.proofs import proof_library as PLIB
+from jobmanager.proofs.proof_library import upc_key as _key
 from jobmanager.attention import OPEN, due_iso
 
 SLOW_DAYS = 5          # with the customer longer than this turns amber

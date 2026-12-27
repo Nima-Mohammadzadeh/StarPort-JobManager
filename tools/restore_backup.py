@@ -3,10 +3,10 @@ restore_backup.py — put a backup back (emergencies only)
 ========================================================
 Usage (stop Job Manager first):
 
-    python restore_backup.py "<backup zip>"                 preview only, nothing changes
-    python restore_backup.py "<backup zip>" --apply         restore (asks if needed)
-    python restore_backup.py "<zip>" --apply --keep-new-work   keep jobs made/changed since the backup
-    python restore_backup.py "<zip>" --apply --drop-new-work   take the backup's jobs exactly
+    python tools/restore_backup.py "<backup zip>"                 preview only, nothing changes
+    python tools/restore_backup.py "<backup zip>" --apply         restore (asks if needed)
+    python tools/restore_backup.py "<zip>" --apply --keep-new-work   keep jobs made/changed since the backup
+    python tools/restore_backup.py "<zip>" --apply --drop-new-work   take the backup's jobs exactly
 
 Or drag the zip onto restore_backup.bat.
 
@@ -48,7 +48,7 @@ from contextlib import closing
 from datetime import datetime
 from urllib.parse import quote
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # the app folder
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
@@ -58,12 +58,12 @@ import serial_registry as R                    # noqa: E402
 import serial_store as SS                      # noqa: E402
 import sheet_serials as SHEETS                 # noqa: E402
 import custom_sheets as CUSTOM                 # noqa: E402
-from generators import DATA_SHEETS             # noqa: E402
+from jobmanager.output.generators import DATA_SHEETS             # noqa: E402
 from jobmanager import stock_parts as STOCK                          # noqa: E402
 import migrations as MIG                       # noqa: E402
-import help_store as HELP_STORE                # noqa: E402
+from jobmanager.help import help_store as HELP_STORE                # noqa: E402
 import backup                                  # noqa: E402
-from import_old import merge_registry          # noqa: E402
+from tools.import_old import merge_registry          # noqa: E402
 
 JOB_TABLES = ("job_additions", "job_rolls", "job_notes", "job_holds", "job_ready")      # job_additions first: rolls point at it
 

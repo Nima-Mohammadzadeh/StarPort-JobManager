@@ -146,7 +146,7 @@ def _jobs_last_end(conn, upc):
     """Fourth safety net: the highest serial any job in the database used for this UPC,
     worked out from its start serial and quantity. Protects against a registry folder
     that was never copied or was lost."""
-    from generators import production_qty
+    from jobmanager.output.generators import production_qty
     best = None
     for r in conn.execute("SELECT start_serial, quantity, overage_pct FROM jobs WHERE upc=? AND start_serial IS NOT NULL", (upc,)):
         if r[0] and r[1]:
@@ -186,7 +186,7 @@ def _journal_ranges(upc):
 
 
 def _jobs_ranges(conn, upc):
-    from generators import production_qty
+    from jobmanager.output.generators import production_qty
     out = []
     for r in conn.execute("SELECT job_number, start_serial, quantity, overage_pct FROM jobs "
                           "WHERE upc=? AND start_serial IS NOT NULL", (upc,)):
@@ -382,7 +382,7 @@ def registry_gaps():
     file — usually a serial_registry folder that wasn't copied. Returns a list."""
     if not registry_ok()[0]:
         return []
-    from generators import production_qty
+    from jobmanager.output.generators import production_qty
     conn = DB.open()
     try:
         ends = {}

@@ -5,8 +5,8 @@ encoding team. One host PC runs it on port 5050; everyone else uses a browser.
 
 # Never touch production data or serials
 
-- Never run the real `app.py`, `run.bat`, `run.sh`, `update.bat`, `revert.bat`, `new_install.bat`, `seed_serials.py`, `import_old.py` or
-  `restore_backup.py` against a real install. Starting the real app can create folders on the share, start
+- Never run the real `app.py`, `run.bat`, `run.sh`, `update.bat`, `revert.bat`, `new_install.bat`, or the scripts in `tools/`
+  (`seed_serials.py`, `import_old.py`, `restore_backup.py`) against a real install. Starting the real app can create folders on the share, start
   backups and write to the real serial registry.
 - Never read from or write to `local.db`, `serial_registry/`, `backups/`, a real `config.ini`, or any `Z:` /
   `\\10.44.4.15` path. These hold live customer jobs and the serial history.
@@ -44,8 +44,9 @@ node --test tests/<name>_test.js        # front-end logic tests; pytest also run
 - The Tests workflow runs the suite on every pull request (Windows and Linux).
 - The updater already on the host PC installs the new release and then calls into it, so `app.py`, `config.py`,
   `run.bat`, `VERSION` and `requirements.txt` stay in the top folder and `app.init_db`, `app.make_backup`,
-  `app.get_settings`, `app.SS` keep their names (`tests/test_update_contract.py`). Smaller modules go in `jobmanager/`
-  and are imported as `from jobmanager import holds`, never `import holds`.
+  `app.get_settings`, `app.SS` keep their names (`tests/test_update_contract.py`). Other modules go in `jobmanager/`
+  (proofs, help and output have their own folders there) and are imported by their full path, `from jobmanager import holds`,
+  never `import holds`: a file loaded under two names would have two locks.
 - `-n auto` runs the tests on every CPU core; leave it off to run one at a time. Tests must not depend on each other.
 - The full suite takes about two and a half minutes. The slowest tests are `tests/test_mock_demo.py` (about 20 s: it
   seeds the whole demo sandbox) and `tests/test_go2.py` (about 15 s: it writes a 100,050-row GO2 sheet on purpose to

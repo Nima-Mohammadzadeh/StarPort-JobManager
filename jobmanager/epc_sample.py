@@ -6,7 +6,7 @@ job's own serial numbers. GO2 EPCs are random, so those are looked up in the job
 """
 import re
 
-from generators import CDO_SHEET, GO2_SHEET, SEQ_FORMATS, generate_epc
+from jobmanager.output.generators import CDO_SHEET, GO2_SHEET, SEQ_FORMATS, generate_epc
 
 MIN = 5
 

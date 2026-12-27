@@ -65,8 +65,8 @@ def from_the_checkout():
         path = getattr(module, "__file__", None)
         if not path or name.split(".")[0] not in APP_MODULES - FROM_THE_CHECKOUT:
             continue
-        folder = os.path.dirname(os.path.abspath(path))
-        if folder == SRC or (os.path.dirname(folder) == SRC and os.path.basename(folder) in APP_MODULES):
+        inside = os.path.relpath(os.path.abspath(path), SRC).split(os.sep)
+        if len(inside) == 1 or inside[0] in APP_MODULES:            # a test's own copy may sit under the repo too, but not in these
             found.append(name)
     return sorted(found)
 
@@ -136,7 +136,7 @@ def off_the_share():
 
 def _upc(n):
     """A valid 12-digit UPC from a number (correct check digit)."""
-    from generators import upc_check_digit
+    from jobmanager.output.generators import upc_check_digit
     first11 = f"0{(810000000 + n):010d}"[-11:]
     return first11 + str(upc_check_digit(first11))
 
@@ -174,7 +174,7 @@ class JM:
         """The restore tool module from this install (shares the loaded app modules)."""
         sys.path.insert(0, self.root)
         try:
-            return importlib.import_module("restore_backup")
+            return importlib.import_module("tools.restore_backup")
         finally:
             sys.path.remove(self.root)
 

@@ -124,19 +124,18 @@ is flagged as a conflict.
 | `migrations.py` | Database version and the numbered steps that update it, each run once |
 | `serial_store.py` | Registry + database copy + journal, health, sync |
 | `serial_registry.py` | Per-UPC registry files with locks |
-| `generators.py` | EPC encoding, UPC checks, databases, roll plans, QC sheet |
-| `checklist_generator.py` | Encoding checklist |
 | `config.py`, `config.ini.example` | Paths and port |
 | `jobmanager/` | The smaller modules: holds, the ready checklist, needs attention, ribbon, stock list, template grouping, starter lists, and undoing a half-made job |
-| `help_pages.py`, `help_store.py`, `help/` | Help pages, What's new, team tips and page feedback |
+| `jobmanager/proofs/` | Proofs library, the proof PDF, and finding, copying and printing a job's proof |
+| `jobmanager/output/` | EPC encoding and UPC checks, databases, roll plans, QC sheet, checklist, printing the roll sheet |
+| `jobmanager/help/`, `help/` | Help pages, What's new, team tips and page feedback |
+| `restore_backup.bat` | Emergency restore (see RESTORE.md) |
+| `tools/` | Run by hand with the app closed: the restore script, `import_old.bat` (bring data over from the old app), `seed_serials.bat` (reserve serials used before the app) |
 | `templates/index.html` | The desktop interface |
 | `templates/rewind.html` | The rewind operators' page (tablets, phones) |
 | `templates/floor.html` | The encoders' page for Zebra RFID handhelds |
 | `run.bat`, `run.sh` | Start the app |
 | `update_check.py` | Looks for a newer release, for the alert on the main screen |
 | `new_install.bat` | Make the empty database for a brand-new install (once) |
-| `import_old.py`, `.bat` | Bring data over from the old app |
-| `seed_serials.py`, `.bat` | Find serials used before the app and reserve them |
 | `backup.py` | Snapshot zips and their serial check |
-| `restore_backup.py`, `.bat` | Emergency restore (see RESTORE.md) |
 | `tests/` | Automated tests, in a git copy only (`pip install -r requirements-dev.txt`, then `python -m pytest -q -n auto`) |

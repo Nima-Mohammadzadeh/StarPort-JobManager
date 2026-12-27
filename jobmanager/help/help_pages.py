@@ -15,11 +15,12 @@ import os
 import re
 import threading
 
-HELP_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "help")
+APP_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+HELP_DIR = os.path.join(APP_ROOT, "help")
 WI_DIR = os.path.join(HELP_DIR, "work_instructions")
 APP_DIR = os.path.join(HELP_DIR, "app")
 IMG_DIR = os.path.join(HELP_DIR, "img")
-CHANGELOG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "CHANGELOG.md")
+CHANGELOG = os.path.join(APP_ROOT, "CHANGELOG.md")
 PDF_NAME = "Starport_Encoding_Team_Master_Work_Instructions.pdf"
 NEWS_VERSIONS = 8          # What's new shows this many releases
 

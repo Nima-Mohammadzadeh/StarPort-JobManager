@@ -29,7 +29,7 @@ def _cdo(jm, n, qty, **kw):
 
 
 def test_epc_is_dec2hex_8():
-    g = source.load("generators")
+    g = source.load("jobmanager.output.generators")
     assert g.cdo_epc(3768662565) == "E0A13A25"          # first row of the sample sheet
     assert g.cdo_epc(3768677564) == "E0A174BC"          # last row
     assert g.cdo_epc(255) == "000000FF"
@@ -104,7 +104,7 @@ def test_series_survives_losing_one_record(jm):
 
 
 def test_failed_sheet_leaves_a_gap_never_a_repeat(jm, monkeypatch):
-    import generators as g
+    from jobmanager.output import generators as g
     def boom(*a, **k): raise ValueError("disk full")
     monkeypatch.setattr(g, "verify_cdo_file", boom)
     monkeypatch.setattr(jm.app, "generate_cdo_files", g.generate_cdo_files)

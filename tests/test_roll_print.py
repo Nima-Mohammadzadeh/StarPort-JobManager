@@ -6,7 +6,8 @@ import pytest
 
 @pytest.fixture
 def host(jm, monkeypatch, tmp_path):
-    import rollprint, proofs
+    from jobmanager.output import rollprint
+    from jobmanager.proofs import proofs
     printed, made = [], []
     monkeypatch.setattr(rollprint, "ROLL_SHEET_PRINT", "host")
     monkeypatch.setattr(rollprint, "find_browser", lambda: "edge.exe")
@@ -64,7 +65,7 @@ def test_pdf_failure_is_logged_and_never_breaks_the_job(jm, host, monkeypatch):
 
 
 def test_printer_failure_is_logged(jm, host, monkeypatch):
-    import proofs
+    from jobmanager.proofs import proofs
     monkeypatch.setattr(proofs, "print_pdf", lambda p: "no printer")
     res = jm.job(5, qty=200); host.rollprint.wait_idle()
     assert any(a["kind"] == "print_failed" and "no printer" in a["message"] for a in _activity(jm, res["job"]["id"]))
@@ -81,7 +82,7 @@ def fake_browser(monkeypatch, body):
     """Run a small Python program in place of Edge; `out` in it is the file it was asked to write. Returns what was started."""
     import subprocess
     import sys
-    import rollprint
+    from jobmanager.output import rollprint
     ran, real = [], subprocess.Popen
     def popen(cmd, **k):
         if cmd[0] != "edge.exe":
@@ -98,7 +99,7 @@ WRITE = "open(out, 'wb').write(b'%PDF-1.4' + b'0' * 200 + b'%%EOF\\n')\n"
 
 
 def test_to_pdf_runs_headless_with_its_own_profile(jm, monkeypatch, tmp_path):
-    import rollprint
+    from jobmanager.output import rollprint
     monkeypatch.setenv("__COMPAT_LAYER", "DetectorsAppHealth")
     ran = fake_browser(monkeypatch, WRITE)
     html = tmp_path / "s.html"; html.write_text("<p>x</p>")
@@ -112,7 +113,7 @@ def test_to_pdf_runs_headless_with_its_own_profile(jm, monkeypatch, tmp_path):
 
 def test_to_pdf_closes_a_browser_that_stays_open(jm, monkeypatch, tmp_path):
     import time
-    import rollprint
+    from jobmanager.output import rollprint
     ran = fake_browser(monkeypatch, WRITE + "time.sleep(60)")
     html = tmp_path / "s.html"; html.write_text("<p>x</p>")
     t = time.time()
@@ -121,7 +122,7 @@ def test_to_pdf_closes_a_browser_that_stays_open(jm, monkeypatch, tmp_path):
 
 
 def test_to_pdf_says_what_went_wrong(jm, monkeypatch, tmp_path):
-    import rollprint
+    from jobmanager.output import rollprint
     html = tmp_path / "s.html"; html.write_text("<p>x</p>")
     fake_browser(monkeypatch, "")
     assert rollprint.to_pdf(str(html), str(tmp_path / "a.pdf")) == "The browser did not produce a PDF of the roll sheet."

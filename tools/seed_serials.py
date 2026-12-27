@@ -7,9 +7,9 @@ the field, and a new job could repeat them. This tool reads the old encoding dat
 your job folders, finds the highest serial used per UPC, and records it in the registry so
 the next job starts after it.
 
-    python seed_serials.py "Z:\\3 Encoding and Printing Files\\Customers Encoding Files"
+    python tools/seed_serials.py "Z:\\3 Encoding and Printing Files\\Customers Encoding Files"
         shows what it found and what it WOULD change. Nothing is written.
-    python seed_serials.py "<folder>" --apply
+    python tools/seed_serials.py "<folder>" --apply
         writes it. Forward-only: it never lowers anything, and running it twice is safe.
 
 What it reads: .xlsx and .csv files that contain EPC values (24 hex characters, the
@@ -22,7 +22,7 @@ import sys
 import csv
 import argparse
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # the app folder
 sys.path.insert(0, HERE)
 
 MASK38 = (1 << 38) - 1
@@ -50,7 +50,7 @@ def _rows(path):
 
 def scan_file(path):
     """Returns {upc: (max_serial, rows)} for one file, or {} if it has no usable data."""
-    from generators import decode_epc
+    from jobmanager.output.generators import decode_epc
     epc_col = serial_col = upc_col = None
     by_prefix, by_upc = {}, {}
     name_upc = next((m for m in UPC12.findall(os.path.basename(path))), None)

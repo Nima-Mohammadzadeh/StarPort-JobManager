@@ -19,17 +19,17 @@ HEADER = ("# UPC Serial Registry: {upc}\n# Initialized: 2024-03-01 08:00:00\n"
 @pytest.fixture
 def imp(jm):
     """import_old from this install's own copy, never the repo checkout (as conftest's JM.restore does)."""
-    sys.modules.pop("import_old", None)
+    sys.modules.pop("tools.import_old", None)
     keep = list(sys.path)
     sys.path.insert(0, jm.root)
     try:
-        mod = importlib.import_module("import_old")
+        mod = importlib.import_module("tools.import_old")
     finally:
         sys.path[:] = keep                                  # the tool also adds its own folder; take that out again
-    assert os.path.realpath(mod.__file__) == os.path.realpath(os.path.join(jm.root, "import_old.py"))
+    assert os.path.realpath(mod.__file__) == os.path.realpath(os.path.join(jm.root, "tools", "import_old.py"))
     assert os.path.realpath(jm.config.SERIAL_REGISTRY_DIR).startswith(os.path.realpath(jm.root))
     yield mod
-    sys.modules.pop("import_old", None)
+    sys.modules.pop("tools.import_old", None)
 
 
 @pytest.fixture

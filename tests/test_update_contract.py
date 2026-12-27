@@ -14,6 +14,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import zipfile
 
 import pytest
@@ -98,7 +99,7 @@ def test_this_updater_asks_in_the_same_words(U):
 # ── What is in a release ──────────────────────────────────────────────────────
 def test_a_release_has_every_file_the_updater_insists_on():
     assert MUST_HAVE <= set(release_files())
-    assert {"update.py", "update.bat", "revert.bat", "restore_backup.py", "RESTORE.md"} <= set(release_files())
+    assert {"update.py", "update.bat", "revert.bat", "restore_backup.bat", "tools/restore_backup.py", "RESTORE.md"} <= set(release_files())
 
 
 def test_a_release_has_nothing_the_updater_would_refuse(U):
@@ -151,9 +152,14 @@ def test_an_app_made_only_of_release_files_works(tmp_path):
 # An update only deletes a file that an earlier update wrote down in .update.json. On a host's first update there is
 # no such list, so the old copy of a moved module stays in the top folder next to the new one.
 def moved_modules(root):
-    """(folder, name) of every module that lives in a folder of app code, e.g. ("jobmanager", "holds")."""
-    return sorted((pkg, f[:-3]) for pkg in os.listdir(root) if os.path.isfile(os.path.join(root, pkg, "__init__.py"))
-                  for f in os.listdir(os.path.join(root, pkg)) if f.endswith(".py") and f != "__init__.py")
+    """(folder, name) of every module that lives in a folder of app code, e.g. ("jobmanager/proofs", "proof_pdf")."""
+    found = []
+    for top in os.listdir(root):
+        if os.path.isfile(os.path.join(root, top, "__init__.py")):
+            for folder, _dirs, files in os.walk(os.path.join(root, top)):
+                pkg = os.path.relpath(folder, root).replace(os.sep, "/")
+                found += [(pkg, f[:-3]) for f in files if f.endswith(".py") and f != "__init__.py"]
+    return sorted(found)
 
 
 BROKEN = 'raise RuntimeError("the old copy of a moved module was loaded")\n'
@@ -169,9 +175,27 @@ def old_layout(root):
         with open(os.path.join(root, name + ".py"), "w", encoding="utf-8") as fh:
             fh.write(BROKEN)
         names.append(name + ".py")
-    for pkg in {pkg for pkg, _ in moved_modules(root)}:
+    for pkg in {pkg.split("/")[0] for pkg, _ in moved_modules(root)}:
         shutil.rmtree(os.path.join(root, pkg))
     return names
+
+
+TOOLS = ("restore_backup", "import_old", "seed_serials")                    # run by hand, from their .bat files
+
+
+def test_no_file_is_loaded_under_two_names(U, jm):
+    """Two copies of serial_registry in one process would each have their own lock, and could give out the same serials."""
+    out = U.run_in_app(jm.root, "import os, sys, importlib, app\n"
+                       "for folder, _d, files in os.walk('.'):\n"
+                       "    pkg = os.path.relpath(folder, '.').replace(os.sep, '.')\n"
+                       "    if pkg.split('.')[0] in ('jobmanager', 'tools'):\n"
+                       "        [importlib.import_module(f'{pkg}.{f[:-3]}') for f in files if f.endswith('.py') and f != '__init__.py']\n"
+                       "seen = {}\n"
+                       "for name, m in list(sys.modules.items()):\n"
+                       "    f = getattr(m, '__file__', None)\n"
+                       "    if f and os.path.realpath(f).startswith(os.path.realpath('.')): seen.setdefault(os.path.realpath(f), []).append(name)\n"
+                       "print(len(seen) > 30, [n for n in seen.values() if len(n) > 1])")
+    assert out == "True []"
 
 
 def test_no_module_is_in_two_places():
@@ -191,8 +215,9 @@ def test_a_first_update_that_leaves_old_copies_behind_still_works(U, jm):
     U.run_in_app(jm.root, UPGRADE)
     U.run_in_app(jm.root, BACK_UP, "after-update")
     assert U.run_in_app(jm.root, USE_THE_APP) == "[]"
-    for script in ("restore_backup", "import_old", "seed_serials"):          # the tools people run by hand
-        U.run_in_app(jm.root, f"import {script}")
+    for script in TOOLS:
+        assert "usage" in subprocess.run([sys.executable, os.path.join("tools", script + ".py"), "--help"], cwd=jm.root,
+                                         capture_output=True, text=True, check=True).stdout.lower()
 
 
 @pytest.mark.parametrize("has_list", [True, False], ids=["later update", "first update"])
@@ -213,7 +238,8 @@ def test_the_updater_moves_an_old_install_to_the_new_layout_and_back(U, jm, tmp_
         with open(os.path.join(release, *n.split("/")), "wb") as fh:
             fh.write(data)
     old_files = old_layout(root)
-    before = sorted(set(files) - {f"{p}/{n}.py" for p, n in moved_modules(release)} - {f"{p}/__init__.py" for p, _ in moved_modules(release)} | set(old_files))
+    code = {pkg.split("/")[0] for pkg, _ in moved_modules(release)}
+    before = sorted({n for n in files if n.split("/")[0] not in code} | set(old_files))
     if has_list:
         U.write_state(root, {"from": "0.0.1", "to": "0.0.2", "saved": "backups/none", "replaced": [], "added": [], "removed": [],
                              "files": before, "done": True})

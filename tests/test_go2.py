@@ -94,7 +94,7 @@ def test_special_job_without_sheet_unchanged(jm):
 
 
 def test_verifier_rejects_a_drifting_prefix(tmp_path):
-    g = source.load("generators")
+    g = source.load("jobmanager.output.generators")
     wb = Workbook()
     ws = wb.active
     ws.append(["Prefix", "Random Gen", "EPC"])

@@ -14,7 +14,7 @@ easy to get subtly wrong while every test stays green.
 
 The supported pattern is the **sequential sheet**: one decimal counter, written into fixed-width columns,
 EPC built from it. CDO, Venture Research and Excelta are the working examples. Read Excelta's code
-(`generators.py`, search `EXCELTA`) before starting: it is the most recent and the cleanest.
+(`jobmanager/output/generators.py`, search `EXCELTA`) before starting: it is the most recent and the cleanest.
 
 ## Step 0: The customer's encoding scheme doc
 
@@ -82,9 +82,9 @@ Use a sheet key `<short>_seq` (e.g. `excelta_seq`). Every item is required.
 
 | # | File | What to add |
 |---|---|---|
-| 1 | `generators.py` | Constants and `<x>_serial(n)`, `<x>_epc(n)`, `<x>_row(n)` next to Excelta's. `<x>_row` returns cells with the **same types as the customer's file** (int vs zero-padded str). |
-| 2 | `generators.py` | `SEQ_FORMATS[<KEY>] = {"header": [...exact headers...], "row": <x>_row, "epc": <x>_epc}` |
-| 3 | `generators.py` | `DATA_SHEETS[<KEY>] = {"customer": <exact name>, "label", "detail", "sequential": True, "epc_note"}` |
+| 1 | `jobmanager/output/generators.py` | Constants and `<x>_serial(n)`, `<x>_epc(n)`, `<x>_row(n)` next to Excelta's. `<x>_row` returns cells with the **same types as the customer's file** (int vs zero-padded str). |
+| 2 | `jobmanager/output/generators.py` | `SEQ_FORMATS[<KEY>] = {"header": [...exact headers...], "row": <x>_row, "epc": <x>_epc}` |
+| 3 | `jobmanager/output/generators.py` | `DATA_SHEETS[<KEY>] = {"customer": <exact name>, "label", "detail", "sequential": True, "epc_note"}` |
 | 4 | `sheet_serials.py` | `SEQ_SHEETS["<key>"] = {"first": <last used + 1>, "max": <largest the width holds>, "limit": "..."}` with a comment saying where `first` came from (file and row). |
 | 5 | `app.py` `_seq_serial` | A branch that reads the serial back out of the EPC. **Required** (the shared tests fail without it): the last line is Excelta's "last 8 digits" fallback, so a missing branch gives the right roll but the wrong label number and FIRST/LAST call-out. |
 | 6 | `app.py` `_lookup` | Only if the EPC starts with `30` or isn't 8/24 long: route tags that start with **this sheet's fixed prefix** to `_lookup_sequential` before the SGTIN decode. Match on the prefix only; do not move the sequential lookup ahead of SGTIN for every tag. |

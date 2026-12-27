@@ -6,7 +6,7 @@ from html import escape as _esc
 from datetime import datetime
 
 from jobmanager import ribbon as RIBBON
-from generators import safe_folder_name
+from jobmanager.output.generators import safe_folder_name
 from safe import explain, inside
 
 

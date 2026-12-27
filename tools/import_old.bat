@@ -1,6 +1,6 @@
 @echo off
 title Job Manager - import from old app
-cd /d "%~dp0"
+cd /d "%~dp0.."
 if "%~1"=="" (
     echo Drag the OLD Job Manager folder onto this file,
     echo or run:  import_old.bat "C:\path\to\db-app"
@@ -17,9 +17,9 @@ choice /c 123 /n /m "Choose 1, 2 or 3: "
 if errorlevel 3 (set J=none) else if errorlevel 2 (set J=open) else (set J=all)
 echo.
 echo --- Preview ---
-python import_old.py "%~1" --jobs %J% --dry-run
+python tools\import_old.py "%~1" --jobs %J% --dry-run
 echo.
 choice /c YN /m "Apply this import"
 if errorlevel 2 exit /b 0
-python import_old.py "%~1" --jobs %J%
+python tools\import_old.py "%~1" --jobs %J%
 pause
