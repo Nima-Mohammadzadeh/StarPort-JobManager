@@ -5341,11 +5341,14 @@ async function addNote(ctx) {
   const body = $(`#${ctx}-note-body`).value.trim();
   if (!body) return $(`#${ctx}-note-body`).focus();
   const who = await askName('Who is adding this note?'); if (!who) return;
-  const saved = working(btn);
+  const saved = working(btn), job = noteJobId(ctx);
   try {
-    await api(`/api/jobs/${noteJobId(ctx)}/notes`, {method: 'POST', body: {
+    await api(`/api/jobs/${job}/notes`, {method: 'POST', body: {
       body, author: who, roll_number: +$(`#${ctx}-note-roll`).value || null, important: $(`#${ctx}-note-imp`).checked}});
-    $(`#${ctx}-note-body`).value = ''; $(`#${ctx}-note-imp`).checked = false;
+    if (noteJobId(ctx) === job) {   // the roll's details may have been closed, or another job opened, while this saved
+      if (ctx !== 'd') delete DRAFTS[ctx.slice(1)];
+      const box = $(`#${ctx}-note-body`); if (box) { box.value = ''; $(`#${ctx}-note-imp`).checked = false; }
+    }
     toast('Note added'); afterNoteChange();
   } catch (e) { toast(e.message, true); }
   finally { saved(); }
