@@ -45,6 +45,8 @@ def release_zip(version):
                 text = NEW.encode()
             if i.filename == "repo-abc/app.py":
                 text = re.sub(rb'(?m)^APP_VERSION = "[^"]+"', b'APP_VERSION = "' + NEW.encode() + b'"', text)
+            if i.filename == "repo-abc/CHANGELOG.md":            # a window shows any character, the file it is written to here doesn't
+                text = text.decode("utf-8").encode("ascii", "replace")
             b.writestr(i, text)
     return out.getvalue()
 
@@ -78,7 +80,8 @@ def bat(root, name, *args, keys=""):
     """Double-click a .bat: from another folder, with what the person types. Returns everything it printed."""
     log = os.path.join(os.path.dirname(root), "output.txt")
     if WINDOWS:
-        cmd = ["cmd", "/c", os.path.join(root, *name.split("/")), *args]
+        paths = " ".join(f'"{x}"' for x in (os.path.join(root, *name.split("/")), *args))
+        cmd = f'cmd /s /c "{paths}"'                                # cmd drops the outer quotes and keeps the ones around each path
     else:
         tool = {"update.bat": "update", "revert.bat": "revert"}[name]
         shutil.copyfile(os.path.join(root, "update.py"), os.path.join(os.path.dirname(root), "copy_of_update.py"))
