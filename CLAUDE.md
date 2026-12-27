@@ -42,6 +42,7 @@ node --test tests/<name>_test.js        # front-end logic tests; pytest also run
 - Keep `--basetemp=...`. `pytest.ini` sets `tmp_path_retention_policy = none`: without it pytest keeps old copies and
   can fill the disk.
 - The Tests workflow runs the suite on every pull request (Windows and Linux).
+  It also runs the real `update.bat` and `revert.bat` of released versions on Windows (`tests/update_rehearsal.py`).
 - The updater already on the host PC installs the new release and then calls into it, so `app.py`, `config.py`,
   `run.bat`, `VERSION` and `requirements.txt` stay in the top folder and `app.init_db`, `app.make_backup`,
   `app.get_settings`, `app.SS` keep their names (`tests/test_update_contract.py`). Other modules go in `jobmanager/`
