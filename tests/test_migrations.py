@@ -171,7 +171,7 @@ def test_jobs_brought_in_by_the_import_tool_are_repaired(jm, tmp_path, monkeypat
     c.commit(); c.close()
     sys.path.insert(0, jm.root)
     try:
-        imp = importlib.import_module("import_old")
+        imp = importlib.import_module("tools.import_old")
     finally:
         sys.path.remove(jm.root)
     monkeypatch.setattr(sys, "argv", ["import_old.py", str(old)])

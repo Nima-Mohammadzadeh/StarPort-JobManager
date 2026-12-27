@@ -15,7 +15,7 @@ import shutil
 from datetime import datetime
 
 from config import PROOF_ROOT, PROOF_REGISTRY
-from generators import safe_folder_name, upc_check_digit
+from jobmanager.output.generators import safe_folder_name, upc_check_digit
 
 STATE_LABEL = {"draft": "Draft", "awaiting": "Awaiting approval", "approved": "Approved", "superseded": "Superseded"}
 FIELDS = ("customer", "kind", "item", "description", "client_item_code", "label_size", "width", "height", "inlay")

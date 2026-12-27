@@ -3,10 +3,10 @@ import_old.py — bring data over from the old Job Manager (db-app)
 =================================================================
 Usage (stop Job Manager first):
 
-    python import_old.py "C:\\Users\\kcyencode5\\Desktop\\db-app"              # serials + templates + all jobs
-    python import_old.py "C:\\...\\db-app" --jobs open                         # only jobs not archived
-    python import_old.py "C:\\...\\db-app" --jobs none                         # serials + templates only
-    python import_old.py "C:\\...\\db-app" --dry-run                           # show what would happen
+    python tools/import_old.py "C:\\Users\\kcyencode5\\Desktop\\db-app"              # serials + templates + all jobs
+    python tools/import_old.py "C:\\...\\db-app" --jobs open                         # only jobs not archived
+    python tools/import_old.py "C:\\...\\db-app" --jobs none                         # serials + templates only
+    python tools/import_old.py "C:\\...\\db-app" --dry-run                           # show what would happen
 
 Or drag the old app's folder onto import_old.bat.
 
@@ -29,7 +29,7 @@ import argparse
 import configparser
 from datetime import datetime
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))      # the app folder
 sys.path.insert(0, HERE)
 
 

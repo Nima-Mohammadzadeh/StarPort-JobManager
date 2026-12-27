@@ -20,7 +20,7 @@ import tempfile
 import threading
 import subprocess
 
-import proofs
+from jobmanager.proofs import proofs
 from config import SYSTEM, ROLL_SHEET_PRINT, PRINT_BROWSER
 
 _q = queue.Queue()

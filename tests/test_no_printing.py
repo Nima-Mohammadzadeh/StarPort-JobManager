@@ -11,14 +11,15 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def test_a_test_install_has_printing_off(jm):
-    import proofs, rollprint
+    from jobmanager.proofs import proofs
+    from jobmanager.output import rollprint
     assert rollprint.ROLL_SHEET_PRINT == "off" and not rollprint.host_prints() and proofs.PROOF_AUTO_PRINT is False
     meta = jm.app.app.test_client().get("/api/meta").get_json()
     assert meta["roll_print_off"] is True and meta["roll_print_host"] is False
 
 
 def test_a_new_job_queues_no_roll_sheet(jm, monkeypatch):
-    import rollprint
+    from jobmanager.output import rollprint
     queued = []
     monkeypatch.setattr(rollprint, "submit", lambda *a: queued.append(a))
     res = jm.job(1, qty=200)
@@ -36,7 +37,7 @@ def test_print_commands_are_blocked(cmd):
 
 
 def test_the_real_print_code_is_blocked_too(jm, monkeypatch):
-    import proofs
+    from jobmanager.proofs import proofs
     monkeypatch.setattr(proofs, "_find_pdf_printer", lambda: None)
     assert "Tests must not print" in proofs.print_pdf("a.pdf")
     assert conftest.BLOCKED_PRINTS

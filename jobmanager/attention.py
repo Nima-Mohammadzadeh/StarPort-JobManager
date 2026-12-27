@@ -13,7 +13,7 @@ from datetime import datetime, timedelta
 
 from jobmanager import holds as HOLDS
 from jobmanager import job_proof as JPROOF
-import proof_library as PLIB
+from jobmanager.proofs import proof_library as PLIB
 from jobmanager.holds import next_working_day
 
 KINDS = ["running", "complete", "hold", "due", "proof", "late"]

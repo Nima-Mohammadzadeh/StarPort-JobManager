@@ -28,7 +28,7 @@ def _x(jm, n, qty, **kw):
 
 
 def test_row_matches_their_proof():
-    g = source.load("generators")
+    g = source.load("jobmanager.output.generators")
     assert g.excelta_row(15034) == [2853, "-0000-0000-0000-", "00015034",
                                     "2853-0000-0000-0000-0001-5034", "285300000000000000015034"]
 

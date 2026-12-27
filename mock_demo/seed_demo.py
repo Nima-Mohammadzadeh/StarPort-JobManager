@@ -277,7 +277,7 @@ built("Contoso Footwear", "042100000054", "Trail runner insole", "", locking="",
     "request": "Hi, Contoso wants a proof for the new insole tag, 5,000 pcs.\nThe item number is still to come."})
 made = built("Northwind Retail", "036000200034", "Shelf talker", "NW-20")
 if made:
-    import proof_library  # noqa: E402
+    from jobmanager.proofs import proof_library  # noqa: E402
     db = A.get_db()
     proof_library.file_draft(db, made["version_id"], made["spec"], tiny_pdf(["Northwind Retail", "Shelf talker", "NW-20", "036000200034"]),
                              "Dana", datetime.now())

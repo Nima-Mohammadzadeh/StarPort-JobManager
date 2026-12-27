@@ -91,7 +91,7 @@ def test_material_counted_names_the_stock(jm, cl):
 
 def test_encoding_is_checked_against_the_printed_sample(jm, cl):
     jid = _new(jm)
-    from generators import generate_epc
+    from jobmanager.output.generators import generate_epc
     good = generate_epc(jm.upc(1), 26000000060)
     l = _line(cl, jid, "encoding")
     assert l["input"] and l["options"] is None and "last 5" in l["detail"] and "26,000,000,001 to 26,000,000,102" in l["detail"]
@@ -110,7 +110,7 @@ def test_encoding_is_checked_against_the_printed_sample(jm, cl):
 
 def test_a_go2_sample_is_looked_up_in_the_data_file(jm, cl):
     import os
-    from generators import read_go2_epcs
+    from jobmanager.output.generators import read_go2_epcs
     jid = _new(jm, customer="GO2", job_type="special", upc="", data_sheet="go2_rand", quantity=40, lpr=20)
     folder = _job(cl, jid)["folder_path"]
     epcs = read_go2_epcs(folder)

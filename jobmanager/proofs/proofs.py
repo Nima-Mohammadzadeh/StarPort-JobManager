@@ -21,7 +21,7 @@ import threading
 import subprocess
 
 import db as DB
-import proof_library as PLIB
+from jobmanager.proofs import proof_library as PLIB
 from config import PROOF_REGISTRY, PROOF_AUTO_PRINT, PROOF_PRINT_COMMAND, SYSTEM
 
 SHEET = "Proof Registry"

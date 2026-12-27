@@ -18,7 +18,7 @@ import source
 
 def _sheets():
     """(key, customer) for every sequential sheet, read from the source tree at collection time."""
-    g = source.load("generators")
+    g = source.load("jobmanager.output.generators")
     return [(k, g.DATA_SHEETS[k]["customer"]) for k in g.SEQ_SHEET_KEYS]
 
 
@@ -44,7 +44,7 @@ def _custom_sheet(request, monkeypatch):
 
 # ── helpers ───────────────────────────────────────────────────────────────────
 def gen():
-    return sys.modules["generators"]
+    return sys.modules["jobmanager.output.generators"]
 
 
 def fmt(sheet):

@@ -39,5 +39,5 @@ def test_code_that_finds_real_data_is_never_loaded_from_the_repo(name):
 
 def test_source_load_does_not_unload_an_install(jm):
     with pytest.raises(RuntimeError):
-        source.load("generators")
+        source.load("jobmanager.output.generators")
     assert sys.modules["config"] is jm.config

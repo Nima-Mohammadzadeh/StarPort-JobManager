@@ -90,7 +90,7 @@ def tip(cl, title, body="text", tip_id=None, name="Sam"):
 
 def work(jm, cl, n):
     """Something new in every part of the app that keeps its own data."""
-    import help_store
+    from jobmanager.help import help_store
     job = jm.job(n)["job"]["id"]
     assert cl.patch(f"/api/jobs/{job}", json={"material": "BOPP", "ribbon": "R110", "ribbon_color": "Blue"}).status_code == 200
     sql(jm, "UPDATE jobs SET proof_status='found', proof_facts='{}', proof_pf='PF-1', ready_state='passed' WHERE id=?", job)
@@ -187,7 +187,7 @@ def test_a_new_pc_gets_the_backups_lists(jm, RB, cl):
         if os.path.exists(jm.config.DB_PATH + end):
             os.remove(jm.config.DB_PATH + end)
     jm.app.init_db(create=True)
-    import help_store
+    from jobmanager.help import help_store
     other = help_store.add_image(PNG + b"other", "Kim")
     tip(cl, "Made on the new PC", f"![](upload/{other})", name="Kim")
     RB.apply_restore(z, allow_unverified=True)

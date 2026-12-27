@@ -34,7 +34,7 @@ from flask import Flask, g, jsonify, render_template, request, send_file, abort,
 
 from config import (DB_PATH, Z_DRIVE_BASE, Z_IS_DEFAULT, SERIAL_REGISTRY_DIR, THUMBNAIL_DIR, LABEL_FONTS_DIR, CONFIG_INI,
                     HOST, PORT, SYSTEM, PROOF_AUTO_PRINT, READY_NEW_JOBS, UPDATE_CHECK, validate_and_prepare)
-from generators import (decode_epc, validate_upc, production_qty, roll_plan, roll_plan_plain, db_file_split,
+from jobmanager.output.generators import (decode_epc, validate_upc, production_qty, roll_plan, roll_plan_plain, db_file_split,
                         generate_db_files, generate_go2_files, generate_cdo_files, generate_seq_files, DATA_SHEETS, GO2_SHEET, CDO_SHEET, SEQ_SHEET_KEYS, SEQ_FORMATS,
                         sheet_customer, qc_file_name, roll_plan_seq, read_go2_epcs, GO2_PREFIX, VENTURE_SHEET, VENTURE_PREFIX, CDO_EPC_LEN, go2_file_names, sheet_size_error, generate_qc_sheet, qc_html, _safe_name, safe_folder_name, sheet_for_customer, sheet_columns)
 import db as DB
@@ -44,19 +44,19 @@ import serial_registry as R
 import serial_store as SS
 import sheet_serials as SHEETS_SEQ
 import backup
-import proofs as PROOFS
-import proof_library as PLIB
-import proof_pdf as PROOF_PDF
+from jobmanager.proofs import proofs as PROOFS
+from jobmanager.proofs import proof_library as PLIB
+from jobmanager.proofs import proof_pdf as PROOF_PDF
 from jobmanager import proof_todo as PTODO
 from safe import inside
-import rollprint as ROLLPRINT
+from jobmanager.output import rollprint as ROLLPRINT
 from jobmanager import holds as HOLDS
 from jobmanager import job_proof as JPROOF
 import host_stop
 from jobmanager import ready as READY
 from jobmanager import epc_sample as SAMPLE
 from jobmanager import attention as ATTN
-from checklist_generator import generate_checklist_html
+from jobmanager.output.checklist_generator import generate_checklist_html
 from jobmanager.lists import CUSTOMERS, LABEL_SIZES, RIBBONS
 from jobmanager import stock_parts as STOCK
 from jobmanager import ribbon as RIBBON
@@ -64,8 +64,8 @@ import custom_sheets as CUSTOM
 from jobmanager import data_rolls as DATA_ROLLS
 from jobmanager import template_groups as TGROUPS
 from jobmanager import template_zip as TZIP
-import help_pages as HELP
-import help_store as HELP_STORE
+from jobmanager.help import help_pages as HELP
+from jobmanager.help import help_store as HELP_STORE
 import update_check as UPDATES
 
 APP_VERSION = "3.15.2"

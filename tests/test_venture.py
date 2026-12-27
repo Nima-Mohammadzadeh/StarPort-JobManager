@@ -28,7 +28,7 @@ def _v(jm, n, qty, **kw):
 
 
 def test_formats_match_the_old_sheet():
-    g = source.load("generators")
+    g = source.load("jobmanager.output.generators")
     assert g.venture_serial(380020) == "0000380020"
     assert g.venture_epc(360021) == PREFIX + "0000360021"      # first row of the old sheet
     assert len(g.venture_epc(1)) == 24

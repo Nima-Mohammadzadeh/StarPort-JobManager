@@ -6,7 +6,7 @@ import shutil
 import tempfile
 from html import escape
 
-import rollprint
+from jobmanager.output import rollprint
 
 ART_LIMIT = 4_000_000        # characters; a label's pictures are already held to proof_library.SPEC_LIMIT
 

@@ -16,17 +16,17 @@ from openpyxl import Workbook
 @pytest.fixture
 def seed(jm):
     """seed_serials from this install's own copy, never the repo checkout (as conftest's JM.restore does)."""
-    sys.modules.pop("seed_serials", None)
+    sys.modules.pop("tools.seed_serials", None)
     keep = list(sys.path)
     sys.path.insert(0, jm.root)
     try:
-        mod = importlib.import_module("seed_serials")
+        mod = importlib.import_module("tools.seed_serials")
     finally:
         sys.path[:] = keep                                  # the tool also adds its own folder; take that out again
-    assert os.path.realpath(mod.__file__) == os.path.realpath(os.path.join(jm.root, "seed_serials.py"))
+    assert os.path.realpath(mod.__file__) == os.path.realpath(os.path.join(jm.root, "tools", "seed_serials.py"))
     assert os.path.realpath(jm.config.SERIAL_REGISTRY_DIR).startswith(os.path.realpath(jm.root))
     yield mod
-    sys.modules.pop("seed_serials", None)
+    sys.modules.pop("tools.seed_serials", None)
 
 
 @pytest.fixture
@@ -40,7 +40,7 @@ def old(tmp_path):
 # ── helpers ───────────────────────────────────────────────────────────────────
 def epc_xlsx(path, upc, serials, header=("Roll", "EPC")):
     """An old encoding database: one EPC (SGTIN-96 hex) per row."""
-    from generators import generate_epc
+    from jobmanager.output.generators import generate_epc
     os.makedirs(os.path.dirname(path), exist_ok=True)
     wb = Workbook()
     ws = wb.active
@@ -98,7 +98,7 @@ def test_scan_finds_epcs_in_an_xlsx_without_a_header(jm, seed, old):
 
 
 def test_scan_keeps_two_upcs_in_one_file_apart(jm, seed, old):
-    from generators import generate_epc
+    from jobmanager.output.generators import generate_epc
     a, b = jm.upc(3), jm.upc(4)
     path = write_csv(str(old / "mixed.csv"), [["EPC"], [generate_epc(a, 500)], [generate_epc(b, 90_000)],
                                               [generate_epc(a, 650)], [generate_epc(b, 80_000)]])

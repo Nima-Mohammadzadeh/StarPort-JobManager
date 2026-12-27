@@ -15,7 +15,7 @@ import json
 import os
 import re
 
-import proof_library as PLIB
+from jobmanager.proofs import proof_library as PLIB
 
 OPTIONS = ["The job's proof is right", "No proof needed"]       # how the checklist line is closed when view() finds something
 _LOGGED = re.compile(r"\bproof (PF-\S+) copied to the job", re.I)

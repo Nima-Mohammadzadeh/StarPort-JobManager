@@ -58,8 +58,8 @@ app also keeps every range in the database and the journal, and always uses the 
 
 ## Command line
 
-    python restore_backup.py "<zip>"                     preview only
-    python restore_backup.py "<zip>" --apply             restore, asks if needed
-    python restore_backup.py "<zip>" --apply --keep-new-work
-    python restore_backup.py "<zip>" --apply --drop-new-work
-    python restore_backup.py "<zip>" --apply --allow-unverified   only if no good backup exists
+    python tools/restore_backup.py "<zip>"                     preview only
+    python tools/restore_backup.py "<zip>" --apply             restore, asks if needed
+    python tools/restore_backup.py "<zip>" --apply --keep-new-work
+    python tools/restore_backup.py "<zip>" --apply --drop-new-work
+    python tools/restore_backup.py "<zip>" --apply --allow-unverified   only if no good backup exists
