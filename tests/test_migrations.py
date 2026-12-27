@@ -148,7 +148,8 @@ def test_restored_backup_from_before_versions_upgrades_on_next_start(jm):
     jm.app.init_db(); jm.job(2)                               # the app moves on
     RB = jm.restore(); RB.app_is_running = lambda: False
     RB.apply_restore(os.path.join(jm.backups, r["file"]), ask=lambda p: False)       # take the backup exactly
-    assert _version(jm) == 0 and "printer" not in _cols(jm, "job_rolls")
+    assert _version(jm) == 0                                  # so the next start still runs its updates and repairs
+    assert "printer" in _cols(jm, "job_rolls")                # but the column is there already, or kept jobs would lose it
     jm.app.init_db()
     assert _version(jm) == jm.migrations.LATEST and "printer" in _cols(jm, "job_rolls")
 

@@ -1,0 +1,210 @@
+"""Restoring a backup never loses what was entered since: every table and column is accounted for, with a backup of any age."""
+import os
+import sqlite3
+import zipfile
+
+import pytest
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"photo"
+NEW_COLUMNS = ("ribbon", "material", "ribbon_color", "proof_status", "proof_facts", "proof_pf", "proof_at", "proof_kept", "ready_state", "ready_at")
+NEW_TABLES = ("stock_parts", "attention_hidden", "proof_log", "proof_versions", "proofs", "inlays", "job_holds", "job_ready",
+              "custom_sheets", "help_tips", "help_tip_history", "help_images", "help_feedback")
+REBUILT = {"btw_templates": "refilled from the template folders", "_meta": "only says when the database was made"}
+
+
+def sql(jm, text, *args):
+    c = sqlite3.connect(jm.config.DB_PATH)
+    try:
+        out = c.execute(text, args).fetchall()
+        c.commit()
+        return out
+    finally:
+        c.close()
+
+
+def tables(jm):
+    """{table: [rows as dicts]} without row ids, which may change. Job ids become job numbers."""
+    c = sqlite3.connect(jm.config.DB_PATH); c.row_factory = sqlite3.Row
+    try:
+        number = {r["id"]: r["job_number"] for r in c.execute("SELECT id, job_number FROM jobs")}
+        out = {}
+        for (t,) in c.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").fetchall():
+            rows = [dict(r) for r in c.execute(f'SELECT * FROM "{t}"')]
+            for r in rows:
+                r.pop("id", None)
+                if r.get("job_id"):
+                    r["job_id"] = number[r["job_id"]]
+                if t == "attention_hidden" and ":" in r["key"]:
+                    kind, jid = r["key"].split(":")
+                    r["key"] = f"{kind}:{number[int(jid)]}"
+            out[t] = rows
+        return out
+    finally:
+        c.close()
+
+
+def backup(jm):
+    r = jm.app.make_backup()
+    assert r["success"], r
+    return os.path.join(jm.backups, r["file"])
+
+
+def made_by_3_3(path, tmp_path):
+    """The same backup as an app from before all migrations but the first would have made it."""
+    out, db = str(tmp_path / "old.zip"), str(tmp_path / "old.db")
+    with zipfile.ZipFile(path) as a, zipfile.ZipFile(out, "w") as b:
+        for n in a.namelist():
+            data = a.read(n)
+            if n == "local.db":
+                with open(db, "wb") as fh:
+                    fh.write(data)
+                c = sqlite3.connect(db)
+                for col in NEW_COLUMNS:
+                    c.execute(f"ALTER TABLE jobs DROP COLUMN {col}")
+                for t in NEW_TABLES:
+                    c.execute(f"DROP TABLE IF EXISTS {t}")
+                c.execute("PRAGMA user_version=1"); c.commit(); c.close()
+                with open(db, "rb") as fh:
+                    data = fh.read()
+            b.writestr(n, data)
+    return out
+
+
+@pytest.fixture
+def RB(jm):
+    rb = jm.restore()
+    rb.app_is_running = lambda: False
+    return rb
+
+
+@pytest.fixture
+def cl(jm):
+    return jm.app.app.test_client()
+
+
+def tip(cl, title, body="text", tip_id=None, name="Sam"):
+    r = (cl.post(f"/api/help/tips/{tip_id}", json={"title": title, "body": body, "name": name}) if tip_id
+         else cl.post("/api/help/tips", json={"title": title, "body": body, "name": name}))
+    assert r.status_code == 200, r.get_json()
+
+
+def work(jm, cl, n):
+    """Something new in every part of the app that keeps its own data."""
+    import help_store
+    job = jm.job(n)["job"]["id"]
+    assert cl.patch(f"/api/jobs/{job}", json={"material": "BOPP", "ribbon": "R110", "ribbon_color": "Blue"}).status_code == 200
+    sql(jm, "UPDATE jobs SET proof_status='found', proof_facts='{}', proof_pf='PF-1', ready_state='passed' WHERE id=?", job)
+    photo = help_store.add_image(PNG + bytes([n]), "Sam")
+    tip(cl, f"Tip {n}", f"see ![](upload/{photo})")
+    help_store.add_feedback("guide/jobs", False, f"note {n}", "Sam")
+    assert cl.post("/api/stock", json={"part_number": f"106-STK9{n}0E", "label_size": "2 x 1", "inlay": "Dogbone"}).status_code in (200, 201)
+    sql(jm, "INSERT INTO attention_hidden (key, hidden_at) VALUES (?, '2026-01-01 00:00:00')", f"due:{job}")
+    sql(jm, "INSERT INTO job_notes (job_id, body, created_at) VALUES (?, 'x', '2026-01-01 00:00:00')", job)
+    sql(jm, "INSERT INTO job_holds (job_id, reason, waiting_on, held_at) VALUES (?, 'Other', 'Sam', '2026-01-01 00:00:00')", job)
+    sql(jm, "INSERT INTO job_ready (job_id, line, done_at) VALUES (?, 'material', '2026-01-01 00:00:00')", job)
+    return job
+
+
+@pytest.mark.parametrize("age", ["same version", "3.3"])
+def test_keeping_new_work_keeps_every_row_and_column(jm, RB, cl, tmp_path, age):
+    work(jm, cl, 1)
+    z = backup(jm)
+    if age == "3.3":
+        z = made_by_3_3(z, tmp_path)
+    work(jm, cl, 2)
+    tip(cl, "Tip 1 changed", tip_id=1)
+    sql(jm, "UPDATE stock_parts SET inlay='Changed' WHERE match_key LIKE '%STK006E%'")
+    before = tables(jm)
+    assert not [t for t in ("help_images", "help_tip_history", "help_feedback", "stock_parts", "attention_hidden", "job_holds") if not before[t]]
+    RB.apply_restore(z, keep=True, allow_unverified=True)
+    jm.app.init_db()                                             # the next start
+    after = tables(jm)
+    assert set(before) <= set(after)
+    for t, rows in before.items():
+        if t not in REBUILT:
+            lost = [r for r in rows if r not in after[t]]
+            assert not lost, (t, lost[:2])
+            assert t == "activity" or len(after[t]) == len(rows), t      # and nothing twice
+
+
+def test_a_new_table_needs_a_decision_in_restore(jm, cl):
+    """A new table fails this until restore carries it over (add it to work() above) or it is listed in REBUILT with the reason."""
+    work(jm, cl, 1)
+    known = {"_meta", "app_settings", "jobs", "job_rolls", "job_notes", "job_additions", "job_holds", "job_ready", "activity", "btw_templates",
+             "serial_allocations", "sheet_serials", "custom_sheets", "stock_parts", "attention_hidden", "proofs", "proof_versions", "proof_log",
+             "inlays", "help_tips", "help_tip_history", "help_images", "help_feedback"}
+    assert set(tables(jm)) == known
+
+
+def test_every_migration_is_safe_to_run_twice(jm, cl):
+    work(jm, cl, 1)
+    before = tables(jm)
+    c = sqlite3.connect(jm.config.DB_PATH); c.row_factory = sqlite3.Row
+    for _v, _what, step in jm.migrations.MIGRATIONS:
+        step(c)
+    c.commit(); c.close()
+    assert tables(jm) == before
+
+
+def test_dropping_jobs_still_keeps_the_shared_lists(jm, RB, cl):
+    work(jm, cl, 1)
+    z = backup(jm)
+    work(jm, cl, 2)
+    before = tables(jm)
+    RB.apply_restore(z, keep=False)
+    after = tables(jm)
+    assert [r["job_number"] for r in after["jobs"]] == ["JOB-0001"]
+    for t in ("stock_parts", "help_tips", "help_images", "help_feedback"):
+        assert after[t] == before[t], t
+    assert [r["key"] for r in after["attention_hidden"]] == ["due:JOB-0001"]
+    assert not [a for a in after["activity"] if "JOB-0002" in a["message"] and a["kind"] == "created"]
+
+
+def test_activity_is_kept_when_no_job_changed(jm, RB, cl):
+    jm.job(1)
+    z = backup(jm)
+    sql(jm, "INSERT INTO activity (ts, kind, actor, message) VALUES ('2026-01-01 00:00:00', 'template', 'Sam', 'renamed')")
+    RB.apply_restore(z)
+    assert sql(jm, "SELECT COUNT(*) FROM activity WHERE message='renamed'") == [(1,)]
+
+
+def test_what_was_deleted_since_stays_deleted(jm, RB, cl):
+    z = backup(jm)
+    sql(jm, "DELETE FROM stock_parts WHERE match_key LIKE '%STK006E%'")
+    RB.apply_restore(z)
+    assert sql(jm, "SELECT COUNT(*) FROM stock_parts WHERE match_key LIKE '%STK006E%'") == [(0,)]
+
+
+def test_a_new_pc_gets_the_backups_lists(jm, RB, cl):
+    """A replaced host PC: the database there is new and holds only what comes with the app, and here one tip."""
+    work(jm, cl, 1)
+    tip(cl, "Tip 1 changed", "still ![](upload/1)", tip_id=1)
+    assert cl.post("/api/inlays", json={"name": "EOS-430", "size_key": "W"}).status_code == 200
+    part = sql(jm, "SELECT id FROM stock_parts WHERE match_key LIKE '%STK006E%'")[0][0]
+    assert cl.patch(f"/api/stock/{part}", json={"inlay": "Edited"}).status_code == 200
+    z = backup(jm)
+    for end in ("", "-wal", "-shm"):
+        if os.path.exists(jm.config.DB_PATH + end):
+            os.remove(jm.config.DB_PATH + end)
+    jm.app.init_db(create=True)
+    import help_store
+    other = help_store.add_image(PNG + b"other", "Kim")
+    tip(cl, "Made on the new PC", f"![](upload/{other})", name="Kim")
+    RB.apply_restore(z, allow_unverified=True)
+    assert sql(jm, "SELECT inlay FROM stock_parts WHERE match_key LIKE '%STK006E%'") == [("Edited",)]
+    assert sql(jm, "SELECT size_key FROM inlays WHERE name='EOS-430'") == [("W",)]
+    tips = {t["title"]: t for t in help_store.list_tips()}
+    assert set(tips) == {"Made on the new PC", "Tip 1 changed"}
+    for title, photo in (("Made on the new PC", PNG + b"other"), ("Tip 1 changed", PNG + bytes([1]))):
+        shown = int(tips[title]["body"].split("upload/")[1].rstrip(")"))
+        assert help_store.get_image(shown)[1] == photo, title
+    assert [h["title"] for h in help_store.tip_history(tips["Tip 1 changed"]["id"])] == ["Tip 1"]
+
+
+def test_a_conflict_reviewed_since_the_backup_stays_reviewed(jm, RB):
+    jm.SS.reserve(jm.upc(1), "JOB-9", 10)
+    sql(jm, "UPDATE serial_allocations SET registry_state=-1")
+    z = backup(jm)
+    sql(jm, "UPDATE serial_allocations SET registry_state=1, note='conflict reviewed by Sam'")
+    RB.apply_restore(z, allow_unverified=True)
+    assert sql(jm, "SELECT registry_state, note FROM serial_allocations") == [(1, "conflict reviewed by Sam")]

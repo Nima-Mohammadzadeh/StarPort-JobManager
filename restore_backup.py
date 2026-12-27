@@ -19,6 +19,8 @@ Rules it never breaks
   • Job numbers never go backwards, so a job number is never used twice.
   • Proofs are never lost. The proofs, versions, approvals and inlays here now are kept whatever is
     chosen for jobs, and proofs only the backup has are added.
+  • The stock list, Help tips (with their photos and history), page feedback and "Later" reminders
+    here now are kept, whatever is chosen for jobs. What only the backup has is added.
   • Customer data sheets set up in Tools here now are kept. One only the backup has is added,
     retired if there are any here.
   • Before changing anything it copies the current database, registry, previews and
@@ -33,6 +35,7 @@ When it asks you something
   stay used and their folders on the share are not touched.
 """
 import os
+import re
 import sys
 import json
 import shutil
@@ -56,9 +59,9 @@ import serial_store as SS                      # noqa: E402
 import sheet_serials as SHEETS                 # noqa: E402
 import custom_sheets as CUSTOM                 # noqa: E402
 from generators import DATA_SHEETS             # noqa: E402
-from jobmanager import holds as HOLDS                          # noqa: E402
-from jobmanager import ready as READY                          # noqa: E402
+from jobmanager import stock_parts as STOCK                          # noqa: E402
 import migrations as MIG                       # noqa: E402
+import help_store as HELP_STORE                # noqa: E402
 import backup                                  # noqa: E402
 from import_old import merge_registry          # noqa: E402
 
@@ -259,6 +262,7 @@ def print_plan(p):
     print("  Data sheets     : " + ", ".join(f"{DATA_SHEETS.get(k, {}).get('customer', k)} next {v:,}" for k, v in sorted(p["sheet_next_before"].items()))
           + ". Their logs are merged; no number is reused.")
     print("  Proofs          : all proofs here are kept, and any only the backup has are added.")
+    print("  Stock and Help  : the stock list, Help tips and feedback here are kept too.")
     if p["conflict"]:
         print("-" * 66)
         print(f"  Work since the backup: {len(p['new_jobs'])} new job(s), {len(p['changed_jobs'])} changed job(s)")
@@ -399,7 +403,10 @@ def _restore_proofs(cur, new):
     The current ones win: their PDFs have been filed and moved since, so the backup's paths can be out of date.
     Returns how many versions came from the backup only."""
     if _cols(cur, "inlays"):
+        untouched = _shipped_inlays()             # as they came with the app: a new install must not undo the backup's changes
         for r in cur.execute("SELECT * FROM inlays"):
+            if tuple(r) in untouched and new.execute("SELECT 1 FROM inlays WHERE name=?", (r["name"],)).fetchone():
+                continue
             new.execute("DELETE FROM inlays WHERE name=?", (r["name"],))
             _insert(new, "inlays", r)
     if not _cols(cur, "proof_log") or not cur.execute("SELECT 1 FROM proof_log").fetchone():
@@ -448,6 +455,93 @@ def _restore_proofs(cur, new):
     return len(version_ids)
 
 
+def _shipped_inlays():
+    with closing(sqlite3.connect(":memory:")) as c:
+        MIG._v7_inlays(c)
+        return set(c.execute("SELECT name, size_key, drawing FROM inlays"))
+
+
+def _restore_activity(cur, new, id_map, jobs_too):
+    """Add the activity lines the backup lacks, pointed at the right job. A dropped job's own lines are dropped with it."""
+    line = lambda a, job_id: (a["ts"], job_id, a["kind"], a["actor"], a["message"])
+    have = {line(a, a["job_id"]) for a in new.execute("SELECT * FROM activity")}
+    for a in cur.execute("SELECT * FROM activity ORDER BY id"):
+        if a["job_id"] is not None and not jobs_too:
+            continue
+        row = line(a, id_map.get(a["job_id"]))
+        if row not in have:
+            new.execute("INSERT INTO activity (ts, job_id, kind, actor, message) VALUES (?,?,?,?,?)", row)
+
+
+def _restore_reminders(cur, new, id_map):
+    """Lines hidden with Later: as they are here now, so nothing brought back into sight is hidden again. Their key ends in the job's id."""
+    if not _cols(cur, "attention_hidden"):
+        return
+    new.execute("DELETE FROM attention_hidden")
+    for r in cur.execute("SELECT * FROM attention_hidden"):
+        kind, _, job_id = r["key"].partition(":")
+        if job_id.isdigit():
+            if not id_map.get(int(job_id)):
+                continue                          # its job was dropped
+            job_id = id_map[int(job_id)]
+        _insert(new, "attention_hidden", r, key=f"{kind}:{job_id}" if job_id else kind)
+
+
+def _restore_stock(cur, new):
+    """The stock list here now wins. Parts only the backup has are added, unless they came with the app and nobody changed
+    them: those were deleted here on purpose. Untouched ones here don't replace the backup's, as on a new PC."""
+    if not _cols(cur, "stock_parts"):
+        return
+    look = lambda r: tuple(r[c] for c in ("part_number", "label_size", "inlay", "notes", "source"))
+    with closing(sqlite3.connect(":memory:")) as c:
+        c.row_factory = sqlite3.Row
+        STOCK.init_schema(c)
+        STOCK.seed(c)
+        shipped = {look(r) for r in c.execute("SELECT * FROM stock_parts")}
+    untouched = lambda r: look(r) in shipped
+    here = {r["match_key"]: r for r in cur.execute("SELECT * FROM stock_parts ORDER BY id")}
+    for old in new.execute("SELECT * FROM stock_parts").fetchall():
+        r = here.get(old["match_key"])
+        if untouched(old) if r is None else not (untouched(r) and not untouched(old)):
+            new.execute("DELETE FROM stock_parts WHERE id=?", (old["id"],))
+    have = {r["match_key"] for r in new.execute("SELECT match_key FROM stock_parts")}
+    for key, r in here.items():
+        if key not in have:
+            _insert(new, "stock_parts", r, id=None)
+
+
+HELP_TABLES = ("help_images", "help_tips", "help_tip_history", "help_feedback")      # photos first: tips show them by id
+
+
+def _restore_help(cur, new):
+    """Help tips, their photos and history, and page feedback: everything here now, plus what only the backup has.
+    What is here keeps its ids. The backup's rows get new ones, and their links to tips and photos follow."""
+    if not all(_cols(cur, t) for t in HELP_TABLES):
+        return                                    # Help was never opened here: the backup's stay as they are
+    same = {"help_images": ("added_by", "added_at", "data"), "help_tips": ("created_by", "created_at"),
+            "help_tip_history": ("changed_by", "changed_at", "action", "title", "body"),
+            "help_feedback": ("page_id", "helpful", "note", "name", "at")}       # with the id: the same row in both
+    who = lambda t, r: (r["id"], *(r[c] for c in same[t]))
+    old = {t: new.execute(f"SELECT * FROM {t} ORDER BY id").fetchall() for t in HELP_TABLES}
+    here = {}
+    for t in HELP_TABLES:
+        new.execute(f"DELETE FROM {t}")
+        rows = cur.execute(f"SELECT * FROM {t} ORDER BY id").fetchall()
+        here[t] = {who(t, r) for r in rows}
+        for r in rows:
+            _insert(new, t, r)
+    ids = {t: {} for t in HELP_TABLES}
+    photo = lambda text: re.sub(r"(\]\(upload/)(\d+)", lambda m: m[1] + str(ids["help_images"].get(int(m[2]), m[2])), text or "")
+    for t in HELP_TABLES:
+        for r in old[t]:
+            if who(t, r) in here[t]:
+                continue
+            change = {"body": photo(r["body"])} if t in ("help_tips", "help_tip_history") else {}
+            if t == "help_tip_history":
+                change["tip_id"] = ids["help_tips"].get(r["tip_id"], r["tip_id"])
+            ids[t][r["id"]] = _insert(new, t, r, id=None, **change)
+
+
 def _renumber(entry, version_ids):
     """An approval's log line lists the versions it replaced by id, and undoing it reads them: point them at the new ids."""
     if entry["kind"] != "approved":
@@ -465,15 +559,10 @@ def _build_db(tmp, keep, plan):
     new = sqlite3.connect(tmp); new.row_factory = sqlite3.Row
     cur, proofs_added = None, 0
     try:
-        SS.init_schema(new)                       # very old backups may lack the serial table
-        SS.init_additions_schema(new)             # ...or the table for data added to jobs
-        SHEETS.init_schema(new)                   # ...or the data sheet series table
-        CUSTOM.init_schema(new)                   # ...or the customer data sheets set up in Tools
-        HOLDS.init_schema(new)                    # ...or the reasons for holds
-        READY.init_schema(new)                    # ...or the Ready to run checklist
-        for step in (MIG._v5_attention, MIG._v6_proofs, MIG._v7_inlays, MIG._v10_requests, MIG._v11_job_proof,
-                     MIG._v12_proof_facts):
-            step(new)                             # ...or proofs; each is safe to run again at the next start
+        for _v, _what, step in MIG.MIGRATIONS:    # an older backup gets every table and column this app has: a field it has
+            step(new)                             # no place for would be left out below. Each is safe to run again at the next start
+        CUSTOM.init_schema(new)                   # the customer data sheets set up in Tools and the Help tips are made
+        HELP_STORE._ensure(new)                   # when first used, not by a migration
         if plan["current_readable"]:
             cur = sqlite3.connect(config.DB_PATH); cur.row_factory = sqlite3.Row
         kept = []
@@ -484,6 +573,9 @@ def _build_db(tmp, keep, plan):
                 for r in cur.execute("SELECT * FROM serial_allocations"):
                     new.execute(f"INSERT OR IGNORE INTO serial_allocations ({', '.join(scols)}) "
                                 f"VALUES ({', '.join('?' * len(scols))})", [r[c] for c in scols])
+                    # One both have: written to the registry, or its conflict reviewed, since the backup.
+                    new.execute("UPDATE serial_allocations SET registry_state=?, note=? WHERE upc=? AND job_number=? AND start=?",
+                                (r["registry_state"], r["note"], r["upc"], r["job_number"], r["start"]))
             # Data sheet ranges (CDO, Venture...): the same, so a dropped job's numbers stay used.
             hcols = [c for c in _cols(new, "sheet_serials") if c in _cols(cur, "sheet_serials") and c != "id"]
             if hcols:
@@ -496,13 +588,12 @@ def _build_db(tmp, keep, plan):
                 for j in plan["new_jobs"] + plan["changed_jobs"]:
                     _copy_job(cur, new, j["job_number"], job_cols)
                     kept.append(j["job_number"])
-                # Activity since the backup, pointed at the right job in the restored database.
-                by_number = {r["job_number"]: r["id"] for r in new.execute("SELECT id, job_number FROM jobs")}
-                id_map = {r["id"]: by_number.get(r["job_number"]) for r in cur.execute("SELECT id, job_number FROM jobs")}
-                last = new.execute("SELECT MAX(ts) FROM activity").fetchone()[0] or ""
-                for a in cur.execute("SELECT * FROM activity WHERE ts > ? ORDER BY id", (last,)):
-                    new.execute("INSERT INTO activity (ts, job_id, kind, actor, message) VALUES (?,?,?,?,?)",
-                                (a["ts"], id_map.get(a["job_id"]), a["kind"], a["actor"], a["message"]))
+            by_number = {r["job_number"]: r["id"] for r in new.execute("SELECT id, job_number FROM jobs")}
+            id_map = {r["id"]: by_number.get(r["job_number"]) for r in cur.execute("SELECT id, job_number FROM jobs")}
+            _restore_activity(cur, new, id_map, keep or not plan["conflict"])
+            _restore_reminders(cur, new, id_map)
+            _restore_stock(cur, new)
+            _restore_help(cur, new)
             proofs_added = _restore_proofs(cur, new)
             # Settings: the current ones win (folder paths, schedule), job numbers never go back.
             for r in cur.execute("SELECT key, value FROM app_settings"):

@@ -13,6 +13,10 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Fixed
+- Restore: with "keep new work", jobs lost their ribbon, material and ribbon color when the backup was made before 3.8.0.
+- Restore: changes since the backup to the stock list, Help tips and photos, page feedback and "Later" reminders were lost with any backup. They are now kept, and what only the backup has is added.
+
 ## [3.15.2] - 2026-12-26
 
 ### Changed
