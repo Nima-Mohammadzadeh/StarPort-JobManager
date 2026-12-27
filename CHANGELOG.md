@@ -13,6 +13,18 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Roll tracking: a progress bar for the whole job with labels left, and on wide windows each roll's latest note and when it was started or stopped.
+- Jobs and Roll tracking: changes made by someone else glow briefly, and buttons show when they are saving.
+
+### Changed
+- Jobs: the table is easier to read, with rounded corners, clearer rows and tighter columns.
+- Roll tracking: Start, Stop, Resume, Complete and Reopen are all on the roll's own row, beside its printer and name. **Stop** replaces the "In progress" button and asks where the roll stopped.
+- Roll tracking: click a roll to open its details right under it, instead of in a panel on the right. One roll is open at a time, and a half-typed note is kept for each roll.
+- Roll tracking: completing a roll fills in the same printer on the next waiting roll.
+- Roll tracking: the job list shows shorter cards with the ticket beside the customer, and how late a job is.
+- History says "resumed" when a stopped roll is started again.
+
 ## [3.15.3] - 2026-12-26
 
 ### Changed

@@ -83,16 +83,16 @@ Everyone sees the reason, also on the handheld. **Change** updates it. **Resume 
 ### Track rolls {#rolls}
 
 1. Open **Roll tracking** and pick the job.
-2. Press **Start** when a roll goes on the printer.
-3. Press **Complete** when it's done and checked.
+2. Pick the printer and your name beside the roll, then press **Start** when it goes on the printer.
+3. Press **Complete** when it's done and checked. The next roll is filled in with the same printer, so check it before you press Start.
 
 If the job has more than one database file, rolls are listed under their file (**DB1**, **DB2**). Record numbers start again at 1 in each file, so load the file shown on the roll. Jobs with over 100 rolls fold into groups; press a group to open it.
 
 Click a roll number to see its serials, first and last EPC and notes.
 
-Stopping before a roll is done? Open the roll, press **In progress** and say where it stopped.
+Stopping before a roll is done? Press **Stop** beside the roll and say where it stopped. Press **Resume** to carry on.
 
-**Reopen** and **Reset** undo a roll. Ask your Encoding Lead first.
+**Reopen** (beside a finished roll) and **Reset** (in the details of a started one) undo a roll. Ask your Encoding Lead first.
 
 ### What the statuses mean {#statuses}
 
