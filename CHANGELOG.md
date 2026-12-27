@@ -13,6 +13,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+## [3.15.2] - 2026-12-26
+
 ### Changed
 - Updates install only what the app runs, not the tests, design documents and demo sandbox. On a PC that has used `update.bat` before, the next update also removes the old copies and keeps them with that update's saved files. Close anything opened from the Job Manager folder before updating.
 
