@@ -40,6 +40,11 @@ Job folders and Master Templates are on the share, which IT backs up. A restore 
 - Job numbers never go backwards.
 - Proofs are never lost. Proofs, approvals and inlays added since the backup stay, whether you keep or drop
   jobs. Proofs only the backup has are added.
+- The stock list, Help tips (with photos and history), page feedback and "Later" reminders stay as they are now, whether
+  you keep or drop jobs. What only the backup has is added.
+- A backup from an older version is brought up to date first, so newer details such as a job's ribbon and material fit in.
+- If the current database is damaged and can't be read, only what the backup holds comes back, plus every serial still
+  in the registry and journal. The damaged file is saved too.
 - It never overwrites without a copy: everything that was there is saved first in
   `restore_safety_<date>` next to the app, with `restore_log.txt`.
 - It keeps your current config.ini. If the backup's differs, it is saved beside it as

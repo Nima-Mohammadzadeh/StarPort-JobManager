@@ -200,6 +200,7 @@ def _v12_proof_facts(conn):
         conn.execute("ALTER TABLE jobs ADD COLUMN proof_facts TEXT")
 
 
+# restore_backup.py runs every step on a backup's database, and the app may then run it again: a step must be safe to run twice.
 # (version, what it does, function). Add new steps at the end; never change one that has shipped.
 MIGRATIONS = [
     (1, "tables and columns as of Job Manager 3.3", _v1_baseline),
