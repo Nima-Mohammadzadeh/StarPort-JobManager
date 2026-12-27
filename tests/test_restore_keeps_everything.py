@@ -82,9 +82,9 @@ def cl(jm):
     return jm.app.app.test_client()
 
 
-def tip(cl, title, body="text", tip_id=None):
-    r = (cl.post(f"/api/help/tips/{tip_id}", json={"title": title, "body": body, "name": "Sam"}) if tip_id
-         else cl.post("/api/help/tips", json={"title": title, "body": body, "name": "Sam"}))
+def tip(cl, title, body="text", tip_id=None, name="Sam"):
+    r = (cl.post(f"/api/help/tips/{tip_id}", json={"title": title, "body": body, "name": name}) if tip_id
+         else cl.post("/api/help/tips", json={"title": title, "body": body, "name": name}))
     assert r.status_code == 200, r.get_json()
 
 
@@ -189,7 +189,7 @@ def test_a_new_pc_gets_the_backups_lists(jm, RB, cl):
     jm.app.init_db(create=True)
     import help_store
     other = help_store.add_image(PNG + b"other", "Kim")
-    tip(cl, "Made on the new PC", f"![](upload/{other})")
+    tip(cl, "Made on the new PC", f"![](upload/{other})", name="Kim")
     RB.apply_restore(z, allow_unverified=True)
     assert sql(jm, "SELECT inlay FROM stock_parts WHERE match_key LIKE '%STK006E%'") == [("Edited",)]
     assert sql(jm, "SELECT size_key FROM inlays WHERE name='EOS-430'") == [("W",)]
