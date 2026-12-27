@@ -145,7 +145,8 @@ def use_local_github(root, port):
 
 
 def main(base, versions):
-    os.environ.update(JM_NO_BROWSER="1", NO_PROXY="127.0.0.1", no_proxy="127.0.0.1")
+    os.environ.update(JM_NO_BROWSER="1", NO_PROXY="127.0.0.1", no_proxy="127.0.0.1",
+                      PYTHONIOENCODING="utf-8")               # output goes to a file here, not to a window
     root = os.path.join(os.path.abspath(base), "Job Manager")                     # a space, as on many PCs
     os.makedirs(root)                                                            # must be new: never an install that exists
     customers = os.path.join(os.path.abspath(base), "customers")
