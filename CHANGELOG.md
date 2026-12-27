@@ -13,6 +13,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+## [3.15.3] - 2026-12-26
+
 ### Changed
 - `import_old.bat` and `seed_serials.bat` are now in the `tools` folder. `restore_backup.bat` stays where it was.
 
