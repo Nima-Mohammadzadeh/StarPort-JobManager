@@ -13,6 +13,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+## [3.16.0] - 2026-12-26
+
 ### Added
 - Roll tracking: a progress bar for the whole job with labels left, and on wide windows each roll's latest note and when it was started or stopped.
 - Jobs and Roll tracking: changes made by someone else glow briefly, and buttons show when they are saving.
