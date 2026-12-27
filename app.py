@@ -2253,7 +2253,7 @@ def _set_rolls(job_id, nums, status, who, note="", hold_ok=False):
                 started_by=CASE WHEN status='paused' THEN started_by ELSE ? END,
                 paused_at=NULL, paused_by=NULL, completed_at=NULL, completed_by=NULL
                 WHERE job_id=? AND roll_number=?""", (ts, who, job_id, n))
-                words.append({"paused": "left in progress", "complete": "reopened"}.get(before, "left in progress"))
+                words.append({"paused": "resumed", "complete": "reopened"}.get(before, "left in progress"))
             elif status == "paused":
                 conn.execute("""UPDATE job_rolls SET status='paused', paused_at=?, paused_by=?,
                 started_at=COALESCE(started_at, ?), started_by=COALESCE(started_by, ?), completed_at=NULL, completed_by=NULL

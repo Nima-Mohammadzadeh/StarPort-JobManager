@@ -73,7 +73,7 @@ a second, empty one. A database newer than the app is refused the same way.
   own PC. Printing uses SumatraPDF if installed, else Adobe Reader, else Windows Print, one sheet at a time in the
   background. A failed print is logged in the job's activity and never affects the job. `config.ini` `[printing]`
   `roll_sheet = browser` returns to each PC's own browser printing; it is also used if the host has neither Edge nor Chrome.
-- **Roll tracking**: pick a roll; Complete, Stopped partway (stays in progress, with a note), Reopen. The app asks who did it each time;
+- **Roll tracking**: each roll has its printer, name and Start, Stop (with a note), Resume, Complete or Reopen together. The app asks who did it each time;
   nobody signs in.
 - **Data and backups** (Settings, first panel): shows where each kind of data lives (app database, serial registry,
   serial journal, job folders, Master Templates, `config.ini`), whether it is reachable and whether backups cover it,
