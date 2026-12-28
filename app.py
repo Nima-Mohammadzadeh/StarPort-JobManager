@@ -361,7 +361,6 @@ def get_settings() -> dict:
         "backup_interval_hours": _number_setting(s, "backup_interval_hours"),
         "backup_auto":           s.get("backup_auto", "1") == "1",
         "backup_keep":           _number_setting(s, "backup_keep"),
-        "rewind_base_url":       s.get("rewind_base_url", ""),
         "printers":              s.get("printers", DEFAULT_PRINTERS),
         "encoders":              s.get("encoders", ""),
         "auto_archive_hours":    _number_setting(s, "auto_archive_hours"),
@@ -2386,7 +2385,7 @@ def api_printers():
 
 @app.route("/api/floor/config")
 def api_floor_config():
-    """What the floor page (Zebra handhelds) needs to start: who can sign actions, and the printers."""
+    """The names and printers Roll tracking offers."""
     s = get_settings()
     return jsonify({"encoders": [n for n in s["encoders"].split("\n") if n.strip()],
                     "printers": [n for n in s["printers"].split("\n") if n.strip()]})
@@ -2458,7 +2457,7 @@ def _hold_asks(conn, job, data):
 
 def _reopen_if_rolls_unfinished(conn, job, who, why="reopened"):
     """A Complete job with a roll that is no longer done goes back to In Progress, so it shows up on the
-    floor and rewind lists again and auto-archive leaves it alone. (Setting Complete stays the user's job.)"""
+    floor lists again and auto-archive leaves it alone. (Setting Complete stays the user's job.)"""
     if job["status"] != "Complete":
         return False
     open_rolls = conn.execute("SELECT COUNT(*) FROM job_rolls WHERE job_id=? AND status NOT IN ('complete','verified')",
@@ -2711,109 +2710,8 @@ def api_activity():
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# Rewind page: for the rewind operators on tablets and phones (opened by QR code)
+# Jobs, rolls and tag lookup for a handheld. No page here uses these: they are kept for the planned Android app.
 # ══════════════════════════════════════════════════════════════════════════════
-@app.route("/rewind")
-def rewind_page():
-    return render_template("rewind.html")
-
-
-def rewind_link(path="/rewind"):
-    """(url, where it came from, usable_by_other_devices). The address other devices
-    should open: the one set in Settings, else the address this request used, else this
-    PC's network address. `path` is the page: /rewind or /floor."""
-    base = (get_settings().get("rewind_base_url") or "").strip().rstrip("/")
-    if base:
-        return (base if base.lower().startswith("http") else "http://" + base) + path, "set in Settings", True
-    host = request.host
-    hostname = host.rsplit(":", 1)[0].strip("[]").lower() if not host.startswith("[") else "::1"
-    if hostname not in ("localhost", "127.0.0.1", "::1"):
-        return f"http://{host}{path}", "the address this page was opened with", True
-    ips = _lan_ips()
-    private = [i for i in ips if i.startswith(("10.", "192.168.")) or re.match(r"172\.(1[6-9]|2\d|3[01])\.", i)]
-    pick = (private or ips or [None])[0]
-    if pick:
-        return f"http://{pick}:{PORT}{path}", "this PC's network address", True
-    return f"http://localhost:{PORT}{path}", "this PC only", False
-
-
-def _qr_installed():
-    try:
-        import segno  # noqa: F401
-        return True
-    except ImportError:
-        return False
-
-
-def _link_json(path):
-    url, source, shareable = rewind_link(path)
-    return jsonify({"url": url, "source": source, "shareable": shareable, "qr": _qr_installed()})
-
-
-def _qr_svg(path):
-    try:
-        import segno
-    except ImportError:
-        return Response("The QR package isn't installed. Run run.bat again, or: pip install segno", status=501)
-    buf = io.BytesIO()
-    segno.make(rewind_link(path)[0], error="m").save(buf, kind="svg", scale=10, border=3, omitsize=True,
-                                                     dark="#111111", light="#ffffff")
-    return Response(buf.getvalue(), mimetype="image/svg+xml", headers={"Cache-Control": "no-store"})
-
-
-def _qr_sign(path, title, subtitle, page_title):
-    """A printable sign with the QR code, to put up where the page is used."""
-    url, source, shareable = rewind_link(path)
-    qr = (f'<img src="{path}/qr.svg" alt="QR code" style="width:5.2in;height:5.2in">' if _qr_installed() else
-          '<p style="font-size:14pt">The QR package isn\'t installed (run run.bat again). Type the address below instead.</p>')
-    warn = ("" if shareable else '<p style="color:#a23b3b;font-size:13pt">This address only works on this PC. '
-            "Set the address the devices use in Settings, or open this page from another PC.</p>")
-    html = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>{page_title}: scan to open</title>
-<style>body{{font-family:"Segoe UI",Arial,sans-serif;text-align:center;margin:.5in;color:#111}}
-h1{{font-size:44pt;margin:.1in 0 0}}p.s{{font-size:18pt;margin:.05in 0 .25in;color:#444}}
-.u{{font-family:Consolas,monospace;font-size:20pt;margin-top:.15in;word-break:break-all}}
-@page{{size:letter;margin:.4in}}@media print{{button{{display:none}}}}</style></head><body>
-<h1>{title}</h1><p class="s">{subtitle}</p>
-{qr}<div class="u">{escape(url)}</div>{warn}
-<p><button onclick="print()" style="font-size:16pt;padding:8px 20px;margin-top:.2in">Print</button></p></body></html>"""
-    return Response(html, mimetype="text/html")
-
-
-@app.route("/api/rewind/link")
-def api_rewind_link():
-    return _link_json("/rewind")
-
-
-@app.route("/rewind/qr.svg")
-def rewind_qr_svg():
-    return _qr_svg("/rewind")
-
-
-@app.route("/rewind/qr")
-def rewind_qr_sign():
-    return _qr_sign("/rewind", "REWIND", "Scan with the tablet camera, then pick the job you are rewinding", "Rewind")
-
-
-@app.route("/floor")
-def floor_page():
-    return render_template("floor.html")
-
-
-@app.route("/api/floor/link")
-def api_floor_link():
-    return _link_json("/floor")
-
-
-@app.route("/floor/qr.svg")
-def floor_qr_svg():
-    return _qr_svg("/floor")
-
-
-@app.route("/floor/qr")
-def floor_qr_sign():
-    return _qr_sign("/floor", "FLOOR", "Scan with the handheld camera, then pick your name", "Floor")
-
-
 _REWIND_FIELDS = """j.id, j.job_number, j.job_ticket, j.customer, j.title, j.status, j.job_type, j.upc, j.label_size,
     j.inlay_type, j.quantity, j.lpr, j.overage_pct, j.due_date, j.part_number, j.po_number, j.created_at,
     j.updated_at, j.priority_rank"""
@@ -2821,35 +2719,25 @@ _REWIND_FIELDS = """j.id, j.job_number, j.job_ticket, j.customer, j.title, j.sta
 
 @app.route("/api/rewind/jobs")
 def api_rewind_jobs():
-    """Jobs the rewind operators pick from.
-    view=open (default): every open job in encoding: priority jobs first, then In Progress,
-    then newest first, so a job created a minute ago is near the top.
-    view=running: only jobs marked In Progress. view=done: recently completed."""
-    view = request.args.get("view", "open")
-    where = {"done": "j.status='Complete'",
-             "open": "j.status IN ('Pending','In Progress','On Hold')"}.get(view, "j.status='In Progress'")
-    order = ("j.updated_at DESC LIMIT 40" if view == "done" else
-             "(j.priority_rank IS NULL), j.priority_rank, CASE j.status WHEN 'In Progress' THEN 0 "
-             "WHEN 'Pending' THEN 1 ELSE 2 END, j.created_at DESC")
+    """Every open job in encoding, for a handheld to pick from: priority jobs first, then In Progress,
+    then newest first, so a job created a minute ago is near the top."""
     with DB.connect() as conn:
         rows = [dict(r) for r in conn.execute(f"""SELECT {_REWIND_FIELDS},
         (SELECT COUNT(*) FROM job_rolls r WHERE r.job_id=j.id) AS roll_total,
         (SELECT COUNT(*) FROM job_rolls r WHERE r.job_id=j.id AND r.status IN ('complete','verified')) AS roll_done,
-        (SELECT COUNT(*) FROM job_rolls r WHERE r.job_id=j.id AND r.status IN ('running','paused')) AS roll_running,
-        (SELECT COUNT(*) FROM job_notes n WHERE n.job_id=j.id AND n.important=1) AS important_count,
-        (SELECT COUNT(*) FROM job_notes n WHERE n.job_id=j.id) AS note_count
-        FROM jobs j WHERE j.archived_at IS NULL AND {where} ORDER BY {order}""")]
+        (SELECT COUNT(*) FROM job_rolls r WHERE r.job_id=j.id AND r.status IN ('running','paused')) AS roll_running
+        FROM jobs j WHERE j.archived_at IS NULL AND j.status IN ('Pending','In Progress','On Hold')
+        ORDER BY (j.priority_rank IS NULL), j.priority_rank,
+                 CASE j.status WHEN 'In Progress' THEN 0 WHEN 'Pending' THEN 1 ELSE 2 END, j.created_at DESC""")]
         READY.attach(conn, HOLDS.attach(conn, rows))
-        count = lambda w: conn.execute(f"SELECT COUNT(*) FROM jobs j WHERE j.archived_at IS NULL AND {w}").fetchone()[0]
-        counts = {"running": count("j.status='In Progress'"), "open": count("j.status IN ('Pending','In Progress','On Hold')")}
-    return jsonify({"jobs": rows, "counts": counts, "open_count": counts["open"], "now": now_str()})
+    return jsonify({"jobs": rows})
 
 
 @app.route("/api/rewind/jobs/<int:job_id>")
 def api_rewind_job(job_id):
-    """One job with its roll data and notes. Light on purpose: no file listing."""
+    """One job with its roll data. Light on purpose: no file listing."""
     with DB.connect() as conn:
-        row = conn.execute(f"SELECT {_REWIND_FIELDS}, j.notes AS ticket_notes, j.archived_at, j.inlay_type, "
+        row = conn.execute(f"SELECT {_REWIND_FIELDS}, j.archived_at, j.inlay_type, "
                            "j.material, j.ribbon_color, j.ribbon "
                            "FROM jobs j WHERE j.id=?", (job_id,)).fetchone()
         if not row:
@@ -2860,11 +2748,9 @@ def api_rewind_job(job_id):
         job["proof"] = JPROOF.view(conn, full)
         job["ready"] = _ready_view(conn, full)
         rolls = ensure_rolls(conn, full)
-        notes = _notes(conn, job_id)
     keep = ("roll_number", "quantity", "serial_start", "serial_end", "epc_start", "epc_end", "status",
             "started_at", "started_by", "paused_at", "paused_by", "completed_at", "completed_by", "printer")
-    return jsonify({"job": job, "rolls": [{k: r.get(k) for k in keep} for r in rolls], "notes": notes,
-                    "total_qty": production_qty(job["quantity"] or 0, job["overage_pct"] or 0) if job["quantity"] else None})
+    return jsonify({"job": job, "rolls": [{k: r.get(k) for k in keep} for r in rolls]})
 
 
 def _clean_epc(raw):
@@ -2873,7 +2759,7 @@ def _clean_epc(raw):
 
 
 def _roll_detail(conn, o, serial=None):
-    """One roll as the rewind page shows it, plus where a scanned tag sits on it."""
+    """One roll as a handheld shows it, plus where a scanned tag sits on it."""
     total = conn.execute("SELECT COUNT(*) FROM job_rolls WHERE job_id=?", (o["job_id"],)).fetchone()[0]
     d = {k: o.get(k) for k in ("job_id", "job_number", "job_ticket", "customer", "title", "upc", "roll_number",
                                "quantity", "serial_start", "serial_end", "epc_start", "epc_end", "status",
@@ -2977,16 +2863,16 @@ def _lookup(conn, raw, job_id=None):
     if not re.fullmatch(r"[0-9A-F]+", t):
         runs = re.findall(r"(?<![0-9A-F])[0-9A-F]{24}(?![0-9A-F])", t)
         if len(runs) != 1:
-            return res("invalid", "That isn't hex. Serial Magic may be sending the tag as text or decimal. "
+            return res("invalid", "That isn't hex. The scanner may be sending the tag as text or decimal. "
                                   "Set it to send the EPC as hex.")
         t = out["epc"] = runs[0]
-        out["note"] = "Extra text around the tag was ignored. Clear the prefix and suffix in Serial Magic Keys settings."
+        out["note"] = "Extra text around the tag was ignored. Clear the prefix and suffix in the scanner's settings."
     if len(t) == CDO_EPC_LEN:                       # CDO tags are 8 hex digits, not 24
         hit = _lookup_sequential(conn, t, job_id, res)
         if hit:
             return hit
     if len(t) != 24:
-        return res("invalid", f"That is {len(t)} characters; an EPC is 24. Check that Serial Magic sends the full EPC.")
+        return res("invalid", f"That is {len(t)} characters; an EPC is 24. Check that the scanner sends the full EPC.")
     if not t.startswith("30"):                      # not SGTIN: Venture / Excelta rolls, or a GO2 sheet
         hit = _lookup_sequential(conn, t, job_id, res) or (_lookup_go2(conn, t, job_id, res) if t.startswith(GO2_PREFIX) else None)
         if hit:
@@ -4849,12 +4735,6 @@ def api_help():
     return jsonify({**HELP.load(), "tips": HELP_STORE.list_tips()})
 
 
-@app.route("/help/m")
-def help_mobile():
-    """Help sized for the Zebra handhelds and rewind tablets (opened from their "?" button)."""
-    return render_template("help_mobile.html")
-
-
 def _help_call(fn, *args):
     try:
         out = fn(*args)
@@ -4958,7 +4838,7 @@ def help_pdf():
 def api_settings_save():
     data = json_body()
     allowed = {"btw_template_dir", "default_overage_pct", "backup_dir",
-               "backup_interval_hours", "backup_auto", "backup_keep", "rewind_base_url", "printers",
+               "backup_interval_hours", "backup_auto", "backup_keep", "printers",
                "encoders", "auto_archive_hours", "auto_archive_cancelled", "proof_files_look"}
     for k, label in (("backup_interval_hours", "Hours between backups"), ("backup_keep", "Backups to keep")):
         if data.get(k) not in (None, ""):
@@ -4972,9 +4852,9 @@ def api_settings_save():
         _overage(data.get("default_overage_pct"))
     except ValueError as e:
         return err(str(e))
-    for k in ("btw_template_dir", "backup_dir", "rewind_base_url"):
+    for k in ("btw_template_dir", "backup_dir"):
         if not isinstance(data.get(k, ""), (str, type(None))):
-            return err("Folders and addresses must be text")
+            return err("Folders must be text")
     with DB.connect() as conn:
         for k, v in data.items():
             if k in allowed:

@@ -2,7 +2,7 @@
 compress.py — smaller answers for the pages
 ===========================================
 The Jobs page is about 600 KB and the job lists 100 KB or more each. A browser that says it takes gzip
-(they all do) gets them packed to about a fifth, which matters most on the handhelds' Wi-Fi.
+(they all do) gets them packed to about a fifth, which matters most for a PC on Wi-Fi.
 
 Only answers the app builds in memory are packed: pages and JSON. Files it hands over as they are
 (downloads, PDFs, pictures, the scripts in static/) are left alone, so ranges and "not changed" answers

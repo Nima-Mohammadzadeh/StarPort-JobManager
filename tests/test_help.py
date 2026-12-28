@@ -61,20 +61,8 @@ def test_pages_are_reread_when_a_file_changes(jm):
     assert len(pages) == len(_pages(d1)) + 1
 
 
-# ── Handhelds, What's new, team tips, photos and feedback ──────────────────────
+# ── What's new, team tips, photos and feedback ──────────────────────
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
-
-
-def test_handheld_and_rewind_pages_link_to_their_help(jm):
-    c = jm.app.app.test_client()
-    pages = _pages(_help(jm))
-    for url in ("/floor", "/rewind"):
-        html = c.get(url).get_data(as_text=True)
-        ids = re.findall(r'href="/help/m\?p=([^"]+)"', html)
-        assert ids, f"{url} has no Help button"
-        assert all(i in pages for i in ids)
-    m = c.get("/help/m")
-    assert m.status_code == 200 and b"help-md:start" in m.data and b"{%" not in m.data
 
 
 def test_every_screen_has_a_help_button(jm):

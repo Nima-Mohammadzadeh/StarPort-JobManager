@@ -1,5 +1,5 @@
 {# Light/dark button, included in the header of every page. The other themes are chosen in Settings -> Appearance,
-   which is any element with id="theme-choices". Set theme_btn_class before including to style the button. #}
+   which is any element with id="theme-choices". #}
 <style>
 .theme-btn{width:auto;min-width:32px;padding:0 6px;flex:none}
 .theme-btn svg{width:17px;height:17px}
@@ -24,7 +24,7 @@
 #theme-choices .tp-pv .tp-ln{flex:1;height:2px;border-radius:1px;opacity:.35}
 #theme-choices .tp-pv .tp-pl{width:8px;height:3px;border-radius:2px}
 </style>
-<button class="{{ theme_btn_class|default('btn quiet theme-btn') }}" id="theme-btn" type="button" onclick="toggleTheme()"></button>
+<button class="btn quiet theme-btn" id="theme-btn" type="button" onclick="toggleTheme()"></button>
 <script>
 /* ── Color themes: Ocean unless another was chosen; the header button flips between a light and a dark one ── */
 const THEME_ICON = {

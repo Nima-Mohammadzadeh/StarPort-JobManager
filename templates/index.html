@@ -777,11 +777,6 @@ input.i.combo-in{padding-right:26px;background-image:url("data:image/svg+xml,%3C
 }
 @media (max-width:1100px){ #conn{display:none} }
 
-.rw-box{display:flex;gap:22px;align-items:flex-start;flex-wrap:wrap}
-.rw-qr{width:190px;height:190px;border:1px solid var(--line);border-radius:var(--r);background:#fff;padding:6px;display:flex;align-items:center;justify-content:center;font-size:12.5px;color:#4F6569;text-align:center}
-.rw-qr img{width:100%;height:100%}
-.rw-info{flex:1;min-width:260px}
-
 /* data and backups panel */
 .dtab{width:100%;border-collapse:collapse;font-size:13px}
 .dtab th{text-align:left;color:var(--muted);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
@@ -1165,9 +1160,8 @@ html[data-theme=dark]{--on-fill:#06161A; --amber-ink:#EBC98A; --red-ink:#F5B1AB;
 :where(html[data-theme=dark]) .btn.danger{border-color:#6B3532}
 :where(html[data-theme=dark]) .btn.primary{background:linear-gradient(180deg,#12817A,#0F766E);border-color:#0F766E;color:#fff}
 :where(html[data-theme=dark]) .btn.primary:hover{background:linear-gradient(180deg,#0F766E,#0B5A54)}
-:where(html[data-theme=dark]) input.i,:where(html[data-theme=dark]) select.i,:where(html[data-theme=dark]) textarea.i,:where(html[data-theme=dark]) .seg,:where(html[data-theme=dark]) .tlist,:where(html[data-theme=dark]) .bgrid input,:where(html[data-theme=dark]) .tcard,:where(html[data-theme=dark]) .panel,:where(html[data-theme=dark]) .set-nav,:where(html[data-theme=dark]) .fc,:where(html[data-theme=dark]) .work,:where(html[data-theme=dark]) .composer,:where(html[data-theme=dark]) .rb-body,:where(html[data-theme=dark]) .floor-list,:where(html[data-theme=dark]) .pg,:where(html[data-theme=dark]) .rw-qr{background:var(--surface)}
+:where(html[data-theme=dark]) input.i,:where(html[data-theme=dark]) select.i,:where(html[data-theme=dark]) textarea.i,:where(html[data-theme=dark]) .seg,:where(html[data-theme=dark]) .tlist,:where(html[data-theme=dark]) .bgrid input,:where(html[data-theme=dark]) .tcard,:where(html[data-theme=dark]) .panel,:where(html[data-theme=dark]) .set-nav,:where(html[data-theme=dark]) .fc,:where(html[data-theme=dark]) .work,:where(html[data-theme=dark]) .composer,:where(html[data-theme=dark]) .rb-body,:where(html[data-theme=dark]) .floor-list,:where(html[data-theme=dark]) .pg{background:var(--surface)}
 :where(html[data-theme=dark]) .seg{background:var(--sunk-2)}
-:where(html[data-theme=dark]) .rw-qr{background:#fff}
 :where(html[data-theme=dark]) .td-img img{background:#fff}
 :where(html[data-theme=dark]) input.i:hover,:where(html[data-theme=dark]) select.i:hover,:where(html[data-theme=dark]) textarea.i:hover{border-color:#47646E}
 :where(html[data-theme=dark]) input.i.bad,:where(html[data-theme=dark]) .bgrid input.bad{background:var(--red-soft)}
@@ -1889,7 +1883,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <button data-sec="printers" onclick="setSettingsSection('printers')">Printers</button>
       <button data-sec="pc" onclick="setSettingsSection('pc')">This PC</button>
       <button data-sec="look" onclick="setSettingsSection('look')">Appearance</button>
-      <button data-sec="tablets" onclick="setSettingsSection('tablets')">Tablets and handhelds</button>
+      <button data-sec="encoders" onclick="setSettingsSection('encoders')">Encoder names</button>
       <button data-sec="stock" onclick="setSettingsSection('stock')">Stock list</button>
       <button data-sec="inlays" onclick="setSettingsSection('inlays')">Inlays</button>
       <button data-sec="shared" onclick="setSettingsSection('shared')">Shared settings</button>
@@ -1962,44 +1956,11 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <label class="f">Printer names<textarea class="i" id="s-printers" rows="5" placeholder="Printer 1&#10;Printer 2"></textarea></label>
       <div style="display:flex;gap:8px;margin-top:10px"><button class="btn primary" onclick="savePrinters()">Save printers</button></div>
     </div>
-    <div class="panel" data-sec="tablets" id="rewind-panel">
-      <h2>Rewind page for tablets and phones</h2>
-      <details class="more"><summary>About this</summary><p class="d">A page just for the rewind operators. They scan this QR code with the tablet camera, pick a job that is running in encoding, and skim its rolls.
-        It isn't in this menu, and it updates by itself as jobs are created or change.</p></details>
-      <div class="rw-box">
-        <div class="rw-qr" id="rw-qr"></div>
-        <div class="rw-info">
-          <div class="data" id="rw-url" style="font-size:15px;word-break:break-all"></div>
-          <div class="fieldmsg" id="rw-note"></div>
-          <label class="f" style="margin-top:8px">Address the tablets use<span class="hint">Only if the address above is wrong. Use the host PC's fixed IP, e.g. http://10.44.4.20:5050</span>
-            <input class="i" id="rw-base" placeholder="http://10.44.4.20:5050"></label>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-            <button class="btn primary" onclick="saveRewind(this)">Save address</button>
-            <a class="btn" href="/rewind/qr" target="_blank">Print QR sign</a>
-            <a class="btn" href="/rewind" target="_blank">Open the page</a></div>
-        </div>
-      </div>
-    </div>
-    <div class="panel" data-sec="tablets" id="encoders-panel">
-      <h2>Encoders (floor page)</h2>
-      <p class="d">One name per line. On the floor page, an encoder picks their name from this list, and it is recorded against every roll action they take.</p>
+    <div class="panel" data-sec="encoders" id="encoders-panel">
+      <h2>Encoder names</h2>
+      <p class="d">One name per line. Encoders pick their name from this list in Roll tracking and New job, and it is recorded with what they do.</p>
       <label class="f">Encoder names<textarea class="i" id="s-encoders" rows="5" placeholder="Sam&#10;Ann"></textarea></label>
       <div style="display:flex;gap:8px;margin-top:10px"><button class="btn primary" onclick="saveEncoders()">Save names</button></div>
-    </div>
-    <div class="panel" data-sec="tablets" id="floor-panel">
-      <h2>Floor page for Zebra handhelds</h2>
-      <details class="more"><summary>About this</summary><p class="d">A page for encoders carrying a Zebra RFID handheld. They scan this QR code with the handheld's camera, pick their name, then pull the trigger on a tag to open its roll and start, pause or complete it.
-        It uses the same address as the rewind page above. It isn't in this menu.</p></details>
-      <div class="rw-box">
-        <div class="rw-qr" id="fl-qr"></div>
-        <div class="rw-info">
-          <div class="data" id="fl-url" style="font-size:15px;word-break:break-all"></div>
-          <div class="fieldmsg" id="fl-note"></div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-            <a class="btn" href="/floor/qr" target="_blank">Print QR sign</a>
-            <a class="btn" href="/floor" target="_blank">Open the page</a></div>
-        </div>
-      </div>
     </div>
     <div class="panel" data-sec="pc">
       <h2>Open folder on this PC</h2>
@@ -5599,7 +5560,7 @@ async function loadSettings() {
   $('#s-operator').value = operator(); $('#s-btw').value = s.btw_template_dir; $('#s-prooflook').checked = s.proof_files_look; $('#s-ovg').value = s.default_overage_pct; $('#s-autoarch').value = s.auto_archive_hours; $('#s-autoarch-cx').checked = s.auto_archive_cancelled;
   $('#s-bdir').value = s.backup_dir; $('#s-bint').value = s.backup_interval_hours; $('#s-bkeep').value = s.backup_keep; $('#s-bauto').value = s.backup_auto ? '1' : '0';
   $('#s-printers').value = s.printers || ''; $('#s-encoders').value = s.encoders || '';
-  loadDataPanel(); loadBackups(); showHelperState(); showPrintState(); loadRewind(); loadFloorLink();
+  loadDataPanel(); loadBackups(); showHelperState(); showPrintState();
   setSettingsSection(pref('setsec', 'data'));
 }
 /* Default name on this PC: kept in this browser only, saved as soon as the box is left. */
@@ -7123,32 +7084,6 @@ async function serialChange(kind) {
   } catch (e) { toast(e.message, true); }
 }
 
-
-/* Rewind page link + QR code */
-async function loadRewind() {
-  try {
-    const d = await api('/api/rewind/link');
-    $('#rw-url').textContent = d.url;
-    $('#rw-base').value = (META.settings.rewind_base_url || '');
-    $('#rw-qr').innerHTML = d.qr ? `<img alt="QR code for the rewind page" src="/rewind/qr.svg?t=${Date.now()}">` : 'QR needs one extra package. Run run.bat again.';
-    const n = $('#rw-note'); n.className = 'fieldmsg ' + (d.shareable ? 'ok' : 'bad');
-    n.textContent = d.shareable ? `Address taken from ${d.source}.` : 'This address only works on this PC. Open Settings from another PC, or type the host PC\'s address below.';
-  } catch (e) { $('#rw-note').textContent = e.message; }
-}
-async function loadFloorLink() {
-  try {
-    const d = await api('/api/floor/link');
-    $('#fl-url').textContent = d.url;
-    $('#fl-qr').innerHTML = d.qr ? `<img alt="QR code for the floor page" src="/floor/qr.svg?t=${Date.now()}">` : 'QR needs one extra package. Run run.bat again.';
-    const n = $('#fl-note'); n.className = 'fieldmsg ' + (d.shareable ? 'ok' : 'bad');
-    n.textContent = d.shareable ? `Address taken from ${d.source}.` : 'This address only works on this PC. Set the address the tablets use in the rewind panel above.';
-  } catch (e) { $('#fl-note').textContent = e.message; }
-}
-async function saveRewind(btn) {
-  btn.disabled = true;
-  try { await api('/api/settings', {method: 'POST', body: {rewind_base_url: $('#rw-base').value.trim()}}); await loadMeta(); toast('Address saved'); loadRewind(); loadFloorLink(); }
-  catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
-}
 
 /* ───────────────────────── needs attention ───────────────────────── */
 /* Lines worked out by the server (attention.py); each has one button that deals with it, and Later. */

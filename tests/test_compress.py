@@ -9,7 +9,7 @@ def test_the_jobs_page_and_the_job_list_are_compressed(jm):
     for n in range(1, 9):
         jm.job(n)
     c = jm.app.app.test_client()
-    for url in ("/", "/floor", "/rewind", "/api/jobs", "/api/meta"):
+    for url in ("/", "/api/jobs", "/api/meta"):
         plain, packed = c.get(url), c.get(url, headers=GZIP)
         assert plain.status_code == packed.status_code == 200, url
         assert "Content-Encoding" not in plain.headers and packed.headers["Content-Encoding"] == "gzip", url

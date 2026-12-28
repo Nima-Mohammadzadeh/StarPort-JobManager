@@ -14,7 +14,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ## [Unreleased]
 
 ### Changed
-- Pages and lists are sent compressed, so they load faster on handhelds and other PCs. The Jobs page goes from about 620 KB to 170 KB.
+- Settings: Tablets and handhelds is now Encoder names. The names are kept.
+- Pages and lists are sent compressed, so they load faster on other PCs. The Jobs page goes from about 620 KB to 170 KB.
 
 ### Fixed
 - Priority list: deleting a job that is on the list closes the gap it left, so the numbers no longer skip.
@@ -22,6 +23,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Templates: a rename is saved even when an older version in `_Previous versions` can't be renamed, and the app says which stayed under the old name. Before, the file was renamed but the app lost track of it until the next rescan.
 - New job: a template or number the app can't read is refused before the job number, folder and serials are taken.
 - Edit job, Priority list, Batch add and Tools: a value of the wrong kind gets a plain message instead of "Server error".
+
+### Removed
+- The rewind page for tablets and the floor page for Zebra handhelds, with their QR signs, settings and Help. Start, pause and complete rolls in Roll tracking.
 
 ## [3.21.0] - 2026-12-28
 

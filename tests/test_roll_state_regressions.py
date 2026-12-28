@@ -36,7 +36,7 @@ def floor_ids(jm):
 
 
 def rewind_open_ids(jm):
-    return {j["id"] for j in client(jm).get("/api/rewind/jobs?view=open").get_json()["jobs"]}
+    return {j["id"] for j in client(jm).get("/api/rewind/jobs").get_json()["jobs"]}
 
 
 def complete_job_with_rolls(jm, n=1, qty=3000):
