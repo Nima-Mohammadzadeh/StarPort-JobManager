@@ -28,9 +28,10 @@
     return spec;
   }
   /* A new label filled from a proof's own details, for a proof that has a PDF but no label saved here. */
-  /* A new label starts in Bogle, which comes with the app. A saved label keeps the font it has. */
+  /* A new label starts in Bogle, which comes with the app, and its proof asks for the customer's signature unless that is
+     unticked. A saved label keeps what it has. */
   const NEW_FONT = 'Bogle';
-  function blank() { const s = E.newSpec('L'); s.fields.font = NEW_FONT; return s; }
+  function blank() { const s = E.newSpec('L'); s.fields.font = NEW_FONT; s.checks.sign = true; return s; }
   function specFromProof(p) {
     const w = +p.width, h = +p.height, full = inlayName(String(p.inlay || '').trim()), std = stdSize(w, h);
     const spec = E.newSpec(std ? std.k : w > 0 && h > 0 ? 'C' : E.INLAY_SIZE[full] || 'L'), f = spec.fields;
@@ -40,7 +41,7 @@
     f.customer = p.customer || ''; f.desc = p.description || ''; f.clientcode = p.client_item_code || '';
     f[code ? 'upc' : 'item'] = p.item || '';
     if (p.serial) f.serial = String(p.serial);          // a job's own first serial
-    f.font = NEW_FONT;
+    f.font = NEW_FONT; spec.checks.sign = true;
     return spec;
   }
   /* What the builder opens with for a proof (from /api/proofs/<id>): its draft, else a copy of the newest label with the proof's
@@ -189,7 +190,7 @@ if (typeof document !== 'undefined') (function () {
     lock(true); say('Making the PDF…', false);
     try {
       const d = await api(`/api/proofs/versions/${b.versionId}/make-pdf`, {method: 'POST',
-        body: {base: b.base, art: E.proofArt(r, inlayRow().drawing, fontCss(spec)), rows: E.pdfRows(spec, r), page2: E.productionPage(spec)}});
+        body: {base: b.base, art: E.proofArt(r, inlayRow().drawing, fontCss(spec)), rows: E.pdfRows(spec, r), page2: E.productionPage(spec, r)}});
       toast(`Proof ${d.pf_number} made`);
       if (B === b) showView('proofs');
     } catch (e) { if (B === b) { lock(false); say(e.message); } else toast(e.message, true); }
@@ -337,10 +338,11 @@ if (typeof document !== 'undefined') (function () {
     el('proof').innerHTML = `<div class="pb-pbar">RFID Tag: ${esc(F().inlay.replace(/^([A-Za-z]+)-(\d+)(-\w+)?$/, '$1 $2') || '-')}</div><div class="pb-part">${art}</div>
       <div class="pb-pline">TAG PLACEMENT AS SEEN THROUGH THE FACE OF THE LABEL. TAG ORIENTATION MAY VARY.</div>
       <dl>${E.pdfRows(B.spec, R).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
-    const p2 = E.productionPage(B.spec);
+    const p2 = E.productionPage(B.spec, R);
     el('proof2').hidden = !p2;
-    if (p2) el('proof2').innerHTML = `<div class="pb-pbar">Production details</div>
-      ${p2.rows.length ? `<dl>${p2.rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}${p2.notes ? `<div class="pb-p2"><b>Notes</b><p>${esc(p2.notes)}</p></div>` : ''}`;
+    if (p2) el('proof2').innerHTML = `<div class="pb-pbar">${p2.rows.length || p2.notes ? 'Production details' : ''}${p2.sign ? (p2.rows.length || p2.notes ? ' and approval' : 'Approval') : ''}</div>
+      ${p2.rows.length ? `<dl>${p2.rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}${p2.notes ? `<div class="pb-p2"><b>Notes</b><p>${esc(p2.notes)}</p></div>` : ''}
+      ${p2.sign ? '<div class="pb-p2"><b>Customer approval</b><p>Boxes for approved or changes needed, name, date, changes and signature. The customer can fill them in on the PDF or on paper.</p></div>' : ''}`;
   }
   function showState() {
     if (!B) return;

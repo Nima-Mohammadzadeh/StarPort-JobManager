@@ -403,7 +403,16 @@ def test_the_label_is_drawn_across_the_full_page_width(jm):
 
 # --- the second page: passwords, print settings, notes and the customer's signature --------------------------------
 
-TWO = {"rows": [["Kill Password", "1A2B3C4D"], ["Print", "<b>"]], "notes": "Line one\nLine two"}
+TWO = {"rows": [["Kill Password", "1A2B3C4D"], ["Print", "<b>"]], "notes": "Line one\nLine two", "sign": True}
+
+
+def two_page_pdf(*a, **k):
+    from pypdf import PdfWriter
+    w, buf = PdfWriter(), io.BytesIO()
+    w.add_blank_page(612, 792)
+    w.add_blank_page(612, 792)
+    w.write(buf)
+    return buf.getvalue()
 
 
 def test_second_page_only_when_there_is_something_on_it(jm):
@@ -412,18 +421,46 @@ def test_second_page_only_when_there_is_something_on_it(jm):
     assert page(None).count('<div class="page') == 1
     h = page(TWO)
     assert h.count('<div class="page') == 2 and h.count("PF-1 · v3") == 2
-    assert "Production details" in h and "&lt;b&gt;" in h and "Line one\nLine two" in h
+    assert "Production details and approval" in h and "&lt;b&gt;" in h and "Line one\nLine two" in h and "Customer approval" in h
+    assert "Customer approval" not in page({**TWO, "sign": False})
+    assert '<div class="bar">Approval<' in page({"rows": [], "notes": "", "sign": True})
 
 
-def test_make_pdf_puts_the_passwords_on_the_second_page(api):
+def test_the_approval_page_can_be_filled_in_and_signed(jm):
+    from jobmanager.proofs import proof_pdf
+    from pypdf import PdfReader, PdfWriter
+    pdf = proof_pdf.add_form(two_page_pdf())
+    r = PdfReader(io.BytesIO(pdf))
+    f = r.get_fields()
+    assert {k: v["/FT"] for k, v in f.items()} == {"Approved": "/Btn", "Changes needed": "/Btn", "Approved By": "/Tx", "Approval Date": "/Tx",
+                                                  "Changes": "/Tx", "Signature": "/Sig"}
+    assert not r.pages[0].get("/Annots") and len(r.pages[1]["/Annots"]) == 6
+    for a in r.pages[1]["/Annots"]:
+        x1, y1, x2, y2 = a.get_object()["/Rect"]
+        assert 0 < x1 < x2 < 612 and 0 < y1 < y2 < 792
+    w = PdfWriter(clone_from=r)
+    w.update_page_form_field_values(w.pages[1], {"Approved By": "Pat", "Approved": "/Yes"})
+    buf = io.BytesIO()
+    w.write(buf)
+    got = PdfReader(buf).get_fields()
+    assert (got["Approved By"]["/V"], got["Approved"]["/V"]) == ("Pat", "/Yes")
+
+
+def test_make_pdf_adds_the_form_only_when_asked(api, monkeypatch):
+    from jobmanager.proofs import proof_pdf
+    seen = []
+    real = proof_pdf.make
+    monkeypatch.setattr(proof_pdf, "make", lambda html, form=False: (seen.append(form), real(html))[1])
     d = post_draft(api).get_json()
     assert make(api, d, page2=TWO).status_code == 200
-    assert "1A2B3C4D" in api.pages[0] and api.pages[0].count('<div class="page') == 2
+    other = post_draft(api, spec(upc="036000291452")).get_json()
+    assert make(api, other, page2={**TWO, "sign": False}).status_code == 200
+    assert seen == [True, False] and "1A2B3C4D" in api.pages[0]
 
 
 def test_a_bad_second_page_is_refused(api):
     d = post_draft(api).get_json()
-    for two in ([], "x", {}, {**TWO, "rows": [["a"]]}, {**TWO, "notes": None}, {**TWO, "notes": "x" * 2001}):
+    for two in ([], "x", {}, {**TWO, "rows": [["a"]]}, {**TWO, "notes": None}, {**TWO, "notes": "x" * 2001}, {**TWO, "sign": 1}):
         assert make(api, d, page2=two).status_code == 400, two
     assert state(api, d) == "draft" and api.pages == []
 

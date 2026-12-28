@@ -1643,6 +1643,16 @@ def api_proof_untrack(tid):
     return out if isinstance(out, tuple) else jsonify({"success": True})
 
 
+@app.route("/api/proofs/<int:pid>/replaces", methods=["POST"])
+def api_proof_replaces(pid):
+    """Which other item's proof this one replaces ({"proof_id": null} for none)."""
+    old = json_body().get("proof_id")
+    if type(old) not in (int, type(None)):
+        return err("Choose a proof")
+    out = _proof_write(lambda c, now, who: PLIB.set_replaces(c, pid, old, who, now))
+    return out if isinstance(out, tuple) else jsonify({"success": True})
+
+
 # New PDFs: files in the proofs folder that are not on the Proofs screen yet.
 @app.route("/api/proofs/files")
 def api_proof_files():
@@ -1727,6 +1737,13 @@ def api_proof_pdf(vid):
     return send_file(path, mimetype="application/pdf", max_age=0)
 
 
+@app.route("/api/proofs/versions/<int:vid>/check")
+def api_proof_check(vid):
+    """Whether the PDF on disk is still the one that was filed."""
+    v = _proof_version(vid)
+    return jsonify({"file": PLIB.check_file(v)}) if v else err("Proof version not found", 404)
+
+
 @app.route("/api/proofs/versions/<int:vid>/print", methods=["POST"])
 def api_proof_print(vid):
     v = _proof_version(vid)
@@ -1734,6 +1751,8 @@ def api_proof_print(vid):
         return err("Proof version not found", 404)
     if not v["pdf_path"] or not os.path.isfile(v["pdf_path"]):
         return err("This PDF can't be read right now.", 404, path=v["pdf_path"])
+    if PLIB.check_file(v) == "changed":
+        return err("This PDF was changed after it was filed, so it was not printed. Open it and check it first.", 409)
     msg = PROOFS.print_pdf(v["pdf_path"])
     # print_pdf's messages are worded for job creation (a copied proof, a job folder), so they aren't shown here.
     return err("This proof could not be printed. Open the PDF and print it from there.", detail=msg) if msg \
@@ -1786,7 +1805,8 @@ def api_proof_make_pdf(vid):
     if problem:
         return err(problem)
     # Made before anything is written, so the database isn't held while the browser runs.
-    pdf, problem = PROOF_PDF.make(PROOF_PDF.page_html(art, rows, spec["fields"].get("inlay"), v["pf_number"], v["n"], two))
+    pdf, problem = PROOF_PDF.make(PROOF_PDF.page_html(art, rows, spec["fields"].get("inlay"), v["pf_number"], v["n"], two),
+                                  form=bool(two and two["sign"]))
     if problem:
         return err(problem + saved, 500)
     out = _proof_write(lambda c, now, who: PLIB.file_draft(c, vid, base, pdf, who, now))
