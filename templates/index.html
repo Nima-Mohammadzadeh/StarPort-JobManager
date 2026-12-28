@@ -161,8 +161,13 @@ table.jobs{width:100%;border-collapse:collapse}
 .attn-kind.k-forecast{background:var(--red-soft);color:var(--red)}
 .st-fc{display:flex;align-items:center;gap:4px 10px}.st-main{flex:1 1 100px;min-width:96px}.st-fc [data-fcst-row],.th-fc{flex:0 0 126px;white-space:nowrap}.jobs.no-fcst :is([data-fcst-row],.th-fc){display:none}
 .jobs.g-status .st-main{display:none}.jobs.g-status.no-fcst .c-stat{display:none}
-@container app (max-width:1400px){.jobs.g-none .st-fc{flex-wrap:wrap}.jobs.g-none .th-fc{display:none}.jobs:not(.no-fcst):not(.g-customer) .item{max-width:150px}.jobs.g-customer:not(.no-fcst) .item{max-width:190px}}
-@container app (max-width:1220px){.jobs.g-customer .st-fc{flex-wrap:wrap}.jobs.g-customer .th-fc{display:none}.jobs.g-customer:not(.no-fcst) .item{max-width:150px}}
+.jobs.no-fcst .st-fc{display:block}
+/* Room for the forecast: it goes under the status first, then Created and part of the Rolls bar give way. */
+@container app (max-width:1950px){.jobs.g-none:not(.no-fcst) .hide-lg{display:none}}
+@container app (max-width:1800px){.jobs.g-customer:not(.no-fcst) .hide-lg{display:none}#jobs-table:not(.no-fcst) .rcol{width:150px}}
+@container app (max-width:1700px){.jobs.g-none .st-fc{flex-wrap:wrap}.jobs.g-none .th-fc{display:none}.jobs:not(.no-fcst):not(.g-customer) .item{max-width:150px}.jobs:not(.no-fcst):not(.g-customer) td.cust{white-space:normal}}
+@container app (max-width:1200px){.jobs:not(.no-fcst):not(.g-customer) .item{max-width:105px}.jobs:not(.no-fcst):not(.g-customer) :is(td,th){padding-left:6px;padding-right:6px}}
+@container app (max-width:1400px){.jobs.g-customer .st-fc{flex-wrap:wrap}.jobs.g-customer .th-fc{display:none}.jobs:not(.no-fcst) .item{max-width:150px}}
 .fcst-t{display:block;font-size:12.5px;color:var(--muted)}.fcst-t .pill{font-size:11px;padding:1px 6px}
 .ph-days{display:flex;flex-wrap:wrap;gap:6px 14px}.ph-shift{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:6px}.ph-shift .i{width:130px}
 .hold-band.proof-band{background:var(--amber-soft);color:var(--amber);flex-wrap:wrap}.proof-band>div{min-width:200px}
