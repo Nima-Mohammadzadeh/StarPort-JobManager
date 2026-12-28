@@ -473,7 +473,8 @@ def _reason(e):
     return str(e) if isinstance(e, UpdateError) else f"{type(e).__name__}: {e}"
 
 
-def update(root):
+def update(root, confirmed=False):
+    """confirmed: already agreed to in the browser of another PC (app.py), so nothing is asked here."""
     try:
         old, paths = check_folder(root)
         state = read_state(root)
@@ -495,7 +496,7 @@ def update(root):
                     print("\n" + changes_between(fh.read(), old, new))
             except OSError:
                 pass
-            if not ask(f"Update to {new}? Everyone is disconnected while it runs."):
+            if not confirmed and not ask(f"Update to {new}? Everyone is disconnected while it runs."):
                 print("Nothing was changed.")
                 return 0
             still_the_same(root, old, state)        # before closing an app another window just started
@@ -594,8 +595,8 @@ def _revert_closed(root, paths, state, port):
 
 
 if __name__ == "__main__":
-    action = revert if "revert" in sys.argv[2:] else update
+    root, words = os.path.abspath(sys.argv[1]), sys.argv[2:]
     try:
-        sys.exit(action(os.path.abspath(sys.argv[1])))
+        sys.exit(revert(root) if "revert" in words else update(root, confirmed="confirmed" in words))
     except KeyboardInterrupt:
         sys.exit("\nStopped.")

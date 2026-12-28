@@ -45,3 +45,6 @@ new_jobs = yes
 [updates]
 # yes = this PC asks GitHub every 10 minutes whether a newer release is out, and every screen shows "Update required".
 check = yes
+# Lets other PCs start an update from the alert. Blank = only the host PC can. Set it in config.ini on the host PC.
+# Don't use a password you use anywhere else: it crosses the office network unencrypted.
+password =
