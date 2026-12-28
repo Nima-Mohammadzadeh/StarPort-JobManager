@@ -25,7 +25,7 @@ def spec(size="L", checks=None, **fields):
 
 @pytest.fixture
 def lib(jm, tmp_path, monkeypatch):
-    import proof_library as L
+    from jobmanager.proofs import proof_library as L
     monkeypatch.setattr(L, "PROOF_ROOT", str(tmp_path / "Proofs"))
     L.conn = jm.app.get_db()
     yield L
@@ -58,7 +58,7 @@ def pdfs(tmp_path):
 # --- engine and server agree ---------------------------------------------------------------------------------------
 
 def test_mcc_sample_epc(jm):
-    import generators
+    from jobmanager.output import generators
     assert generators.generate_epc(UPC, 26000000001) == "30342BE56C0021860DB88401"
 
 
@@ -201,7 +201,7 @@ ROWS = [["Customer", 'A&B "Seeds" <b>'], ["EPC Hex Value", "30342BE56C0021860DB8
 
 @pytest.fixture
 def api(lib, jm, monkeypatch):
-    import rollprint
+    from jobmanager.output import rollprint
 
     def fake_pdf(html_path, pdf_path, **k):
         with open(html_path, encoding="utf-8") as f:
@@ -228,7 +228,7 @@ def state(c, d):
 
 
 def test_page_has_the_bar_line_and_footer(jm):
-    import proof_pdf
+    from jobmanager.proofs import proof_pdf
     h = proof_pdf.page_html(ART, ROWS, "EOS-241-M830", "PF-0011223344556677", 2)
     assert "RFID Tag: EOS 241<" in h and "PF-0011223344556677 · v2" in h
     assert "TAG PLACEMENT AS SEEN THROUGH THE FACE OF THE LABEL. TAG ORIENTATION MAY VARY." in h
@@ -237,7 +237,7 @@ def test_page_has_the_bar_line_and_footer(jm):
 
 
 def test_page_escapes_rows_and_embeds_art_as_an_image(jm):
-    import proof_pdf
+    from jobmanager.proofs import proof_pdf
     h = proof_pdf.page_html(ART, ROWS, "<i>x</i>", "PF-1", 1)
     assert "A&amp;B &quot;Seeds&quot; &lt;b&gt;" in h and "<b>" not in h and "<i>" not in h and "<svg" not in h
     data = re.search(r'src="data:image/svg\+xml;base64,([^"]+)"', h)[1]
@@ -288,7 +288,7 @@ def test_bad_drawing_or_rows_are_refused(api):
 
 
 def test_no_browser_keeps_the_draft(api, monkeypatch):
-    import rollprint
+    from jobmanager.output import rollprint
     monkeypatch.undo()
     monkeypatch.setattr(api.lib, "PROOF_ROOT", os.path.join(api.lib.PROOF_ROOT or ".", "x"))
     monkeypatch.setattr(rollprint, "find_browser", lambda: None)
@@ -394,7 +394,7 @@ def test_a_taken_item_says_which_proof_has_it(lib):
 
 
 def test_the_label_is_drawn_across_the_full_page_width(jm):
-    import proof_pdf
+    from jobmanager.proofs import proof_pdf
     art = lambda box: proof_pdf.page_html(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{box}"></svg>', ROWS, "Custom", "PF-1", 1)
     assert "flex:0 1 2.82in" in art("0 0 288.4 105.8")      # 7.7 in wide keeps its shape
     assert "flex:0 1 5.50in" in art("0 0 200 900")          # a tall label leaves room for the rows
@@ -416,7 +416,7 @@ def two_page_pdf(*a, **k):
 
 
 def test_second_page_only_when_there_is_something_on_it(jm):
-    import proof_pdf
+    from jobmanager.proofs import proof_pdf
     page = lambda two: proof_pdf.page_html(ART, ROWS, "Custom", "PF-1", 3, two)
     assert page(None).count('<div class="page') == 1
     h = page(TWO)
@@ -427,7 +427,7 @@ def test_second_page_only_when_there_is_something_on_it(jm):
 
 
 def test_the_approval_page_can_be_filled_in_and_signed(jm):
-    import proof_pdf
+    from jobmanager.proofs import proof_pdf
     from pypdf import PdfReader, PdfWriter
     pdf = proof_pdf.add_form(two_page_pdf())
     r = PdfReader(io.BytesIO(pdf))
@@ -447,7 +447,7 @@ def test_the_approval_page_can_be_filled_in_and_signed(jm):
 
 
 def test_make_pdf_adds_the_form_only_when_asked(api, monkeypatch):
-    import proof_pdf
+    from jobmanager.proofs import proof_pdf
     seen = []
     real = proof_pdf.make
     monkeypatch.setattr(proof_pdf, "make", lambda html, form=False: (seen.append(form), real(html))[1])
@@ -466,7 +466,7 @@ def test_a_bad_second_page_is_refused(api):
 
 
 def test_passwords_and_locking_are_checked_again_on_the_server(jm):
-    import proof_library as L
+    from jobmanager.proofs import proof_library as L
     ok = lambda **f: L.pdf_blocker(spec(**f))
     assert ok(killpw="0x1a2b3c4d", accesspw="1A2B 3C4D", locking="Permanently unlocked") is None
     assert ok(killpw="123") == "The kill password must be 8 hex digits (0-9, A-F)"
@@ -474,6 +474,6 @@ def test_passwords_and_locking_are_checked_again_on_the_server(jm):
 
 
 def test_the_lock_choices_match_the_builder(jm):
-    import proof_library as L
+    from jobmanager.proofs import proof_library as L
     js = open(os.path.join(os.path.dirname(__file__), "..", "static", "proofs", "label-engine.js"), encoding="utf-8").read()
     assert json.loads(re.search(r"const LOCKING=(\[.*?\]);", js)[1]) == list(L.LOCKING)

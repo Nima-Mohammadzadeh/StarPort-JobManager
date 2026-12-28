@@ -321,3 +321,13 @@ def test_done_through_sets_started_at_and_by(jm):
         assert row["started_at"] is not None
         assert row["started_by"] == "Sam"
     assert rows[2]["started_at"] is None and rows[2]["status"] == "pending"
+
+
+def test_history_says_resumed_after_a_stop_and_reopened_after_done(jm):
+    jid = jm.job(1, qty=3000)["job"]["id"]
+    for status in ("running", "paused", "running", "complete", "running"):
+        assert set_roll(jm, jid, 1, status).status_code == 200
+    starts = [m for kind, m in activity_kinds(jm, jid) if kind == "roll_start"]
+    assert len(starts) == 3
+    assert "roll 1 resumed" in starts[1]
+    assert "roll 1 reopened" in starts[2]

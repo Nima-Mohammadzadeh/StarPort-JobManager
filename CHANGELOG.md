@@ -40,6 +40,79 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ### Fixed
 - Error messages say what went wrong in plain words. The technical detail goes to the Job Manager window on the host PC.
 
+## [3.17.0] - 2026-12-27
+
+### Added
+- Jobs screen: when someone else changes something while you have a window open or are typing, a note slides into the bottom-right corner and leaves by itself. It never takes clicks or the cursor.
+
+### Fixed
+- Priority: adding a ticket said "No open job with that ticket" when a search was typed and the job wasn't in the results.
+- A change made while a window was open could stay off your screen until the next change. It now shows when you close the window.
+- Jobs: a slow answer to an earlier search could replace the results of a newer one.
+
+## [3.16.0] - 2026-12-26
+
+### Added
+- Roll tracking: a progress bar for the whole job with labels left, and on wide windows each roll's latest note and when it was started or stopped.
+- Jobs and Roll tracking: changes made by someone else glow briefly, and buttons show when they are saving.
+
+### Changed
+- Jobs: the table is easier to read, with rounded corners, clearer rows and tighter columns.
+- Roll tracking: Start, Stop, Resume, Complete and Reopen are all on the roll's own row, beside its printer and name. **Stop** replaces the "In progress" button and asks where the roll stopped.
+- Roll tracking: click a roll to open its details right under it, instead of in a panel on the right. One roll is open at a time, and a half-typed note is kept for each roll.
+- Roll tracking: completing a roll fills in the same printer on the next waiting roll.
+- Roll tracking: the job list shows shorter cards with the ticket beside the customer, and how late a job is.
+- History says "resumed" when a stopped roll is started again.
+
+## [3.15.3] - 2026-12-26
+
+### Changed
+- `import_old.bat` and `seed_serials.bat` are now in the `tools` folder. `restore_backup.bat` stays where it was.
+
+### Fixed
+- Restore: with "keep new work", jobs lost their ribbon, material and ribbon color when the backup was made before 3.8.0.
+- Restore: changes since the backup to the stock list, Help tips and photos, page feedback and "Later" reminders were lost with any backup. They are now kept, and what only the backup has is added.
+
+## [3.15.2] - 2026-12-26
+
+### Changed
+- Updates install only what the app runs, not the tests, design documents and demo sandbox. On a PC that has used `update.bat` before, the next update also removes the old copies and keeps them with that update's saved files. Close anything opened from the Job Manager folder before updating.
+
+### Fixed
+- Serials: a registry line that was typed by hand, is in an older format or was cut short now always counts as used. Before, a typed start serial could land inside such a range, and with commas, a missing end or swapped numbers an automatic one could too.
+- Templates: adding pictures from a zip failed with a server error when the host PC runs Python 3.10.
+- Start-up installs `pypdf` when it is missing. The check looked for four of the five packages, so an install without it could not read a proof's print color.
+
+## [3.15.1] - 2026-12-23
+
+### Changed
+- All pages: corners now follow one set of sizes. Cards are a little squarer, and boxes, buttons and tags inside them are squarer again.
+- Rewind and Floor: cards, buttons and scan boxes are less round, to match the main app. The Rewind filter buttons no longer look like status labels.
+- Boxes with a colored stripe on one edge (backup status, important notes, rolls on Rewind and Floor) have a straight stripe instead of one that bends around the corners.
+
+## [3.15.0] - 2026-12-23
+
+### Changed
+- Jobs: customers with a job in progress are listed first, then customers with pending jobs. Inside each customer the order is in progress, pending, on hold, complete, cancelled.
+- Jobs: the Rolls column shows labels encoded out of the total with a progress bar, the rolls done, and which rolls are running or left in progress. On smaller screens the Qty column is hidden.
+
+## [3.14.3] - 2026-12-23
+
+### Changed
+- The app checks for a new release every 10 minutes instead of every half hour.
+
+## [3.14.2] - 2026-12-23
+
+### Fixed
+- Copy buttons say when a copy did not work, instead of saying it did.
+
+## [3.14.1] - 2026-12-23
+
+### Fixed
+- Templates: adding a template with no customer or folder picked now puts it at the top level. It was refused as "outside Master Templates".
+- Templates on a network drive: a new or replaced template gets its date again. Without it, New job and Batch add could pick an older version of a label, and Older version was missing on the Templates page.
+- Starting a roll on a completed job puts the job back to In Progress. It stayed Complete with a roll running, so it was missing from Roll tracking.
+
 ## [3.14.0] - 2026-12-23
 
 ### Added

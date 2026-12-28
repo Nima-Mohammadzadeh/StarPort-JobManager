@@ -22,3 +22,5 @@ Next, in the suggested order:
    encoders check today. Medium. Samples page, third section.
 6. **Proof required at job setup.** Builds on the proof result that Needs attention starts recording
    (`jobs.proof_status`).
+7. **Reprints from the rewind page.** Designed, not built:
+   [specs/2026-11-14-rewind-reprints-design.md](superpowers/specs/2026-11-14-rewind-reprints-design.md).

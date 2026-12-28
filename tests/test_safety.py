@@ -28,7 +28,7 @@ def test_inside_refuses_every_way_out(jm):
 @pytest.mark.parametrize("ticket", ["../../out", "..\\..\\out", "12/34", "a:b", "CON"])
 def test_checklist_ticket_is_only_ever_a_name(jm, ticket):
     """Tools > Print checklist wrote its file under the typed ticket: on Windows "..\\.." could leave the folder."""
-    import checklist_generator as C
+    from jobmanager.output import checklist_generator as C
     r = client(jm).get("/tools/checklist", query_string={"job_ticket": ticket, "quantity": 100, "lpr": 50})
     assert r.status_code == 200, r.get_data(as_text=True)      # a ticket with a slash used to fail here
     d = os.path.join(jm.root, "box")
@@ -48,7 +48,7 @@ def test_serial_registry_files_stay_in_the_registry(jm):
 
 def test_upc_in_other_digits_is_refused(jm):
     """Python counts other scripts' digits as digits. The same UPC written that way would get its own serial file."""
-    import generators as G
+    from jobmanager.output import generators as G
     upc = jm.upc(3)
     other = "".join(chr(0x0660 + int(c)) for c in upc)
     assert G.validate_upc(upc)["valid"]
@@ -148,7 +148,7 @@ def test_upload_names_stay_in_the_job_folder(jm):
 
 def test_print_command_never_goes_through_a_shell(jm, monkeypatch):
     """A file name with & or % in it must stay a file name."""
-    import proofs
+    from jobmanager.proofs import proofs
     ran = []
     monkeypatch.setattr(proofs, "SYSTEM", "Windows")
     monkeypatch.setattr(proofs, "PROOF_PRINT_COMMAND", 'print.exe "{file}"')
@@ -158,7 +158,7 @@ def test_print_command_never_goes_through_a_shell(jm, monkeypatch):
 
 
 def test_a_failed_proof_copy_doesnt_show_folders(jm, monkeypatch):
-    import proofs
+    from jobmanager.proofs import proofs
     src = os.path.join(jm.root, "p.pdf")
     with open(src, "wb") as f:
         f.write(b"%PDF-1.4")
@@ -171,7 +171,7 @@ def test_a_failed_proof_copy_doesnt_show_folders(jm, monkeypatch):
 
 
 def test_a_very_long_size_is_read_quickly(jm):
-    import proof_library as P
+    from jobmanager.proofs import proof_library as P
     assert P.shown_size('3" x 1" in') == '3" x 1" in' and P.shown_size('3. x 1') == '3. x 1' and P.shown_size('3" x .5 in') == "3.00 x 0.50"
     t = time.time()
     for text in ("9" * 100_000, "9" + " " * 100_000, "9 x 9" + " " * 100_000 + "y"):

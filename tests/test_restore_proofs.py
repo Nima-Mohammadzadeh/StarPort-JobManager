@@ -16,7 +16,7 @@ def RB(jm):
 
 @pytest.fixture
 def api(jm, tmp_path, monkeypatch):
-    import proof_library as L
+    from jobmanager.proofs import proof_library as L
     monkeypatch.setattr(L, "PROOF_ROOT", str(tmp_path / "Proofs"))
     return jm.app.app.test_client()
 
