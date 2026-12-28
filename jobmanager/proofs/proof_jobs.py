@@ -91,3 +91,16 @@ def link(conn, job_id, proof_id, now):
     """A proof was started from a job with no UPC: it becomes that job's proof."""
     conn.execute("""UPDATE jobs SET proof_id=?, proof_status='unapproved', updated_at=? WHERE id=? AND COALESCE(upc,'')=''
                     AND COALESCE(proof_status,'') NOT IN ('found','revising')""", (proof_id, PLIB._ts(now), job_id))
+
+
+def tickets(conn):
+    """{proof id: the ticket and job numbers it was used for}, so a proof can be found by its job."""
+    by_key, out = {}, {}
+    for p in conn.execute("SELECT id, item FROM proofs"):
+        if PLIB.upc_key(p["item"]):
+            by_key.setdefault(PLIB.upc_key(p["item"]), []).append(p["id"])
+    for j in conn.execute("SELECT job_number, job_ticket, upc, proof_id FROM jobs"):
+        words = {w.strip().lower() for w in (j["job_number"], j["job_ticket"]) if w and w.strip()}
+        for pid in [j["proof_id"]] if j["proof_id"] else by_key.get(PLIB.upc_key(j["upc"]), []):
+            out.setdefault(pid, set()).update(words)
+    return out

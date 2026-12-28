@@ -111,6 +111,14 @@ def test_a_proof_built_from_a_job_belongs_to_it(jm, lib, api):  # noqa: F811
     assert (s["proof_id"], s["status"], s["chosen"]) == (r.get_json()["proof_id"], "draft", True)
 
 
+def test_proofs_are_found_by_job_and_ticket_number(jm, lib, api):  # noqa: F811
+    p, other = add(api, "TAG-7"), add(api, jm.upc(5))
+    made = special(api, 41, proof_id=p["proof_id"])["job"]
+    find = lambda q: [x["id"] for x in api.get("/api/proofs", query_string={"q": q}).get_json()["proofs"]]
+    assert find("S41") == [p["proof_id"]] and find(made["job_number"]) == [p["proof_id"]]
+    assert other["proof_id"] not in find("S41") and find("S4") == []            # whole numbers only
+
+
 def test_the_picker_puts_the_customer_first(jm, lib, api):  # noqa: F811
     add(api, "A-1", customer="Aaa"); mine = add(api, "Z-1", customer="Zed")
     assert api.get("/api/proofs?first=zed").get_json()["proofs"][0]["id"] == mine["proof_id"]
@@ -148,3 +156,12 @@ def test_changing_the_choice_forgets_the_old_version(jm, lib, api):  # noqa: F81
     assert row(jm, jid)["proof_pf"] == p["pf_number"]
     assert choose(api, jid, waiting["proof_id"])["copied"] is False
     assert row(jm, jid)["proof_pf"] is None and state(api, jid) is None and not line(api, jid)["done"]
+
+
+def test_a_proof_replaced_by_another_items_says_so(jm, lib, api):  # noqa: F811
+    old, new = add(api, "TAG-7"), add(api, "TAG-8", body=AGAIN)
+    jid = special(api, proof_id=old["proof_id"])["job"]["id"]
+    with jm.db.connect() as c:
+        jm.app.PLIB.set_replaces(c, new["proof_id"], old["proof_id"], "Dana", jm.app.datetime.now()); c.commit()
+    seen = api.get(f"/api/jobs/{jid}").get_json()["job"]["proof"]
+    assert seen["stale"] and "another proof has replaced it" in seen["text"]
