@@ -96,6 +96,7 @@ button.pb-iss{cursor:pointer;text-decoration:underline;text-underline-offset:2px
 .pb-page dt{text-align:right;font-weight:700}.pb-page dd{margin:0;overflow-wrap:anywhere}
 .pb-page+.pb-page{margin-top:12px}#pb-proof2 dl{padding-top:14px}
 .pb-p2{padding:0 24px 16px}.pb-p2 p{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}.pb-pbar+.pb-p2{padding-top:14px}
+.pb-more summary{cursor:pointer;font-size:13px;font-weight:560}.pb-more .pb-fld{margin-top:9px}
 .pb-pdfrow{display:flex;gap:12px;align-items:center;justify-content:flex-end;margin-bottom:12px}
 
 /* spec sheet */

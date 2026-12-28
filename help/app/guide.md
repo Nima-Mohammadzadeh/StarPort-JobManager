@@ -130,7 +130,7 @@ If the list can't be loaded, press **Retry**.
 
 **Working on** lists drafts, proofs with the customer and jobs with no proof. **Archive** has every proof.
 
-- **Find a proof:** search by customer, UPC, item, size or proof number. Small typos are fine.
+- **Find a proof:** search by customer, UPC, item, size, proof number, or a whole job or ticket number. Small typos are fine.
 - **New request:** save a customer's email as a draft, with who asked and when it's needed.
 - **New proof:** make the label. See [Make a proof](#help/guide/proof-builder).
 - **Add PDF:** add a proof that was made somewhere else.
@@ -142,7 +142,8 @@ If the list can't be loaded, press **Retry**.
 A proof is good for two years. **Renewal required** means don't encode from it yet: ask your lead.
 
 - **Follow-ups** lists the proofs to renew and the items with no proof. Click a line to set who is chasing it and when.
-- **New PDFs** lists proofs saved in the customer folders by hand. File each one, or hide it. A signed copy approves the proof it belongs to.
+- **New PDFs** lists proofs saved in the customer folders by hand. File each one, or hide it. A signed copy approves the proof it belongs to. If the customer asked for changes, it says what they wrote.
+- **Replaces another item:** when an item number changes, open the new proof and choose the old one. The old proof stays in use until the new one is approved.
 
 A job with no UPC can't find its proof by itself. Open the job, press **Choose proof** and pick it. The next job for the same customer and item code is offered the same one.
 
@@ -154,7 +155,9 @@ A job with no UPC can't find its proof by itself. Open the job, press **Choose p
 4. **Review and proof:** enter the customer and fix anything listed.
 5. Press **Make PDF**, then send it to the customer.
 
-To change a text item's words, size, font, bold, italic or underline, double-click it, or click it and press **Aa**.
+To change a text item's words, size, font, bold, italic or underline, double-click it, or click it and press **Aa**. The label is drawn in the **Print color** you choose, here and on the proof.
+
+New labels add a page for the customer to sign. Untick **Add a page for the customer to sign** if you don't need it. Fill in **Print settings** to print them on that page too.
 
 Don't have a detail yet? Tick **Waiting on customer** and press **Save draft**. The PDF can be made once everything is filled in.
 

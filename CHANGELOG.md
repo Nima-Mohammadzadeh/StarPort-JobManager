@@ -13,6 +13,17 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Proof builder: a page for the customer to approve or ask for changes, with boxes they can fill in and sign on the PDF or on paper. It is ticked for new labels. A copy that comes back asking for changes says so in New PDFs.
+- Proof builder: the label is drawn in the print color, on screen and on the proof. A color other than black is also named on the proof's second page.
+- Proof builder: print settings (font, print method, speed, darkness, rewind, human readable). They print on the proof's second page when filled in, and show in the proof's details.
+- Proofs: a proof can replace another item's proof when an item number changes. The old one is superseded when the new one is approved, and undoing the approval brings it back.
+- Proofs: opening a proof warns when its PDF was changed after it was filed. The Proofs screen won't print a changed PDF.
+- Proofs: search by job number or ticket number.
+
+### Changed
+- The first start after this update upgrades the database to version 16 and saves a copy of it first. 3.20.0 and older can't open the upgraded database.
+
 ## [3.20.0] - 2026-12-28
 
 ### Added

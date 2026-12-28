@@ -89,6 +89,8 @@ def read_hints(data, name=""):
     pfs = set(_PF.findall(name.upper())) or set(_PF.findall(text))
     if len(pfs) == 1:
         out["pf"] = pfs.pop()
+    if fields.get("Changes needed") == "Yes":
+        out["changes"] = " ".join(fields.get("Changes", "").split())[:500] or "Changes needed"
     return out
 
 
@@ -239,7 +241,7 @@ def _public(conn, r):
         folder = os.path.dirname(r["path"])
     return {"id": r["id"], "name": os.path.basename(r["path"]), "folder": "" if folder == "." else folder, "path": r["path"], "problem": r["problem"],
             "date": f"{datetime.fromtimestamp(r['mtime']):%Y-%m-%d}", "found_at": r["found_at"], "hidden_by": r["hidden_by"], "fields": fields, "signed": signed,
-            "proof": dict(p) if p else None, "approved_on": hints.get("approved_on"), "approved_by": hints.get("approved_by")}
+            "proof": dict(p) if p else None, "approved_on": hints.get("approved_on"), "approved_by": hints.get("approved_by"), "changes": hints.get("changes")}
 
 
 def listing(conn, hidden=False):
@@ -280,7 +282,7 @@ def _data(r):
 
 
 def file(conn, file_id, d, who, now):
-    """File one PDF. d["as"]: "new" (with the proof's fields), "version" (of d["proof_id"]), or "signed": the customer's
+    """File one PDF. d["as"]: "new" (with the proof's fields, and "replaces"), "version" (of d["proof_id"]), or "signed": the customer's
     signed copy of a version that is waiting, which approves it. An approval goes with the other two when d["on"] is set."""
     r = path_of(conn, file_id)
     how, text = d.get("as"), lambda k: d[k].strip() if isinstance(d.get(k), str) else ""
@@ -307,6 +309,8 @@ def file(conn, file_id, d, who, now):
     try:
         conn.execute("UPDATE proof_versions SET proof_date=? WHERE id=?", (day, out["version_id"]))
         PLIB.log(conn, "file", now, out["proof_id"], out["version_id"], who, f"Filed from {r['path']}")
+        if how == "new" and type(d.get("replaces")) is int:
+            PLIB.set_replaces(conn, out["proof_id"], d["replaces"], who, now)
         if ok:
             PLIB.approve(conn, out["version_id"], *ok, who, now)
     except Exception:                                    # the database forgets the proof, so its copy must go too
