@@ -13,6 +13,14 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Job details, Roll tracking, the floor page and the rewind page show a progress line: created, ready, started, encoding, rewind check, complete and archived, with the date of each step and what to do next. It moves by itself as the job does.
+- Job details: All steps under the line shows times, names and what is still open. Click a step to open where it's done.
+- On-time forecast: each open job shows Ahead of Schedule, On Track, At Risk, Behind Schedule or Insufficient Data, with an estimated finish. It is on the Jobs list, in job details and in Roll tracking.
+- Job details and Roll tracking say how much production time is left, what is slowing the job down, how sure the estimate is and when it was worked out. It is an estimate for encoding only and changes nothing on the job.
+- Needs attention lists jobs that are likely to miss their due date.
+- Settings > Production hours: work days, shifts and days closed. The forecast needs these before it gives a finish time.
+
 ### Changed
 - Templates: the page opens on pictures, newest first, and each card says when the file was last changed. The list view has a Last modified column. Customers on the left have initials and when they were last updated. The Folders switch only shows when templates are kept in folders.
 
