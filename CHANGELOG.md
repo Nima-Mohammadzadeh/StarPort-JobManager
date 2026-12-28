@@ -17,7 +17,6 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Pages and lists are sent compressed, so they load faster on handhelds and other PCs. The Jobs page goes from about 620 KB to 170 KB.
 
 ### Fixed
-- Rewind page: the job's label total counts added data, as the job pane does.
 - Priority list: deleting a job that is on the list closes the gap it left, so the numbers no longer skip.
 - Templates: a rename is saved even when an older version in `_Previous versions` can't be renamed, and the app says which stayed under the old name. Before, the file was renamed but the app lost track of it until the next rescan.
 - New job: a template or number the app can't read is refused before the job number, folder and serials are taken.
