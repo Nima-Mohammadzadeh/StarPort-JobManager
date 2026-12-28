@@ -7197,18 +7197,25 @@ async function tipPutBack(id) {
 /* ───────────────────────── update alert ───────────────────────── */
 /* update-logic:start */
 /* '' = nothing to say. The server was updated while this page was open, or a newer release is out. */
-function updateAlertHtml(server, update, page, esc) {
+function updateAlertHtml(server, update, page, esc, onHost) {
   if (server && server !== page) return `<div class="upd-row"><b>Job Manager was updated to ${esc(server)}</b><span>Finish what you are typing, then reload this page.</span><button class="btn sm" onclick="location.reload()">Reload</button></div>`;
   if (!update) return '';
   const notes = (update.notes || []).map(n => `<li>${esc(n)}</li>`).join('');
-  return `<div class="upd-row"><b>Update required: Job Manager ${esc(update.version)}</b><span>This is ${esc(page)}. On the host PC, open <b>update.bat</b> in the Job Manager folder.</span></div>`
+  return `<div class="upd-row"><b>Update required: Job Manager ${esc(update.version)}</b><span>This is ${esc(page)}. ${onHost ? 'It asks before changing anything.</span><button class="btn sm" onclick="runUpdate(this)">Update now</button>'
+    : 'On the host PC, open <b>update.bat</b> in the Job Manager folder.</span>'}</div>`
     + (notes ? `<details><summary>What's new</summary><ul>${notes}</ul></details>` : '');
 }
 /* update-logic:end */
 const PAGE_VERSION = '{{ version }}';
 let UPDATE_HTML = '';
-function showUpdateAlert(server, update) {
-  const h = updateAlertHtml(server, update, PAGE_VERSION, esc);
+async function runUpdate(btn) {
+  btn.disabled = true;                       // one window, not one per click
+  try { await api('/api/host/update', {method: 'POST', body: {}}); toast('Look for the update window'); }
+  catch (e) { toast(e.message, true); }
+  setTimeout(() => { btn.disabled = false; }, 15000);
+}
+function showUpdateAlert(server, update, onHost) {
+  const h = updateAlertHtml(server, update, PAGE_VERSION, esc, onHost);
   if (h === UPDATE_HTML) return;             // unchanged: leave What's new open
   UPDATE_HTML = h; const el = $('#update-alert'); el.innerHTML = h; el.hidden = !h;
 }
@@ -7239,8 +7246,8 @@ async function announceChanges(since) {
 let NOTED = null;
 async function poll() {
   try {
-    const {stamp, serials, backup, proofs_open, version, update} = await api('/api/stamp');
-    showUpdateAlert(version, update);
+    const {stamp, serials, backup, proofs_open, version, update, can_update} = await api('/api/stamp');
+    showUpdateAlert(version, update, can_update);
     showSerialStatus(serials); showBackupStatus(backup); proofsOpenCount(proofs_open || 0);
     let held = false;                                // something on screen could not be updated yet
     if (STAMP && stamp !== STAMP) {
