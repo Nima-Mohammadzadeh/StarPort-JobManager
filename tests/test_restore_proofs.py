@@ -301,3 +301,36 @@ def test_hidden_files_survive(jm, RB, api):
     _sql(jm, "INSERT INTO proof_files (path, sha256, found_at, hidden_by, hidden_at) VALUES ('x.pdf', 'ab', 't', 'Dana', 't')")
     RB.apply_restore(z)
     assert _sql(jm, "SELECT path, hidden_by FROM proof_files") == [("x.pdf", "Dana")]
+
+
+def test_a_backup_made_by_3_18_keeps_what_was_entered_since(jm, RB, api, tmp_path):
+    """The first backups after the update are from version 12: no follow-ups, no chosen proofs, no found PDFs."""
+    a = _add(api, "Tag A")
+    z = _zip(jm)
+    old, db = str(tmp_path / "old.zip"), str(tmp_path / "old.db")
+    with zipfile.ZipFile(z) as zin:
+        with open(db, "wb") as fh:
+            fh.write(zin.read("local.db"))
+        c = sqlite3.connect(db)
+        for t in (*FOLLOW_TABLES, "proof_files"):
+            c.execute(f"DROP TABLE {t}")
+        c.execute("ALTER TABLE jobs DROP COLUMN proof_id")
+        c.execute("PRAGMA user_version=12")
+        c.commit(); c.close()
+        with zipfile.ZipFile(old, "w") as zout:
+            for n in zin.namelist():
+                zout.writestr(n, open(db, "rb").read() if n == "local.db" else zin.read(n))
+    _track(api, "Tag X")
+    _follow(api, proof_id=a["proof_id"], owner="Sam"); _follow(api, tracked_id=1, owner="Lee")
+    _tagged(api, "NEW", a["proof_id"])
+    _sql(jm, "INSERT INTO proof_files (path, sha256, found_at, hidden_by, hidden_at) VALUES ('x.pdf', 'ab', 't', 'Dana', 't')")
+    before = _everything(jm), _follow_state(jm)
+    RB.apply_restore(old, keep=True, allow_unverified=True)
+    assert (_everything(jm), _follow_state(jm)) == before
+    assert _sql(jm, "SELECT j.job_ticket, p.item FROM jobs j JOIN proofs p ON p.id=j.proof_id") == [("NEW", "Tag A")]
+    assert _sql(jm, "SELECT path, hidden_by FROM proof_files") == [("x.pdf", "Dana")]
+    conn = sqlite3.connect(jm.config.DB_PATH)
+    jm.migrations.run(conn, log=lambda m: None)                      # the next start brings the version number up, and changes nothing else
+    conn.close()
+    assert (_everything(jm), _follow_state(jm)) == before
+    assert _sql(jm, "PRAGMA user_version") == [(jm.migrations.LATEST,)]
