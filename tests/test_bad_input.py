@@ -162,7 +162,7 @@ def test_the_priority_list_with_ids_that_are_not_ids(jm):
                      {"action": "order", "ids": value}, {"action": "order", "ids": [value, a]},
                      {"action": "order", "ids": [b, a], "moved_id": value}):
             r = c.post("/api/priority", json=body)
-            assert r.status_code in (200, 404), (body, r.get_json())
+            assert r.status_code in (200, 400, 404), (body, r.get_json())
         assert sorted(order()) == [a, b]                    # nothing fell off the list
     assert c.post("/api/priority", json={"action": "order", "ids": [str(b), a], "moved_id": str(b)}).status_code == 200
     assert order() == [b, a]

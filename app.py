@@ -3700,9 +3700,14 @@ def api_priority_change():
                 _renumber_priority(conn)
                 log_activity(conn, "priority", job["id"], f"{job_label(job)} removed from priority list")
         elif action == "order":
-            ids = [row_id(i) for i in data.get("ids") or []] if isinstance(data.get("ids"), list) else []
-            current = {r[0] for r in conn.execute("SELECT id FROM jobs WHERE priority_rank IS NOT NULL AND archived_at IS NULL")}
-            ids = [i for i in ids if i in current] + sorted(current - set(ids))
+            sent = data.get("ids")
+            ids = [row_id(i) for i in sent] if isinstance(sent, list) else [None]
+            if None in ids:
+                return err("The new order couldn't be read. Reload the page and try again.")
+            current = [r[0] for r in conn.execute(
+                "SELECT id FROM jobs WHERE priority_rank IS NOT NULL AND archived_at IS NULL ORDER BY priority_rank, id")]
+            ids = [i for i in dict.fromkeys(ids) if i in current]
+            ids += [i for i in current if i not in ids]          # jobs the page didn't send keep their order
             for rank, i in enumerate(ids, start=1):
                 conn.execute("UPDATE jobs SET priority_rank=? WHERE id=?", (rank, i))
             moved = row_id(data.get("moved_id"))

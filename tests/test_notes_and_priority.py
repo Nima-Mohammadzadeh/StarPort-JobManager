@@ -1,5 +1,5 @@
 """Job notes (add, mark important, delete) and the priority list (add, remove, reorder), through the routes the page calls."""
-
+import pytest
 
 def client(jm):
     return jm.app.app.test_client()
@@ -249,3 +249,29 @@ def test_deleting_a_job_closes_the_gap_it_leaves_in_the_priority_list(jm):
     assert c.delete(f"/api/jobs/{b}").status_code == 200
     assert priority(c) == [(1, a), (2, d)]                       # was (1, a), (3, d) until the next change
     assert c.get("/api/stamp").get_json()["stamp"] != stamp      # open pages redraw the list
+
+
+@pytest.mark.parametrize("ids", [None, 5, "abc", {"a": 1}, ["x"], [None], [True], [1.5]], ids=repr)
+def test_a_reorder_that_is_not_a_list_of_jobs_is_refused(jm, ids):
+    """These used to succeed and put the list back in the order the jobs were made."""
+    c = client(jm)
+    a, b, d = job(jm, 1), job(jm, 2), job(jm, 3)
+    for jid in (d, b, a):
+        assert change(c, action="add", job_id=jid)[0] == 200
+    mixed = [a, *ids] if isinstance(ids, list) else ids          # one bad entry spoils the request
+    assert change(c, action="order", ids=mixed)[0] == 400
+    assert priority(c) == [(1, d), (2, b), (3, a)]
+
+
+def test_a_reorder_keeps_the_order_of_jobs_it_leaves_out(jm):
+    """A page that hasn't redrawn yet, or a repeated id, must not scramble or skip numbers."""
+    c = client(jm)
+    a, b, d = job(jm, 1), job(jm, 2), job(jm, 3)
+    for jid in (d, b, a):
+        assert change(c, action="add", job_id=jid)[0] == 200
+    assert change(c, action="order", ids=[a])[0] == 200
+    assert priority(c) == [(1, a), (2, d), (3, b)]
+    assert change(c, action="order", ids=[])[0] == 200
+    assert priority(c) == [(1, a), (2, d), (3, b)]
+    assert change(c, action="order", ids=[b, b, d, a])[0] == 200
+    assert priority(c) == [(1, b), (2, d), (3, a)]
