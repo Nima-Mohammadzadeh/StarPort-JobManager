@@ -101,3 +101,35 @@ def test_restore_uses_the_backups_when_there_is_nothing_here(jm, api):
         conn.commit()
     rb.apply_restore(os.path.join(jm.backups, backup["file"]), keep=False)
     assert _ids(api, "open") == [sid]
+
+
+def test_restore_merges_suggestions_from_both_sides(jm, api):
+    rb = jm.restore()
+    rb.app_is_running = lambda: False
+
+    def run(sql, *args):
+        with jm.db.connect() as conn:
+            conn.execute(sql, args)
+            conn.commit()
+
+    def sent(text, day, name=""):
+        _send(api, text, name)
+        run("UPDATE suggestions SET created_at=? WHERE text=?", f"2026-01-0{day} 09:00:00", text)
+
+    sent("on both", 1, "Sam")
+    sent("only in the backup", 3)
+    backup = jm.app.make_backup()
+    assert backup["success"], backup
+    run("DELETE FROM suggestions WHERE text='only in the backup'")     # so the next one reuses its id
+    sent("only here", 2)
+    run("UPDATE suggestions SET completed_at='x', completed_on='2026-01-04', completed_by='Dana' WHERE text='on both'")
+    rb.apply_restore(os.path.join(jm.backups, backup["file"]), keep=False)
+    d = api.get("/api/suggestions").get_json()
+    assert [s["text"] for s in d["open"]] == ["only in the backup", "only here"]      # newest first, whatever the id
+    assert [(s["text"], s["completed_by"]) for s in d["completed"]] == [("on both", "Dana")]   # what is here wins
+
+
+@pytest.mark.parametrize("action", ["complete", "reopen"])
+def test_a_huge_id_is_refused(api, action):
+    r = api.post(f"/api/suggestions/{10 ** 30}/{action}", json={"by": "Sam"})
+    assert r.status_code == 409

@@ -40,7 +40,7 @@ Job folders and Master Templates are on the share, which IT backs up. A restore 
 - Job numbers never go backwards.
 - Proofs are never lost. Proofs, approvals and inlays added since the backup stay, whether you keep or drop
   jobs. Proofs only the backup has are added.
-- The stock list, Help tips (with photos and history), page feedback and "Later" reminders stay as they are now, whether
+- The stock list, suggestions, Help tips (with photos and history), page feedback and "Later" reminders stay as they are now, whether
   you keep or drop jobs. What only the backup has is added.
 - The ribbon count and its history stay as they are now. The backup's are used only when nothing was ever counted here; reorder points set here are kept.
 - Sign-in accounts stay as they are now, so a removed account or an old password never comes back, and everyone signs

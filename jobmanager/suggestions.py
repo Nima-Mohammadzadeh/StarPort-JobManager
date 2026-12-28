@@ -41,7 +41,7 @@ def listing(conn) -> dict:
     cutoff = (datetime.now() - timedelta(days=KEEP_DAYS)).strftime("%Y-%m-%d %H:%M:%S")
     if conn.execute("SELECT 1 FROM suggestions WHERE cleared_at < ?", (cutoff,)).fetchone():
         conn.execute("DELETE FROM suggestions WHERE cleared_at < ?", (cutoff,))
-    rows = [dict(r) for r in conn.execute("SELECT * FROM suggestions ORDER BY id DESC")]
+    rows = [dict(r) for r in conn.execute("SELECT * FROM suggestions ORDER BY created_at DESC, id DESC")]
     return {"open": [r for r in rows if not r["cleared_at"] and not r["completed_at"]],
             "completed": sorted((r for r in rows if r["completed_at"]),
                                 key=lambda r: (r["completed_on"], r["completed_at"]), reverse=True),
@@ -76,8 +76,15 @@ def clear(conn, ids, who=None, restore=False) -> int:
     return changed
 
 
+def _known(sid):
+    """An id too big for the database is one that isn't there."""
+    if sid >= 2 ** 63:
+        raise SuggestionError("That suggestion is no longer there.", 409)
+
+
 def complete(conn, sid, by, on, names):
     """Mark one done: by = who worked on it (one of names, when there is a list), on = YYYY-MM-DD, blank = today."""
+    _known(sid)
     init_schema(conn)
     by = _name(by)
     if not by:
@@ -99,6 +106,7 @@ def complete(conn, sid, by, on, names):
 
 
 def reopen(conn, sid):
+    _known(sid)
     init_schema(conn)
     if not conn.execute("UPDATE suggestions SET completed_on=NULL, completed_by=NULL, completed_at=NULL "
                         "WHERE id=? AND completed_at IS NOT NULL", (sid,)).rowcount:

@@ -27,7 +27,7 @@ Rules it never breaks
     Everyone signs in again.
   • The ribbon count here now is kept. The backup's is used only when nothing was ever counted here,
     and reorder points set here are kept either way.
-  • The suggestions box here now is kept. The backup's is used only when there is nothing here.
+  • Suggestions here now are kept. What only the backup has is added.
   • Before changing anything it copies the current database, registry, previews and
     config.ini into a restore_safety_<date> folder next to the app.
   • It refuses while Job Manager is running, and refuses a backup that fails its check
@@ -272,7 +272,7 @@ def print_plan(p):
     print("  Proofs          : all proofs here are kept, and any only the backup has are added.")
     print("  Stock and Help  : the stock list, Help tips and feedback here are kept too.")
     print("  Ribbon count    : the count here is kept.")
-    print("  Suggestions     : the suggestions here are kept.")
+    print("  Suggestions     : all here are kept, and any only the backup has are added.")
     print("  Sign-in         : the accounts here are kept. Everyone signs in again.")
     if p["conflict"]:
         print("-" * 66)
@@ -572,13 +572,21 @@ def _restore_ribbon(cur, new):
 
 
 def _restore_suggestions(cur, new):
-    """The suggestions here now replace the backup's. An empty box here leaves the backup's."""
-    if not _cols(cur, "suggestions") or not cur.execute("SELECT 1 FROM suggestions").fetchone():
-        return
+    """Every suggestion here now, plus what only the backup has (under a new id). One is the same on both sides when
+    when it was sent, its text and its name match; the one here wins, with what has happened to it since."""
+    if not _cols(cur, "suggestions"):
+        return                                    # the box was never used here: the backup's stay as they are
     SUGGEST.init_schema(new)
+    same = lambda r: (r["created_at"], r["text"], r["name"])
+    old = new.execute("SELECT * FROM suggestions ORDER BY id").fetchall()
+    here = cur.execute("SELECT * FROM suggestions ORDER BY id").fetchall()
+    have = {same(r) for r in here}
     new.execute("DELETE FROM suggestions")
-    for r in cur.execute("SELECT * FROM suggestions"):
+    for r in here:
         _insert(new, "suggestions", r)
+    for r in old:
+        if same(r) not in have:
+            _insert(new, "suggestions", r, id=None)
 
 
 def _restore_signin(cur, new):

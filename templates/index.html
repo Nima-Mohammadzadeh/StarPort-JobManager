@@ -6692,7 +6692,11 @@ async function toolFill(p) {
   if (p === 'db' && DB_FILLED) { DB_FILLED = null; $('#db-jobq').value = ''; $('#db-jobq').classList.remove('filled'); }   // never download an earlier pick
   let d;
   try { d = await api('/api/tools/from-ticket?ticket=' + encodeURIComponent(ticket)); }
-  catch (e) { return say(e.status ? e.message : "Couldn't reach Job Manager. Try again, or type the details yourself.", true); }
+  catch (e) {
+    if (box.value.trim() !== ticket) return;
+    if (p === 't') TF.forEach(k => { const f = $('#t-' + k); if (f.classList.contains('filled')) { f.value = ''; f.classList.remove('filled'); } });
+    return say(e.status ? e.message : "Couldn't reach Job Manager. Try again, or type the details yourself.", true);
+  }
   if (box.value.trim() !== ticket) return;           // another ticket was typed meanwhile
   const where = `${d.job_number} (${d.fields.customer || 'no customer'}, ${d.status}${d.archived ? ', archived' : ''})`
     + (d.others.length ? `, the newest job with this ticket (also ${d.others.join(', ')})` : '');
@@ -6704,7 +6708,8 @@ async function toolFill(p) {
     say(`Filled from ${where}. Changes here are for this printout only.${added}`
       + (miss.length ? ` Not on the job: ${miss.join(', ')}. Type ${miss.length > 1 ? 'them' : 'it'} before printing.` : ''), miss.length || d.added);
   } else if (!d.has_serials) {
-    say(`${where} has no serial range, so it has no encoding database.`, true);
+    const other = d.others.length ? ` For ${d.others.join(' or ')}, choose For an existing job and pick ${d.others.join(' or ')} from the list. An archived job isn't listed until it's moved back to jobs.` : '';
+    say(`${where} has no serial range, so it has no encoding database.${other}`, true);
   } else {
     document.querySelector('#db-mode button[data-m="job"]').click();
     DB_FILLED = {id: d.job_id, job_number: d.job_number};
