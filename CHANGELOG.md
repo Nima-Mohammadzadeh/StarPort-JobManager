@@ -13,6 +13,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+## [3.17.0] - 2026-12-27
+
 ### Added
 - Jobs screen: when someone else changes something while you have a window open or are typing, a note slides into the bottom-right corner and leaves by itself. It never takes clicks or the cursor.
 
