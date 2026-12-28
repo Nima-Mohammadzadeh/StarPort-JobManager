@@ -28,6 +28,9 @@
     return spec;
   }
   /* A new label filled from a proof's own details, for a proof that has a PDF but no label saved here. */
+  /* A new label starts in Bogle, which comes with the app. A saved label keeps the font it has. */
+  const NEW_FONT = 'Bogle';
+  function blank() { const s = E.newSpec('L'); s.fields.font = NEW_FONT; return s; }
   function specFromProof(p) {
     const w = +p.width, h = +p.height, full = inlayName(String(p.inlay || '').trim()), std = stdSize(w, h);
     const spec = E.newSpec(std ? std.k : w > 0 && h > 0 ? 'C' : E.INLAY_SIZE[full] || 'L'), f = spec.fields;
@@ -37,6 +40,7 @@
     f.customer = p.customer || ''; f.desc = p.description || ''; f.clientcode = p.client_item_code || '';
     f[code ? 'upc' : 'item'] = p.item || '';
     if (p.serial) f.serial = String(p.serial);          // a job's own first serial
+    f.font = NEW_FONT;
     return spec;
   }
   /* What the builder opens with for a proof (from /api/proofs/<id>): its draft, else a copy of the newest label with the proof's
@@ -61,9 +65,9 @@
     if (bad) return `${bad} thing${bad > 1 ? 's' : ''} to fix first.`;
     return r.placeholders.length ? `The ${r.placeholders.join(', ')} on the label ${r.placeholders.length > 1 ? 'are placeholders' : 'is a placeholder'}.` : '';
   }
-  /* Adds what is wrong when the label's font isn't loaded: a proof must not go out in another one. */
-  function withFont(r, font, ready) {
-    if (font && !ready) r.issues.push({lv: 'bad', text: `The ${font} font is not on the host PC. Add its file to the label_fonts folder, or choose Standard.`, step: 1, field: 'font'});
+  /* Adds what is wrong when a font the label uses isn't loaded: a proof must not go out in another one. */
+  function withFont(r, names, ready) {
+    names.filter(n => !ready(n)).forEach(n => r.issues.push({lv: 'bad', text: `The ${n} font is not on the host PC. Add its file to the label_fonts folder, or choose Standard.`, step: 1, field: 'font'}));
     return r;
   }
   /* Undo and redo. Changes less than 0.6 s apart are one step. */
@@ -81,7 +85,7 @@
       go(d) { if (!this.can(d)) return null; at += d; last = 0; return list[at]; },
     };
   }
-  return {specFromProof, startFrom, readSpecFile, pdfBlock, withFont, history};
+  return {blank, specFromProof, startFrom, readSpecFile, pdfBlock, withFont, history};
 });
 
 /* ---------------------------------------------------------------- the screen ---------------------------------------------------------------- */
@@ -91,19 +95,20 @@ if (typeof document !== 'undefined') (function () {
   const el = id => document.getElementById('pb-' + id), view = document.getElementById('v-proofbuilder');
   const STD_SERIAL = '26000000001', STEPS = ['', 'Label', 'Encoding', 'Review and proof'];
   /* B: the open label. saved is the label as last saved or opened (null: never), base the draft text the server has. */
-  let B = null, R = null, INLAYS = [], HIST = null, qrAsked = false;
+  let B = null, R = null, INLAYS = [], HOST_FONTS = [], HIST = null, qrAsked = false;
   const text = () => JSON.stringify(B.spec), dirty = () => !!B && text() !== B.saved;
-  const fonts = window.LabelFonts, render = spec => L.withFont(E.render(spec), spec.fields.font, fonts.ready(spec.fields.font));
+  const fonts = window.LabelFonts, render = spec => L.withFont(E.render(spec), E.fontsUsed(spec), fonts.ready), fontCss = spec => E.fontsUsed(spec).map(fonts.css).join('');
   const F = () => B.spec.fields, inlayRow = () => INLAYS.find(i => i.name === F().inlay) || {};
   const options = (list, cur) => list.map(([v, t]) => `<option value="${esc(v)}"${String(v) === String(cur) ? ' selected' : ''}>${esc(t)}</option>`).join('');
 
   /* ---------- open, leave, save ---------- */
   function builderSpec() { const s = E.cleanSpec(B.spec), z = E.render(s).size; return {...s, w: z.w, h: z.h}; }
-  async function builderOpen({proofId = null, versionId = null, spec = null, base = null, title = '', request = null} = {}) {
-    const b = {proofId, versionId, base, title, spec: spec ? E.cleanSpec(spec) : E.newSpec('L'), step: 1, touched: new Set(), visited: new Set(), busy: false};
+  async function builderOpen({proofId = null, versionId = null, spec = null, base = null, title = '', request = null, jobId = null, pictureJob = jobId} = {}) {
+    const b = {proofId, versionId, base, title, jobId, spec: spec ? E.cleanSpec(spec) : L.blank(), step: 1, touched: new Set(), visited: new Set(), busy: false};
     b.saved = JSON.stringify(b.spec);
     B = b; HIST = L.history(); editor.reset(); sizeMsg(''); say(''); lock(false); sheet(false);
-    showView('proofbuilder'); fillForm(); showStep(1); showRequest(request);
+    showView('proofbuilder'); fillForm(); showStep(1); showRequest(request); el('pic').hidden = true;
+    if (pictureJob) showPicture(b, pictureJob);
     window.scrollTo(0, 0);
     fonts.list().then(() => { if (B === b) fillFonts(); }).catch(() => {});
     try { const rows = await api('/api/inlays'); if (B !== b) return; INLAYS = rows; fillInlays(); draw(); if (!el('sheet').hidden) sheetRows(); } catch (e) { toast(e.message, true); }
@@ -113,6 +118,13 @@ if (typeof document !== 'undefined') (function () {
   function showRequest(r) {
     const html = r && window.proofReqHtml ? window.proofReqHtml(r) : '';
     el('req').hidden = !html; el('req').innerHTML = html;
+  }
+  /* What the job's template prints, to copy from, when the template has a picture. */
+  async function showPicture(b, job) {
+    let p; try { p = await api(`/api/jobs/${job}/label-picture`); } catch (e) { return; }
+    if (B !== b || !p.id || !p.has) return;
+    el('pic').hidden = false;
+    el('picin').innerHTML = `<img src="/api/templates/${p.id}/thumbnail?v=${Date.now()}" alt="Print preview of ${esc(p.name)}"><p>${esc(p.name)}</p>`;
   }
   /* Called by showView before it leaves the builder. With unsaved changes it asks and returns false; leaving anyway drops them and calls go. */
   function builderLeave(go) {
@@ -136,7 +148,7 @@ if (typeof document !== 'undefined') (function () {
     let again = false;
     lock(true); say('Saving…', false);
     try {
-      const d = await api('/api/proofs/drafts', {method: 'POST', body: {proof_id: b.proofId, spec: builderSpec(), base: b.base}});
+      const d = await api('/api/proofs/drafts', {method: 'POST', body: {proof_id: b.proofId, spec: builderSpec(), base: b.base, ...(b.jobId ? {job_id: b.jobId} : {})}});
       Object.assign(b, {proofId: d.proof_id, versionId: d.version_id, base: d.spec, saved: sent, title: b.title || 'Draft'});
       if (B === b) say(''); return B === b;
     } catch (e) {
@@ -164,7 +176,7 @@ if (typeof document !== 'undefined') (function () {
     lock(true); say('Making the PDF…', false);
     try {
       const d = await api(`/api/proofs/versions/${b.versionId}/make-pdf`, {method: 'POST',
-        body: {base: b.base, art: E.proofArt(r, inlayRow().drawing, fonts.css(spec.fields.font)), rows: E.pdfRows(spec, r)}});
+        body: {base: b.base, art: E.proofArt(r, inlayRow().drawing, fontCss(spec)), rows: E.pdfRows(spec, r), page2: E.productionPage(spec)}});
       toast(`Proof ${d.pf_number} made`);
       if (B === b) showView('proofs');
     } catch (e) { if (B === b) { lock(false); say(e.message); } else toast(e.message, true); }
@@ -189,15 +201,17 @@ if (typeof document !== 'undefined') (function () {
   function fillFonts() {
     fonts.list().catch(() => []).then(have => {
       if (!B) return;
+      HOST_FONTS = have;
       const show = E.LABEL_FONTS.filter(n => have.includes(n) || n === F().font);
       el('font').innerHTML = options([['', 'Standard'], ...show.map(n => [n, have.includes(n) ? n : n + ' (not on the host PC)'])], F().font);
       el('fontbox').hidden = !show.length;
     });
   }
-  let fontAsked = '';
+  const fontAsked = new Set();
   function needFont() {
-    const f = F().font; if (fonts.ready(f) || fontAsked === f) return;
-    fontAsked = f; fonts.load(f).then(ok => { if (ok && B && F().font === f) draw(); }).finally(() => { fontAsked = ''; });
+    E.fontsUsed(B.spec).filter(n => !fonts.ready(n) && !fontAsked.has(n)).forEach(n => {
+      fontAsked.add(n); fonts.load(n).then(ok => { if (ok && B && E.fontsUsed(B.spec).includes(n)) draw(); }).finally(() => fontAsked.delete(n));
+    });
   }
   function fillForm() {
     const colours = ['Black', ...((META && META.colored_ribbons) || []).map(c => c.color)];
@@ -310,6 +324,10 @@ if (typeof document !== 'undefined') (function () {
     el('proof').innerHTML = `<div class="pb-pbar">RFID Tag: ${esc(F().inlay.replace(/^([A-Za-z]+)-(\d+)(-\w+)?$/, '$1 $2') || '-')}</div><div class="pb-part">${art}</div>
       <div class="pb-pline">TAG PLACEMENT AS SEEN THROUGH THE FACE OF THE LABEL. TAG ORIENTATION MAY VARY.</div>
       <dl>${E.pdfRows(B.spec, R).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
+    const p2 = E.productionPage(B.spec);
+    el('proof2').hidden = !p2;
+    if (p2) el('proof2').innerHTML = `<div class="pb-pbar">Production details</div>
+      ${p2.rows.length ? `<dl>${p2.rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}${p2.notes ? `<div class="pb-p2"><b>Notes</b><p>${esc(p2.notes)}</p></div>` : ''}`;
   }
   function showState() {
     if (!B) return;
@@ -410,7 +428,7 @@ if (typeof document !== 'undefined') (function () {
   el('plen').innerHTML = options([['', 'Choose…'], ...[6, 7, 8, 9, 10, 11, 12].map(n => [n, `${n} digits`])]);
   el('locking').innerHTML = options([['', 'Choose…'], ...E.LOCKING.map(x => [x, x])]);
   const editor = window.LabelEditor({stage: el('stage'), toolbar: el('toolbar'), hint: el('armhint'), file: el('imgfile'), live: el('live'),
-    spec: () => B && B.spec, result: () => R, draw, fill: fillForm, active: () => !!B && B.step === 1 && !B.busy});
+    spec: () => B && B.spec, result: () => R, draw, fill: fillForm, active: () => !!B && B.step === 1 && !B.busy, fonts: () => [...HOST_FONTS, ...E.TEXT_FONTS]});
 
   Object.assign(window, {builderOpen, builderLeave, builderSpec, builderSave, builderMakePdf, builderOpenFile: openFile, builderDirty: dirty});
 })();

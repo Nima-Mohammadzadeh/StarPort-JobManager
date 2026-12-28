@@ -49,6 +49,9 @@ from jobmanager.proofs import proofs as PROOFS
 from jobmanager.proofs import proof_library as PLIB
 from jobmanager.proofs import proof_pdf as PROOF_PDF
 from jobmanager import proof_todo as PTODO
+from jobmanager.proofs import proof_followups as FOLLOW
+from jobmanager.proofs import proof_jobs as PJOBS
+from jobmanager.proofs import proof_files as PFILES
 from safe import inside
 from jobmanager.output import rollprint as ROLLPRINT
 from jobmanager import holds as HOLDS
@@ -297,6 +300,7 @@ def get_settings() -> dict:
         s = {r["key"]: r["value"] for r in conn.execute("SELECT key, value FROM app_settings")}
     return {
         "btw_template_dir":      s.get("btw_template_dir") or DEFAULT_TEMPLATE_DIR,
+        "proof_files_look":      s.get("proof_files_look", "1") == "1",
         "default_overage_pct":   s.get("default_overage_pct", "0"),
         "backup_dir":            s.get("backup_dir", ""),
         "backup_interval_hours": _number_setting(s, "backup_interval_hours"),
@@ -516,6 +520,14 @@ def _read_new_job(data) -> SimpleNamespace:
         if too_big:
             raise refuse(too_big, 400)
     s.template_id = data.get("template_id")
+    s.proof_id = data.get("proof_id")                   # chosen by a person, for a job whose UPC doesn't lead to its proof
+    if s.proof_id is not None and type(s.proof_id) is not int:
+        raise refuse("Choose a proof from the list.", 400)
+    with DB.connect() as conn:
+        if s.proof_id and not PJOBS.exists(conn, s.proof_id):
+            raise refuse("That proof no longer exists. Choose another.", 400)
+        if "proof_id" not in data and not upc:          # batch add: the one used for this item last time
+            s.proof_id = PJOBS.remembered(conn, s.customer, s.part)
     s.kind = "standard" if upc else data_sheet          # what gets encoded: "standard", a data sheet, or None
     return s
 
@@ -719,11 +731,11 @@ def _copy_job_template(build, s):
 
 
 def _copy_proof(build, s):
-    """Standard (UPC) jobs: copy the customer's approved proof from the proof library into the job's Proof folder.
+    """Jobs with a UPC or a chosen proof: copy the approved proof into the job's Proof folder.
     Never stops the job: anything wrong becomes a warning. Printing waits until the job is saved."""
     s.proof = None
-    if s.kind == "standard" and s.upc:
-        s.proof = PROOFS.attach(s.upc, s.customer, s.job_dir, print_it=False)
+    if (s.kind == "standard" and s.upc) or s.proof_id:
+        s.proof = PROOFS.attach(s.upc, s.customer, s.job_dir, print_it=False, proof_id=s.proof_id)
         for w in s.proof["warnings"]:
             build.warn(w)
         if s.proof["found"]:
@@ -796,10 +808,10 @@ def _save_new_job(build, s):
             conn.execute("""UPDATE jobs SET job_ticket=?, po_number=?, part_number=?, due_date=?,
                 notes=?, upc=?, quantity=?, lpr=?, qty_db=?, start_serial=?, overage_pct=?,
                 label_size=?, inlay_type=?, ribbon=?, folder_path=?, template_path=?, job_type=?, created_by=?,
-                material=?, ribbon_color=?, proof_status=?, updated_at=? WHERE id=?""",
+                material=?, ribbon_color=?, proof_status=?, proof_id=?, updated_at=? WHERE id=?""",
                 (s.ticket, s.po, s.part, s.due, s.notes, s.upc, s.quantity, s.lpr, s.qty_db, s.start_serial, s.overage,
                  s.label_size, s.inlay, s.ribbon, s.job_dir, s.template_path, s.job_type, s.created_by,
-                 s.material, s.ribbon_color, _proof_status(s), now_str(), s.job_id))
+                 s.material, s.ribbon_color, _proof_status(s), s.proof_id or None, now_str(), s.job_id))
             if getattr(s, "proof", None) and s.proof["file"]:
                 JPROOF.got(conn, s.job_id, s.proof, now_str())
             _insert_rolls(conn, s.job_id, s.rolls)
@@ -1436,7 +1448,7 @@ def api_proofs():
         return err("Bad page or size")
     with DB.connect() as conn:
         out = PLIB.search(conn, a.get("q", ""), a.get("state", ""), a.get("customer", ""), a.get("label_size", ""),
-                          a.get("kind", ""), a.get("sort", "customer"), a.get("dir") == "desc", page, per)
+                          a.get("kind", ""), a.get("sort", "customer"), a.get("dir") == "desc", page, per, a.get("renewal", ""), first=a.get("first", ""))
         out["open"] = PTODO.todo(conn, datetime.now())["total"]
     return jsonify(out)
 
@@ -1447,13 +1459,27 @@ def api_proofs_todo():
     with DB.connect() as conn:
         out = PTODO.todo(conn, datetime.now())
         out["archive"] = conn.execute("SELECT COUNT(*) FROM proofs").fetchone()[0]
+        out["followups"] = FOLLOW.overdue_count(conn, datetime.now())
+        out["files"] = PFILES.count(conn)
     return jsonify(out)
+
+
+@app.route("/api/proofs/for-job")
+def api_proof_for_job():
+    """What New job shows about the proof before the job is made."""
+    a = request.args
+    upc = a.get("upc", "").strip()
+    with DB.connect() as conn:
+        return jsonify(PJOBS.state(conn, datetime.now(), upc if validate_upc(upc)["valid"] else "", a.get("customer", ""), a.get("part", ""),
+                                   a.get("proof_id", type=int)))
 
 
 @app.route("/api/proofs/<int:pid>")
 def api_proof(pid):
     with DB.connect() as conn:
         out = PLIB.get(conn, pid)
+        if out:
+            out["followup"] = (FOLLOW.for_proof(conn, pid, datetime.now()) or {}).get("followup")
     return jsonify(out) if out else err("Proof not found", 404)
 
 
@@ -1506,6 +1532,122 @@ def api_proof_unapprove(vid):
     return out if isinstance(out, tuple) else jsonify({"success": True})
 
 
+@app.route("/api/proofs/versions/<int:vid>/approval", methods=["POST"])
+def api_proof_record_approval(vid):
+    """The approval a proof from the old registry already had."""
+    d = json_body()
+    out = _proof_write(lambda c, now, who: FOLLOW.record_approval(
+        c, vid, text_of(d, "on"), text_of(d, "by"), text_of(d, "reference"), who, now))
+    return out if isinstance(out, tuple) else jsonify({"success": True})
+
+
+@app.route("/api/proofs/followups")
+def api_proof_followups():
+    a = request.args
+    try:
+        page, per = int(a.get("page", 1)), int(a.get("per", 50))
+    except ValueError:
+        return err("Bad page or size")
+    with DB.connect() as conn:
+        return jsonify(FOLLOW.page(conn, datetime.now(), a.get("q", ""), a.get("scope", "actions"), page, per))
+
+
+@app.route("/api/proofs/followups", methods=["POST"])
+def api_proof_followup_save():
+    d = json_body()
+    ids = [d.get(k) if type(d.get(k)) is int else None for k in ("proof_id", "tracked_id")]
+    out = _proof_write(lambda c, now, who: FOLLOW.save(c, *ids, d, who, now))
+    return out if isinstance(out, tuple) else jsonify({"success": True})
+
+
+@app.route("/api/proofs/tracked", methods=["POST"])
+def api_proof_track():
+    """Track one item (JSON), or every item in a CSV file."""
+    def add(c, now, who):
+        return FOLLOW.track(c, FOLLOW.read_csv(_proof_upload()) if "file" in request.files else [json_body()], who, now)
+    out = _proof_write(add)
+    return out if isinstance(out, tuple) else (jsonify(out), 201)
+
+
+@app.route("/api/proofs/tracked/<int:tid>", methods=["DELETE"])
+def api_proof_untrack(tid):
+    out = _proof_write(lambda c, now, who: FOLLOW.untrack(c, tid, who, now))
+    return out if isinstance(out, tuple) else jsonify({"success": True})
+
+
+# New PDFs: files in the proofs folder that are not on the Proofs screen yet.
+@app.route("/api/proofs/files")
+def api_proof_files():
+    with DB.connect() as conn:
+        return jsonify(PFILES.listing(conn, request.args.get("hidden") == "1"))
+
+
+@app.route("/api/proofs/files/scan", methods=["POST"])
+def api_proof_files_scan():
+    PFILES.start_scan()
+    return jsonify(PFILES.status())
+
+
+@app.route("/api/proofs/files/hide", methods=["POST"])
+def api_proof_files_hide():
+    d = json_body()
+    out = _proof_write(lambda c, now, who: PFILES.hide(c, d.get("ids"), d.get("hidden", True), who, now))
+    return out if isinstance(out, tuple) else jsonify(out)
+
+
+@app.route("/api/proofs/files/<int:fid>", methods=["POST"])
+def api_proof_file(fid):
+    """File a found PDF as a new proof, as a new version, or as the signed copy that approves one."""
+    d = json_body()
+    out = _proof_write(lambda c, now, who: PFILES.file(c, fid, d, who, now))
+    return out if isinstance(out, tuple) else (jsonify(out), 201)
+
+
+@app.route("/api/proofs/files/<int:fid>/pdf")
+def api_proof_file_pdf(fid):
+    try:
+        with DB.connect() as conn:
+            path = PFILES.path_of(conn, fid)["path"]
+    except PLIB.ProofError as e:
+        return err(str(e), e.code)
+    if not path.lower().endswith(".pdf") or not os.path.isfile(path):
+        return err("This PDF can't be read right now.", 404, path=path)
+    return send_file(path, mimetype="application/pdf", max_age=0)
+
+
+def start_proof_files():
+    """Look in the proofs folder a minute after the start, then every half hour, when Settings says so."""
+    def run():
+        wait = 60
+        while True:
+            time.sleep(wait)
+            wait = PROOF_FILES_EVERY
+            try:
+                with DB.connect() as conn:
+                    early = PFILES.import_first(conn)
+                if PLIB.PROOF_ROOT and get_settings()["proof_files_look"] and not early:
+                    PFILES.start_scan()
+            except Exception as e:
+                print(f"  [PROOFS] looking for new PDFs failed: {e}")
+    threading.Thread(target=run, daemon=True, name="proof-files-timer").start()
+
+
+PROOF_REPORTS = {"artwork-age": ("Proof artwork age", FOLLOW.report_age), "coverage": ("Proof coverage", FOLLOW.report_coverage),
+                 "follow-ups": ("Proof follow-ups", FOLLOW.report_followups), "history": ("Proof follow-up history", FOLLOW.report_history)}
+
+
+@app.route("/api/proofs/reports/<name>")
+def api_proof_report(name):
+    if name not in PROOF_REPORTS:
+        return err("There is no report with that name", 404)
+    title, make = PROOF_REPORTS[name]
+    now = datetime.now()
+    more = (request.args.get("q", ""), request.args.get("scope", "actions")) if name == "follow-ups" else ()
+    with DB.connect() as conn:
+        data = make(conn, now, *more)
+    return send_file(io.BytesIO(data), as_attachment=True, download_name=f"{title} {now:%Y-%m-%d}.csv", mimetype="text/csv")
+
+
 @app.route("/api/proofs/versions/<int:vid>/pdf")
 def api_proof_pdf(vid):
     v = _proof_version(vid)
@@ -1547,10 +1689,16 @@ def api_proof_open_folder(vid):
 def api_proof_save_draft():
     d = request.get_json(silent=True)
     d = d if isinstance(d, dict) else {}
-    pid, base = d.get("proof_id"), d.get("base")
+    pid, base, job_id = d.get("proof_id"), d.get("base"), d.get("job_id")
     if type(pid) not in (int, type(None)) or not isinstance(base, (str, type(None))):
         return err("That is not a label spec.")
-    out = _proof_write(lambda c, now, who: PLIB.save_draft(c, pid, d.get("spec"), base, who, now, d.get("request")))
+
+    def save(c, now, who):
+        saved = PLIB.save_draft(c, pid, d.get("spec"), base, who, now, d.get("request"))
+        if type(job_id) is int:                          # built from this job
+            PJOBS.link(c, job_id, saved["proof_id"], now)
+        return saved
+    out = _proof_write(save)
     return out if isinstance(out, tuple) else jsonify(out)
 
 
@@ -1558,7 +1706,7 @@ def api_proof_save_draft():
 def api_proof_make_pdf(vid):
     d = request.get_json(silent=True)
     d = d if isinstance(d, dict) else {}
-    base, art, rows = d.get("base"), d.get("art"), d.get("rows")
+    base, art, rows, two = d.get("base"), d.get("art"), d.get("rows"), d.get("page2")
     saved = " The draft is saved."
     try:
         with DB.connect() as conn:
@@ -1566,11 +1714,11 @@ def api_proof_make_pdf(vid):
     except PLIB.ProofError as e:
         return err(str(e), e.code)
     spec = json.loads(v["spec"])
-    problem = PLIB.pdf_blocker(spec) or PROOF_PDF.problem(art, rows)
+    problem = PLIB.pdf_blocker(spec) or PROOF_PDF.problem(art, rows, two)
     if problem:
         return err(problem)
     # Made before anything is written, so the database isn't held while the browser runs.
-    pdf, problem = PROOF_PDF.make(PROOF_PDF.page_html(art, rows, spec["fields"].get("inlay"), v["pf_number"], v["n"]))
+    pdf, problem = PROOF_PDF.make(PROOF_PDF.page_html(art, rows, spec["fields"].get("inlay"), v["pf_number"], v["n"], two))
     if problem:
         return err(problem + saved, 500)
     out = _proof_write(lambda c, now, who: PLIB.file_draft(c, vid, base, pdf, who, now))
@@ -1629,19 +1777,29 @@ def api_inlay_remove(name):
     return jsonify({"success": True}) if gone else err("That inlay is no longer on the list.", 404)
 
 
-# ── Label fonts: licensed, so the files are only on the host PC (label_fonts/) ─
-LABEL_FONTS = {"Bogle": "Bogle-Regular.otf", "Bogle Bold": "Bogle-Bold.otf", "Bogle Black": "Bogle-Black.otf"}
+# ── Label fonts: Bogle comes with the app (static/fonts/). A file in label_fonts/ on the host PC is used instead of ours. ─
+LABEL_FONTS = {"Bogle": "Bogle-Regular", "Bogle Bold": "Bogle-Bold", "Bogle Black": "Bogle-Black"}
+SHIPPED_FONTS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "fonts")
+
+
+def _label_font(name, italic=False):
+    """The file of a label font, or None. Only the names above are ever looked for."""
+    if name not in LABEL_FONTS:
+        return None
+    file = LABEL_FONTS[name] + ("Italic" if italic else "") + ".otf"
+    return next((p for p in (os.path.join(d, file) for d in (LABEL_FONTS_DIR, SHIPPED_FONTS_DIR)) if os.path.isfile(p)), None)
 
 
 @app.route("/api/label-fonts")
 def api_label_fonts():
-    return jsonify([n for n, f in LABEL_FONTS.items() if os.path.isfile(os.path.join(LABEL_FONTS_DIR, f))])
+    return jsonify([n for n in LABEL_FONTS if _label_font(n)])
 
 
 @app.route("/api/label-fonts/<name>")
 def api_label_font(name):
-    path = os.path.join(LABEL_FONTS_DIR, LABEL_FONTS[name]) if name in LABEL_FONTS else ""
-    if not os.path.isfile(path):
+    """?italic=1: the font's own italic, when there is one."""
+    path = _label_font(name, request.args.get("italic") == "1")
+    if not path:
         return err("That font is not on the host PC.", 404)
     return send_file(path, mimetype="font/otf", max_age=86400)
 
@@ -1920,8 +2078,9 @@ def api_job_detail(job_id):
             conn.commit()
         job["proof"] = JPROOF.view(conn, job)
         job["ready"] = _ready_view(conn, job)
+        proof = PJOBS.for_pane(conn, job, datetime.now())
     RIBBON.with_ribbon(job)
-    return jsonify({"job": job, "rolls": rolls, "notes": notes, "files": _list_files(job["folder_path"]),
+    return jsonify({"job": job, "proof": proof, "rolls": rolls, "notes": notes, "files": _list_files(job["folder_path"]),
                     "total_qty": total, "additions": additions, "serial_ranges": ranges,
                     "end_serial": ranges[-1]["end"] if ranges else None,
                     "folder_exists": bool(job["folder_path"] and os.path.isdir(job["folder_path"]))})
@@ -2901,20 +3060,37 @@ def api_job_ready(job_id):
 
 @app.route("/api/jobs/<int:job_id>/proof", methods=["POST"])
 def api_job_find_proof(job_id):
-    """Find proof / Get approved proof: copy the approved proof into the job. Never prints, and never deletes an older one."""
+    """Find proof / Get approved proof: copy the approved proof into the job. Never prints, and never deletes an older one.
+    With proof_id, that proof becomes the job's first (null: no chosen proof)."""
+    data = json_body()
+    choose, pick = "proof_id" in data, data.get("proof_id")
+    if type(pick) not in (int, type(None)):
+        return err("Choose a proof from the list")
     with DB.connect() as conn:
         job = _load_job(conn, job_id)
-    if not job:
-        return err("Job not found", 404)
-    if not job["upc"]:
-        return err("This job has no UPC, so there is no proof to match")
+        if not job:
+            return err("Job not found", 404)
+        if choose:
+            if pick and not PJOBS.exists(conn, pick):
+                return err("That proof no longer exists. Choose another.", 404)
+            conn.execute("UPDATE jobs SET proof_id=?, proof_status=?, proof_pf=NULL, proof_at=NULL, proof_kept=NULL, proof_facts=NULL, updated_at=? WHERE id=?",
+                         (pick, "unapproved" if pick else "missing" if job["upc"] else None, now_str(), job_id))
+            log_activity(conn, "proof", job_id, f"{job_label(job)}: proof {'chosen' if pick else 'choice removed'}")
+            conn.commit()
+            job = _load_job(conn, job_id)
+            if not pick:
+                return jsonify({"success": True, "copied": False, "warnings": []})
+    if not job["upc"] and not job["proof_id"]:
+        return err("This job has no UPC. Choose its proof.")
     if not job["folder_path"] or not os.path.isdir(job["folder_path"]):
         return err("The job folder isn't reachable")
-    p = PROOFS.attach(job["upc"], job["customer"], job["folder_path"], print_it=False)
+    p = PROOFS.attach(job["upc"], job["customer"], job["folder_path"], print_it=False, proof_id=job["proof_id"])
     if not (p["found"] and p["file"]):
+        if choose and p["status"] == "unapproved":        # saved: it is copied once the customer approves it
+            return jsonify({"success": True, "copied": False, "warnings": p["warnings"]})
         return err("No approved proof was found" + (f": {'; '.join(p['warnings'])}" if p["warnings"] else "."), 404)
     folder, name = os.path.split(p["file"])
-    if (job["proof_status"] == "revising" or job["proof_pf"] not in (None, p["proof_id"])) and any(f.lower().endswith(".pdf") and f != name for f in os.listdir(folder)):
+    if (choose or job["proof_status"] == "revising" or job["proof_pf"] not in (None, p["proof_id"])) and os.path.isdir(folder) and any(f.lower().endswith(".pdf") and f != name for f in os.listdir(folder)):
         p["warnings"].append("Proof copied. The older proof is still in the job's Proof folder, so remove it if it shouldn't be used.")
     clash = RIBBON.proof_mismatch(p.get("color"), job["ribbon_color"])
     with DB.connect() as conn:
@@ -2922,7 +3098,26 @@ def api_job_find_proof(job_id):
         JPROOF.got(conn, job_id, p, now_str())
         log_activity(conn, "proof", job_id, f"{job_label(job)}: proof {p['proof_id']} copied to the job")
         conn.commit()
-    return jsonify({"success": True, "proof_id": p["proof_id"], "warnings": p["warnings"] + ([f"Ribbon: {clash}"] if clash else [])})
+    return jsonify({"success": True, "copied": True, "proof_id": p["proof_id"], "warnings": p["warnings"] + ([f"Ribbon: {clash}"] if clash else [])})
+
+
+@app.route("/api/jobs/<int:job_id>/print-proof", methods=["POST"])
+def api_job_print_proof(job_id):
+    """Print the newest PDF in the job's Proof folder on the host PC."""
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+    if not job:
+        return err("Job not found", 404)
+    path = PJOBS.newest_pdf(job["folder_path"])
+    if not path:
+        return err("There is no PDF in this job's Proof folder", 404)
+    problem = PROOFS.print_pdf(path)
+    if problem:
+        return err("The proof could not be printed. Open the PDF and print it from there.", detail=problem)
+    with DB.connect() as conn:
+        log_activity(conn, "print", job_id, f"{job_label(job)}: proof {os.path.basename(path)} sent to the printer")
+        conn.commit()
+    return jsonify({"success": True, "file": os.path.basename(path)})
 
 
 @app.route("/api/jobs/<int:job_id>/proof/keep", methods=["POST"])
@@ -3071,7 +3266,8 @@ def api_job_upload(job_id):
                          f"{job_label(job)}: added {', '.join(saved[:3])}{' and more' if len(saved) > 3 else ''} to {sub or 'job folder'}")
             conn.execute("UPDATE jobs SET updated_at=? WHERE id=?", (now_str(), job_id))
             if sub == "Proof":
-                conn.execute("UPDATE jobs SET proof_status='added' WHERE id=? AND proof_status IN ('missing','unapproved')", (job_id,))
+                conn.execute("UPDATE jobs SET proof_status='added' WHERE id=? AND (proof_status IN ('missing','unapproved') "
+                             "OR (proof_status IS NULL AND COALESCE(upc,'')=''))", (job_id,))
             conn.commit()
     return jsonify({"success": True, "saved": saved})
 
@@ -4377,6 +4573,22 @@ def api_thumb_delete(tid):
     return jsonify({"success": True})
 
 
+@app.route("/api/jobs/<int:job_id>/label-picture")
+def api_job_label_picture(job_id):
+    """The print preview while building a proof from a job: its template's picture, when it has one."""
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+        rows = [dict(r) for r in conn.execute("SELECT * FROM btw_templates WHERE active=1")]
+    if not job:
+        return err("Job not found", 404)
+    base = re.sub(r"^JOB-\d+ - ", "", re.split(r"[\\/]", job["template_path"] or "")[-1], flags=re.I).lower()
+    row = next((r for r in rows if base and re.split(r"[\\/]", r["file_path"])[-1].lower() == base), None)
+    if not row and not base:
+        best = match_templates(job["upc"] or "", job["customer"], job["label_size"] or "", job["part_number"] or "")["auto_id"]
+        row = next((r for r in rows if r["id"] == best), None)
+    return jsonify({"id": row["id"], "name": row["name"], "has": bool(_thumb_for(row["id"]))} if row else {"id": None})
+
+
 @app.route("/api/templates/<int:tid>/thumbnail", methods=["POST"])
 def api_thumb_put(tid):
     f = request.files.get("file")
@@ -4689,7 +4901,7 @@ def api_settings_save():
     data = json_body()
     allowed = {"btw_template_dir", "default_overage_pct", "backup_dir",
                "backup_interval_hours", "backup_auto", "backup_keep", "rewind_base_url", "printers",
-               "encoders", "auto_archive_hours", "auto_archive_cancelled"}
+               "encoders", "auto_archive_hours", "auto_archive_cancelled", "proof_files_look"}
     for k, label in (("backup_interval_hours", "Hours between backups"), ("backup_keep", "Backups to keep")):
         if data.get(k) not in (None, ""):
             try:
@@ -4709,7 +4921,7 @@ def api_settings_save():
         for k, v in data.items():
             if k in allowed:
                 v = "" if v is None else v
-                if k in ("backup_auto", "auto_archive_cancelled"):
+                if k in ("backup_auto", "auto_archive_cancelled", "proof_files_look"):
                     v = "1" if v in (True, "1", 1, "true") else "0"
                 if k == "printers":
                     v = clean_printers(v)
@@ -4729,6 +4941,7 @@ def api_settings_save():
 
 _backup_lock = threading.Lock()
 BACKUP_DEFAULT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "backups")
+PROOF_FILES_EVERY = 1800             # seconds between looks for new proof PDFs
 BACKUP_STARTUP_DELAY = 30            # seconds after start before an overdue backup is taken
 _STARTED = time.time()
 _backup_state = {"last_ok_at": None, "last_file": None, "last_error": None, "last_error_at": None, "verify": None}
@@ -5398,6 +5611,7 @@ if __name__ == "__main__":
     start_template_sync()
     start_serial_keeper()
     start_auto_archive()
+    start_proof_files()
     if UPDATE_CHECK:
         UPDATES.start(APP_VERSION)
     print(f"[APP] Job Manager {APP_VERSION} is running.")

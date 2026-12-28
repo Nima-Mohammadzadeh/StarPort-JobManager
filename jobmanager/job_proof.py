@@ -57,7 +57,10 @@ def from_folder(conn, job):
 
 
 def _own_since(conn, job, pf):
-    """This customer's own proof for the UPC, approved after the job got one from the old workbook or another customer."""
+    """This customer's own proof for the UPC, approved after the job got one from the old workbook or another customer.
+    A proof a person chose for the job stays."""
+    if job.get("proof_id"):
+        return None
     for p in PLIB.by_upc(conn).get(PLIB.upc_key(job["upc"]), []):
         a = p["approved"]
         if a and a["pf_number"] != pf and PLIB.same_customer(p, job["customer"]) and conn.execute(
