@@ -95,6 +95,8 @@ a second, empty one. A database newer than the app is refused the same way.
   for the next step; names come from the **Encoders** box in Settings. DataWedge setup and tuning:
   [docs/floor-page.md](docs/floor-page.md).
 - **Tools**: roll tracker sheet, checklist, encoding database, roll tracker from a job's data file, serial lookup.
+- **Inventory** (signed-in people only): ribbon rolls on hand, what open jobs still need, reorder warnings and an Excel export.
+  Counts are kept in the app database, so they are in every backup.
 - **BarTender**: the template is copied into `Print\`. **Copy path** buttons on each job give the template and encoding
   database paths for BarTender's file box.
 - **Templates**: Master Templates index, picked automatically by UPC.

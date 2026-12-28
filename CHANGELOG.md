@@ -14,7 +14,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ## [Unreleased]
 
 ### Added
-- Optional sign-in: a Sign in button at the bottom left, below Help. Nothing needs it yet. Accounts are added, reset and removed on the host PC with `users.bat`.
+- Optional sign-in: a Sign in button at the bottom left, below Help. Only Inventory needs it. Accounts are added, reset and removed on the host PC with `users.bat`.
+- Inventory: for signed-in people, a page under Roll tracking with the ribbon rolls on hand, what open jobs still need, what is left and when to reorder. In, Out and typed counts are kept with your name. **Export to Excel** saves a stock sheet and a history sheet.
+- Ribbon estimate: New job, job details and Roll tracking show how many ribbon rolls to pull. Roll length, gap between labels and waste are in Settings > Shared settings.
 
 ## [3.17.0] - 2026-12-27
 

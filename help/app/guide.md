@@ -184,6 +184,18 @@ Nothing here creates a job.
 
 The first serial is the last number the customer ever used, plus 1. Check their last sheet or proof first.
 
+### Inventory {#inventory}
+
+Ribbon rolls. You see it once you [sign in](#sign-in), under **Roll tracking**.
+
+- **On hand** is what you counted. Type over it to correct it.
+- **+ In** when rolls arrive, **− Out** when they're used. Finishing a job doesn't take rolls off.
+- **Jobs need** is what open jobs still need. **Left** is what remains after them.
+- **Reorder** shows when fewer rolls are left than **Reorder at** (12 unless you change it). **Short** means the jobs need more than there is.
+- **Export to Excel** saves a stock sheet and a history of every change.
+
+Everyone sees how many rolls to pull on a job. Only signed-in people see how many there are.
+
 ### Handheld floor page {#floor}
 
 1. Scan the floor page QR sign and pick your name.
@@ -202,6 +214,7 @@ This page only shows information. It never changes a job.
 
 You don't need to sign in to use Job Manager.
 
+- Only [Inventory](#inventory) needs it.
 - **Sign in** is at the bottom left, below Help. Once you're in, it shows your name and **Sign out**.
 - **Keep me signed in** lasts 90 days on that browser. Without it, you're signed out when the browser closes, or after 12 hours.
 - After 5 wrong tries, wait 5 minutes.

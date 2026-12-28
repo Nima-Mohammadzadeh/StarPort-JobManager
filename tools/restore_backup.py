@@ -25,6 +25,7 @@ Rules it never breaks
     retired if there are any here.
   • Sign-in accounts stay as they are here now, so a removed account or an old password never comes back.
     Everyone signs in again.
+  • The ribbon count here now is kept. The backup's is used only when there is none here.
   • Before changing anything it copies the current database, registry, previews and
     config.ini into a restore_safety_<date> folder next to the app.
   • It refuses while Job Manager is running, and refuses a backup that fails its check
@@ -63,6 +64,7 @@ import custom_sheets as CUSTOM                 # noqa: E402
 from jobmanager.output.generators import DATA_SHEETS             # noqa: E402
 from jobmanager import stock_parts as STOCK                          # noqa: E402
 from jobmanager import signin as SIGNIN                              # noqa: E402
+from jobmanager import ribbon_stock as RSTOCK                        # noqa: E402
 import migrations as MIG                       # noqa: E402
 from jobmanager.help import help_store as HELP_STORE                # noqa: E402
 import backup                                  # noqa: E402
@@ -266,6 +268,7 @@ def print_plan(p):
           + ". Their logs are merged; no number is reused.")
     print("  Proofs          : all proofs here are kept, and any only the backup has are added.")
     print("  Stock and Help  : the stock list, Help tips and feedback here are kept too.")
+    print("  Ribbon count    : the count here is kept.")
     print("  Sign-in         : the accounts here are kept. Everyone signs in again.")
     if p["conflict"]:
         print("-" * 66)
@@ -546,6 +549,17 @@ def _restore_help(cur, new):
             ids[t][r["id"]] = _insert(new, t, r, id=None, **change)
 
 
+def _restore_ribbon(cur, new):
+    """The ribbon count and its history here now replace the backup's. With nothing counted here, the backup's stay."""
+    if not _cols(cur, "ribbon_stock") or not cur.execute("SELECT 1 FROM ribbon_stock").fetchone():
+        return
+    RSTOCK.init_schema(new)
+    for t in ("ribbon_stock", "ribbon_stock_log"):
+        new.execute(f"DELETE FROM {t}")
+        for r in cur.execute(f"SELECT * FROM {t}"):
+            _insert(new, t, r)
+
+
 def _restore_signin(cur, new):
     """The accounts here now replace the backup's, and no sign-in is carried over. Where accounts were never set up
     (a new PC, or a current database that can't be read) the backup's are kept."""
@@ -609,6 +623,7 @@ def _build_db(tmp, keep, plan):
             _restore_activity(cur, new, id_map, keep or not plan["conflict"])
             _restore_reminders(cur, new, id_map)
             _restore_stock(cur, new)
+            _restore_ribbon(cur, new)
             _restore_help(cur, new)
             proofs_added = _restore_proofs(cur, new)
             # Settings: the current ones win (folder paths, schedule), job numbers never go back.

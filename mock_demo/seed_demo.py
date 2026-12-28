@@ -307,6 +307,15 @@ if up1:
          {"on": f"{datetime.now():%Y-%m-%d}", "by": "Kim Alvarez", "reference": "Email from Kim, new price line"}, headers={"X-Operator": "Dana"})
 print("proofs seeded")
 
+# Inventory: ribbon on some jobs and a few rolls on hand. Counting needs the demo sign-in.
+for i, mat, color in ((0, "Paper", ""), (1, "Paper", ""), (2, "BOPP", ""), (4, "Clear Wet", "H-GLD-80-Z")):
+    check(f"/api/jobs/{ids[i]}", c.patch(f"/api/jobs/{ids[i]}", json={"material": mat, "ribbon_color": color, "operator": "Dana"}))
+post("/api/signin", {"name": "demo", "password": "demo-inventory"})
+for code, width, n in (("AWXFH", '2.56"', 20), ("AXR1", '4.33"', 6)):
+    post("/api/ribbon/inventory", {"code": code, "width": width, "on_hand": n})
+post("/api/ribbon/inventory", {"code": "AXR1", "width": '4.33"', "add": -2})
+post("/api/signout", {})
+
 # Tools > Customer data sheets: one that a job uses.
 key = post("/api/custom-sheets", {"customer": "Northline Labs", "first_serial": 1201, "epc_column": "EPC", "operator": "Dana", "columns": [
     {"header": "Prefix", "type": "text", "value": "4E4C5200000000"}, {"header": "Serial", "type": "serial", "digits": 10, "base": "dec"},
