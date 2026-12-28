@@ -12,7 +12,7 @@ PNG = b"\x89PNG\r\n\x1a\n demo"
 @pytest.fixture
 def lib(jm, monkeypatch):
     """A Master Templates folder with three templates, and a fake BarTender on a fake Windows host."""
-    import template_pictures as P
+    from jobmanager import template_pictures as P
     root = os.path.join(jm.root, "share", "Master Templates")
     out = os.path.join(jm.root, "share", "Template Pictures")
     for rel in ("Acme/Acme - Tag.btw", "Acme/Acme - 012345678905.btw", "Top.btw"):
@@ -151,7 +151,7 @@ def test_a_job_shows_its_templates_picture_or_has_it_made(lib):
 
 
 def test_a_hung_bartender_is_stopped_and_only_the_one_that_was_started(jm, monkeypatch, tmp_path):
-    import template_pictures as P
+    from jobmanager import template_pictures as P
     killed = []
 
     class Hung:

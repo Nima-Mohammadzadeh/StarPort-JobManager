@@ -24,7 +24,6 @@ const INLAYS=["EOS-241-M830","EOS-261-M830","EOS-261-M730","EOS-430","EOS-300-M7
 const INLAY_SIZE={"EOS-241-M830":"L","EOS-261-M830":"Y","EOS-261-M730":"Y","EOS-430":"S","EOS-300-M730":"B","EOS-450-M730":"W"};
 const VARS={1:["Text only","Description, item no., UPC"],2:["Barcode","Description, barcode"],3:["Barcode + item no.","Description, item no., barcode"]};
 const layoutName=(L,v,sh)=>v?((L==="S"&&v===1)?"Description, UPC":VARS[v][1]):["Description",sh.n&&"item no.",sh.u&&"UPC number",sh.b&&"barcode"].filter((x,i)=>i===0?sh.d:x).filter(Boolean).join(", ")||"Nothing printed";
-const S1_NOTE="Layout S1 shows description and UPC only, following the approved proof.";
 const FONT="Helvetica, Arial, sans-serif",BLACK="#1a1a1a";
 /* The whole label prints with one ribbon, so its text, barcodes and EPC mark take the print color. White print is drawn on
    a gray label, or nothing would show. A color with no entry here is drawn black. */
@@ -32,12 +31,11 @@ const PRINT_COLORS={Blue:"#1f4fa3",Silver:"#8b9096",Gold:"#a98528",Red:"#c1272d"
 let INK=BLACK,_ground="#fff";
 const setPrint=name=>{INK=PRINT_COLORS[name]||BLACK;_ground=name==="White"?"#4b5563":"#fff"};
 const epcMark=k=>{const t=EPC_VEC[k].inner;return INK===BLACK?t:t.replace(/#fff/g,_ground).replace(/#000/g,INK).replace('<path fill-rule="evenodd"',`<path fill="${INK}" fill-rule="evenodd"`)};
-const MOD=1.1,GUARD=4;
+const MOD=1.1;
 
 /* ---------- UPC-A ---------- */
 const LC=["0001101","0011001","0010011","0111101","0100011","0110001","0101111","0111011","0110111","0001011"];
 const RC=LC.map(s=>s.replace(/[01]/g,c=>c==="0"?"1":"0"));
-function upcCheck(d11){let s=0;for(let i=0;i<11;i++)s+=(+d11[i])*(i%2===0?3:1);return String((10-s%10)%10)}
 function upcModules(u){let b="101";for(let i=0;i<6;i++)b+=LC[+u[i]];b+="01010";for(let i=6;i<12;i++)b+=RC[+u[i]];return b+"101"}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function barcode(cx,y,h,upc,ds,m=MOD,gp){
@@ -57,21 +55,6 @@ function barcode(cx,y,h,upc,ds,m=MOD,gp){
 
 /* ---------- SGTIN-96 ---------- */
 const PART={12:0,11:1,10:2,9:3,8:4,7:5,6:6},PBITS=[40,37,34,30,27,24,20],IBITS=[4,7,10,14,17,20,24];
-function sgtin96(upc,plen,filter,serial){
-  const gtin="00"+upc,body=gtin.slice(1,13),pre=body.slice(0,plen),ir=gtin[0]+body.slice(plen),p=PART[plen];
-  let bits=0x30n;bits=(bits<<3n)|BigInt(filter);bits=(bits<<3n)|BigInt(p);
-  bits=(bits<<BigInt(PBITS[p]))|BigInt(pre);bits=(bits<<BigInt(IBITS[p]))|BigInt(ir);bits=(bits<<38n)|BigInt(serial);
-  const hex=bits.toString(16).toUpperCase().padStart(24,"0");
-  return{hex,id:`urn:epc:id:sgtin:${pre}.${ir}.${serial}`,tag:`urn:epc:tag:sgtin-96:${filter}.${pre}.${ir}.${serial}`,pre,ir};
-}
-const MAXSER=(1n<<38n)-1n,STD_SERIAL=26000000000;
-/* every bit of the tag except the serial; tag for serial s = base + s (the serial is the low 38 bits) */
-function sgtinBase(upc,plen,filter){
-  const gtin="00"+upc,body=gtin.slice(1,13),pre=body.slice(0,plen),ir=gtin[0]+body.slice(plen),p=PART[plen];
-  let bits=0x30n;bits=(bits<<3n)|BigInt(filter);bits=(bits<<3n)|BigInt(p);
-  bits=(bits<<BigInt(PBITS[p]))|BigInt(pre);bits=(bits<<BigInt(IBITS[p]))|BigInt(ir);
-  return{base:bits<<38n,pre,ir};
-}
 /* company prefix check. Returns the prefix length to use, or why there isn't one. */
 function prefixCheck(raw,upc,chosen,waiting,chosenOk=true){
   const r={ok:false,plen:0,prefix:"",fromPrefix:false,hint:"",hintClass:"",issues:[]};
@@ -611,7 +594,7 @@ function productionPage(spec,r){
   const notes=spec.checks.shownotes?f.notes.trim():"",sign=!!spec.checks.sign;
   return rows.length||notes||sign?{rows,notes,sign}:null}
 
-return{EPC_VEC,SIZES,INLAYS,INLAY_SIZE,VARS,SCHEMES,FILTERS,PRESETS,BC_NAMES,BC_SRC,LOCKING,LABEL_FONTS,TEXT_FONTS,FONT,PT,layoutName,esc,fmtBig,offTf,
-  parseCode,prefixCheck,epcPlan,gtinCheck,upcModules,eanModules,code128Modules,dataMatrix,setMeasurer,setQr,usesQr,
-  newSpec,cleanSpec,showChecks,isPicture,cleanPassword,readStyles,fontsUsed,render,artInner,proofArt,pdfRows,productionPage};
+return{EPC_VEC,SIZES,INLAYS,INLAY_SIZE,VARS,SCHEMES,FILTERS,PRESETS,BC_NAMES,BC_SRC,LOCKING,LABEL_FONTS,TEXT_FONTS,FONT,PT,layoutName,esc,offTf,
+  parseCode,epcPlan,setMeasurer,setQr,usesQr,
+  newSpec,cleanSpec,showChecks,cleanPassword,readStyles,fontsUsed,render,artInner,proofArt,pdfRows,productionPage};
 });

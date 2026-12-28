@@ -25,7 +25,7 @@ test('handhelds get the line and the next step, with nothing to press', () => {
 
 test('the job pane gets links and every step, with names escaped', () => {
   const h = jobLineHtml(P, {id: 12, links: true, all: true, open: true});
-  assert.match(h, /jobLineGo\('rolls', 12\)/); assert.match(h, /<details open/);
+  assert.match(h, /data-go="rolls" data-id="12"/); assert.match(h, /<details open/);
   assert.match(h, /7 of 10 rolls done/); assert.match(h, /Still open:<\/b> 2 rolls not done/);
   assert.doesNotMatch(h, /<b>Dana/);
 });

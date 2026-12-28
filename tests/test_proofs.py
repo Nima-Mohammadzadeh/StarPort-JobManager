@@ -29,7 +29,7 @@ def _row(pid, cust, item, pdf, sha="", date="2026-01-01"):
 
 @pytest.fixture
 def lib(jm, tmp_path, monkeypatch):
-    import proofs
+    from jobmanager.proofs import proofs
     printed = []
     real_print = proofs.print_pdf
     reg = str(tmp_path / "Proof_Registry.xlsx")

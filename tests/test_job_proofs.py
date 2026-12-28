@@ -12,7 +12,7 @@ NEW, AGAIN = b"%PDF-1.4 version one", b"%PDF-1.4 version two"
 
 @pytest.fixture
 def api(jm, lib, tmp_path, monkeypatch):  # noqa: F811
-    import proof_library as L
+    from jobmanager.proofs import proof_library as L
     monkeypatch.setattr(L, "PROOF_ROOT", str(tmp_path / "Proofs"))
     monkeypatch.setattr(jm.app, "READY_NEW_JOBS", True)
     return jm.app.app.test_client()
@@ -110,7 +110,7 @@ def test_the_newest_wins_when_both_lists_have_one(jm, lib, api):  # noqa: F811
 
 
 def test_an_imported_proof_counts_once_and_its_undone_approval_is_respected(jm, lib, api, monkeypatch):  # noqa: F811
-    import proof_library as L
+    from jobmanager.proofs import proof_library as L
     monkeypatch.setattr(L, "PROOF_REGISTRY", lib.reg)
     pdf = str(lib.dir / "x.pdf"); sha = _pdf(pdf)
     _registry(lib.reg, [_row("PF-XL", "Acme", jm.upc(1), pdf, sha)])

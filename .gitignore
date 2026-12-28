@@ -23,3 +23,10 @@ mock_demo/site/
 
 # local release copies
 dist/
+
+# made by restore_backup.py next to the app
+restore_safety_*/
+config.ini.from-backup
+
+# worktrees made by coding agents
+.claude/worktrees/

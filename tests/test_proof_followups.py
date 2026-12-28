@@ -31,14 +31,14 @@ def _v(**f):
     ({"source": "upload", "approved_on": "2025-01-05"}, "soon", "2027-01-05"),                   # added after it was approved
 ])
 def test_renewal_rule(jm, change, status, due):
-    import proof_renewals as R
+    from jobmanager.proofs import proof_renewals as R
     r = R.assess(_v(**change), TODAY)
     assert (r["status"], r["due"]) == (status, due)
     assert bool(r["advice"]) == (status != "current")
 
 
 def test_only_an_approved_version_has_a_renewal(jm):
-    import proof_renewals as R
+    from jobmanager.proofs import proof_renewals as R
     assert R.assess(_v(state="awaiting"), TODAY) is None and R.assess(None, TODAY) is None
 
 
@@ -196,7 +196,7 @@ def test_deleting_a_draft_takes_its_follow_up_along(jm, api):
 
 
 def test_the_screen_offers_the_same_statuses(jm, api):
-    import proof_followups as F
+    from jobmanager.proofs import proof_followups as F
     html = api.get("/").get_data(as_text=True)
     box = html.split('id="fu-status">')[1].split("</select>")[0]
     assert tuple(re.findall(r"<option>([^<]+)</option>", box)) == F.STATUSES

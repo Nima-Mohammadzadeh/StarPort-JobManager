@@ -95,7 +95,7 @@ def test_no_two_help_pages_share_an_address(jm):
 
 def test_help_says_what_every_ready_check_and_setting_is(jm):
     """A new check or Settings section needs a line in Help."""
-    import ready
+    from jobmanager import ready
     pages = _pages(_help(jm))
     for _, title, *_ in ready.LINES:
         assert f"| {title} |" in pages["guide/ready"]["md"]

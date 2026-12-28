@@ -30,7 +30,7 @@ def _mk(jm, n, rolls, qty=1000, **cols):
 
 
 def _all(jm, now=NOW):
-    import forecast
+    from jobmanager import forecast
     conn = jm.app.get_db()
     try:
         return forecast.all_open(conn, now)
@@ -215,7 +215,7 @@ def test_a_hold_is_downtime_and_never_on_track(jm):
 
 # ---------------------------------------------------------------- production hours
 def test_night_shift_weekend_and_closed_day(jm):
-    import forecast
+    from jobmanager import forecast
     h = forecast.Hours({"days": [0, 1, 2, 3, 4], "shifts": [["07:00", "15:00"], ["22:00", "02:00"]], "closed": ["2026-12-14"]})
     fri = datetime(2026, 12, 11, 23)
     assert h.add(fri, 3) == datetime(2026, 12, 12, 2)            # the night shift runs into Saturday
@@ -256,7 +256,7 @@ def test_the_forecast_only_reads(jm):
 
 
 def test_finished_jobs_are_read_once_and_queries_do_not_grow_with_jobs(jm):
-    import forecast
+    from jobmanager import forecast
     _hours(jm)
     _mk(jm, 1, _done(FRI, 8, 2), status="Complete", completed_at=f"{FRI} 14:00:00")
 
@@ -274,7 +274,7 @@ def test_finished_jobs_are_read_once_and_queries_do_not_grow_with_jobs(jm):
 
 
 def test_needs_attention_lists_jobs_likely_to_be_late(jm):
-    import attention
+    from jobmanager import attention
     _hours(jm)
     late = _mk(jm, 1, _done(FRI, 8, 4) + [WAIT] * 30, due_date="12/16/26")
     _mk(jm, 2, _done(FRI, 8, 4) + [WAIT], due_date="12/18/26")                       # ahead

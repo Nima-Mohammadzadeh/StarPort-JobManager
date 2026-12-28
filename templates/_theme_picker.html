@@ -1,5 +1,5 @@
-{# The theme list for Settings -> Appearance: include this right after the element with id="theme-choices".
-   The floor and rewind pages have no Settings, so they set theme_btn_class and get a light/dark button instead. #}
+{# Light/dark button, included in the header of every page. The other themes are chosen in Settings -> Appearance,
+   which is any element with id="theme-choices". Set theme_btn_class before including to style the button. #}
 <style>
 .theme-btn{width:auto;min-width:32px;padding:0 6px;flex:none}
 .theme-btn svg{width:17px;height:17px}
@@ -7,13 +7,13 @@
 #theme-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,300px));gap:0 24px}
 #theme-choices .tm-list{display:flex;flex-direction:column;gap:6px}
 /* each theme is a row painted in that theme's own colors, with a tiny picture of the app on the right */
-#theme-choices button{display:flex;align-items:center;gap:9px;width:100%;height:40px;padding:0 6px 0 10px;border:1px solid var(--tc-line);border-radius:7px;background:var(--tc-bg);color:var(--tc-ink);cursor:pointer;text-align:left;font:inherit;font-size:13.5px;font-weight:550}
+#theme-choices button{display:flex;align-items:center;gap:9px;width:100%;height:40px;padding:0 6px 0 10px;border:1px solid var(--tc-line);border-radius:var(--r);background:var(--tc-bg);color:var(--tc-ink);cursor:pointer;text-align:left;font:inherit;font-size:13.5px;font-weight:550}
 #theme-choices button:hover{border-color:var(--tc-acc)}
 #theme-choices button.on{border-color:var(--tc-acc);box-shadow:0 0 0 2px var(--tc-acc);font-weight:700}
 #theme-choices button svg{width:18px;height:18px;flex:none;color:var(--tc-acc)}
 #theme-choices button .nm{flex:1;min-width:0}
 /* the picture: side bar, a button and three job rows with status colors (in progress, waiting, done) */
-#theme-choices .tp-pv{flex:none;display:flex;width:64px;height:28px;border-radius:5px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--tc-line)}
+#theme-choices .tp-pv{flex:none;display:flex;width:64px;height:28px;border-radius:var(--r-sm);overflow:hidden;box-shadow:inset 0 0 0 1px var(--tc-line)}
 #theme-choices .tp-pv .tp-nv{width:9px;flex:none;display:flex;flex-direction:column;gap:2px;padding:4px 2px}
 #theme-choices .tp-pv .tp-nv i{height:2px;border-radius:1px;opacity:.55}
 #theme-choices .tp-pv .tp-nv i.hi{opacity:1}
@@ -24,9 +24,9 @@
 #theme-choices .tp-pv .tp-ln{flex:1;height:2px;border-radius:1px;opacity:.35}
 #theme-choices .tp-pv .tp-pl{width:8px;height:3px;border-radius:2px}
 </style>
-{% if theme_btn_class %}<button class="{{ theme_btn_class }}" id="theme-btn" type="button" onclick="toggleTheme()"></button>{% endif %}
+<button class="{{ theme_btn_class|default('btn quiet theme-btn') }}" id="theme-btn" type="button" onclick="toggleTheme()"></button>
 <script>
-/* ── Color themes: Ocean unless another was chosen; on handhelds a button flips between a light and a dark one ── */
+/* ── Color themes: Ocean unless another was chosen; the header button flips between a light and a dark one ── */
 const THEME_ICON = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/>',
   moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
@@ -106,11 +106,9 @@ function toggleTheme() {
 }
 function renderThemePicker() {
   const cur = currentTheme(), btn = document.getElementById('theme-btn'), dark = cur.mode === 'dark';
-  if (btn) {
-    btn.innerHTML = themeSvg(dark ? 'sun' : 'moon');
-    btn.title = dark ? 'Switch to light' : 'Switch to dark';
-    btn.setAttribute('aria-label', btn.title);
-  }
+  btn.innerHTML = themeSvg(dark ? 'sun' : 'moon');
+  btn.title = dark ? 'Switch to light' : 'Switch to dark';
+  btn.setAttribute('aria-label', btn.title);
   const box = document.getElementById('theme-choices');
   if (!box) return;
   if (!themeColors) readThemeColors();
@@ -122,4 +120,5 @@ function renderThemePicker() {
   box.innerHTML = group('Light', 'light') + group('Dark', 'dark');
 }
 renderThemePicker();
+document.addEventListener('DOMContentLoaded', renderThemePicker);   // the Settings list comes later in the page
 </script>

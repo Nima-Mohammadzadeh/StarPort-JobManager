@@ -14,16 +14,12 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ## [Unreleased]
 
 ### Added
-- Settings > Production hours: work days, shifts and days closed. The forecast needs these before it gives a finish time.
-- Needs attention lists jobs that are likely to miss their due date.
-- Job details and Roll tracking say how much production time is left, what is slowing the job down, how sure the estimate is and when it was worked out. It is an estimate for encoding only and changes nothing on the job.
-- On-time forecast: each open job shows Ahead of Schedule, On Track, At Risk, Behind Schedule or Insufficient Data, with an estimated finish. It is on the Jobs list, in job details and in Roll tracking.
-- Job details: All steps under the line shows times, names and what is still open. Click a step to open where it's done.
 - Job details, Roll tracking, the floor page and the rewind page show a progress line: created, ready, started, encoding, rewind check, complete and archived, with the date of each step and what to do next. It moves by itself as the job does.
-- Tools > Suggestions box: anyone can send an idea or a problem, with or without a name. The suggestions hub lists the open ones. Complete saves who worked on it and when. Clear drops one, and it can be put back for 30 days.
-- Tools > Ribbon inventory: rolls on hand for every stocked ribbon, what the open jobs still need, and what is left after them. Reorder shows when fewer than 12 rolls are left (each ribbon's reorder point can be changed), and Short when the jobs need more than there is. In, Out and typed counts are kept with a name.
-- Ribbon estimate: New job, the job's details and Roll tracking show how many ribbon rolls to pull. Roll length, gap between labels and waste are in Settings > Shared settings. Colored ribbons count as 300 m rolls and hang tags as no gap.
-- Tools: Fill from ticket # copies a job's details into Print roll sheet, or picks the job in Encoding database so its recorded serials are used. The job doesn't change.
+- Job details: All steps under the line shows times, names and what is still open. Click a step to open where it's done.
+- On-time forecast: each open job shows Ahead of Schedule, On Track, At Risk, Behind Schedule or Insufficient Data, with an estimated finish. It is on the Jobs list, in job details and in Roll tracking.
+- Job details and Roll tracking say how much production time is left, what is slowing the job down, how sure the estimate is and when it was worked out. It is an estimate for encoding only and changes nothing on the job.
+- Needs attention lists jobs that are likely to miss their due date.
+- Settings > Production hours: work days, shifts and days closed. The forecast needs these before it gives a finish time.
 - Proofs: a two-year renewal check. An approved proof whose artwork or approval is over two years old shows Renewal required, one with 90 days left shows its renew by date, and one with no approval date shows Approval not documented. The Archive has a Renewal filter, and the proof says what to do.
 - Proofs: Record approval writes down the date a customer approved an imported proof. It doesn't renew a proof that is over two years old.
 - Proofs: a Follow-ups tab lists what needs chasing, most urgent first, each with a status, owner, next date and note. Track items adds something a customer orders that has no proof yet, one at a time or from a CSV file.
@@ -42,22 +38,92 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Proofs: opening a proof warns when its PDF was changed after it was filed. A changed PDF is not printed.
 - Proof builder: change the words, size, font, bold, italic and underline of a text item on the label. Double-click it, or click it and press Aa.
 - Proof builder: the label is drawn in the print color, on screen and on the proof. A color other than black is also named on the proof's second page.
+- Tools > Suggestions box: anyone can send an idea or a problem, with or without a name. The suggestions hub lists the open ones. Complete saves who worked on it and when. Clear drops one, and it can be put back for 30 days.
+- Tools > Ribbon inventory: rolls on hand for every stocked ribbon, what the open jobs still need, and what is left after them. Reorder shows when fewer than 12 rolls are left (each ribbon's reorder point can be changed), and Short when the jobs need more than there is. In, Out and typed counts are kept with a name.
+- Ribbon estimate: New job, the job's details and Roll tracking show how many ribbon rolls to pull. Roll length, gap between labels and waste are in Settings > Shared settings. Colored ribbons count as 300 m rolls and hang tags as no gap.
+- Tools: Fill from ticket # copies a job's details into Print roll sheet, or picks the job in Encoding database so its recorded serials are used. The job doesn't change.
 
 ### Changed
 - Templates: the page opens on pictures, newest first, and each card says when the file was last changed. The list view has a Last modified column. Customers on the left have initials and when they were last updated. The Folders switch only shows when templates are kept in folders.
 - Ready to run: a job with no UPC and no proof now shows an open Proof line. Choose its proof, or close it with No proof needed.
-- The first start after this update upgrades the database to version 15 and saves a copy of it first. 3.12.0 can't open the upgraded database.
+- The first start after this update upgrades the database to version 15 and saves a copy of it first. 3.17.0 and older can't open the upgraded database.
 
 ### Fixed
-- Tests can no longer reach the real Master Templates folder. A test run on a PC with Z: mapped had made empty folders there (-1, 5, [1], abc, inf, True).
 - Templates: the customer list reads the team's naming, Customer_UPC_LabelSize and Customer_NoUPC_LabelSize. Before, almost every template was listed under Other, and a job's saved copy (JOB-0104 - ...) showed as its own customer. Names that follow no pattern go by a known customer name at the start, or by the jobs that used the file or its UPC.
-- Starting a roll on a completed job puts the job back to In Progress. It stayed Complete with a roll running, so it was missing from Roll tracking.
-- Templates on a network drive: a new or replaced template gets its date again. Without it, New job and Batch add could pick an older version of a label, and Older version was missing on the Templates page.
-- Templates: adding a template with no folder picked works again. It said "That folder is outside Master Templates".
 - Error messages say what went wrong in plain words. The technical detail goes to the Job Manager window on the host PC.
 
-### Removed
-- The light and dark button in the top bar. Pick your theme in Settings > Appearance. The floor and rewind pages keep theirs, because they have no Settings.
+## [3.17.0] - 2026-12-27
+
+### Added
+- Jobs screen: when someone else changes something while you have a window open or are typing, a note slides into the bottom-right corner and leaves by itself. It never takes clicks or the cursor.
+
+### Fixed
+- Priority: adding a ticket said "No open job with that ticket" when a search was typed and the job wasn't in the results.
+- A change made while a window was open could stay off your screen until the next change. It now shows when you close the window.
+- Jobs: a slow answer to an earlier search could replace the results of a newer one.
+
+## [3.16.0] - 2026-12-26
+
+### Added
+- Roll tracking: a progress bar for the whole job with labels left, and on wide windows each roll's latest note and when it was started or stopped.
+- Jobs and Roll tracking: changes made by someone else glow briefly, and buttons show when they are saving.
+
+### Changed
+- Jobs: the table is easier to read, with rounded corners, clearer rows and tighter columns.
+- Roll tracking: Start, Stop, Resume, Complete and Reopen are all on the roll's own row, beside its printer and name. **Stop** replaces the "In progress" button and asks where the roll stopped.
+- Roll tracking: click a roll to open its details right under it, instead of in a panel on the right. One roll is open at a time, and a half-typed note is kept for each roll.
+- Roll tracking: completing a roll fills in the same printer on the next waiting roll.
+- Roll tracking: the job list shows shorter cards with the ticket beside the customer, and how late a job is.
+- History says "resumed" when a stopped roll is started again.
+
+## [3.15.3] - 2026-12-26
+
+### Changed
+- `import_old.bat` and `seed_serials.bat` are now in the `tools` folder. `restore_backup.bat` stays where it was.
+
+### Fixed
+- Restore: with "keep new work", jobs lost their ribbon, material and ribbon color when the backup was made before 3.8.0.
+- Restore: changes since the backup to the stock list, Help tips and photos, page feedback and "Later" reminders were lost with any backup. They are now kept, and what only the backup has is added.
+
+## [3.15.2] - 2026-12-26
+
+### Changed
+- Updates install only what the app runs, not the tests, design documents and demo sandbox. On a PC that has used `update.bat` before, the next update also removes the old copies and keeps them with that update's saved files. Close anything opened from the Job Manager folder before updating.
+
+### Fixed
+- Serials: a registry line that was typed by hand, is in an older format or was cut short now always counts as used. Before, a typed start serial could land inside such a range, and with commas, a missing end or swapped numbers an automatic one could too.
+- Templates: adding pictures from a zip failed with a server error when the host PC runs Python 3.10.
+- Start-up installs `pypdf` when it is missing. The check looked for four of the five packages, so an install without it could not read a proof's print color.
+
+## [3.15.1] - 2026-12-23
+
+### Changed
+- All pages: corners now follow one set of sizes. Cards are a little squarer, and boxes, buttons and tags inside them are squarer again.
+- Rewind and Floor: cards, buttons and scan boxes are less round, to match the main app. The Rewind filter buttons no longer look like status labels.
+- Boxes with a colored stripe on one edge (backup status, important notes, rolls on Rewind and Floor) have a straight stripe instead of one that bends around the corners.
+
+## [3.15.0] - 2026-12-23
+
+### Changed
+- Jobs: customers with a job in progress are listed first, then customers with pending jobs. Inside each customer the order is in progress, pending, on hold, complete, cancelled.
+- Jobs: the Rolls column shows labels encoded out of the total with a progress bar, the rolls done, and which rolls are running or left in progress. On smaller screens the Qty column is hidden.
+
+## [3.14.3] - 2026-12-23
+
+### Changed
+- The app checks for a new release every 10 minutes instead of every half hour.
+
+## [3.14.2] - 2026-12-23
+
+### Fixed
+- Copy buttons say when a copy did not work, instead of saying it did.
+
+## [3.14.1] - 2026-12-23
+
+### Fixed
+- Templates: adding a template with no customer or folder picked now puts it at the top level. It was refused as "outside Master Templates".
+- Templates on a network drive: a new or replaced template gets its date again. Without it, New job and Batch add could pick an older version of a label, and Older version was missing on the Templates page.
+- Starting a roll on a completed job puts the job back to In Progress. It stayed Complete with a roll running, so it was missing from Roll tracking.
 
 ## [3.14.0] - 2026-12-23
 

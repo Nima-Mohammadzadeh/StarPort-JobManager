@@ -199,7 +199,7 @@ def test_a_failed_restore_leaves_nothing_open(jm, RB, opened, monkeypatch):
 
     def boom(conn):
         raise sqlite3.OperationalError("boom")
-    monkeypatch.setattr(RB.HOLDS, "init_schema", boom)
+    monkeypatch.setattr(RB.CUSTOM, "init_schema", boom)
     opened.clear()
     with pytest.raises(sqlite3.OperationalError, match="boom"):
         RB.apply_restore(z)

@@ -1,4 +1,5 @@
-"""Seeds the demo database through the app's own API (test client), so the data is realistic."""
+"""Seeds the demo database through the app's own API (test client), so the data is realistic.
+A call the app refuses is printed as FAILED, and the script then ends with an error so it can't go unnoticed."""
 import io
 import os
 import sys
@@ -11,13 +12,18 @@ A.validate_and_prepare()
 A.init_db(create=True)
 A.serial_startup()
 c = A.app.test_client()
+failed = []
+
+
+def check(url, r, bad=False):
+    if r.status_code >= 400 or bad:
+        failed.append(url)
+        print("FAILED", url, r.status_code, r.get_json())
+    return r.get_json()
 
 
 def post(url, body, **kw):
-    r = c.post(url, json=body, **kw)
-    if r.status_code >= 400:
-        print("FAILED", url, r.status_code, r.get_json())
-    return r.get_json()
+    return check(url, c.post(url, json=body, **kw))
 
 
 JOBS = [  # customer, title, ticket, upc, qty, lpr, size, inlay, due
@@ -223,11 +229,8 @@ def tiny_pdf(lines):
 
 
 def upload(url, pdf, fields):
-    r = c.post(url, data={**fields, "file": (io.BytesIO(pdf), "proof.pdf")}, content_type="multipart/form-data",
-               headers={"X-Operator": "Dana"})
-    if r.status_code >= 400:
-        print("FAILED", url, r.status_code, r.get_json())
-    return r.get_json()
+    return check(url, c.post(url, data={**fields, "file": (io.BytesIO(pdf), "proof.pdf")}, content_type="multipart/form-data",
+                             headers={"X-Operator": "Dana"}))
 
 
 proof_root = os.path.join(site, "proofs")
@@ -281,8 +284,7 @@ os.makedirs(os.path.dirname(reg), exist_ok=True)
 wb.save(reg)
 
 r = c.post("/api/proofs/import", headers={"X-Operator": "Dana"})
-if r.status_code >= 400 or r.get_json().get("problems"):
-    print("FAILED /api/proofs/import", r.status_code, r.get_json())
+check("/api/proofs/import", r, bad=bool((r.get_json() or {}).get("problems")))
 
 up1 = upload("/api/proofs", tiny_pdf(["Tailspin Outdoor", "Swing tag", "UPC: 049000000054", "Awaiting approval"]),
              {"customer": "Tailspin Outdoor", "item": "049000000054", "kind": "upc", "description": "Swing tag",
@@ -315,7 +317,7 @@ built("Contoso Footwear", "042100000054", "Trail runner insole", "", locking="",
     "request": "Hi, Contoso wants a proof for the new insole tag, 5,000 pcs.\nThe item number is still to come."})
 made = built("Northwind Retail", "036000200034", "Shelf talker", "NW-20")
 if made:
-    import proof_library  # noqa: E402
+    from jobmanager.proofs import proof_library  # noqa: E402
     db = A.get_db()
     proof_library.file_draft(db, made["version_id"], made["spec"], tiny_pdf(["Northwind Retail", "Shelf talker", "NW-20", "036000200034"]),
                              "Dana", datetime.now())
@@ -328,7 +330,7 @@ post("/api/proofs/tracked", {"customer": "Contoso Footwear", "item": "0421000000
 
 # A job with no UPC that uses a proof chosen by hand.
 seal = (c.get("/api/proofs?q=Gift+seal").get_json()["proofs"] or [{}])[0].get("id")
-post("/api/jobs", {"job_type": "special", "customer": "Fabrikam Goods", "title": "Gift box seal", "job_ticket": "40193", "part_number": "GS-10",
+post("/api/jobs", {"job_type": "special", "customer": "Fabrikam Goods", "title": "Gift box seal", "job_ticket": "40194", "part_number": "GS-10",
                    "quantity": 900, "lpr": 300, "label_size": '2" x 1"', "proof_id": seal})
 
 # New PDFs in the customer folders: art for a new item, a signed copy of a proof that is waiting, and one that can't be read.
@@ -343,7 +345,7 @@ drop("Contoso Footwear", "Trail runner swing tag.pdf", tiny_pdf(["Contoso Footwe
 if made:
     drop("Northwind Retail", "Shelf talker signed.pdf", tiny_pdf([made["pf_number"], "Approved By: Kim Lee", f"Approval Date: {datetime.now():%Y-%m-%d}"]))
 drop("Northwind Retail", "Broken scan.pdf", b"%PDF-1.4 cut off")
-import proof_files  # noqa: E402
+from jobmanager.proofs import proof_files  # noqa: E402
 proof_files.scan()
 
 # Two jobs made with v1 of the Swing tag proof, then v2 is approved: one hasn't started, one is running.
@@ -379,5 +381,8 @@ key = post("/api/custom-sheets", {"customer": "Northline Labs", "first_serial": 
 post("/api/jobs", {"customer": "Northline Labs", "title": "Sample kit label", "job_ticket": "40192", "job_type": "special",
                    "data_sheet": key, "quantity": 500, "lpr": 250, "label_size": "2 x 1", "created_by": "Dana"})
 # One made without its data sheet: the job's menu > Add data sheet.
-post("/api/jobs", {"customer": "Northline Labs", "title": "Reagent label", "job_ticket": "40194", "job_type": "special",
+post("/api/jobs", {"customer": "Northline Labs", "title": "Reagent label", "job_ticket": "40193", "job_type": "special",
                    "quantity": 1000, "lpr": 300, "label_size": "2 x 1", "created_by": "Dana"})
+
+if failed:
+    sys.exit(f"{len(failed)} seed call(s) FAILED: {', '.join(failed)}")

@@ -42,8 +42,8 @@ class Lib:
 
 @pytest.fixture
 def lib(jm, tmp_path, monkeypatch):
-    import proof_files
-    import proof_library
+    from jobmanager.proofs import proof_files
+    from jobmanager.proofs import proof_library
     x = Lib()
     x.F, x.L, x.jm = proof_files, proof_library, jm
     x.root = str(tmp_path / "Proofs")
@@ -242,8 +242,8 @@ def test_changes_the_customer_wrote_are_shown(lib):
 
 
 def test_our_own_signature_page_is_read_back(jm):
-    import proof_files
-    import proof_pdf
+    from jobmanager.proofs import proof_files
+    from jobmanager.proofs import proof_pdf
     from pypdf import PdfReader, PdfWriter
     w, b = PdfWriter(), io.BytesIO()
     w.add_blank_page(612, 792), w.add_blank_page(612, 792)
@@ -300,7 +300,7 @@ def test_proofs_cannot_replace_each_other(lib):
 
 
 def test_a_job_with_a_replaced_proof_is_told_to_choose_another(lib):
-    import proof_jobs
+    from jobmanager.proofs import proof_jobs
     old, new = add(lib, "Acme", "OLD-1"), add(lib, "Acme", "NEW-1")
     replaces(lib, new["proof_id"], old["proof_id"])
     with lib.jm.db.connect() as conn:
