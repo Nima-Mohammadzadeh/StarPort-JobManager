@@ -307,7 +307,7 @@ async function render(dataOnly) {
 }
 
 function drawList() {
-  const tab = S.tab, open = tab !== 'done';
+  const tab = S.tab;
   $('#tabs').innerHTML = [['open', 'Open jobs', S.counts.open], ['running', 'In progress', S.counts.running], ['done', 'Completed', null]]
     .map(([k, l, n]) => `<button class="chip ${tab === k ? 'on' : ''}" onclick="setTab('${k}')">${l}${n != null ? `<b>${n}</b>` : ''}</button>`).join('');
   const q = S.q.toLowerCase().trim();

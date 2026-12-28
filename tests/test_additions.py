@@ -329,6 +329,15 @@ def test_route_201_and_detail_lists_addition(jm):
     assert d["job"]["quantity"] == 100                           # the original order is untouched
 
 
+def test_the_rewind_page_counts_the_added_labels_too(jm):
+    jid = jm.job(41)["job"]["id"]
+    cl = jm.app.app.test_client()
+    assert cl.get(f"/api/rewind/jobs/{jid}").get_json()["total_qty"] == 102
+    assert cl.post(f"/api/jobs/{jid}/additions", json={"quantity": 400}).status_code == 201
+    d = cl.get(f"/api/rewind/jobs/{jid}").get_json()
+    assert d["total_qty"] == 502 == sum(r["quantity"] for r in d["rolls"]) == cl.get(f"/api/jobs/{jid}").get_json()["total_qty"]
+
+
 def test_route_preview_and_errors(jm):
     res = jm.job(41); jid = res["job"]["id"]
     cl = jm.app.app.test_client()
