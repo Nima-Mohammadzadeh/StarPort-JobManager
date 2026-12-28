@@ -50,6 +50,7 @@ python mock_demo/run_mock.py --reset    # delete demo data and re-seed
 | 40133 Northwind | 12 rolls, 8 done, 2 running | Long list scrolling, roll filter, auto-advance after Complete |
 | 40152 Fabrikam | All rolls done | "Mark job complete" prompt, done styling |
 | 40140 Contoso | On hold | On-hold tab, resume flow |
+| 40199 Umbrella | Two data files, roll 3 running, roll 4 crosses files | Database box, "Load DB2" and "Did you switch" questions |
 | 40161 Tailspin, 40170 Initech | Queued (Initech is special, no UPC) | Queued tab, Start job, no-serial roll panel |
 
 ## Test pass for the roll tracking page

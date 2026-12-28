@@ -1182,6 +1182,14 @@ html[data-theme=dark]{--on-fill:#06161A; --amber-ink:#EBC98A; --red-ink:#F5B1AB;
 :where(html[data-theme=dark]) .st-in-progress{border-color:#2A4A68}:where(html[data-theme=dark]) .st-on-hold{border-color:#44396E}
 :where(html[data-theme=dark]) .st-pending{border-color:#5A4720}:where(html[data-theme=dark]) .st-complete{border-color:#2A5A36}:where(html[data-theme=dark]) .st-cancelled{border-color:#6B3532}
 /* roll tracker table (mock: 42px rows, 26px pickers, 84px action) */
+.ldbox{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);margin-bottom:10px;font-size:13.5px;overflow:hidden}
+.ldbox h3{margin:0;padding:6px 12px;font-size:12.5px;font-weight:600;color:var(--ink-2);background:var(--sunk)}
+.ld{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px 12px;padding:9px 12px;border-top:1px solid var(--line)}
+.ld-chip{flex:none;font-size:12px;font-weight:600;border-radius:var(--r-pill);padding:1px 9px;background:var(--amber-soft);color:var(--amber);white-space:nowrap}
+.ld-ok .ld-chip{background:var(--green-soft);color:var(--green)}.ld-check .ld-chip{background:var(--red-soft);color:var(--red)}
+.ld-t{flex:1 1 300px;min-width:0;overflow-wrap:anywhere}.ld-t p{margin:2px 0 0;color:var(--ink-2)}.ld-t .ld-gone{color:var(--red);font-weight:600}
+.ld-f{font-size:12.5px;color:var(--muted)}.ld-n{font-variant-numeric:tabular-nums;color:var(--ink-2);white-space:nowrap}
+.ld-b{display:flex;flex-wrap:wrap;gap:6px}.ldbox summary{padding:7px 12px;border-top:1px solid var(--line);cursor:pointer}
 .rt-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;display:flex;flex-direction:column}
 .rt-alert{padding:5px 10px;background:#FDECEA;color:#A32A1F;font-size:13px;font-weight:600;border-bottom:1px solid #F4C7C1}
 /* Above the rolls: separate filter buttons (the one in use is filled in), then how far the job has got. */
@@ -4106,18 +4114,33 @@ $('#ov-hold').addEventListener('keydown', e => { if (e.key === 'Enter' && e.targ
 $('#hd-ok').onclick = () => hdDone(true);
 $('#hd-cancel').onclick = () => hdDone(false);
 async function holdEdit() { await setStatus('On Hold'); }
-/* Start a roll. On a held job the server answers with the hold; show it and ask. Resolves to false for Go back. */
+/* Save a roll change. The server may ask first: why the job is held, or whether the right data file is loaded. Each answer
+   is sent back with the same call. Resolves to false for Go back. */
 async function startRollApi(j, n, url, body) {
-  try { await api(url, {method: 'POST', body}); return true; }
-  catch (e) {
-    if (readyBlocked(e, j)) return false;
-    if (e.status !== 409 || !(e.data || {}).hold) throw e;
-    $('#hs-title').textContent = `${j.job_ticket || j.job_number} is on hold. Start roll ${n} anyway?`;
-    $('#hs-why').innerHTML = holdBand({hold: e.data.hold});
-    const go = await new Promise(r => { HS_RESOLVE = r; openOv('ov-hstart'); setTimeout(() => $('#hs-back').focus(), 30); });
-    if (!go) return false;
-    await api(url, {method: 'POST', body: {...body, hold_ok: true}}); return true;
+  for (;;) {
+    try { await api(url, {method: 'POST', body}); return true; }
+    catch (e) {
+      if (readyBlocked(e, j)) return false;
+      const {load, hold} = e.status === 409 && e.data || {};
+      if (load && body.loaded !== load.file) {
+        if (!await askLoaded(load)) return false;
+        body = {...body, loaded: load.file};
+      } else if (hold && !body.hold_ok) {
+        $('#hs-title').textContent = `${j.job_ticket || j.job_number} is on hold. Start roll ${n} anyway?`;
+        $('#hs-why').innerHTML = holdBand({hold});
+        const go = await new Promise(r => { HS_RESOLVE = r; openOv('ov-hstart'); setTimeout(() => $('#hs-back').focus(), 30); });
+        if (!go) return false;
+        body = {...body, hold_ok: true};
+      } else throw e;
+    }
   }
+}
+/* "Is DB2 loaded?" for a roll that starts, moves or resumes (kind start), or that ends in another file (kind switch).
+   Go back has the focus, so a stray Enter or a scanner doesn't confirm it. */
+function askLoaded(d) {
+  const p = ask({...rtLoadAsk(d, loadName(d.file)), danger: false});
+  $('#ask-cancel').focus();
+  return p;
 }
 function hsDone(go) { closeOv('ov-hstart'); const r = HS_RESOLVE; HS_RESOLVE = null; if (r) r(go); }
 $('#hs-go').onclick = () => hsDone(true);
@@ -5830,6 +5853,21 @@ function rtGroupPath(groups, n) {
 function rtGroupOpen(rolls, state, selected, big) {
   return rolls.some(r => r.roll_number === selected || (big ? state(r) === 'running' : state(r) !== 'done'));
 }
+/* The words of the "is it loaded?" question. name: the data file's own name, when it is known. */
+function rtLoadAsk(d, name) {
+  const num = x => Number(x).toLocaleString('en-US'), file = name ? `${d.label} (${name})` : d.label;
+  return d.kind === 'switch'
+    ? {title: `Did you switch to ${d.label}?`, ok: `Yes, I switched to ${d.label}`,
+       text: `Roll ${d.roll_number} starts in ${d.had} and ends in ${d.label}. From label ${num(d.at)} on, it should be records ${num(d.from)}\u2013${num(d.to)} of ${file}.`}
+    : {title: `Load ${d.label} on ${d.printer}`, ok: `${d.label} is loaded`,
+       text: `Roll ${d.roll_number} prints records ${num(d.from)}\u2013${num(d.to)} of ${file}.` + (d.had ? ` ${d.printer} last had ${d.had}.` : '')};
+}
+/* The Database box: running rolls that need something come first. */
+const RT_LOAD = {check: ['Check now', '!'], switch: ['Change in this roll', '\u25b2'], soon: ['Change soon', '\u25b2'], ok: ['Normal', '\u2713'], next: ['Load first', '\u25cb']};
+function rtLoadLines(lines) {
+  const at = Object.keys(RT_LOAD);
+  return [...lines].sort((a, b) => at.indexOf(a.state) - at.indexOf(b.state) || a.roll_number - b.roll_number);
+}
 /* roll-tracker-logic:end */
 let FLOOR = [], FLOOR_FILTER = 'running', WORK_WANT = null, WORK = null, WORK_ROLL = null, ROLL_FILTER = 'all', RECS = {};
 let PRINTERS = {printers: [], busy: []};
@@ -5916,7 +5954,7 @@ async function openWork(id, quiet, live) {
   let d;
   try { d = await api('/api/jobs/' + id); }
   catch (e) { if (want && WORK_WANT === want) { WORK_WANT = null; toast(e.message, true); } return; }
-  if (WORK_WANT !== want) return;
+  if (WORK_WANT !== want || (quiet && WORK && WORK.job.id !== id)) return;   // another job was opened while this loaded
   WORK_WANT = null;
   const sameJob = WORK && WORK.job.id === id;
   if (quiet && sameJob && workBusy()) return;   // background refresh: don't wipe an open dropdown or a typed note
@@ -6110,7 +6148,7 @@ async function rowPick(n, key, value) {
     const who = await rollWho(n, value ? `Who is loading roll ${n} on ${value}?` : `Who is taking roll ${n} off its printer?`); if (!who) return rowRefresh(n, key);
     INFLIGHT.add(k);
     try {
-      await api(`/api/jobs/${j.id}/rolls/${n}/printer`, {method: 'POST', body: {printer: value, operator: who}});
+      if (!await startRollApi(j, n, `/api/jobs/${j.id}/rolls/${n}/printer`, {printer: value, operator: who})) return rowRefresh(n, key);
       toast(value ? `Roll ${n} is on ${value}` : `Roll ${n} taken off its printer`);
       delete ROW_PICK[k]; ROW_NEED = null; await openWork(j.id); loadFloor(true); rowFocus(n, key);
     } catch (e) { toast(e.message, true); rowRefresh(n, key); }
@@ -6145,7 +6183,7 @@ async function rowAct(n) {
     } else {
       const who = await rollWho(n, `Who completed roll ${n}?`, `${j.customer}, ticket ${j.job_ticket || j.job_number}`); if (!who) return;
       saved = working(btn);
-      await api(`/api/jobs/${j.id}/rolls/${n}`, {method: 'POST', body: {status: 'complete', operator: who}});
+      if (!await startRollApi(j, n, `/api/jobs/${j.id}/rolls/${n}`, {status: 'complete', operator: who})) return;
       fxNext(`done:r${j.id}:${n}`);
       toast(`Roll ${n} done`);
       /* The same printer goes on to the next roll waiting, unless that one has a printer picked already. */
@@ -6184,6 +6222,47 @@ function rollBatchesHtml(rolls, noteRolls) {
       ${!open ? '' : g.kids ? g.kids.map(k => draw(k, lv + 1)).join('') : rows(mine)}</div>`;
   };
   return groups.map(g => draw(g, 0)).join('');
+}
+/* ── Which database to load (printer_loads.py): a box above the rolls, only on jobs with more than one data file. ── */
+const loadFile = key => ((WORK && WORK.load || {}).files || []).find(f => f.key === key) || {};
+const loadName = key => loadFile(key).name;
+function loadBoxHtml(load) {
+  if (!load || !load.lines.length) return '';
+  const row = l => {
+    const f = loadFile(l.file), nx = loadFile(l.next), [word, sign] = RT_LOAD[l.state];
+    const gone = [f, nx].filter(x => x.name === '').map(x => x.label);
+    const head = l.state === 'next' ? `Load ${f.label}` : l.state === 'check' ? `Should be ${f.label}` : l.printer ? `Loaded: ${f.label}` : `No printer picked, use ${f.label}`;
+    return `<div class="ld ld-${l.state}"><span class="ld-chip"><span aria-hidden="true">${sign}</span> ${word}</span>
+      <div class="ld-t"><b>${l.printer ? esc(l.printer) + ' \u00b7 ' : ''}${esc(head)}</b>${f.name ? ` <span class="data ld-f">${esc(f.name)}</span>` : ''}<p>${esc(l.text)}${
+        l.next && nx.name ? ` <span class="ld-f">${esc(nx.label)} is <span class="data">${esc(nx.name)}</span>.</span>` : ''}</p>${
+        gone.length ? `<p class="ld-gone">${esc(gone.join(' and '))} can't be found in the job's Data folder. Ask your Encoding Lead before printing from another file.</p>` : ''}</div>
+      <span class="ld-n" title="Labels done from ${esc(f.label)}">${fmt(f.done)} of ${fmt(f.records)} done</span>
+      <div class="ld-b">${l.confirm ? `<button class="btn sm primary" onclick="confirmLoad(${l.roll_number}, '${l.confirm}', this)">${l.state === 'switch' ? 'I switched to ' + esc(nx.label) : esc(f.label) + ' is loaded'}</button>` : ''}
+        ${l.state === 'next' ? '' : `<button class="btn sm" onclick="loadProblem(${l.roll_number})" aria-label="Report a problem on roll ${l.roll_number}">Report a problem</button>`}</div></div>`;
+  };
+  const all = rtLoadLines(load.lines), rest = all.slice(4);
+  return `<section class="ldbox" aria-label="Database"><h3>Database</h3>${all.slice(0, 4).map(row).join('')}${
+    rest.length ? `<details ${LOAD_MORE ? 'open' : ''} ontoggle="LOAD_MORE=this.open"><summary>${rest.length} more running</summary>${rest.map(row).join('')}</details>` : ''}</section>`;
+}
+let LOAD_MORE = false;
+async function confirmLoad(n, file, btn) {
+  const j = WORK.job, k = rowKey(n), label = loadFile(file).label;
+  if (INFLIGHT.has(k)) return;
+  if (ENCODERS.length && !pickOf(k).name) return rowNeed(n, {printer: false, name: true});
+  const who = await rollWho(n, `Who loaded ${label}?`); if (!who || INFLIGHT.has(k)) return;
+  const saved = working(btn); INFLIGHT.add(k);
+  try { await api(`/api/jobs/${j.id}/rolls/${n}/loaded`, {method: 'POST', body: {file, operator: who}}); toast(`${label} loaded for roll ${n}`); await openWork(j.id); loadFloor(true); }
+  catch (e) { toast(e.message, true); }
+  finally { INFLIGHT.delete(k); saved(); }
+}
+/* A problem is an important note on the roll, so it shows at the top of the job for everyone. */
+function loadProblem(n) {
+  openRoll(n);
+  if (panelOf(n).tab !== 'roll') setNoteTab(n, 'roll');
+  const b = inPanel(n, '.composer textarea'); if (!b) return;
+  if (!b.value.trim()) b.value = 'Database problem: ';
+  inPanel(n, '.composer input').checked = true; b.focus(); b.setSelectionRange(b.value.length, b.value.length);
+  showRoll(n);
 }
 /* Keep the note someone typed on each roll across re-renders, closing and folding.
    The "Note is about" choice is kept only while the same tab is showing, so a note isn't filed on the wrong roll. */
@@ -6226,6 +6305,7 @@ function renderWork() {
   const listHtml = !rolls.length ? `<div class="ticketnote">This job has no rolls to track (no UPC or labels per roll).</div>` : `
     ${done === rolls.length ? `<div class="alldone"><b>All ${rolls.length} rolls done.</b>
       ${j.status !== 'Complete' ? `<button class="btn primary sm" onclick="workStatus('Complete', this)">Mark job complete</button>` : ''}</div>` : ''}
+    ${loadBoxHtml(WORK.load)}
     <div class="rt-card"><div class="rt-bar"><div class="rfilter" role="group" aria-label="Filter rolls">${[['all', 'All', rolls.length], ['pending', 'Not started', cnt('pending')], ['running', 'In progress', cnt('running')], ['done', 'Done', done]].map(([k, l, n]) =>
       `<button class="f-${k} ${k === ROLL_FILTER ? 'on' : ''}" aria-pressed="${k === ROLL_FILTER}" onclick="setRollFilter('${k}')">${l}<b>${n}</b></button>`).join('')}</div>
       <div class="rt-prog"><span class="fc-bar" data-bar="w:${j.id}" aria-hidden="true"><i style="width:${pct(done)}%"></i><i class="r" style="width:${pct(cnt('running'))}%"></i></span>

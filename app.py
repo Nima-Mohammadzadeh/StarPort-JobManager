@@ -56,6 +56,7 @@ from jobmanager.proofs import proof_files as PFILES
 from safe import inside
 from jobmanager.output import rollprint as ROLLPRINT
 from jobmanager import holds as HOLDS
+from jobmanager import printer_loads as LOADS
 from jobmanager import job_proof as JPROOF
 import host_stop
 from jobmanager import ready as READY
@@ -268,6 +269,7 @@ def init_db(create=False):
         MIG.run(conn, DB_PATH, after={1: repair_data})
         v = MIG.version(conn)
         CUSTOM.load_all(conn)                # customer data sheets set up in Tools
+        LOADS.init_schema(conn); conn.commit()   # what each printer was last given
     print(f"  [DB]   ready (version {v}) → {DB_PATH}")
 
 
@@ -2131,8 +2133,10 @@ def api_job_detail(job_id):
         job["proof"] = JPROOF.view(conn, job)
         job["ready"] = _ready_view(conn, job)
         proof = PJOBS.for_pane(conn, job, datetime.now())
+        files = _list_files(job["folder_path"])
+        load = LOADS.view(conn, job, rolls, additions, [f["name"] for f in files if f["folder"] == "Data"])
     RIBBON.with_ribbon(job)
-    return jsonify({"job": job, "proof": proof, "rolls": rolls, "notes": notes, "files": _list_files(job["folder_path"]),
+    return jsonify({"job": job, "proof": proof, "rolls": rolls, "notes": notes, "files": files, "load": load,
                     "total_qty": total, "additions": additions, "serial_ranges": ranges,
                     "end_serial": ranges[-1]["end"] if ranges else None,
                     "folder_exists": bool(job["folder_path"] and os.path.isdir(job["folder_path"]))})
@@ -2268,6 +2272,7 @@ def api_job_delete(job_id):
         for t in ("rewind_scans", "btw_job_assignments", "job_rolls"):
             if t in tables:
                 conn.execute(f"DELETE FROM {t} WHERE job_id=?", (job_id,))
+        LOADS.forget_job(conn, job_id)
         conn.execute("DELETE FROM jobs WHERE id=?", (job_id,))
         log_activity(conn, "deleted", None, f"Deleted the record for {job['job_number']} ({job_label(job)})")
         conn.commit()
@@ -2279,7 +2284,39 @@ def api_roll_update(job_id, roll_number):
     data = json_body()
     return _set_rolls(job_id, [roll_number], data.get("status", "complete"),
                       text_of(data, "operator")[:40] or actor(),
-                      text_of(data, "note")[:2000], data.get("hold_ok") is True)
+                      text_of(data, "note")[:2000], data.get("hold_ok") is True, ask_file=True, loaded=data.get("loaded"))
+
+
+@app.route("/api/jobs/<int:job_id>/rolls/<int:roll_number>/loaded", methods=["POST"])
+def api_roll_loaded(job_id, roll_number):
+    """Someone says a data file is loaded for a running roll: the one it needs now, or the next one it runs into."""
+    data = json_body()
+    who = text_of(data, "operator")[:40] or actor()
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+        if not job:
+            return err("Job not found", 404)
+        if (blocked := _roll_edit_blocked(job)):
+            return blocked
+        rolls = ensure_rolls(conn, job)
+        job = _lock_job(conn, job_id)
+        row = conn.execute("SELECT status, printer FROM job_rolls WHERE job_id=? AND roll_number=?", (job_id, roll_number)).fetchone()
+        if not job or not row:
+            return err("Roll not found", 404)
+        if row["status"] not in ("running", "paused"):
+            return err(f"Roll {roll_number} isn't in progress.", 409)
+        files, parts = LOADS.plan(job, rolls, job_additions(conn, job_id))
+        mine = [p["file"] for p in parts.get(roll_number, [])]
+        now = mine.index(LOADS.current(conn, job_id, roll_number, parts)) if mine else 0
+        if data.get("file") not in mine[now:now + 2]:
+            return err(f"Roll {roll_number} doesn't need that database now. Reload the job.", 409)
+        ts = now_str()
+        LOADS.record(conn, ts, row["printer"], job_id, roll_number, data["file"], who)
+        conn.execute("UPDATE jobs SET updated_at=? WHERE id=?", (ts, job_id))
+        log_activity(conn, "roll", job_id, f"{job_label(job)}: {files[data['file']]['label']} loaded"
+                     + (f" on {row['printer']}" if row["printer"] else "") + f" for roll {roll_number}", who)
+        conn.commit()
+    return jsonify({"success": True})
 
 
 @app.route("/api/jobs/<int:job_id>/rolls/<int:roll_number>/printer", methods=["POST"])
@@ -2308,8 +2345,14 @@ def api_roll_printer(job_id, roll_number):
         starting = bool(printer) and row["status"] == "pending"
         if starting and (asks := _not_ready(conn, job) or _hold_asks(conn, job, data)):
             return asks
+        rolls, adds = ensure_rolls(conn, job), job_additions(conn, job_id)
+        need = LOADS.need_start(conn, job, rolls, adds, roll_number, printer)
+        if need and data.get("loaded") != need["file"]:
+            return _asks_file(need)
         ts = now_str()
         if printer:
+            LOADS.record(conn, ts, printer, job_id, roll_number,
+                         LOADS.current(conn, job_id, roll_number, LOADS.plan(job, rolls, adds)[1]), who)
             if row["status"] == "pending":
                 READY.passed(conn, job, datetime.now())
                 conn.execute("""UPDATE job_rolls SET printer=?, status='running', started_at=?, started_by=?
@@ -2319,7 +2362,7 @@ def api_roll_printer(job_id, roll_number):
             else:
                 conn.execute("UPDATE job_rolls SET printer=? WHERE job_id=? AND roll_number=?",
                              (printer, job_id, roll_number))
-            msg = f"{job_label(job)}: roll {roll_number} on {printer}" + (
+            msg = f"{job_label(job)}: roll {roll_number} on {printer}" + (f", {need['label']} loaded" if need else "") + (
                 ", started while on hold" if starting and job["status"] == "On Hold" else "")
         else:
             conn.execute("UPDATE job_rolls SET printer=NULL WHERE job_id=? AND roll_number=?", (job_id, roll_number))
@@ -2424,6 +2467,11 @@ def _hold_asks(conn, job, data):
     return err(f"{job['job_ticket'] or job['job_number']} is on hold: {HOLDS.summary(hold)}.", 409, hold=hold)
 
 
+def _asks_file(need):
+    """The answer that asks whether a data file is loaded (printer_loads.py). Sent again with loaded=<file>, it goes on."""
+    return err(LOADS.need_words(need), 409, load=need)
+
+
 def _reopen_if_rolls_unfinished(conn, job, who, why="reopened"):
     """A Complete job with a roll that is no longer done goes back to In Progress, so it shows up on the
     floor lists again and auto-archive leaves it alone. (Setting Complete stays the user's job.)"""
@@ -2461,10 +2509,11 @@ def _lock_job(conn, job_id):
     return _load_job(conn, job_id)
 
 
-def _set_rolls(job_id, nums, status, who, note="", hold_ok=False):
+def _set_rolls(job_id, nums, status, who, note="", hold_ok=False, ask_file=False, loaded=None):
     """Roll states: pending (not started) → running (in progress) ⇄ paused → complete.
     Any state can be reset to pending. An optional note (e.g. why it was paused) is
-    saved on the roll."""
+    saved on the roll.
+    ask_file: ask for the data file when this one roll resumes, or completes in another file than it started in."""
     if status not in ("pending", "running", "paused", "complete"):
         return err("Unknown roll status")
     with DB.connect() as conn:
@@ -2484,6 +2533,18 @@ def _set_rolls(job_id, nums, status, who, note="", hold_ok=False):
                 (job_id, *nums)).fetchone() and (asks := _hold_asks(conn, job, {"hold_ok": hold_ok})):
             return asks
         ts, changed, words = now_str(), [], []
+        need = None
+        if ask_file and status in ("running", "complete"):
+            r = conn.execute("SELECT status, printer FROM job_rolls WHERE job_id=? AND roll_number=?", (job_id, nums[0])).fetchone()
+            args = (conn, job, ensure_rolls(conn, job), job_additions(conn, job_id), nums[0], r["printer"] if r else None)
+            if r and status == "running" and r["status"] != "running":
+                need = LOADS.need_start(*args)
+            elif r and status == "complete" and r["status"] in ("running", "paused"):
+                need = LOADS.need_complete(*args)
+            if need and loaded != need["file"]:
+                return _asks_file(need)
+            if need:
+                LOADS.record(conn, ts, need["printer"], job_id, nums[0], need["file"], who)
         for n in nums:
             row = conn.execute("SELECT status FROM job_rolls WHERE job_id=? AND roll_number=?", (job_id, n)).fetchone()
             if not row or row["status"] == status:
@@ -2511,6 +2572,7 @@ def _set_rolls(job_id, nums, status, who, note="", hold_ok=False):
                 conn.execute("""UPDATE job_rolls SET status='pending', started_at=NULL, started_by=NULL,
                 paused_at=NULL, paused_by=NULL, completed_at=NULL, completed_by=NULL, printer=NULL
                 WHERE job_id=? AND roll_number=?""", (job_id, n))
+                LOADS.forget_roll(conn, job_id, n)
                 words.append("reset to not started")
             changed.append(n)
         if changed:
@@ -2528,6 +2590,7 @@ def _set_rolls(job_id, nums, status, who, note="", hold_ok=False):
             label = "roll" if len(changed) == 1 else "rolls"
             kind = {"complete": "roll", "running": "roll_start", "paused": "roll_pause", "pending": "roll_undo"}[status]
             log_activity(conn, kind, job_id, f"{job_label(job)}: {label} {_ranges(changed)} {word}"
+                         + (f", {need['label']} loaded" if need else "")
                          + (", started while on hold" if status == "running" and job["status"] == "On Hold" else "")
                          + (f" — {note[:80]}" if note else "") + _roll_progress(conn, job_id), who)
         conn.commit()

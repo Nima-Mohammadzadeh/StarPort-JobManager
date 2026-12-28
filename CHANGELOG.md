@@ -13,8 +13,15 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Roll tracking: jobs with more than one data file show a Database box. It says which file each printer should have loaded, when the next change comes, and has a Report a problem button.
+- Starting, moving or resuming a roll asks for the right data file when that printer had something else last. A roll that runs over into the next file asks before it can be completed.
+
 ### Changed
 - Settings: Tablets and handhelds is now Encoder names. The names are kept.
+
+### Fixed
+- Roll tracking: opening a job during a background refresh could switch back to the job before it.
 
 ### Removed
 - The rewind page for tablets and the floor page for Zebra handhelds, with their QR signs, settings and Help. Start, pause and complete rolls in Roll tracking.
