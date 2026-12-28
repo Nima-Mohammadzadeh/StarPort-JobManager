@@ -28,6 +28,17 @@ def _get(section, key, fallback=""):
     return _cfg.get(section, key, fallback=fallback).strip()
 
 
+def update_password():
+    """[updates] password, which lets another PC start an update. Read when asked, so no restart is needed, and as
+    typed: % and # are part of it."""
+    cfg = configparser.ConfigParser(interpolation=None)
+    try:
+        cfg.read(CONFIG_INI, encoding="utf-8-sig")
+    except (OSError, ValueError, configparser.Error):
+        return ""
+    return cfg.get("updates", "password", fallback="").strip()
+
+
 def _norm(p):
     if p and SYSTEM != "Windows":
         p = p.replace("\\", "/")

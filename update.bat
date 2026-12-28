@@ -9,4 +9,4 @@ if errorlevel 1 (
 if not exist "%TEMP%\jobmanager_update" mkdir "%TEMP%\jobmanager_update"
 copy /y "%~dp0update.py" "%TEMP%\jobmanager_update\update.py" >nul
 rem One line, because this file may be replaced while it runs.
-python -I "%TEMP%\jobmanager_update\update.py" "%~dp0." & pause & exit /b
+python -I "%TEMP%\jobmanager_update\update.py" "%~dp0." %1 & pause & exit /b
