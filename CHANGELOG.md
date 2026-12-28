@@ -26,7 +26,6 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Other PCs can start an update from the Update required alert with a password, set in `config.ini` on the host PC.
 - New job and the job pane warn when the proof's UPC or label size doesn't match the job.
 - Templates: pictures also come from the Template Pictures folder. When a template has none, Make it with BarTender makes one on the host PC. Settings can do this by itself for new templates; it is off until you switch it on.
-- Other PCs can start an update from the Update required alert with a password, set in `config.ini` on the host PC.
 
 ### Changed
 - Templates: the page opens on pictures, newest first, and each card says when the file was last changed. The list view has a Last modified column. Customers on the left have initials and when they were last updated. The Folders switch only shows when templates are kept in folders.
