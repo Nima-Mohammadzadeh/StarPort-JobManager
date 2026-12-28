@@ -1,4 +1,4 @@
-"""Floor page for Zebra handhelds: encoder names, config, links."""
+"""Encoder names, and the calls kept for a handheld app: jobs, rolls and tag lookup."""
 
 
 def client(jm):
@@ -25,7 +25,7 @@ def test_encoders_default_empty_and_saved_through_settings(jm):
     assert jm.app.get_settings()["encoders"] == "Sam\nAnn"
 
 
-def test_floor_config_lists_encoders_and_printers(jm):
+def test_config_lists_encoders_and_printers(jm):
     cfg = client(jm).get("/api/floor/config").get_json()
     assert cfg["encoders"] == []
     save(jm, encoders="Sam\nAnn")
@@ -34,31 +34,21 @@ def test_floor_config_lists_encoders_and_printers(jm):
     assert cfg["printers"] == ["Printer 1", "Printer 2", "Printer 3", "Printer 4"]
 
 
-# ── Task 2: link, QR and the /floor route ─────────────────────────────────────
-def test_rewind_link_unchanged(jm):
-    save(jm, rewind_base_url="http://10.0.0.5:5050")
-    assert client(jm).get("/api/rewind/link").get_json()["url"] == "http://10.0.0.5:5050/rewind"
+# ── The browser pages for handhelds are gone ──────────────────────────────────
+def test_handheld_pages_are_gone_but_their_data_stays(jm):
+    c = client(jm)
+    for url in ("/rewind", "/rewind/qr", "/rewind/qr.svg", "/api/rewind/link",
+                "/floor", "/floor/qr", "/floor/qr.svg", "/api/floor/link", "/help/m"):
+        assert c.get(url).status_code == 404, url
+    for url in ("/api/floor", "/api/floor/config", "/api/rewind/jobs"):      # the first two are Roll tracking's
+        assert c.get(url).status_code == 200, url
 
 
-def test_floor_link_uses_same_base(jm):
-    save(jm, rewind_base_url="http://10.0.0.5:5050")
-    assert client(jm).get("/api/floor/link").get_json()["url"] == "http://10.0.0.5:5050/floor"
-
-
-def test_floor_page_served(jm):
-    r = client(jm).get("/floor")
-    assert r.status_code == 200
-    assert r.mimetype == "text/html"
-    assert b'id="scan"' in r.data
-
-
-def test_floor_qr_routes(jm):
-    save(jm, rewind_base_url="http://10.0.0.5:5050")
-    svg = client(jm).get("/floor/qr.svg")
-    assert svg.status_code == 200 and svg.mimetype == "image/svg+xml"
-    sign = client(jm).get("/floor/qr")
-    assert sign.status_code == 200
-    assert b"FLOOR" in sign.data and b"http://10.0.0.5:5050/floor" in sign.data
+def test_main_page_has_no_link_to_them(jm):
+    page = client(jm).get("/").get_data(as_text=True)
+    assert 'id="s-encoders"' in page                                         # Roll tracking still needs the names
+    for gone in ('href="/floor', 'href="/rewind', "/help/m", "loadFloorLink", "saveDeviceAddress", "rw-qr", "fl-base", "rewind_base_url"):
+        assert gone not in page, gone
 
 
 # ── Task 5: the roll card needs to know each roll's printer ───────────────────
