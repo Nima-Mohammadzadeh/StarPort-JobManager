@@ -13,6 +13,12 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- **Update now** button in the Update required alert, on the host PC. It opens the same window as `update.bat`.
+
+### Changed
+- When the updater refuses a git copy, it now says how to fix it.
+
 ## [3.17.0] - 2026-12-27
 
 ### Added
