@@ -24,6 +24,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Settings > Suggestions box: anyone can send an idea or a problem, with or without a name. The suggestions hub lists the open ones. Complete saves who worked on it and when. Clear drops one, and it can be put back for 30 days.
 - Tools: Fill from ticket # copies a job's details into Print roll sheet, or picks the job in Encoding database so its recorded serials are used. The job doesn't change.
 - Other PCs can start an update from the Update required alert with a password, set in `config.ini` on the host PC.
+- New job and the job pane warn when the proof's UPC or label size doesn't match the job.
 - Templates: pictures also come from the Template Pictures folder. When a template has none, Make it with BarTender makes one on the host PC. Settings can do this by itself for new templates; it is off until you switch it on.
 
 ### Changed
@@ -32,7 +33,6 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ### Fixed
 - Templates: the customer list reads the team's naming, Customer_UPC_LabelSize and Customer_NoUPC_LabelSize. Before, almost every template was listed under Other, and a job's saved copy (JOB-0104 - ...) showed as its own customer. Names that follow no pattern go by a known customer name at the start, or by the jobs that used the file or its UPC.
-- New job and the job pane warn when the proof's UPC or label size doesn't match the job.
 
 ## [3.19.0] - 2026-12-28
 
