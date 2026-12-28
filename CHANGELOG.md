@@ -13,6 +13,14 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Inventory: a page under Roll tracking with two sections, **Ribbon** and **Inlays**, showing the rolls on hand and when to reorder. In, Out and typed counts are kept with the name set on that PC. **Export to Excel** saves the stock and history of both.
+- Settings > Suggestions box: anyone can send an idea or a problem, with or without a name. The suggestions hub lists the open ones. Complete saves who worked on it and when. Clear drops one, and it can be put back for 30 days.
+- Tools: Fill from ticket # copies a job's details into Print roll sheet, or picks the job in Encoding database so its recorded serials are used. The job doesn't change.
+
+### Changed
+- Backup zips can't be downloaded through Job Manager, and the backup folder can't be set inside the job folders.
+
 ## [3.17.0] - 2026-12-27
 
 ### Added

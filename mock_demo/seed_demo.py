@@ -299,6 +299,20 @@ if up1:
          {"on": f"{datetime.now():%Y-%m-%d}", "by": "Kim Alvarez", "reference": "Email from Kim, new price line"}, headers={"X-Operator": "Dana"})
 print("proofs seeded")
 
+# Inventory: a few rolls of ribbon and inlays on hand.
+dana = {"X-Operator": "Dana"}
+for section, item, width, n in (("ribbon", "AWXFH", '2.56"', 20), ("ribbon", "AXR1", '4.33"', 6),
+                                ("inlays", "Dogbone", "", 14), ("inlays", "EOS-430", "", 3), ("inlays", "Monza R6", "", 8)):
+    post(f"/api/inventory/{section}", {"item": item, "width": width, "on_hand": n}, headers=dana)
+post("/api/inventory/ribbon", {"item": "AXR1", "width": '4.33"', "add": -2}, headers=dana)
+post("/api/inventory/inlays", {"item": "EOS-430", "reorder_at": 5}, headers=dana)
+
+# Settings > Suggestions box: two open and one completed.
+sent = [post("/api/suggestions", {"text": t, "name": who})["result"] for t, who in (
+    ("Put the label size on the roll sheet in bigger type.", "Priya"), ("A second scanner at the rewind table.", ""),
+    ("Show the due date on the floor page.", "Sam"))]
+post(f"/api/suggestions/{sent[0]}/complete", {"by": "Dana"})
+
 # Tools > Customer data sheets: one that a job uses.
 key = post("/api/custom-sheets", {"customer": "Northline Labs", "first_serial": 1201, "epc_column": "EPC", "operator": "Dana", "columns": [
     {"header": "Prefix", "type": "text", "value": "4E4C5200000000"}, {"header": "Serial", "type": "serial", "digits": 10, "base": "dec"},

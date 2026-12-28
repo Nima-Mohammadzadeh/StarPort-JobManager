@@ -8,7 +8,8 @@ import pytest
 PNG = b"\x89PNG\r\n\x1a\n" + b"photo"
 NEW_COLUMNS = ("ribbon", "material", "ribbon_color", "proof_status", "proof_facts", "proof_pf", "proof_at", "proof_kept", "ready_state", "ready_at")
 NEW_TABLES = ("stock_parts", "attention_hidden", "proof_log", "proof_versions", "proofs", "inlays", "job_holds", "job_ready",
-              "custom_sheets", "help_tips", "help_tip_history", "help_images", "help_feedback")
+              "custom_sheets", "help_tips", "help_tip_history", "help_images", "help_feedback",
+              "inventory_stock", "inventory_log", "suggestions")
 REBUILT = {"btw_templates": "refilled from the template folders", "_meta": "only says when the database was made"}
 
 
@@ -90,8 +91,15 @@ def tip(cl, title, body="text", tip_id=None, name="Sam"):
 
 def work(jm, cl, n):
     """Something new in every part of the app that keeps its own data."""
+    from jobmanager import inventory, suggestions
     from jobmanager.help import help_store
     job = jm.job(n)["job"]["id"]
+    with jm.db.connect() as conn:
+        suggestions.add(conn, f"Idea {n}", "Sam")
+        conn.commit()
+        for section in inventory.SECTIONS.values():
+            inventory.change(conn, section, f"Item {n}", "", {"add": n}, f"User {n}")
+            conn.commit()
     assert cl.patch(f"/api/jobs/{job}", json={"material": "BOPP", "ribbon": "R110", "ribbon_color": "Blue"}).status_code == 200
     sql(jm, "UPDATE jobs SET proof_status='found', proof_facts='{}', proof_pf='PF-1', ready_state='passed' WHERE id=?", job)
     photo = help_store.add_image(PNG + bytes([n]), "Sam")
@@ -132,7 +140,8 @@ def test_a_new_table_needs_a_decision_in_restore(jm, cl):
     work(jm, cl, 1)
     known = {"_meta", "app_settings", "jobs", "job_rolls", "job_notes", "job_additions", "job_holds", "job_ready", "activity", "btw_templates",
              "serial_allocations", "sheet_serials", "custom_sheets", "stock_parts", "attention_hidden", "proofs", "proof_versions", "proof_log",
-             "inlays", "help_tips", "help_tip_history", "help_images", "help_feedback"}
+             "inlays", "help_tips", "help_tip_history", "help_images", "help_feedback",
+             "inventory_stock", "inventory_log", "suggestions"}
     assert set(tables(jm)) == known
 
 
