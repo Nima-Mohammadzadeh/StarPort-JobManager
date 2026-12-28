@@ -14,6 +14,7 @@ from pypdf.errors import PyPdfError
 from pypdf.generic import (ArrayObject, DecodedStreamObject, DictionaryObject, FloatObject, NameObject,
                            NumberObject, TextStringObject)
 
+from safe import explain
 
 ART_LIMIT = 4_000_000        # characters; a label's pictures are already held to proof_library.SPEC_LIMIT
 
@@ -168,6 +169,6 @@ def make(html, form=False):
             made = f.read()
         return (add_form(made) if form else made), None
     except (OSError, PyPdfError, IndexError) as e:
-        return None, f"The proof PDF could not be made: {e}"
+        return None, f"The proof PDF could not be made: {explain(e)}"
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
