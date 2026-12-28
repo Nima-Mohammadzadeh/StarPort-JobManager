@@ -7912,17 +7912,24 @@ function updateAlertHtml(server, update, page, esc, onHost) {
   if (server && server !== page) return `<div class="upd-row"><b>Job Manager was updated to ${esc(server)}</b><span>Finish what you are typing, then reload this page.</span><button class="btn sm" onclick="location.reload()">Reload</button></div>`;
   if (!update) return '';
   const notes = (update.notes || []).map(n => `<li>${esc(n)}</li>`).join('');
-  return `<div class="upd-row"><b>Update required: Job Manager ${esc(update.version)}</b><span>This is ${esc(page)}. ${onHost ? 'It asks before changing anything.</span><button class="btn sm" onclick="runUpdate(this)">Update now</button>'
-    : 'On the host PC, open <b>update.bat</b> in the Job Manager folder.</span>'}</div>`
+  const how = onHost === 'password' ? `This is ${esc(page)}.</span><form style="margin-left:auto;display:flex;gap:8px" onsubmit="event.preventDefault();runUpdate(this.querySelector('button'))"><input type="password" id="upd-pw" style="width:180px" placeholder="Update password" autocomplete="off" required><button class="btn sm">Update now</button></form>`
+    : onHost ? `This is ${esc(page)}. It asks before changing anything.</span><button class="btn sm" onclick="runUpdate(this)">Update now</button>`
+    : `This is ${esc(page)}. On the host PC, open <b>update.bat</b> in the Job Manager folder.</span>`;
+  return `<div class="upd-row"><b>Update required: Job Manager ${esc(update.version)}</b><span>${how}</div>`
     + (notes ? `<details><summary>What's new</summary><ul>${notes}</ul></details>` : '');
 }
 /* update-logic:end */
 const PAGE_VERSION = '{{ version }}';
 let UPDATE_HTML = '';
 async function runUpdate(btn) {
+  const pw = $('#upd-pw');                   // only on a PC that isn't the host
+  if (pw && !confirm('Update Job Manager now? Everyone is disconnected for a few minutes.')) return;
   btn.disabled = true;                       // one window, not one per click
-  try { await api('/api/host/update', {method: 'POST', body: {}}); toast('Look for the update window'); }
-  catch (e) { toast(e.message, true); }
+  try {
+    await api('/api/host/update', {method: 'POST', body: pw ? {password: pw.value} : {}});
+    if (pw) pw.value = '';
+    toast(pw ? 'The host PC is updating' : 'Look for the update window');
+  } catch (e) { toast(e.message, true); }
   setTimeout(() => { btn.disabled = false; }, 15000);
 }
 function showUpdateAlert(server, update, onHost) {
