@@ -17,6 +17,7 @@ from datetime import datetime
 from config import PROOF_ROOT, PROOF_REGISTRY
 from jobmanager.output.generators import safe_folder_name, upc_check_digit
 from jobmanager.proofs import proof_renewals as RENEW
+from safe import PlainError
 
 STATE_LABEL = {"draft": "Draft", "awaiting": "Awaiting approval", "approved": "Approved", "superseded": "Superseded"}
 FIELDS = ("customer", "kind", "item", "description", "client_item_code", "label_size", "width", "height", "inlay")
@@ -31,7 +32,7 @@ _SORTS = {
 DUPLICATE = "This customer already has a proof for that item. Open that proof and use Revise or Add PDF instead."
 
 
-class ProofError(Exception):
+class ProofError(PlainError):
     def __init__(self, message, code=400, **extra):
         super().__init__(message)
         self.code, self.extra = code, extra          # extra goes out with the error, e.g. which proof is in the way

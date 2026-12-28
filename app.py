@@ -53,7 +53,7 @@ from jobmanager import proof_todo as PTODO
 from jobmanager.proofs import proof_followups as FOLLOW
 from jobmanager.proofs import proof_jobs as PJOBS
 from jobmanager.proofs import proof_files as PFILES
-from safe import inside
+from safe import explain, inside
 from jobmanager.output import rollprint as ROLLPRINT
 from jobmanager import holds as HOLDS
 from jobmanager import job_proof as JPROOF
@@ -1476,7 +1476,7 @@ def _proof_write(fn):
             out = fn(conn, datetime.now(), actor())
             conn.commit()
     except PLIB.ProofError as e:
-        return err(str(e), e.code, **e.extra)
+        return err(explain(e), e.code, **e.extra)
     except sqlite3.IntegrityError:          # e.g. two PCs adding a version to one proof at once
         return err("Someone else changed this proof just now. Reload it and try again.", 409)
     return out
@@ -1784,7 +1784,7 @@ def api_proof_make_pdf(vid):
         with DB.connect() as conn:
             v = PLIB.draft(conn, vid, base)
     except PLIB.ProofError as e:
-        return err(str(e), e.code)
+        return err(explain(e), e.code)
     spec = json.loads(v["spec"])
     problem = PLIB.pdf_blocker(spec) or PROOF_PDF.problem(art, rows, two)
     if problem:
