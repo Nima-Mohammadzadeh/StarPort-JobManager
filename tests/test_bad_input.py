@@ -10,7 +10,7 @@ on operator order overage_pct owner part_number path po_number printer priority 
 ribbon ribbon_color roll_number rolls serial serial_column serial_mode sheet size size_key source spec start start_serial status
 template_id text ticket title to tracked_id undo upc value waiting_on who btw_template_dir default_overage_pct auto_archive_hours backup_dir
 backup_interval_hours backup_keep created_by parent rewind_base_url printers encoders
-as hidden height width description date proof_files_look replaces sign page2""".split()
+as hidden height width description date proof_files_look replaces page2""".split()
 SKIP = {"/static/<path:filename>"}
 
 

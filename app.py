@@ -1805,8 +1805,7 @@ def api_proof_make_pdf(vid):
     if problem:
         return err(problem)
     # Made before anything is written, so the database isn't held while the browser runs.
-    pdf, problem = PROOF_PDF.make(PROOF_PDF.page_html(art, rows, spec["fields"].get("inlay"), v["pf_number"], v["n"], two),
-                                  form=bool(two and two["sign"]))
+    pdf, problem = PROOF_PDF.make(PROOF_PDF.page_html(art, rows, spec["fields"].get("inlay"), v["pf_number"], v["n"], two))
     if problem:
         return err(problem + saved, 500)
     out = _proof_write(lambda c, now, who: PLIB.file_draft(c, vid, base, pdf, who, now))

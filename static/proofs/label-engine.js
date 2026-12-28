@@ -382,7 +382,7 @@ const FIELD_DEFAULTS={customer:"",ref:"",qty:"",desc:"",item:"",upc:"",bctype:"u
   ssccext:"0",assettype:"",hexprefix:"",epcbits:"96",serfmt:"hex",sertext:"",serial:"26000000001",notes:"",inlay:"",epcmark:"tm",offs:"",xtra:"",cw:"",ch:"",
   clientcode:"",dmnumber:"N/A",locking:"",printcolor:"Black",font:"",
   sty:"",killpw:"",accesspw:"",fontsize:"",printmethod:"",speed:"",darkness:"",rewind:"",human:""};
-const CHECK_KEYS=["sd","sn","su","sb","nsDesc","nsItem","nsUpc","nsPlen","nsPfx","shownotes","sign"];
+const CHECK_KEYS=["sd","sn","su","sb","nsDesc","nsItem","nsUpc","nsPlen","nsPfx","shownotes"];
 /* locked or not, and whether that can still be changed. */
 const LOCKING=["Permalock","Locked","Not locked","Permanently unlocked"];
 /* a kill or access password as it is written to the tag: 8 hex digits, "" when there is none, null when it can't be one */
@@ -581,7 +581,7 @@ function pdfRows(spec,r){
     ["EPC Hex Value",e?e.first.hex:"-"],["Locking Status",or(f.locking)]);
   if(r.fam!=="pfx")rows.push(["Filter Value",String(r.filter)]);
   return rows}
-/* The proof's second page: {rows, notes, sign}, or null when nothing goes on it. Rows are how the tags are printed and
+/* The proof's second page: {rows, notes}, or null when nothing goes on it. Rows are how the tags are printed and
    locked, and only the ones filled in; notes only when ticked. */
 function productionPage(spec,r){
   const f=spec.fields,t=k=>f[k].trim(),pw=k=>cleanPassword(f[k])??t(k);
@@ -591,8 +591,8 @@ function productionPage(spec,r){
   if(set.some(x=>x[1])){
     if(!set[5][1])set[5][1]=[r.show.d&&"Item description",r.show.n&&"Item number",r.show.u&&"UPC / EAN"].filter(Boolean).join(", ")||"None";
     rows.push(...set.filter(x=>x[1]))}
-  const notes=spec.checks.shownotes?f.notes.trim():"",sign=!!spec.checks.sign;
-  return rows.length||notes||sign?{rows,notes,sign}:null}
+  const notes=spec.checks.shownotes?f.notes.trim():"";
+  return rows.length||notes?{rows,notes}:null}
 
 return{EPC_VEC,SIZES,INLAYS,INLAY_SIZE,VARS,SCHEMES,FILTERS,PRESETS,BC_NAMES,BC_SRC,LOCKING,LABEL_FONTS,TEXT_FONTS,FONT,PT,layoutName,esc,offTf,
   parseCode,epcPlan,setMeasurer,setQr,usesQr,

@@ -163,7 +163,7 @@ If the list can't be loaded, press **Retry**.
 A proof is good for two years. **Renewal required** means don't encode from it yet: ask your lead.
 
 - **Follow-ups** lists the proofs to renew and the items with no proof. Click a line to set who is chasing it and when.
-- **New PDFs** lists proofs saved in the customer folders by hand. File each one, or hide it. A signed copy approves the proof it belongs to. If the customer asked for changes, it says what they wrote.
+- **New PDFs** lists proofs saved in the customer folders by hand. File each one, or hide it. A signed copy approves the proof it belongs to.
 - **Replaces another item:** when an item number changes, open the new proof and choose the old one. The old proof stays in use until the new one is approved.
 
 A job with no UPC can't find its proof by itself. Open the job, press **Choose proof** and pick it. The next job for the same customer and item code is offered the same one.
@@ -178,7 +178,7 @@ A job with no UPC can't find its proof by itself. Open the job, press **Choose p
 
 To change a text item's words, size, font, bold, italic or underline, double-click it, or click it and press **Aa**. The label is drawn in the **Print color** you choose, here and on the proof.
 
-New labels add a page for the customer to sign. Untick **Add a page for the customer to sign** if you don't need it. Fill in **Print settings** to print them on that page too.
+Fill in **Print settings** to print them on the proof's second page.
 
 Don't have a detail yet? Tick **Waiting on customer** and press **Save draft**. The PDF can be made once everything is filled in.
 

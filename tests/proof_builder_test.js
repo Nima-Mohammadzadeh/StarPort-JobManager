@@ -166,17 +166,12 @@ test('a font whose file is not on the host PC stops the PDF', () => {
   const one = full(); one.fields.sty = '{"desc":{"f":"Bogle Black"}}';            // only one item uses it
   assert.match(B.withFont(E.render(one), E.fontsUsed(one), () => false).issues.find(i => i.field === 'font').text, /Bogle Black/);
 });
-test('a new label asks for a signature, a saved one keeps its own choice', () => {
-  assert.strictEqual(B.blank().checks.sign, true);
-  assert.strictEqual(B.specFromProof({kind: 'item', item: 'x'}).checks.sign, true);
-  assert.strictEqual(E.cleanSpec(full()).checks.sign, false);
-});
 test('Make PDF sends the second page', async () => {
-  const w = screen(), s = full(); s.checks.sign = true; s.fields.speed = '4 ips';
+  const w = screen(), s = full(); s.fields.speed = '4 ips';
   await w.builderOpen({proofId: 7, versionId: 3, base: 'x', spec: s});
   await w.builderMakePdf();
   const two = plain(w.calls[0][1].page2);
-  assert.deepStrictEqual([two.sign, two.notes, two.rows[0]], [true, '', ['Printer Speed', '4 ips']]);
+  assert.deepStrictEqual([two.notes, two.rows[0]], ['', ['Printer Speed', '4 ips']]);
 });
 
 test("what is said under a template's picture", () => {
