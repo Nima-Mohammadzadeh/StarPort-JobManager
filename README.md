@@ -1,4 +1,4 @@
-# Job Manager 3.14.0 — encoding team edition
+# Job Manager 3.17.0 — encoding team edition
 
 One host PC runs the app. Everyone else uses it in a browser at `http://<host-ip>:5050`.
 The full guide (how it works, where everything is stored, how it compares with the old
@@ -12,7 +12,7 @@ app, and a test checklist) is the separate **Job Manager 3.0 documentation**.
      (`\\10.44.4.15\Starport Tech Shared Drive\3 Encoding and Printing Files\Customers Encoding Files`).
    - `database` and `serial_registry` blank = next to `app.py` on the host.
 3. **New install only:** double-click `new_install.bat` once. It makes the empty database.
-4. Double-click `run.bat`. It installs Flask, openpyxl and waitress the first time.
+4. Double-click `run.bat`. It installs the Python packages it needs the first time.
 5. In Settings, set the **Backup folder** on the share. It also turns on the serial journal.
    Backups run every 6 hours by default (adjustable). Each zip is a full snapshot and is only
    kept as a good backup if its serial history checks out. To restore, see `RESTORE.md`.
@@ -27,7 +27,7 @@ To go back to the version before, double-click **`revert.bat`**. If the update c
 since, it stops and says so, because going back would lose that work. Publish a fixed release and run `update.bat` instead.
 
 - Every desktop screen shows **Update required** with what's new when a release newer than the installed one is out. The host PC
-  asks GitHub every half hour; `config.ini` `[updates]` `check = no` turns it off.
+  asks GitHub every 10 minutes; `config.ini` `[updates]` `check = no` turns it off.
 - Only tagged releases (`3.10.0` or `v3.10.0`) are offered. A version on `main` without a tag is not.
 - The old files are kept in `backups\before-update-...`, for the last 5 updates.
 - Keep the updater window open until it says Done. If you close it early and Job Manager is closed, start `run.bat`.
@@ -73,7 +73,7 @@ a second, empty one. A database newer than the app is refused the same way.
   own PC. Printing uses SumatraPDF if installed, else Adobe Reader, else Windows Print, one sheet at a time in the
   background. A failed print is logged in the job's activity and never affects the job. `config.ini` `[printing]`
   `roll_sheet = browser` returns to each PC's own browser printing; it is also used if the host has neither Edge nor Chrome.
-- **Roll tracking**: pick a roll; Complete, In progress (stopped partway, with a note), Reopen. The app asks who did it each time;
+- **Roll tracking**: each roll has its printer, name and Start, Stop (with a note), Resume, Complete or Reopen together. The app asks who did it each time;
   nobody signs in.
 - **Data and backups** (Settings, first panel): shows where each kind of data lives (app database, serial registry,
   serial journal, job folders, Master Templates, `config.ini`), whether it is reachable and whether backups cover it,
@@ -121,23 +121,21 @@ is flagged as a conflict.
 |---|---|
 | `app.py` | Server and API |
 | `db.py` | The one way to open the app database (connections close themselves) |
-| `job_build.py` | Remembers what a half-made job has taken so a failure is undone in one place |
 | `migrations.py` | Database version and the numbered steps that update it, each run once |
 | `serial_store.py` | Registry + database copy + journal, health, sync |
 | `serial_registry.py` | Per-UPC registry files with locks |
-| `generators.py` | EPC encoding, UPC checks, databases, roll plans, QC sheet |
-| `checklist_generator.py` | Encoding checklist |
 | `config.py`, `config.ini.example` | Paths and port |
-| `lists.py` | Starter customer and label size lists |
-| `help_pages.py`, `help_store.py`, `help/` | Help pages, What's new, team tips and page feedback |
+| `jobmanager/` | The smaller modules: holds, the ready checklist, needs attention, ribbon, stock list, template grouping, starter lists, and undoing a half-made job |
+| `jobmanager/proofs/` | Proofs library, the proof PDF, and finding, copying and printing a job's proof |
+| `jobmanager/output/` | EPC encoding and UPC checks, databases, roll plans, QC sheet, checklist, printing the roll sheet |
+| `jobmanager/help/`, `help/` | Help pages, What's new, team tips and page feedback |
+| `restore_backup.bat` | Emergency restore (see RESTORE.md) |
+| `tools/` | Run by hand with the app closed: the restore script, `import_old.bat` (bring data over from the old app), `seed_serials.bat` (reserve serials used before the app) |
 | `templates/index.html` | The desktop interface |
 | `templates/rewind.html` | The rewind operators' page (tablets, phones) |
 | `templates/floor.html` | The encoders' page for Zebra RFID handhelds |
 | `run.bat`, `run.sh` | Start the app |
 | `update_check.py` | Looks for a newer release, for the alert on the main screen |
 | `new_install.bat` | Make the empty database for a brand-new install (once) |
-| `import_old.py`, `.bat` | Bring data over from the old app |
-| `seed_serials.py`, `.bat` | Find serials used before the app and reserve them |
 | `backup.py` | Snapshot zips and their serial check |
-| `restore_backup.py`, `.bat` | Emergency restore (see RESTORE.md) |
-| `tests/` | Automated tests (`pip install pytest`, then `python -m pytest -q`) |
+| `tests/` | Automated tests, in a git copy only (`pip install -r requirements-dev.txt`, then `python -m pytest -q -n auto`) |

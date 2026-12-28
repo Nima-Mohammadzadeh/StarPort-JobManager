@@ -9,7 +9,7 @@ PDF = b"%PDF-1.4 demo proof"
 
 @pytest.fixture
 def api(jm, tmp_path, monkeypatch):
-    import proof_library as L
+    from jobmanager.proofs import proof_library as L
     monkeypatch.setattr(L, "PROOF_ROOT", str(tmp_path / "Proofs"))
     c = jm.app.app.test_client()
     c.H = {"X-Operator": "Dana"}
@@ -78,7 +78,7 @@ def test_approve_unapprove_and_new_version(api):
 
 
 def test_print_uses_the_host_printer_and_reports_errors(api, monkeypatch):
-    import proofs
+    from jobmanager.proofs import proofs
     vid = add(api).get_json()["version_id"]
     sent = []
     monkeypatch.setattr(proofs, "print_pdf", lambda p: sent.append(p))
@@ -91,7 +91,7 @@ def test_print_uses_the_host_printer_and_reports_errors(api, monkeypatch):
 
 
 def test_import_and_export_routes(api, tmp_path, monkeypatch):
-    import proof_library as L
+    from jobmanager.proofs import proof_library as L
     from openpyxl import load_workbook
     from proof_books import book, row
     path = book(tmp_path / "r.xlsx", [row("PF-AAAAAAAAAAAAAAAA"), row("PF-BBBBBBBBBBBBBBBB", cust="AB&R", item="Stock 3x1", kind="Non-UPC")])
@@ -125,7 +125,7 @@ def test_stamp_moves_when_a_proof_changes(api):
 
 def test_a_database_conflict_is_a_plain_409(api, monkeypatch):
     import sqlite3
-    import proof_library as L
+    from jobmanager.proofs import proof_library as L
     pid = add(api).get_json()["proof_id"]
     real = L.add_version
     def clash(*a, **k):

@@ -85,10 +85,23 @@ def test_no_private_copies_of_the_opener_remain(jm):
     assert not hasattr(jm.SHEETS, "_db")
 
 
+# These manage their own connection on purpose: they open another file (a backup, a snapshot, a safety copy), or must
+# work on a database that may be damaged or is about to be replaced. import_old is a run-once script.
+OWN_CONNECTIONS = {"db.py", "backup.py", "restore_backup.py", "migrations.py", "update.py", "import_old.py"}
+
+
 def test_app_code_never_opens_a_connection_it_has_to_close_by_hand(jm):
     """Guard for new code: use `with DB.connect() as conn:`. get_db() is only for tests and scripts."""
     import os
     import re
-    src = open(os.path.join(jm.root, "app.py"), encoding="utf-8").read()
-    assert not re.findall(r"=\s*get_db\(\)", src)
-    assert "sqlite3.connect(" not in src
+    checked = 0
+    for folder, _dirs, files in os.walk(jm.root):
+        for name in files:
+            if not name.endswith(".py") or name in OWN_CONNECTIONS:
+                continue
+            path = os.path.join(folder, name)
+            src = open(path, encoding="utf-8").read()
+            checked += 1
+            assert not re.findall(r"=\s*get_db\(\)", src), path
+            assert "sqlite3.connect(" not in src, path
+    assert checked > 20, checked

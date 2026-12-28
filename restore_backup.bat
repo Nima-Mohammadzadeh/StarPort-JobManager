@@ -12,7 +12,7 @@ if "%~1"=="" (
 echo Close the Job Manager window before you continue.
 echo.
 echo --- Preview (nothing is changed) ---
-python restore_backup.py "%~1"
+python tools\restore_backup.py "%~1"
 if errorlevel 1 (
     pause
     exit /b 1
@@ -20,5 +20,5 @@ if errorlevel 1 (
 echo.
 choice /c YN /m "Restore from this backup"
 if errorlevel 2 exit /b 0
-python restore_backup.py "%~1" --apply
+python tools\restore_backup.py "%~1" --apply
 pause

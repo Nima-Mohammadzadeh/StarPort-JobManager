@@ -5,8 +5,8 @@ encoding team. One host PC runs it on port 5050; everyone else uses a browser.
 
 # Never touch production data or serials
 
-- Never run the real `app.py`, `run.bat`, `run.sh`, `update.bat`, `revert.bat`, `new_install.bat`, `seed_serials.py`, `import_old.py` or
-  `restore_backup.py` against a real install. Starting the real app can create folders on the share, start
+- Never run the real `app.py`, `run.bat`, `run.sh`, `update.bat`, `revert.bat`, `new_install.bat`, or the scripts in `tools/`
+  (`seed_serials.py`, `import_old.py`, `restore_backup.py`) against a real install. Starting the real app can create folders on the share, start
   backups and write to the real serial registry.
 - Never read from or write to `local.db`, `serial_registry/`, `backups/`, a real `config.ini`, or any `Z:` /
   `\\10.44.4.15` path. These hold live customer jobs and the serial history.
@@ -30,16 +30,28 @@ python mock_demo/run_mock.py --reset    # throw the demo data away and re-seed
 # Testing
 
 ```bash
-pip install -r requirements.txt pytest
-python -m pytest -q -o tmp_path_retention_policy=none --basetemp=<scratch dir>
+pip install -r requirements-dev.txt
+python -m pytest -q -n auto --basetemp=<scratch dir>
 node --test tests/<name>_test.js        # front-end logic tests; pytest also runs them when node is installed
 ```
 
 - Every test copies the app into a temp folder with its own database, registry, job folders and backups
-  (`tests/conftest.py`), so nothing real is touched. Use the `jm` fixture for new tests.
-- Keep `-o tmp_path_retention_policy=none --basetemp=...`: without it pytest keeps old copies and can fill the disk.
-- The full suite takes under two minutes. `tests/test_go2.py` is the slowest (about 15 s): it writes a
-  100,050-row GO2 sheet on purpose to prove the E2004 prefix never drifts. Do not shrink that number.
+  (`tests/conftest.py`), so nothing real is touched. Use the `jm` fixture for new tests. A test that imports app code
+  from the repo itself fails; for a module that stands alone use `source.load("jobmanager.ribbon")` (`tests/source.py`).
+- `tests/no_share.py` keeps tests off the share: `Z:` and network paths look unplugged, and a test that uses one fails.
+- Keep `--basetemp=...`. `pytest.ini` sets `tmp_path_retention_policy = none`: without it pytest keeps old copies and
+  can fill the disk.
+- The Tests workflow runs the suite on every pull request (Windows and Linux).
+  It also runs the real `update.bat` and `revert.bat` of released versions on Windows (`tests/update_rehearsal.py`).
+- The updater already on the host PC installs the new release and then calls into it, so `app.py`, `config.py`,
+  `run.bat`, `VERSION` and `requirements.txt` stay in the top folder and `app.init_db`, `app.make_backup`,
+  `app.get_settings`, `app.SS` keep their names (`tests/test_update_contract.py`). Other modules go in `jobmanager/`
+  (proofs, help and output have their own folders there) and are imported by their full path, `from jobmanager import holds`,
+  never `import holds`: a file loaded under two names would have two locks.
+- `-n auto` runs the tests on every CPU core; leave it off to run one at a time. Tests must not depend on each other.
+- The full suite takes about two and a half minutes. The slowest tests are `tests/test_mock_demo.py` (about 20 s: it
+  seeds the whole demo sandbox) and `tests/test_go2.py` (about 15 s: it writes a 100,050-row GO2 sheet on purpose to
+  prove the E2004 prefix never drifts. Do not shrink that number).
 - Run the tests that cover what you changed while iterating, then the full suite before opening a PR.
 
 # Answering questions
@@ -59,8 +71,9 @@ node --test tests/<name>_test.js        # front-end logic tests; pytest also run
 - Every user-visible change adds a line to `CHANGELOG.md` under **Unreleased** (Added / Changed / Fixed),
   in the same pull request. Do not bump the version in feature PRs; that keeps open PRs from conflicting.
 - A release is its own small PR: move the Unreleased lines under `## [X.Y.Z] - date`, set `APP_VERSION`
-  in `app.py`, `VERSION` and the README title to the same number, then tag the merge commit `vX.Y.Z`.
-  `update.bat` only offers tagged versions, so a release without its tag never reaches the host PC.
+  in `app.py`, `VERSION` and the README title to the same number (the `release` skill). Once it is merged,
+  `.github/workflows/release.yml` runs the tests and tags it `vX.Y.Z`. `update.bat` only offers tagged versions,
+  so check that the run passed.
 - Features = MINOR, fixes only = PATCH, breaking = MAJOR.
 
 # Commits and pull requests

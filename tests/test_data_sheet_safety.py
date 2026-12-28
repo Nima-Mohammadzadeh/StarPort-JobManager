@@ -238,7 +238,7 @@ def test_different_cdo_jobs_at_the_same_moment_never_share_a_number(jm):
 
 @pytest.mark.parametrize("customer,sheet", SHEETS)
 def test_failed_sheet_leaves_no_job_folder_or_files(jm, monkeypatch, customer, sheet):
-    import generators as g
+    from jobmanager.output import generators as g
     monkeypatch.setattr(g, "verify_go2_file", lambda *a: (_ for _ in ()).throw(ValueError("disk full")))
     monkeypatch.setattr(g, "verify_cdo_file", lambda *a: (_ for _ in ()).throw(ValueError("disk full")))
     monkeypatch.setattr(jm.app, "generate_go2_files", g.generate_go2_files)

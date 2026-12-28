@@ -1,0 +1,15 @@
+# What update.bat installs on the host PC is GitHub's zip of a release tag. export-ignore keeps a path out of that zip,
+# so the host only gets what the app runs. tests/test_update_contract.py checks this list.
+/tests export-ignore
+/docs/superpowers export-ignore
+/docs/proofs export-ignore
+/docs/encoding-schemes export-ignore
+/docs/ideas-later.md export-ignore
+/mock_demo export-ignore
+/.claude export-ignore
+/.github export-ignore
+/CLAUDE.md export-ignore
+/pytest.ini export-ignore
+/requirements-dev.txt export-ignore
+/.gitignore export-ignore
+/.gitattributes export-ignore

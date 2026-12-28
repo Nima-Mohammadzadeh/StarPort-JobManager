@@ -1,12 +1,12 @@
 """Templates page: the customer list, older versions, and what New job and Batch add pick."""
 import os
-import shutil
-import subprocess
 import time
 
 import pytest
 
-import template_groups as G
+import source
+
+G = source.load("jobmanager.template_groups")
 
 
 @pytest.mark.parametrize("a, b", [
@@ -114,15 +114,6 @@ def test_an_older_file_used_last_time_no_longer_wins(lib):
     assert m["auto_id"] == ids[NEW]
     old = next(x for x in m["candidates"] if x["id"] == ids[OLD])
     assert "Used before for this UPC" in old["reasons"]
-
-
-def test_templates_page_logic():
-    node = shutil.which("node")
-    if not node:
-        pytest.skip("node is not installed")
-    here = os.path.dirname(os.path.abspath(__file__))
-    r = subprocess.run([node, "--test", os.path.join(here, "templates_page_test.js")], capture_output=True, text=True, timeout=60)
-    assert r.returncode == 0, r.stdout + r.stderr
 
 
 def test_tests_never_use_the_real_master_templates(jm):

@@ -6,13 +6,69 @@ import os
 import sys
 import shutil
 import importlib
+import importlib.util
 import subprocess
 
 import pytest
 
+import no_share
+
+no_share.block()
+
 SRC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-APP_MODULES = ("config", "db", "migrations", "job_build", "serial_registry", "serial_store", "sheet_serials", "generators", "custom_sheets", "checklist_generator", "data_rolls",
-               "lists", "stock_parts", "proofs", "rollprint", "holds", "job_proof", "ready", "epc_sample", "attention", "host_stop", "proof_library", "proof_todo", "proof_pdf", "help_pages", "help_store", "update", "update_check", "app", "backup", "restore_backup", "import_old")
+
+# `python -m pytest` puts the repo on the import path. Then a module missing from a test's own copy would quietly come from
+# the repo, whose config.py points at the real database and serial registry. Off the path, it is an ImportError instead.
+sys.path[:] = [p for p in sys.path if os.path.realpath(p or os.getcwd()) != os.path.realpath(SRC)]
+
+
+def _app_modules():
+    """Every module and package of the app, read from the folder so a new file is never left out."""
+    names = set()
+    for entry in os.listdir(SRC):
+        path = os.path.join(SRC, entry)
+        if entry.endswith(".py"):
+            names.add(entry[:-3])
+        elif os.path.isfile(os.path.join(path, "__init__.py")):
+            names.add(entry)
+    return frozenset(names)
+
+
+APP_MODULES = _app_modules()
+FROM_THE_CHECKOUT = {"update"}          # the updater never imports the app; release_plan.py loads it by name
+
+
+def load_updater():
+    """update.py as its own module, the way update.bat runs it: by path, with nothing of the app imported."""
+    spec = importlib.util.spec_from_file_location("jm_update", os.path.join(SRC, "update.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+FROM_THE_REPO = []                      # app modules seen loaded from the repo, noted before they are dropped
+
+
+def forget_app(note=True):
+    """Drop every loaded app module, so the next import comes from the install that asks for it."""
+    if note:
+        FROM_THE_REPO.extend(from_the_checkout())
+    for name in sys.modules.copy():     # a copy in one step: a background thread of the app may be importing right now
+        if name.split(".")[0] in APP_MODULES:
+            sys.modules.pop(name, None)
+
+
+def from_the_checkout():
+    """App modules loaded from the repo itself and not from a test's own copy."""
+    found = []
+    for name, module in sys.modules.copy().items():
+        path = getattr(module, "__file__", None)
+        if not path or name.split(".")[0] not in APP_MODULES - FROM_THE_CHECKOUT:
+            continue
+        inside = os.path.relpath(os.path.abspath(path), SRC).split(os.sep)
+        if len(inside) == 1 or inside[0] in APP_MODULES:            # a test's own copy may sit under the repo too, but not in these
+            found.append(name)
+    return sorted(found)
 
 
 # No test may reach a real printer. The test config turns printing off; this is the backstop, in place for the whole run
@@ -55,9 +111,32 @@ def no_printing():
     assert not tried, f"Tried to print: {tried}"
 
 
+@pytest.fixture(autouse=True)
+def own_copy_only():
+    """Fail the test that ran app code from the repo itself. There, config.py reads the real config.ini (or makes one)
+    and points at the real database and serial registry. Use the jm fixture, or source.load() for a module that
+    stands alone."""
+    path = list(sys.path)
+    FROM_THE_REPO.clear()
+    yield
+    sys.path[:] = path                  # some app scripts add their own folder; the next test must not find it
+    forget_app()
+    loaded, FROM_THE_REPO[:] = sorted(set(FROM_THE_REPO)), []
+    assert not loaded, f"App code was imported from the repo, not from the test's own copy: {loaded}"
+
+
+@pytest.fixture(autouse=True)
+def off_the_share():
+    """Fail the test that tried to use Z: or a network path."""
+    no_share.TRIED.clear()
+    yield
+    tried, no_share.TRIED[:] = list(no_share.TRIED), []
+    assert not tried, f"Tried to use the share: {tried[:5]}"
+
+
 def _upc(n):
     """A valid 12-digit UPC from a number (correct check digit)."""
-    from generators import upc_check_digit
+    from jobmanager.output.generators import upc_check_digit
     first11 = f"0{(810000000 + n):010d}"[-11:]
     return first11 + str(upc_check_digit(first11))
 
@@ -72,8 +151,7 @@ class JM:
 
     def load(self):
         """(Re)import the app modules from this install."""
-        for m in APP_MODULES:
-            sys.modules.pop(m, None)
+        forget_app()
         sys.path.insert(0, self.root)
         try:
             self.config = importlib.import_module("config")
@@ -85,6 +163,8 @@ class JM:
             self.SHEETS = importlib.import_module("sheet_serials")
         finally:
             sys.path.remove(self.root)
+        for m in (self.config, self.db, self.migrations, self.app, self.SS, self.R, self.SHEETS):      # before anything is written
+            assert os.path.samefile(os.path.dirname(m.__file__), self.root), f"{m.__name__} is not this install's own: {m.__file__}"
         self.config.validate_and_prepare()
         self.app.init_db(create=True)          # a new install, made on purpose
         self.SS.set_journal_dir(self.backups)
@@ -94,17 +174,13 @@ class JM:
         """The restore tool module from this install (shares the loaded app modules)."""
         sys.path.insert(0, self.root)
         try:
-            return importlib.import_module("restore_backup")
+            return importlib.import_module("tools.restore_backup")
         finally:
             sys.path.remove(self.root)
 
     def set_backup_dir(self):
         conn = self.app.get_db()
         conn.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('backup_dir', ?)", (self.backups,))
-        # Never the real Master Templates: its default is a Z: path, and a test run on a PC with Z: mapped once made
-        # folders there ("-1", "abc", "True" ...). A missing folder here is still "not reachable", like an unmapped Z:.
-        conn.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('btw_template_dir', ?)",
-                     (os.path.join(self.root, "no_master_templates"),))
         conn.commit(); conn.close()
         os.makedirs(self.backups, exist_ok=True)
 
@@ -125,12 +201,9 @@ class JM:
                 self.SS.reserve(_upc(1000 + n), f"FIX-{n}-{k}", qty)
 
 
-@pytest.fixture
-def jm(tmp_path):
-    root = str(tmp_path / "app")
-    shutil.copytree(SRC, root, ignore=shutil.ignore_patterns(
-        "tests", ".git", "__pycache__", ".pytest_cache", "local.db*", "serial_registry",
-        "backups", "template_thumbnails", "config.ini"))
+def set_up(root):
+    """Make the app files at `root` a test install: no share, no printing, its own data folders. Returns its handle."""
+    no_share.local_defaults(root)
     h = JM(root)
     os.makedirs(h.customers)
     with open(os.path.join(root, "config.ini"), "w") as fh:
@@ -141,6 +214,15 @@ def jm(tmp_path):
                  "[server]\nhost = 127.0.0.1\nport = 5999\n")
     h.load()
     h.set_backup_dir()
-    yield h
-    for m in APP_MODULES:
-        sys.modules.pop(m, None)
+    return h
+
+
+@pytest.fixture
+def jm(tmp_path):
+    root = str(tmp_path / "app")
+    shutil.copytree(SRC, root, ignore=shutil.ignore_patterns(
+        "tests", ".git", "__pycache__", ".pytest_cache", "local.db*", "serial_registry",
+        "backups", "template_thumbnails", "config.ini", "restore_safety_*", ".venv", "venv", "dist", "node_modules",
+        "docs", ".claude", ".github", "mock_demo"))      # big or unused by the app: copying them was most of each test's time
+    yield set_up(root)
+    forget_app()

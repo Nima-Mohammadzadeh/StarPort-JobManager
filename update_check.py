@@ -10,7 +10,7 @@ import threading
 
 import update as UPDATER
 
-CHECK_SECONDS = 30 * 60        # GitHub allows 60 questions an hour from one network
+CHECK_SECONDS = 10 * 60        # GitHub allows 60 questions an hour from one network
 RAW = f"https://raw.githubusercontent.com/{UPDATER.REPO}"
 
 _found = {"tag": None, "update": None}
