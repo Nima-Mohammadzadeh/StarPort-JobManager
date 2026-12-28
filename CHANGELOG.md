@@ -14,6 +14,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ## [Unreleased]
 
 ### Added
+- **Update now** button in the Update required alert, on the host PC. It opens the same window as `update.bat`.
 - Proofs: a two-year renewal check. An approved proof whose artwork or approval is over two years old shows Renewal required, one with 90 days left shows its renew by date, and one with no approval date shows Approval not documented. The Archive has a Renewal filter, and the proof says what to do.
 - Proofs: Record approval writes down the date a customer approved an imported proof. It doesn't renew a proof that is over two years old.
 - Proofs: a Follow-ups tab lists what needs chasing, most urgent first, each with a status, owner, next date and note. Track items adds something a customer orders that has no proof yet, one at a time or from a CSV file.
@@ -34,6 +35,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Proof builder: the label is drawn in the print color, on screen and on the proof. A color other than black is also named on the proof's second page.
 
 ### Changed
+- When the updater refuses a git copy, it now says how to fix it.
 - Ready to run: a job with no UPC and no proof now shows an open Proof line. Choose its proof, or close it with No proof needed.
 - The first start after this update upgrades the database to version 15 and saves a copy of it first. 3.17.0 and older can't open the upgraded database.
 

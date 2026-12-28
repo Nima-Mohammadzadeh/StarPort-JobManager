@@ -19,7 +19,7 @@ app, and a test checklist) is the separate **Job Manager 3.0 documentation**.
 
 ## Updating the app
 
-On the host PC, double-click **`update.bat`**. It shows the latest release and what's new, asks once, closes Job Manager once
+On the host PC, click **Update now** in the app's update alert (the app opened at `localhost`), or double-click **`update.bat`**. It shows the latest release and what's new, asks once, closes Job Manager once
 running saves have finished, makes a backup, installs the release and starts it. `local.db`, `serial_registry`, `config.ini` and
 `backups` are yours and are never replaced.
 
