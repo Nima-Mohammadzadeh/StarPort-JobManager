@@ -40,6 +40,7 @@
     f.customer = p.customer || ''; f.desc = p.description || ''; f.clientcode = p.client_item_code || '';
     f[code ? 'upc' : 'item'] = p.item || '';
     if (p.serial) f.serial = String(p.serial);          // a job's own first serial
+    if (p.epc_filter != null) f.filter = String(p.epc_filter);
     f.font = NEW_FONT;
     return spec;
   }
@@ -297,6 +298,7 @@ if (typeof document !== 'undefined') (function () {
     if (f) {
       if ((f === 'cw' || f === 'ch') && B.spec.size !== 'C') { sizeMsg('Switched to a custom size.' + moved()); setSize('C', R.v, F().inlay); }
       F()[f] = i.value;
+      if (f === 'scheme' && (E.SCHEMES[i.value] || {}).fam !== R.fam) F().filter = '';     // each kind of tag has its own filter values
       if (f === 'inlay') {
         const k = inlayRow().size_key;
         if (k && B.spec.size !== 'C' && k !== B.spec.size && E.SIZES.some(s => s.k === k)) {
@@ -318,7 +320,7 @@ if (typeof document !== 'undefined') (function () {
     el('code').textContent = R.lcode;
     el('bcsrc').innerHTML = options(E.BC_SRC[f.bctype] || [], R.bcsrc);
     const fl = E.FILTERS[R.fam] || [];
-    el('filter').innerHTML = options(fl, R.filter); hide('filterbox', R.fam === 'sgtin' || R.fam === 'pfx' || fl.length < 2);
+    el('filter').innerHTML = options(fl, R.filter); hide('filterbox', R.fam === 'pfx' || fl.length < 2);
     view.querySelectorAll('[data-fam]').forEach(x => { x.hidden = !x.dataset.fam.split(' ').includes(R.fam); });
     hide('sertextbox', R.scheme !== 'SGTIN-198');
     el('seriallabel').textContent = {sscc: 'Starting serial reference', giai: 'Starting asset reference'}[R.fam] || 'Starting serial number';

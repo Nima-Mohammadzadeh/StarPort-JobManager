@@ -95,7 +95,8 @@ const SCHEMES={
   "PFX":{fam:"pfx",bits:96,label:"Customer prefix + serial"}
 };
 const FILTERS={
-  sgtin:[[1,"1 - item sold at checkout"],[0,"0 - all others"],[2,"2 - full case"],[4,"4 - inner pack"]],
+  sgtin:[[1,"1 - item sold at checkout"],[0,"0 - all others"],[2,"2 - full case"],[3,"3 - reserved by GS1"],
+    [4,"4 - inner pack"],[5,"5 - reserved by GS1"],[6,"6 - unit load (pallet)"],[7,"7 - part inside an item"]],
   sscc:[[0,"0 - all others"],[2,"2 - full case for transport"],[6,"6 - unit load (pallet)"]],
   grai:[[0,"0 - all others"]],
   giai:[[0,"0 - all others"],[1,"1 - rail vehicle"]]
@@ -441,8 +442,8 @@ function readInputs(spec){
   return{f,shownotes:!!k.shownotes,s,W,H,sch,S,fam,show,v,lcode:`${s.k}${v||"-C"}`,off:readOffs(f.offs),xtra:readXtra(f.xtra),epcmark:EPC_VEC[f.epcmark]||f.epcmark==="none"?f.epcmark:s.epc,
     un:{desc:!!k.nsDesc,item:!!k.nsItem,upc:!!k.nsUpc,plen:!!k.nsPlen,pfx:!!k.nsPfx},
     bct,bcs:src.some(o=>o[0]===f.bcsrc)?f.bcsrc:(src[0]||[""])[0],twoD:bct==="qr"||bct==="dm",
-    /* SGTIN stays on filter 1 (item at checkout) without asking; the others choose */
-    filter:fam==="sgtin"?1:fl.some(o=>String(o[0])===f.filter)?+f.filter:fl[0][0],
+    /* the first in the list unless one was picked: for SGTIN that is 1 (item at checkout) */
+    filter:fl.some(o=>String(o[0])===f.filter)?+f.filter:fl[0][0],
     desc:f.desc.trim(),item:f.item.trim(),code:parseCode(k.nsUpc?"":f.upc)}}
 /* company prefix, EPC plan, first and last tag, barcode content */
 /* roughly how many lines the notes take on the proof, and how many fit under its other rows at their smallest size
