@@ -436,6 +436,10 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 #toasts{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:60;align-items:center}
 .toast{background:var(--ink);color:#fff;padding:9px 16px;font-size:13.5px;max-width:560px}
 .toast.bad{background:var(--red)}
+#notices{position:fixed;right:18px;bottom:18px;z-index:60;display:flex;flex-direction:column;gap:8px;width:min(320px,calc(100vw - 36px));pointer-events:none}
+.notice{display:flex;flex-direction:column;gap:2px;padding:10px 14px;background:var(--surface);color:var(--ink);border:1px solid var(--line-strong);border-left:4px solid var(--amber);border-radius:0 var(--r) var(--r) 0;box-shadow:var(--sh-3);font-size:13px;overflow-wrap:anywhere;animation:notice-in .25s ease-out}
+.notice.out{opacity:0;transform:translateX(110%);transition:transform .25s ease-in,opacity .25s ease-in}
+@keyframes notice-in{from{opacity:0;transform:translateX(110%)}}
 .loaderr{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px;padding:8px 12px;border:1px solid var(--red);border-radius:var(--r);background:var(--red-soft);color:var(--red-ink);font-size:13.5px;font-weight:550}
 .floor-list .loaderr{margin:8px}
 .upd{margin:0 0 14px;padding:10px 14px;border:1px solid var(--amber);border-left-width:5px;border-radius:0 var(--r) var(--r) 0;background:var(--amber-soft);color:var(--amber-ink);font-size:13.5px}
@@ -1522,7 +1526,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 :where(html[data-theme=dark]) .md mark,:where(html[data-theme=dark]) .hs-list mark{background:#7C5E10;color:var(--ink)}
 :where(html[data-theme=dark]) .md figure img{background:#fff}
 @media print{
-  body.print-help .sidenav,body.print-help header,body.print-help main>.view:not(#v-help),body.print-help #v-help>.bar,body.print-help .help-nav,body.print-help .hp-foot,body.print-help .ov,body.print-help .toast{display:none!important}
+  body.print-help .sidenav,body.print-help header,body.print-help main>.view:not(#v-help),body.print-help #v-help>.bar,body.print-help .help-nav,body.print-help .hp-foot,body.print-help .ov,body.print-help .toast,body.print-help #notices{display:none!important}
   body.print-help .app{margin:0}
   body.print-help .help-layout{display:block}
   body.print-help .help-page{border:0;padding:0;max-width:none;background:#fff;color:#000}
@@ -2431,6 +2435,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 </div></div>
 <datalist id="dl-parts"></datalist><datalist id="dl-ribbons"></datalist><datalist id="dl-customers"></datalist><datalist id="dl-sizes"></datalist><datalist id="dl-inlays"></datalist>
 <div id="toasts" role="status" aria-live="polite"></div>
+<div id="notices" role="status" aria-live="polite"></div>
 
 <script>
 /* ───────────────────────── helpers ───────────────────────── */
@@ -2442,9 +2447,10 @@ const day = s => s ? s.slice(0, 10) : '';
 /* The browser's own text for a dropped connection is "Failed to fetch". Say it plainly, and warn when something may have been saved. */
 const noAnswer = (saves, check) => new Error('No answer from the server. ' + (!saves ? 'Check the network, then try again.'
   : check || 'Check the network and whether this was saved before you try again.'));
+const CLIENT_ID = Math.random().toString(36).slice(2);   // tells this tab's changes from other people's
 async function api(url, opts = {}) {
   const who = (localStorage.getItem('jm_operator') || '').replace(/[^\x20-\x7E]/g, '');
-  const o = {...opts, headers: {'Content-Type': 'application/json', 'X-Operator': who, ...(opts.headers || {})}};
+  const o = {...opts, headers: {'Content-Type': 'application/json', 'X-Operator': who, 'X-Client': CLIENT_ID, ...(opts.headers || {})}};
   if (o.body && typeof o.body !== 'string' && !(o.body instanceof FormData)) o.body = JSON.stringify(o.body);
   if (o.body instanceof FormData) delete o.headers['Content-Type'];
   const saves = (o.method || 'GET') !== 'GET';
@@ -2501,7 +2507,7 @@ function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTi
 const operator = () => localStorage.getItem('jm_operator') || '';
 
 /* ───────────────────────── state ───────────────────────── */
-let META = null, JOBS = [], STATUS_FILTER = 'all', CURRENT = null, STAMP = null;
+let META = null, JOBS = [], OPEN_JOBS = [], STATUS_FILTER = 'all', CURRENT = null, STAMP = null;
 
 async function loadMeta() {
   META = await api('/api/meta');
@@ -2559,15 +2565,20 @@ function loadErr(id, what, e, retry) {
   const b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm'; b.textContent = 'Retry'; b.onclick = retry; el.appendChild(b);
   if (!e.status) el.insertAdjacentHTML('beforeend', ' ' + helpLink('jm/server'));
 }
+let JOBS_REQ = 0;
 async function loadJobs(live) {
+  const req = ++JOBS_REQ, q = $('#q-jobs').value;
   let d;
-  try { d = await api('/api/jobs?view=active&q=' + encodeURIComponent($('#q-jobs').value)); }
+  try { d = await api('/api/jobs?view=active&q=' + encodeURIComponent(q)); }
   catch (e) {
+    if (req !== JOBS_REQ) return;
     loadErr('jobs-err', 'jobs', e, loadJobs);
     if (!JOBS.length) $('#jobs-body').innerHTML = '<tr><td colspan="9"><div class="empty">Jobs could not be loaded.</div></td></tr>';
     return;
   }
+  if (req !== JOBS_REQ) return;                    // a newer search or refresh is already on its way
   loadErr('jobs-err');
+  if (!q.trim()) OPEN_JOBS = d.jobs;
   if (live === true) glowChanges(JOBS, d.jobs, j => 'j' + j.id, jobFacts);
   JOBS = d.jobs; renderJobs(); if (PRIORITY) renderPriority();
 }
@@ -3956,7 +3967,10 @@ function openOv(id) { $('#' + id).classList.add('on'); }
 const stc = s => 'st-' + String(s || '').toLowerCase().replace(/\s+/g, '-');
 const isDone = r => r.status === 'complete' || r.status === 'verified';
 const isRunning = r => r.status === 'running';
-function closeOv(id) { $('#' + id).classList.remove('on'); }
+function closeOv(id) {
+  $('#' + id).classList.remove('on');
+  setTimeout(() => { if (NOTED && !document.querySelector('.ov.on')) poll(); }, 0);   // show what arrived while it was open
+}
 /* The app's own question box, instead of the browser's pop-ups. Resolves true for OK, false for Cancel or Esc.
    text: what will happen. html: a small form instead. danger: a red button, and Cancel has the focus.
    run: called on OK; what it throws shows in the box, and what was typed stays. */
@@ -6211,14 +6225,17 @@ function showSerialStatus(h) {
 
 /* ───────────────────────── priority list (Jobs page card) ───────────────────────── */
 let PRIORITY = [];
+/* Every job that isn't archived, whatever the search box says. */
+async function loadOpenJobs() { OPEN_JOBS = (await api('/api/jobs?view=active')).jobs; }
 async function loadPriority() {
   try { PRIORITY = (await api('/api/priority')).jobs; } catch (_) { return; }
+  if ($('#q-jobs').value.trim()) await loadOpenJobs().catch(() => {});
   renderPriority();
 }
 function renderPriority() {
   $('#pc-count').textContent = PRIORITY.length ? `${PRIORITY.length}` : '';
   const ids = new Set(PRIORITY.map(p => p.id));
-  $('#dl-openjobs').innerHTML = JOBS.filter(j => !ids.has(j.id))
+  $('#dl-openjobs').innerHTML = OPEN_JOBS.filter(j => !ids.has(j.id))
     .map(j => `<option value="${esc((j.job_ticket || j.job_number) + ' — ' + j.customer)}">`).join('');
   const L = $('#pc-list');
   if (!PRIORITY.length) { L.innerHTML = '<li class="pc-empty" style="cursor:default;display:block">Nothing prioritized. Add a ticket above, or use "Add to priority" on a job.</li>'; return; }
@@ -6261,12 +6278,19 @@ async function priorityChange(action, id) {
     loadJobs(); if (CURRENT && CURRENT.job.id === id) openJob(id);
   } catch (e) { toast(e.message, true); }
 }
-function priorityAddFromInput() {
-  const v = $('#pc-add').value.trim(); if (!v) return;
+async function priorityAddFromInput() {
+  const box = $('#pc-add'), v = box.value.trim(); if (!v) return;
   const key = v.split(' — ')[0].trim().toLowerCase();
-  const j = JOBS.find(x => (x.job_ticket || '').toLowerCase() === key || x.job_number.toLowerCase() === key);
-  if (!j) return toast('No open job with that ticket', true);
-  $('#pc-add').value = ''; priorityChange('add', j.id);
+  const find = () => OPEN_JOBS.find(x => (x.job_ticket || '').toLowerCase() === key || x.job_number.toLowerCase() === key);
+  box.value = '';                                  // Enter and the change event both call this: the second finds nothing
+  const back = msg => { if (!box.value) box.value = v; toast(msg, true); };
+  let j = find();
+  if (!j) {                                        // made since the list was loaded
+    try { await loadOpenJobs(); } catch (e) { return back(e.message); }
+    j = find();
+  }
+  if (!j) return back('No open job with that ticket');
+  priorityChange('add', j.id);
 }
 
 /* ───────────────────────── tools page ───────────────────────── */
@@ -6560,7 +6584,7 @@ async function toolDatabase(btn) {
   btn.disabled = true;
   const lost = () => { throw noAnswer(DB_MODE === 'new', 'The serials may already be taken. Look this UPC up under Serial numbers before you try again.'); };
   try {
-    const r = await fetch('/api/tools/database', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Operator': operator()}, body: JSON.stringify(body)}).catch(lost);
+    const r = await fetch('/api/tools/database', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Operator': operator(), 'X-Client': CLIENT_ID}, body: JSON.stringify(body)}).catch(lost);
     if (!r.ok) { let d = {}; try { d = await r.json(); } catch (_) {} throw new Error(d.error || `Failed (${r.status})`); }
     const blob = await r.blob().catch(lost), name = r.headers.get('X-File-Name') || 'database.xlsx', range = r.headers.get('X-Serial-Range');
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
@@ -7099,19 +7123,51 @@ function showUpdateAlert(server, update) {
 }
 
 /* ───────────────────────── live refresh ───────────────────────── */
+/* notice-logic:start */
+/* The stamp's third part is the newest activity id ("None" when there is none yet). */
+const stampActivity = stamp => +String(stamp).split('|')[2] || 0;
+/* Activity newer than `since` that was made somewhere else. A print that worked changes nothing on screen. */
+const noticeItems = (items, since) => items.filter(i => i.id > since && !i.mine && i.kind !== 'print');
+/* notice-logic:end */
+/* A card that slides into the corner and leaves by itself. It takes no clicks and no focus, so work carries on under it. */
+function notice(title, text) {
+  const box = $('#notices'), n = document.createElement('div'); n.className = 'notice';
+  const b = document.createElement('b'), s = document.createElement('span');
+  b.textContent = title; s.textContent = text; n.append(b, s); box.appendChild(n);
+  while (box.children.length > 3) box.firstElementChild.remove();
+  setTimeout(() => { n.classList.add('out'); setTimeout(() => n.remove(), 300); }, 6000);
+}
+async function announceChanges(since) {
+  let d; try { d = await api('/api/activity?limit=50'); } catch (_) { return; }
+  const news = noticeItems(d.items, since); if (!news.length) return;
+  const top = news[0], job = feedJob(top), more = news.length > 1 ? ` (and ${news.length - 1} more)` : '';
+  notice(top.actor ? `${top.actor} made a change` : 'Something changed',
+         [job, feedWhat(top)].filter(Boolean).join(': ') + more);
+}
+/* NOTED: the stamp already announced while the screen could not be updated. */
+let NOTED = null;
 async function poll() {
   try {
     const {stamp, serials, backup, proofs_open, version, update} = await api('/api/stamp');
     showUpdateAlert(version, update);
     showSerialStatus(serials); showBackupStatus(backup); proofsOpenCount(proofs_open || 0);
-    if (STAMP && stamp !== STAMP && !document.querySelector('.ov.on')) {
-      if ($('#v-proofs').classList.contains('on')) loadProofs();
-      refreshList(!INFLIGHT.size); if (!$('#v-jobs').classList.contains('on')) loadAttention();
-      const a = document.activeElement, busy = (a && a.closest && a.closest('#job-pane') && a.matches('input,textarea,select')) || ($('#jm-more') && $('#jm-more').open);
-      if (CURRENT && jobOpen() && !busy) openJob(CURRENT.job.id, true);
-      if (PROOF && proofOpen()) openProof(PROOF.proof.id, true);
+    let held = false;                                // something on screen could not be updated yet
+    if (STAMP && stamp !== STAMP) {
+      if (document.querySelector('.ov.on')) held = true;
+      else {
+        if ($('#v-proofs').classList.contains('on')) loadProofs();
+        refreshList(!INFLIGHT.size); if (!$('#v-jobs').classList.contains('on')) loadAttention();
+        const a = document.activeElement, busy = (a && a.closest && a.closest('#job-pane') && a.matches('input,textarea,select')) || ($('#jm-more') && $('#jm-more').open);
+        if (CURRENT && jobOpen()) { if (busy) held = true; else if (NAV_ID === CURRENT.job.id) openJob(CURRENT.job.id, true); }
+        if ($('#v-rolls').classList.contains('on') && WORK && workBusy()) held = true;
+        if (PROOF && proofOpen()) openProof(PROOF.proof.id, true);
+      }
     }
-    STAMP = stamp;
+    if (!held) { STAMP = stamp; NOTED = null; }      // a held change is tried again, so it is never lost
+    else if (stamp !== NOTED) {
+      const since = stampActivity(NOTED || STAMP);
+      NOTED = stamp; announceChanges(since);
+    }
     if ($('#conn').textContent === 'Server not responding') loadMeta();
   } catch (_) { const c = $('#conn'); c.textContent = 'Server not responding'; c.className = 'conn bad'; }
 }
