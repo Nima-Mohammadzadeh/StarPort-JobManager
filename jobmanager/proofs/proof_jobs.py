@@ -96,11 +96,12 @@ def link(conn, job_id, proof_id, now):
 def tickets(conn):
     """{proof id: the ticket and job numbers it was used for}, so a proof can be found by its job."""
     by_key, out = {}, {}
-    for p in conn.execute("SELECT id, item FROM proofs"):
+    for p in conn.execute("SELECT id, customer, item FROM proofs"):
         if PLIB.upc_key(p["item"]):
-            by_key.setdefault(PLIB.upc_key(p["item"]), []).append(p["id"])
-    for j in conn.execute("SELECT job_number, job_ticket, upc, proof_id FROM jobs"):
+            by_key.setdefault(PLIB.upc_key(p["item"]), []).append(p)
+    for j in conn.execute("SELECT job_number, job_ticket, customer, upc, proof_id FROM jobs"):
         words = {w.strip().lower() for w in (j["job_number"], j["job_ticket"]) if w and w.strip()}
-        for pid in [j["proof_id"]] if j["proof_id"] else by_key.get(PLIB.upc_key(j["upc"]), []):
+        same = (p["id"] for p in by_key.get(PLIB.upc_key(j["upc"]), []) if PLIB.same_customer(p, j["customer"]))
+        for pid in [j["proof_id"]] if j["proof_id"] else same:
             out.setdefault(pid, set()).update(words)
     return out
