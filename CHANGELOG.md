@@ -13,6 +13,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+## [3.18.0] - 2026-12-28
+
 ### Added
 - **Update now** button in the Update required alert, on the host PC. It opens the same window as `update.bat`.
 
