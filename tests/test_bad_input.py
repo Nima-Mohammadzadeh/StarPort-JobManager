@@ -1,4 +1,6 @@
 """Input of the wrong kind gets a plain message, never a server error."""
+import os
+
 import pytest
 
 BODIES = [None, [], [1], "text", 5, True, {}]
@@ -90,3 +92,99 @@ def test_tools_database_finds_a_job_by_number_or_text(jm, as_sent):
     jid = jm.job(1)["job"]["id"]
     r = jm.app.app.test_client().post("/api/tools/database", json={"mode": "job", "job_id": as_sent(jid)})
     assert r.status_code == 200 and r.data[:2] == b"PK"
+
+
+# One wrong value at a time, on top of a body that would otherwise work: the tests above send every
+# field wrong at once, so the first refusal hides what the fields after it would do.
+HUGE = 2 ** 70
+ODD = [5, True, [1], {"a": 1}, "abc", "  ", -1, 1e999, HUGE, 1.5, "1e999", [None]]
+
+
+def _new_job(jm, n, **over):
+    return {"customer": "Acme", "title": f"Item {n}", "job_ticket": f"T{n}", "upc": jm.upc(n),
+            "quantity": 100, "lpr": 50, "overage_pct": 2, **over}
+
+
+def _job_count(jm):
+    with jm.db.connect() as conn:
+        return conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0]
+
+
+@pytest.mark.parametrize("field, value", [("template_id", "abc"), ("template_id", [1]), ("template_id", {"a": 1}),
+                                          ("template_id", HUGE), ("proof_id", HUGE), ("quantity", HUGE),
+                                          ("lpr", HUGE), ("qty_db", HUGE)], ids=repr)
+def test_a_new_job_with_a_bad_number_is_refused_before_anything_is_taken(jm, field, value):
+    """These used to fail after the job number, the folder and the serials were already taken."""
+    before, jobs, folders = jm.SS.next_start(jm.upc(7)), _job_count(jm), os.listdir(jm.customers)
+    res, code = jm.app.create_job(_new_job(jm, 7, **{field: value}))
+    assert code == 400, res
+    assert jm.SS.next_start(jm.upc(7)) == before and _job_count(jm) == jobs and os.listdir(jm.customers) == folders
+
+
+def test_a_new_job_without_a_template_still_works(jm):
+    for n, none in enumerate((None, "", 0, False), start=20):
+        res, code = jm.app.create_job(_new_job(jm, n, template_id=none))
+        assert code == 201 and not res["job"]["template_path"], res
+
+
+@pytest.mark.parametrize("field", ["title", "customer", "job_ticket", "due_date", "notes", "inlay_type", "part_number",
+                                   "po_number", "label_size", "ribbon"])
+def test_editing_a_job_with_a_value_that_is_not_text(jm, field):
+    jid = jm.job(1)["job"]["id"]
+    c = jm.app.app.test_client()
+    for value in ODD:
+        before = c.get(f"/api/jobs/{jid}").get_json()["job"][field]
+        r = c.patch(f"/api/jobs/{jid}", json={field: value})
+        assert r.status_code in (200, 400), (value, r.get_json())
+        if isinstance(value, (list, dict, bool)):
+            assert r.status_code == 400 and "must be text" in r.get_json()["error"], (value, r.get_json())
+            assert c.get(f"/api/jobs/{jid}").get_json()["job"][field] == before      # nothing was wiped
+
+
+def test_a_ticket_sent_as_a_number_is_saved_and_still_checked_for_doubles(jm):
+    a, b = jm.job(1, ticket="40121")["job"]["id"], jm.job(2, ticket="40122")["job"]["id"]
+    c = jm.app.app.test_client()
+    r = c.patch(f"/api/jobs/{b}", json={"job_ticket": 40121})
+    assert r.status_code == 409 and "already belongs" in r.get_json()["error"]
+    assert c.patch(f"/api/jobs/{b}", json={"job_ticket": 40123}).get_json()["job"]["job_ticket"] == "40123"
+    assert c.get(f"/api/jobs/{a}").get_json()["job"]["job_ticket"] == "40121"
+
+
+def test_the_priority_list_with_ids_that_are_not_ids(jm):
+    a, b = jm.job(1)["job"]["id"], jm.job(2)["job"]["id"]
+    c = jm.app.app.test_client()
+    for jid in (a, str(b)):                                 # a number, or digits as text, both work
+        assert c.post("/api/priority", json={"action": "add", "job_id": jid}).status_code == 200
+    order = lambda: [j["id"] for j in c.get("/api/priority").get_json()["jobs"]]
+    assert order() == [a, b]
+    for value in ODD:
+        for body in ({"action": "add", "job_id": value}, {"action": "remove", "job_id": value},
+                     {"action": "order", "ids": value}, {"action": "order", "ids": [value, a]},
+                     {"action": "order", "ids": [b, a], "moved_id": value}):
+            r = c.post("/api/priority", json=body)
+            assert r.status_code in (200, 404), (body, r.get_json())
+        assert sorted(order()) == [a, b]                    # nothing fell off the list
+    assert c.post("/api/priority", json={"action": "order", "ids": [str(b), a], "moved_id": str(b)}).status_code == 200
+    assert order() == [b, a]
+
+
+def test_other_ids_and_columns_that_are_not_numbers(jm):
+    jid = jm.job(1)["job"]["id"]
+    c = jm.app.app.test_client()
+    for value in ODD:
+        r = c.post("/api/tools/database", json={"mode": "job", "job_id": value})
+        assert r.status_code in (200, 400), (value, r.get_json())
+        assert c.post("/api/help/tips/1/restore", json={"history_id": value, "name": "Sam"}).status_code < 500, value
+        assert c.post("/api/rewind/lookup", json={"raw": "x", "job_id": value}).status_code < 500, value
+        for col in ("epc_column", "serial_column"):
+            body = {"files": ["x.xlsx"], "lpr": 50, "epc_column": 0, "serial_column": 1, col: value}
+            assert c.post(f"/api/jobs/{jid}/rolls/from-data", json=body).status_code < 500, (col, value)
+
+
+def test_batch_add_with_a_number_where_text_belongs(jm):
+    """One odd row used to stop the whole batch with a server error, hiding the rows already created."""
+    rows = [_new_job(jm, 31), _new_job(jm, 32, customer=5), _new_job(jm, 33, label_size=4, part_number=7),
+            _new_job(jm, 34, upc=[1]), _new_job(jm, 35)]
+    r = jm.app.app.test_client().post("/api/jobs/batch", json={"jobs": rows})
+    assert r.status_code == 200, r.get_json()
+    assert [x["ok"] for x in r.get_json()["results"]] == [True, True, True, False, True]

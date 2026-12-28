@@ -13,6 +13,13 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Fixed
+- Rewind page: the job's label total counts added data, as the job pane does.
+- Priority list: deleting a job that is on the list closes the gap it left, so the numbers no longer skip.
+- Templates: a rename is saved even when an older version in `_Previous versions` can't be renamed, and the app says which stayed under the old name. Before, the file was renamed but the app lost track of it until the next rescan.
+- New job: a template or number the app can't read is refused before the job number, folder and serials are taken.
+- Edit job, Priority list, Batch add and Tools: a value of the wrong kind gets a plain message instead of "Server error".
+
 ## [3.21.0] - 2026-12-28
 
 ### Changed
