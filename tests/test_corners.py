@@ -20,7 +20,7 @@ def test_corners_use_the_scale(page):
     assert not bad, f"{page}: use a --r token instead of {bad}"
 
 
-@pytest.mark.parametrize("page", ["index.html", "floor.html", "help_mobile.html"])
+@pytest.mark.parametrize("page", ["index.html"])
 def test_every_corner_token_used_is_defined(page):
     text = (TEMPLATES / page).read_text(encoding="utf-8")
     if "_theme_picker.html" in text:

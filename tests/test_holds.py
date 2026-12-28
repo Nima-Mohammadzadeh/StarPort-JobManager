@@ -73,7 +73,7 @@ def test_hold_from_pending_is_saved_shown_and_logged(jm, cl):
 
 def test_lists_carry_the_hold(jm, cl):
     a, b = _held(jm, cl, 1), _job(jm, cl, 2)
-    for url in ("/api/jobs", "/api/floor", "/api/rewind/jobs?view=open"):
+    for url in ("/api/jobs", "/api/floor", "/api/rewind/jobs"):
         got = {j["id"]: j.get("hold") for j in cl.get(url).get_json()["jobs"]}
         assert got[a]["waiting_on"] == "Dana" and got[b] is None, url
     assert cl.get(f"/api/rewind/jobs/{a}").get_json()["job"]["hold"]["reason"] == "Proof"

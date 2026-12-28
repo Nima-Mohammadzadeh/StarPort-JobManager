@@ -251,7 +251,7 @@ def test_failed_addition_leaves_a_gap_never_a_repeat(jm, sheet, customer, monkey
     assert b["job"]["start_serial"] == a["job"]["start_serial"] + 80
 
 
-# ── scanning a tag (rewind and floor pages) ───────────────────────────────────
+# ── looking up a scanned tag ───────────────────────────────────
 @each
 def test_scanned_tag_finds_its_roll_and_label(jm, sheet, customer):
     res = made(jm, sheet, customer, 30, qty=120, lpr=50)

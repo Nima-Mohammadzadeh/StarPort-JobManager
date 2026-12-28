@@ -14,10 +14,10 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ## [Unreleased]
 
 ### Changed
-- Settings, Tablets and handhelds: the address handhelds use is now set under Floor page. A saved address is kept.
+- Settings: Tablets and handhelds is now Encoder names. The names are kept.
 
 ### Removed
-- The rewind page for tablets, with its QR sign, Settings panel and Help. The floor page for Zebra handhelds stays.
+- The rewind page for tablets and the floor page for Zebra handhelds, with their QR signs, settings and Help. Start, pause and complete rolls in Roll tracking.
 
 ## [3.21.0] - 2026-12-28
 

@@ -144,11 +144,3 @@ Each PC needs a one-time setup.
 2. Run the file, then press **I've run the setup**.
 
 Until then, **Open folder** copies the path. Paste it into File Explorer.
-
-### Handheld scan is red {#handheld-scan}
-
-Scan one tag again, away from other rolls. If it's still red, set the label aside and tell your Encoding Lead.
-
-### Handheld lost the page {#lost-page}
-
-Scan the QR sign again and add the page to the home screen.

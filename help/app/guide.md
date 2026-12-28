@@ -78,7 +78,7 @@ Job needs no proof or template? Press **Close by hand** on that line and pick wh
 2. Pick the reason and type who it is waiting on.
 3. Say what is missing, enter your name and press **Put on hold**.
 
-Everyone sees the reason, also on the handheld. **Change** updates it. **Resume job** ends the hold.
+Everyone sees the reason. **Change** updates it. **Resume job** ends the hold.
 
 ### Track rolls {#rolls}
 
@@ -193,14 +193,6 @@ Nothing here creates a job.
 
 The first serial is the last number the customer ever used, plus 1. Check their last sheet or proof first.
 
-### Handheld floor page {#floor}
-
-1. Scan the floor page QR sign and pick your name.
-2. Pull the trigger on a tag. Its roll opens with one big button for the next step.
-3. No tag? Press **Browse jobs**, or scan the ticket's barcode.
-
-**Checks still open** means the job can't start yet. Tap it to close the ones you can. The rest are fixed on a PC.
-
 ### Settings {#settings}
 
 Mostly for the Encoding Lead.
@@ -211,7 +203,7 @@ Mostly for the Encoding Lead.
 | Printers | Printer names for Roll tracking |
 | This PC | Your name, roll sheet printing and Open folder setup |
 | Appearance | Themes |
-| Tablets and handhelds | Encoder names, the QR sign and the address handhelds use |
+| Encoder names | The names encoders pick in Roll tracking and New job |
 | Stock list | Item codes with their label size and inlay |
 | Inlays | Label size and antenna drawing for proofs |
 | Shared settings | Templates folder, default overage and when jobs archive |
