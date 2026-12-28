@@ -3092,8 +3092,7 @@ function jobProofText(s, today) {
 function newFile(r) {
   if (r.problem) return {chip: "Can't file", tone: 'bad', text: r.problem + '.', act: ''};
   const s = r.signed, what = s && `${s.pf_number} v${s.n}, ${s.customer} ${s.item}`;
-  if (s && s.state === 'awaiting') return r.changes ? {chip: 'Changes', tone: 'warn', text: `The customer sent back ${what} and asked for changes: ${r.changes}`, act: 'revise'}
-    : {chip: 'Signed copy', tone: '', text: `This has the number of a proof that is with the customer: ${what}. If they signed it, approve the proof with it.`, act: 'approve'};
+  if (s && s.state === 'awaiting') return {chip: 'Signed copy', tone: '', text: `This has the number of a proof that is with the customer: ${what}. If they signed it, approve the proof with it.`, act: 'approve'};
   if (s) return {chip: 'Known proof', tone: '', text: `This has the number of ${what}, which is ${s.state} already. Hide it if there is nothing new in it.`, act: 'file'};
   if (r.proof) return {chip: 'New version?', tone: '', text: `${r.proof.customer} already has a proof for ${r.proof.item}. File this as its next version if the artwork is newer.`, act: 'file'};
   return {chip: '', tone: '', text: 'This PDF is not on the Proofs screen yet.', act: 'file'};
@@ -3332,7 +3331,7 @@ function filesOne(r) {
   const sig = JSON.stringify(r); if (sig === NF_ONE) return; NF_ONE = sig;
   const x = newFile(r), b = (label, fn, main) => `<button class="btn ${main ? 'primary' : ''}" onclick="${fn}">${label}</button>`, id = r.id;
   $('#nf-one').innerHTML = `<h2 style="overflow-wrap:anywhere">${esc(r.name)}</h2><div class="sub path copy" title="Click to copy" role="button" tabindex="0" onclick="copyAndSay(filesRow(${id}).path, 'Path copied')" onkeydown="if(event.key==='Enter')this.click()">${esc(r.path)}</div>
-    <p>${esc(x.text)}</p><div class="pi-acts">${NF_HID ? b('Put back on the list', `filesHide([${id}], false)`, true) : (x.act === 'approve' ? b('Approve with this copy', `filesApprove(${id})`, true) : x.act === 'revise' ? b('Revise the proof', `proofRevise(${r.signed.proof_id})`, true) : '')
+    <p>${esc(x.text)}</p><div class="pi-acts">${NF_HID ? b('Put back on the list', `filesHide([${id}], false)`, true) : (x.act === 'approve' ? b('Approve with this copy', `filesApprove(${id})`, true) : '')
       + (x.act ? b(x.act === 'file' ? 'File it' : 'File it another way', `filesOpen(${id})`, x.act === 'file') : '') + b('Hide', `filesHide([${id}], true)`)}
       ${r.proof ? b('Open proof', `openProof(${r.proof.id})`) : ''}</div>
     ${r.problem ? '' : `<iframe class="pi-pdf" title="PDF" src="/api/proofs/files/${id}/pdf#toolbar=0&navpanes=0&view=FitH"></iframe>`}`;

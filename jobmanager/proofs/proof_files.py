@@ -89,8 +89,6 @@ def read_hints(data, name=""):
     pfs = set(_PF.findall(name.upper())) or set(_PF.findall(text))
     if len(pfs) == 1:
         out["pf"] = pfs.pop()
-    if fields.get("Changes needed") == "Yes":
-        out["changes"] = " ".join(fields.get("Changes", "").split())[:500] or "Changes needed"
     return out
 
 
@@ -241,7 +239,7 @@ def _public(conn, r):
         folder = os.path.dirname(r["path"])
     return {"id": r["id"], "name": os.path.basename(r["path"]), "folder": "" if folder == "." else folder, "path": r["path"], "problem": r["problem"],
             "date": f"{datetime.fromtimestamp(r['mtime']):%Y-%m-%d}", "found_at": r["found_at"], "hidden_by": r["hidden_by"], "fields": fields, "signed": signed,
-            "proof": dict(p) if p else None, "approved_on": hints.get("approved_on"), "approved_by": hints.get("approved_by"), "changes": hints.get("changes")}
+            "proof": dict(p) if p else None, "approved_on": hints.get("approved_on"), "approved_by": hints.get("approved_by")}
 
 
 def listing(conn, hidden=False):

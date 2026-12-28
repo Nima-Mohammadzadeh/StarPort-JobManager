@@ -228,31 +228,11 @@ def test_a_signed_copy_approves_its_version(lib):
     p = add(lib, "Acme", UPC, approved=False)
     path = lib.put("Acme/signed back.pdf", pdf([p["pf_number"] + " v1"], {"Approved": "Yes", "Changes needed": "Off", "Approved By": "Pat Lee", "Approval Date": "12/18/2026"}))
     r, = lib.rows()
-    assert (r["signed"]["version_id"], r["signed"]["state"], r["approved_on"], r["approved_by"], r["changes"]) == (p["version_id"], "awaiting", "2026-12-18", "Pat Lee", None)
+    assert (r["signed"]["version_id"], r["signed"]["state"], r["approved_on"], r["approved_by"]) == (p["version_id"], "awaiting", "2026-12-18", "Pat Lee")
     assert lib.file(r, **{"as": "signed", "on": "2026-12-18", "by": "Pat Lee"}).status_code == 201
     v, = lib.proof(p["proof_id"])["versions"]
     assert (v["state"], v["approved_on"], v["approved_by"], v["approval_ref"]) == ("approved", "2026-12-18", "Pat Lee", "Signed copy: " + path)
     assert lib.rows() == []
-
-
-def test_changes_the_customer_wrote_are_shown(lib):
-    p = add(lib, "Acme", UPC, approved=False)
-    lib.put("Acme/back.pdf", pdf([p["pf_number"]], {"Changes needed": "Yes", "Changes": "Logo left"}))
-    assert [r["changes"] for r in lib.rows()] == ["Logo left"]
-
-
-def test_our_own_signature_page_is_read_back(jm):
-    from jobmanager.proofs import proof_files
-    from jobmanager.proofs import proof_pdf
-    from pypdf import PdfReader, PdfWriter
-    w, b = PdfWriter(), io.BytesIO()
-    w.add_blank_page(612, 792), w.add_blank_page(612, 792)
-    w.write(b)
-    w, out = PdfWriter(clone_from=PdfReader(io.BytesIO(proof_pdf.add_form(b.getvalue())))), io.BytesIO()
-    w.update_page_form_field_values(w.pages[1], {"Approved By": "Pat", "Approval Date": "2026-12-18", "Changes needed": "/Yes", "Changes": "Bigger logo"})
-    w.write(out)
-    assert proof_files.read_hints(out.getvalue(), "x PF-0011223344556677.pdf") == {
-        "approved_by": "Pat", "approved_on": "2026-12-18", "pf": "PF-0011223344556677", "changes": "Bigger logo"}
 
 
 # --- a proof that replaces another item's --------------------------------------------------------------------------

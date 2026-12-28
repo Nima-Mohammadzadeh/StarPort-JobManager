@@ -14,7 +14,6 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ## [Unreleased]
 
 ### Added
-- Proof builder: a page for the customer to approve or ask for changes, with boxes they can fill in and sign on the PDF or on paper. It is ticked for new labels. A copy that comes back asking for changes says so in New PDFs.
 - Proof builder: the label is drawn in the print color, on screen and on the proof. A color other than black is also named on the proof's second page.
 - Proof builder: print settings (font, print method, speed, darkness, rewind, human readable). They print on the proof's second page when filled in, and show in the proof's details.
 - Proofs: a proof can replace another item's proof when an item number changes. The old one is superseded when the new one is approved, and undoing the approval brings it back.

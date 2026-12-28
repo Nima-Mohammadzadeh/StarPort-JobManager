@@ -243,8 +243,7 @@ test('passwords are 8 hex digits', () => {
 test('the second page has only what was filled in or ticked', () => {
   const two = (f, c) => { const s = specFor('L', 1, f, c); return E.productionPage(s, E.render(s)); };
   assert.strictEqual(two({notes: 'Call first'}), null);
-  assert.deepStrictEqual(two({}, {sign: true}), {rows: [], notes: '', sign: true});
-  assert.deepStrictEqual(two({notes: ' Call first '}, {shownotes: true}), {rows: [], notes: 'Call first', sign: false});
+  assert.deepStrictEqual(two({notes: ' Call first '}, {shownotes: true}), {rows: [], notes: 'Call first'});
   assert.deepStrictEqual(two({killpw: '0x1a2b3c4d', darkness: '18'}).rows,
     [['Kill Password', '1A2B3C4D'], ['Printer Darkness', '18'], ['Human Readable', 'Item description, Item number, UPC / EAN']]);
   assert.strictEqual(two({human: 'EPC only', darkness: '18'}).rows[1][1], 'EPC only');
