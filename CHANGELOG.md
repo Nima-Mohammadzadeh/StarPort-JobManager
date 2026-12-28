@@ -16,14 +16,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ## [3.20.0] - 2026-12-28
 
 ### Added
-- Templates: pictures also come from the Template Pictures folder. When a template has none, Make it with BarTender makes one on the host PC. Settings can do this by itself for new templates; it is off until you switch it on.
 - Other PCs can start an update from the Update required alert with a password, set in `config.ini` on the host PC.
-
-### Changed
-- Templates: the page opens on pictures, newest first, and each card says when the file was last changed. The list view has a Last modified column. Customers on the left have initials and when they were last updated. The Folders switch only shows when templates are kept in folders.
-
-### Fixed
-- Templates: the customer list reads the team's naming, Customer_UPC_LabelSize and Customer_NoUPC_LabelSize. Before, almost every template was listed under Other, and a job's saved copy (JOB-0104 - ...) showed as its own customer. Names that follow no pattern go by a known customer name at the start, or by the jobs that used the file or its UPC.
 
 ## [3.19.0] - 2026-12-28
 
