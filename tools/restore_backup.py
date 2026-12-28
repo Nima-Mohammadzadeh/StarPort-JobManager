@@ -414,7 +414,8 @@ def _restore_proofs(cur, new, kept=()):
             new.execute("DELETE FROM proof_files WHERE path=?", (r["path"],))
             _insert(new, "proof_files", r, id=None)
     if not _cols(cur, "proof_log") or not cur.execute("SELECT 1 FROM proof_log").fetchone():
-        _restore_followups(cur, new, {r["id"]: r["id"] for r in new.execute("SELECT id FROM proofs").fetchall()})
+        if _cols(cur, "proof_tracked") and cur.execute("SELECT 1 FROM proof_followup_log UNION ALL SELECT 1 FROM proof_tracked").fetchone():
+            _restore_followups(cur, new, {r["id"]: r["id"] for r in new.execute("SELECT id FROM proofs").fetchall()})
         return 0                                  # no proof was ever made here: the backup's stay as they are
     tables = ("proofs", "proof_versions", "proof_log")
     old = {t: new.execute(f"SELECT * FROM {t} ORDER BY id").fetchall() for t in tables}
