@@ -13,6 +13,25 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Proofs: a two-year renewal check. An approved proof whose artwork or approval is over two years old shows Renewal required, one with 90 days left shows its renew by date, and one with no approval date shows Approval not documented. The Archive has a Renewal filter, and the proof says what to do.
+- Proofs: Record approval writes down the date a customer approved an imported proof. It doesn't renew a proof that is over two years old.
+- Proofs: a Follow-ups tab lists what needs chasing, most urgent first, each with a status, owner, next date and note. Track items adds something a customer orders that has no proof yet, one at a time or from a CSV file.
+- Proofs: Reports for follow-ups, follow-up history, artwork age and what is missing, as CSV files.
+- Proofs: a New PDFs tab lists proof PDFs found in the customer folders that are not on the Proofs screen, checked every 30 minutes (Settings can switch it off). File one as a new proof or a new version, or hide it. A signed copy that comes back can approve its proof. A Word file with no PDF is flagged.
+- New job: a Proof line shows whether the proof is approved, waiting for the customer, a draft or missing before the job is made.
+- Jobs with no UPC can have a proof. Choose proof picks one from the Proofs screen, and Job Manager offers it again for the next job with that customer and item code.
+- Job pane: a Proof section to open, build, choose or get the job's proof. Print proof is in the ⋯ menu.
+- Proof builder: a proof started from a job shows the picture of the job's BarTender template beside the label, when the template has one.
+- Proof builder: kill and access passwords, and a Permanently unlocked choice. Passwords print on a second page of the proof when filled in, and show in the proof's details.
+- Proof builder: the notes can be shown on the proof's second page.
+- Proof builder: change the words, size, font, bold, italic and underline of a text item on the label. Double-click it, or click it and press Aa.
+- Proof builder: the Bogle fonts come with Job Manager, so Bogle, Bogle Bold and Bogle Black are always offered, and a new label starts in Bogle. Italic text in Bogle uses Bogle's own italic.
+
+### Changed
+- Ready to run: a job with no UPC and no proof now shows an open Proof line. Choose its proof, or close it with No proof needed.
+- The first start after this update upgrades the database to version 15 and saves a copy of it first. 3.18.0 and older can't open the upgraded database.
+
 ## [3.18.0] - 2026-12-28
 
 ### Added

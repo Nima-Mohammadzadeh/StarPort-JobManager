@@ -208,3 +208,129 @@ def test_inlays_changed_since_the_backup_survive(jm, RB, api):
     assert api.post("/api/inlays", json={"name": "EOS-430", "size_key": "W"}).status_code == 200
     RB.apply_restore(z)
     assert dict(_sql(jm, "SELECT name, size_key FROM inlays WHERE name IN ('NEW-1','EOS-430')")) == {"NEW-1": "L", "EOS-430": "W"}
+
+
+# --- follow-ups and tracked items ---------------------------------------------------------------------------------
+
+FOLLOW_TABLES = ("proof_tracked", "proof_followups", "proof_followup_log")
+
+
+def _track(api, item):
+    assert api.post("/api/proofs/tracked", json={"customer": "Acme", "item": item}).status_code == 201
+
+
+def _follow(api, rev=0, **d):
+    r = api.post("/api/proofs/followups", json={"status": "Sent to customer", "rev": rev, **d})
+    assert r.status_code == 200, r.get_json()
+
+
+def _follow_state(jm):
+    return {t: _sql(jm, f"SELECT * FROM {t} ORDER BY id") for t in FOLLOW_TABLES}
+
+
+def _forget_follow_ups(jm):
+    for t in FOLLOW_TABLES:
+        _sql(jm, f"DELETE FROM {t}")
+        _sql(jm, "DELETE FROM sqlite_sequence WHERE name=?", t)
+
+
+def _owners(jm):
+    return sorted(_sql(jm, "SELECT COALESCE(p.item, t.item), f.owner FROM proof_followups f LEFT JOIN proofs p ON p.id=f.proof_id "
+                           "LEFT JOIN proof_tracked t ON t.id=f.tracked_id"))
+
+
+def test_follow_ups_since_the_backup_survive(jm, RB, api):
+    a = _add(api, "Tag A")
+    _track(api, "Tag X"); _track(api, "Tag Y")
+    _follow(api, proof_id=a["proof_id"], owner="Before")
+    z = _zip(jm)
+    _follow(api, proof_id=a["proof_id"], owner="After", rev=1)
+    _follow(api, tracked_id=2, owner="New")
+    assert api.delete("/api/proofs/tracked/1").status_code == 200                    # stays gone after the restore
+    before = _follow_state(jm)
+    RB.apply_restore(z)
+    assert _follow_state(jm) == before
+
+
+def test_a_new_pc_gets_the_backups_follow_ups(jm, RB, api):
+    a = _add(api, "Tag A")
+    _track(api, "Tag X")
+    _follow(api, proof_id=a["proof_id"], owner="Sam"); _follow(api, tracked_id=1, owner="Lee")
+    before = _follow_state(jm)
+    z = _zip(jm)
+    _forget_proofs(jm)
+    _forget_follow_ups(jm)
+    RB.apply_restore(z)
+    assert _follow_state(jm) == before
+
+
+def test_the_backups_follow_ups_go_to_the_right_proofs(jm, RB, api):
+    a = _add(api, "Tag A"); c = _add(api, "Tag C")
+    _track(api, "Tag X")
+    _follow(api, proof_id=a["proof_id"], owner="Sam"); _follow(api, proof_id=c["proof_id"], owner="Kit"); _follow(api, tracked_id=1, owner="Lee")
+    z = _zip(jm)
+    _forget_proofs(jm)
+    _forget_follow_ups(jm)
+    b = _add(api, "Tag B"); _add(api, "Tag C")                                      # Tag B takes Tag A's id
+    _track(api, "Tag Z")
+    _follow(api, proof_id=b["proof_id"], owner="Mia"); _follow(api, tracked_id=1, owner="Zed")
+    RB.apply_restore(z)
+    assert _owners(jm) == [("Tag A", "Sam"), ("Tag B", "Mia"), ("Tag C", "Kit"), ("Tag X", "Lee"), ("Tag Z", "Zed")]
+
+
+def _tagged(api, ticket, proof_id):
+    r = api.post("/api/jobs", json={"job_type": "special", "customer": "Acme", "title": "Tag", "job_ticket": ticket, "quantity": 10,
+                                    "lpr": 10, "created_by": "Dana", "proof_id": proof_id})
+    assert r.status_code == 201, r.get_json()
+
+
+def test_restored_jobs_keep_the_proof_chosen_for_them(jm, RB, api):
+    _tagged(api, "OLD", _add(api, "Tag A")["proof_id"])
+    z = _zip(jm)
+    _forget_proofs(jm)
+    b = _add(api, "Tag B")                                          # takes Tag A's id
+    _tagged(api, "NEW", b["proof_id"])
+    RB.apply_restore(z, keep=True)
+    assert _sql(jm, "SELECT j.job_ticket, p.item FROM jobs j JOIN proofs p ON p.id=j.proof_id ORDER BY 1") == [("NEW", "Tag B"), ("OLD", "Tag A")]
+
+
+def test_hidden_files_survive(jm, RB, api):
+    _add(api, "Old item")
+    z = _zip(jm)
+    _forget_proofs(jm)
+    _sql(jm, "INSERT INTO proof_files (path, sha256, found_at, hidden_by, hidden_at) VALUES ('x.pdf', 'ab', 't', 'Dana', 't')")
+    RB.apply_restore(z)
+    assert _sql(jm, "SELECT path, hidden_by FROM proof_files") == [("x.pdf", "Dana")]
+
+
+def test_a_backup_made_by_3_18_keeps_what_was_entered_since(jm, RB, api, tmp_path):
+    """The first backups after the update are from version 12: no follow-ups, no chosen proofs, no found PDFs."""
+    a = _add(api, "Tag A")
+    z = _zip(jm)
+    old, db = str(tmp_path / "old.zip"), str(tmp_path / "old.db")
+    with zipfile.ZipFile(z) as zin:
+        with open(db, "wb") as fh:
+            fh.write(zin.read("local.db"))
+        c = sqlite3.connect(db)
+        for t in (*FOLLOW_TABLES, "proof_files"):
+            c.execute(f"DROP TABLE {t}")
+        c.execute("ALTER TABLE jobs DROP COLUMN proof_id")
+        c.execute("PRAGMA user_version=12")
+        c.commit(); c.close()
+        with zipfile.ZipFile(old, "w") as zout:
+            for n in zin.namelist():
+                zout.writestr(n, open(db, "rb").read() if n == "local.db" else zin.read(n))
+    _track(api, "Tag X")
+    _follow(api, proof_id=a["proof_id"], owner="Sam"); _follow(api, tracked_id=1, owner="Lee")
+    _tagged(api, "NEW", a["proof_id"])
+    _sql(jm, "INSERT INTO proof_files (path, sha256, found_at, hidden_by, hidden_at) VALUES ('x.pdf', 'ab', 't', 'Dana', 't')")
+    before = _everything(jm), _follow_state(jm)
+    RB.apply_restore(old, keep=True, allow_unverified=True)
+    assert (_everything(jm), _follow_state(jm)) == before
+    assert _sql(jm, "SELECT j.job_ticket, p.item FROM jobs j JOIN proofs p ON p.id=j.proof_id") == [("NEW", "Tag A")]
+    assert _sql(jm, "SELECT path, hidden_by FROM proof_files") == [("x.pdf", "Dana")]
+    conn = sqlite3.connect(jm.config.DB_PATH)
+    jm.migrations.run(conn, log=lambda m: None)                      # the next start brings the version number up, and changes nothing else
+    conn.close()
+    assert (_everything(jm), _follow_state(jm)) == before
+    assert _sql(jm, "PRAGMA user_version") == [(jm.migrations.LATEST,)]

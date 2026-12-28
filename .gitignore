@@ -10,9 +10,8 @@ serial_registry/
 template_thumbnails/
 .update.json
 .stop-token
-# licensed fonts: on the host PC only
+# the host PC's own copies of the label fonts
 label_fonts/
-*.otf
 .env
 .venv/
 venv/
