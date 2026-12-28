@@ -21,6 +21,10 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Needs attention lists jobs that are likely to miss their due date.
 - Settings > Production hours: work days, shifts and days closed. The forecast needs these before it gives a finish time.
 - New job and the job pane warn when the proof's UPC or label size doesn't match the job.
+## [3.21.0] - 2026-12-28
+
+### Changed
+- Big screens (1600px wide and up), such as the host PC, show the app at 110%.
 
 ## [3.20.0] - 2026-12-28
 

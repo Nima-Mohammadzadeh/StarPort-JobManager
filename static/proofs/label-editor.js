@@ -248,7 +248,8 @@ window.LabelEditor = function (host) {
       <span class="seg sm">${[['b', 'Bold', 'B'], ['i', 'Italic', 'I'], ['u', 'Underline', 'U']].map(([k, n, t]) => `<button type="button" data-st="${k}" aria-label="${n}" title="${n}" class="${st[k] ? 'on' : ''}" aria-pressed="${!!st[k]}"><${k}>${t}</${k}></button>`).join('')}</span>
       <label>Font <select class="i"><option value="">Same as the label</option>${fonts.map(n => `<option${n === st.f ? ' selected' : ''}>${E.esc(n)}</option>`).join('')}</select></label>`;
     document.body.appendChild(d);
-    d.style.left = Math.max(8, Math.min(r.left, innerWidth - d.offsetWidth - 8)) + 'px'; d.style.top = r.bottom + 6 + 'px';
+    const z = +getComputedStyle(document.documentElement).getPropertyValue('--z') || 1;      // the page is scaled up on big screens
+    d.style.left = Math.max(8, Math.min(r.left / z, innerWidth / z - d.offsetWidth - 8)) + 'px'; d.style.top = r.bottom / z + 6 + 'px';
     pop = {el: d, was: {...f()}}; const [w, i] = d.querySelectorAll('input'), start = w.disabled ? i : w; w.value = wordsOf(key); start.focus(); start.select();
     w.addEventListener('input', () => { setWords(key, w.value); i.value = pt(); });      // long text may be fitted to a smaller size
     i.addEventListener('input', () => setPt(key, parseFloat(i.value)));
