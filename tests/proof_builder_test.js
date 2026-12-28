@@ -166,7 +166,7 @@ test('a font whose file is not on the host PC stops the PDF', () => {
   const one = full(); one.fields.sty = '{"desc":{"f":"Bogle Black"}}';            // only one item uses it
   assert.match(B.withFont(E.render(one), E.fontsUsed(one), () => false).issues.find(i => i.field === 'font').text, /Bogle Black/);
 });
-test('Make PDF sends the second page', async () => {
+test('Make PDF sends the passwords, print settings and notes', async () => {
   const w = screen(), s = full(); s.fields.speed = '4 ips';
   await w.builderOpen({proofId: 7, versionId: 3, base: 'x', spec: s});
   await w.builderMakePdf();

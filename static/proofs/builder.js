@@ -176,7 +176,7 @@ if (typeof document !== 'undefined') (function () {
     lock(true); say('Making the PDF…', false);
     try {
       const d = await api(`/api/proofs/versions/${b.versionId}/make-pdf`, {method: 'POST',
-        body: {base: b.base, art: E.proofArt(r, inlayRow().drawing, fontCss(spec)), rows: E.pdfRows(spec, r), page2: E.productionPage(spec, r)}});
+        body: {base: b.base, art: E.proofArt(r, inlayRow().drawing, fontCss(spec)), rows: E.pdfRows(spec, r), page2: E.productionDetails(spec, r)}});
       toast(`Proof ${d.pf_number} made`);
       if (B === b) showView('proofs');
     } catch (e) { if (B === b) { lock(false); say(e.message); } else toast(e.message, true); }
@@ -320,14 +320,10 @@ if (typeof document !== 'undefined') (function () {
   }
   /* The same drawing and rows the PDF gets. */
   function proofPreview(href) {
-    const art = E.proofArt(R, href);
+    const art = E.proofArt(R, href), more = E.productionDetails(B.spec, R);
     el('proof').innerHTML = `<div class="pb-pbar">RFID Tag: ${esc(F().inlay.replace(/^([A-Za-z]+)-(\d+)(-\w+)?$/, '$1 $2') || '-')}</div><div class="pb-part">${art}</div>
       <div class="pb-pline">TAG PLACEMENT AS SEEN THROUGH THE FACE OF THE LABEL. TAG ORIENTATION MAY VARY.</div>
-      <dl>${E.pdfRows(B.spec, R).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
-    const p2 = E.productionPage(B.spec, R);
-    el('proof2').hidden = !p2;
-    if (p2) el('proof2').innerHTML = `<div class="pb-pbar">Production details</div>
-      ${p2.rows.length ? `<dl>${p2.rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}${p2.notes ? `<div class="pb-p2"><b>Notes</b><p>${esc(p2.notes)}</p></div>` : ''}`;
+      <dl>${[...E.pdfRows(B.spec, R), ...(more ? more.rows : [])].map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>${more && more.notes ? `<div class="pb-note"><b>Notes</b><p>${esc(more.notes)}</p></div>` : ''}`;
   }
   function showState() {
     if (!B) return;

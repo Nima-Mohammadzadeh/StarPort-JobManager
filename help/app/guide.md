@@ -157,7 +157,7 @@ A job with no UPC can't find its proof by itself. Open the job, press **Choose p
 
 To change a text item's words, size, font, bold, italic or underline, double-click it, or click it and press **Aa**. The label is drawn in the **Print color** you choose, here and on the proof.
 
-Fill in **Print settings** to print them on the proof's second page.
+Fill in **Print settings** to print them on the proof, under the other details.
 
 Don't have a detail yet? Tick **Waiting on customer** and press **Save draft**. The PDF can be made once everything is filled in.
 

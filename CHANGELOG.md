@@ -14,13 +14,14 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ## [Unreleased]
 
 ### Added
-- Proof builder: the label is drawn in the print color, on screen and on the proof. A color other than black is also named on the proof's second page.
-- Proof builder: print settings (font, print method, speed, darkness, rewind, human readable). They print on the proof's second page when filled in, and show in the proof's details.
+- Proof builder: the label is drawn in the print color, on screen and on the proof. A color other than black is also named in the proof's details.
+- Proof builder: print settings (font, print method, speed, darkness, rewind, human readable). They print on the proof when filled in, and show in the proof's details.
 - Proofs: a proof can replace another item's proof when an item number changes. The old one is superseded when the new one is approved, and undoing the approval brings it back.
 - Proofs: opening a proof warns when its PDF was changed after it was filed. The Proofs screen won't print a changed PDF.
 - Proofs: search by job number or ticket number.
 
 ### Changed
+- Proofs are always one page. Passwords, print settings and notes print under the other details instead of on a second page.
 - The first start after this update upgrades the database to version 16 and saves a copy of it first. 3.21.0 and older can't open the upgraded database.
 
 ## [3.21.0] - 2026-12-28

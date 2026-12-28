@@ -3502,7 +3502,7 @@ function closeProof(refocus = true) {
 function proofPrintRows(v) {
   if (!v || !v.spec) return [];
   try {
-    const spec = LabelEngine.cleanSpec(JSON.parse(v.spec)), two = LabelEngine.productionPage(spec, LabelEngine.render(spec));
+    const spec = LabelEngine.cleanSpec(JSON.parse(v.spec)), two = LabelEngine.productionDetails(spec, LabelEngine.render(spec));
     return [...(spec.fields.locking ? [['Locking status', spec.fields.locking]] : []), ...(two ? two.rows : [])];
   } catch (e) { return []; }
 }
