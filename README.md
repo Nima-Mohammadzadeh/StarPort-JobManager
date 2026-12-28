@@ -23,6 +23,9 @@ On the host PC, click **Update now** in the app's update alert (the app opened a
 running saves have finished, makes a backup, installs the release and starts it. `local.db`, `serial_registry`, `config.ini` and
 `backups` are yours and are never replaced.
 
+To let other PCs start an update, add `password = ...` under `[updates]` in `config.ini` on the host PC. Their alert then
+has a password box. The update runs on the host without asking there. Five wrong passwords lock other PCs out for 5 minutes.
+
 To go back to the version before, double-click **`revert.bat`**. If the update changed the database and work was entered
 since, it stops and says so, because going back would lose that work. Publish a fixed release and run `update.bat` instead.
 
