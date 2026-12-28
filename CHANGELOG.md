@@ -22,6 +22,11 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ### Fixed
 - Templates: the customer list reads the team's naming, Customer_UPC_LabelSize and Customer_NoUPC_LabelSize. Before, almost every template was listed under Other, and a job's saved copy (JOB-0104 - ...) showed as its own customer. Names that follow no pattern go by a known customer name at the start, or by the jobs that used the file or its UPC.
 
+## [3.21.0] - 2026-12-28
+
+### Changed
+- Big screens (1600px wide and up), such as the host PC, show the app at 110%.
+
 ## [3.20.0] - 2026-12-28
 
 ### Added
