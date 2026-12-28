@@ -1,6 +1,6 @@
 ---
 name: encoding-floor-sandbox
-description: Test and review Job Manager's encoding workflow (roll tracking, job drawer, rewind page, serial and EPC checks) in a throwaway sandbox with demo jobs, never the live database. Use when changing or reviewing UI or behaviour that encoding operators touch, when asked to "see the layout", "try it with demo data", "test the roll tracker", or before handing a change to the shop floor.
+description: Test and review Job Manager's encoding workflow (roll tracking, job drawer, serial and EPC checks) in a throwaway sandbox with demo jobs, never the live database. Use when changing or reviewing UI or behaviour that encoding operators touch, when asked to "see the layout", "try it with demo data", "test the roll tracker", or before handing a change to the shop floor.
 ---
 
 # Encoding floor sandbox
@@ -84,36 +84,8 @@ reset to `desktop` afterwards):
    state, tag-check results are announced (`aria-live`).
 10. **Console**: `read_console_messages` with `onlyErrors` is clean after the pass.
 
-Also glance at the Jobs drawer (Rolls section) and `/rewind` if the change touched shared roll
+Also glance at the Jobs drawer (Rolls section) if the change touched shared roll
 logic or helpers.
-
-## Floor page (Zebra handhelds, `/floor`)
-
-Design for 360x640 (also check 320x533). The demo seeds encoder names Sam, Priya and Dana. `/floor` shares the lookup and
-roll endpoints with `/rewind`; there is no scanner in the sandbox, so type a tag into the scan field (Playwright:
-`fill`, with no Enter, to prove auto-submit). Take EPCs from `GET /api/rewind/jobs/<id>` (`epc_start`). Restart the
-sandbox after editing `floor.html`: Flask keeps the template in memory. Run tests with
-`--basetemp=<scratch>`: every test copies the repo.
-
-1. **Names**: an empty Encoders list shows "No encoder names are set up" and no input; with names, tap one: it shows in the
-   header and survives a reload; tapping it re-opens the picker.
-2. **Scan is home**: the empty state says "Scan a tag" with a Browse jobs button. A valid EPC typed with no Enter shows its
-   roll in place within about a second; a different tag replaces the card straight away; the same tag is ignored for 1.5 s.
-3. **Rejections**: an unknown tag, or two different tags inside 400 ms, clear the card and show a red message with no buttons.
-4. **Roll actions**: one big primary button per state (Start, Complete, Resume, Reopen); Start asks for a printer (busy ones are
-   marked), Pause takes an optional note, Complete and Reopen need a second tap; each action shows a green
-   "Completed roll 4 as Sam" style line that clears itself; a roll finished elsewhere shows the server's "already done" message.
-5. **Dialogs**: a scan typed while a dialog is open does nothing; the dialog closes if the card changes.
-6. **Fit** (handheld density, 2026-11-14): the primary button is fully on screen in every state at 360x640 and 320x533; card
-   text is at least 12.5px (small badges at least 11px, serials at least 12px), buttons at least 44px high (the main one 46px),
-   the roll number at least 28px. Don't shrink buttons below 44px: mis-taps start on a handheld below that.
-7. **Offline**: set the browser offline: the banner shows, every action is disabled, and they return when it reconnects.
-8. **Browse**: Browse jobs, a job, a roll: its card shows on the home screen; Back returns.
-9. **Ticket**: type `40133` and Enter (and once without Enter): the job's roll list opens with "Scan a tag or tap a roll" and
-   any roll card is cleared; `99999` says "No job with ticket 99999"; an archived job's ticket says it is archived. On
-   `/rewind`, `40133` + Enter in the list's search box opens the job, typing without Enter only filters, and the scan box
-   inside a job also takes a ticket.
-10. **Scan test** (gear icon): a good tag stays on the test screen and shows "Found"; the raw text and length are shown.
 
 ## Templates page (mock BarTender library)
 
@@ -154,6 +126,6 @@ status / archived-date filters, search, Clear filters, and the empty state.
 
 ## Reporting
 
-State what you ran in the sandbox and what you did not (for example phone width, `/rewind`, a
+State what you ran in the sandbox and what you did not (for example phone width, a
 real scanner). Say clearly that nothing was tested against live data. Demo data changes made
 during testing (rolls you completed) are disposable: `--reset` restores them.

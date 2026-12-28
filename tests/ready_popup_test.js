@@ -29,7 +29,7 @@ test('no page lays the checklist out on itself', () => {
   assert.ok(!html.includes('readyBox(') && !html.includes('<details class="rdy"'));
 });
 test('no script or style is read as template code', () => {
-  for (const f of ['index.html', 'floor.html', '_proof_builder.html']) {
+  for (const f of ['index.html', '_proof_builder.html']) {
     const t = fs.readFileSync(path.join(__dirname, '..', 'templates', f), 'utf8');
     assert.deepStrictEqual([...t.matchAll(/\{#.{0,30}|\$\{\{.{0,30}/g)].map(x => x[0]), [], f);     // Jinja: a comment, and an expression
   }
