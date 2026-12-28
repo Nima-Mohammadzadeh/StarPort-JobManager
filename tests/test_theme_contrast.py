@@ -89,19 +89,6 @@ def test_main_page_text_is_readable(theme):
     assert not failures(t, pairs)
 
 
-@pytest.mark.parametrize("page", ["floor.html", "rewind.html"])
-@pytest.mark.parametrize("theme", THEMES)
-def test_handheld_text_is_readable(page, theme):
-    t = tokens(css(page) + css("_theme_mobile.html"), theme)
-    pairs = [(fg, bg) for fg in ("ink", "muted") for bg in ("canvas", "surface", "sunk")]
-    pairs += [(s, s + "-soft") for s in ("blue", "run", "green", "amber")]
-    pairs += [(s, "surface") for s in ("blue", "run", "green", "amber", "red")]
-    pairs += [(("on-fill", "#ffffff"), s) for s in ("blue", "run", "green", ("ok", "green"))]
-    if "hdr" in t:
-        pairs.append(("hdr-muted", "hdr"))
-    assert not failures(t, pairs)
-
-
 def test_every_theme_is_checked():
     """A theme added to the picker has to be added here, and to the script that sets it before the page paints."""
     picker = (TEMPLATES / "_theme_picker.html").read_text(encoding="utf-8")
@@ -110,7 +97,7 @@ def test_every_theme_is_checked():
     assert dict(re.findall(r"(\w+):'(light|dark)'", first_paint)) == THEMES
 
 
-@pytest.mark.parametrize("page", ["index.html", "floor.html", "rewind.html", "help_mobile.html"])
+@pytest.mark.parametrize("page", ["index.html"])
 def test_placeholders_use_the_theme(page):
     """The browser's own grey is too dark to read on the dark themes."""
     assert "::placeholder{color:var(--muted);opacity:1}" in css(page)

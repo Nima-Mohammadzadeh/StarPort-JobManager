@@ -24,6 +24,10 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ### Changed
 - Proofs are always one page. Passwords, print settings and notes print under the other details instead of on a second page.
 - The first start after this update upgrades the database to version 16 and saves a copy of it first. 3.21.0 and older can't open the upgraded database.
+- Settings: Tablets and handhelds is now Encoder names. The names are kept.
+
+### Removed
+- The rewind page for tablets and the floor page for Zebra handhelds, with their QR signs, settings and Help. Start, pause and complete rolls in Roll tracking.
 
 ## [3.21.0] - 2026-12-28
 

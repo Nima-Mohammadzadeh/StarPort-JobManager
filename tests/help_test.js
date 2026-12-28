@@ -1,4 +1,4 @@
-// Tests for the Help page renderer and search (templates/_help_md.html, shared by the desktop and handheld Help).
+// Tests for the Help page renderer and search (templates/_help_md.html).
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');

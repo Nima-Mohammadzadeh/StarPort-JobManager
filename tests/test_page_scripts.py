@@ -14,7 +14,7 @@ from collections import Counter
 
 import pytest
 
-PAGES = ["/", "/floor", "/rewind", "/help/m"]
+PAGES = ["/"]
 
 # Two script files may name the same thing only when it is listed here, as name: reason.
 SAME_NAME_ALLOWED = {}
