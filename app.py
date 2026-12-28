@@ -50,6 +50,7 @@ from jobmanager.proofs import proofs as PROOFS
 from jobmanager.proofs import proof_library as PLIB
 from jobmanager.proofs import proof_pdf as PROOF_PDF
 from jobmanager import proof_todo as PTODO
+from jobmanager import template_pictures as PICS
 from jobmanager.proofs import proof_followups as FOLLOW
 from jobmanager.proofs import proof_jobs as PJOBS
 from jobmanager.proofs import proof_files as PFILES
@@ -357,6 +358,8 @@ def get_settings() -> dict:
         s = {r["key"]: r["value"] for r in conn.execute("SELECT key, value FROM app_settings")}
     return {
         "btw_template_dir":      s.get("btw_template_dir") or DEFAULT_TEMPLATE_DIR,
+        "template_pictures_dir": s.get("template_pictures_dir", ""),
+        "template_pictures_make": s.get("template_pictures_make", "0") == "1",      # off until someone has tried it on this host PC
         "proof_files_look":      s.get("proof_files_look", "1") == "1",
         "default_overage_pct":   s.get("default_overage_pct", "0"),
         "backup_dir":            s.get("backup_dir", ""),
@@ -3772,16 +3775,6 @@ def copy_template(tid, job_dir, job_number):
     return {"dest_path": dest, "source": src}
 
 
-def _thumb_for(tid):
-    try:
-        for f in os.listdir(THUMBNAIL_DIR):
-            if os.path.splitext(f)[0] == str(tid):
-                return os.path.join(THUMBNAIL_DIR, f)
-    except OSError:
-        pass
-    return None
-
-
 # ── Template matching ─────────────────────────────────────────────────────────
 # Master Templates are named "<Customer>_<UPC or NoUPC>_<label size>.btw" (the team's naming), "<Customer> - <UPC>.btw" or
 # "<Customer> - <size / description>.btw". The UPC decides; customer, size, part #
@@ -3881,13 +3874,9 @@ def match_templates(upc="", customer="", label_size="", part_number="", limit=8)
         seen[k] = r; uniq.append(r)
     out = _prefer_newest(uniq)[:limit]
 
-    thumbs = set()
-    try:
-        thumbs = {os.path.splitext(f)[0] for f in os.listdir(THUMBNAIL_DIR)}
-    except OSError:
-        pass
+    settings, mine = get_settings(), PICS.added()
     for r in out:
-        r["has_thumb"] = str(r["id"]) in thumbs
+        r["has_thumb"] = bool(PICS.find(settings, r["id"], r["file_path"], mine))
 
     auto, confidence, ambiguous = None, None, False
     if out:
@@ -4054,11 +4043,11 @@ def _tpl_used_counts(conn):
     return used
 
 
-def _tpl_public(r, root, thumbs, used):
+def _tpl_public(r, root, pics, used):
     base = os.path.basename(r["file_path"])
     return {"id": r["id"], "name": r["name"], "file_name": base, "file_path": r["file_path"],
             "folder": _tpl_rel_dir(root, r["file_path"]), "size": r.get("file_size"),
-            "modified": r.get("file_mtime"), "has_thumb": str(r["id"]) in thumbs,
+            "modified": r.get("file_mtime"), "has_thumb": bool(PICS.find(pics[0], r["id"], r["file_path"], pics[1])),
             "used": used.get(base.lower(), 0)}
 
 
@@ -4123,11 +4112,8 @@ def _tpl_with_versions(items):
     return items
 
 
-def _thumb_ids():
-    try:
-        return {os.path.splitext(f)[0] for f in os.listdir(THUMBNAIL_DIR)}
-    except OSError:
-        return set()
+def _pics():
+    return get_settings(), PICS.added()
 
 
 @app.route("/api/templates")
@@ -4151,8 +4137,8 @@ def api_templates():
         total = conn.execute("SELECT COUNT(*) FROM btw_templates WHERE active=1").fetchone()[0]
         used = _tpl_used_counts(conn)
         who = _tpl_who(conn, _tpl_index(conn)) if customer else None
-    thumbs = _thumb_ids()
-    items = [_tpl_public(r, root, thumbs, used) for r in rows]
+    pics = _pics()
+    items = [_tpl_public(r, root, pics, used) for r in rows]
     if customer:
         items = [t for t in items if TGROUPS.key(who(t["name"], t["folder"], t["file_name"])) == customer]
     if folder is not None:
@@ -4238,9 +4224,10 @@ def api_template_detail(tid):
             """SELECT id, job_number, job_ticket, customer, status FROM jobs
            WHERE template_path IS NOT NULL AND lower(template_path) LIKE ? ORDER BY id DESC LIMIT 8""",
             (f"%- {base.lower()}",))]
-    t = _tpl_public(row, root, _thumb_ids(), used)
+    t = _tpl_public(row, root, _pics(), used)
     _tpl_with_versions([t])
-    pic = _thumb_for(tid)
+    t["picture"] = _picture(row)
+    pic = PICS.find(get_settings(), tid, row["file_path"])
     t["picture_date"] = datetime.fromtimestamp(os.path.getmtime(pic)).strftime("%Y-%m-%d %H:%M") if pic else None
     t["jobs"] = jobs
     t["versions"] = _tpl_versions(root, os.path.splitext(base)[0])
@@ -4617,7 +4604,25 @@ def _sync_templates() -> dict:
 @app.route("/api/templates/sync", methods=["POST"])
 def api_templates_sync():
     r = sync_templates()
+    if r["success"]:
+        threading.Thread(target=_make_pictures, daemon=True, name="template-pictures").start()
     return jsonify(r) if r["success"] else err(r["error"])
+
+
+def _make_pictures():
+    """Have BarTender make pictures for templates that have none, when that is switched on."""
+    settings = get_settings()
+    if not (settings["template_pictures_make"] and PICS.can_make()):
+        return
+    with DB.connect() as conn:
+        rows = [(r["id"], r["file_path"]) for r in conn.execute("SELECT id, file_path FROM btw_templates WHERE active=1 ORDER BY id DESC")]
+    try:
+        out = PICS.make_missing(settings, rows)
+    except PICS.PictureError as e:
+        print(f"  [TPL] pictures: {e}")
+        return
+    if out:
+        print(f"  [TPL] pictures: {sum(1 for w in out.values() if not w)} made, {sum(1 for w in out.values() if w)} not")
 
 
 def start_template_sync():
@@ -4628,6 +4633,8 @@ def start_template_sync():
                     if ok:
                         r = sync_templates()
                         print(f"  [TPL] {r['found']} templates, {r['added']} new" if r["success"] else f"  [TPL] {r['error']}")
+                        if r["success"]:
+                            _make_pictures()
             except Exception as e:
                 print(f"  [TPL] sync failed: {e}")
             time.sleep(6 * 3600)
@@ -4636,7 +4643,8 @@ def start_template_sync():
 
 @app.route("/api/templates/<int:tid>/thumbnail")
 def api_thumb_get(tid):
-    p = _thumb_for(tid)
+    row = _tpl_get(tid)
+    p = row and PICS.find(get_settings(), tid, row["file_path"])
     return send_file(p, max_age=0) if p else abort(404)
 
 
@@ -4660,9 +4668,33 @@ def api_thumb_delete(tid):
     return jsonify({"success": True})
 
 
+def _picture(row):
+    """What the pages say about a template's picture: {"id", "name", "has", "older", "making", "why", "can_make", "added"}."""
+    settings, mine = get_settings(), PICS.added()
+    p, (now, why) = PICS.find(settings, row["id"], row["file_path"], mine), PICS.state(row["file_path"])
+    return {"id": row["id"], "name": row["name"], "has": bool(p), "older": bool(p) and PICS.older(p, row["file_path"]), "making": now == "making",
+            "why": why, "can_make": PICS.can_make(), "added": row["id"] in mine}
+
+
+@app.route("/api/templates/<int:tid>/picture", methods=["GET", "POST"])
+def api_template_picture(tid):
+    """GET: is there a picture, or is one being made. POST {"replace"}: make one with BarTender on the host PC."""
+    row = _tpl_get(tid)
+    if not row:
+        return err("Template not found", 404)
+    if request.method == "GET":
+        return jsonify(_picture(row))
+    if not PICS.can_make():
+        return err("BarTender pictures can only be made when Job Manager runs on a Windows PC with BarTender.")
+    if not os.path.isfile(row["file_path"]):
+        return err("The template file is no longer on disk", 404)
+    PICS.make_soon(get_settings(), row["file_path"], json_body().get("replace") is True)
+    return jsonify(_picture(row)), 202
+
+
 @app.route("/api/jobs/<int:job_id>/label-picture")
 def api_job_label_picture(job_id):
-    """The print preview while building a proof from a job: its template's picture, when it has one."""
+    """The print preview while building a proof from a job: its template's picture. Without one, BarTender starts on it."""
     with DB.connect() as conn:
         job = _load_job(conn, job_id)
         rows = [dict(r) for r in conn.execute("SELECT * FROM btw_templates WHERE active=1")]
@@ -4673,7 +4705,13 @@ def api_job_label_picture(job_id):
     if not row and not base:
         best = match_templates(job["upc"] or "", job["customer"], job["label_size"] or "", job["part_number"] or "")["auto_id"]
         row = next((r for r in rows if r["id"] == best), None)
-    return jsonify({"id": row["id"], "name": row["name"], "has": bool(_thumb_for(row["id"]))} if row else {"id": None})
+    if not row:
+        return jsonify({"id": None})
+    p = _picture(row)
+    if not p["has"] and not p["making"] and not p["why"] and p["can_make"] and get_settings()["template_pictures_make"] and os.path.isfile(row["file_path"]):
+        PICS.make_soon(get_settings(), row["file_path"])
+        p["making"] = True
+    return jsonify(p)
 
 
 @app.route("/api/templates/<int:tid>/thumbnail", methods=["POST"])
@@ -4699,7 +4737,7 @@ def api_thumb_put(tid):
 def _thumb_save(tid, data, ext):
     """Store a template's picture and return its path. The old one is only dropped once the new one is on disk."""
     ext = next(e for e in (".png", ".jpg", ".jpeg", ".gif", ".webp") if e == ext)
-    old = _thumb_for(tid)
+    old = PICS.added().get(int(tid))
     os.makedirs(THUMBNAIL_DIR, exist_ok=True)
     path = inside(THUMBNAIL_DIR, f"{int(tid)}{ext}")
     tmp = path + ".saving"
@@ -4724,10 +4762,10 @@ def api_template_pictures_import():
     problem, matches, unmatched, bad = TZIP.read(f.stream, rows)
     if problem:
         return err(problem)
-    have, new, had = _thumb_ids(), [], []
+    settings, mine, new, had = get_settings(), PICS.added(), [], []
     for file, t, data in matches:
         item = {"file": file, "id": t["id"], "template": t["name"]}
-        (had if str(t["id"]) in have else new).append((item, data))
+        (had if PICS.find(settings, t["id"], t["file_path"], mine) else new).append((item, data))
     todo = new + had if replace else new
     if apply and todo:
         saved = []
@@ -4986,7 +5024,7 @@ def help_pdf():
 @app.route("/api/settings", methods=["POST"])
 def api_settings_save():
     data = json_body()
-    allowed = {"btw_template_dir", "default_overage_pct", "backup_dir",
+    allowed = {"btw_template_dir", "template_pictures_dir", "template_pictures_make", "default_overage_pct", "backup_dir",
                "backup_interval_hours", "backup_auto", "backup_keep", "rewind_base_url", "printers",
                "encoders", "auto_archive_hours", "auto_archive_cancelled", "proof_files_look", FORECAST.SETTING}
     for k, label in (("backup_interval_hours", "Hours between backups"), ("backup_keep", "Backups to keep")):
@@ -5001,7 +5039,7 @@ def api_settings_save():
         _overage(data.get("default_overage_pct"))
     except ValueError as e:
         return err(str(e))
-    for k in ("btw_template_dir", "backup_dir", "rewind_base_url"):
+    for k in ("btw_template_dir", "template_pictures_dir", "backup_dir", "rewind_base_url"):
         if not isinstance(data.get(k, ""), (str, type(None))):
             return err("Folders and addresses must be text")
     if FORECAST.SETTING in data:
@@ -5017,7 +5055,7 @@ def api_settings_save():
         for k, v in data.items():
             if k in allowed:
                 v = "" if v is None else v
-                if k in ("backup_auto", "auto_archive_cancelled", "proof_files_look"):
+                if k in ("backup_auto", "auto_archive_cancelled", "template_pictures_make", "proof_files_look"):
                     v = "1" if v in (True, "1", 1, "true") else "0"
                 if k == "printers":
                     v = clean_printers(v)

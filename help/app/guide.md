@@ -195,6 +195,8 @@ Open a template to see **Other files for the same label**, newest first.
 
 **Remove added picture** takes off a wrong picture. The template file isn't changed.
 
+A template with no picture can get one: open it and press **Make it with BarTender**. It works when the host PC has BarTender.
+
 To change one:
 
 1. Open it and press **Download .btw to edit in BarTender**.
