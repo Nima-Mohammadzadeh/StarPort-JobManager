@@ -85,7 +85,9 @@
       go(d) { if (!this.can(d)) return null; at += d; last = 0; return list[at]; },
     };
   }
-  return {blank, specFromProof, startFrom, readSpecFile, pdfBlock, withFont, history};
+  /* "c8102e" -> "#c8102e", or '' when it isn't a color */
+  const hexOf = t => { const m = /^\s*#?([0-9a-f]{6})\s*$/i.exec(t); return m ? '#' + m[1].toLowerCase() : ''; };
+  return {hexOf, blank, specFromProof, startFrom, readSpecFile, pdfBlock, withFont, history};
 });
 
 /* ---------------------------------------------------------------- the screen ---------------------------------------------------------------- */
@@ -95,7 +97,7 @@ if (typeof document !== 'undefined') (function () {
   const el = id => document.getElementById('pb-' + id), view = document.getElementById('v-proofbuilder');
   const STD_SERIAL = '26000000001', STEPS = ['', 'Label', 'Encoding', 'Review and proof'];
   /* B: the open label. saved is the label as last saved or opened (null: never), base the draft text the server has. */
-  let B = null, R = null, INLAYS = [], HOST_FONTS = [], HIST = null, qrAsked = false;
+  let B = null, R = null, INLAYS = [], PANTONE = [], HOST_FONTS = [], HIST = null, qrAsked = false;
   const text = () => JSON.stringify(B.spec), dirty = () => !!B && text() !== B.saved;
   const fonts = window.LabelFonts, render = spec => L.withFont(E.render(spec), E.fontsUsed(spec), fonts.ready), fontCss = spec => E.fontsUsed(spec).map(fonts.css).join('');
   const F = () => B.spec.fields, inlayRow = () => INLAYS.find(i => i.name === F().inlay) || {};
@@ -111,6 +113,7 @@ if (typeof document !== 'undefined') (function () {
     if (pictureJob) showPicture(b, pictureJob);
     window.scrollTo(0, 0);
     fonts.list().then(() => { if (B === b) fillFonts(); }).catch(() => {});
+    api('/api/proofs/pantone').then(d => { PANTONE = d.colors || []; if (B === b) fillColors(); }).catch(e => toast(e.message, true));
     try { const rows = await api('/api/inlays'); if (B !== b) return; INLAYS = rows; fillInlays(); draw(); if (!el('sheet').hidden) sheetRows(); } catch (e) { toast(e.message, true); }
     api('/api/proofs?per=1').then(d => { document.getElementById('dl-pr-customers').innerHTML = (d.customers || []).map(c => `<option value="${esc(c)}">`).join(''); }).catch(() => {});
   }
@@ -213,11 +216,53 @@ if (typeof document !== 'undefined') (function () {
       fontAsked.add(n); fonts.load(n).then(ok => { if (ok && B && E.fontsUsed(B.spec).includes(n)) draw(); }).finally(() => fontAsked.delete(n));
     });
   }
+  /* The ribbon colors, then the team's Pantone list, and the label's own color even when it has left the list. */
+  function fillColors() {
+    const f = F(), cur = f.printcolor, plain = RIBBONS(), mine = {name: cur, hex: f.printhex, ribbon: f.printribbon};
+    const pantone = PANTONE.map(c => c.name === cur ? mine : c), other = cur && !plain.includes(cur) && !pantone.includes(mine);
+    if (other) pantone.push(mine);
+    const group = (t, list) => list.length ? `<optgroup label="${t}">${options(list, cur)}</optgroup>` : '';
+    el('printcolor').innerHTML = group('Ribbon', plain.map(c => [c, c])) + group('Pantone', pantone.map(c => [c.name, c.name]))
+      + '<option value="+">Add a Pantone color…</option>';
+    const on = cur.startsWith('PANTONE ');
+    el('pantone').hidden = !on; if (on) { el('swatch').style.background = f.printhex; el('panrib').textContent = f.printribbon ? `${f.printribbon} ribbon` : 'No ribbon picked'; }
+    el('pandrop').hidden = !PANTONE.some(c => c.name === cur);
+  }
+  const RIBBONS = () => ['Black', ...((META && META.colored_ribbons) || []).map(c => c.color)];
+  function pickColor(name) {
+    const c = PANTONE.find(x => x.name === name) || {};
+    Object.assign(F(), {printcolor: name, printhex: c.hex || '', printribbon: c.ribbon || ''}); fillColors(); draw();
+  }
+  async function pantoneForm(c) {
+    const b = B, box = id => document.getElementById(id);
+    const html = `<div class="pb-fld"><label class="f">Pantone number or name<input class="i" id="pan-name" maxlength="50" placeholder="186 C" autocomplete="off" value="${esc(c.name || '')}"${c.name ? ' readonly' : ''}></label>
+      <label class="f">Screen color<span class="pb-hex"><input type="color" id="pan-pick" aria-label="Pick the screen color" value="${esc(c.hex || '#000000')}"><input class="i data" id="pan-hex" maxlength="7" placeholder="#C8102E" autocomplete="off" value="${esc(c.hex || '')}"></span></label>
+      <div class="pb-hint">Copy the hex value from your Pantone guide or Pantone Connect.</div>
+      <label class="f">Ribbon to print it with<select class="i" id="pan-ribbon">${options([['', 'Not picked yet'], ...RIBBONS().map(r => [r, r])], c.ribbon || '')}</select></label>
+      <div class="pb-hint">The label prints in the ribbon's own color, so check that it is close enough.</div></div>`;
+    let body;
+    const asked = ask({title: c.name ? `Edit ${c.name}` : 'Add a Pantone color', html, ok: 'Save color', run: () => {
+      const name = box('pan-name').value.trim(), hex = L.hexOf(box('pan-hex').value);
+      if (!name) throw new Error('Type the Pantone number or name.');
+      if (!hex) throw new Error('The screen color must look like #C8102E.');
+      body = {name, hex, ribbon: box('pan-ribbon').value};
+    }});
+    box('pan-pick').oninput = () => { box('pan-hex').value = box('pan-pick').value; };
+    box('pan-hex').oninput = () => { const h = L.hexOf(box('pan-hex').value); if (h) box('pan-pick').value = h; };
+    if (!await asked) return;
+    try {
+      const d = await api('/api/proofs/pantone', {method: 'POST', body}); PANTONE = d.colors;
+      if (B === b) pickColor(d.color.name);
+    } catch (e) { toast(e.message, true); }
+  }
+  el('panedit').onclick = () => pantoneForm({name: F().printcolor, hex: F().printhex, ribbon: F().printribbon});
+  el('pandrop').onclick = async () => {
+    const b = B, name = F().printcolor;
+    if (!await ask({title: `Remove ${name} from the list?`, text: 'Labels that already use it keep it.', ok: 'Remove'})) return;
+    try { PANTONE = (await api('/api/proofs/pantone', {method: 'DELETE', body: {name}})).colors; if (B === b) fillColors(); } catch (e) { toast(e.message, true); }
+  };
   function fillForm() {
-    const colours = ['Black', ...((META && META.colored_ribbons) || []).map(c => c.color)];
-    if (F().printcolor && !colours.includes(F().printcolor)) colours.push(F().printcolor);
-    el('printcolor').innerHTML = options(colours.map(c => [c, c]), F().printcolor);
-    fillInlays(); fillFonts();
+    fillColors(); fillInlays(); fillFonts();
     view.querySelectorAll('[data-f]').forEach(i => { i.value = F()[i.dataset.f]; });
     view.querySelectorAll('[data-c]').forEach(i => { i.checked = B.spec.checks[i.dataset.c]; });
   }
@@ -235,6 +280,7 @@ if (typeof document !== 'undefined') (function () {
   function onInput(e) {
     const i = e.target, f = i.dataset.f;
     if (!B) return;
+    if (f === 'printcolor') { if (i.value === '+') { fillColors(); pantoneForm({}); } else pickColor(i.value); return; }
     if (f) {
       if ((f === 'cw' || f === 'ch') && B.spec.size !== 'C') { sizeMsg('Switched to a custom size.' + moved()); setSize('C', R.v, F().inlay); }
       F()[f] = i.value;

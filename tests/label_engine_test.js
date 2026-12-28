@@ -160,6 +160,23 @@ test('a color that may not scan, or is not listed, is a warning', () => {
   assert.deepStrictEqual([warned(3, 'Red'), warned(1, '"><b>')], [['warn A'], ['warn "><b>']]);
   assert.ok(!E.render(specFor('L', 1, {printcolor: '"><b>'})).inner.includes('<b>'));
 });
+test('a Pantone color brings its own screen color and says when it has no ribbon', () => {
+  const pan = (printhex, v = 1, more = {}) => specFor('L', v, {printcolor: 'PANTONE 186 C', printhex, printribbon: 'Red', ...more});
+  const issues = s => E.render(s).issues.filter(i => i.field === 'printcolor').map(i => i.text);
+  assert.match(texts(E.render(pan('#c8102e')), 'desc'), /fill="#c8102e"/);
+  assert.deepStrictEqual(E.productionDetails(pan('#c8102e'), E.render(pan('#c8102e'))).rows, [['Print Color', 'PANTONE 186 C']]);
+  assert.deepStrictEqual(issues(pan('#c8102e')), []);
+  assert.match(issues(pan('#c8102e', 1, {printribbon: ''})).join(), /No ribbon is picked for PANTONE 186 C/);
+  assert.match(issues(pan('#c8102e', 3)).join(), /PANTONE 186 C barcode may not scan/);
+  assert.deepStrictEqual(issues(pan('#10069f', 3)), []);                               // dark blue scans
+  const pale = E.render(pan('#f6eb61'));
+  assert.ok(pale.onGray && /fill="#4b5563"/.test(pale.inner));
+  assert.ok(E.render(specFor('L', 1, {printcolor: 'constructor'})).inner);
+  const bad = E.render(pan('"><script>'));
+  assert.ok(!bad.inner.includes('script') && bad.issues.some(i => /not a listed print color/.test(i.text)));
+  assert.deepStrictEqual(E.cleanSpec(pan('#c8102e', 1, {printcolor: 'Red'})).fields.printhex, '');
+  assert.strictEqual(E.cleanSpec(pan('#c8102e')).fields.printhex, '#c8102e');
+});
 test('arrows give inches and millimetres', () =>
   assert.match(E.proofArt(E.render(specFor('W', 1)), null), /3 in[\s\S]*76\.2 mm/));
 test('the antenna is behind the print; without a drawing it is an outline', () => {

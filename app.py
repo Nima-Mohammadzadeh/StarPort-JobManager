@@ -53,6 +53,7 @@ from jobmanager import proof_todo as PTODO
 from jobmanager.proofs import proof_followups as FOLLOW
 from jobmanager.proofs import proof_jobs as PJOBS
 from jobmanager.proofs import proof_files as PFILES
+from jobmanager.proofs import pantone as PANTONE
 from safe import explain, inside
 from jobmanager.output import rollprint as ROLLPRINT
 from jobmanager import holds as HOLDS
@@ -1515,6 +1516,25 @@ def api_proofs_todo():
         out["followups"] = FOLLOW.overdue_count(conn, datetime.now())
         out["files"] = PFILES.count(conn)
     return jsonify(out)
+
+
+@app.route("/api/proofs/pantone")
+def api_pantone_colors():
+    with DB.connect() as conn:
+        return jsonify({"colors": PANTONE.colors(conn), "ribbons": PANTONE.RIBBON_COLORS})
+
+
+@app.route("/api/proofs/pantone", methods=["POST"])
+def api_pantone_save():
+    d = json_body()
+    out = _proof_write(lambda c, now, who: PANTONE.save(c, d.get("name"), d.get("hex"), d.get("ribbon")))
+    return jsonify({"color": out[0], "colors": out[1]}) if isinstance(out[0], dict) else out
+
+
+@app.route("/api/proofs/pantone", methods=["DELETE"])
+def api_pantone_remove():
+    name = json_body().get("name")
+    return jsonify({"colors": _proof_write(lambda c, now, who: PANTONE.remove(c, name))})
 
 
 @app.route("/api/proofs/for-job")

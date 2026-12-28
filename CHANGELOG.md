@@ -15,6 +15,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ### Added
 - Proof builder: the label is drawn in the print color, on screen and on the proof. A color other than black is also named in the proof's details.
+- Proof builder: pick the print color by Pantone number from a list your team fills in, with its screen color and the ribbon to print it with. The label is drawn in that color and the proof names it.
 - Proof builder: print settings (font, print method, speed, darkness, rewind, human readable). They print on the proof when filled in, and show in the proof's details.
 - Proofs: a proof can replace another item's proof when an item number changes. The old one is superseded when the new one is approved, and undoing the approval brings it back.
 - Proofs: opening a proof warns when its PDF was changed after it was filed. The Proofs screen won't print a changed PDF.

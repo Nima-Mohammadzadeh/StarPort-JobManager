@@ -833,7 +833,8 @@ def by_upc(conn):
     than the approved one is awaiting approval. Drafts don't count, and a proof with neither is left out."""
     proofs = {}
     for v in conn.execute("""SELECT p.id, p.customer, p.item, p.label_size, p.inlay, p.description, v.pf_number, v.state, v.pdf_path, v.sha256,
-                                    COALESCE(v.approved_on, v.proof_date, '') AS date, json_extract(v.spec, '$.fields.printcolor') AS color
+                                    COALESCE(v.approved_on, v.proof_date, '') AS date, json_extract(v.spec, '$.fields.printcolor')
+                                      || CASE WHEN json_extract(v.spec, '$.fields.printribbon') <> '' THEN ' (' || json_extract(v.spec, '$.fields.printribbon') || ' ribbon)' ELSE '' END AS color
                                FROM proofs p JOIN proof_versions v ON v.proof_id=p.id
                               WHERE v.state IN ('approved','awaiting') ORDER BY p.id, v.n"""):
         p = proofs.setdefault(v["id"], {"id": v["id"], "item": v["item"], "customer": v["customer"], "approved": None, "waiting": False})
