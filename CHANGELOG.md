@@ -20,6 +20,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Job details and Roll tracking say how much production time is left, what is slowing the job down, how sure the estimate is and when it was worked out. It is an estimate for encoding only and changes nothing on the job.
 - Needs attention lists jobs that are likely to miss their due date.
 - Settings > Production hours: work days, shifts and days closed. The forecast needs these before it gives a finish time.
+- New job and the job pane warn when the proof's UPC or label size doesn't match the job.
 
 ## [3.19.0] - 2026-12-28
 
