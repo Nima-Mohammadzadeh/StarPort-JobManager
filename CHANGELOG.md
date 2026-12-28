@@ -13,6 +13,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Templates: pictures also come from the Template Pictures folder. When a template has none, Make it with BarTender makes one on the host PC. Settings can do this by itself for new templates; it is off until you switch it on.
+
 ### Changed
 - Templates: the page opens on pictures, newest first, and each card says when the file was last changed. The list view has a Last modified column. Customers on the left have initials and when they were last updated. The Folders switch only shows when templates are kept in folders.
 

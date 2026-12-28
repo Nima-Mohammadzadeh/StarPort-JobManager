@@ -2024,6 +2024,9 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <p class="d">Apply to everyone using the app.</p>
       <div class="stack">
         <label class="f">Master Templates folder<input class="i" id="s-btw" placeholder="Z:\3 Encoding and Printing Files\Master Templates"></label>
+        <label class="f">Template Pictures folder<input class="i" id="s-pics" placeholder="Template Pictures, beside Master Templates"><span class="hint">Pictures with the same folders and names as the templates.</span></label>
+        <div><label class="pb-wait" style="margin:0"><input type="checkbox" id="s-picmake"> Make a picture with BarTender when a template has none</label>
+          <p class="d" style="margin:4px 0 0">Needs BarTender on the host PC. Try one first: open a template on the Templates page and press Make it with BarTender. Up to 10 are made each time the folder is checked.</p></div>
         <label class="pb-wait" style="margin:0"><input type="checkbox" id="s-prooflook"> Look for new proof PDFs in the customer folders every 30 minutes</label>
         <div class="grid3"><label class="f">Default overage %<input class="i" id="s-ovg" type="number" min="0" max="100" step="0.5"></label>
           <label class="f">Archive completed jobs after (hours)<input class="i" id="s-autoarch" type="number" min="0" max="8760" step="1"><span class="hint">0 turns it off. Jobs marked Complete move to the Archive by themselves.</span></label>
@@ -5464,6 +5467,8 @@ function tlRenderDetail(t) {
       <input type="file" accept="image/*" hidden onchange="tlPreview(${t.id}, this)"></label>
       ${t.added_picture ? `<button type="button" class="btn sm quiet" onclick="tlPictureRemove()">Remove added picture</button>` : ''}
       ${t.has_thumb ? '<button type="button" class="btn sm quiet" onclick="tlShowPicture(TL.cur)">Full size</button>' : ''}
+      ${t.picture.can_make && !t.picture.added && !t.missing ? `<button type="button" class="btn sm quiet" ${t.picture.making ? 'disabled' : ''} onclick="tlMakePicture(this)">${t.picture.making ? 'BarTender is making it…' : t.has_thumb ? 'Make it again with BarTender' : 'Make it with BarTender'}</button>` : ''}
+      ${t.picture.older ? '<p class="td-note">The template was changed after this picture was made.</p>' : ''}${t.picture.why && !t.picture.making ? `<p class="td-note">No new picture: ${esc(t.picture.why)}</p>` : ''}
       <p class="td-note" style="margin-top:2px">Or copy a picture and press Ctrl+V here.</p></div>
     <h2>${esc(t.name)}</h2>
     <div class="td-mod"><span>Last modified</span><b>${t.modified ? esc(tlDate(t.modified) + ', ' + t.modified.slice(11, 16)) : 'Not known'}</b>${t.modified ? `<small>${esc(tlAge(t.modified))}${t.newer ? '' : ' · newest file for this label'}</small>` : ''}</div>
@@ -5480,6 +5485,21 @@ function tlRenderDetail(t) {
     ${t.same_label.length ? `<div class="td-sec"><h3>Other files for the same label</h3><ul>${t.same_label.map(f => `<li><a role="button" tabindex="0" onclick="tlSelect(${f.id})" onkeydown="if(event.key==='Enter')tlSelect(${f.id})" title="${esc(f.folder || 'Top level')}">${esc(f.name)}</a><span class="sub" style="white-space:nowrap">${esc(day(f.modified))}</span></li>`).join('')}</ul></div>` : ''}
     <div class="td-sec"><h3>Used on jobs</h3>${t.jobs.length ? `<ul>${t.jobs.map(j => `<li><a onclick="openJob(${j.id})">${esc(j.customer || '')} ${esc(j.job_ticket || j.job_number)}</a><span class="sub">${esc(j.status)}</span></li>`).join('')}</ul>${jobsMore > 0 ? `<p class="td-note">and ${fmt(jobsMore)} more</p>` : ''}` : '<p class="td-note">No job has copied this template yet.</p>'}</div>
     <div class="td-sec"><h3>Previous versions</h3>${t.versions.length ? `<ul>${t.versions.map(v => `<li><a href="/api/templates/${t.id}/versions/${encodeURIComponent(v.file)}">${esc(v.modified)}</a><span class="sub">${kb(v.size)}</span></li>`).join('')}</ul>` : '<p class="td-note">None. Replacing the file saves the old one here.</p>'}</div>`;
+}
+async function tlMakePicture(btn) {
+  const t = TL.cur;
+  if (t.has_thumb && !await ask({title: `Replace the picture of ${t.name}?`, text: 'BarTender makes a new one and it replaces the file in the Template Pictures folder. The template is not changed.', ok: 'Replace picture'})) return;
+  btn.disabled = true;
+  try { await api(`/api/templates/${t.id}/picture`, {method: 'POST', body: {replace: t.has_thumb}}); } catch (e) { toast(e.message, true); btn.disabled = false; return; }
+  tlWaitPicture(t.id);
+}
+/* Look every few seconds until BarTender is done, while this template is still the one on the page. */
+async function tlWaitPicture(id, tries = 0) {
+  if (TL.sel !== id) return;
+  let p; try { p = await api(`/api/templates/${id}/picture`); } catch (_) { return; }
+  if (TL.sel !== id) return;
+  if (p.making && tries < 60) { if (!tries) await tlSelect(id); setTimeout(() => tlWaitPicture(id, tries + 1), 3000); return; }
+  TL.v = Date.now(); toast(p.why ? 'No picture: ' + p.why : 'Picture made', !!p.why); await tlRefresh(id);
 }
 function tlCopyPath() { return copyAndSay(TL.cur.file_path, 'Path copied'); }
 
@@ -5620,7 +5640,7 @@ async function syncTemplates(btn) {
 /* ───────────────────────── settings ───────────────────────── */
 async function loadSettings() {
   await loadMeta(); const s = META.settings;
-  $('#s-operator').value = operator(); $('#s-btw').value = s.btw_template_dir; $('#s-prooflook').checked = s.proof_files_look; $('#s-ovg').value = s.default_overage_pct; $('#s-autoarch').value = s.auto_archive_hours; $('#s-autoarch-cx').checked = s.auto_archive_cancelled;
+  $('#s-operator').value = operator(); $('#s-btw').value = s.btw_template_dir; $('#s-pics').value = s.template_pictures_dir; $('#s-picmake').checked = s.template_pictures_make; $('#s-prooflook').checked = s.proof_files_look; $('#s-ovg').value = s.default_overage_pct; $('#s-autoarch').value = s.auto_archive_hours; $('#s-autoarch-cx').checked = s.auto_archive_cancelled;
   $('#s-bdir').value = s.backup_dir; $('#s-bint').value = s.backup_interval_hours; $('#s-bkeep').value = s.backup_keep; $('#s-bauto').value = s.backup_auto ? '1' : '0';
   $('#s-printers').value = s.printers || ''; $('#s-encoders').value = s.encoders || '';
   loadDataPanel(); loadBackups(); showHelperState(); showPrintState(); loadRewind(); loadFloorLink();
@@ -5660,7 +5680,7 @@ function setSettingsSection(k) {
 }
 async function saveShared(btn) {
   btn.disabled = true;
-  try { await api('/api/settings', {method: 'POST', body: {btw_template_dir: $('#s-btw').value.trim(), proof_files_look: $('#s-prooflook').checked, default_overage_pct: $('#s-ovg').value || 0, auto_archive_hours: $('#s-autoarch').value === '' ? 32 : $('#s-autoarch').value, auto_archive_cancelled: $('#s-autoarch-cx').checked}}); await loadMeta(); toast('Shared settings saved'); }
+  try { await api('/api/settings', {method: 'POST', body: {btw_template_dir: $('#s-btw').value.trim(), template_pictures_dir: $('#s-pics').value.trim(), template_pictures_make: $('#s-picmake').checked, proof_files_look: $('#s-prooflook').checked, default_overage_pct: $('#s-ovg').value || 0, auto_archive_hours: $('#s-autoarch').value === '' ? 32 : $('#s-autoarch').value, auto_archive_cancelled: $('#s-autoarch-cx').checked}}); await loadMeta(); toast('Shared settings saved'); }
   catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
 }
 async function saveEncoders() {
