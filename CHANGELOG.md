@@ -13,6 +13,14 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Changed
+- Templates: the page opens on pictures, newest first, and each card says when the file was last changed. The list view has a Last modified column. Customers on the left have initials and when they were last updated. The Folders switch only shows when templates are kept in folders.
+
+### Fixed
+- Templates: the customer list reads the team's naming, Customer_UPC_LabelSize and Customer_NoUPC_LabelSize. Before, almost every template was listed under Other, and a job's saved copy (JOB-0104 - ...) showed as its own customer. Names that follow no pattern go by a known customer name at the start, or by the jobs that used the file or its UPC.
+
+## [3.19.0] - 2026-12-28
+
 ### Added
 - Proofs: a two-year renewal check. An approved proof whose artwork or approval is over two years old shows Renewal required, one with 90 days left shows its renew by date, and one with no approval date shows Approval not documented. The Archive has a Renewal filter, and the proof says what to do.
 - Proofs: Record approval writes down the date a customer approved an imported proof. It doesn't renew a proof that is over two years old.
@@ -31,10 +39,6 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ### Changed
 - Ready to run: a job with no UPC and no proof now shows an open Proof line. Choose its proof, or close it with No proof needed.
 - The first start after this update upgrades the database to version 15 and saves a copy of it first. 3.18.0 and older can't open the upgraded database.
-- Templates: the page opens on pictures, newest first, and each card says when the file was last changed. The list view has a Last modified column. Customers on the left have initials and when they were last updated. The Folders switch only shows when templates are kept in folders.
-
-### Fixed
-- Templates: the customer list reads the team's naming, Customer_UPC_LabelSize and Customer_NoUPC_LabelSize. Before, almost every template was listed under Other, and a job's saved copy (JOB-0104 - ...) showed as its own customer. Names that follow no pattern go by a known customer name at the start, or by the jobs that used the file or its UPC.
 
 ## [3.18.0] - 2026-12-28
 
