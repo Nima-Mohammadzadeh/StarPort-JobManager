@@ -79,14 +79,17 @@ def init_schema(conn):
 
 
 def rows(conn, section) -> list:
-    """Everything the section lists, then anything else counted: rolls on hand, reorder point and state
-    ("low", "ok", or None without a reorder point)."""
+    """Everything the section lists, then anything else that has rolls or a reorder point: rolls on hand, reorder
+    point, state ("low", "ok", or None without a reorder point) and whether it was ever counted."""
     init_schema(conn)
     stock = {(_key(r["item"]), r["width"]): dict(r)
              for r in conn.execute("SELECT * FROM inventory_stock WHERE section=? ORDER BY item", (section.key,))}
     listed = {(_key(item), width): (item, width, color) for item, width, color in section.items(conn)}
-    for key, s in stock.items():
-        listed.setdefault(key, (s["item"], s["width"], None))
+    for key, s in stock.items():                     # one taken off the lists goes once nothing is left to say
+        if s["on_hand"] or s["reorder_at"] is not None:
+            listed.setdefault(key, (s["item"], s["width"], None))
+    counted = {(_key(r["item"]), r["width"])
+               for r in conn.execute("SELECT item, width FROM inventory_log WHERE section=?", (section.key,))}
     keys = listed if section.has_width else sorted(listed)         # ribbons keep the pick-list order
     out = []
     for key in keys:
@@ -94,6 +97,7 @@ def rows(conn, section) -> list:
         on_hand = s.get("on_hand") or 0
         reorder = section.reorder_at if s.get("reorder_at") is None else s["reorder_at"]
         out.append({"item": item, "width": width, "color": color, "on_hand": on_hand, "reorder_at": reorder,
+                    "counted": key in counted,
                     "state": None if reorder is None else "low" if on_hand < reorder else "ok"})
     return out
 
@@ -153,7 +157,7 @@ def change(conn, section, item, width, data, who) -> float:
         VALUES (?,?,?,?,?,?,?) ON CONFLICT(section, item, width) DO UPDATE SET on_hand=excluded.on_hand,
         reorder_at=excluded.reorder_at, updated_at=excluded.updated_at, updated_by=excluded.updated_by""",
                  (*where, after, reorder, now, who))
-    if after != before:
+    if after != before or count is not None:          # a count of 0 is a count too: restore goes by the history
         why = "counted" if add is None else "received" if add > 0 else "used"
         conn.execute("INSERT INTO inventory_log (ts, section, item, width, change, on_hand, who, note) VALUES (?,?,?,?,?,?,?,?)",
                      (now, *where, round(after - before, 2), after, who, why))

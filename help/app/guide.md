@@ -190,10 +190,10 @@ The first serial is the last number the customer ever used, plus 1. Check their 
 
 Rolls of ribbon and inlays on hand, under **Roll tracking**. Click **Ribbon** or **Inlays** to switch.
 
-- **On hand** is what you counted. Type over it to correct it.
+- **On hand** is what you counted. Type over it to correct it. It's blank until counted: type 0 if there are none.
 - **+ In** when rolls arrive, **− Out** when they're used. Finishing a job doesn't take rolls off.
 - **Reorder** shows when fewer rolls are left than **Reorder at**. Ribbon starts at 12. An inlay has no status until you give it a number.
-- Inlays are listed from **Settings > Inlays** and the stock list.
+- Inlays are listed from **Settings > Inlays** and the stock list. One taken off both stays while it has rolls or a reorder point.
 - **Recent changes** shows who changed what. The name is the one set on that PC in Settings.
 - **Export to Excel** saves a stock sheet and a history sheet for ribbon and for inlays.
 

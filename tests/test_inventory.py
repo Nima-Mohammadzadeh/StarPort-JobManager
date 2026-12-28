@@ -81,6 +81,29 @@ def test_an_inlay_keeps_one_count_however_it_is_typed(api):
     assert _row(api, "inlays", "Dogbone")["on_hand"] == 5
 
 
+def test_a_count_of_zero_is_a_count(api):
+    _inlay(api, "Dogbone")
+    row = lambda: _row(api, "inlays", "Dogbone")
+    assert row()["counted"] is False
+    _post(api, "inlays", reorder_at=2)
+    assert row()["counted"] is False                           # a reorder point is not a count
+    assert _post(api, "inlays", item="DOGBONE", on_hand=0).status_code == 200
+    assert (row()["counted"], row()["on_hand"]) == (True, 0)
+    assert [(e["change"], e["on_hand"], e["note"]) for e in _all(api)["inlays"]["log"]] == [(0, 0, "counted")]
+
+
+@pytest.mark.parametrize("left, stays", [({}, False), ({"on_hand": 2}, True), ({"reorder_at": 3}, True), ({"reorder_at": 0}, True)])
+def test_a_removed_inlay_at_zero_is_no_longer_listed(api, left, stays):
+    _inlay(api, "Old Name")
+    _post(api, "inlays", item="Old Name", on_hand=5)
+    _post(api, "inlays", item="Old Name", add=-5)
+    if left:
+        _post(api, "inlays", item="Old Name", **left)
+    assert api.delete("/api/inlays/Old%20Name").status_code == 200
+    assert ("Old Name" in [r["item"] for r in _rows(api, "inlays")]) == stays
+    assert "Old Name" in [e["item"] for e in _all(api)["inlays"]["log"]]      # the history stays
+
+
 # ── counting ──────────────────────────────────────────────────────────────────
 def test_count_receive_use_and_the_ribbon_states(api):
     assert (_row(api)["reorder_at"], _row(api)["state"]) == (12, "low")
@@ -287,6 +310,25 @@ def test_restore_with_only_reorder_points_here_brings_the_counts_back(jm, api, c
     assert _counts(jm) == {("inlays", "Dogbone"): (9 if counted_at_backup_time else 0, 2), ("inlays", "Here"): (0, 3),
                            ("inlays", "Old"): (0, 7)}
     assert _history(jm, "inlays") == ([9] if counted_at_backup_time else [])
+
+
+def test_restore_keeps_a_count_of_zero(jm, api):
+    _post(api, "inlays", on_hand=9, reorder_at=4)
+    backup = _backup(jm)
+    _wipe(jm)
+    _post(api, "inlays", on_hand=0)                                        # "we have none", never counted here before
+    _restore(jm, backup)
+    assert _counts(jm) == {("inlays", "Dogbone"): (0, None)} and _history(jm, "inlays") == [0]
+
+
+def test_restore_keeps_the_backups_reorder_point_over_a_blank_one_here(jm, api):
+    _post(api, "inlays", on_hand=9, reorder_at=4)
+    backup = _backup(jm)
+    _wipe(jm)
+    _post(api, "inlays", reorder_at=2)
+    _post(api, "inlays", reorder_at="")                                    # set and cleared again, nothing counted
+    _restore(jm, backup)
+    assert _counts(jm) == {("inlays", "Dogbone"): (9, 4)}
 
 
 @pytest.mark.parametrize("counted", [(), ("ribbon",), ("inlays",)])

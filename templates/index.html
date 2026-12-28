@@ -6727,6 +6727,7 @@ function invTab(key) {
 }
 /* A box in the table takes the new figure only when nothing is half typed in it. */
 function invFill(inp, value) {
+  if (inp.validity && inp.validity.badInput) return;          // "1e" or "-" reads as blank, but is being typed
   if (inp.value === inp.defaultValue) inp.value = inp.defaultValue = String(value ?? '');
 }
 /* The table is updated where it stands, never rebuilt: the box being typed in keeps its text and the focus. */
@@ -6741,13 +6742,13 @@ function invRows(panel, s) {
       const what = esc(`${r.item} ${r.width}`.trim());
       tr = document.createElement('tr'); tr.dataset.k = key(r); tr.dataset.sec = s.key;
       tr.innerHTML = `<td>${r.color ? `<span class="rb-color" style="margin:0 6px 0 0">${esc(r.color)}</span>` : ''}<span class="data">${esc(r.item)}</span></td>${s.has_width ? `<td class="nw">${esc(r.width)}</td>` : ''}
-        <td><input class="i" data-f="on_hand" type="number" min="0" step="0.5" value="${r.on_hand}" aria-label="Rolls on hand, ${what}" onchange="invSave(this)"></td>
+        <td><input class="i" data-f="on_hand" type="number" min="0" step="0.5" placeholder="0" value="${r.counted ? r.on_hand : ''}" aria-label="Rolls on hand, ${what}" onchange="invSave(this)"></td>
         <td class="nw"><button class="btn sm" onclick="invAsk(this, 1)" aria-label="Rolls received, ${what}">+ In</button> <button class="btn sm" onclick="invAsk(this, -1)" aria-label="Rolls used, ${what}">− Out</button></td>
         <td><input class="i" data-f="reorder_at" type="number" min="0" step="0.5" value="${r.reorder_at ?? ''}" aria-label="Reorder point, ${what}" onchange="invSave(this)"></td>
         <td><span></span></td>`;
     }
     tr.row = r; tr.className = r.state || '';
-    tr.querySelectorAll('input').forEach(inp => invFill(inp, r[inp.dataset.f]));
+    tr.querySelectorAll('input').forEach(inp => invFill(inp, inp.dataset.f === 'on_hand' && !r.counted ? null : r[inp.dataset.f]));
     const st = tr.lastElementChild.firstElementChild, [cls, word] = ST[r.state] || ['', ''];
     st.className = r.state ? 'st ' + cls : ''; st.textContent = word;
     if (body.children[i] !== tr) body.insertBefore(tr, body.children[i] || null);
@@ -6763,6 +6764,9 @@ function invLog(panel, s) {
 const invPost = (tr, body) => api('/api/inventory/' + tr.dataset.sec, {method: 'POST', body: {item: tr.row.item, width: tr.row.width, ...body}});
 async function invSave(inp) {      // typing over a count or a reorder point saves it
   const field = inp.dataset.f, sent = inp.value;
+  if (inp.validity.badInput) {             // it reads as blank, which would clear the reorder point
+    inp.value = inp.defaultValue; toast("That isn't a number. Nothing was changed.", true); return;
+  }
   if (field === 'on_hand' && sent === '') { inp.value = inp.defaultValue; return; }
   try {
     await invPost(inp.closest('tr'), {[field]: sent});

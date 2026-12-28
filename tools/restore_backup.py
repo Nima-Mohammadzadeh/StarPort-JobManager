@@ -570,7 +570,7 @@ def _restore_inventory(cur, new):
             new.execute(f"DELETE FROM {t} WHERE section=?", (section,))
     for r in cur.execute("SELECT * FROM inventory_stock").fetchall():
         if r["section"] in counted or not new.execute(
-                "UPDATE inventory_stock SET reorder_at=? WHERE section=? AND item=? AND width=?",
+                "UPDATE inventory_stock SET reorder_at=COALESCE(?, reorder_at) WHERE section=? AND item=? AND width=?",
                 (r["reorder_at"], r["section"], r["item"], r["width"])).rowcount:
             _insert(new, "inventory_stock", r)
     for r in cur.execute("SELECT * FROM inventory_log ORDER BY id").fetchall():

@@ -20,6 +20,24 @@ test('a reload updates a count nobody is typing in, and leaves a half-typed one'
   assert.deepStrictEqual(unset, {value: '', defaultValue: ''});     // no reorder point: an empty box, not "null"
 });
 
+test('a reload leaves a number box that holds something unfinished, like "1e"', () => {
+  const fill = new Function(source('function invFill\\(inp, value\\)') + ' return invFill;')();
+  const bad = {value: '', defaultValue: '', validity: {badInput: true}};
+  fill(bad, 6);
+  assert.deepStrictEqual([bad.value, bad.defaultValue], ['', '']);
+});
+
+test('an unfinished number is never sent: the saved figure comes back', async () => {
+  for (const [field, saved] of [['reorder_at', '4'], ['on_hand', '']]) {
+    const sent = [], said = [];
+    const save = new Function('invPost', 'toast', 'loadInventory', source('async function invSave\\(inp\\)') + ' return invSave;')(
+      (...a) => sent.push(a), (msg, bad) => said.push(bad), () => {});
+    const inp = {value: '', defaultValue: saved, validity: {badInput: true}, dataset: {f: field}, closest: () => ({})};
+    await save(inp);
+    assert.deepStrictEqual([sent, said, inp.value], [[], [true], saved]);
+  }
+});
+
 /* The stamp doesn't cover stock, so the open page asks for itself. */
 async function polled({onPage, dialog}) {
   let loads = 0;
