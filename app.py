@@ -2549,34 +2549,30 @@ def _set_rolls(job_id, nums, status, who, note="", hold_ok=False, start=None):
 _GO2_MATCHED = set()        # (job id, what was scanned) found in a GO2 data file, so starting the roll doesn't read it again
 
 
-class TagError(ValueError):
-    pass
-
-
 def _first_tag(conn, job, roll, raw):
-    """Words for a scanned or typed tag that belongs to this roll. Raises TagError with what to do when it doesn't."""
+    """(True, words for the history) for a tag that belongs to this roll, or (False, what to do)."""
     n, typed = roll["roll_number"], SAMPLE.clean(raw)
     text = " ".join(str(raw or "").split())
     if not text:
-        raise TagError("Scan the first tag, or type the last 5 of its EPC.")
+        return False, "Scan the first tag, or type the last 5 of its EPC."
     if text.lower() == (job["job_ticket"] or "").strip().lower():
-        raise TagError("That is the job ticket. Scan the first tag printed on the roll.")
+        return False, "That is the job ticket. Scan the first tag printed on the roll."
     if job["data_sheet"] == GO2_SHEET and not job["upc"]:      # random EPCs: the data file knows the job, not the roll
         if not typed:
-            raise TagError("That isn't an EPC. Scan the tag again, or type the last 5 of its EPC.")
+            return False, "That isn't an EPC. Scan the tag again, or type the last 5 of its EPC."
         if (job["id"], typed) not in _GO2_MATCHED:
             try:
                 epcs = read_go2_epcs(job["folder_path"] or "")
             except Exception:                                   # e.g. the file is open in Excel, or the share is down
                 epcs = ()
             if not epcs:
-                raise TagError("The job's data file can't be read right now, so the tag can't be checked. Try again.")
+                return False, "The job's data file can't be read right now, so the tag can't be checked. Try again."
             if not SAMPLE.in_file(epcs, typed):
-                raise TagError(f"{typed[-SAMPLE.MIN:]} is not in this job. Check the data file loaded in BarTender.")
+                return False, f"{typed[-SAMPLE.MIN:]} is not in this job. Check the data file loaded in BarTender."
             if len(_GO2_MATCHED) > 500:
                 _GO2_MATCHED.clear()
             _GO2_MATCHED.add((job["id"], typed))
-        return f"{typed[-SAMPLE.MIN:]} is in this job's data file"
+        return True, f"{typed[-SAMPLE.MIN:]} is in this job's data file"
     if typed and len(typed) < 24:                              # typed by hand, or a short EPC (CDO)
         serial = SAMPLE.find(job, [{"start": roll["serial_start"], "end": roll["serial_end"]}], typed)
         if serial is None:
@@ -2584,18 +2580,18 @@ def _first_tag(conn, job, roll, raw):
             at = other is not None and conn.execute("SELECT roll_number FROM job_rolls WHERE job_id=? AND serial_start<=? AND serial_end>=?",
                                                     (job["id"], other, other)).fetchone()
             if at:
-                raise TagError(f"{typed[-SAMPLE.MIN:]} is on roll {at['roll_number']}, not roll {n}. Check the records loaded in BarTender.")
-            raise TagError(f"{typed[-SAMPLE.MIN:]} is not in this job. Check the data file loaded in BarTender.")
+                return False, f"{typed[-SAMPLE.MIN:]} is on roll {at['roll_number']}, not roll {n}. Check the records loaded in BarTender."
+            return False, f"{typed[-SAMPLE.MIN:]} is not in this job. Check the data file loaded in BarTender."
         end = typed[-SAMPLE.MIN:]
     else:
         hit = _lookup(conn, text, job["id"])
         at = hit.get("roll") or {}
         if hit["result"] != "found":
-            raise TagError(hit["message"] or "That is a job ticket. Scan the first tag printed on the roll.")
+            return False, hit["message"] or "That is a job ticket. Scan the first tag printed on the roll."
         if at["roll_number"] != n:
-            raise TagError(f"This tag is on roll {at['roll_number']}, not roll {n}. Check the records loaded in BarTender.")
+            return False, f"This tag is on roll {at['roll_number']}, not roll {n}. Check the records loaded in BarTender."
         serial, end = at["serial"], hit["epc"][-SAMPLE.MIN:]
-    return f"{end} matches, label {serial - roll['serial_start'] + 1:,} of {roll['quantity']:,}"
+    return True, f"{end} matches, label {serial - roll['serial_start'] + 1:,} of {roll['quantity']:,}"
 
 
 def _roll_to_start(conn, job_id, roll_number):
@@ -2617,10 +2613,8 @@ def _roll_checks(conn, job, roll_number, data):
     checks = data.get("checks") if isinstance(data.get("checks"), dict) else {}
     missing, reason, tag, bad = RSTART.left(todo, checks), RSTART.skip_reason(checks), "", ""
     if any(s["key"] == "tag" for s in todo) and not any(s["key"] == "tag" for s in missing):
-        try:
-            tag = _first_tag(conn, job, roll, checks["tag"])
-        except TagError as e:
-            bad = str(e)
+        ok, tag = _first_tag(conn, job, roll, checks["tag"])
+        bad = "" if ok else tag
     if bad or (missing and not reason):
         names = " and ".join(s["title"].lower() for s in missing)
         return {"words": "", "stop": err(bad or f"Check the {names} before starting roll {roll_number}. Refresh the page if you don't see the checks.",
@@ -2640,10 +2634,8 @@ def api_roll_first_tag(job_id, roll_number):
             return err("Roll not found" if job else "Job not found", 404)
         if not any(s["key"] == "tag" for s in _start_steps(job, roll)):
             return err("This job has no EPCs, so there is no tag to check.")
-        try:
-            return jsonify({"ok": True, "message": _first_tag(conn, job, roll, json_body().get("tag"))})
-        except TagError as e:
-            return jsonify({"ok": False, "message": str(e)})
+        ok, message = _first_tag(conn, job, roll, json_body().get("tag"))
+    return jsonify({"ok": ok, "message": message})
 
 
 def _roll_progress(conn, job_id):
