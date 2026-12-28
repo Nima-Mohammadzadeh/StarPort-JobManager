@@ -53,8 +53,12 @@ def me(c):
     return c.get("/api/me").get_json()["user"]
 
 
-def cookie(r):
-    return next(h for h in r.headers.getlist("Set-Cookie") if h.startswith("jm_signin="))
+def cookie_name(jm):
+    return f"jm_signin_{jm.config.PORT}"       # per port: the sandbox and the app on one PC keep their own sign-ins
+
+
+def cookie(jm, r):
+    return next(h for h in r.headers.getlist("Set-Cookie") if h.startswith(cookie_name(jm) + "="))
 
 
 def test_signin_and_out(jm, S):
@@ -63,23 +67,23 @@ def test_signin_and_out(jm, S):
     assert me(c) is None
     r = sign_in(c, "  kim ")
     assert r.status_code == 200 and r.get_json() == {"user": "Kim"}       # as the account is written
-    set_cookie = cookie(r)
+    set_cookie = cookie(jm, r)
     assert "HttpOnly" in set_cookie and "SameSite=Strict" in set_cookie
     assert "Max-Age" not in set_cookie and "Expires" not in set_cookie     # gone when the browser closes
-    token = c.get_cookie("jm_signin").value
+    token = c.get_cookie(cookie_name(jm)).value
     assert sql(jm, "SELECT token_hash FROM signin_sessions") == [(hashlib.sha256(token.encode()).hexdigest(),)]
     assert PASSWORD not in sql(jm, "SELECT password_hash FROM signin_users")[0][0]
     assert me(c) == "Kim" and me(browser(jm)) is None
     assert c.post("/api/signout").status_code == 200
-    assert me(c) is None and c.get_cookie("jm_signin") is None
-    c.set_cookie("jm_signin", token)                                      # a copy of the old cookie is no good
+    assert me(c) is None and c.get_cookie(cookie_name(jm)) is None
+    c.set_cookie(cookie_name(jm), token)                                      # a copy of the old cookie is no good
     assert me(c) is None
 
 
 def test_keep_me_signed_in_lasts_90_days(jm, S):
     add(jm, S)
     c = browser(jm)
-    assert "Max-Age=7776000" in cookie(sign_in(c, keep=True))
+    assert "Max-Age=7776000" in cookie(jm, sign_in(c, keep=True))
     days = sql(jm, "SELECT julianday(expires_at) - julianday(created_at) FROM signin_sessions")[0][0]
     assert round(days) == 90
     sign_in(c, keep=False)                                                # signing in again drops the old sign-in
@@ -193,8 +197,8 @@ def test_require_signin(jm, S):
         assert code == 401 and response.get_json() == {"error": "Sign in first."} and jm.app.signed_in() is None
     c = browser(jm)
     sign_in(c)
-    token = c.get_cookie("jm_signin").value
-    with jm.app.app.test_request_context("/", headers={"Cookie": f"jm_signin={token}"}):
+    token = c.get_cookie(cookie_name(jm)).value
+    with jm.app.app.test_request_context("/", headers={"Cookie": f"{cookie_name(jm)}={token}"}):
         assert jm.app.signed_in() == "Kim" and guarded() == "in"
 
 
@@ -271,3 +275,50 @@ def test_the_users_tool_never_makes_a_database(jm):
         if os.path.exists(jm.config.DB_PATH + end):
             os.remove(jm.config.DB_PATH + end)
     assert U.main(["list"]) == 1 and not os.path.exists(jm.config.DB_PATH)
+
+
+# ── backup files are never served (they hold the database) ──────────────────
+def backup_folder(jm, path):
+    sql(jm, "INSERT OR REPLACE INTO app_settings (key, value) VALUES ('backup_dir', ?)", str(path))
+
+
+def test_backups_put_in_a_job_folder_cannot_be_downloaded(jm, tmp_path):
+    c, job = browser(jm), jm.job(1)["job"]["id"]
+    folder = tmp_path / "older job root" / "T1"            # a job folder outside today's job folders
+    folder.mkdir(parents=True)
+    sql(jm, "UPDATE jobs SET folder_path=? WHERE id=?", str(folder), job)
+    assert c.post("/api/settings", json={"backup_dir": str(folder)}).status_code == 200
+    r = c.post("/api/backups")
+    assert r.status_code == 200, r.get_json()
+    name = r.get_json()["file"]
+    assert (folder / name).is_file()
+    assert c.get(f"/api/jobs/{job}/file/{name}").status_code == 404
+    for other in ("BACKUP_x.ZIP", "Failed_Backup_x.Zip", "failed_backup_x.zip", ".backup_x.zip.part"):
+        (folder / other).write_bytes(b"PK")
+        assert c.get(f"/api/jobs/{job}/file/{other}").status_code == 404, other
+    (folder / "art.zip").write_bytes(b"PK")
+    with c.get(f"/api/jobs/{job}/file/art.zip") as r:      # any other zip still downloads
+        assert r.status_code == 200
+
+
+def test_backup_folder_cannot_be_inside_the_job_folders(jm):
+    c, job = browser(jm), jm.job(1)["job"]["id"]
+    folder = sql(jm, "SELECT folder_path FROM jobs WHERE id=?", job)[0][0]
+    for inside in (jm.customers, folder, os.path.join(folder, "new", "..", "Proof")):
+        r = c.post("/api/settings", json={"backup_dir": str(inside)})
+        assert r.status_code == 400 and "job folders" in r.get_json()["error"], inside
+    stored = sql(jm, "SELECT value FROM app_settings WHERE key='backup_dir'")
+    assert stored and "customers" not in os.path.relpath(stored[0][0], jm.root)       # nothing was saved
+    assert c.post("/api/settings", json={"backup_dir": str(jm.customers) + " backups"}).status_code == 200   # beside it is fine
+    backup_folder(jm, folder)                              # set before this was refused: other settings still save
+    assert c.post("/api/settings", json={"backup_dir": folder, "default_overage_pct": 3}).status_code == 200
+
+
+def test_backups_put_in_static_cannot_be_downloaded(jm):
+    c = browser(jm)
+    static = jm.app.app.static_folder
+    assert os.path.realpath(static).startswith(os.path.realpath(jm.root))
+    assert c.post("/api/settings", json={"backup_dir": static}).status_code == 200
+    name = c.post("/api/backups").get_json()["file"]
+    assert os.path.isfile(os.path.join(static, name))
+    assert c.get(f"/static/{name}").status_code == 404

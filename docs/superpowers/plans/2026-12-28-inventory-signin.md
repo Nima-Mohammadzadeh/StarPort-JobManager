@@ -48,7 +48,7 @@ Modify `app.py`, `templates/index.html`, `tools/restore_backup.py`, `mock_demo/s
 - `GET /api/me -> {"user": name|null}`, `POST /api/signin {name,password,keep}`, `POST /api/signout`.
 - JS: `ME` (name or null), `onSignInChange()` called after load, sign in and sign out; CSS/HTML hook for Task 2.
 
-**Values:** cookie `jm_signin`, HttpOnly, SameSite=Strict; keep = 90 days, otherwise browser-session cookie with 12 h
+**Values:** cookie `jm_signin_<port>`, HttpOnly, SameSite=Strict; keep = 90 days, otherwise browser-session cookie with 12 h
 server expiry. Only the token's SHA-256 is stored. 5 wrong tries for a name from one address = 429 for 5 minutes.
 Same message for a wrong name and a wrong password.
 

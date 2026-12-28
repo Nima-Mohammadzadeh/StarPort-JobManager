@@ -236,6 +236,9 @@ def plan_restore(zip_path):
             "backup_jobs": count(old, "jobs"),
             "current_readable": cur_ok, "current_exists": os.path.isfile(config.DB_PATH),
             "current_jobs": count(cur, "jobs") if cur else None,
+            # as _restore_signin and _restore_ribbon decide it
+            "accounts_here": bool(cur and _cols(cur, "signin_users")),
+            "count_here": bool(cur and _cols(cur, "ribbon_stock_log") and cur.execute("SELECT 1 FROM ribbon_stock_log").fetchone()),
             "new_jobs": new, "changed_jobs": changed, "conflict": bool(new or changed),
             "upcs": len(upcs), "registry_lines_added": lines_added,
             "next_before": before,
@@ -271,9 +274,10 @@ def print_plan(p):
           + ". Their logs are merged; no number is reused.")
     print("  Proofs          : all proofs here are kept, and any only the backup has are added.")
     print("  Stock and Help  : the stock list, Help tips and feedback here are kept too.")
-    print("  Ribbon count    : the count here is kept.")
+    print("  Ribbon count    : " + ("the count here is kept." if p["count_here"] else "comes from the backup."))
     print("  Suggestions     : all here are kept, and any only the backup has are added.")
-    print("  Sign-in         : the accounts here are kept. Everyone signs in again.")
+    print("  Sign-in         : " + ("the accounts here are kept." if p["accounts_here"] else
+          "accounts come from the backup (check accounts with users.bat).") + " Everyone signs in again.")
     if p["conflict"]:
         print("-" * 66)
         print(f"  Work since the backup: {len(p['new_jobs'])} new job(s), {len(p['changed_jobs'])} changed job(s)")

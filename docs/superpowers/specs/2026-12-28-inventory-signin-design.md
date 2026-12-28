@@ -15,7 +15,7 @@ Rebuilds parts of PR 81 (head 49bf755) on main 3.17.0.
 - "Inventory" sits under Roll tracking and is not shown unless signed in. The server refuses inventory and export
   requests without a sign-in, so hiding is not the only guard.
 - Accounts are created, reset and removed on the host PC only. Passwords are stored hashed. "Keep me signed in".
-  Repeated wrong tries are paused. A restore keeps the accounts that are there now.
+  Repeated wrong tries are paused. The cookie is `jm_signin_<port>`, so the sandbox and the app keep their own. A restore keeps the accounts that are there now.
 - Inventory: rolls on hand, needed by open jobs, left, reorder state, In / Out / count; Excel export with a stock
   sheet and a history sheet.
 - Operators still see how many rolls to pull on a job, but no stock counts anywhere, the activity log included.

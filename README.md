@@ -78,6 +78,8 @@ a second, empty one. A database newer than the app is refused the same way.
 - **Sign-in (optional)**: nothing needs it unless a feature says so. The button is at the bottom left, below Help.
   Accounts are added, reset and removed on the host PC with `users.bat`; passwords are stored hashed. A restore keeps
   the accounts that are there now and signs everyone out. The app is plain HTTP, so use a password used nowhere else.
+  A backup holds the database, so anyone who can open the backup folder can still read the ribbon counts: that folder's
+  permissions matter.
 - **Data and backups** (Settings, first panel): shows where each kind of data lives (app database, serial registry,
   serial journal, job folders, Master Templates, `config.ini`), whether it is reachable and whether backups cover it,
   with plain warnings (no backup, overdue, only on this PC, registry offline). Every backup is verified by opening its

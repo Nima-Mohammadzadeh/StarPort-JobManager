@@ -8,7 +8,8 @@ import pytest
 PNG = b"\x89PNG\r\n\x1a\n" + b"photo"
 NEW_COLUMNS = ("ribbon", "material", "ribbon_color", "proof_status", "proof_facts", "proof_pf", "proof_at", "proof_kept", "ready_state", "ready_at")
 NEW_TABLES = ("stock_parts", "attention_hidden", "proof_log", "proof_versions", "proofs", "inlays", "job_holds", "job_ready",
-              "custom_sheets", "signin_users", "signin_sessions", "help_tips", "help_tip_history", "help_images", "help_feedback")
+              "custom_sheets", "signin_users", "signin_sessions", "help_tips", "help_tip_history", "help_images", "help_feedback",
+              "ribbon_stock", "ribbon_stock_log", "suggestions")
 REBUILT = {"btw_templates": "refilled from the template folders", "_meta": "only says when the database was made",
            "signin_sessions": "not carried over: everyone signs in again"}
 
@@ -91,12 +92,15 @@ def tip(cl, title, body="text", tip_id=None, name="Sam"):
 
 def work(jm, cl, n):
     """Something new in every part of the app that keeps its own data."""
-    from jobmanager import signin
+    from jobmanager import ribbon_stock, signin, suggestions
     from jobmanager.help import help_store
     job = jm.job(n)["job"]["id"]
     with jm.db.connect() as conn:
         signin.set_password(conn, f"User {n}", "a-long-password")
         signin.start(conn, f"User {n}", True)
+        suggestions.add(conn, f"Idea {n}", "Sam")
+        conn.commit()
+        ribbon_stock.change(conn, f"R{n}", "4in", {"add": n}, f"User {n}")
         conn.commit()
     assert cl.patch(f"/api/jobs/{job}", json={"material": "BOPP", "ribbon": "R110", "ribbon_color": "Blue"}).status_code == 200
     sql(jm, "UPDATE jobs SET proof_status='found', proof_facts='{}', proof_pf='PF-1', ready_state='passed' WHERE id=?", job)
@@ -139,7 +143,7 @@ def test_a_new_table_needs_a_decision_in_restore(jm, cl):
     known = {"_meta", "app_settings", "jobs", "job_rolls", "job_notes", "job_additions", "job_holds", "job_ready", "activity", "btw_templates",
              "serial_allocations", "sheet_serials", "custom_sheets", "stock_parts", "attention_hidden", "proofs", "proof_versions", "proof_log",
              "inlays", "help_tips", "help_tip_history", "help_images", "help_feedback",
-             "signin_users", "signin_sessions"}
+             "signin_users", "signin_sessions", "ribbon_stock", "ribbon_stock_log", "suggestions"}
     assert set(tables(jm)) == known
 
 
@@ -215,3 +219,24 @@ def test_a_conflict_reviewed_since_the_backup_stays_reviewed(jm, RB):
     sql(jm, "UPDATE serial_allocations SET registry_state=1, note='conflict reviewed by Sam'")
     RB.apply_restore(z, allow_unverified=True)
     assert sql(jm, "SELECT registry_state, note FROM serial_allocations") == [(1, "conflict reviewed by Sam")]
+
+
+@pytest.mark.parametrize("here", ["kept", "never made", "damaged", "missing"])
+def test_the_preview_says_where_accounts_and_the_count_come_from(jm, RB, cl, capsys, here):
+    if here == "kept":
+        work(jm, cl, 1)
+    z = backup(jm)
+    if here in ("damaged", "missing"):
+        for end in ("", "-wal", "-shm"):
+            if os.path.exists(jm.config.DB_PATH + end):
+                os.remove(jm.config.DB_PATH + end)
+    if here == "damaged":
+        with open(jm.config.DB_PATH, "wb") as fh:
+            fh.write(b"not a database" * 100)
+    RB.print_plan(RB.plan_restore(z))
+    out = capsys.readouterr().out
+    kept = here == "kept"
+    assert ("the accounts here are kept" in out) == kept
+    assert ("the count here is kept" in out) == kept
+    assert ("from the backup (check accounts with users.bat)" in out) != kept
+    assert ("Ribbon count    : comes from the backup" in out) != kept

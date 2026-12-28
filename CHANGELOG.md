@@ -20,6 +20,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Settings > Suggestions box: anyone can send an idea or a problem, with or without a name. The suggestions hub lists the open ones. Complete saves who worked on it and when. Clear drops one, and it can be put back for 30 days.
 - Tools: Fill from ticket # copies a job's details into Print roll sheet, or picks the job in Encoding database so its recorded serials are used. The job doesn't change.
 
+### Changed
+- Backup zips can't be downloaded through Job Manager, and the backup folder can't be set inside the job folders.
+
 ## [3.17.0] - 2026-12-27
 
 ### Added

@@ -6837,11 +6837,13 @@ function rinvMore(box, d) {
   const list = (k, title, inside) => `<details data-k="${k}"${open.has(k) ? ' open' : ''}><summary>${title}</summary>${inside}</details>`;
   const jobLink = x => `<a onclick="openJob(${x.id})">${esc(x.job)}</a>`;
   const needed = RINV.filter(g => g.jobs.length);
-  more.innerHTML = (needed.length ? list('need', 'What each open job needs', `<table class="dtab"><tbody>${needed.map(g => g.jobs.map(x =>
+  const html = (needed.length ? list('need', 'What each open job needs', `<table class="dtab"><tbody>${needed.map(g => g.jobs.map(x =>
         `<tr><td>${jobLink(x)}</td><td class="data">${esc(g.code)} ${esc(g.width)}</td><td>${fmt(x.rolls)} rolls for ${fmt(x.labels_left)} labels left</td></tr>`).join('')).join('')}</tbody></table>`) : '')
     + (d.missing.length ? list('missing', `${d.missing.length} open job${d.missing.length > 1 ? 's are' : ' is'} not counted: no material or label size`, `<p>${d.missing.map(x => `${jobLink(x)} (${esc(x.why)})`).join(', ')}</p>`) : '')
     + (d.log.length ? list('log', 'Recent changes', `<table class="dtab"><tbody>${d.log.map(l =>
         `<tr><td class="nw">${esc(l.ts.slice(0, 16))}</td><td class="data">${esc(l.code)} ${esc(l.width)}</td><td>${l.change > 0 ? '+' : ''}${fmt(l.change)} ${esc(l.note)}, ${fmt(l.on_hand)} on hand</td><td>${esc(l.who || '')}</td></tr>`).join('')}</tbody></table>`) : '');
+  const same = html.replace(/ open>/g, '>');
+  if (more.dataset.shown !== same) { more.dataset.shown = same; more.innerHTML = html; }
 }
 async function rinvSave(inp, field) {      // typing over a count or a reorder point saves it
   const g = RINV[+inp.closest('tr').dataset.i], sent = inp.value, gone = RINV_GONE;
@@ -7532,12 +7534,13 @@ async function poll() {
     showUpdateAlert(version, update);
     showSerialStatus(serials); showBackupStatus(backup); proofsOpenCount(proofs_open || 0);
     loadMe();                                      // signed in or out elsewhere, password reset or account removed
+    // The stamp doesn't cover stock (it is public), so the open page asks each time. It keeps what is half typed.
+    if ($('#v-inventory').classList.contains('on') && !document.querySelector('.ov.on')) loadInventory();
     let held = false;                                // something on screen could not be updated yet
     if (STAMP && stamp !== STAMP) {
       if (document.querySelector('.ov.on')) held = true;
       else {
         if ($('#v-proofs').classList.contains('on')) loadProofs();
-        if ($('#v-inventory').classList.contains('on')) loadInventory();   // keeps what is half typed
         refreshList(!INFLIGHT.size); if (!$('#v-jobs').classList.contains('on')) loadAttention();
         const a = document.activeElement, busy = (a && a.closest && a.closest('#job-pane') && a.matches('input,textarea,select')) || ($('#jm-more') && $('#jm-more').open);
         if (CURRENT && jobOpen()) { if (busy) held = true; else if (NAV_ID === CURRENT.job.id) openJob(CURRENT.job.id, true); }

@@ -173,7 +173,7 @@ def job_label(job):
 # ══════════════════════════════════════════════════════════════════════════════
 def signed_in() -> str | None:
     """The account signed in on this browser, or None."""
-    token = request.cookies.get(SIGNIN.COOKIE)
+    token = request.cookies.get(SIGNIN.cookie_name(PORT))
     if not token:
         return None
     with DB.connect() as conn:
@@ -209,11 +209,11 @@ def api_signin():
         token = SIGNIN.start(conn, user, keep, checked) if user else None
         if not token:
             return err("Wrong name or password.", 401)
-        SIGNIN.end(conn, request.cookies.get(SIGNIN.COOKIE))
+        SIGNIN.end(conn, request.cookies.get(SIGNIN.cookie_name(PORT)))
         conn.commit()
     SIGNIN.signed_in_ok(name, request.remote_addr)
     response = jsonify({"user": user})
-    response.set_cookie(SIGNIN.COOKIE, token, max_age=SIGNIN.KEEP_DAYS * 86400 if keep else None,
+    response.set_cookie(SIGNIN.cookie_name(PORT), token, max_age=SIGNIN.KEEP_DAYS * 86400 if keep else None,
                         httponly=True, samesite="Strict")
     return response
 
@@ -221,10 +221,10 @@ def api_signin():
 @app.route("/api/signout", methods=["POST"])
 def api_signout():
     with DB.connect() as conn:
-        SIGNIN.end(conn, request.cookies.get(SIGNIN.COOKIE))
+        SIGNIN.end(conn, request.cookies.get(SIGNIN.cookie_name(PORT)))
         conn.commit()
     response = jsonify({"success": True})
-    response.delete_cookie(SIGNIN.COOKIE, httponly=True, samesite="Strict")
+    response.delete_cookie(SIGNIN.cookie_name(PORT), httponly=True, samesite="Strict")
     return response
 
 
@@ -3097,6 +3097,21 @@ def api_job_template(job_id):
     return jsonify({"success": True, "dest_path": res["dest_path"]})
 
 
+def _is_backup_file(path):
+    """A backup zip, finished, failed or half-written. It holds the database (stock counts, password hashes), so no
+    file route serves it, wherever the backup folder is. Windows ignores case, a trailing dot or space and ":stream"."""
+    name = os.path.basename(path).split(":")[0].rstrip(". ").lower()
+    return name.startswith(("backup_", "failed_backup_", ".backup_")) and name.endswith((".zip", ".zip.part"))
+
+
+@app.before_request
+def keep_backups_out_of_static():
+    if request.endpoint == "static":
+        # the real path: Windows also opens a file by its short 8.3 name
+        if _is_backup_file(os.path.realpath(os.path.join(app.static_folder, request.view_args["filename"]))):
+            abort(404)
+
+
 @app.route("/api/jobs/<int:job_id>/file/<path:rel>")
 def api_job_file(job_id, rel):
     with DB.connect() as conn:
@@ -3108,7 +3123,7 @@ def api_job_file(job_id, rel):
         target = os.path.realpath(inside(job["folder_path"], rel))
     except ValueError:
         abort(404)
-    if os.path.commonpath([root, target]) != root or not os.path.isfile(target):
+    if os.path.commonpath([root, target]) != root or not os.path.isfile(target) or _is_backup_file(target):
         abort(404)
     return send_file(target, as_attachment=not target.lower().endswith((".html", ".pdf", ".png", ".jpg")))
 
@@ -4752,6 +4767,10 @@ def api_settings_save():
     for k in ("btw_template_dir", "backup_dir", "rewind_base_url"):
         if not isinstance(data.get(k, ""), (str, type(None))):
             return err("Folders and addresses must be text")
+    bdir = (data.get("backup_dir") or "").strip()
+    # Only a changed folder: one saved before this was refused must not block saving the other settings.
+    if bdir and bdir != get_settings()["backup_dir"] and os.path.join(_same(bdir), "").startswith(os.path.join(_same(Z_DRIVE_BASE), "")):
+        return err("The backup folder can't be inside the job folders. Pick a folder outside them.")
     with DB.connect() as conn:
         for k, v in data.items():
             if k in allowed:

@@ -16,13 +16,17 @@ from datetime import datetime, timedelta
 
 from werkzeug.security import check_password_hash, generate_password_hash
 
-COOKIE = "jm_signin"
 NAME_MAX, PASSWORD_MIN = 40, 8
 KEEP_DAYS, SESSION_HOURS = 90, 12
 TRIES, PAUSE_SECONDS = 5, 300
 
 _tries = {}                     # (name, address) -> times of the tries that have not signed in
 _tries_lock = threading.Lock()
+
+
+def cookie_name(port) -> str:
+    """Browsers share cookies between ports, so without the port the sandbox and the app would replace each other's."""
+    return f"jm_signin_{port}"
 
 
 def init_schema(conn):

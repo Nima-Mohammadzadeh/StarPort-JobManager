@@ -105,3 +105,21 @@ test('a save answering after sign out writes nothing', async () => {
 test('no download when signed out before the export answers', async () => {
   await answeredAfterSignOut('rinvExport', [{disabled: false}], false);
 });
+
+/* The stamp doesn't cover stock, so the open page asks for itself. */
+async function polled({onPage, dialog}) {
+  let loads = 0;
+  const $ = s => ({textContent: '', className: '', open: false,
+    classList: {contains: () => onPage && s === '#v-inventory'}});
+  const nothing = () => {};
+  const run = new Function('$', 'api', 'document', 'loadInventory', 'showUpdateAlert', 'showSerialStatus', 'showBackupStatus', 'proofsOpenCount', 'loadMe',
+    "let STAMP = 's', NOTED = null; " + source('async function poll\\(\\)') + ' return poll;')(
+    $, async () => ({stamp: 's'}), {querySelector: () => dialog ? {} : null}, () => loads++, nothing, nothing, nothing, nothing, nothing);
+  await run();
+  return loads;
+}
+test('the open Inventory page reloads on every poll, unless a dialog is open', async () => {
+  assert.strictEqual(await polled({onPage: true}), 1);
+  assert.strictEqual(await polled({onPage: true, dialog: true}), 0);
+  assert.strictEqual(await polled({onPage: false}), 0);
+});
