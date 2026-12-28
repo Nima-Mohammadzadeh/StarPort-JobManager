@@ -119,6 +119,25 @@ def api_host_stop():
     return jsonify({"success": True})
 
 
+def can_open_updater():
+    """The "Update now" button: only in a browser on the host PC, where update.bat's window can be seen."""
+    return (request.remote_addr in ("127.0.0.1", "::1") and SYSTEM == "Windows"
+            and os.path.isfile(os.path.join(os.path.dirname(os.path.abspath(__file__)), "update.bat")))
+
+
+@app.route("/api/host/update", methods=["POST"])
+def api_host_update():
+    """Opens update.bat in its own window, as a double-click would. It asks before changing anything."""
+    # JSON only: another web page open on the host PC can't send that here without being refused.
+    if request.remote_addr not in ("127.0.0.1", "::1") or not request.is_json:
+        return jsonify({"error": "Update from the host PC."}), 403
+    if not can_open_updater():
+        return jsonify({"error": "update.bat can't be opened from here. Open it in the Job Manager folder."}), 400
+    subprocess.Popen(["cmd", "/c", r".\update.bat"], cwd=os.path.dirname(os.path.abspath(__file__)),
+                     creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
+    return jsonify({"success": True})
+
+
 def now_str():
     return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
@@ -1403,6 +1422,7 @@ def api_stamp():
     h = {**SS.health(), "registry_gaps": _registry_gap_count["n"]}
     return jsonify({"stamp": f"{r['c']}|{r['m']}|{r['a']}|{r['p']}|{r['h']}|{r['pl']}",
                     "proofs_open": proofs_open, "version": APP_VERSION, "update": UPDATES.available(),
+                    "can_update": can_open_updater(),
                     "serials_ok": h["registry_ok"] and not h["conflicts"], "serials": h,
                     "backup": backup_health()})
 
