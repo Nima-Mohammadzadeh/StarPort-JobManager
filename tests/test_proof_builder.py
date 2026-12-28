@@ -399,3 +399,44 @@ def test_the_label_is_drawn_across_the_full_page_width(jm):
     assert "flex:0 1 2.82in" in art("0 0 288.4 105.8")      # 7.7 in wide keeps its shape
     assert "flex:0 1 5.50in" in art("0 0 200 900")          # a tall label leaves room for the rows
     assert "flex:0 1 5.50in" in proof_pdf.page_html("<svg></svg>", ROWS, "Custom", "PF-1", 1)
+
+
+# --- the second page: passwords, print settings, notes and the customer's signature --------------------------------
+
+TWO = {"rows": [["Kill Password", "1A2B3C4D"], ["Print", "<b>"]], "notes": "Line one\nLine two"}
+
+
+def test_second_page_only_when_there_is_something_on_it(jm):
+    from jobmanager.proofs import proof_pdf
+    page = lambda two: proof_pdf.page_html(ART, ROWS, "Custom", "PF-1", 3, two)
+    assert page(None).count('<div class="page') == 1
+    h = page(TWO)
+    assert h.count('<div class="page') == 2 and h.count("PF-1 · v3") == 2
+    assert "Production details" in h and "&lt;b&gt;" in h and "Line one\nLine two" in h
+
+
+def test_make_pdf_puts_the_passwords_on_the_second_page(api):
+    d = post_draft(api).get_json()
+    assert make(api, d, page2=TWO).status_code == 200
+    assert "1A2B3C4D" in api.pages[0] and api.pages[0].count('<div class="page') == 2
+
+
+def test_a_bad_second_page_is_refused(api):
+    d = post_draft(api).get_json()
+    for two in ([], "x", {}, {**TWO, "rows": [["a"]]}, {**TWO, "notes": None}, {**TWO, "notes": "x" * 2001}):
+        assert make(api, d, page2=two).status_code == 400, two
+    assert state(api, d) == "draft" and api.pages == []
+
+
+def test_passwords_and_locking_are_checked_again_on_the_server(jm):
+    from jobmanager.proofs import proof_library as L
+    ok = lambda **f: L.pdf_blocker(spec(**f))
+    assert ok(killpw="0x1a2b3c4d", accesspw="1A2B 3C4D", locking="Permanently unlocked") is None
+    assert ok(killpw="123") == "The kill password must be 8 hex digits (0-9, A-F)"
+    assert ok(accesspw="zzzzzzzz") == "The access password must be 8 hex digits (0-9, A-F)"
+
+
+def test_the_lock_choices_match_the_builder(jm):
+    from jobmanager.proofs import proof_library as L
+    js = open(os.path.join(os.path.dirname(__file__), "..", "static", "proofs", "label-engine.js"), encoding="utf-8").read()
+    assert json.loads(re.search(r"const LOCKING=(\[.*?\]);", js)[1]) == list(L.LOCKING)

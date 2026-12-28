@@ -77,7 +77,13 @@
               <label class="f">Locking status<select class="i" id="pb-locking" data-f="locking"></select></label>
               <label class="f">Data Matrix number<input class="i data" id="pb-dmnumber" data-f="dmnumber" maxlength="80" autocomplete="off"></label>
             </div>
+            <div class="grid2">
+              <div class="pb-fld"><label class="f">Kill password<input class="i data" id="pb-killpw" data-f="killpw" maxlength="20" placeholder="8 hex digits, if any" autocomplete="off"></label></div>
+              <div class="pb-fld"><label class="f">Access password<input class="i data" id="pb-accesspw" data-f="accesspw" maxlength="20" placeholder="8 hex digits, if any" autocomplete="off"></label></div>
+            </div>
+            <div class="pb-hint">Passwords show on the proof's second page when they are filled in.</div>
             <label class="f">Notes for the encoding and print team<textarea class="i" id="pb-notes" data-f="notes" maxlength="2000"></textarea></label>
+            <label class="pb-wait"><input type="checkbox" data-c="shownotes"> Show these notes on the proof</label>
           </div>
 
           <div class="pb-step" data-step="3" hidden>
@@ -99,6 +105,7 @@
 
         <div class="pb-side">
           <div id="pb-req" hidden></div>
+          <details id="pb-pic" open hidden><summary>Print preview from the job's template</summary><div id="pb-picin" aria-live="polite"></div></details>
           <div class="panel" id="pb-design">
             <div class="pb-edit">
               <div class="pb-row"><span class="lab">Size</span><div class="seg sm" id="pb-sizes" role="group" aria-label="Label size in inches"></div>
@@ -119,6 +126,7 @@
           <div class="panel" id="pb-proofbox" hidden>
             <div class="pb-pdfrow"><span class="pb-hint" id="pb-pdfwhy"></span><button class="btn primary" type="button" id="pb-pdf" onclick="builderMakePdf()">Make PDF</button></div>
             <div class="pb-page" id="pb-proof"></div>
+            <div class="pb-page" id="pb-proof2" hidden></div>
           </div>
         </div>
       </div>

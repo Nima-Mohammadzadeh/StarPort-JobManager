@@ -1,8 +1,7 @@
-"""Licensed label fonts live in label_fonts/ on the host PC and never in the repo (which holds only the code)."""
+"""Bogle comes with the app in static/fonts. A file in label_fonts/ on the host PC is used instead of the app's own."""
 import os
-import subprocess
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SHIPPED = ("Bogle-Regular.otf", "Bogle-RegularItalic.otf", "Bogle-Bold.otf", "Bogle-BoldItalic.otf", "Bogle-Black.otf", "Bogle-BlackItalic.otf")
 
 
 def _put(jm, name, data=b"OTTO font"):
@@ -12,17 +11,32 @@ def _put(jm, name, data=b"OTTO font"):
         fh.write(data)
 
 
-def test_only_the_fonts_that_are_there_are_listed_and_served(jm):
+def test_bogle_comes_with_the_app(jm):
     c = jm.app.app.test_client()
-    for f in ("Bogle-Regular.otf", "Bogle-Bold.otf", "Bogle-Black.otf"):
-        if os.path.exists(os.path.join(jm.root, "label_fonts", f)):
-            os.remove(os.path.join(jm.root, "label_fonts", f))
+    assert c.get("/api/label-fonts").get_json() == ["Bogle", "Bogle Bold", "Bogle Black"]
+    for name in ("Bogle", "Bogle Bold", "Bogle Black"):
+        for q in ("", "?italic=1"):
+            r = c.get(f"/api/label-fonts/{name}{q}")
+            assert r.status_code == 200 and r.data[:4] == b"OTTO" and r.mimetype == "font/otf"
+    assert c.get("/api/label-fonts/Bogle").data != c.get("/api/label-fonts/Bogle?italic=1").data
+    assert sorted(os.listdir(os.path.join(jm.root, "static", "fonts"))) == sorted(SHIPPED)
+
+
+def test_a_file_on_the_host_pc_is_used_instead(jm):
+    c = jm.app.app.test_client()
+    _put(jm, "Bogle-Bold.otf")
+    assert c.get("/api/label-fonts/Bogle Bold").data == b"OTTO font"
+    assert c.get("/api/label-fonts/Bogle").data != b"OTTO font"
+
+
+def test_a_font_with_no_file_is_not_offered(jm):
+    c = jm.app.app.test_client()
+    for f in SHIPPED:
+        os.remove(os.path.join(jm.root, "static", "fonts", f))
     assert c.get("/api/label-fonts").get_json() == []
     _put(jm, "Bogle-Bold.otf")
     assert c.get("/api/label-fonts").get_json() == ["Bogle Bold"]
-    r = c.get("/api/label-fonts/Bogle Bold")
-    assert r.status_code == 200 and r.data == b"OTTO font" and r.mimetype == "font/otf"
-    assert c.get("/api/label-fonts/Bogle").status_code == 404
+    assert c.get("/api/label-fonts/Bogle").status_code == 404 and c.get("/api/label-fonts/Bogle Bold?italic=1").status_code == 404
 
 
 def test_nothing_else_in_the_folder_is_served(jm):
@@ -30,10 +44,3 @@ def test_nothing_else_in_the_folder_is_served(jm):
     _put(jm, "notes.txt")
     for name in ("notes.txt", "../config.ini", "..%2Fconfig.ini", "Bogle-Bold.otf"):
         assert c.get(f"/api/label-fonts/{name}").status_code == 404
-
-
-def test_git_ignores_the_font_files():
-    r = subprocess.run(["git", "check-ignore", "-q", "label_fonts/Bogle-Regular.otf"], cwd=ROOT)
-    assert r.returncode in (0, 128)          # 128: not a git checkout
-    out = subprocess.run(["git", "ls-files", "*.otf", "*.ttf", "*.woff*"], cwd=ROOT, capture_output=True, text=True).stdout
-    assert out == ""
