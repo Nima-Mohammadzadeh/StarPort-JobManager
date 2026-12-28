@@ -238,3 +238,14 @@ def test_every_change_tells_other_screens_the_list_moved(jm):
         assert version(), body
     assert change(c, action="bogus")[0] == 400
     assert version() is None
+
+
+def test_deleting_a_job_closes_the_gap_it_leaves_in_the_priority_list(jm):
+    c = client(jm)
+    a, b, d = job(jm, 1), job(jm, 2), job(jm, 3)
+    for jid in (a, b, d):
+        assert change(c, action="add", job_id=jid)[0] == 200
+    stamp = c.get("/api/stamp").get_json()["stamp"]
+    assert c.delete(f"/api/jobs/{b}").status_code == 200
+    assert priority(c) == [(1, a), (2, d)]                       # was (1, a), (3, d) until the next change
+    assert c.get("/api/stamp").get_json()["stamp"] != stamp      # open pages redraw the list
