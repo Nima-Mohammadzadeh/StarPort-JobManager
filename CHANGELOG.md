@@ -26,7 +26,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Proof builder: kill and access passwords, and a Permanently unlocked choice. Passwords print on a second page of the proof when filled in, and show in the proof's details.
 - Proof builder: the notes can be shown on the proof's second page.
 - Proof builder: change the words, size, font, bold, italic and underline of a text item on the label. Double-click it, or click it and press Aa.
-- Proof builder: the Bogle fonts come with Job Manager, so Bogle, Bogle Bold and Bogle Black are always offered. Italic text in Bogle uses Bogle's own italic.
+- Proof builder: the Bogle fonts come with Job Manager, so Bogle, Bogle Bold and Bogle Black are always offered, and a new label starts in Bogle. Italic text in Bogle uses Bogle's own italic.
 
 ### Changed
 - Ready to run: a job with no UPC and no proof now shows an open Proof line. Choose its proof, or close it with No proof needed.

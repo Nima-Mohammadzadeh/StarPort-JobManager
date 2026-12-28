@@ -173,3 +173,9 @@ test('Make PDF sends the second page', async () => {
   const two = plain(w.calls[0][1].page2);
   assert.deepStrictEqual([two.notes, two.rows[0]], ['', ['Kill Password', '1A2B3C4D']]);
 });
+
+test('a new label starts in Bogle, a saved one keeps its own font', () => {
+  assert.strictEqual(B.blank().fields.font, 'Bogle');
+  assert.strictEqual(B.specFromProof({kind: 'item', item: 'x'}).fields.font, 'Bogle');
+  assert.strictEqual(E.cleanSpec(full()).fields.font, '');
+});

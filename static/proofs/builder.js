@@ -28,6 +28,9 @@
     return spec;
   }
   /* A new label filled from a proof's own details, for a proof that has a PDF but no label saved here. */
+  /* A new label starts in Bogle, which comes with the app. A saved label keeps the font it has. */
+  const NEW_FONT = 'Bogle';
+  function blank() { const s = E.newSpec('L'); s.fields.font = NEW_FONT; return s; }
   function specFromProof(p) {
     const w = +p.width, h = +p.height, full = inlayName(String(p.inlay || '').trim()), std = stdSize(w, h);
     const spec = E.newSpec(std ? std.k : w > 0 && h > 0 ? 'C' : E.INLAY_SIZE[full] || 'L'), f = spec.fields;
@@ -37,6 +40,7 @@
     f.customer = p.customer || ''; f.desc = p.description || ''; f.clientcode = p.client_item_code || '';
     f[code ? 'upc' : 'item'] = p.item || '';
     if (p.serial) f.serial = String(p.serial);          // a job's own first serial
+    f.font = NEW_FONT;
     return spec;
   }
   /* What the builder opens with for a proof (from /api/proofs/<id>): its draft, else a copy of the newest label with the proof's
@@ -81,7 +85,7 @@
       go(d) { if (!this.can(d)) return null; at += d; last = 0; return list[at]; },
     };
   }
-  return {specFromProof, startFrom, readSpecFile, pdfBlock, withFont, history};
+  return {blank, specFromProof, startFrom, readSpecFile, pdfBlock, withFont, history};
 });
 
 /* ---------------------------------------------------------------- the screen ---------------------------------------------------------------- */
@@ -100,7 +104,7 @@ if (typeof document !== 'undefined') (function () {
   /* ---------- open, leave, save ---------- */
   function builderSpec() { const s = E.cleanSpec(B.spec), z = E.render(s).size; return {...s, w: z.w, h: z.h}; }
   async function builderOpen({proofId = null, versionId = null, spec = null, base = null, title = '', request = null, jobId = null, pictureJob = jobId} = {}) {
-    const b = {proofId, versionId, base, title, jobId, spec: spec ? E.cleanSpec(spec) : E.newSpec('L'), step: 1, touched: new Set(), visited: new Set(), busy: false};
+    const b = {proofId, versionId, base, title, jobId, spec: spec ? E.cleanSpec(spec) : L.blank(), step: 1, touched: new Set(), visited: new Set(), busy: false};
     b.saved = JSON.stringify(b.spec);
     B = b; HIST = L.history(); editor.reset(); sizeMsg(''); say(''); lock(false); sheet(false);
     showView('proofbuilder'); fillForm(); showStep(1); showRequest(request); el('pic').hidden = true;
