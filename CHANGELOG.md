@@ -13,6 +13,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+## [3.20.0] - 2026-12-28
+
 ### Added
 - Templates: pictures also come from the Template Pictures folder. When a template has none, Make it with BarTender makes one on the host PC. Settings can do this by itself for new templates; it is off until you switch it on.
 - Other PCs can start an update from the Update required alert with a password, set in `config.ini` on the host PC.
