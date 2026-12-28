@@ -65,8 +65,11 @@ def ready(j, skip=()):
             post(f"/api/jobs/{j}/ready", {"line": l["key"], "answer": d["rolls"][0]["epc_start"][-5:] if l["input"] else (l["options"] or [None])[-1], "done": True, "operator": "Dana"})
 
 
+CHECKED = {"skip": "Already checked"}        # what a person sends when the ribbon and first tag were not checked in the app
+
+
 def roll(j, n, status, who, note=""):
-    post(f"/api/jobs/{j}/rolls/{n}", {"status": status, "operator": who, "note": note})
+    post(f"/api/jobs/{j}/rolls/{n}", {"status": status, "operator": who, "note": note, "checks": CHECKED})
 
 
 def note(j, body, who, rn=None, imp=False):
@@ -103,7 +106,7 @@ roll(b, 10, "running", "Priya")
 note(b, "Customer wants first and last tag of each roll photographed.", "Dana", imp=True)
 
 def printer(j, n, name, who):
-    post(f"/api/jobs/{j}/rolls/{n}/printer", {"printer": name, "operator": who})
+    post(f"/api/jobs/{j}/rolls/{n}/printer", {"printer": name, "operator": who, "checks": CHECKED})
 
 
 # The names and printers Roll tracking offers.
@@ -317,7 +320,7 @@ if up1:
     running_job = post("/api/jobs", {**swing, "job_ticket": "41902"})
     if waiting_job and running_job:
         ready(waiting_job["job"]["id"]); ready(running_job["job"]["id"])
-        post(f"/api/jobs/{running_job['job']['id']}/rolls/1", {"status": "running", "operator": "Sam"})
+        post(f"/api/jobs/{running_job['job']['id']}/rolls/1", {"status": "running", "operator": "Sam", "checks": CHECKED})
     up3 = upload(f"/api/proofs/{up1['proof_id']}/versions", tiny_pdf(["Tailspin Outdoor", "Swing tag", "Version 2", "New price line"]),
                  {"note": "Price line added"})
     post(f"/api/proofs/versions/{up3['version_id']}/approve",

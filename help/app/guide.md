@@ -83,7 +83,7 @@ Everyone sees the reason. **Change** updates it. **Resume job** ends the hold.
 ### Track rolls {#rolls}
 
 1. Open **Roll tracking** and pick the job.
-2. Pick the printer and your name beside the roll, then press **Start** when it goes on the printer.
+2. Pick the printer and your name beside the roll, then press **Start** when it goes on the printer. The [start checks](#help/guide/roll-start) open.
 3. Press **Complete** when it's done and checked. The next roll is filled in with the same printer, so check it before you press Start.
 
 If the job has more than one database file, rolls are listed under their file (**DB1**, **DB2**). Record numbers start again at 1 in each file, so load the file shown on the roll. Jobs with over 100 rolls fold into groups; press a group to open it.
@@ -93,6 +93,20 @@ Click a roll number to see its serials, first and last EPC and notes.
 Stopping before a roll is done? Press **Stop** beside the roll and say where it stopped. Press **Resume** to carry on.
 
 **Reopen** (beside a finished roll) and **Reset** (in the details of a started one) undo a roll. Ask your Encoding Lead first.
+
+### Start a roll {#roll-start}
+
+**Start** opens the checks for the roll. They pass in order:
+
+1. **Ribbon:** load the ribbon shown, then press **Loaded**.
+2. **First tag:** print the first label and scan it. No scanner? Type the last 5 of its EPC and press **Check**.
+3. Press **Start roll**.
+
+The tag has to be from this roll. If it isn't, the window says which roll or job it's from. GO2 tags are only checked against the job.
+
+A job with no ribbon or no EPCs skips that check. **Can't do a check?** starts the roll without it once you pick why. The job's history keeps what was checked and what wasn't.
+
+**Resume** and **Reopen** don't ask again.
 
 ### What the statuses mean {#statuses}
 
@@ -200,7 +214,7 @@ Mostly for the Encoding Lead.
 | Section | What's there |
 |---|---|
 | Backups | Back up now, check the latest backup, and the schedule |
-| Printers | Printer names for Roll tracking |
+| Printers | Printer names for Roll tracking, and the checks before a roll starts |
 | This PC | Your name, roll sheet printing and Open folder setup |
 | Appearance | Themes |
 | Encoder names | The names encoders pick in Roll tracking and New job |

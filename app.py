@@ -64,6 +64,7 @@ from jobmanager import attention as ATTN
 from jobmanager.output.checklist_generator import generate_checklist_html
 from jobmanager.lists import CUSTOMERS, LABEL_SIZES, RIBBONS
 from jobmanager import stock_parts as STOCK
+from jobmanager import roll_start as RSTART
 from jobmanager import ribbon as RIBBON
 import custom_sheets as CUSTOM
 from jobmanager import data_rolls as DATA_ROLLS
@@ -363,6 +364,7 @@ def get_settings() -> dict:
         "encoders":              s.get("encoders", ""),
         "auto_archive_hours":    _number_setting(s, "auto_archive_hours"),
         "auto_archive_cancelled": s.get("auto_archive_cancelled", "1") == "1",
+        "roll_start_checks":     s.get("roll_start_checks", "1") == "1",
     }
 
 
@@ -2279,7 +2281,7 @@ def api_roll_update(job_id, roll_number):
     data = json_body()
     return _set_rolls(job_id, [roll_number], data.get("status", "complete"),
                       text_of(data, "operator")[:40] or actor(),
-                      text_of(data, "note")[:2000], data.get("hold_ok") is True)
+                      text_of(data, "note")[:2000], data.get("hold_ok") is True, start=data)
 
 
 @app.route("/api/jobs/<int:job_id>/rolls/<int:roll_number>/printer", methods=["POST"])
@@ -2296,6 +2298,7 @@ def api_roll_printer(job_id, roll_number):
         if (blocked := _roll_edit_blocked(job)):
             return blocked
         ensure_rolls(conn, job)
+        checked = _roll_checks(conn, job, roll_number, data) if printer else None      # before the lock: it can read a data file
         job = _lock_job(conn, job_id)
         if not job:
             return err("Job not found", 404)
@@ -2306,7 +2309,7 @@ def api_roll_printer(job_id, roll_number):
         if row["status"] in ("complete", "verified"):
             return err("This roll is done. Reopen it before changing its printer.", 400)
         starting = bool(printer) and row["status"] == "pending"
-        if starting and (asks := _not_ready(conn, job) or _hold_asks(conn, job, data)):
+        if starting and (asks := _not_ready(conn, job) or _hold_asks(conn, job, data) or checked["stop"]):
             return asks
         ts = now_str()
         if printer:
@@ -2320,7 +2323,7 @@ def api_roll_printer(job_id, roll_number):
                 conn.execute("UPDATE job_rolls SET printer=? WHERE job_id=? AND roll_number=?",
                              (printer, job_id, roll_number))
             msg = f"{job_label(job)}: roll {roll_number} on {printer}" + (
-                ", started while on hold" if starting and job["status"] == "On Hold" else "")
+                ", started while on hold" if starting and job["status"] == "On Hold" else "") + (checked["words"] if starting else "")
         else:
             conn.execute("UPDATE job_rolls SET printer=NULL WHERE job_id=? AND roll_number=?", (job_id, roll_number))
             msg = f"{job_label(job)}: roll {roll_number} taken off {row['printer'] or 'its printer'}"
@@ -2461,10 +2464,11 @@ def _lock_job(conn, job_id):
     return _load_job(conn, job_id)
 
 
-def _set_rolls(job_id, nums, status, who, note="", hold_ok=False):
+def _set_rolls(job_id, nums, status, who, note="", hold_ok=False, start=None):
     """Roll states: pending (not started) → running (in progress) ⇄ paused → complete.
     Any state can be reset to pending. An optional note (e.g. why it was paused) is
-    saved on the roll."""
+    saved on the roll. start: the request that starts one roll, with its checks (roll_start.py); changing
+    several rolls at once is a catch-up, so it asks for none."""
     if status not in ("pending", "running", "paused", "complete"):
         return err("Unknown roll status")
     with DB.connect() as conn:
@@ -2474,6 +2478,7 @@ def _set_rolls(job_id, nums, status, who, note="", hold_ok=False):
         if (blocked := _roll_edit_blocked(job)):
             return blocked
         ensure_rolls(conn, job)
+        checked = _roll_checks(conn, job, nums[0], start) if status == "running" and start is not None else None
         job = _lock_job(conn, job_id)
         if not job:
             return err("Job not found", 404)
@@ -2483,6 +2488,12 @@ def _set_rolls(job_id, nums, status, who, note="", hold_ok=False):
                 f"SELECT 1 FROM job_rolls WHERE job_id=? AND status<>'running' AND roll_number IN ({','.join('?' * len(nums))})",
                 (job_id, *nums)).fetchone() and (asks := _hold_asks(conn, job, {"hold_ok": hold_ok})):
             return asks
+        if checked:
+            row = conn.execute("SELECT status FROM job_rolls WHERE job_id=? AND roll_number=?", (job_id, nums[0])).fetchone()
+            if not row or row["status"] != "pending":
+                checked = None                                  # resuming or reopening: only a start is checked
+            elif checked["stop"]:
+                return checked["stop"]
         ts, changed, words = now_str(), [], []
         for n in nums:
             row = conn.execute("SELECT status FROM job_rolls WHERE job_id=? AND roll_number=?", (job_id, n)).fetchone()
@@ -2529,9 +2540,110 @@ def _set_rolls(job_id, nums, status, who, note="", hold_ok=False):
             kind = {"complete": "roll", "running": "roll_start", "paused": "roll_pause", "pending": "roll_undo"}[status]
             log_activity(conn, kind, job_id, f"{job_label(job)}: {label} {_ranges(changed)} {word}"
                          + (", started while on hold" if status == "running" and job["status"] == "On Hold" else "")
+                         + (checked["words"] if checked else "")
                          + (f" — {note[:80]}" if note else "") + _roll_progress(conn, job_id), who)
         conn.commit()
     return jsonify({"success": True, "changed": changed})
+
+
+_GO2_MATCHED = set()        # (job id, what was scanned) found in a GO2 data file, so starting the roll doesn't read it again
+
+
+class TagError(ValueError):
+    pass
+
+
+def _first_tag(conn, job, roll, raw):
+    """Words for a scanned or typed tag that belongs to this roll. Raises TagError with what to do when it doesn't."""
+    n, typed = roll["roll_number"], SAMPLE.clean(raw)
+    text = " ".join(str(raw or "").split())
+    if not text:
+        raise TagError("Scan the first tag, or type the last 5 of its EPC.")
+    if text.lower() == (job["job_ticket"] or "").strip().lower():
+        raise TagError("That is the job ticket. Scan the first tag printed on the roll.")
+    if job["data_sheet"] == GO2_SHEET and not job["upc"]:      # random EPCs: the data file knows the job, not the roll
+        if not typed:
+            raise TagError("That isn't an EPC. Scan the tag again, or type the last 5 of its EPC.")
+        if (job["id"], typed) not in _GO2_MATCHED:
+            try:
+                epcs = read_go2_epcs(job["folder_path"] or "")
+            except Exception:                                   # e.g. the file is open in Excel, or the share is down
+                epcs = ()
+            if not epcs:
+                raise TagError("The job's data file can't be read right now, so the tag can't be checked. Try again.")
+            if not SAMPLE.in_file(epcs, typed):
+                raise TagError(f"{typed[-SAMPLE.MIN:]} is not in this job. Check the data file loaded in BarTender.")
+            if len(_GO2_MATCHED) > 500:
+                _GO2_MATCHED.clear()
+            _GO2_MATCHED.add((job["id"], typed))
+        return f"{typed[-SAMPLE.MIN:]} is in this job's data file"
+    if typed and len(typed) < 24:                              # typed by hand, or a short EPC (CDO)
+        serial = SAMPLE.find(job, [{"start": roll["serial_start"], "end": roll["serial_end"]}], typed)
+        if serial is None:
+            other = SAMPLE.find(job, job_serial_ranges(conn, job), typed)
+            at = other is not None and conn.execute("SELECT roll_number FROM job_rolls WHERE job_id=? AND serial_start<=? AND serial_end>=?",
+                                                    (job["id"], other, other)).fetchone()
+            if at:
+                raise TagError(f"{typed[-SAMPLE.MIN:]} is on roll {at['roll_number']}, not roll {n}. Check the records loaded in BarTender.")
+            raise TagError(f"{typed[-SAMPLE.MIN:]} is not in this job. Check the data file loaded in BarTender.")
+        end = typed[-SAMPLE.MIN:]
+    else:
+        hit = _lookup(conn, text, job["id"])
+        at = hit.get("roll") or {}
+        if hit["result"] != "found":
+            raise TagError(hit["message"] or "That is a job ticket. Scan the first tag printed on the roll.")
+        if at["roll_number"] != n:
+            raise TagError(f"This tag is on roll {at['roll_number']}, not roll {n}. Check the records loaded in BarTender.")
+        serial, end = at["serial"], hit["epc"][-SAMPLE.MIN:]
+    return f"{end} matches, label {serial - roll['serial_start'] + 1:,} of {roll['quantity']:,}"
+
+
+def _roll_to_start(conn, job_id, roll_number):
+    row = conn.execute("SELECT * FROM job_rolls WHERE job_id=? AND roll_number=?", (job_id, roll_number)).fetchone()
+    return dict(row) if row else None
+
+
+def _start_steps(job, roll):
+    has_tags = bool(roll["serial_start"] and roll["epc_start"]) or (job["data_sheet"] == GO2_SHEET and not job["upc"])
+    return RSTART.steps(RIBBON.with_ribbon(dict(job)).get("ribbon"), has_tags)
+
+
+def _roll_checks(conn, job, roll_number, data):
+    """The checks sent with a roll start: {"stop": the answer that asks for them, or None, "words": for the job's history}."""
+    roll = _roll_to_start(conn, job["id"], roll_number)
+    todo = _start_steps(job, roll) if roll and roll["status"] == "pending" and get_settings()["roll_start_checks"] else []
+    if not todo:
+        return {"stop": None, "words": ""}
+    checks = data.get("checks") if isinstance(data.get("checks"), dict) else {}
+    missing, reason, tag, bad = RSTART.left(todo, checks), RSTART.skip_reason(checks), "", ""
+    if any(s["key"] == "tag" for s in todo) and not any(s["key"] == "tag" for s in missing):
+        try:
+            tag = _first_tag(conn, job, roll, checks["tag"])
+        except TagError as e:
+            bad = str(e)
+    if bad or (missing and not reason):
+        names = " and ".join(s["title"].lower() for s in missing)
+        return {"words": "", "stop": err(bad or f"Check the {names} before starting roll {roll_number}. Refresh the page if you don't see the checks.",
+                                         409, start_checks={"steps": todo, "skip_reasons": RSTART.SKIP_REASONS})}
+    return {"stop": None, "words": "".join(RSTART.words(todo, missing, reason, tag))}
+
+
+@app.route("/api/jobs/<int:job_id>/rolls/<int:roll_number>/first-tag", methods=["POST"])
+def api_roll_first_tag(job_id, roll_number):
+    """Does this tag belong to the roll about to start? Read-only; the start itself checks it again."""
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+        if job:
+            ensure_rolls(conn, job)
+        roll = job and _roll_to_start(conn, job_id, roll_number)
+        if not roll:
+            return err("Roll not found" if job else "Job not found", 404)
+        if not any(s["key"] == "tag" for s in _start_steps(job, roll)):
+            return err("This job has no EPCs, so there is no tag to check.")
+        try:
+            return jsonify({"ok": True, "message": _first_tag(conn, job, roll, json_body().get("tag"))})
+        except TagError as e:
+            return jsonify({"ok": False, "message": str(e)})
 
 
 def _roll_progress(conn, job_id):
@@ -4807,7 +4919,7 @@ def api_settings_save():
     data = json_body()
     allowed = {"btw_template_dir", "default_overage_pct", "backup_dir",
                "backup_interval_hours", "backup_auto", "backup_keep", "printers",
-               "encoders", "auto_archive_hours", "auto_archive_cancelled", "proof_files_look"}
+               "encoders", "auto_archive_hours", "auto_archive_cancelled", "proof_files_look", "roll_start_checks"}
     for k, label in (("backup_interval_hours", "Hours between backups"), ("backup_keep", "Backups to keep")):
         if data.get(k) not in (None, ""):
             try:
@@ -4827,7 +4939,7 @@ def api_settings_save():
         for k, v in data.items():
             if k in allowed:
                 v = "" if v is None else v
-                if k in ("backup_auto", "auto_archive_cancelled", "proof_files_look"):
+                if k in ("backup_auto", "auto_archive_cancelled", "proof_files_look", "roll_start_checks"):
                     v = "1" if v in (True, "1", 1, "true") else "0"
                 if k == "printers":
                     v = clean_printers(v)

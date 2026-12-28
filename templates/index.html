@@ -168,6 +168,7 @@ table.jobs{width:100%;border-collapse:collapse}
 .rdy-m{width:20px;height:20px;border-radius:50%;border:2px solid var(--line-strong);display:grid;place-items:center;font-size:12px;font-weight:700;line-height:1}.rdy-l:not(.open) .rdy-m{background:var(--green);border-color:var(--green);color:var(--surface)}
 .rdy-a{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;max-width:300px}.rdy-hand{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;color:var(--muted);font-size:12.5px}
 @media (max-width:560px){.rdy-a{grid-column:2/-1;justify-content:flex-start;max-width:none}}
+.rs-scan{grid-column:2/-1;display:flex;gap:8px}.rs-scan .i{flex:1;min-width:0;min-height:44px;font-size:16px}.rs-scan .btn{min-height:44px;min-width:96px;justify-content:center}.rs-later{opacity:.6}.rdy-l .rs-big{font-size:16px;font-weight:600;color:var(--ink)}#ov-rstart .rdy-l{padding:12px 0}#ov-rstart .rdy-l:first-child{border-top:0}
 .hold-rs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.hold-rs .btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-fill)}
 .attn-w{font-size:13.5px;min-width:0}.attn-w small{display:block;color:var(--muted);font-size:12.5px}
 .attn-tk{background:none;border:0;padding:0;font:inherit;font-weight:700;font-family:var(--data);color:var(--ink);cursor:pointer;text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:2px}
@@ -1955,6 +1956,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <p class="d">One printer name per line. Encoders pick one of these on a roll to say where it is running. Running rolls show their printer in the list.</p>
       <label class="f">Printer names<textarea class="i" id="s-printers" rows="5" placeholder="Printer 1&#10;Printer 2"></textarea></label>
       <div style="display:flex;gap:8px;margin-top:10px"><button class="btn primary" onclick="savePrinters()">Save printers</button></div>
+      <label class="ck" style="display:flex;gap:8px;font-size:13.5px;margin-top:16px"><input type="checkbox" id="s-rstart" onchange="setStartChecks(this)"> Check the ribbon and the first tag before a roll starts</label>
     </div>
     <div class="panel" data-sec="encoders" id="encoders-panel">
       <h2>Encoder names</h2>
@@ -2293,6 +2295,16 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
   <div class="m-head"><h2 id="hs-title"></h2></div>
   <div class="m-body stack"><div id="hs-why"></div></div>
   <div class="m-foot"><button class="btn" id="hs-back">Go back</button><button class="btn primary" id="hs-go">Start anyway</button></div>
+</div></div>
+
+<!-- The checks before a roll starts: ribbon, then the first tag -->
+<div class="ov" id="ov-rstart"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="rs-title" aria-describedby="rs-sub">
+  <div class="m-head"><h2 id="rs-title"></h2><a class="help-q" href="#help/guide/roll-start" title="Help for this screen" aria-label="Help for this screen">?</a></div>
+  <div class="m-body stack"><div class="sub" id="rs-sub" style="color:var(--muted)"></div>
+    <ol class="rdy-ol" id="rs-steps"></ol>
+    <button type="button" class="rdy-t" id="rs-cant">Can't do a check?</button>
+    <div id="rs-skip" role="group" aria-labelledby="rs-skip-l" hidden><span class="f" id="rs-skip-l">Start without the checks that are left. Why?</span><div class="hold-rs" id="rs-reasons"></div></div></div>
+  <div class="m-foot"><button class="btn" id="rs-back">Go back</button><button class="btn primary" id="rs-go"></button></div>
 </div></div>
 
 <!-- Completing a job that still has rolls open -->
@@ -4106,19 +4118,87 @@ $('#ov-hold').addEventListener('keydown', e => { if (e.key === 'Enter' && e.targ
 $('#hd-ok').onclick = () => hdDone(true);
 $('#hd-cancel').onclick = () => hdDone(false);
 async function holdEdit() { await setStatus('On Hold'); }
-/* Start a roll. On a held job the server answers with the hold; show it and ask. Resolves to false for Go back. */
+/* Start a roll. The server may answer with a question: why the job is on hold, or the checks before a roll starts.
+   Each one is asked and the start is sent again with the answer. Resolves to false for Go back. */
 async function startRollApi(j, n, url, body) {
-  try { await api(url, {method: 'POST', body}); return true; }
-  catch (e) {
-    if (readyBlocked(e, j)) return false;
-    if (e.status !== 409 || !(e.data || {}).hold) throw e;
-    $('#hs-title').textContent = `${j.job_ticket || j.job_number} is on hold. Start roll ${n} anyway?`;
-    $('#hs-why').innerHTML = holdBand({hold: e.data.hold});
-    const go = await new Promise(r => { HS_RESOLVE = r; openOv('ov-hstart'); setTimeout(() => $('#hs-back').focus(), 30); });
-    if (!go) return false;
-    await api(url, {method: 'POST', body: {...body, hold_ok: true}}); return true;
+  for (;;) {
+    try { await api(url, {method: 'POST', body}); return true; }
+    catch (e) {
+      if (readyBlocked(e, j)) return false;
+      const d = e.data || {};
+      if (e.status === 409 && d.start_checks) {
+        const checks = await askStartChecks(j, n, d.start_checks, body);
+        if (!checks) return false;
+        body = {...body, checks}; continue;
+      }
+      if (e.status !== 409 || !d.hold || body.hold_ok) throw e;
+      $('#hs-title').textContent = `${j.job_ticket || j.job_number} is on hold. Start roll ${n} anyway?`;
+      $('#hs-why').innerHTML = holdBand({hold: d.hold});
+      const go = await new Promise(r => { HS_RESOLVE = r; openOv('ov-hstart'); setTimeout(() => $('#hs-back').focus(), 30); });
+      if (!go) return false;
+      body = {...body, hold_ok: true};
+    }
   }
 }
+/* The checks before a roll starts (jobmanager/roll_start.py): the ribbon, then the first tag, in that order.
+   RS: {j, n, steps, reasons, done: {key: answer}, said: {key: words}, bad, typed, busy, skip, resolve} while the window is open. */
+let RS = null;
+/* roll-start-logic:start */
+const rsNext = rs => rs.steps.find(s => !rs.done[s.key]) || null;
+function rsStepHtml(rs, s, i) {
+  const ok = !!rs.done[s.key], now = rsNext(rs) === s;
+  const btn = s.scan ? '' : `<button type="button" class="btn sm ${now ? 'primary' : ''}" data-rs="${ok ? 'undo' : 'tick'}" data-k="${s.key}">${ok ? 'Undo' : 'Loaded'}</button>`;
+  const scan = s.scan && now ? `<form class="rs-scan" id="rs-form"><input class="i data" id="rs-tag" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="120" aria-label="First tag of roll ${rs.n}" placeholder="Scan or type" value="${esc(rs.typed || '')}">
+      <button class="btn primary" ${rs.busy ? 'disabled' : ''}>${rs.busy ? 'Checking\u2026' : 'Check'}</button></form><div class="rdy-bad" role="alert">${esc(rs.bad || '')}</div>` : '';
+  return `<li class="rdy-l ${ok ? '' : 'open'} ${ok || now ? '' : 'rs-later'}" ${now ? 'aria-current="step"' : ''}><span class="rdy-m" aria-hidden="true">${ok ? '\u2713' : i + 1}</span>
+    <span><b>${esc(s.title)}</b><small class="${s.scan ? '' : 'rs-big'}">${esc(rs.said[s.key] || s.detail)}</small></span><span class="rdy-a">${btn}</span>${scan}</li>`;
+}
+/* roll-start-logic:end */
+function askStartChecks(j, n, asked, body) {
+  const was = body.checks || {};
+  return new Promise(resolve => {
+    RS = {j, n, steps: asked.steps, reasons: asked.skip_reasons, done: {}, said: {}, bad: '', typed: '', busy: false, skip: false, resolve};
+    /* Sent back: the ribbon stays ticked if it is still the same one, and the tag is scanned again. */
+    asked.steps.forEach(s => { if (!s.scan && was[s.key] === s.value) RS.done[s.key] = s.value; });
+    $('#rs-title').textContent = `Start roll ${n}`;
+    $('#rs-sub').textContent = [j.customer, j.job_ticket || j.job_number, body.printer].filter(Boolean).join(' \u00b7 ');
+    rsDraw(); openOv('ov-rstart'); setTimeout(rsFocus, 30);
+  });
+}
+function rsDraw() {
+  $('#rs-steps').innerHTML = RS.steps.map((s, i) => rsStepHtml(RS, s, i)).join('');
+  const left = !!rsNext(RS);
+  $('#rs-go').disabled = left; $('#rs-go').textContent = `Start roll ${RS.n}`;
+  $('#rs-cant').hidden = !left || RS.skip; $('#rs-skip').hidden = !left || !RS.skip;
+  $('#rs-reasons').innerHTML = RS.reasons.map(r => `<button type="button" class="btn sm" data-r="${esc(r)}">${esc(r)}</button>`).join('');
+}
+function rsFocus() {
+  const f = $('#rs-tag') || document.querySelector('#rs-steps [data-rs="tick"]') || $('#rs-go'); if (f) f.focus();
+}
+function rsDone(checks) { if (!RS) return; const r = RS.resolve; RS = null; closeOv('ov-rstart'); r(checks); }
+async function rsCheck() {
+  const rs = RS, tag = $('#rs-tag').value.trim(), s = rs && rsNext(rs);
+  if (!rs || rs.busy || !s || !s.scan) return;
+  rs.busy = true; rs.typed = tag; rs.bad = ''; rsDraw();
+  let d;
+  try { d = await api(`/api/jobs/${rs.j.id}/rolls/${rs.n}/first-tag`, {method: 'POST', body: {tag}}); }
+  catch (e) { d = {ok: false, message: e.message}; }
+  if (RS !== rs) return;                                        // closed while it was checking
+  rs.busy = false; rs.typed = '';                               // empty again, so the next scan isn't added to this one
+  if (d.ok) { rs.done[s.key] = tag; rs.said[s.key] = d.message; } else rs.bad = d.message;
+  rsDraw(); rsFocus();
+}
+$('#rs-steps').addEventListener('submit', e => { e.preventDefault(); rsCheck(); });
+$('#rs-steps').addEventListener('click', e => {
+  const b = e.target.closest('[data-rs]'); if (!b || !RS || RS.busy) return;
+  const s = RS.steps.find(x => x.key === b.dataset.k);
+  if (b.dataset.rs === 'tick') RS.done[s.key] = s.value; else delete RS.done[s.key];
+  rsDraw(); rsFocus();
+});
+$('#rs-reasons').onclick = e => { const b = e.target.closest('button'); if (b && RS && !RS.busy) rsDone({...RS.done, skip: b.dataset.r}); };
+$('#rs-cant').onclick = () => { RS.skip = true; rsDraw(); $('#rs-reasons button').focus(); };
+$('#rs-go').onclick = () => { if (RS && !rsNext(RS)) rsDone({...RS.done}); };
+$('#rs-back').onclick = () => rsDone(null);
 function hsDone(go) { closeOv('ov-hstart'); const r = HS_RESOLVE; HS_RESOLVE = null; if (r) r(go); }
 $('#hs-go').onclick = () => hsDone(true);
 $('#hs-back').onclick = () => hsDone(false);
@@ -4313,7 +4393,7 @@ function closeOv(id) {
 }
 /* Leave a window without answering it: Esc, or a Help link in it. */
 function dismissOv(id) {
-  if (id === 'ov-name') nmDone(false); else if (id === 'ov-hold') hdDone(false); else if (id === 'ov-hstart') hsDone(false);
+  if (id === 'ov-name') nmDone(false); else if (id === 'ov-hold') hdDone(false); else if (id === 'ov-hstart') hsDone(false); else if (id === 'ov-rstart') rsDone(null);
   else if (id === 'ov-ready') rbClose(); else if (id === 'ov-ask') askDone(false); else if (id === 'ov-finish') frDone(null); else closeOv(id);
 }
 /* The app's own question box, instead of the browser's pop-ups. Resolves true for OK, false for Cancel or Esc.
@@ -5557,7 +5637,7 @@ async function syncTemplates(btn) {
 /* ───────────────────────── settings ───────────────────────── */
 async function loadSettings() {
   await loadMeta(); const s = META.settings;
-  $('#s-operator').value = operator(); $('#s-btw').value = s.btw_template_dir; $('#s-prooflook').checked = s.proof_files_look; $('#s-ovg').value = s.default_overage_pct; $('#s-autoarch').value = s.auto_archive_hours; $('#s-autoarch-cx').checked = s.auto_archive_cancelled;
+  $('#s-operator').value = operator(); $('#s-btw').value = s.btw_template_dir; $('#s-prooflook').checked = s.proof_files_look; $('#s-ovg').value = s.default_overage_pct; $('#s-autoarch').value = s.auto_archive_hours; $('#s-autoarch-cx').checked = s.auto_archive_cancelled; $('#s-rstart').checked = s.roll_start_checks;
   $('#s-bdir').value = s.backup_dir; $('#s-bint').value = s.backup_interval_hours; $('#s-bkeep').value = s.backup_keep; $('#s-bauto').value = s.backup_auto ? '1' : '0';
   $('#s-printers').value = s.printers || ''; $('#s-encoders').value = s.encoders || '';
   loadDataPanel(); loadBackups(); showHelperState(); showPrintState();
@@ -5603,6 +5683,10 @@ async function saveShared(btn) {
 async function saveEncoders() {
   try { await api('/api/settings', {method: 'POST', body: {encoders: $('#s-encoders').value}}); await loadMeta(); $('#s-encoders').value = META.settings.encoders; toast('Encoder names saved'); ENCODERS_LOADED = false; await loadEncoders(); if (WORK) renderWorkKeep(); }
   catch (e) { toast(e.message, true); }
+}
+async function setStartChecks(el) {
+  try { await api('/api/settings', {method: 'POST', body: {roll_start_checks: el.checked}}); await loadMeta(); toast(el.checked ? 'Roll start checks are on' : 'Roll start checks are off'); }
+  catch (e) { el.checked = !el.checked; toast(e.message, true); }
 }
 async function savePrinters() {
   try { await api('/api/settings', {method: 'POST', body: {printers: $('#s-printers').value}}); await loadMeta(); $('#s-printers').value = META.settings.printers; toast('Printers saved'); loadPrinters(); }

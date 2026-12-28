@@ -111,6 +111,14 @@ Check that the shared drive opens on the host PC, then open the proof again. If 
 2. Found it? Open the job and press **Add template** under **Files**.
 3. Not there? Don't use one that looks close. Tell your Encoding Lead.
 
+### First tag doesn't match the roll {#first-tag}
+
+1. **It's on another roll:** check the record numbers in BarTender against the ones on the roll.
+2. **It's not in this job, or it's from another job:** check that BarTender has this job's data file open.
+3. Print a new first label and scan it.
+
+Still refused? Don't start the roll. Set the labels aside and call your Encoding Lead.
+
 ### Start or Complete is greyed out on a roll {#roll-needs-name}
 
 Pick the printer and your name on the roll, then press the button again.

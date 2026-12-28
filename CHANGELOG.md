@@ -13,6 +13,10 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Roll tracking: starting a roll asks for the ribbon and the first tag. Scan the tag, or type the last 5 of its EPC; a tag from another roll or job is refused. A check that can't be done is skipped with a reason. The job's history keeps what was checked.
+- Settings, Printers: a switch to turn the roll start checks off.
+
 ### Changed
 - Settings: Tablets and handhelds is now Encoder names. The names are kept.
 
