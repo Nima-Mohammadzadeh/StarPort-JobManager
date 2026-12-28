@@ -15,12 +15,29 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ### Added
 - Templates: pictures also come from the Template Pictures folder. When a template has none, Make it with BarTender makes one on the host PC. Settings can do this by itself for new templates; it is off until you switch it on.
+- Inventory: a page under Roll tracking with two sections, **Ribbon** and **Inlays**, showing the rolls on hand and when to reorder. In, Out and typed counts are kept with the name set on that PC. **Export to Excel** saves the stock and history of both.
+- Settings > Suggestions box: anyone can send an idea or a problem, with or without a name. The suggestions hub lists the open ones. Complete saves who worked on it and when. Clear drops one, and it can be put back for 30 days.
+- Tools: Fill from ticket # copies a job's details into Print roll sheet, or picks the job in Encoding database so its recorded serials are used. The job doesn't change.
+- Proof builder: the label is drawn in the print color, on screen and on the proof. A color other than black is also named in the proof's details.
+- Proof builder: pick the print color by Pantone number from a list your team fills in, with its screen color and the ribbon to print it with. The label is drawn in that color and the proof names it.
+- Proof builder: print settings (font, print method, speed, darkness, rewind, human readable). They print on the proof when filled in, and show in the proof's details.
+- Proofs: a proof can replace another item's proof when an item number changes. The old one is superseded when the new one is approved, and undoing the approval brings it back.
+- Proofs: opening a proof warns when its PDF was changed after it was filed. The Proofs screen won't print a changed PDF.
+- Proofs: search by job number or ticket number.
 
 ### Changed
 - Templates: the page opens on pictures, newest first, and each card says when the file was last changed. The list view has a Last modified column. Customers on the left have initials and when they were last updated. The Folders switch only shows when templates are kept in folders.
+- Backup zips can't be downloaded through Job Manager, and the backup folder can't be set inside the job folders.
+- Proofs are always one page. Passwords, print settings and notes print under the other details instead of on a second page.
+- The first start after this update upgrades the database to version 16 and saves a copy of it first. 3.21.0 and older can't open the upgraded database.
+- Pages and lists are sent compressed, so they load faster on handhelds and other PCs. The Jobs page goes from about 620 KB to 170 KB.
 
 ### Fixed
 - Templates: the customer list reads the team's naming, Customer_UPC_LabelSize and Customer_NoUPC_LabelSize. Before, almost every template was listed under Other, and a job's saved copy (JOB-0104 - ...) showed as its own customer. Names that follow no pattern go by a known customer name at the start, or by the jobs that used the file or its UPC.
+- Priority list: deleting a job that is on the list closes the gap it left, so the numbers no longer skip.
+- Templates: a rename is saved even when an older version in `_Previous versions` can't be renamed, and the app says which stayed under the old name. Before, the file was renamed but the app lost track of it until the next rescan.
+- New job: a template or number the app can't read is refused before the job number, folder and serials are taken.
+- Edit job, Priority list, Batch add and Tools: a value of the wrong kind gets a plain message instead of "Server error".
 
 ## [3.21.0] - 2026-12-28
 
