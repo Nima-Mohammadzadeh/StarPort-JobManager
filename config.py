@@ -28,6 +28,17 @@ def _get(section, key, fallback=""):
     return _cfg.get(section, key, fallback=fallback).strip()
 
 
+def update_password():
+    """[updates] password, which lets another PC start an update. Read when asked, so no restart is needed, and as
+    typed: % and # are part of it."""
+    cfg = configparser.ConfigParser(interpolation=None)
+    try:
+        cfg.read(CONFIG_INI, encoding="utf-8-sig")
+    except (OSError, ValueError, configparser.Error):
+        return ""
+    return cfg.get("updates", "password", fallback="").strip()
+
+
 def _norm(p):
     if p and SYSTEM != "Windows":
         p = p.replace("\\", "/")
@@ -42,7 +53,7 @@ DB_PATH             = _db  or os.path.join(HERE, "local.db")
 SERIAL_REGISTRY_DIR = _reg or os.path.join(HERE, "serial_registry")
 Z_DRIVE_BASE        = _zdr or os.path.join(str(Path.home()), "Documents", "JobManager", "Customers")
 THUMBNAIL_DIR       = os.path.join(HERE, "template_thumbnails")
-LABEL_FONTS_DIR     = os.path.join(HERE, "label_fonts")         # licensed label fonts, put here by hand; never in the repo
+LABEL_FONTS_DIR     = os.path.join(HERE, "label_fonts")         # the host PC's own copies of the label fonts, used instead of the ones in static/fonts
 
 # Proof library: new jobs with a UPC copy their approved proof into the job's Proof folder and print it.
 PROOF_REGISTRY      = _norm(_get("proofs", "registry", r"Z:\Proofs\_Proof_Registry\Proof_Registry.xlsx"))

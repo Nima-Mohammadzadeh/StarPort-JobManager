@@ -25,7 +25,6 @@ import db as DB
 from jobmanager.proofs import proof_library as PLIB
 from jobmanager.proofs import proof_renewals as RENEW
 from config import PROOF_REGISTRY, PROOF_AUTO_PRINT, PROOF_PRINT_COMMAND, SYSTEM
-from safe import explain
 
 SHEET = "Proof Registry"
 HEADER = {"id": "Proof ID", "customer": "Customer", "kind": "UPC / Non-UPC", "item": "UPC / Item Number",
@@ -100,7 +99,7 @@ def _chosen(proof_id):
         return {"proof": _hit(p), "others": 0, "note": note, "status": "revising" if p["waiting"] else "found"}
     return {"proof": None, "others": 0, "status": "unapproved" if live else "missing",
             "note": "The proof chosen for this job is not approved yet." if live
-                    else f"The proof chosen for this job was {'replaced' if there else 'deleted'}. Choose another."}
+                    else f"The proof chosen for this job was {'superseded' if there else 'deleted'}. Choose another."}
 
 
 def find(upc, customer=None, proof_id=None):
@@ -194,7 +193,7 @@ def copy_into(proof, job_dir):
     except OSError as e:
         try: os.remove(tmp)
         except OSError: pass
-        return None, f"The proof PDF could not be copied: {explain(e)}"
+        return None, f"The proof PDF could not be copied: {e}"
     warn = None
     want = (proof.get("sha") or "").lower()
     if want and _sha256(dest) != want:
@@ -232,7 +231,7 @@ def print_pdf(path):
     Order: the print_command from config.ini, then an installed SumatraPDF (silent) or Adobe, then Windows' own Print for PDFs."""
     try:
         if PROOF_PRINT_COMMAND:
-            subprocess.Popen(PROOF_PRINT_COMMAND.replace("{file}", path))      # no shell: a file name is never read as a command
+            subprocess.Popen(PROOF_PRINT_COMMAND.replace("{file}", path), shell=(SYSTEM == "Windows"))
             return None
         if SYSTEM != "Windows":
             subprocess.Popen(["lp", path])
@@ -249,7 +248,7 @@ def print_pdf(path):
                 raise
             return f"The proof was copied but not printed. {NO_PRINTER_HELP}"
     except Exception as e:
-        return f"The proof was copied but could not be sent to the printer: {explain(e)}"
+        return f"The proof was copied but could not be sent to the printer: {e}"
 
 
 def _renewal_due(pf_number):
@@ -290,5 +289,5 @@ def attach(upc, customer, job_dir, print_it=None, printer=None, proof_id=None):
             else:
                 out["printed"] = True
     except Exception as e:
-        out["warnings"].append(f"The proof registry could not be used: {explain(e)}")
+        out["warnings"].append(f"The proof registry could not be used: {e}")
     return out

@@ -30,10 +30,9 @@ from jobmanager import ready as READY
 import serial_store as SS
 import sheet_serials as SHEETS_SEQ
 from jobmanager import stock_parts as STOCK
-from safe import PlainError
 
 
-class SchemaError(PlainError):
+class SchemaError(Exception):
     """The database can't be brought to the version this app needs."""
 
 
@@ -221,11 +220,10 @@ def _v14_chosen_proof(conn):
 
 
 def _v15_proof_files(conn):
-    """PDFs found in the proofs folder that are not on the Proofs screen (proof_files.py), and which proof a proof replaces."""
+    """PDFs found in the proofs folder that are not on the Proofs screen (proof_files.py)."""
     conn.execute("""CREATE TABLE IF NOT EXISTS proof_files (
         id INTEGER PRIMARY KEY AUTOINCREMENT, path TEXT NOT NULL UNIQUE, size INTEGER, mtime REAL, sha256 TEXT, problem TEXT, hints TEXT,
         found_at TEXT NOT NULL, hidden_by TEXT, hidden_at TEXT)""")
-    _add_col(conn, "proofs", "replaces_id", "replaces_id INTEGER")
 
 
 # restore_backup.py runs every step on a backup's database, and the app may then run it again: a step must be safe to run twice.
@@ -245,7 +243,7 @@ MIGRATIONS = [
     (12, "what each job's proof said when it was copied", _v12_proof_facts),
     (13, "proof follow-ups, tracked items and their history", _v13_followups),
     (14, "the proof chosen for a job", _v14_chosen_proof),
-    (15, "new proof PDFs found in the folder, and proofs that replace another item's", _v15_proof_files),
+    (15, "new proof PDFs found in the folder", _v15_proof_files),
 ]
 LATEST = MIGRATIONS[-1][0]
 

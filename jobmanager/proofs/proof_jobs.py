@@ -41,23 +41,11 @@ def _on_screen(conn, upc, customer, proof_id):
     return [r for r in rows if PLIB.same_customer(r, customer)] or rows
 
 
-def differs(upc, size, item, proof_size):
-    """What doesn't match between a job and its proof, as sentences. A size in words, or a few hundredths apart, says nothing."""
-    out = []
-    a, b = PLIB.upc_key(upc), PLIB.upc_key(item)
-    if a and b and a != b:
-        out.append(f"The proof is for UPC {item}, but this job is for {upc}.")
-    a, b = PLIB.plain_size(size), PLIB.plain_size(proof_size)
-    if a and b and max(abs(x - y) for x, y in zip(sorted(a), sorted(b))) > 0.03:
-        out.append(f"The proof is {PLIB.shown_size(proof_size)}, but this job's label size is {PLIB.shown_size(size)}.")
-    return out
-
-
-def state(conn, now, upc="", customer="", part="", proof_id=None, size=""):
+def state(conn, now, upc="", customer="", part="", proof_id=None):
     """What is known about a job's proof, made or not: {"status", "proof_id", "pf_number", "customer", "item", "description", "date",
-    "renewal", "note", "suggested", "differs"}. status: found, revising, unapproved, draft, missing, unknown, or None (no UPC, none chosen)."""
+    "renewal", "note", "suggested"}. status: found, revising, unapproved, draft, missing, unknown, or None (no UPC, none chosen)."""
     out = {"status": None, "proof_id": None, "pf_number": None, "customer": None, "item": None, "description": None,
-           "date": None, "renewal": None, "note": "", "suggested": False, "differs": []}
+           "date": None, "renewal": None, "note": "", "suggested": False}
     if not upc and not proof_id:
         proof_id = remembered(conn, customer, part)
         out["suggested"] = bool(proof_id)
@@ -70,11 +58,11 @@ def state(conn, now, upc="", customer="", part="", proof_id=None, size=""):
     out.update(status=r["status"], note=r["note"])
     rows, p = _on_screen(conn, upc, customer, proof_id), r["proof"]
     if p:
-        out.update(pf_number=p["id"], customer=p["customer"], item=p["item"], description=p["desc"], date=p["date"][:10], differs=differs(upc, size, p["item"], p["size"]))
+        out.update(pf_number=p["id"], customer=p["customer"], item=p["item"], description=p["desc"], date=p["date"][:10])
         rows = [x for x in rows if conn.execute("SELECT 1 FROM proof_versions WHERE proof_id=? AND pf_number=?", (x["id"], p["id"])).fetchone()]
     if rows:
         x = rows[0]
-        out.update(proof_id=x["id"], customer=x["customer"], item=x["item"], description=x["description"], differs=differs(upc, size, x["item"], x["label_size"]))
+        out.update(proof_id=x["id"], customer=x["customer"], item=x["item"], description=x["description"])
         out["renewal"] = RENEW.by_proof(conn, now, [x["id"]]).get(x["id"])
         if not p:
             out.update(status={"draft": "draft", None: "missing"}.get(x["pending_state"], "unapproved"), pf_number=x["current_pf"])
@@ -93,7 +81,7 @@ def newest_pdf(folder):
 
 def for_pane(conn, job, now):
     """The Proof section of the job pane."""
-    out = state(conn, now, job["upc"], job["customer"], "", job["proof_id"], job["label_size"])
+    out = state(conn, now, job["upc"], job["customer"], "", job["proof_id"])
     out.update(chosen=bool(job["proof_id"]), job_status=job["proof_status"], prefill=job_facts(job),
                file=os.path.basename(newest_pdf(job["folder_path"]) or "") or None)
     return out
@@ -103,16 +91,3 @@ def link(conn, job_id, proof_id, now):
     """A proof was started from a job with no UPC: it becomes that job's proof."""
     conn.execute("""UPDATE jobs SET proof_id=?, proof_status='unapproved', updated_at=? WHERE id=? AND COALESCE(upc,'')=''
                     AND COALESCE(proof_status,'') NOT IN ('found','revising')""", (proof_id, PLIB._ts(now), job_id))
-
-
-def tickets(conn):
-    """{proof id: the ticket and job numbers it was used for}, so a proof can be found by its job."""
-    by_key, out = {}, {}
-    for p in conn.execute("SELECT id, item FROM proofs"):
-        if PLIB.upc_key(p["item"]):
-            by_key.setdefault(PLIB.upc_key(p["item"]), []).append(p["id"])
-    for j in conn.execute("SELECT job_number, job_ticket, upc, proof_id FROM jobs"):
-        words = {w.strip().lower() for w in (j["job_number"], j["job_ticket"]) if w and w.strip()}
-        for pid in [j["proof_id"]] if j["proof_id"] else by_key.get(PLIB.upc_key(j["upc"]), []):
-            out.setdefault(pid, set()).update(words)
-    return out

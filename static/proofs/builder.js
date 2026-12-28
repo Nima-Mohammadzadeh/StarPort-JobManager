@@ -27,9 +27,10 @@
     }
     return spec;
   }
-  /* An empty label. Its proof asks for the customer's signature unless that is unticked. */
-  function blank() { const s = E.newSpec('L'); s.checks.sign = true; return s; }
   /* A new label filled from a proof's own details, for a proof that has a PDF but no label saved here. */
+  /* A new label starts in Bogle, which comes with the app. A saved label keeps the font it has. */
+  const NEW_FONT = 'Bogle';
+  function blank() { const s = E.newSpec('L'); s.fields.font = NEW_FONT; return s; }
   function specFromProof(p) {
     const w = +p.width, h = +p.height, full = inlayName(String(p.inlay || '').trim()), std = stdSize(w, h);
     const spec = E.newSpec(std ? std.k : w > 0 && h > 0 ? 'C' : E.INLAY_SIZE[full] || 'L'), f = spec.fields;
@@ -39,7 +40,7 @@
     f.customer = p.customer || ''; f.desc = p.description || ''; f.clientcode = p.client_item_code || '';
     f[code ? 'upc' : 'item'] = p.item || '';
     if (p.serial) f.serial = String(p.serial);          // a job's own first serial
-    spec.checks.sign = true;
+    f.font = NEW_FONT;
     return spec;
   }
   /* What the builder opens with for a proof (from /api/proofs/<id>): its draft, else a copy of the newest label with the proof's
@@ -84,13 +85,7 @@
       go(d) { if (!this.can(d)) return null; at += d; last = 0; return list[at]; },
     };
   }
-  /* What to say under a template's picture, and whether to offer making one. p comes from /api/templates/<id>/picture. */
-  function pictureText(p) {
-    if (p.making) return {text: 'BarTender is making the picture. This can take a minute.', make: false};
-    if (p.has) return {text: p.older ? 'The template was changed after this picture was made.' : '', make: false};
-    return {text: p.why ? 'No picture: ' + p.why : p.can_make ? 'There is no picture of this template yet.' : '', make: p.can_make};
-  }
-  return {blank, specFromProof, startFrom, readSpecFile, pdfBlock, withFont, history, pictureText};
+  return {blank, specFromProof, startFrom, readSpecFile, pdfBlock, withFont, history};
 });
 
 /* ---------------------------------------------------------------- the screen ---------------------------------------------------------------- */
@@ -124,19 +119,12 @@ if (typeof document !== 'undefined') (function () {
     const html = r && window.proofReqHtml ? window.proofReqHtml(r) : '';
     el('req').hidden = !html; el('req').innerHTML = html;
   }
-  /* What the job's template prints, to copy from. BarTender may still be making the picture, so look again for a while. */
-  async function showPicture(b, job, tries = 0) {
+  /* What the job's template prints, to copy from, when the template has a picture. */
+  async function showPicture(b, job) {
     let p; try { p = await api(`/api/jobs/${job}/label-picture`); } catch (e) { return; }
-    if (B !== b || !p.id) return;
-    const t = L.pictureText(p);
-    el('pic').hidden = !p.has && !t.text && !t.make;
-    el('picin').innerHTML = (p.has ? `<img src="/api/templates/${p.id}/thumbnail?v=${Date.now()}" alt="Print preview of ${esc(p.name)}">` : '') + `<p>${esc(p.name)}${t.text ? '. ' + esc(t.text) : ''}</p>`
-      + (t.make ? '<button type="button" class="btn sm">Make a picture with BarTender</button>' : '');
-    if (t.make) el('picin').querySelector('button').onclick = async e => {
-      e.stopPropagation(); e.target.disabled = true;
-      try { await api(`/api/templates/${p.id}/picture`, {method: 'POST', body: {}}); showPicture(b, job); } catch (x) { toast(x.message, true); e.target.disabled = false; }
-    };
-    if (p.making && tries < 40) setTimeout(() => { if (B === b) showPicture(b, job, tries + 1); }, 4000);
+    if (B !== b || !p.id || !p.has) return;
+    el('pic').hidden = false;
+    el('picin').innerHTML = `<img src="/api/templates/${p.id}/thumbnail?v=${Date.now()}" alt="Print preview of ${esc(p.name)}"><p>${esc(p.name)}</p>`;
   }
   /* Called by showView before it leaves the builder. With unsaved changes it asks and returns false; leaving anyway drops them and calls go. */
   function builderLeave(go) {
@@ -188,7 +176,7 @@ if (typeof document !== 'undefined') (function () {
     lock(true); say('Making the PDF…', false);
     try {
       const d = await api(`/api/proofs/versions/${b.versionId}/make-pdf`, {method: 'POST',
-        body: {base: b.base, art: E.proofArt(r, inlayRow().drawing, fontCss(spec)), rows: E.pdfRows(spec, r), page2: E.productionPage(spec, r)}});
+        body: {base: b.base, art: E.proofArt(r, inlayRow().drawing, fontCss(spec)), rows: E.pdfRows(spec, r), page2: E.productionPage(spec)}});
       toast(`Proof ${d.pf_number} made`);
       if (B === b) showView('proofs');
     } catch (e) { if (B === b) { lock(false); say(e.message); } else toast(e.message, true); }
@@ -336,11 +324,10 @@ if (typeof document !== 'undefined') (function () {
     el('proof').innerHTML = `<div class="pb-pbar">RFID Tag: ${esc(F().inlay.replace(/^([A-Za-z]+)-(\d+)(-\w+)?$/, '$1 $2') || '-')}</div><div class="pb-part">${art}</div>
       <div class="pb-pline">TAG PLACEMENT AS SEEN THROUGH THE FACE OF THE LABEL. TAG ORIENTATION MAY VARY.</div>
       <dl>${E.pdfRows(B.spec, R).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
-    const p2 = E.productionPage(B.spec, R);
+    const p2 = E.productionPage(B.spec);
     el('proof2').hidden = !p2;
-    if (p2) el('proof2').innerHTML = `<div class="pb-pbar">${p2.rows.length || p2.notes ? 'Production details' : ''}${p2.sign ? (p2.rows.length || p2.notes ? ' and approval' : 'Approval') : ''}</div>
-      ${p2.rows.length ? `<dl>${p2.rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}${p2.notes ? `<div class="pb-p2"><b>Notes</b><p>${esc(p2.notes)}</p></div>` : ''}
-      ${p2.sign ? '<div class="pb-p2"><b>Customer approval</b><p>Boxes for approved or changes needed, name, date, changes and signature. The customer can fill them in on the PDF or on paper.</p></div>' : ''}`;
+    if (p2) el('proof2').innerHTML = `<div class="pb-pbar">Production details</div>
+      ${p2.rows.length ? `<dl>${p2.rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}${p2.notes ? `<div class="pb-p2"><b>Notes</b><p>${esc(p2.notes)}</p></div>` : ''}`;
   }
   function showState() {
     if (!B) return;

@@ -1,4 +1,4 @@
-# Job Manager 3.18.0 — encoding team edition
+# Job Manager 3.19.0 — encoding team edition
 
 One host PC runs the app. Everyone else uses it in a browser at `http://<host-ip>:5050`.
 The full guide (how it works, where everything is stored, how it compares with the old
@@ -22,6 +22,9 @@ app, and a test checklist) is the separate **Job Manager 3.0 documentation**.
 On the host PC, click **Update now** in the app's update alert (the app opened at `localhost`), or double-click **`update.bat`**. It shows the latest release and what's new, asks once, closes Job Manager once
 running saves have finished, makes a backup, installs the release and starts it. `local.db`, `serial_registry`, `config.ini` and
 `backups` are yours and are never replaced.
+
+To let other PCs start an update, add `password = ...` under `[updates]` in `config.ini` on the host PC. Their alert then
+has a password box. The update runs on the host without asking there. Five wrong passwords lock other PCs out for 5 minutes.
 
 To go back to the version before, double-click **`revert.bat`**. If the update changed the database and work was entered
 since, it stops and says so, because going back would lose that work. Publish a fixed release and run `update.bat` instead.
@@ -70,12 +73,8 @@ a second, empty one. A database newer than the app is refused the same way.
   The New PDFs tab lists files in the customer folders under `[proofs] folder` that aren't on the Proofs screen (`proof_files.py`). It only reads them;
   filing saves Job Manager's own copy.
   The registry is read-only. `auto_print = 0` copies without printing; `print_command` can name SumatraPDF.
-- **Template pictures**: read from the Template Pictures folder beside Master Templates (same subfolders and names, set in Settings).
-  With BarTender Automation or Enterprise on the host PC, Job Manager can make missing ones: 300 dpi, database use off, nothing
-  printed, templates never saved. The first one builds `bartender/template_picture.cs` with the compiler that comes with Windows.
-- **Label fonts**: the proof builder offers Bogle, Bogle Bold and Bogle Black when `Bogle-Regular.otf`, `Bogle-Bold.otf` and
-  `Bogle-Black.otf` are in a `label_fonts` folder next to `app.py` on the host PC. Bogle is licensed, so the files are never in
-  the repo or in backups: keep a copy, and add the folder again on a new PC.
+- **Label fonts**: the proof builder offers Bogle, Bogle Bold and Bogle Black, each with its italic. The files come with the app in
+  `static/fonts`. A file with the same name in a `label_fonts` folder next to `app.py` on the host PC is used instead.
 - **Silent printing on the host PC**: when a job with rolls is created, the host turns the roll sheet into a PDF with Edge
   or Chrome (no window), saves it as `Print\Roll sheet.pdf`, prints it, then prints the proof. Nobody needs setup on their
   own PC. Printing uses SumatraPDF if installed, else Adobe Reader, else Windows Print, one sheet at a time in the
@@ -135,7 +134,6 @@ is flagged as a conflict.
 | `migrations.py` | Database version and the numbered steps that update it, each run once |
 | `serial_store.py` | Registry + database copy + journal, health, sync |
 | `serial_registry.py` | Per-UPC registry files with locks |
-| `bartender/` | The small program that has BarTender make the template pictures (`jobmanager/template_pictures.py`) |
 | `config.py`, `config.ini.example` | Paths and port |
 | `jobmanager/` | The smaller modules: holds, the ready checklist, needs attention, the progress line, the on-time forecast, ribbon, stock list, template grouping, starter lists, and undoing a half-made job |
 | `jobmanager/proofs/` | Proofs library, the proof PDF, and finding, copying and printing a job's proof |

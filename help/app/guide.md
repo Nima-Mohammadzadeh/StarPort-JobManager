@@ -175,7 +175,7 @@ A job with no UPC can't find its proof by itself. Open the job, press **Choose p
 4. **Review and proof:** enter the customer and fix anything listed.
 5. Press **Make PDF**, then send it to the customer.
 
-To change a text item's words, size, font, bold, italic or underline, double-click it, or click it and press **Aa**. The label is drawn in the **Print color** you choose, here and on the proof.
+To change a text item's words, size, font, bold, italic or underline, double-click it, or click it and press **Aa**.
 
 Don't have a detail yet? Tick **Waiting on customer** and press **Save draft**. The PDF can be made once everything is filled in.
 
@@ -194,8 +194,6 @@ In New job, **Preview label** shows the picture of the picked template.
 Open a template to see **Other files for the same label**, newest first.
 
 **Remove added picture** takes off a wrong picture. The template file isn't changed.
-
-A template with no picture can get one: open it and press **Make it with BarTender**. It works when the host PC has BarTender.
 
 To change one:
 

@@ -2078,9 +2078,6 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <p class="d">Apply to everyone using the app.</p>
       <div class="stack">
         <label class="f">Master Templates folder<input class="i" id="s-btw" placeholder="Z:\3 Encoding and Printing Files\Master Templates"></label>
-        <label class="f">Template Pictures folder<input class="i" id="s-pics" placeholder="Template Pictures, beside Master Templates"><span class="hint">Pictures with the same folders and names as the templates.</span></label>
-        <div><label class="pb-wait" style="margin:0"><input type="checkbox" id="s-picmake"> Make a picture with BarTender when a template has none</label>
-          <p class="d" style="margin:4px 0 0">Needs BarTender on the host PC. Try one first: open a template on the Templates page and press Make it with BarTender. Up to 10 are made each time the folder is checked.</p></div>
         <label class="pb-wait" style="margin:0"><input type="checkbox" id="s-prooflook"> Look for new proof PDFs in the customer folders every 30 minutes</label>
         <div class="grid3"><label class="f">Default overage %<input class="i" id="s-ovg" type="number" min="0" max="100" step="0.5"></label>
           <label class="f">Archive completed jobs after (hours)<input class="i" id="s-autoarch" type="number" min="0" max="8760" step="1"><span class="hint">0 turns it off. Jobs marked Complete move to the Archive by themselves.</span></label>
@@ -2555,9 +2552,8 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
         <label class="f">Width (in)<input class="i data" id="nf-width" inputmode="decimal" autocomplete="off"></label>
         <label class="f">Height (in)<input class="i data" id="nf-height" inputmode="decimal" autocomplete="off"></label>
       </div>
-      <div class="nf-pick"><span id="nf-rep"></span><button type="button" class="btn sm" id="nf-repbtn" onclick="filesPick('replaces')">Choose</button></div>
     </div>
-    <div class="nf-pick" data-as-for="version"><span id="nf-proof"></span><button type="button" class="btn sm" onclick="filesPick('proof')">Choose</button></div>
+    <div class="nf-pick" data-as-for="version"><span id="nf-proof"></span><button type="button" class="btn sm" onclick="filesPick()">Choose</button></div>
     <div class="grid2">
       <label class="f">Artwork date<input class="i" id="nf-date" type="date"></label>
       <label class="f">Note<input class="i" id="nf-note" maxlength="300" autocomplete="off"></label>
@@ -2610,7 +2606,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 <div class="ov" id="ov-ppick"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="pk-title">
   <div class="m-head"><h2 id="pk-title">Choose the proof</h2><button class="btn quiet x" onclick="closeOv('ov-ppick')" aria-label="Close">✕</button></div>
   <div class="m-body stack"><p id="pk-hint" style="margin:0;color:var(--muted);font-size:13.5px"></p>
-    <label class="f">Search<input class="i" id="pk-q" placeholder="Customer, item, description, proof or job number" autocomplete="off"></label>
+    <label class="f">Search<input class="i" id="pk-q" placeholder="Customer, item, description or proof number" autocomplete="off"></label>
     <div class="pk-list" id="pk-list" aria-live="polite"></div></div>
   <div class="m-foot"><span class="msg" id="pk-msg" role="alert"></span><button class="btn" onclick="closeOv('ov-ppick')">Cancel</button></div>
 </div></div>
@@ -3156,7 +3152,7 @@ function proofApprovalLine(v, today) {
   const on = proofDay(v.approved_on, today);
   return 'Approved' + (on ? ' ' + on : '') + (v.approved_by ? ' by ' + v.approved_by : '') + (v.approval_ref ? ' · ' + v.approval_ref : '');
 }
-const PR_LOG = {replaced: "Took the place of another item's proof", created: 'Proof added', version: 'Version added', approved: 'Approved', unapproved: 'Approval undone',
+const PR_LOG = {created: 'Proof added', version: 'Version added', approved: 'Approved', unapproved: 'Approval undone',
   superseded: 'Superseded', saved: 'Draft saved', pdf: 'PDF made', edited: 'Details changed', request: 'Request changed', deleted: 'Draft deleted', imported: 'Imported from the old registry', documented: 'Approval recorded'};
 function proofLogText(l) { return ['file', 'followup'].includes(l.kind) ? (l.detail || '') : PR_LOG[l.kind] || l.kind; }
 function proofImportSummary(r) {
@@ -3211,8 +3207,7 @@ function jobProofText(s, today) {
 function newFile(r) {
   if (r.problem) return {chip: "Can't file", tone: 'bad', text: r.problem + '.', act: ''};
   const s = r.signed, what = s && `${s.pf_number} v${s.n}, ${s.customer} ${s.item}`;
-  if (s && s.state === 'awaiting') return r.changes ? {chip: 'Changes', tone: 'warn', text: `The customer sent back ${what} and asked for changes: ${r.changes}`, act: 'revise'}
-    : {chip: 'Signed copy', tone: '', text: `This has the number of a proof that is with the customer: ${what}. If they signed it, approve the proof with it.`, act: 'approve'};
+  if (s && s.state === 'awaiting') return {chip: 'Signed copy', tone: '', text: `This has the number of a proof that is with the customer: ${what}. If they signed it, approve the proof with it.`, act: 'approve'};
   if (s) return {chip: 'Known proof', tone: '', text: `This has the number of ${what}, which is ${s.state} already. Hide it if there is nothing new in it.`, act: 'file'};
   if (r.proof) return {chip: 'New version?', tone: '', text: `${r.proof.customer} already has a proof for ${r.proof.item}. File this as its next version if the artwork is newer.`, act: 'file'};
   return {chip: '', tone: '', text: 'This PDF is not on the Proofs screen yet.', act: 'file'};
@@ -3451,7 +3446,7 @@ function filesOne(r) {
   const sig = JSON.stringify(r); if (sig === NF_ONE) return; NF_ONE = sig;
   const x = newFile(r), b = (label, fn, main) => `<button class="btn ${main ? 'primary' : ''}" onclick="${fn}">${label}</button>`, id = r.id;
   $('#nf-one').innerHTML = `<h2 style="overflow-wrap:anywhere">${esc(r.name)}</h2><div class="sub path copy" title="Click to copy" role="button" tabindex="0" onclick="copyAndSay(filesRow(${id}).path, 'Path copied')" onkeydown="if(event.key==='Enter')this.click()">${esc(r.path)}</div>
-    <p>${esc(x.text)}</p><div class="pi-acts">${NF_HID ? b('Put back on the list', `filesHide([${id}], false)`, true) : (x.act === 'approve' ? b('Approve with this copy', `filesApprove(${id})`, true) : x.act === 'revise' ? b('Revise the proof', `proofRevise(${r.signed.proof_id})`, true) : '')
+    <p>${esc(x.text)}</p><div class="pi-acts">${NF_HID ? b('Put back on the list', `filesHide([${id}], false)`, true) : (x.act === 'approve' ? b('Approve with this copy', `filesApprove(${id})`, true) : '')
       + (x.act ? b(x.act === 'file' ? 'File it' : 'File it another way', `filesOpen(${id})`, x.act === 'file') : '') + b('Hide', `filesHide([${id}], true)`)}
       ${r.proof ? b('Open proof', `openProof(${r.proof.id})`) : ''}</div>
     ${r.problem ? '' : `<iframe class="pi-pdf" title="PDF" src="/api/proofs/files/${id}/pdf#toolbar=0&navpanes=0&view=FitH"></iframe>`}`;
@@ -3471,7 +3466,7 @@ async function filesApprove(id) {
 }
 async function filesOpen(id) {
   if (!(await proofWho())) return;
-  const r = filesRow(id); NF_SEL = id; NF_PICK = {proof: r.proof, replaces: null};
+  const r = filesRow(id); NF_SEL = id; NF_PICK = {proof: r.proof};
   $('#nf-name').textContent = r.name;
   ['customer', 'item', 'description', 'client_item_code', 'inlay', 'width', 'height'].forEach(k => { $('#nf-' + k).value = r.fields[k] || ''; });
   $('#nf-date').value = r.date; $('#nf-note').value = ''; $('#nf-ok').checked = false; $('#nf-okbox').hidden = true;
@@ -3482,12 +3477,12 @@ function filesAs(as) {
   NF_AS = as; const say = p => p ? `${p.customer} ${p.item}` : 'none';
   document.querySelectorAll('#nf-as button').forEach(b => { b.classList.toggle('on', b.dataset.as === as); b.setAttribute('aria-pressed', b.dataset.as === as); });
   document.querySelectorAll('#ov-pfile [data-as-for]').forEach(e => { e.hidden = e.dataset.asFor !== as; });
-  $('#nf-proof').textContent = 'Proof: ' + say(NF_PICK.proof); $('#nf-rep').textContent = "Replaces another item's proof: " + say(NF_PICK.replaces);
+  $('#nf-proof').textContent = 'Proof: ' + say(NF_PICK.proof);
 }
 $('#nf-as').onclick = e => { if (e.target.dataset.as) filesAs(e.target.dataset.as); };
 $('#nf-ok').onchange = e => { $('#nf-okbox').hidden = !e.target.checked; };
-function filesPick(what) {
-  proofPick($('#nf-customer').value.trim(), what === 'proof' ? 'This PDF becomes its next version.' : 'Its item number changed. The old proof stays in use until this one is approved.', p => { NF_PICK[what] = p; filesAs(NF_AS); });
+function filesPick() {
+  proofPick($('#nf-customer').value.trim(), 'This PDF becomes its next version.', p => { NF_PICK.proof = p; filesAs(NF_AS); });
 }
 async function filesSave(btn) {
   const val = k => $('#nf-' + k).value.trim(), msg = $('#nf-msg'), ok = $('#nf-ok').checked, body = {as: NF_AS, date: val('date'), note: val('note'), approved: ok};
@@ -3496,7 +3491,6 @@ async function filesSave(btn) {
     ['customer', 'item', 'description', 'client_item_code', 'inlay', 'width', 'height'].forEach(k => { body[k] = val(k); });
     if (!body.customer || !body.item) { msg.textContent = 'Enter the customer and the UPC or item'; return; }
     if (proofSizeProblem(body.width, body.height)) { msg.textContent = proofSizeProblem(body.width, body.height); return; }
-    if (NF_PICK.replaces) body.replaces = NF_PICK.replaces.id;
   } else { if (!NF_PICK.proof) { msg.textContent = 'Choose the proof'; return; } body.proof_id = NF_PICK.proof.id; }
   if (ok) Object.assign(body, {on: val('on'), by: val('by'), reference: val('ref')});
   btn.disabled = true;
@@ -3619,7 +3613,7 @@ function closeProof(refocus = true) {
 function proofPrintRows(v) {
   if (!v || !v.spec) return [];
   try {
-    const spec = LabelEngine.cleanSpec(JSON.parse(v.spec)), two = LabelEngine.productionPage(spec, LabelEngine.render(spec));
+    const spec = LabelEngine.cleanSpec(JSON.parse(v.spec)), two = LabelEngine.productionPage(spec);
     return [...(spec.fields.locking ? [['Locking status', spec.fields.locking]] : []), ...(two ? two.rows : [])];
   } catch (e) { return []; }
 }
@@ -3654,15 +3648,12 @@ function renderProof() {
   if (!(ok && frame && frame.getAttribute('src') === proofPdfUrl(v)))
     $('#pp-pdf').innerHTML = !v ? '<div class="sub">This proof has no versions.</div>' : draft ? '<div class="sub">Draft, no PDF yet.</div>' : ok ? `<iframe class="pp-pdf" title="Proof PDF" src="${proofPdfUrl(v)}"></iframe>`
       : `<div class="warnbox">This PDF can't be read right now.</div>${v.pdf_path ? `<div class="path copy" title="Click to copy" role="button" tabindex="0" onclick="proofCopyPath()" onkeydown="if(event.key==='Enter')proofCopyPath()">${esc(v.pdf_path)}</div>` : ''}`;
-  if (ok) proofCheckFile(v);
   const kv = (k, val, cls = '') => `<div><dt>${k}</dt><dd class="${cls}">${val ? esc(val) : '—'}</dd></div>`;
   const size = p.label_size || (p.width && p.height ? `${p.width} x ${p.height}` : '');
   $('#pp-details').innerHTML = `<h3 class="pp-h">Details<span class="r"><button class="btn sm" onclick="proofFormOpen('edit')">Edit</button></span></h3>
-    <dl class="kv">${kv('Description', p.description)}${kv('Client item code', p.client_item_code, 'data')}${kv('Size', size)}${kv('Inlay', p.inlay, 'data')}${kv('Type', PR_KIND[p.kind] || p.kind)}${n && n.due ? kv('Renew by', proofDay(n.due, today)) : ''}${PROOF.replaced_by ? kv('Replaced by', PROOF.replaced_by.customer + ' ' + PROOF.replaced_by.item) : ''}${proofPrintRows(v).map(([k, t]) => kv(esc(k), t)).join('')}</dl>
+    <dl class="kv">${kv('Description', p.description)}${kv('Client item code', p.client_item_code, 'data')}${kv('Size', size)}${kv('Inlay', p.inlay, 'data')}${kv('Type', PR_KIND[p.kind] || p.kind)}${n && n.due ? kv('Renew by', proofDay(n.due, today)) : ''}${proofPrintRows(v).map(([k, t]) => kv(esc(k), t)).join('')}</dl>
     <div class="pi-req"><b>Follow-up</b> <span class="sub">${esc(fu ? [fu.status, fu.owner, fu.next_date && 'next ' + proofDay(fu.next_date, today)].filter(Boolean).join(' · ') : 'None')}</span>
-      ${fu && fu.note ? `<p>${esc(fu.note)}</p>` : ''}<button class="btn sm" style="margin-top:8px" onclick="proofFollow()">${fu ? 'Change' : 'Add a follow-up'}</button></div>${v ? proofReqHtml(v) : ''}
-    <div class="pi-req"><b>Replaces another item</b> <span class="sub">${esc(PROOF.replaces ? PROOF.replaces.customer + ' ' + PROOF.replaces.item : 'None')}</span>
-      <button class="btn sm" style="margin-top:8px" onclick="proofReplaces()">${PROOF.replaces ? 'Remove' : 'Choose'}</button></div>`;
+      ${fu && fu.note ? `<p>${esc(fu.note)}</p>` : ''}<button class="btn sm" style="margin-top:8px" onclick="proofFollow()">${fu ? 'Change' : 'Add a follow-up'}</button></div>${v ? proofReqHtml(v) : ''}`;
   $('#pp-versions').innerHTML = `<h3 class="pp-h">Versions</h3>` + versions.map(x => {
     const appr = proofApprovalLine(x, today);
     return `<button class="pv ${x.id === PROOF_VID ? 'on' : ''}" aria-pressed="${x.id === PROOF_VID}" onclick="proofShow(${x.id})">${esc(proofVersionLine(x, today))}
@@ -3672,25 +3663,6 @@ function renderProof() {
   $('#pp-log').innerHTML = `<h3 class="pp-h">Log</h3>` + (log.length ? log.map(l => `<div class="pl"><span class="t">${esc(proofDay(l.ts, today))} ${esc((l.ts || '').slice(11, 16))}</span>
       <span class="w">${esc(l.actor || '—')}</span><span class="s">${esc(proofLogText(l))}${vn[l.version_id] ? ` <span class="sub">· v${vn[l.version_id]}</span>` : ''}</span></div>`).join('')
     : '<div class="sub">Nothing logged yet.</div>');
-}
-/* For an item whose number changed: this proof takes the other one's place when it is approved. */
-async function proofReplaces() {
-  const p = PROOF.proof, save = async (old) => {
-    try { await api(`/api/proofs/${p.id}/replaces`, {method: 'POST', body: {proof_id: old}}); } catch (e) { return toast(e.message, true); }
-    toast(old ? 'Saved' : 'Removed'); loadProofs(); if (PROOF && PROOF.proof.id === p.id) openProof(p.id, true);
-  };
-  if (!(await proofWho())) return;
-  if (PROOF.replaces) return save(null);
-  proofPick(p.customer, 'Choose the proof this one takes the place of.', o => {
-    if (o.id === p.id) return toast('That is this proof.', true);
-    if (confirm(`Replace the proof for a different item?\n\nOld: ${o.customer}, ${o.item}\nNew: ${p.customer}, ${p.item}\n\n${p.approved_n ? 'The old proof is superseded now.' : 'The old proof is superseded when this one is approved.'} Undoing the approval brings it back.`)) save(o.id);
-  });
-}
-/* The PDF on disk is compared with the one that was filed. Runs once for each version shown. */
-async function proofCheckFile(v) {
-  const seq = PROOF_SEQ; let d; try { d = await api(`/api/proofs/versions/${v.id}/check`); } catch (e) { return; }
-  if (seq !== PROOF_SEQ || !PROOF || !proofVersion() || proofVersion().id !== v.id || d.file !== 'changed' || $('#pp-changed')) return;
-  $('#pp-pdf').insertAdjacentHTML('afterbegin', `<div class="warnbox" id="pp-changed" role="alert"><b>This PDF is not the one that was filed.</b> The file was changed after it was saved here. Check it with your lead before using it. If the change is right, use Add PDF to file it as a new version.</div>`);
 }
 function proofFollow() {
   const {proof: p, versions, followup} = PROOF, ok = versions.find(v => v.state === 'approved');
@@ -4042,11 +4014,10 @@ function renderDrawer(keepRoll) {
   if (NOTE_DRAFTS[j.id] && $('#d-note-body')) $('#d-note-body').value = NOTE_DRAFTS[j.id];
 }
 /* ───────────────────────── a job's proof ───────────────────────── */
-const proofDiffers = s => (s && s.differs || []).map(d => `<p class="bad">${esc(d)}</p>`).join('');
 function jobProofHtml(s) {
   const t = jobProofText(s, localIso()), ok = ['found', 'revising'].includes(s.status), archived = !!CURRENT.job.archived_at;
   const b = (label, fn) => `<button type="button" class="btn sm" onclick="${fn}">${label}</button>`;
-  return `<div class="pj"><p class="${t.tone}">${esc(t.text)}</p>${t.who ? `<p>${esc(t.who)}</p>` : ''}${(CURRENT.job.proof || {}).state === 'mismatch' ? '' : proofDiffers(s)}${s.suggested ? '<p class="sub">Used for this customer and item before. Choose it to use it here.</p>' : ''}
+  return `<div class="pj"><p class="${t.tone}">${esc(t.text)}</p>${t.who ? `<p>${esc(t.who)}</p>` : ''}${s.suggested ? '<p class="sub">Used for this customer and item before. Choose it to use it here.</p>' : ''}
     ${ok && !['found', 'revising', 'added'].includes(s.job_status) ? '<p class="sub">It is not in this job\'s Proof folder yet.</p>' : ''}
     <div class="acts">${s.proof_id ? b('Open proof', `openProof(${s.proof_id})`) : ''}${s.suggested ? b('Use this proof', `jobProofSet(${s.proof_id})`) : ''}
       ${s.proof_id || archived ? '' : b('Build a proof', 'jobProofBuild()')}${archived ? '' : b(s.chosen ? 'Change proof' : 'Choose proof', 'jobProofChoose()')}
@@ -5047,7 +5018,7 @@ async function njProofNow() {
   const req = ++N_JREQ, upc = N('upc').value.trim(), good = upc && !upcProblem(upc) ? upc : '', customer = N('customer').value.trim(), part = N('part').value.trim();
   let s = null;
   if (N_JPICK || good || (customer && part && !N_JNONE)) {
-    const q = new URLSearchParams({upc: good, customer, part: N_JNONE ? '' : part, size: N('size').value.trim()}); if (N_JPICK) q.set('proof_id', N_JPICK);
+    const q = new URLSearchParams({upc: good, customer, part: N_JNONE ? '' : part}); if (N_JPICK) q.set('proof_id', N_JPICK);
     try { s = await api('/api/proofs/for-job?' + q); } catch (_) {}
     if (req !== N_JREQ) return;
   }
@@ -5056,13 +5027,13 @@ async function njProofNow() {
 function njProofDraw() {
   const s = N_JP, t = jobProofText(s && {...s, chosen: !!N_JPICK}, localIso()) || {text: N_TYPE === 'standard' ? 'Enter the UPC to find its proof, or choose one.' : "This job has no UPC. Choose its proof if it has one.", tone: 'sub', who: ''};
   const used = s && s.proof_id && (N_JPICK || s.suggested);
-  $('#n-proof').innerHTML = `<p class="${t.tone}">${esc(t.text)}</p>${t.who ? `<p>${esc(t.who)}</p>` : ''}${proofDiffers(s)}${s && s.suggested ? '<p class="sub">Used before for this customer and item code.</p>' : ''}
+  $('#n-proof').innerHTML = `<p class="${t.tone}">${esc(t.text)}</p>${t.who ? `<p>${esc(t.who)}</p>` : ''}${s && s.suggested ? '<p class="sub">Used before for this customer and item code.</p>' : ''}
     <div class="acts"><button type="button" class="btn sm" onclick="njProofChoose()">${used ? 'Change proof' : 'Choose proof'}</button>${used ? '<button type="button" class="btn sm" onclick="njProofNone()">Don\'t use this proof</button>' : ''}</div>`;
 }
 function njProofChoose() { proofPick(N('customer').value.trim(), N('upc').value.trim() ? 'This proof is used for this job instead of the one with its UPC.' : '', p => { N_JPICK = p.id; N_JNONE = false; njProofNow(); }); }
 function njProofNone() { if (!N_JPICK) N_JNONE = true; N_JPICK = null; njProofNow(); }
 ['customer', 'part'].forEach(k => N(k).addEventListener('input', () => { N_JNONE = false; }));
-['upc', 'customer', 'part', 'size'].forEach(k => ['input', 'change'].forEach(ev => N(k).addEventListener(ev, njProofLoad)));
+['upc', 'customer', 'part'].forEach(k => ['input', 'change'].forEach(ev => N(k).addEventListener(ev, njProofLoad)));
 ['upc', 'customer', 'size', 'part'].forEach(k => N(k).addEventListener('input', runMatch));
 N('customer').addEventListener('change', runMatch);
 N('tq').addEventListener('input', debounce(() => {
@@ -5604,8 +5575,6 @@ function tlRenderDetail(t) {
       <input type="file" accept="image/*" hidden onchange="tlPreview(${t.id}, this)"></label>
       ${t.added_picture ? `<button type="button" class="btn sm quiet" onclick="tlPictureRemove()">Remove added picture</button>` : ''}
       ${t.has_thumb ? '<button type="button" class="btn sm quiet" onclick="tlShowPicture(TL.cur)">Full size</button>' : ''}
-      ${t.picture.can_make && !t.picture.added && !t.missing ? `<button type="button" class="btn sm quiet" ${t.picture.making ? 'disabled' : ''} onclick="tlMakePicture(this)">${t.picture.making ? 'BarTender is making it…' : t.has_thumb ? 'Make it again with BarTender' : 'Make it with BarTender'}</button>` : ''}
-      ${t.picture.older ? '<p class="td-note">The template was changed after this picture was made.</p>' : ''}${t.picture.why && !t.picture.making ? `<p class="td-note">No new picture: ${esc(t.picture.why)}</p>` : ''}
       <p class="td-note" style="margin-top:2px">Or copy a picture and press Ctrl+V here.</p></div>
     <h2>${esc(t.name)}</h2>
     <div class="td-mod"><span>Last modified</span><b>${t.modified ? esc(tlDate(t.modified) + ', ' + t.modified.slice(11, 16)) : 'Not known'}</b>${t.modified ? `<small>${esc(tlAge(t.modified))}${t.newer ? '' : ' · newest file for this label'}</small>` : ''}</div>
@@ -5622,21 +5591,6 @@ function tlRenderDetail(t) {
     ${t.same_label.length ? `<div class="td-sec"><h3>Other files for the same label</h3><ul>${t.same_label.map(f => `<li><a role="button" tabindex="0" onclick="tlSelect(${f.id})" onkeydown="if(event.key==='Enter')tlSelect(${f.id})" title="${esc(f.folder || 'Top level')}">${esc(f.name)}</a><span class="sub" style="white-space:nowrap">${esc(day(f.modified))}</span></li>`).join('')}</ul></div>` : ''}
     <div class="td-sec"><h3>Used on jobs</h3>${t.jobs.length ? `<ul>${t.jobs.map(j => `<li><a onclick="openJob(${j.id})">${esc(j.customer || '')} ${esc(j.job_ticket || j.job_number)}</a><span class="sub">${esc(j.status)}</span></li>`).join('')}</ul>${jobsMore > 0 ? `<p class="td-note">and ${fmt(jobsMore)} more</p>` : ''}` : '<p class="td-note">No job has copied this template yet.</p>'}</div>
     <div class="td-sec"><h3>Previous versions</h3>${t.versions.length ? `<ul>${t.versions.map(v => `<li><a href="/api/templates/${t.id}/versions/${encodeURIComponent(v.file)}">${esc(v.modified)}</a><span class="sub">${kb(v.size)}</span></li>`).join('')}</ul>` : '<p class="td-note">None. Replacing the file saves the old one here.</p>'}</div>`;
-}
-async function tlMakePicture(btn) {
-  const t = TL.cur;
-  if (t.has_thumb && !await ask({title: `Replace the picture of ${t.name}?`, text: 'BarTender makes a new one and it replaces the file in the Template Pictures folder. The template is not changed.', ok: 'Replace picture'})) return;
-  btn.disabled = true;
-  try { await api(`/api/templates/${t.id}/picture`, {method: 'POST', body: {replace: t.has_thumb}}); } catch (e) { toast(e.message, true); btn.disabled = false; return; }
-  tlWaitPicture(t.id);
-}
-/* Look every few seconds until BarTender is done, while this template is still the one on the page. */
-async function tlWaitPicture(id, tries = 0) {
-  if (TL.sel !== id) return;
-  let p; try { p = await api(`/api/templates/${id}/picture`); } catch (_) { return; }
-  if (TL.sel !== id) return;
-  if (p.making && tries < 60) { if (!tries) await tlSelect(id); setTimeout(() => tlWaitPicture(id, tries + 1), 3000); return; }
-  TL.v = Date.now(); toast(p.why ? 'No picture: ' + p.why : 'Picture made', !!p.why); await tlRefresh(id);
 }
 function tlCopyPath() { return copyAndSay(TL.cur.file_path, 'Path copied'); }
 
@@ -5777,7 +5731,7 @@ async function syncTemplates(btn) {
 /* ───────────────────────── settings ───────────────────────── */
 async function loadSettings() {
   await loadMeta(); const s = META.settings;
-  $('#s-operator').value = operator(); $('#s-btw').value = s.btw_template_dir; $('#s-pics').value = s.template_pictures_dir; $('#s-picmake').checked = s.template_pictures_make; $('#s-prooflook').checked = s.proof_files_look; $('#s-ovg').value = s.default_overage_pct; $('#s-autoarch').value = s.auto_archive_hours; $('#s-autoarch-cx').checked = s.auto_archive_cancelled;
+  $('#s-operator').value = operator(); $('#s-btw').value = s.btw_template_dir; $('#s-prooflook').checked = s.proof_files_look; $('#s-ovg').value = s.default_overage_pct; $('#s-autoarch').value = s.auto_archive_hours; $('#s-autoarch-cx').checked = s.auto_archive_cancelled;
   $('#s-bdir').value = s.backup_dir; $('#s-bint').value = s.backup_interval_hours; $('#s-bkeep').value = s.backup_keep; $('#s-bauto').value = s.backup_auto ? '1' : '0';
   $('#s-printers').value = s.printers || ''; $('#s-encoders').value = s.encoders || '';
   showHours(s.production_hours);
@@ -5819,7 +5773,7 @@ function setSettingsSection(k) {
 }
 async function saveShared(btn) {
   btn.disabled = true;
-  try { await api('/api/settings', {method: 'POST', body: {btw_template_dir: $('#s-btw').value.trim(), template_pictures_dir: $('#s-pics').value.trim(), template_pictures_make: $('#s-picmake').checked, proof_files_look: $('#s-prooflook').checked, default_overage_pct: $('#s-ovg').value || 0, auto_archive_hours: $('#s-autoarch').value === '' ? 32 : $('#s-autoarch').value, auto_archive_cancelled: $('#s-autoarch-cx').checked}}); await loadMeta(); toast('Shared settings saved'); }
+  try { await api('/api/settings', {method: 'POST', body: {btw_template_dir: $('#s-btw').value.trim(), proof_files_look: $('#s-prooflook').checked, default_overage_pct: $('#s-ovg').value || 0, auto_archive_hours: $('#s-autoarch').value === '' ? 32 : $('#s-autoarch').value, auto_archive_cancelled: $('#s-autoarch-cx').checked}}); await loadMeta(); toast('Shared settings saved'); }
   catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
 }
 function showHours(h) {
@@ -7089,7 +7043,7 @@ N('part').addEventListener('input', debounce(checkStock, 300));
 function pickStock(p) { N('part').value = p; checkStock(); runMatch(); }
 function useStock() {
   if (!N_STOCK) return;
-  N('size').value = N_STOCK_FILLED.size = N_STOCK.label_size; njProofLoad(); N('inlay').value = N_STOCK_FILLED.inlay = N_STOCK.inlay;
+  N('size').value = N_STOCK_FILLED.size = N_STOCK.label_size; N('inlay').value = N_STOCK_FILLED.inlay = N_STOCK.inlay;
   checkStock();
 }
 function openStock(row, fromForm) {
@@ -7958,17 +7912,24 @@ function updateAlertHtml(server, update, page, esc, onHost) {
   if (server && server !== page) return `<div class="upd-row"><b>Job Manager was updated to ${esc(server)}</b><span>Finish what you are typing, then reload this page.</span><button class="btn sm" onclick="location.reload()">Reload</button></div>`;
   if (!update) return '';
   const notes = (update.notes || []).map(n => `<li>${esc(n)}</li>`).join('');
-  return `<div class="upd-row"><b>Update required: Job Manager ${esc(update.version)}</b><span>This is ${esc(page)}. ${onHost ? 'It asks before changing anything.</span><button class="btn sm" onclick="runUpdate(this)">Update now</button>'
-    : 'On the host PC, open <b>update.bat</b> in the Job Manager folder.</span>'}</div>`
+  const how = onHost === 'password' ? `This is ${esc(page)}.</span><form style="margin-left:auto;display:flex;gap:8px" onsubmit="event.preventDefault();runUpdate(this.querySelector('button'))"><input type="password" id="upd-pw" style="width:180px" placeholder="Update password" autocomplete="off" required><button class="btn sm">Update now</button></form>`
+    : onHost ? `This is ${esc(page)}. It asks before changing anything.</span><button class="btn sm" onclick="runUpdate(this)">Update now</button>`
+    : `This is ${esc(page)}. On the host PC, open <b>update.bat</b> in the Job Manager folder.</span>`;
+  return `<div class="upd-row"><b>Update required: Job Manager ${esc(update.version)}</b><span>${how}</div>`
     + (notes ? `<details><summary>What's new</summary><ul>${notes}</ul></details>` : '');
 }
 /* update-logic:end */
 const PAGE_VERSION = '{{ version }}';
 let UPDATE_HTML = '';
 async function runUpdate(btn) {
+  const pw = $('#upd-pw');                   // only on a PC that isn't the host
+  if (pw && !confirm('Update Job Manager now? Everyone is disconnected for a few minutes.')) return;
   btn.disabled = true;                       // one window, not one per click
-  try { await api('/api/host/update', {method: 'POST', body: {}}); toast('Look for the update window'); }
-  catch (e) { toast(e.message, true); }
+  try {
+    await api('/api/host/update', {method: 'POST', body: pw ? {password: pw.value} : {}});
+    if (pw) pw.value = '';
+    toast(pw ? 'The host PC is updating' : 'Look for the update window');
+  } catch (e) { toast(e.message, true); }
   setTimeout(() => { btn.disabled = false; }, 15000);
 }
 function showUpdateAlert(server, update, onHost) {
