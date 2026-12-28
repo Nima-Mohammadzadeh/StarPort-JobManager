@@ -13,6 +13,11 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Jobs: saved views. Save view keeps a search, status and grouping as a tab over the jobs list, on that PC.
+- Jobs: tick several jobs, then print their roll sheets, add them to priority, put them on hold or change their due date together.
+- Jobs: a Due this week choice under Status, for open jobs due in the next 7 days.
+
 ### Changed
 - Settings: Tablets and handhelds is now Encoder names. The names are kept.
 

@@ -36,7 +36,7 @@ from flask import Flask, g, jsonify, render_template, request, send_file, abort,
 
 from config import (update_password, DB_PATH, Z_DRIVE_BASE, Z_IS_DEFAULT, SERIAL_REGISTRY_DIR, THUMBNAIL_DIR, LABEL_FONTS_DIR, CONFIG_INI,
                     HOST, PORT, SYSTEM, PROOF_AUTO_PRINT, READY_NEW_JOBS, UPDATE_CHECK, validate_and_prepare)
-from jobmanager.output.generators import (decode_epc, validate_upc, production_qty, roll_plan, roll_plan_plain, db_file_split,
+from jobmanager.output.generators import (qc_html_many, decode_epc, validate_upc, production_qty, roll_plan, roll_plan_plain, db_file_split,
                         generate_db_files, generate_go2_files, generate_cdo_files, generate_seq_files, DATA_SHEETS, GO2_SHEET, CDO_SHEET, SEQ_SHEET_KEYS, SEQ_FORMATS,
                         sheet_customer, qc_file_name, roll_plan_seq, read_go2_epcs, GO2_PREFIX, VENTURE_SHEET, VENTURE_PREFIX, CDO_EPC_LEN, go2_file_names, sheet_size_error, generate_qc_sheet, qc_html, _safe_name, safe_folder_name, sheet_for_customer, sheet_columns)
 import db as DB
@@ -2014,16 +2014,26 @@ def api_archive_export():
                     headers={"Content-Disposition": f"attachment; filename={name}"})
 
 
+BULK_MAX = 500          # most jobs one press can act on
+
+
+def _job_ids(ids) -> list:
+    """The ticked jobs' ids, each once and in the order given. Empty when the list isn't usable."""
+    # type() rather than isinstance(): true/false are ints in Python. SQLite can't take ids past 64 bits.
+    if not isinstance(ids, list) or not 0 < len(ids) <= BULK_MAX or not all(type(i) is int and 0 < i < 2**63 for i in ids):
+        return []
+    return list(dict.fromkeys(ids))
+
+
 @app.route("/api/archive/restore", methods=["POST"])
 def api_archive_restore():
     """Move several archived jobs back to jobs at once (same as Move back to jobs on each)."""
-    ids = json_body().get("ids")
-    # type() rather than isinstance(): true/false are ints in Python. SQLite can't take ids past 64 bits.
-    if not isinstance(ids, list) or not 0 < len(ids) <= 500 or not all(type(i) is int and 0 < i < 2**63 for i in ids):
-        return err("Pick between 1 and 500 jobs to move back")
+    ids = _job_ids(json_body().get("ids"))
+    if not ids:
+        return err(f"Pick between 1 and {BULK_MAX} jobs to move back")
     ts, moved = now_str(), []
     with DB.connect() as conn:
-        for job_id in dict.fromkeys(ids):
+        for job_id in ids:
             job = _load_job(conn, job_id)
             if not job or not job["archived_at"]:
                 continue
@@ -2232,6 +2242,54 @@ def api_job_edit(job_id):
     if not cur.rowcount:
         return err("Job not found", 404)
     return jsonify({"success": True, "job": job})
+
+
+@app.route("/api/jobs/bulk", methods=["POST"])
+def api_jobs_bulk():
+    """Change several jobs at once: {ids, action: hold | due | priority, hold: {...}, due_date, operator}.
+    All in one save. A job the change doesn't fit is left as it is and comes back in skipped, with why."""
+    data = json_body()
+    ids, action, due = _job_ids(data.get("ids")), data.get("action"), text_of(data, "due_date")
+    if not ids:
+        return err(f"Pick between 1 and {BULK_MAX} jobs")
+    if action not in ("hold", "due", "priority"):
+        return err("Unknown action")
+    hold = None
+    if action == "hold":
+        try:
+            hold = HOLDS.clean(data.get("hold"))
+        except HOLDS.HoldError as e:
+            return err(str(e))
+    if action == "due":
+        try:
+            due = datetime.strptime(due, "%Y-%m-%d").strftime("%Y-%m-%d")
+        except ValueError:
+            return err("Pick a due date")
+    who, changed, skipped = text_of(data, "operator")[:40] or actor(), [], []
+    with DB.connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")          # nobody else can change these jobs between the check and the save
+        for job_id in ids:
+            job, now = _load_job(conn, job_id), datetime.now()
+            why = ("gone" if not job or job["archived_at"] else "finished" if job["status"] in ("Complete", "Cancelled")
+                   else "same" if (action == "hold" and job["status"] == "On Hold") or (action == "due" and job["due_date"] == due)
+                   or (action == "priority" and job["priority_rank"] is not None) else None)
+            if why:
+                skipped.append({"id": job_id, "why": why}); continue
+            if action == "hold":
+                conn.execute("UPDATE jobs SET status='On Hold' WHERE id=?", (job_id,))
+                log_activity(conn, "status", job_id, f"{job_label(job)} {HOLDS.save(conn, job, hold, who, now)}", who)
+            elif action == "due":
+                conn.execute("UPDATE jobs SET due_date=? WHERE id=?", (due, job_id))
+                log_activity(conn, "edited", job_id, f"{job_label(job)}: changed due date", who)
+            else:
+                _add_priority(conn, job)
+            if action != "priority":
+                conn.execute("UPDATE jobs SET updated_at=? WHERE id=?", (now_str(), job_id))
+            changed.append(job_id)
+        if changed and action == "priority":
+            _bump_priority(conn)
+        conn.commit()
+    return jsonify({"success": True, "changed": changed, "skipped": skipped})
 
 
 @app.route("/api/jobs/<int:job_id>/archive", methods=["POST"])
@@ -2900,6 +2958,22 @@ def roll_sheet(job_id):
     return Response(html, mimetype="text/html")
 
 
+@app.route("/jobs/roll-sheets")
+def roll_sheets():
+    """The roll tracking sheets of several jobs as one page: ?ids=4,9,2, printed in that order.
+    Jobs without rolls have no sheet and are left out. ?print=1 opens the print dialog."""
+    given = [i for i in request.args.get("ids", "").split(",") if i]
+    ids = _job_ids([int(i) if re.fullmatch(r"[0-9]{1,18}", i) else 0 for i in given])
+    if not ids:
+        return err(f"Pick between 1 and {BULK_MAX} jobs")
+    with DB.connect() as conn:
+        jobs = [job for job in (_load_job(conn, i) for i in ids) if job]
+        sheets = [(job, rolls) for job, rolls in ((job, ensure_rolls(conn, job)) for job in jobs) if rolls]
+    if not sheets:
+        return err("None of these jobs have rolls, so there is no sheet to print", 404)
+    return Response(qc_html_many(sheets, auto_print=request.args.get("print") == "1"), mimetype="text/html")
+
+
 def regenerate_sheets(job_id) -> list:
     """Rewrite the checklist and QC sheet from the job as it is now, additions included.
     Returns a list of error messages (empty when both were written)."""
@@ -3522,6 +3596,19 @@ def _renumber_priority(conn):
         conn.execute("UPDATE jobs SET priority_rank=? WHERE id=?", (i, jid))
 
 
+def _add_priority(conn, job, top=False):
+    """Put a job that isn't on the priority list at the end of it, or at the top."""
+    if top:
+        conn.execute("UPDATE jobs SET priority_rank=priority_rank+1 WHERE priority_rank IS NOT NULL")
+        conn.execute("UPDATE jobs SET priority_rank=1 WHERE id=?", (job["id"],))
+    else:
+        last = conn.execute("SELECT COALESCE(MAX(priority_rank), 0) FROM jobs WHERE archived_at IS NULL").fetchone()[0]
+        conn.execute("UPDATE jobs SET priority_rank=? WHERE id=?", (last + 1, job["id"]))
+    _renumber_priority(conn)
+    rank = conn.execute("SELECT priority_rank FROM jobs WHERE id=?", (job["id"],)).fetchone()[0]
+    log_activity(conn, "priority", job["id"], f"{job_label(job)} added to priority list at #{rank}")
+
+
 @app.route("/api/priority")
 def api_priority():
     with DB.connect() as conn:
@@ -3545,16 +3632,7 @@ def api_priority_change():
                 if job["archived_at"]:
                     return err("Archived jobs can't be prioritized")
                 if job["priority_rank"] is None:
-                    top = conn.execute("SELECT COALESCE(MAX(priority_rank), 0) FROM jobs WHERE archived_at IS NULL").fetchone()[0]
-                    pos = data.get("position")
-                    if pos == "top":
-                        conn.execute("UPDATE jobs SET priority_rank=priority_rank+1 WHERE priority_rank IS NOT NULL")
-                        conn.execute("UPDATE jobs SET priority_rank=1 WHERE id=?", (job["id"],))
-                    else:
-                        conn.execute("UPDATE jobs SET priority_rank=? WHERE id=?", (top + 1, job["id"]))
-                    _renumber_priority(conn)
-                    rank = conn.execute("SELECT priority_rank FROM jobs WHERE id=?", (job["id"],)).fetchone()[0]
-                    log_activity(conn, "priority", job["id"], f"{job_label(job)} added to priority list at #{rank}")
+                    _add_priority(conn, job, top=data.get("position") == "top")
             else:
                 conn.execute("UPDATE jobs SET priority_rank=NULL WHERE id=?", (job["id"],))
                 _renumber_priority(conn)
