@@ -188,15 +188,14 @@ The first serial is the last number the customer ever used, plus 1. Check their 
 
 ### Inventory {#inventory}
 
-Ribbon rolls. You see it once you [sign in](#sign-in), under **Roll tracking**.
+Rolls of ribbon and inlays on hand, under **Roll tracking**. Click **Ribbon** or **Inlays** to switch.
 
 - **On hand** is what you counted. Type over it to correct it.
 - **+ In** when rolls arrive, **− Out** when they're used. Finishing a job doesn't take rolls off.
-- **Jobs need** is what open jobs still need. **Left** is what remains after them.
-- **Reorder** shows when fewer rolls are left than **Reorder at** (12 unless you change it). **Short** means the jobs need more than there is.
-- **Export to Excel** saves a stock sheet and a history of every change.
-
-Everyone sees how many rolls to pull on a job. Only signed-in people see how many there are.
+- **Reorder** shows when fewer rolls are left than **Reorder at**. Ribbon starts at 12. An inlay has no status until you give it a number.
+- Inlays are listed from **Settings > Inlays** and the stock list.
+- **Recent changes** shows who changed what. The name is the one set on that PC in Settings.
+- **Export to Excel** saves a stock sheet and a history sheet for ribbon and for inlays.
 
 ### Handheld floor page {#floor}
 
@@ -211,16 +210,6 @@ Everyone sees how many rolls to pull on a job. Only signed-in people see how man
 Scan the rewind QR sign, pick the job, then scan a tag to see its roll and which label it is.
 
 This page only shows information. It never changes a job.
-
-### Sign in {#sign-in}
-
-You don't need to sign in to use Job Manager.
-
-- Only [Inventory](#inventory) needs it.
-- **Sign in** is at the bottom left, below Help. Once you're in, it shows your name and **Sign out**.
-- **Keep me signed in** lasts 90 days on that browser. Without it, you're signed out when the browser closes, or after 12 hours.
-- After 5 wrong tries, wait 5 minutes.
-- Accounts are added, reset and removed on the host PC: double-click `users.bat` in the Job Manager folder. A new password or a removed account signs that person out everywhere.
 
 ### Settings {#settings}
 

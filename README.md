@@ -74,12 +74,7 @@ a second, empty one. A database newer than the app is refused the same way.
   background. A failed print is logged in the job's activity and never affects the job. `config.ini` `[printing]`
   `roll_sheet = browser` returns to each PC's own browser printing; it is also used if the host has neither Edge nor Chrome.
 - **Roll tracking**: each roll has its printer, name and Start, Stop (with a note), Resume, Complete or Reopen together. The app asks who did it each time;
-  no sign-in is needed.
-- **Sign-in (optional)**: nothing needs it unless a feature says so. The button is at the bottom left, below Help.
-  Accounts are added, reset and removed on the host PC with `users.bat`; passwords are stored hashed. A restore keeps
-  the accounts that are there now and signs everyone out. The app is plain HTTP, so use a password used nowhere else.
-  A backup holds the database, so anyone who can open the backup folder can still read the ribbon counts: that folder's
-  permissions matter.
+  nobody signs in.
 - **Data and backups** (Settings, first panel): shows where each kind of data lives (app database, serial registry,
   serial journal, job folders, Master Templates, `config.ini`), whether it is reachable and whether backups cover it,
   with plain warnings (no backup, overdue, only on this PC, registry offline). Every backup is verified by opening its
@@ -98,7 +93,7 @@ a second, empty one. A database newer than the app is refused the same way.
   [docs/floor-page.md](docs/floor-page.md).
 - **Tools**: roll tracker sheet, checklist, encoding database, roll tracker from a job's data file, serial lookup.
 - **Suggestions box** (Settings): ideas and problems, with or without a name. Kept in the app database, so they are in every backup.
-- **Inventory** (signed-in people only): ribbon rolls on hand, what open jobs still need, reorder warnings and an Excel export.
+- **Inventory**: ribbon and inlay rolls on hand, reorder warnings and an Excel export.
   Counts are kept in the app database, so they are in every backup.
 - **BarTender**: the template is copied into `Print\`. **Copy path** buttons on each job give the template and encoding
   database paths for BarTender's file box.
@@ -133,12 +128,11 @@ is flagged as a conflict.
 | `serial_store.py` | Registry + database copy + journal, health, sync |
 | `serial_registry.py` | Per-UPC registry files with locks |
 | `config.py`, `config.ini.example` | Paths and port |
-| `jobmanager/` | The smaller modules: holds, the ready checklist, needs attention, ribbon, stock list, sign-in, template grouping, starter lists, and undoing a half-made job |
+| `jobmanager/` | The smaller modules: holds, the ready checklist, needs attention, ribbon, stock list, inventory, suggestions, template grouping, starter lists, and undoing a half-made job |
 | `jobmanager/proofs/` | Proofs library, the proof PDF, and finding, copying and printing a job's proof |
 | `jobmanager/output/` | EPC encoding and UPC checks, databases, roll plans, QC sheet, checklist, printing the roll sheet |
 | `jobmanager/help/`, `help/` | Help pages, What's new, team tips and page feedback |
 | `restore_backup.bat` | Emergency restore (see RESTORE.md) |
-| `users.bat` | Sign-in accounts, on the host PC (runs `tools/users.py`) |
 | `tools/` | Run by hand with the app closed: the restore script, `import_old.bat` (bring data over from the old app), `seed_serials.bat` (reserve serials used before the app) |
 | `templates/index.html` | The desktop interface |
 | `templates/rewind.html` | The rewind operators' page (tablets, phones) |

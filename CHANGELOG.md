@@ -14,9 +14,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ## [Unreleased]
 
 ### Added
-- Optional sign-in: a Sign in button at the bottom left, below Help. Only Inventory needs it. Accounts are added, reset and removed on the host PC with `users.bat`.
-- Inventory: for signed-in people, a page under Roll tracking with the ribbon rolls on hand, what open jobs still need, what is left and when to reorder. In, Out and typed counts are kept with your name. **Export to Excel** saves a stock sheet and a history sheet.
-- Ribbon estimate: New job, job details and Roll tracking show how many ribbon rolls to pull. Roll length, gap between labels and waste are in Settings > Shared settings.
+- Inventory: a page under Roll tracking with two sections, **Ribbon** and **Inlays**, showing the rolls on hand and when to reorder. In, Out and typed counts are kept with the name set on that PC. **Export to Excel** saves the stock and history of both.
 - Settings > Suggestions box: anyone can send an idea or a problem, with or without a name. The suggestions hub lists the open ones. Complete saves who worked on it and when. Clear drops one, and it can be put back for 30 days.
 - Tools: Fill from ticket # copies a job's details into Print roll sheet, or picks the job in Encoding database so its recorded serials are used. The job doesn't change.
 

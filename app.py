@@ -27,7 +27,6 @@ import io
 from collections import OrderedDict
 import base64
 import sqlite3
-from functools import wraps
 from html import escape
 from datetime import datetime, timedelta
 from types import SimpleNamespace
@@ -62,8 +61,7 @@ from jobmanager.output.checklist_generator import generate_checklist_html
 from jobmanager.lists import CUSTOMERS, LABEL_SIZES, RIBBONS
 from jobmanager import stock_parts as STOCK
 from jobmanager import ribbon as RIBBON
-from jobmanager import signin as SIGNIN
-from jobmanager import ribbon_stock as RSTOCK
+from jobmanager import inventory as INVENTORY
 from jobmanager import suggestions as SUGGEST
 import custom_sheets as CUSTOM
 from jobmanager import data_rolls as DATA_ROLLS
@@ -169,66 +167,6 @@ def job_label(job):
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# Optional sign-in (jobmanager/signin.py): nothing needs it unless it is marked @require_signin
-# ══════════════════════════════════════════════════════════════════════════════
-def signed_in() -> str | None:
-    """The account signed in on this browser, or None."""
-    token = request.cookies.get(SIGNIN.cookie_name(PORT))
-    if not token:
-        return None
-    with DB.connect() as conn:
-        return SIGNIN.who(conn, token)
-
-
-def require_signin(view):
-    """For a route only signed-in people may use. Put it under @app.route."""
-    @wraps(view)
-    def guarded(*args, **kwargs):
-        if not signed_in():
-            return err("Sign in first.", 401)
-        return view(*args, **kwargs)
-    return guarded
-
-
-@app.route("/api/me")
-def api_me():
-    response = jsonify({"user": signed_in()})
-    response.headers["Cache-Control"] = "no-store"
-    return response
-
-
-@app.route("/api/signin", methods=["POST"])
-def api_signin():
-    data = json_body()
-    name, password, keep = text_of(data, "name"), data.get("password"), data.get("keep") is True
-    if not SIGNIN.allow_try(name, request.remote_addr):
-        return err("Too many wrong tries. Try again in 5 minutes.", 429)
-    with DB.connect() as conn:
-        checked = SIGNIN.stored_hash(conn, name)
-        user = SIGNIN.check(conn, name, password if isinstance(password, str) else "")
-        token = SIGNIN.start(conn, user, keep, checked) if user else None
-        if not token:
-            return err("Wrong name or password.", 401)
-        SIGNIN.end(conn, request.cookies.get(SIGNIN.cookie_name(PORT)))
-        conn.commit()
-    SIGNIN.signed_in_ok(name, request.remote_addr)
-    response = jsonify({"user": user})
-    response.set_cookie(SIGNIN.cookie_name(PORT), token, max_age=SIGNIN.KEEP_DAYS * 86400 if keep else None,
-                        httponly=True, samesite="Strict")
-    return response
-
-
-@app.route("/api/signout", methods=["POST"])
-def api_signout():
-    with DB.connect() as conn:
-        SIGNIN.end(conn, request.cookies.get(SIGNIN.cookie_name(PORT)))
-        conn.commit()
-    response = jsonify({"success": True})
-    response.delete_cookie(SIGNIN.cookie_name(PORT), httponly=True, samesite="Strict")
-    return response
-
-
-# ══════════════════════════════════════════════════════════════════════════════
 # Database
 # ══════════════════════════════════════════════════════════════════════════════
 def get_db():
@@ -326,33 +264,6 @@ def _number_setting(s, key):
         return default
 
 
-# Ribbon settings, which can have decimals: name, lowest, highest, default.
-RIBBON_SETTINGS = {"ribbon_roll_m": ("Ribbon roll length", 1, 5000, RIBBON.DEFAULT_ROLL_M),
-                   "ribbon_gap_in": ("Gap between labels", 0, 5, RIBBON.DEFAULT_GAP_IN),
-                   "ribbon_waste_pct": ("Ribbon setup and waste %", 0, 100, RIBBON.DEFAULT_WASTE_PCT)}
-
-
-def _ribbon_setting(value, key) -> float:
-    """A ribbon setting as a number; blank is the default. Raises ValueError with a message."""
-    label, low, high, default = RIBBON_SETTINGS[key]
-    if value is None or value == "":
-        return default
-    try:
-        n = low - 1 if isinstance(value, bool) else float(value)
-    except (TypeError, ValueError, OverflowError):
-        n = low - 1
-    if not low <= n <= high:
-        raise ValueError(f"{label} must be between {low} and {high}")
-    return n
-
-
-def _saved_ribbon_setting(s, key) -> float:
-    try:
-        return _ribbon_setting(s.get(key), key)
-    except ValueError:
-        return RIBBON_SETTINGS[key][3]
-
-
 def _overage(value) -> float:
     """An overage % from 0 to 100; blank is 0. Raises ValueError with a message."""
     try:
@@ -379,7 +290,6 @@ def get_settings() -> dict:
         "encoders":              s.get("encoders", ""),
         "auto_archive_hours":    _number_setting(s, "auto_archive_hours"),
         "auto_archive_cancelled": s.get("auto_archive_cancelled", "1") == "1",
-        **{k: _saved_ribbon_setting(s, k) for k in RIBBON_SETTINGS},
     }
 
 
@@ -1993,7 +1903,6 @@ def api_job_detail(job_id):
         job["proof"] = JPROOF.view(conn, job)
         job["ready"] = _ready_view(conn, job)
     RIBBON.with_ribbon(job)
-    job["ribbon_use"] = RSTOCK.job_estimate(job, total, get_settings())     # rolls to pull: for everyone, no stock counts
     return jsonify({"job": job, "rolls": rolls, "notes": notes, "files": _list_files(job["folder_path"]),
                     "total_qty": total, "additions": additions, "serial_ranges": ranges,
                     "end_serial": ranges[-1]["end"] if ranges else None,
@@ -3098,7 +3007,7 @@ def api_job_template(job_id):
 
 
 def _is_backup_file(path):
-    """A backup zip, finished, failed or half-written. It holds the database (stock counts, password hashes), so no
+    """A backup zip, finished, failed or half-written. It holds the whole database, so no
     file route serves it, wherever the backup folder is. Windows ignores case, a trailing dot or space and ":stream"."""
     name = os.path.basename(path).split(":")[0].rstrip(". ").lower()
     return name.startswith(("backup_", "failed_backup_", ".backup_")) and name.endswith((".zip", ".zip.part"))
@@ -4750,7 +4659,7 @@ def api_settings_save():
     data = json_body()
     allowed = {"btw_template_dir", "default_overage_pct", "backup_dir",
                "backup_interval_hours", "backup_auto", "backup_keep", "rewind_base_url", "printers",
-               "encoders", "auto_archive_hours", "auto_archive_cancelled", *RIBBON_SETTINGS}
+               "encoders", "auto_archive_hours", "auto_archive_cancelled"}
     for k, label in (("backup_interval_hours", "Hours between backups"), ("backup_keep", "Backups to keep")):
         if data.get(k) not in (None, ""):
             try:
@@ -4761,7 +4670,6 @@ def api_settings_save():
                 return err(str(e))
     try:
         _overage(data.get("default_overage_pct"))
-        data.update({k: _ribbon_setting(data[k], k) for k in RIBBON_SETTINGS if k in data})
     except ValueError as e:
         return err(str(e))
     for k in ("btw_template_dir", "backup_dir", "rewind_base_url"):
@@ -5388,44 +5296,38 @@ def api_suggestion_reopen(sid):
     return _suggestion_call(SUGGEST.reopen, sid)
 
 
-# ── Inventory: ribbon rolls (jobmanager/ribbon_stock.py). Signed-in people only ──
-def _no_store(response):
-    response.headers["Cache-Control"] = "no-store"
-    return response
-
-
-@app.route("/api/ribbon/inventory")
-@require_signin
-def api_ribbon_inventory():
+# ── Inventory (jobmanager/inventory.py) ────────────────────────────────────────
+@app.route("/api/inventory")
+def api_inventory():
     with DB.connect() as conn:
-        out = RSTOCK.inventory(conn, get_settings(), job_total_qty)
+        sections = INVENTORY.overview(conn)
         conn.commit()
-    return _no_store(jsonify(out))
+    return jsonify({"sections": sections})
 
 
-@app.route("/api/ribbon/inventory", methods=["POST"])
-@require_signin
-def api_ribbon_inventory_save():
+@app.route("/api/inventory/<key>", methods=["POST"])
+def api_inventory_save(key):
+    section = INVENTORY.SECTIONS.get(key)
+    if not section:
+        return err("There is no such inventory", 404)
     data = json_body()
-    code, width = text_of(data, "code")[:80], text_of(data, "width")[:12]
+    item, width = text_of(data, "item")[:80], text_of(data, "width")[:12]
     with DB.connect() as conn:
         try:
-            r = RSTOCK.change(conn, code, width, data, signed_in())
-        except RSTOCK.RibbonStockError as e:
+            on_hand = INVENTORY.change(conn, section, item, width, data, actor())
+        except INVENTORY.InventoryError as e:
             return err(e.args[0])
-        conn.commit()                       # no activity line: everyone reads those
-    return jsonify({"success": True, "on_hand": r["on_hand"]})
+        conn.commit()                       # no activity line: the stock log is the history
+    return jsonify({"success": True, "on_hand": on_hand})
 
 
-@app.route("/api/ribbon/inventory/export")
-@require_signin
-def api_ribbon_inventory_export():
+@app.route("/api/inventory/export")
+def api_inventory_export():
     with DB.connect() as conn:
-        data = RSTOCK.workbook(conn, get_settings(), job_total_qty)
+        data = INVENTORY.workbook(conn)
         conn.commit()
-    return _no_store(send_file(io.BytesIO(data), as_attachment=True,
-                               download_name=f"ribbon-inventory-{datetime.now():%Y-%m-%d}.xlsx",
-                               mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+    return send_file(io.BytesIO(data), as_attachment=True, download_name=f"inventory-{datetime.now():%Y-%m-%d}.xlsx",
+                     mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 
 @app.route("/tools/roll-sheet")

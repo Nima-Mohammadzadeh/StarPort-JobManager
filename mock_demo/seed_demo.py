@@ -26,14 +26,6 @@ def post(url, body, **kw):
     return check(url, c.post(url, json=body, **kw))
 
 
-# One sign-in account for the sandbox. Accounts have no API: they are made on the host PC (users.bat).
-from jobmanager import signin  # noqa: E402
-
-with A.DB.connect() as conn:
-    signin.set_password(conn, "demo", "demo-inventory")
-    conn.commit()
-
-
 JOBS = [  # customer, title, ticket, upc, qty, lpr, size, inlay, due
     ("Acme Apparel", "Care label woven", "40121", "012345678905", 5000, 500, '1" x 2"', "Dogbone", "10/31/26"),
     ("Northwind Retail", "Hang tag RFID", "40133", "036000291452", 12000, 1000, '2" x 3"', "Monza R6", "11/03/26"),
@@ -307,14 +299,13 @@ if up1:
          {"on": f"{datetime.now():%Y-%m-%d}", "by": "Kim Alvarez", "reference": "Email from Kim, new price line"}, headers={"X-Operator": "Dana"})
 print("proofs seeded")
 
-# Inventory: ribbon on some jobs and a few rolls on hand. Counting needs the demo sign-in.
-for i, mat, color in ((0, "Paper", ""), (1, "Paper", ""), (2, "BOPP", ""), (4, "Clear Wet", "H-GLD-80-Z")):
-    check(f"/api/jobs/{ids[i]}", c.patch(f"/api/jobs/{ids[i]}", json={"material": mat, "ribbon_color": color, "operator": "Dana"}))
-post("/api/signin", {"name": "demo", "password": "demo-inventory"})
-for code, width, n in (("AWXFH", '2.56"', 20), ("AXR1", '4.33"', 6)):
-    post("/api/ribbon/inventory", {"code": code, "width": width, "on_hand": n})
-post("/api/ribbon/inventory", {"code": "AXR1", "width": '4.33"', "add": -2})
-post("/api/signout", {})
+# Inventory: a few rolls of ribbon and inlays on hand.
+dana = {"X-Operator": "Dana"}
+for section, item, width, n in (("ribbon", "AWXFH", '2.56"', 20), ("ribbon", "AXR1", '4.33"', 6),
+                                ("inlays", "Dogbone", "", 14), ("inlays", "EOS-430", "", 3), ("inlays", "Monza R6", "", 8)):
+    post(f"/api/inventory/{section}", {"item": item, "width": width, "on_hand": n}, headers=dana)
+post("/api/inventory/ribbon", {"item": "AXR1", "width": '4.33"', "add": -2}, headers=dana)
+post("/api/inventory/inlays", {"item": "EOS-430", "reorder_at": 5}, headers=dana)
 
 # Settings > Suggestions box: two open and one completed.
 sent = [post("/api/suggestions", {"text": t, "name": who})["result"] for t, who in (

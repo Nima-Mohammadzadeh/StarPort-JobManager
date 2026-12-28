@@ -83,7 +83,7 @@ def test_the_sandbox_seeds_run_clean_against_a_fresh_install(jm):
     assert count(db, "SELECT COUNT(*) FROM job_notes") >= 5
     assert count(db, "SELECT COUNT(*) FROM proofs") >= 12
     assert count(db, "SELECT COUNT(*) FROM custom_sheets") >= 1
-    assert count(db, "SELECT COUNT(*) FROM signin_users") == 1              # demo / demo-inventory
+    assert count(db, "SELECT COUNT(DISTINCT section) FROM inventory_log") == 2
     assert count(db, "SELECT COUNT(*) FROM jobs WHERE data_sheet IS NOT NULL AND data_sheet != ''") >= 3
     assert count(db, "SELECT COUNT(*) FROM btw_templates") >= 40
     assert count(db, "SELECT COUNT(*) FROM jobs WHERE template_path IS NOT NULL AND template_path != ''") >= 5
