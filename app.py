@@ -1777,19 +1777,29 @@ def api_inlay_remove(name):
     return jsonify({"success": True}) if gone else err("That inlay is no longer on the list.", 404)
 
 
-# ── Label fonts: licensed, so the files are only on the host PC (label_fonts/) ─
-LABEL_FONTS = {"Bogle": "Bogle-Regular.otf", "Bogle Bold": "Bogle-Bold.otf", "Bogle Black": "Bogle-Black.otf"}
+# ── Label fonts: Bogle comes with the app (static/fonts/). A file in label_fonts/ on the host PC is used instead of ours. ─
+LABEL_FONTS = {"Bogle": "Bogle-Regular", "Bogle Bold": "Bogle-Bold", "Bogle Black": "Bogle-Black"}
+SHIPPED_FONTS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "fonts")
+
+
+def _label_font(name, italic=False):
+    """The file of a label font, or None. Only the names above are ever looked for."""
+    if name not in LABEL_FONTS:
+        return None
+    file = LABEL_FONTS[name] + ("Italic" if italic else "") + ".otf"
+    return next((p for p in (os.path.join(d, file) for d in (LABEL_FONTS_DIR, SHIPPED_FONTS_DIR)) if os.path.isfile(p)), None)
 
 
 @app.route("/api/label-fonts")
 def api_label_fonts():
-    return jsonify([n for n, f in LABEL_FONTS.items() if os.path.isfile(os.path.join(LABEL_FONTS_DIR, f))])
+    return jsonify([n for n in LABEL_FONTS if _label_font(n)])
 
 
 @app.route("/api/label-fonts/<name>")
 def api_label_font(name):
-    path = os.path.join(LABEL_FONTS_DIR, LABEL_FONTS[name]) if name in LABEL_FONTS else ""
-    if not os.path.isfile(path):
+    """?italic=1: the font's own italic, when there is one."""
+    path = _label_font(name, request.args.get("italic") == "1")
+    if not path:
         return err("That font is not on the host PC.", 404)
     return send_file(path, mimetype="font/otf", max_age=86400)
 
