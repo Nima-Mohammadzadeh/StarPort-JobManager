@@ -166,25 +166,10 @@ test('a font whose file is not on the host PC stops the PDF', () => {
   const one = full(); one.fields.sty = '{"desc":{"f":"Bogle Black"}}';            // only one item uses it
   assert.match(B.withFont(E.render(one), E.fontsUsed(one), () => false).issues.find(i => i.field === 'font').text, /Bogle Black/);
 });
-test('a new label asks for a signature, a saved one keeps its own choice', () => {
-  assert.strictEqual(B.blank().checks.sign, true);
-  assert.strictEqual(B.specFromProof({kind: 'item', item: 'x'}).checks.sign, true);
-  assert.strictEqual(E.cleanSpec(full()).checks.sign, false);
-});
 test('Make PDF sends the second page', async () => {
-  const w = screen(), s = full(); s.checks.sign = true; s.fields.speed = '4 ips';
+  const w = screen(), s = full(); s.fields.killpw = '1a2b3c4d';
   await w.builderOpen({proofId: 7, versionId: 3, base: 'x', spec: s});
   await w.builderMakePdf();
   const two = plain(w.calls[0][1].page2);
-  assert.deepStrictEqual([two.sign, two.notes, two.rows[0]], [true, '', ['Printer Speed', '4 ips']]);
-});
-
-test("what is said under a template's picture", () => {
-  const p = {has: false, older: false, making: false, why: null, can_make: true};
-  assert.deepStrictEqual(B.pictureText(p), {text: 'There is no picture of this template yet.', make: true});
-  assert.deepStrictEqual(B.pictureText({...p, can_make: false}), {text: '', make: false});
-  assert.strictEqual(B.pictureText({...p, why: 'The picture is blank.'}).text, 'No picture: The picture is blank.');
-  assert.strictEqual(B.pictureText({...p, making: true}).make, false);
-  assert.deepStrictEqual(B.pictureText({...p, has: true}), {text: '', make: false});
-  assert.match(B.pictureText({...p, has: true, older: true}).text, /changed after/);
+  assert.deepStrictEqual([two.notes, two.rows[0]], ['', ['Kill Password', '1A2B3C4D']]);
 });

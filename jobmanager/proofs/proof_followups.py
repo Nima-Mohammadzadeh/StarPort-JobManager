@@ -12,7 +12,6 @@ import os
 from jobmanager.proofs import proof_library as PLIB
 from jobmanager.proofs import proof_renewals as RENEW
 from jobmanager.proofs.proof_library import ProofError
-from safe import explain
 
 STATUSES = ("To do", "Proof requested", "Proof prepared", "Sent to customer", "Awaiting approval", "Approval received",
             "Follow-up needed", "Resolved")
@@ -183,7 +182,7 @@ def track(conn, items, who, now):
             t = {"customer": _line(i.get("customer"), 120, "The customer"), "item": _line(i.get("item"), 80, "The item"),
                  "label_size": _line(i.get("label_size"), 60, "The label size") or None}
         except ProofError as e:
-            raise ProofError(where + explain(e))
+            raise ProofError(where + str(e))
         if not t["customer"] or not t["item"]:
             raise ProofError(where + "Enter a customer and an item.")
         key = (_name(t["customer"]), _item(t["item"]), _size(t["label_size"]))
