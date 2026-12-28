@@ -103,7 +103,7 @@ If the job has more than one database file, rolls are listed under their file (*
 
 Click a roll number to see its serials, first and last EPC and notes.
 
-Stopping before a roll is done? Press **Stop** beside the roll and say where it stopped. Press **Resume** to carry on.
+Stopping before a roll is done? Press **Stop** beside the roll and pick why. You can also say where it stopped and how many labels were damaged. Press **Resume** to carry on.
 
 **Reopen** (beside a finished roll) and **Reset** (in the details of a started one) undo a roll. Ask your Encoding Lead first.
 
@@ -209,6 +209,7 @@ Nothing here creates a job.
 - **Print roll sheet:** a roll tracker or checklist from details you type in.
 - **Encoding database:** Serial, UPC and EPC files. A new range is recorded, so it's never used again. Pick the **EPC filter value** here too.
 - **Roll tracker from data file:** cuts a job's data file into rolls. Check the preview before you replace the tracker.
+- **Why rolls stopped:** each month's stops by reason, with the time and damaged labels.
 - **Serial numbers:** look up every range used for a UPC. Only the Encoding Lead reserves or records serials.
 
 **Fill from ticket #** copies an existing job's details into the form, for **Print roll sheet** or **Encoding database**. The job doesn't change, and no new serials are taken.

@@ -1298,8 +1298,13 @@ html[data-theme=dark]{--on-fill:#06161A; --amber-ink:#EBC98A; --red-ink:#F5B1AB;
 /* Right under a roll: what it still needs, or where it stopped. Lined up with the control. */
 .rr-under{padding:7px 10px 8px 240px;border-bottom:1px solid var(--line);background:var(--blue-soft);box-shadow:inset 3px 0 0 var(--accent)}
 .rr-under.need{background:var(--red-soft)}
-.rr-stop{display:flex;gap:6px;align-items:center;max-width:680px}
+.rr-stop{display:flex;flex-wrap:wrap;gap:6px;align-items:center;max-width:720px}
 .rr-stop input{flex:1;min-width:0;height:30px;font-size:13px;padding:0 8px}
+.rr-stop input.dmg{flex:0 0 146px}
+.rr-why{flex:0 0 100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}
+.rr-why b{margin-right:2px}
+.rr-why [aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-fill)}
+.rr-stop .rp-alert{flex:0 0 100%}
 .rr-sel.set{color:#0E1F24}
 .rr-sel.run{border-color:#4A8FD8;color:#2563A8}
 .rr-sel:disabled{background:var(--sunk);opacity:1}
@@ -1847,6 +1852,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <button data-tool="rolls" onclick="setToolsSection('rolls')">Roll tracker from data file</button>
       <button data-tool="serial" onclick="setToolsSection('serial')">Serial numbers</button>
       <button data-tool="sheets" onclick="setToolsSection('sheets')">Customer data sheets</button>
+      <button data-tool="stops" onclick="setToolsSection('stops')">Why rolls stopped</button>
     </nav>
     <div class="tools">
       <div class="panel tool" data-tool="roll">
@@ -1913,6 +1919,12 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
         <p class="d">For a customer whose labels carry their own numbers instead of a UPC. Set up the columns once; New job then picks the sheet when that customer is typed, and no number is ever given out twice.</p>
         <div class="cs-list" id="cs-list" aria-live="polite"></div>
         <button class="btn primary" onclick="csOpen()">New data sheet…</button>
+      </div>
+      <div class="panel tool" data-tool="stops">
+        <h2>Why rolls stopped</h2>
+        <p class="d">Every Stop pressed in Roll tracking, added up by reason, with the one that cost the most time first. Time runs from Stop until the roll is resumed, completed or reset. A roll not picked up again the same day counts as a stop but adds no time.</p>
+        <label class="f" style="max-width:200px">Month<select class="i" id="st-month" onchange="loadStops(this.value)"></select></label>
+        <div id="st-out" aria-live="polite"></div>
       </div>
     </div>
     </div>
@@ -6124,6 +6136,11 @@ function rtGroupPath(groups, n) {
 function rtGroupOpen(rolls, state, selected, big) {
   return rolls.some(r => r.roll_number === selected || (big ? state(r) === 'running' : state(r) !== 'done'));
 }
+/* Why a stopped roll was stopped, in a few words: "Label jam · 12 damaged". */
+function rtStopText(stop) {
+  return [stop.reason, stop.damaged ? stop.damaged.toLocaleString('en-US') + ' damaged' : ''].filter(Boolean).join(' \u00b7 ');
+}
+function rtMinutes(m) { return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : ''); }
 /* roll-tracker-logic:end */
 let FLOOR = [], FLOOR_FILTER = 'running', WORK_WANT = null, WORK = null, WORK_ROLL = null, ROLL_FILTER = 'all', RECS = {};
 let PRINTERS = {printers: [], busy: []};
@@ -6283,7 +6300,7 @@ const recCopy = sg => `${sg.from}-${sg.to}`;
 /* One roll per row: [# glyph records] [control] [EPC tail / serials]. The control holds the printer, the name and what can
    be done next: Start; Stop + Complete; Resume + Complete; or how it ended + Reopen. Picks live in ROW_PICK until the action runs. */
 const ROW_PICK = {};
-let STOPPING = null;   // {n, text}: the roll being stopped, while "Where did it stop?" is open under it
+let STOPPING = null;   // {n, reason, damaged, text}: the roll being stopped, while "Why did it stop?" is open under it
 /* A click right after a roll's buttons changed was meant for the old ones (a double click on Start must not complete it). */
 const CHANGED_AT = {};
 const justChanged = k => Date.now() - (CHANGED_AT[k] || 0) < 800;
@@ -6297,8 +6314,9 @@ const rollByNo = n => WORK.rolls.find(x => x.roll_number === n);
 /* Beside a roll: when it started (or stopped) while it is open, and its newest note. */
 function rowNoteHtml(r) {
   const at = isDone(r) ? '' : r.paused_at || r.started_at, word = r.status === 'paused' ? 'Stopped' : 'Started';
+  const why = r.stop ? rtStopText(r.stop) : '';
   const nt = WORK.notes.reduce((a, x) => x.roll_number === r.roll_number && (!a || x.id > a.id) ? x : a, null);
-  return `<div class="rr-note">${at ? `<span class="t">${word} <span data-ago="${esc(at)}">${esc(ago(at))}</span></span>` : ''}${nt
+  return `<div class="rr-note">${at ? `<span class="t">${word} <span data-ago="${esc(at)}">${esc(ago(at))}</span>${why ? ' \u00b7 ' + esc(why) : ''}</span>` : ''}${nt
     ? `<span class="${nt.important ? 'imp' : ''}" title="${esc(nt.body + (nt.author ? ' \u2014 ' + nt.author : ''))}">${esc(nt.body)}</span>` : ''}</div>`;
 }
 const noteRollSet = () => new Set(WORK.notes.filter(n => n.roll_number).map(n => n.roll_number));
@@ -6347,9 +6365,29 @@ function rollRowHtml(r, noteRolls) {
 function underRowHtml(n) {
   const need = ROW_NEED && ROW_NEED.n === n, stop = STOPPING && STOPPING.n === n;
   return (need ? `<div class="rr-under need" data-n="${n}"><div class="rp-alert" role="alert">${esc(rtNeedText(n, ROW_NEED.missing))}</div></div>` : '')
-    + (stop ? `<div class="rr-under" data-n="${n}"><div class="rr-stop"><input class="i" aria-label="Where did roll ${n} stop" placeholder="Where did it stop? (optional, saved as a note)" maxlength="300" value="${esc(STOPPING.text)}"
-        oninput="STOPPING.text=this.value" onkeydown="if(event.key==='Enter')rollAction(${n}, 'paused');else if(event.key==='Escape')stopRoll(${n})"><button class="rp-save" data-act="paused" onclick="rollAction(${n}, 'paused')">Stop roll ${n}</button>
-        <button class="rp-link" onclick="stopRoll(${n})">Cancel</button></div></div>` : '');
+    + (stop ? stopFormHtml(n) : '');
+}
+/* Stop's questions: why (needed), then where it stopped and how many labels were damaged (both optional). */
+function stopFormHtml(n) {
+  const keys = `onkeydown="if(event.key==='Enter')stopSave(${n});else if(event.key==='Escape')stopRoll(${n})"`;
+  return `<div class="rr-under" data-n="${n}"><div class="rr-stop">
+      <div class="rr-why" role="group" aria-label="Why is roll ${n} stopping" onkeydown="if(event.key==='Escape')stopRoll(${n})"><b>Why did it stop?</b>${META.stop_reasons.map(x =>
+        `<button type="button" class="btn sm" aria-pressed="${STOPPING.reason === x}" onclick="stopWhy(this)">${esc(x)}</button>`).join('')}</div>
+      <div class="rp-alert" role="alert" hidden>Pick why it stopped first.</div>
+      <input class="i" aria-label="Where did roll ${n} stop" placeholder="Where did it stop? (optional, saved as a note)" maxlength="300" value="${esc(STOPPING.text)}" oninput="STOPPING.text=this.value" ${keys}>
+      <input class="i dmg" type="number" min="0" step="1" inputmode="numeric" aria-label="Damaged labels on roll ${n}" placeholder="Damaged labels" value="${esc(STOPPING.damaged)}" oninput="STOPPING.damaged=this.value" ${keys}>
+      <button class="rp-save" data-act="paused" onclick="stopSave(${n})">Stop roll ${n}</button>
+      <button class="rp-link" onclick="stopRoll(${n})">Cancel</button></div></div>`;
+}
+function stopWhy(btn) {
+  STOPPING.reason = btn.textContent;
+  btn.parentNode.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === btn));
+  btn.closest('.rr-stop').querySelector('.rp-alert').hidden = true;
+}
+function stopSave(n) {
+  if (STOPPING.reason) return rollAction(n, 'paused');
+  const box = document.querySelector(`.rr-under[data-n="${n}"] .rr-stop`);
+  box.querySelector('.rp-alert').hidden = false; box.querySelector('.rr-why button').focus();
 }
 function rowRefresh(n, focusKey) {
   document.querySelectorAll(`.rr-under[data-n="${n}"]`).forEach(x => x.remove());
@@ -6357,13 +6395,13 @@ function rowRefresh(n, focusKey) {
   if (el) el.outerHTML = rollRowHtml(rollByNo(n), noteRollSet()) + underRowHtml(n);
   if (focusKey) rowFocus(n, focusKey);
 }
-/* Stop asks where it stopped, right under the roll; pressing it again (or Cancel) closes that. */
+/* Stop asks why it stopped, right under the roll; pressing it again (or Cancel) closes that. */
 function stopRoll(n) {
   if (justChanged(rowKey(n))) return;
-  const was = STOPPING && STOPPING.n; STOPPING = was === n ? null : {n, text: ''};
+  const was = STOPPING && STOPPING.n; STOPPING = was === n ? null : {n, reason: '', damaged: '', text: ''};
   if (was && was !== n) rowRefresh(was);
   rowRefresh(n);
-  const f = document.querySelector(STOPPING ? `.rr-under[data-n="${n}"] input` : `.rrow[data-n="${n}"] [data-act=stop]`); if (f) f.focus();
+  const f = document.querySelector(STOPPING ? `.rr-under[data-n="${n}"] .rr-why button` : `.rrow[data-n="${n}"] [data-act=stop]`); if (f) f.focus();
 }
 /* Whole row opens the roll's details under it, or closes them; selects, buttons and links keep their own behaviour. */
 document.addEventListener('click', e => {
@@ -6634,7 +6672,7 @@ function rollPanelHtml(r) {
     <div class="rp-head">
       <div class="rp-sub"><span class="rstate s-${st}">${r.status === 'paused' ? '\u25a0' : RGLYPH[st]} ${stateLabel(r)}</span><span class="rp-st" title="${sub}">${st === 'pending' ? '' : sub}</span>${st === 'running' ? `<button class="rp-link" data-act="pending" onclick="rollAction(${n}, 'pending')" aria-label="Reset roll ${n} to not started">Reset</button>` : ''}<button class="rp-ico" onclick="closeRoll(${n})" aria-label="Close roll ${n} details" title="Close details">\u00d7</button></div>
     </div>
-    <div class="rp-data">${tags}</div>
+    <div class="rp-data">${r.stop && rtStopText(r.stop) ? `<div class="rp-kv"><span>Stopped</span><span>${esc(rtStopText(r.stop))}</span></div>` : ''}${tags}</div>
     ${panelJobNotesHtml()}</div>
     <div class="rc-notes rp-notes">${notesBlockHtml(r)}</div>
   </section>`;
@@ -6662,9 +6700,9 @@ async function rollAction(n, status) {
     if (!who) { if (!reopen && ENCODERS.length) rowNeed(n, {printer: false, name: true}); return; }
     if (status === 'running' && !await busyOk(r.printer, r)) return;
     if (status === 'pending' && !await ask({title: `Reset roll ${n} to not started?`, text: `Its printer and times are cleared. The serials stay the same. Signed as ${who}.`, ok: 'Reset roll', danger: true})) return;
-    const note = status === 'paused' && STOPPING ? STOPPING.text.trim() : '';
+    const stop = status === 'paused' && STOPPING ? {note: STOPPING.text.trim(), reason: STOPPING.reason, damaged: STOPPING.damaged} : {};
     saved = working([...document.querySelectorAll(`.rrow[data-n="${n}"] [data-act], .rr-under[data-n="${n}"] [data-act], #rollpanel-${n} [data-act]`)].find(b => b.dataset.act === status));
-    if (!await startRollApi(j, n, `/api/jobs/${j.id}/rolls/${n}`, {status, note, operator: who})) return;
+    if (!await startRollApi(j, n, `/api/jobs/${j.id}/rolls/${n}`, {status, ...stop, operator: who})) return;
     toast({paused: `Roll ${n} stopped partway`, running: `Roll ${n} ${reopen ? 'reopened' : 'is running again'}`, pending: `Roll ${n} reset`}[status]);
     delete ROW_PICK[k]; ROW_NEED = null; if (STOPPING && STOPPING.n === n) STOPPING = null;
     await loadPrinters();
@@ -6955,7 +6993,7 @@ const TF = ['customer', 'job_ticket', 'title', 'upc', 'start_serial', 'label_siz
 let DB_MODE = 'new';
 async function loadTools() {
   if (!$('#db-filter').options.length) fillFilters($('#db-filter'));
-  csLoad();
+  csLoad(); loadStops($('#st-month').value);
   try { const h = await api('/api/serials/health'); renderSerialHealth(h); } catch (_) {}
   const active = (await api('/api/jobs?view=active')).jobs;
   RFD_JOBS = active.filter(j => j.folder_path);
@@ -6968,6 +7006,21 @@ let TOOL_JOBS = [], RFD_JOBS = [];
 
 /* ───────────────────────── customer data sheets ───────────────────────── */
 let CS_LIST = [], CS_JOB = null, CS_KEY = null, CS_COLS = [], CS_EPC = 0;      // CS_EPC: which of CS_COLS is the EPC
+async function loadStops(month) {
+  const out = $('#st-out');
+  let d;
+  try { d = await api('/api/roll-stops' + (month ? '?month=' + month : '')); }
+  catch (e) { out.innerHTML = `<div class="fieldmsg bad">Couldn't load the stops: ${esc(e.message)}</div>`; return; }
+  const name = m => new Date(m + '-15T12:00').toLocaleDateString('en-US', {month: 'long', year: 'numeric'}), n = v => v ? fmt(v) : '\u2014';
+  $('#st-month').innerHTML = d.months.map(m => `<option value="${m}" ${m === d.month ? 'selected' : ''}>${name(m)}</option>`).join('');
+  if (!d.total) { out.innerHTML = `<div class="empty">No rolls were stopped in ${name(d.month)}.</div>`; return; }
+  out.innerHTML = `<table class="dtab"><thead><tr><th>Reason</th><th>Stops</th><th>Time stopped</th><th>Damaged labels</th></tr></thead><tbody>${d.reasons.map(r =>
+      `<tr><td><b>${esc(r.reason)}</b></td><td>${fmt(r.stops)}</td><td>${r.stops > r.untimed ? rtMinutes(r.minutes) : '\u2014'}${r.untimed ? ` <span style="color:var(--muted)">(${fmt(r.untimed)} not timed)</span>` : ''}</td><td>${n(r.damaged)}</td></tr>`).join('')}</tbody></table>
+    <details class="more"><summary>${d.total > d.stops.length ? `The latest ${fmt(d.stops.length)} of ${fmt(d.total)} stops` : 'Each stop'}</summary>
+      <table class="sertable"><thead><tr><th>Stopped</th><th>Job</th><th>Roll</th><th>Reason</th><th>Time</th><th>Damaged</th><th>Printer</th><th>By</th></tr></thead><tbody>${d.stops.map(x =>
+        `<tr><td>${esc(x.stopped_at.slice(5, 16).replace('-', '/'))}</td><td>${esc(x.customer)} ${esc(x.job_ticket || x.job_number)}</td><td>${x.roll_number}</td><td>${esc(x.reason)}</td><td>${
+          x.minutes !== null ? rtMinutes(x.minutes) : x.ended_at ? 'Another day' : 'Still stopped'}</td><td>${n(x.damaged)}</td><td>${esc(x.printer || '')}</td><td>${esc(x.stopped_by || '')}</td></tr>`).join('')}</tbody></table></details>`;
+}
 async function csLoad() {
   let d; try { d = await api('/api/custom-sheets'); } catch (e) { $('#cs-list').innerHTML = `<div class="fieldmsg bad">${esc(e.message)}</div>`; return; }
   CS_LIST = d.sheets;

@@ -61,6 +61,7 @@ from jobmanager import holds as HOLDS
 from jobmanager import job_proof as JPROOF
 import host_stop
 from jobmanager import ready as READY
+from jobmanager import roll_stops as STOPS
 from jobmanager import epc_sample as SAMPLE
 from jobmanager import attention as ATTN
 from jobmanager.output.checklist_generator import generate_checklist_html
@@ -1410,7 +1411,7 @@ def api_meta():
         "z_reachable": os.path.isdir(Z_DRIVE_BASE), "z_shared": not Z_IS_DEFAULT,
         "customers": _dedupe(CUSTOMERS + hist_c + _customer_folders()),
         "label_sizes": _dedupe(LABEL_SIZES + hist_s + stock_sizes),
-        "inlays": _dedupe(inlays + stock_inlays), "statuses": STATUSES, "hold_reasons": HOLDS.REASONS,
+        "inlays": _dedupe(inlays + stock_inlays), "statuses": STATUSES, "hold_reasons": HOLDS.REASONS, "stop_reasons": STOPS.REASONS,
         "stock": [{"part": p, "size": s, "inlay": i} for p, s, i in stock],
         "stock_parts": [p for p, _, _ in stock],
         "parts": _dedupe([p for p, _, _ in stock] + parts),
@@ -2205,7 +2206,7 @@ def api_job_detail(job_id):
         job = _load_job(conn, job_id)
         if not job:
             return err("Job not found", 404)
-        rolls = ensure_rolls(conn, job)
+        rolls = STOPS.attach(conn, job_id, ensure_rolls(conn, job))
         notes = _notes(conn, job_id)
         additions = job_additions(conn, job_id)
         ranges = job_serial_ranges(conn, job)
@@ -2415,9 +2416,13 @@ def api_job_delete(job_id):
 @app.route("/api/jobs/<int:job_id>/rolls/<int:roll_number>", methods=["POST"])
 def api_roll_update(job_id, roll_number):
     data = json_body()
+    try:
+        stop = STOPS.clean(data) if data.get("status") == "paused" else None
+    except STOPS.StopError as e:
+        return err(str(e))
     return _set_rolls(job_id, [roll_number], data.get("status", "complete"),
                       text_of(data, "operator")[:40] or actor(),
-                      text_of(data, "note")[:2000], data.get("hold_ok") is True)
+                      text_of(data, "note")[:2000], data.get("hold_ok") is True, stop)
 
 
 @app.route("/api/jobs/<int:job_id>/rolls/<int:roll_number>/printer", methods=["POST"])
@@ -2468,6 +2473,17 @@ def api_roll_printer(job_id, roll_number):
         log_activity(conn, "roll_start", job_id, msg + _roll_progress(conn, job_id), who)
         conn.commit()
     return jsonify({"success": True, "printer": printer or None})
+
+
+@app.route("/api/roll-stops")
+def api_roll_stops():
+    """Why rolls stopped in one month (YYYY-MM, this month if left out), for Tools."""
+    today = now_str()[:10]
+    month = request.args.get("month") or today[:7]
+    if not re.fullmatch(r"[0-9]{4}-(0[1-9]|1[0-2])", month):
+        return err("Pick a month")
+    with DB.connect() as conn:
+        return jsonify(STOPS.month_view(conn, month, today))
 
 
 @app.route("/api/printers")
@@ -2584,8 +2600,10 @@ def _open_rolls(conn, job_id):
 
 def _finish_open_rolls(conn, job, nums, who):
     """Mark the rolls still open done along with their job, after the person said yes. The caller commits."""
+    ts = now_str()
     conn.execute("""UPDATE job_rolls SET status='complete', completed_at=?, completed_by=?, paused_at=NULL, paused_by=NULL
-                    WHERE job_id=? AND status NOT IN ('complete','verified')""", (now_str(), who, job["id"]))
+                    WHERE job_id=? AND status NOT IN ('complete','verified')""", (ts, who, job["id"]))
+    STOPS.end(conn, job["id"], nums, who, ts)
     log_activity(conn, "roll", job["id"], f"{job_label(job)}: roll{'s' if len(nums) > 1 else ''} {_ranges(nums)} "
                  "marked done when the job was completed", who)
 
@@ -2599,10 +2617,10 @@ def _lock_job(conn, job_id):
     return _load_job(conn, job_id)
 
 
-def _set_rolls(job_id, nums, status, who, note="", hold_ok=False):
+def _set_rolls(job_id, nums, status, who, note="", hold_ok=False, stop=None):
     """Roll states: pending (not started) → running (in progress) ⇄ paused → complete.
     Any state can be reset to pending. An optional note (e.g. why it was paused) is
-    saved on the roll."""
+    saved on the roll. stop: why it was paused and how many labels were damaged (roll_stops.py)."""
     if status not in ("pending", "running", "paused", "complete"):
         return err("Unknown roll status")
     with DB.connect() as conn:
@@ -2615,15 +2633,15 @@ def _set_rolls(job_id, nums, status, who, note="", hold_ok=False):
         job = _lock_job(conn, job_id)
         if not job:
             return err("Job not found", 404)
-        if status != "pending" and (stop := _not_ready(conn, job)):
-            return stop
+        if status != "pending" and (refused := _not_ready(conn, job)):
+            return refused
         if status == "running" and conn.execute(
                 f"SELECT 1 FROM job_rolls WHERE job_id=? AND status<>'running' AND roll_number IN ({','.join('?' * len(nums))})",
                 (job_id, *nums)).fetchone() and (asks := _hold_asks(conn, job, {"hold_ok": hold_ok})):
             return asks
         ts, changed, words = now_str(), [], []
         for n in nums:
-            row = conn.execute("SELECT status FROM job_rolls WHERE job_id=? AND roll_number=?", (job_id, n)).fetchone()
+            row = conn.execute("SELECT status, roll_number, quantity, printer FROM job_rolls WHERE job_id=? AND roll_number=?", (job_id, n)).fetchone()
             if not row or row["status"] == status:
                 continue
             before = row["status"]
@@ -2641,10 +2659,15 @@ def _set_rolls(job_id, nums, status, who, note="", hold_ok=False):
                 WHERE job_id=? AND roll_number=?""", (ts, who, job_id, n))
                 words.append({"paused": "resumed", "complete": "reopened"}.get(before, "left in progress"))
             elif status == "paused":
+                try:
+                    STOPS.add(conn, job_id, row, stop, who, ts)
+                except STOPS.StopError as e:
+                    conn.rollback()
+                    return err(str(e))
                 conn.execute("""UPDATE job_rolls SET status='paused', paused_at=?, paused_by=?,
                 started_at=COALESCE(started_at, ?), started_by=COALESCE(started_by, ?), completed_at=NULL, completed_by=NULL
                 WHERE job_id=? AND roll_number=?""", (ts, who, ts, who, job_id, n))
-                words.append("paused")
+                words.append("paused" + STOPS.words(stop))
             else:
                 conn.execute("""UPDATE job_rolls SET status='pending', started_at=NULL, started_by=NULL,
                 paused_at=NULL, paused_by=NULL, completed_at=NULL, completed_by=NULL, printer=NULL
@@ -2652,6 +2675,8 @@ def _set_rolls(job_id, nums, status, who, note="", hold_ok=False):
                 words.append("reset to not started")
             changed.append(n)
         if changed:
+            if status != "paused":
+                STOPS.end(conn, job_id, changed, who, ts)
             if status != "pending":
                 READY.passed(conn, job, datetime.now())
             if status in ("running", "paused", "complete") and job["status"] == "Pending":
