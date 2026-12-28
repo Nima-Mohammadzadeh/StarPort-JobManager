@@ -29,7 +29,13 @@ const FONT="Helvetica, Arial, sans-serif",BLACK="#1a1a1a";
    a gray label, or nothing would show. A color with no entry here is drawn black. */
 const PRINT_COLORS={Blue:"#1f4fa3",Silver:"#8b9096",Gold:"#a98528",Red:"#c1272d",White:"#ffffff"};
 let INK=BLACK,_ground="#fff";
-const setPrint=name=>{INK=PRINT_COLORS[name]||BLACK;_ground=name==="White"?"#4b5563":"#fff"};
+/* A Pantone color brings its own screen color: {ink, light: too pale to show on white, reads: dark to a scanner's red light} */
+const isPantone=name=>/^PANTONE /.test(name);
+function printOf(f){
+  const name=f.printcolor.trim(),hex=isPantone(name)&&/^#[0-9a-f]{6}$/i.test(f.printhex)?f.printhex:"",own=Object.hasOwn(PRINT_COLORS,name),ink=hex||(own?PRINT_COLORS[name]:BLACK);
+  const [r,g,b]=[1,3,5].map(i=>parseInt(ink.slice(i,i+2),16));
+  return{ink,listed:!!hex||name===""||name==="Black"||own,light:0.299*r+0.587*g+0.114*b>200,reads:r<0x60}}
+const setPrint=p=>{INK=p?p.ink:BLACK;_ground=p&&p.light?"#4b5563":"#fff"};
 const epcMark=k=>{const t=EPC_VEC[k].inner;return INK===BLACK?t:t.replace(/#fff/g,_ground).replace(/#000/g,INK).replace('<path fill-rule="evenodd"',`<path fill="${INK}" fill-rule="evenodd"`)};
 const MOD=1.1;
 
@@ -380,7 +386,7 @@ function codeDrawer(spec,notes){
 const parseJ=(s,def)=>{try{const v=JSON.parse(s||"null");return v??def}catch(e){return def}};
 const FIELD_DEFAULTS={customer:"",ref:"",qty:"",desc:"",item:"",upc:"",bctype:"upca",bcsrc:"",bctext:"",scheme:"SGTIN-96",filter:"1",gcp:"",plen:"",
   ssccext:"0",assettype:"",hexprefix:"",epcbits:"96",serfmt:"hex",sertext:"",serial:"26000000001",notes:"",inlay:"",epcmark:"tm",offs:"",xtra:"",cw:"",ch:"",
-  clientcode:"",dmnumber:"N/A",locking:"",printcolor:"Black",font:"",
+  clientcode:"",dmnumber:"N/A",locking:"",printcolor:"Black",printhex:"",printribbon:"",font:"",
   sty:"",killpw:"",accesspw:"",fontsize:"",printmethod:"",speed:"",darkness:"",rewind:"",human:""};
 const CHECK_KEYS=["sd","sn","su","sb","nsDesc","nsItem","nsUpc","nsPlen","nsPfx","shownotes"];
 /* locked or not, and whether that can still be changed. */
@@ -398,6 +404,7 @@ function cleanSpec(s){
   CHECK_KEYS.forEach(k=>{if(s.checks&&k in s.checks)out.checks[k]=!!s.checks[k]});
   if(!EPC_VEC[out.fields.epcmark]&&out.fields.epcmark!=="none")out.fields.epcmark=SIZES.find(x=>x.k===out.size).epc;
   if(out.fields.locking&&!LOCKING.includes(out.fields.locking))out.fields.locking="";
+  if(!isPantone(out.fields.printcolor))out.fields.printhex=out.fields.printribbon="";
   if(!LABEL_FONTS.includes(out.fields.font))out.fields.font="";
   const sty=readStyles(out.fields.sty);out.fields.sty=Object.keys(sty).length?JSON.stringify(sty):"";
   return out}
@@ -520,10 +527,11 @@ function drawLabel(c,issues){
     if(bspec.per&&!bspec.err)issues.push(iss("ok","The barcode shown is the first label's; it changes on every label.",1))}
   c.xtra.filter(x=>x.k==="bc").forEach((x,i)=>{const b=xbc[i],n={};if(!b.ph&&!b.err)codeDrawer(b,n)(0,0,18,7,1,2);
     const t=b.err||(n.tooLong&&!qrWait?`${BC_NAMES[x.ty||"c128"]} cannot hold that much text`:"");if(t)issues.push(iss("bad",`Added barcode: ${t}`,1))});
-  const pc=c.f.printcolor.trim();
-  if(pc==="White")issues.push(iss("ok","White print is drawn on gray so that it can be seen",1,"printcolor"));
-  if(pc&&pc!=="Black"&&!PRINT_COLORS[pc])issues.push(iss("warn",`${pc} is not a listed print color, so the label is drawn in black`,1,"printcolor"));
-  else if(pc!=="Black"&&pc!=="Blue"&&pc&&(bspec||xbc.length))issues.push(iss("warn",`A ${pc.toLowerCase()} barcode may not scan. Test a printed label first.`,1,"printcolor"));
+  const pc=c.f.printcolor.trim(),print=printOf(c.f);
+  if(print.light)issues.push(iss("ok",`${pc} print is drawn on gray so that it can be seen`,1,"printcolor"));
+  if(!print.listed)issues.push(iss("warn",`${pc} is not a listed print color, so the label is drawn in black`,1,"printcolor"));
+  else if(!print.reads&&(bspec||xbc.length))issues.push(iss("warn",`A ${isPantone(pc)?pc:pc.toLowerCase()} barcode may not scan. Test a printed label first.`,1,"printcolor"));
+  if(isPantone(pc)&&!c.f.printribbon)issues.push(iss("warn",`No ribbon is picked for ${pc}. Press Edit under Print color to pick one.`,1,"printcolor"));
   if(f.epc==="none")issues.push(iss("warn","No EPC mark on this label",1));
   if(s.custom)issues.push(s.bad?iss("bad","Custom size must be 1 to 8 in wide and 0.5 to 6 in tall",1,"cw"):iss("warn",`Custom size ${s.w} x ${s.h} in: the layout is automatic, so check the preview and confirm the inlay fit with the encoding team.`,1));
 }
@@ -532,10 +540,10 @@ function drawLabel(c,issues){
 function render(spec){
   const c=readInputs(spec),issues=[],open=[];
   workOutEncoding(c,issues,open);
-  _face=faceOf(spec.fields.font);_styles=readStyles(spec.fields.sty);setPrint(spec.fields.printcolor);
-  try{drawLabel(c,issues)}finally{_face=FONT;_styles={};setPrint("")}
+  _face=faceOf(spec.fields.font);_styles=readStyles(spec.fields.sty);setPrint(printOf(spec.fields));
+  try{drawLabel(c,issues)}finally{_face=FONT;_styles={};setPrint()}
   const r={inner:c.inner,W:c.W,H:c.H,lcode:c.lcode,encoding:c.first?{first:c.first,last:c.last,plan:c.plan}:null,issues,open,placeholders:c.ph,
-    onGray:spec.fields.printcolor==="White",v:c.v,show:c.show,size:c.s,fam:c.fam,scheme:c.sch,filter:c.filter,bcsrc:c.bcs,plen:c.pf.plen,fromPrefix:c.pf.fromPrefix,prefix:c.pf.prefix,
+    onGray:printOf(spec.fields).light,v:c.v,show:c.show,size:c.s,fam:c.fam,scheme:c.sch,filter:c.filter,bcsrc:c.bcs,plen:c.pf.plen,fromPrefix:c.pf.fromPrefix,prefix:c.pf.prefix,
     code:c.code,opts:c.o,serial:c.serialOk?c.serial.toString():null,firstSerial:c.firstSerial,off:c.off,xtra:c.xtra,hints:c.hints};
   if(c.shownotes){const fit=noteRoom([...pdfRows(spec,r),...(productionDetails(spec,r)||{rows:[]}).rows]);
     if(noteLines(spec.fields.notes)>fit)issues.push(iss("bad",`The notes are too long to fit on the proof. About ${fit} lines fit. Shorten them or untick the box.`,2,"notes"))}
