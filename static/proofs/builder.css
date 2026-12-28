@@ -22,6 +22,8 @@
 #v-proofbuilder select.i.bad{border-color:var(--red)}
 .pb-nav{display:flex;gap:8px;justify-content:space-between}
 .pb-nav [hidden]+.btn{margin-left:auto}
+#pb-pic{margin:0 0 12px;padding:10px 14px;border-radius:8px;background:var(--surface);border:1px solid var(--line);font-size:13px}#pb-pic summary{font-weight:650;cursor:pointer}#pb-pic p{margin:8px 0 0;overflow-wrap:anywhere}
+#pb-pic img{display:block;max-width:100%;max-height:240px;margin:8px auto 0;background:#fff;border:1px solid var(--line)}#pb-pic .btn{margin-top:8px}
 #pb-req .pi-req{margin:0 0 12px;background:var(--surface);border:1px solid var(--line)}
 .pb-row{display:flex;gap:8px 10px;align-items:center;flex-wrap:wrap;margin-bottom:9px}
 .pb-row>.lab{font-size:12.5px;font-weight:560;color:var(--ink-2);min-width:44px}
@@ -46,7 +48,7 @@
 .pb-sep{padding:7px 9px 3px;margin-top:3px;border-top:1px solid var(--line);font-size:11.5px;color:var(--muted)}
 .pb-arm{padding:6px 10px;margin-bottom:8px;border-radius:var(--r);background:var(--accent-soft);font-size:12.5px}
 .pb-pop{position:fixed;z-index:25;padding:6px 9px;background:var(--surface);border:1px solid var(--line-strong);border-radius:8px;box-shadow:var(--sh-3);font-size:12.5px}
-.pb-pop .i{width:72px;margin:0 4px}
+.pb-pop{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;max-width:min(460px,calc(100vw - 16px))}.pb-pop .i{width:72px;margin:0 4px}.pb-pop select.i{width:auto}.pb-pop .words{flex:1 0 100%;display:flex;align-items:center}.pb-pop .words .i{flex:1;width:auto}
 
 /* the label, with its size along the top and right */
 .pb-stage{padding:14px;overflow:auto;background:var(--sunk);border:1px solid var(--line);border-radius:8px}
@@ -92,6 +94,9 @@ button.pb-iss{cursor:pointer;text-decoration:underline;text-underline-offset:2px
 .pb-pline{text-align:center;font-weight:700;font-style:italic;font-size:9.5px;padding:0 12px 10px}
 .pb-page dl{display:grid;grid-template-columns:40% 1fr;gap:1px 10px;margin:0;padding:0 24px 16px}
 .pb-page dt{text-align:right;font-weight:700}.pb-page dd{margin:0;overflow-wrap:anywhere}
+.pb-page+.pb-page{margin-top:12px}#pb-proof2 dl{padding-top:14px}
+.pb-p2{padding:0 24px 16px}.pb-p2 p{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}.pb-pbar+.pb-p2{padding-top:14px}
+.pb-more summary{cursor:pointer;font-size:13px;font-weight:560}.pb-more .pb-fld{margin-top:9px}
 .pb-pdfrow{display:flex;gap:12px;align-items:center;justify-content:flex-end;margin-bottom:12px}
 
 /* spec sheet */

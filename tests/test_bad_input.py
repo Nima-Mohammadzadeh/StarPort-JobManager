@@ -5,11 +5,12 @@ BODIES = [None, [], [1], "text", 5, True, {}]
 VALUES = [5, True, [1], {"a": 1}, "abc", "", None, -1, 1e999]
 FIELDS = """added addition answer approved_by asked_by base by complete corrected_upc customer data_sheet direction done drawing
 due_date end epc_column finish folder from hid history_id hold hold_ok hours id ids important inlay inlay_type item item_code job_id
-job_ticket jobs key kind label label_size last_used line lpr material mode name names new_name note notes offline_confirm offline_start
-on operator order overage_pct part_number path po_number printer priority proof_id qty qty_db quantity reason reference request
+job_ticket jobs key kind label label_size last_used line lpr material mode name names new_name next_date note notes offline_confirm offline_start
+on operator order overage_pct owner part_number path po_number printer priority proof_id qty qty_db quantity reason reference request rev
 ribbon ribbon_color roll_number rolls serial serial_column serial_mode sheet size size_key source spec start start_serial status
-template_id text ticket title to undo upc value waiting_on who btw_template_dir default_overage_pct auto_archive_hours backup_dir
-backup_interval_hours backup_keep created_by parent rewind_base_url printers encoders""".split()
+template_id text ticket title to tracked_id undo upc value waiting_on who btw_template_dir default_overage_pct auto_archive_hours backup_dir
+backup_interval_hours backup_keep created_by parent rewind_base_url printers encoders replace template_pictures_dir template_pictures_make
+as hidden height width description date proof_files_look replaces sign page2""".split()
 SKIP = {"/static/<path:filename>"}
 
 
@@ -53,7 +54,7 @@ def test_fields_of_the_wrong_kind(app, value):
 
 
 def test_query_values_that_are_not_numbers(app):
-    names = "limit page per size start end qty upc customer ticket q folder sort dir state kind view name job_id quantity lpr overage_pct".split()
+    names = "limit page per size start end qty upc customer ticket q folder sort dir state kind view name job_id quantity lpr overage_pct scope renewal first part proof_id".split()
     assert _server_errors(app, ((m, u, {"query_string": {n: v for n in names}}, v) for m, u in _routes(app, "GET") for v in ("abc", "-1", "1e999", ""))) == {}
 
 

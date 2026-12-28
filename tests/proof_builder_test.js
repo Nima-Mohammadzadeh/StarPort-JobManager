@@ -158,9 +158,33 @@ test("a label started from a job keeps the job's first serial", () => {
 });
 test('a font whose file is not on the host PC stops the PDF', () => {
   const s = full(); s.fields.font = 'Bogle';
-  const missing = B.withFont(E.render(s), 'Bogle', false);
+  const missing = B.withFont(E.render(s), E.fontsUsed(s), () => false);
   assert.match(missing.issues.find(i => i.field === 'font').text, /Bogle/);
   assert.notStrictEqual(B.pdfBlock(missing), '');
-  assert.strictEqual(B.pdfBlock(B.withFont(E.render(s), 'Bogle', true)), B.pdfBlock(E.render(full())));
-  assert.strictEqual(B.withFont(E.render(full()), '', false).issues.some(i => i.field === 'font'), false);
+  assert.strictEqual(B.pdfBlock(B.withFont(E.render(s), E.fontsUsed(s), () => true)), B.pdfBlock(E.render(full())));
+  assert.strictEqual(B.withFont(E.render(full()), E.fontsUsed(full()), () => false).issues.some(i => i.field === 'font'), false);
+  const one = full(); one.fields.sty = '{"desc":{"f":"Bogle Black"}}';            // only one item uses it
+  assert.match(B.withFont(E.render(one), E.fontsUsed(one), () => false).issues.find(i => i.field === 'font').text, /Bogle Black/);
+});
+test('a new label asks for a signature, a saved one keeps its own choice', () => {
+  assert.strictEqual(B.blank().checks.sign, true);
+  assert.strictEqual(B.specFromProof({kind: 'item', item: 'x'}).checks.sign, true);
+  assert.strictEqual(E.cleanSpec(full()).checks.sign, false);
+});
+test('Make PDF sends the second page', async () => {
+  const w = screen(), s = full(); s.checks.sign = true; s.fields.speed = '4 ips';
+  await w.builderOpen({proofId: 7, versionId: 3, base: 'x', spec: s});
+  await w.builderMakePdf();
+  const two = plain(w.calls[0][1].page2);
+  assert.deepStrictEqual([two.sign, two.notes, two.rows[0]], [true, '', ['Printer Speed', '4 ips']]);
+});
+
+test("what is said under a template's picture", () => {
+  const p = {has: false, older: false, making: false, why: null, can_make: true};
+  assert.deepStrictEqual(B.pictureText(p), {text: 'There is no picture of this template yet.', make: true});
+  assert.deepStrictEqual(B.pictureText({...p, can_make: false}), {text: '', make: false});
+  assert.strictEqual(B.pictureText({...p, why: 'The picture is blank.'}).text, 'No picture: The picture is blank.');
+  assert.strictEqual(B.pictureText({...p, making: true}).make, false);
+  assert.deepStrictEqual(B.pictureText({...p, has: true}), {text: '', make: false});
+  assert.match(B.pictureText({...p, has: true, older: true}).text, /changed after/);
 });

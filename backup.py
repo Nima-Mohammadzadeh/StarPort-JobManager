@@ -35,6 +35,7 @@ import contextlib
 from datetime import datetime
 
 import serial_registry as R
+from safe import explain
 
 FORMAT = 2
 
@@ -324,7 +325,7 @@ def verify_backup(path):
                 try:
                     list(csv.DictReader(io.StringIO(z.read("serial_journal.csv").decode("utf-8"))))
                 except (csv.Error, UnicodeDecodeError) as e:
-                    out["notes"].append(f"The journal copy could not be read: {e}")
+                    out["notes"].append(f"The journal copy could not be read: {explain(e)}")
         conn = sqlite3.connect(tmp)
         out["integrity"] = conn.execute("PRAGMA integrity_check").fetchone()[0]
         out["jobs"] = conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0]
@@ -385,7 +386,7 @@ def verify_backup(path):
         elif out["integrity"] != "ok":
             out["error"] = f"Database check failed: {out['integrity']}"
     except Exception as e:
-        out["error"] = str(e)
+        out["error"] = explain(e)
     finally:
         if conn:
             conn.close()

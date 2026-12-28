@@ -140,10 +140,25 @@ test('a label with no UPC has an Item row and its own scheme parts', () => {
   const pfx = specFor('L', 1, {scheme: 'PFX', hexprefix: 'e280', serial: '7'});
   assert.ok(!labels(pfx).includes('Filter Value') && row(pfx, 'Customer EPC Prefix') === 'E280');
 });
-test('print colour never reaches the PDF', () => {
-  const red = specFor('L', 1, {printcolor: 'Red'});
-  assert.ok(!JSON.stringify(E.pdfRows(red, E.render(red))).includes('Red'));
-  assert.ok(!E.proofArt(E.render(red), null).includes('Red'));
+test('the label is drawn in its print color, and black again after it', () => {
+  const plain = E.render(specFor('L', 3)).inner, red = specFor('L', 3, {printcolor: 'Red'}), r = E.render(red), art = E.proofArt(r, null);
+  assert.match(texts(r, 'desc'), /fill="#c1272d"/); assert.match(texts(r, 'bc'), /fill="#c1272d"/);
+  assert.match(art, /<path fill="#c1272d" fill-rule/);                                  // the EPC mark
+  assert.ok(!r.inner.includes('#1a1a1a') && !r.inner.includes('#000'));
+  assert.strictEqual(E.render(specFor('L', 3)).inner, plain);
+  assert.strictEqual(E.render(specFor('L', 3, {printcolor: ''})).inner, plain);
+  assert.ok(!JSON.stringify(E.pdfRows(red, r)).includes('Red'));                        // named on the second page only
+  assert.deepStrictEqual(E.productionPage(red, r).rows, [['Print Color', 'Red']]);
+  const white = E.render(specFor('L', 1, {printcolor: 'White'}));
+  assert.match(white.inner, /^<rect [^>]*fill="#4b5563"/);
+  assert.match(E.artInner(white, 'data:image/png;base64,AAAA'), /class="antenna"[^>]*opacity="0.5"/);
+  assert.match(E.artInner(r, 'data:image/png;base64,AAAA'), /class="antenna"[^>]*opacity="0.2"/);
+});
+test('a color that may not scan, or is not listed, is a warning', () => {
+  const warned = (v, printcolor) => E.render(specFor('L', v, {printcolor})).issues.filter(i => i.field === 'printcolor').map(i => i.lv + ' ' + i.text.split(' ')[0]);
+  assert.deepStrictEqual([warned(3, 'Black'), warned(3, 'Blue'), warned(1, 'Red')], [[], [], []]);
+  assert.deepStrictEqual([warned(3, 'Red'), warned(1, '"><b>')], [['warn A'], ['warn "><b>']]);
+  assert.ok(!E.render(specFor('L', 1, {printcolor: '"><b>'})).inner.includes('<b>'));
 });
 test('arrows give inches and millimetres', () =>
   assert.match(E.proofArt(E.render(specFor('W', 1)), null), /3 in[\s\S]*76\.2 mm/));
@@ -189,4 +204,52 @@ test('the proof drawing carries the font inside it', () => {
   const r = E.render(specFor('L', 1, {font: 'Bogle'}));
   assert.match(E.proofArt(r, null, '@font-face{x}'), /^<svg [^>]*><style>@font-face\{x\}<\/style>/);
   assert.doesNotMatch(E.proofArt(r, null), /<style>/);
+});
+
+// ---- an item's own text style ----
+const texts = (r, k) => (r.inner.match(new RegExp(`<g data-obj="${k}"[^>]*>(.*?)</g>`)) || ['', ''])[1];
+test('bold, italic, underline and a font go on one item only', () => {
+  const r = E.render(specFor('L', 1, {sty: JSON.stringify({desc: {b: 1, i: 1, u: 1, f: 'Courier New'}})}));
+  assert.match(texts(r, 'desc'), /font-family="'Courier New', Helvetica[^"]*" font-weight="700" font-style="italic" text-decoration="underline"/);
+  assert.strictEqual(texts(r, 'item'), texts(E.render(specFor('L', 1)), 'item'));
+});
+test('bold text is measured bold', () => {
+  const seen = new Set();
+  E.setMeasurer((t, fs, face, look) => { seen.add(look); return t.length * fs * (look ? 0.75 : 0.55); });
+  try {
+    const wide = {desc: 'ONELONGDESCRIPTIONWITHNOPLACETOWRAPIT'};
+    const size = sty => +texts(E.render(specFor('S', 1, {...wide, sty})), 'desc').match(/font-size="([\d.]+)"/)[1];
+    assert.ok(size('{"desc":{"b":1}}') < size(''));
+    assert.ok(seen.has('bold ') && seen.has(''));
+  } finally { E.setMeasurer((t, fs) => t.length * fs * 0.55); }
+});
+test('added text has its own style, and made-up styles are dropped', () => {
+  const r = E.render(specFor('L', 1, {xtra: '[{"id":"x1","k":"desc","t":"NEW"}]', sty: '{"x1":{"b":1}}'}));
+  assert.match(texts(r, 'x1'), /font-weight="700"/);
+  assert.deepStrictEqual(E.readStyles('{"desc":{"f":"\\"><script>","b":0},"bc":{"b":1},"item":{"u":true,"z":1}}'), {item: {u: 1}});
+  assert.strictEqual(E.cleanSpec(specFor('L', 1, {sty: '[1]'})).fields.sty, '');
+});
+
+// ---- tag passwords, print settings and the second page ----
+test('passwords are 8 hex digits', () => {
+  assert.deepStrictEqual(['', '0x1a2b3c4d', '1A2B 3C4D', '1234', 'zzzzzzzz'].map(E.cleanPassword), ['', '1A2B3C4D', '1A2B3C4D', null, null]);
+  const fields = f => E.render(specFor('L', 1, f)).issues.filter(i => i.lv !== 'ok' && /pw$/.test(i.field || '')).map(i => i.lv + ':' + i.field);
+  assert.deepStrictEqual(fields({killpw: '12', accesspw: 'xyz'}), ['bad:killpw', 'bad:accesspw']);
+  assert.deepStrictEqual(fields({locking: 'Locked'}), ['warn:accesspw']);
+  assert.deepStrictEqual(fields({locking: 'Locked', accesspw: '00000000'}), ['warn:accesspw']);
+  assert.deepStrictEqual(fields({locking: 'Locked', accesspw: '1A2B3C4D'}), []);
+  assert.deepStrictEqual(E.render(specFor('L', 1, {locking: 'Permanently unlocked'})).issues.filter(i => i.lv === 'bad'), []);
+});
+test('the second page has only what was filled in or ticked', () => {
+  const two = (f, c) => { const s = specFor('L', 1, f, c); return E.productionPage(s, E.render(s)); };
+  assert.strictEqual(two({notes: 'Call first'}), null);
+  assert.deepStrictEqual(two({}, {sign: true}), {rows: [], notes: '', sign: true});
+  assert.deepStrictEqual(two({notes: ' Call first '}, {shownotes: true}), {rows: [], notes: 'Call first', sign: false});
+  assert.deepStrictEqual(two({killpw: '0x1a2b3c4d', darkness: '18'}).rows,
+    [['Kill Password', '1A2B3C4D'], ['Printer Darkness', '18'], ['Human Readable', 'Item description, Item number, UPC / EAN']]);
+  assert.strictEqual(two({human: 'EPC only', darkness: '18'}).rows[1][1], 'EPC only');
+});
+test('notes too long for the page are named before the PDF is made', () => {
+  const bad = c => E.render(specFor('L', 1, {notes: 'x\n'.repeat(30)}, c)).issues.some(i => i.field === 'notes');
+  assert.deepStrictEqual([bad({}), bad({shownotes: true})], [false, true]);
 });

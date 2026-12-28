@@ -57,7 +57,10 @@ def from_folder(conn, job):
 
 
 def _own_since(conn, job, pf):
-    """This customer's own proof for the UPC, approved after the job got one from the old workbook or another customer."""
+    """This customer's own proof for the UPC, approved after the job got one from the old workbook or another customer.
+    A proof a person chose for the job stays."""
+    if job.get("proof_id"):
+        return None
     for p in PLIB.by_upc(conn).get(PLIB.upc_key(job["upc"]), []):
         a = p["approved"]
         if a and a["pf_number"] != pf and PLIB.same_customer(p, job["customer"]) and conn.execute(
@@ -113,7 +116,9 @@ def view(conn, job):
             state, now = "outdated", best["pf_number"]
             title, text = "This job has an outdated proof", f"The job has {has}, but v{best['n']} is approved now"
         elif not best:
-            state, title, text = "unapproved", "This job's proof is no longer approved", f"The job has {has}, and its approval was undone"
+            replaced = v["state"] == "superseded" and conn.execute("SELECT 1 FROM proofs WHERE replaces_id=?", (v["proof_id"],)).fetchone()
+            state, title = "unapproved", "This job's proof is no longer approved"
+            text = f"The job has {has}, and " + ("another proof has replaced it" if replaced else "its approval was undone")
     if state == "current" and not (v and PLIB.same_customer(v, job["customer"])):
         now = _own_since(conn, job, pf)
         if now:

@@ -22,8 +22,10 @@ are recorded under this job number, so the number must not be handed out again).
 A step that refuses before anything was taken raises refuse(...), the same Stop with nothing to undo.
 """
 
+from safe import PlainError
 
-class Stop(Exception):
+
+class Stop(PlainError):
     """Ends a build. answer is (body, http_status), ready to return."""
 
     def __init__(self, body, status):
