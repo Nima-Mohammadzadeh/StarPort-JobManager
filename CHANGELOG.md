@@ -13,6 +13,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+## [3.19.0] - 2026-12-28
+
 ### Added
 - Proofs: a two-year renewal check. An approved proof whose artwork or approval is over two years old shows Renewal required, one with 90 days left shows its renew by date, and one with no approval date shows Approval not documented. The Archive has a Renewal filter, and the proof says what to do.
 - Proofs: Record approval writes down the date a customer approved an imported proof. It doesn't renew a proof that is over two years old.
