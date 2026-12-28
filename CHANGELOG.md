@@ -13,6 +13,10 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Printer line-up: a new screen with a column for each printer, showing what is running and which rolls come next. Drag a job, or one roll, to a printer or to a new place in line. Move does the same without dragging.
+- Roll tracking: a lined-up roll has its printer already picked, and finishing a roll says what is next on that printer.
+
 ### Changed
 - Settings: Tablets and handhelds is now Encoder names. The names are kept.
 

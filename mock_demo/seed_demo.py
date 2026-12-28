@@ -129,6 +129,9 @@ for title, tk, upc, qty, qdb, done in (("Shelf label, two files", "40190", "0708
     status(big, "In Progress")
     post(f"/api/jobs/{big}/rolls/done-through", {"roll_number": done, "operator": "Sam"})
     printer(big, done + 1, "P4" if qdb else "P1", "Priya")
+# Printer line-up: what comes next on three of the printers.
+for j, rolls, name in ((a, (5, 6), "P1"), (big, (40, 41, 42), "P1"), (b, (11, 12), "P2"), (ids[4], (1,), "P2"), (a, (7,), "P3")):
+    post("/api/lineup", {"rolls": [{"job_id": j, "roll_number": n} for n in rolls], "printer": name})
 # Bulk jobs so grouping, folding and scrolling can be judged with a realistic pile.
 import datetime
 import random
