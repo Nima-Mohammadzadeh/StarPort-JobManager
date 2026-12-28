@@ -42,7 +42,8 @@ def job_facts(j):
     width, height = PLIB.plain_size(j["label_size"]) or (None, None)
     return {"customer": j["customer"], "kind": "upc" if j["upc"] else "item", "item": (j["upc"] or "").strip(), "description": j["title"],
             "client_item_code": j["part_number"], "width": width, "height": height,
-            "inlay": j["inlay_type"], "serial": str(j["start_serial"]) if j["start_serial"] else None}
+            "inlay": j["inlay_type"], "serial": str(j["start_serial"]) if j["start_serial"] else None,
+            "epc_filter": j["epc_filter"]}
 
 
 def _checks(text):
