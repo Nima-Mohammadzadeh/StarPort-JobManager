@@ -37,7 +37,7 @@ function page(ME, onPage) {
   const $ = s => els[s] || (els[s] = {hidden: false, title: '', textContent: s, innerHTML: s, value: s,
     classList: {contains: () => onPage && s === '#v-inventory'}, setAttribute: () => {}});
   const run = new Function('ME', '$', 'document', 'showView', 'closeOv',
-    'let RINV = [1], RINV_MOVE = {}, RINV_SEQ = 0; ' + source('function dropInventory\\(\\)') + '\n' + source('function onSignInChange\\(\\)')
+    'let RINV = [1], RINV_MOVE = {}, RINV_SEQ = 0, RINV_GONE = 0; ' + source('function dropInventory\\(\\)') + '\n' + source('function onSignInChange\\(\\)')
     + ' onSignInChange(); return {RINV, RINV_MOVE, RINV_SEQ};');
   const state = run(ME, $, {querySelectorAll: () => []}, v => calls.push('view ' + v), id => calls.push('close ' + id));
   return {els, calls, state};
@@ -67,4 +67,41 @@ test('a 401 from an inventory call signs the page out', async () => {
     assert.strictEqual(run(fail), status === 401);
     assert.deepStrictEqual(out, status === 401 ? [null] : []);
   }
+});
+
+test('a reload updates a count nobody is typing in, and leaves a half-typed one', () => {
+  const fill = new Function(source('function rinvFill\\(inp, value\\)') + ' return rinvFill;')();
+  const clean = {value: '4', defaultValue: '4'}, typed = {value: '12', defaultValue: '4'};
+  fill(clean, 6); fill(typed, 6);
+  assert.deepStrictEqual(clean, {value: '6', defaultValue: '6'});
+  assert.deepStrictEqual(typed, {value: '12', defaultValue: '4'});
+});
+
+/* A save or an export whose answer arrives after the sign out: nothing is written, saved or downloaded. */
+async function answeredAfterSignOut(name, args, fail) {
+  const touched = [], els = {};
+  const $ = s => els[s] || (els[s] = {value: '2', textContent: '', disabled: false});
+  let answer;
+  const wait = () => new Promise((ok, no) => { answer = () => fail ? no(Object.assign(new Error('On hand is 7.'), {status: 400})) : ok({ok: true, blob: async () => ({}), headers: {get: () => ''}}); });
+  const note = what => () => touched.push(what);
+  const run = new Function('$', 'api', 'fetch', 'toast', 'closeOv', 'loadInventory', 'rinvLost', 'document', 'URL', 'noAnswer',
+    `let RINV_GONE = 0, RINV = [{code: 'A', width: '', on_hand: 7}], RINV_MOVE = {g: RINV[0], sign: -1};
+     ${source(`async function ${name}\\([^)]*\\)`)} return {run: ${name}, signOut: () => { RINV_GONE++; }};`)(
+    $, wait, wait, note('toast'), note('close'), note('load'), () => { touched.push('lost'); return false; },
+    {createElement: () => ({click: note('download')})}, {createObjectURL: () => '', revokeObjectURL: () => {}}, () => new Error('x'));
+  const done = run.run(...args);
+  run.signOut(); answer(); await done;
+  assert.deepStrictEqual(touched, []);
+  assert.strictEqual($('#ri-msg').textContent, '');
+}
+
+test('a save answering after sign out writes nothing', async () => {
+  for (const fail of [false, true]) {
+    await answeredAfterSignOut('rinvMove', [], fail);
+    await answeredAfterSignOut('rinvSave', [{value: '3', defaultValue: '7', closest: () => ({dataset: {i: '0'}})}, 'on_hand'], fail);
+  }
+});
+
+test('no download when signed out before the export answers', async () => {
+  await answeredAfterSignOut('rinvExport', [{disabled: false}], false);
 });

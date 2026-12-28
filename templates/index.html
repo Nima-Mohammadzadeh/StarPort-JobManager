@@ -6688,10 +6688,11 @@ async function toolDatabase(btn) {
   finally { btn.disabled = false; }
 }
 /* ───────────── ribbon inventory (ribbon_stock.py) ───────────── */
-let RINV = null, RINV_MOVE = null, RINV_SEQ = 0;     // RINV_SEQ: an answer on its way during a sign out is dropped
+let RINV = null, RINV_MOVE = null, RINV_SEQ = 0;     // RINV_SEQ: only the newest load is shown
+let RINV_GONE = 0;                                   // sign outs: what was asked before one is dropped when it answers
 /* Signing out, here or elsewhere: the counts leave the screen and memory, and the page is left. */
 function dropInventory() {
-  RINV_SEQ++; RINV = RINV_MOVE = null;
+  RINV_SEQ++; RINV_GONE++; RINV = RINV_MOVE = null;
   $('#rinv').innerHTML = '';
   ['#ri-title', '#ri-sub', '#ri-msg'].forEach(s => { $(s).textContent = ''; });
   closeOv('ov-rinv');
@@ -6706,35 +6707,76 @@ async function loadInventory() {
   const box = $('#rinv'), seq = ++RINV_SEQ;
   let d;
   try { d = await api('/api/ribbon/inventory'); }
-  catch (e) { if (seq === RINV_SEQ && !rinvLost(e)) box.innerHTML = `<p class="fieldmsg bad">${esc(e.message)}</p><button class="btn sm" onclick="loadInventory()">Retry</button>`; return; }
+  catch (e) {
+    if (seq !== RINV_SEQ || rinvLost(e)) return;
+    if (box.querySelector('table')) toast(e.message, true);      // keep what is on screen and half typed
+    else box.innerHTML = `<p class="fieldmsg bad">${esc(e.message)}</p><button class="btn sm" onclick="loadInventory()">Retry</button>`;
+    return;
+  }
   if (seq !== RINV_SEQ || !ME) return;
   RINV = d.ribbons;
-  const ST = {short: ['bad', 'Short'], low: ['warn', 'Reorder'], ok: ['ok', 'OK']};
-  const jobLink = x => `<a onclick="openJob(${x.id})">${esc(x.job)}</a>`;
-  const rows = RINV.map((g, i) => { const what = esc(`${g.code} ${g.width}`); return `<tr class="${g.state}">
-    <td>${g.color ? `<span class="rb-color" style="margin:0 6px 0 0">${esc(g.color)}</span>` : ''}<span class="data">${esc(g.code)}</span></td><td class="nw">${esc(g.width)}</td>
-    <td><input class="i" id="ri-oh-${i}" type="number" min="0" step="0.5" value="${g.on_hand}" aria-label="Rolls on hand, ${what}" onchange="rinvSave(${i}, 'on_hand', this)"></td>
-    <td class="nw"><button class="btn sm" onclick="rinvAsk(${i}, 1)" aria-label="Rolls received, ${what}">+ In</button> <button class="btn sm" onclick="rinvAsk(${i}, -1)" aria-label="Rolls used, ${what}">− Out</button></td>
-    <td class="num nw">${g.jobs.length ? `${fmt(g.needed)} <small>(${g.jobs.length} job${g.jobs.length > 1 ? 's' : ''})</small>` : '—'}</td><td class="num"><b>${fmt(g.after)}</b></td>
-    <td><input class="i" type="number" min="0" step="0.5" value="${g.reorder_at}" aria-label="Reorder point, ${what}" onchange="rinvSave(${i}, 'reorder_at', this)"></td>
-    <td><span class="st ${ST[g.state][0]}">${ST[g.state][1]}</span></td></tr>`; }).join('');
-  const needed = RINV.filter(g => g.jobs.length);
-  box.innerHTML = `<div class="rinv-wrap"><table class="dtab rinv"><thead><tr><th>Ribbon</th><th>Width</th><th>On hand</th><th></th><th class="num">Jobs need</th><th class="num">Left</th><th>Reorder at</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>`
-    + (needed.length ? `<details><summary>What each open job needs</summary><table class="dtab"><tbody>${needed.map(g => g.jobs.map(x =>
-        `<tr><td>${jobLink(x)}</td><td class="data">${esc(g.code)} ${esc(g.width)}</td><td>${fmt(x.rolls)} rolls for ${fmt(x.labels_left)} labels left</td></tr>`).join('')).join('')}</tbody></table></details>` : '')
-    + (d.missing.length ? `<details><summary>${d.missing.length} open job${d.missing.length > 1 ? 's are' : ' is'} not counted: no material or label size</summary><p>${d.missing.map(x => `${jobLink(x)} (${esc(x.why)})`).join(', ')}</p></details>` : '')
-    + (d.log.length ? `<details><summary>Recent changes</summary><table class="dtab"><tbody>${d.log.map(l =>
-        `<tr><td class="nw">${esc(l.ts.slice(0, 16))}</td><td class="data">${esc(l.code)} ${esc(l.width)}</td><td>${l.change > 0 ? '+' : ''}${fmt(l.change)} ${esc(l.note)}, ${fmt(l.on_hand)} on hand</td><td>${esc(l.who || '')}</td></tr>`).join('')}</tbody></table></details>` : '');
+  rinvRows(box);
+  rinvMore(box, d);
 }
-async function rinvSave(i, field, inp) {      // typing over a count or a reorder point saves it
-  const g = RINV[i];
-  if (field === 'on_hand' && inp.value === '') { inp.value = g.on_hand; return; }
-  try { await api('/api/ribbon/inventory', {method: 'POST', body: {code: g.code, width: g.width, [field]: inp.value}}); toast('Ribbon inventory saved'); }
-  catch (e) { if (rinvLost(e)) return; toast(e.message, true); }
+/* A box in the table takes the new figure only when nothing is half typed in it. */
+function rinvFill(inp, value) {
+  if (inp.value === inp.defaultValue) inp.value = inp.defaultValue = String(value);
+}
+/* The table is updated where it stands, never rebuilt: the box being typed in keeps its text and the focus. */
+function rinvRows(box) {
+  if (!box.querySelector('table')) box.innerHTML = '<div class="rinv-wrap"><table class="dtab rinv"><thead><tr><th>Ribbon</th><th>Width</th><th>On hand</th><th></th><th class="num">Jobs need</th><th class="num">Left</th><th>Reorder at</th><th>Status</th></tr></thead><tbody></tbody></table></div><div id="rinv-more"></div>';
+  const body = box.querySelector('tbody'), old = new Map([...body.children].map(tr => [tr.dataset.k, tr]));
+  const ST = {short: ['bad', 'Short'], low: ['warn', 'Reorder'], ok: ['ok', 'OK']};
+  RINV.forEach((g, i) => {
+    const k = JSON.stringify([g.code, g.width]), what = esc(`${g.code} ${g.width}`);
+    let tr = old.get(k); old.delete(k);
+    if (!tr) {
+      tr = document.createElement('tr'); tr.dataset.k = k;
+      tr.innerHTML = `<td>${g.color ? `<span class="rb-color" style="margin:0 6px 0 0">${esc(g.color)}</span>` : ''}<span class="data">${esc(g.code)}</span></td><td class="nw">${esc(g.width)}</td>
+        <td><input class="i" data-f="on_hand" type="number" min="0" step="0.5" value="${g.on_hand}" aria-label="Rolls on hand, ${what}" onchange="rinvSave(this, 'on_hand')"></td>
+        <td class="nw"><button class="btn sm" onclick="rinvAsk(this, 1)" aria-label="Rolls received, ${what}">+ In</button> <button class="btn sm" onclick="rinvAsk(this, -1)" aria-label="Rolls used, ${what}">− Out</button></td>
+        <td class="num nw"></td><td class="num"><b></b></td>
+        <td><input class="i" data-f="reorder_at" type="number" min="0" step="0.5" value="${g.reorder_at}" aria-label="Reorder point, ${what}" onchange="rinvSave(this, 'reorder_at')"></td>
+        <td><span></span></td>`;
+    }
+    tr.dataset.i = i; tr.className = g.state;
+    tr.querySelectorAll('input').forEach(inp => rinvFill(inp, g[inp.dataset.f]));
+    tr.cells[4].innerHTML = g.jobs.length ? `${fmt(g.needed)} <small>(${g.jobs.length} job${g.jobs.length > 1 ? 's' : ''})</small>` : '—';
+    tr.cells[5].firstElementChild.textContent = fmt(g.after);
+    const st = tr.cells[7].firstElementChild; st.className = 'st ' + ST[g.state][0]; st.textContent = ST[g.state][1];
+    if (body.children[i] !== tr) body.insertBefore(tr, body.children[i] || null);
+  });
+  old.forEach(tr => tr.remove());
+}
+/* The lists under the table. One that was open stays open. */
+function rinvMore(box, d) {
+  const more = box.querySelector('#rinv-more'), open = new Set([...more.querySelectorAll('details[open]')].map(e => e.dataset.k));
+  const list = (k, title, inside) => `<details data-k="${k}"${open.has(k) ? ' open' : ''}><summary>${title}</summary>${inside}</details>`;
+  const jobLink = x => `<a onclick="openJob(${x.id})">${esc(x.job)}</a>`;
+  const needed = RINV.filter(g => g.jobs.length);
+  more.innerHTML = (needed.length ? list('need', 'What each open job needs', `<table class="dtab"><tbody>${needed.map(g => g.jobs.map(x =>
+        `<tr><td>${jobLink(x)}</td><td class="data">${esc(g.code)} ${esc(g.width)}</td><td>${fmt(x.rolls)} rolls for ${fmt(x.labels_left)} labels left</td></tr>`).join('')).join('')}</tbody></table>`) : '')
+    + (d.missing.length ? list('missing', `${d.missing.length} open job${d.missing.length > 1 ? 's are' : ' is'} not counted: no material or label size`, `<p>${d.missing.map(x => `${jobLink(x)} (${esc(x.why)})`).join(', ')}</p>`) : '')
+    + (d.log.length ? list('log', 'Recent changes', `<table class="dtab"><tbody>${d.log.map(l =>
+        `<tr><td class="nw">${esc(l.ts.slice(0, 16))}</td><td class="data">${esc(l.code)} ${esc(l.width)}</td><td>${l.change > 0 ? '+' : ''}${fmt(l.change)} ${esc(l.note)}, ${fmt(l.on_hand)} on hand</td><td>${esc(l.who || '')}</td></tr>`).join('')}</tbody></table>`) : '');
+}
+async function rinvSave(inp, field) {      // typing over a count or a reorder point saves it
+  const g = RINV[+inp.closest('tr').dataset.i], sent = inp.value, gone = RINV_GONE;
+  if (field === 'on_hand' && sent === '') { inp.value = inp.defaultValue; return; }
+  try {
+    await api('/api/ribbon/inventory', {method: 'POST', body: {code: g.code, width: g.width, [field]: sent}});
+    if (gone !== RINV_GONE) return;
+    inp.defaultValue = sent;                                   // saved: the next load may write over it
+    toast('Ribbon inventory saved');
+  } catch (e) {
+    if (gone !== RINV_GONE || rinvLost(e)) return;
+    if (inp.value === sent) inp.value = inp.defaultValue;      // refused: show the figure that is still saved
+    toast(e.message, true);
+  }
   loadInventory();
 }
-function rinvAsk(i, sign) {
-  const g = RINV[i]; RINV_MOVE = {g, sign};
+function rinvAsk(btn, sign) {
+  const g = RINV[+btn.closest('tr').dataset.i]; RINV_MOVE = {g, sign};
   $('#ri-title').textContent = sign > 0 ? 'Rolls received' : 'Rolls used';
   $('#ri-sub').textContent = `${g.code} ${g.width}. On hand now: ${fmt(g.on_hand)}.`;
   $('#ri-ok').textContent = sign > 0 ? 'Add rolls' : 'Take off rolls';
@@ -6742,25 +6784,29 @@ function rinvAsk(i, sign) {
   openOv('ov-rinv'); setTimeout(() => $('#ri-n').select(), 30);
 }
 async function rinvMove() {
-  const {g, sign} = RINV_MOVE, n = +$('#ri-n').value, btn = $('#ri-ok');
+  const {g, sign} = RINV_MOVE, n = +$('#ri-n').value, btn = $('#ri-ok'), gone = RINV_GONE;
   if (btn.disabled) return;
   if (!(n > 0)) return $('#ri-msg').textContent = 'Type how many rolls';
   btn.disabled = true;
   try {
     await api('/api/ribbon/inventory', {method: 'POST', body: {code: g.code, width: g.width, add: sign * n}});
+    if (gone !== RINV_GONE) return;
     closeOv('ov-rinv'); toast('Ribbon inventory saved'); loadInventory();
-  } catch (e) { if (!rinvLost(e)) $('#ri-msg').textContent = e.message; } finally { btn.disabled = false; }
+  } catch (e) { if (gone === RINV_GONE && !rinvLost(e)) $('#ri-msg').textContent = e.message; } finally { btn.disabled = false; }
 }
 /* Fetched rather than linked, so a sign-in that has ended signs the page out instead of showing an error page. */
 async function rinvExport(btn) {
   btn.disabled = true;
+  const gone = RINV_GONE;
   try {
     const r = await fetch('/api/ribbon/inventory/export').catch(() => { throw noAnswer(false); });
     if (!r.ok) throw Object.assign(new Error(`Could not export (${r.status})`), {status: r.status});
-    const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob());
+    const file = await r.blob();
+    if (gone !== RINV_GONE) return;                             // signed out while it was on its way: no download
+    const a = document.createElement('a'); a.href = URL.createObjectURL(file);
     a.download = (/filename="?([^";]+)/.exec(r.headers.get('Content-Disposition') || '') || [])[1] || 'ribbon-inventory.xlsx';
     a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  } catch (e) { if (!rinvLost(e)) toast(e.message, true); } finally { btn.disabled = false; }
+  } catch (e) { if (gone === RINV_GONE && !rinvLost(e)) toast(e.message, true); } finally { btn.disabled = false; }
 }
 /* ───────────── roll tracker from the job's data file ───────────── */
 let RFD = null, RFD_JOB = null;
@@ -7325,7 +7371,7 @@ async function poll() {
       if (document.querySelector('.ov.on')) held = true;
       else {
         if ($('#v-proofs').classList.contains('on')) loadProofs();
-        if ($('#v-inventory').classList.contains('on')) { if ($('#rinv').contains(document.activeElement) && document.activeElement.matches('input')) held = true; else loadInventory(); }
+        if ($('#v-inventory').classList.contains('on')) loadInventory();   // keeps what is half typed
         refreshList(!INFLIGHT.size); if (!$('#v-jobs').classList.contains('on')) loadAttention();
         const a = document.activeElement, busy = (a && a.closest && a.closest('#job-pane') && a.matches('input,textarea,select')) || ($('#jm-more') && $('#jm-more').open);
         if (CURRENT && jobOpen()) { if (busy) held = true; else if (NAV_ID === CURRENT.job.id) openJob(CURRENT.job.id, true); }

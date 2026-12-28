@@ -25,7 +25,8 @@ Rules it never breaks
     retired if there are any here.
   • Sign-in accounts stay as they are here now, so a removed account or an old password never comes back.
     Everyone signs in again.
-  • The ribbon count here now is kept. The backup's is used only when there is none here.
+  • The ribbon count here now is kept. The backup's is used only when nothing was ever counted here,
+    and reorder points set here are kept either way.
   • Before changing anything it copies the current database, registry, previews and
     config.ini into a restore_safety_<date> folder next to the app.
   • It refuses while Job Manager is running, and refuses a backup that fails its check
@@ -550,14 +551,21 @@ def _restore_help(cur, new):
 
 
 def _restore_ribbon(cur, new):
-    """The ribbon count and its history here now replace the backup's. With nothing counted here, the backup's stay."""
-    if not _cols(cur, "ribbon_stock") or not cur.execute("SELECT 1 FROM ribbon_stock").fetchone():
+    """The ribbon count and its history here now replace the backup's. Where nothing was ever counted here (no history,
+    at most reorder points), the backup's counts stay and take the reorder points set here."""
+    if not _cols(cur, "ribbon_stock"):
         return
     RSTOCK.init_schema(new)
-    for t in ("ribbon_stock", "ribbon_stock_log"):
-        new.execute(f"DELETE FROM {t}")
-        for r in cur.execute(f"SELECT * FROM {t}"):
-            _insert(new, t, r)
+    if cur.execute("SELECT 1 FROM ribbon_stock_log").fetchone():
+        for t in ("ribbon_stock", "ribbon_stock_log"):
+            new.execute(f"DELETE FROM {t}")
+            for r in cur.execute(f"SELECT * FROM {t}"):
+                _insert(new, t, r)
+        return
+    for r in cur.execute("SELECT * FROM ribbon_stock"):
+        if not new.execute("UPDATE ribbon_stock SET reorder_at=? WHERE code=? AND width=?",
+                           (r["reorder_at"], r["code"], r["width"])).rowcount:
+            _insert(new, "ribbon_stock", r)
 
 
 def _restore_signin(cur, new):

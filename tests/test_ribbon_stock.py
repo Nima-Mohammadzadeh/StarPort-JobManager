@@ -1,4 +1,4 @@
-"""Ribbon estimate per job, and Tools > Ribbon inventory (ribbon_stock.py)."""
+"""Ribbon estimate per job, and the Inventory page (ribbon_stock.py)."""
 import importlib
 import io
 import os
@@ -165,7 +165,8 @@ def test_no_counts_outside_inventory(jm, api):
     out = jm.app.app.test_client()
     for url in (f"/api/jobs/{jid}", "/api/activity?limit=200", "/api/meta", "/api/stamp", "/api/jobs", "/api/me", "/"):
         text = out.get(url).get_data(as_text=True)
-        assert not any(n in text for n in ("7391", "7388", "6173", '"on_hand"', '"reorder_at"')), url
+        keys = () if url == "/" else ('"on_hand"', '"reorder_at"')     # the page's own script names these fields
+        assert not any(n in text for n in ("7391", "7388", "6173", *keys)), url
     assert out.get(f"/api/jobs/{jid}").get_json()["job"]["ribbon_use"]["pull"] == 1    # how many to pull is for everyone
 
 
@@ -250,3 +251,23 @@ def test_restore_brings_the_count_back_where_there_is_none(jm, api, opened):
     _restore(jm, backup)
     with jm.db.connect() as conn:
         assert [r["on_hand"] for r in conn.execute("SELECT on_hand FROM ribbon_stock")] == [9]
+
+
+@pytest.mark.parametrize("counted_at_backup_time", [True, False])
+def test_restore_with_only_reorder_points_here_brings_the_counts_back(jm, api, counted_at_backup_time):
+    if counted_at_backup_time:
+        api.post("/api/ribbon/inventory", json={**AWXFH, "on_hand": 9, "reorder_at": 4})
+    api.post("/api/ribbon/inventory", json={"code": "AWR1", "width": '4.33"', "reorder_at": 7})
+    backup = jm.app.make_backup()
+    with jm.db.connect() as conn:
+        conn.execute("DELETE FROM ribbon_stock")
+        conn.execute("DELETE FROM ribbon_stock_log")
+        conn.commit()
+    api.post("/api/ribbon/inventory", json={**AWXFH, "reorder_at": 2})       # set here, nothing counted
+    api.post("/api/ribbon/inventory", json={"code": "AXR1", "width": '4.33"', "reorder_at": 3})
+    _restore(jm, backup)
+    with jm.db.connect() as conn:
+        rows = {r["code"]: (r["on_hand"], r["reorder_at"]) for r in conn.execute("SELECT * FROM ribbon_stock")}
+        log = [r["on_hand"] for r in conn.execute("SELECT on_hand FROM ribbon_stock_log")]
+    assert rows == {"AWXFH": (9 if counted_at_backup_time else 0, 2), "AXR1": (0, 3), "AWR1": (0, 7)}
+    assert log == ([9] if counted_at_backup_time else [])
