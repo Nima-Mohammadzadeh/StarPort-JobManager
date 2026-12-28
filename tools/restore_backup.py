@@ -21,6 +21,8 @@ Rules it never breaks
     chosen for jobs, and proofs only the backup has are added.
   • The stock list, Help tips (with their photos and history), page feedback and "Later" reminders
     here now are kept, whatever is chosen for jobs. What only the backup has is added.
+  • The ribbon count and the suggestions box here now are kept. The backup's are used only when
+    there is nothing here.
   • Customer data sheets set up in Tools here now are kept. One only the backup has is added,
     retired if there are any here.
   • Before changing anything it copies the current database, registry, previews and
@@ -60,6 +62,8 @@ import sheet_serials as SHEETS                 # noqa: E402
 import custom_sheets as CUSTOM                 # noqa: E402
 from jobmanager.output.generators import DATA_SHEETS             # noqa: E402
 from jobmanager import stock_parts as STOCK                          # noqa: E402
+from jobmanager import ribbon_stock as RSTOCK                       # noqa: E402
+from jobmanager import suggestions as SUGGEST                       # noqa: E402
 import migrations as MIG                       # noqa: E402
 from jobmanager.help import help_store as HELP_STORE                # noqa: E402
 import backup                                  # noqa: E402
@@ -263,6 +267,7 @@ def print_plan(p):
           + ". Their logs are merged; no number is reused.")
     print("  Proofs          : all proofs here are kept, and any only the backup has are added.")
     print("  Stock and Help  : the stock list, Help tips and feedback here are kept too.")
+    print("  Tools           : the ribbon count and suggestions here are kept.")
     if p["conflict"]:
         print("-" * 66)
         print(f"  Work since the backup: {len(p['new_jobs'])} new job(s), {len(p['changed_jobs'])} changed job(s)")
@@ -584,6 +589,17 @@ def _restore_help(cur, new):
             ids[t][r["id"]] = _insert(new, t, r, id=None, **change)
 
 
+def _keep_tools(cur, new):
+    """The ribbon count and the suggestions here now replace the backup's; an empty one here leaves the backup's."""
+    for tables in (("ribbon_stock", "ribbon_stock_log"), ("suggestions",)):
+        if not _cols(cur, tables[0]) or not cur.execute(f"SELECT 1 FROM {tables[0]}").fetchone():
+            continue
+        for t in tables:
+            new.execute(f"DELETE FROM {t}")
+            for r in cur.execute(f"SELECT * FROM {t}"):
+                _insert(new, t, r)
+
+
 def _renumber(entry, version_ids):
     """An approval's log line lists the versions it replaced by id, and undoing it reads them: point them at the new ids."""
     if entry["kind"] not in ("approved", "replaced"):
@@ -605,6 +621,8 @@ def _build_db(tmp, keep, plan):
             step(new)                             # no place for would be left out below. Each is safe to run again at the next start
         CUSTOM.init_schema(new)                   # the customer data sheets set up in Tools and the Help tips are made
         HELP_STORE._ensure(new)                   # when first used, not by a migration
+        RSTOCK.init_schema(new)                   # the same for the ribbon count
+        SUGGEST.init_schema(new)                  # and the suggestions box
         if plan["current_readable"]:
             cur = sqlite3.connect(config.DB_PATH); cur.row_factory = sqlite3.Row
         kept = []
@@ -637,6 +655,7 @@ def _build_db(tmp, keep, plan):
             _restore_stock(cur, new)
             _restore_help(cur, new)
             proofs_added = _restore_proofs(cur, new, kept)
+            _keep_tools(cur, new)
             # Settings: the current ones win (folder paths, schedule), job numbers never go back.
             for r in cur.execute("SELECT key, value FROM app_settings"):
                 new.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)", (r["key"], r["value"]))
