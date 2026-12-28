@@ -35,7 +35,8 @@ give the name in the reply.
 `merged: false` on a closed PR does not mean the work was dropped. PRs here are often folded into another one.
 
 - Read the comments for "Included in #M", then check that PR: `gh api $R/pulls/M --jq .merged_at`.
-- `git merge-base --is-ancestor <head sha> origin/main; echo $?` shows (0 = yes) whether its commits are in `main`.
+- `gh api $R/compare/<head sha>...main --jq .status` shows whether its commits are in `main`: `ahead` or `identical`
+  means yes. Don't check with local git: a shallow clone can answer no for work that is in `main`.
 - Check that its main functions or labels are still in `origin/main`, since later work can remove them.
 - Find the release: the `CHANGELOG.md` heading above its lines in `origin/main`. **Unreleased** means not shipped.
 
