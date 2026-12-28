@@ -32,7 +32,7 @@ UPGRADE = "import app; app.init_db()"
 MUST_HAVE = {"VERSION", "app.py", "config.py", "run.bat", "requirements.txt"}
 PROTECTED = {"config.ini", "serial_registry", "backups", "template_thumbnails", "label_fonts", ".update.json"}      # and local.db*
 NOT_FOR_THE_HOST = {"tests", "mock_demo", ".claude", ".github"}             # folders
-GUIDES = {"docs/data-sheets.md", "docs/floor-page.md"}                      # the README sends people to these; the rest of docs/ stays out
+GUIDES = {"docs/data-sheets.md"}                      # the README sends people to these; the rest of docs/ stays out
 DEV_ONLY = {"CLAUDE.md", "pytest.ini", "requirements-dev.txt", ".gitignore", ".gitattributes"}      # files
 
 
@@ -139,7 +139,7 @@ def test_an_app_made_only_of_release_files_works(tmp_path):
     h = conftest.set_up(copy_release(str(tmp_path / "app")))
     try:
         web = h.app.app.test_client()
-        for page in ("/", "/floor", "/rewind", "/help/m", "/api/meta", "/api/jobs", "/api/templates", "/api/proofs", "/api/help"):
+        for page in ("/", "/api/meta", "/api/jobs", "/api/templates", "/api/proofs", "/api/help"):
             assert web.get(page).status_code == 200, page
         job = h.job(1)["job"]
         assert web.get(f"/api/jobs/{job['id']}").status_code == 200
@@ -164,7 +164,7 @@ def moved_modules(root):
 
 BROKEN = 'raise RuntimeError("the old copy of a moved module was loaded")\n'
 USE_THE_APP = ("import app; app.init_db(); c = app.app.test_client(); "
-               "bad = [p for p in ('/', '/floor', '/rewind', '/api/meta', '/api/jobs', '/api/attention') if c.get(p).status_code != 200]; "
+               "bad = [p for p in ('/', '/api/meta', '/api/jobs', '/api/attention') if c.get(p).status_code != 200]; "
                "print(bad); raise SystemExit(bool(bad))")
 
 

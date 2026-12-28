@@ -18,9 +18,10 @@ Next, in the suggested order:
 4. **Rolls lined up per printer** (like Odoo Shop Floor). A column per printer with the running roll and its queue.
    Drag a roll to another printer to move it. Needs a new record of which printer each queued roll goes to. Large.
 5. **Guided roll start** (like Tulip). Checks before Start on the handheld: ribbon, first tag scanned and matched,
-   then any others. Possibly a separate handheld app (APK) rather than the floor web page. First find out what
+   then any others. Goes in the Android app (7). First find out what
    encoders check today. Medium. Samples page, third section.
 6. **Proof required at job setup.** Builds on the proof result that Needs attention starts recording
    (`jobs.proof_status`).
-7. **Reprints from the rewind page.** Designed, not built:
-   [specs/2026-11-14-rewind-reprints-design.md](superpowers/specs/2026-11-14-rewind-reprints-design.md).
+7. **One Android app for rewinders and encoders.** Rewinders check labels and mark bad ones for reprint. Encoders scan a tag
+   and start, pause or complete its roll. It replaces the browser pages for handhelds, removed on 12/28. Started, not
+   finished. Reprints design: [specs/2026-11-14-rewind-reprints-design.md](superpowers/specs/2026-11-14-rewind-reprints-design.md).
