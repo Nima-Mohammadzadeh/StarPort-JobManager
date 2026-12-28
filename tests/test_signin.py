@@ -141,6 +141,35 @@ def test_reset_or_remove_ends_sessions(jm, S):
     assert sign_in(browser(jm), password=OTHER).status_code == 401
 
 
+@pytest.mark.parametrize("change", ["reset", "removed"])
+def test_an_account_changed_while_its_password_is_checked_gets_no_session(jm, S, monkeypatch, change):
+    add(jm, S)
+    real = S.check
+
+    def check_then_change(conn, name, password):
+        user = real(conn, name, password)
+        if change == "reset":
+            add(jm, S, "Kim", OTHER)
+        else:
+            with jm.db.connect() as other:
+                S.remove(other, "Kim")
+                other.commit()
+        return user
+
+    monkeypatch.setattr(S, "check", check_then_change)
+    c = browser(jm)
+    r = sign_in(c)
+    assert r.status_code == 401 and not r.headers.getlist("Set-Cookie")
+    assert sql(jm, "SELECT COUNT(*) FROM signin_sessions") == [(0,)]
+
+
+@pytest.mark.parametrize("name,password", [("Kim\ud800", PASSWORD), ("Kim", "\ud800" * 8), ("\udfff", "\udfff")])
+def test_text_that_is_not_text_is_just_wrong(jm, S, name, password):
+    add(jm, S)
+    r = sign_in(browser(jm), name, password)
+    assert (r.status_code, r.get_json()) == (401, {"error": "Wrong name or password."})
+
+
 def test_expired_session(jm, S):
     add(jm, S)
     c = browser(jm)

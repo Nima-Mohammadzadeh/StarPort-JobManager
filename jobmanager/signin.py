@@ -51,6 +51,16 @@ def clean_name(name) -> str:
     return " ".join(str(name or "").split())
 
 
+def _text(value) -> str:
+    """value, or "" when it isn't real text (half a surrogate pair from JSON), which SQLite and hashing can't take."""
+    value = str(value or "")
+    try:
+        value.encode()
+    except UnicodeEncodeError:
+        return ""
+    return value
+
+
 # ── accounts ─────────────────────────────────────────────────────────────────
 def set_password(conn, name, password):
     """Add an account, or give it a new password. Either way whoever was signed in with it is signed out."""
@@ -84,24 +94,34 @@ def users(conn) -> list:
 _NO_ACCOUNT = generate_password_hash(secrets.token_hex())
 
 
+def stored_hash(conn, name):
+    """The account's password hash, or None. Read it before check() and hand it to start()."""
+    if not _made(conn):
+        return None
+    row = conn.execute("SELECT password_hash FROM signin_users WHERE name=?", (clean_name(_text(name)),)).fetchone()
+    return row[0] if row else None
+
+
 def check(conn, name, password):
     """The account's name as it is written, or None. An unknown name takes as long as a wrong password."""
     row = None
     if _made(conn):
-        row = conn.execute("SELECT name, password_hash FROM signin_users WHERE name=?", (clean_name(name),)).fetchone()
-    right = check_password_hash(row[1] if row else _NO_ACCOUNT, password or "")
+        row = conn.execute("SELECT name, password_hash FROM signin_users WHERE name=?", (clean_name(_text(name)),)).fetchone()
+    right = check_password_hash(row[1] if row else _NO_ACCOUNT, _text(password))
     return row[0] if row and right else None
 
 
 # ── sign-ins ─────────────────────────────────────────────────────────────────
-def start(conn, name, keep) -> str:
-    """A new sign-in for name: the token for its cookie."""
+def start(conn, name, keep, password_hash=None):
+    """A new sign-in for name: the token for its cookie. With password_hash (the one that was checked), None when the
+    account has been removed or given a new password since, so a reset during a sign-in leaves nobody signed in."""
     token, now = secrets.token_urlsafe(32), datetime.now()
     ends = now + (timedelta(days=KEEP_DAYS) if keep else timedelta(hours=SESSION_HOURS))
     conn.execute("DELETE FROM signin_sessions WHERE expires_at <= ?", (_stamp(now),))
-    conn.execute("INSERT INTO signin_sessions (token_hash, name, created_at, expires_at) VALUES (?, ?, ?, ?)",
-                 (_hash(token), name, _stamp(now), _stamp(ends)))
-    return token
+    made = conn.execute("""INSERT INTO signin_sessions (token_hash, name, created_at, expires_at)
+                           SELECT ?, name, ?, ? FROM signin_users WHERE name=? AND password_hash=COALESCE(?, password_hash)""",
+                        (_hash(token), _stamp(now), _stamp(ends), name, password_hash)).rowcount
+    return token if made else None
 
 
 def who(conn, token):

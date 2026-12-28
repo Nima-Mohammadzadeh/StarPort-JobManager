@@ -2575,7 +2575,7 @@ async function signIn(event) {
   $('#si-ok').disabled = true; $('#si-msg').textContent = '';
   try {
     const {user} = await api('/api/signin', {method: 'POST', body: {name: $('#si-name').value, password: $('#si-password').value, keep: $('#si-keep').checked}});
-    $('#si-form').reset(); closeOv('ov-signin'); setMe(user);
+    closeOv('ov-signin'); setMe(user);
   } catch (e) { $('#si-msg').textContent = e.message; }
   $('#si-ok').disabled = false;
 }
@@ -4019,6 +4019,7 @@ const isDone = r => r.status === 'complete' || r.status === 'verified';
 const isRunning = r => r.status === 'running';
 function closeOv(id) {
   $('#' + id).classList.remove('on');
+  if (id === 'ov-signin') $('#si-form').reset();   // a typed password doesn't stay behind
   setTimeout(() => { if (NOTED && !document.querySelector('.ov.on')) poll(); }, 0);   // show what arrived while it was open
 }
 /* The app's own question box, instead of the browser's pop-ups. Resolves true for OK, false for Cancel or Esc.
@@ -7201,7 +7202,7 @@ async function poll() {
     const {stamp, serials, backup, proofs_open, version, update} = await api('/api/stamp');
     showUpdateAlert(version, update);
     showSerialStatus(serials); showBackupStatus(backup); proofsOpenCount(proofs_open || 0);
-    if (ME) loadMe();                              // signed out elsewhere, password reset or account removed
+    loadMe();                                      // signed in or out elsewhere, password reset or account removed
     let held = false;                                // something on screen could not be updated yet
     if (STAMP && stamp !== STAMP) {
       if (document.querySelector('.ov.on')) held = true;

@@ -202,11 +202,12 @@ def api_signin():
     if not SIGNIN.allow_try(name, request.remote_addr):
         return err("Too many wrong tries. Try again in 5 minutes.", 429)
     with DB.connect() as conn:
+        checked = SIGNIN.stored_hash(conn, name)
         user = SIGNIN.check(conn, name, password if isinstance(password, str) else "")
-        if not user:
+        token = SIGNIN.start(conn, user, keep, checked) if user else None
+        if not token:
             return err("Wrong name or password.", 401)
         SIGNIN.end(conn, request.cookies.get(SIGNIN.COOKIE))
-        token = SIGNIN.start(conn, user, keep)
         conn.commit()
     SIGNIN.signed_in_ok(name, request.remote_addr)
     response = jsonify({"user": user})
