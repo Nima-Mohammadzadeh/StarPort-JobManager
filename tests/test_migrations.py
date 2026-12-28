@@ -49,6 +49,15 @@ def test_todays_database_without_a_version_is_stamped_and_nothing_changes(jm):
         assert c.execute("SELECT COUNT(*) FROM job_rolls").fetchone()[0] == rolls
 
 
+def test_a_3_20_database_gets_replaces_and_keeps_its_proofs(jm):
+    _sql(jm, "ALTER TABLE proofs DROP COLUMN replaces_id", "PRAGMA user_version=15",
+         "INSERT INTO proofs (customer, kind, item, created_at, updated_at) VALUES ('Acme', 'item', 'A-1', 't', 't')")
+    jm.app.init_db()
+    assert _version(jm) == jm.migrations.LATEST
+    with jm.db.connect() as c:
+        assert [tuple(r) for r in c.execute("SELECT customer, item, replaces_id FROM proofs")] == [("Acme", "A-1", None)]
+
+
 def test_old_shape_database_is_upgraded_and_repaired(jm):
     job = jm.job(1)["job"]
     _sql(jm,
