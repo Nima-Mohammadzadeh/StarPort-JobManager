@@ -67,7 +67,7 @@ from jobmanager.output.checklist_generator import generate_checklist_html
 from jobmanager.lists import CUSTOMERS, LABEL_SIZES, RIBBONS
 from jobmanager import stock_parts as STOCK
 from jobmanager import ribbon as RIBBON
-from jobmanager import ribbon_stock as RSTOCK
+from jobmanager import inventory as INVENTORY
 from jobmanager import suggestions as SUGGEST
 import custom_sheets as CUSTOM
 from jobmanager import data_rolls as DATA_ROLLS
@@ -270,33 +270,6 @@ def _number_setting(s, key):
         return default
 
 
-# Ribbon settings, which can have decimals: name, lowest, highest, default.
-RIBBON_SETTINGS = {"ribbon_roll_m": ("Ribbon roll length", 1, 5000, RIBBON.DEFAULT_ROLL_M),
-                   "ribbon_gap_in": ("Gap between labels", 0, 5, RIBBON.DEFAULT_GAP_IN),
-                   "ribbon_waste_pct": ("Ribbon setup and waste %", 0, 100, RIBBON.DEFAULT_WASTE_PCT)}
-
-
-def _ribbon_setting(value, key) -> float:
-    """A ribbon setting as a number; blank is the default. Raises ValueError with a message."""
-    label, low, high, default = RIBBON_SETTINGS[key]
-    if value is None or value == "":
-        return default
-    try:
-        n = low - 1 if isinstance(value, bool) else float(value)
-    except (TypeError, ValueError, OverflowError):
-        n = low - 1
-    if not low <= n <= high:
-        raise ValueError(f"{label} must be between {low} and {high}")
-    return n
-
-
-def _saved_ribbon_setting(s, key) -> float:
-    try:
-        return _ribbon_setting(s.get(key), key)
-    except ValueError:
-        return RIBBON_SETTINGS[key][3]
-
-
 def _overage(value) -> float:
     """An overage % from 0 to 100; blank is 0. Raises ValueError with a message."""
     try:
@@ -327,7 +300,6 @@ def get_settings() -> dict:
         "auto_archive_hours":    _number_setting(s, "auto_archive_hours"),
         "auto_archive_cancelled": s.get("auto_archive_cancelled", "1") == "1",
         "production_hours":      FORECAST.read_hours(s.get(FORECAST.SETTING)),      # None until someone fills them in
-        **{k: _saved_ribbon_setting(s, k) for k in RIBBON_SETTINGS},
     }
 
 
@@ -2113,7 +2085,6 @@ def api_job_detail(job_id):
         job["progress"] = _progress(conn, job, rolls, job)
         proof = PJOBS.for_pane(conn, job, datetime.now())
     RIBBON.with_ribbon(job)
-    job["ribbon_use"] = RSTOCK.job_estimate(job, total, get_settings())
     return jsonify({"job": job, "proof": proof, "rolls": rolls, "notes": notes, "files": _list_files(job["folder_path"]),
                     "total_qty": total, "additions": additions, "serial_ranges": ranges,
                     "end_serial": ranges[-1]["end"] if ranges else None,
@@ -3259,6 +3230,21 @@ def api_job_template(job_id):
     return jsonify({"success": True, "dest_path": res["dest_path"]})
 
 
+def _is_backup_file(path):
+    """A backup zip, finished, failed or half-written. It holds the whole database, so no
+    file route serves it, wherever the backup folder is. Windows ignores case, a trailing dot or space and ":stream"."""
+    name = os.path.basename(path).split(":")[0].rstrip(". ").lower()
+    return name.startswith(("backup_", "failed_backup_", ".backup_")) and name.endswith((".zip", ".zip.part"))
+
+
+@app.before_request
+def keep_backups_out_of_static():
+    if request.endpoint == "static":
+        # the real path: Windows also opens a file by its short 8.3 name
+        if _is_backup_file(os.path.realpath(os.path.join(app.static_folder, request.view_args["filename"]))):
+            abort(404)
+
+
 @app.route("/api/jobs/<int:job_id>/file/<path:rel>")
 def api_job_file(job_id, rel):
     with DB.connect() as conn:
@@ -3270,7 +3256,7 @@ def api_job_file(job_id, rel):
         target = os.path.realpath(inside(job["folder_path"], rel))
     except ValueError:
         abort(404)
-    if os.path.commonpath([root, target]) != root or not os.path.isfile(target):
+    if os.path.commonpath([root, target]) != root or not os.path.isfile(target) or _is_backup_file(target):
         abort(404)
     return send_file(target, as_attachment=not target.lower().endswith((".html", ".pdf", ".png", ".jpg")))
 
@@ -4986,7 +4972,7 @@ def api_settings_save():
     data = json_body()
     allowed = {"btw_template_dir", "default_overage_pct", "backup_dir",
                "backup_interval_hours", "backup_auto", "backup_keep", "rewind_base_url", "printers",
-               "encoders", "auto_archive_hours", "auto_archive_cancelled", "template_pictures_dir", "template_pictures_make", "proof_files_look", FORECAST.SETTING, *RIBBON_SETTINGS}
+               "encoders", "auto_archive_hours", "auto_archive_cancelled", "template_pictures_dir", "template_pictures_make", "proof_files_look", FORECAST.SETTING}
     for k, label in (("backup_interval_hours", "Hours between backups"), ("backup_keep", "Backups to keep")):
         if data.get(k) not in (None, ""):
             try:
@@ -4997,7 +4983,6 @@ def api_settings_save():
                 return err(explain(e))
     try:
         _overage(data.get("default_overage_pct"))
-        data.update({k: _ribbon_setting(data[k], k) for k in RIBBON_SETTINGS if k in data})
     except ValueError as e:
         return err(explain(e))
     for k in ("btw_template_dir", "template_pictures_dir", "backup_dir", "rewind_base_url"):
@@ -5008,6 +4993,10 @@ def api_settings_save():
             data[FORECAST.SETTING] = FORECAST.clean_hours(data[FORECAST.SETTING])
         except ValueError as e:
             return err(explain(e))
+    bdir = (data.get("backup_dir") or "").strip()
+    # Only a changed folder: one saved before this was refused must not block saving the other settings.
+    if bdir and bdir != get_settings()["backup_dir"] and os.path.join(_same(bdir), "").startswith(os.path.join(_same(Z_DRIVE_BASE), "")):
+        return err("The backup folder can't be inside the job folders. Pick a folder outside them.")
     with DB.connect() as conn:
         for k, v in data.items():
             if k in allowed:
@@ -5582,32 +5571,7 @@ def api_tools_from_ticket():
                     "others": [j["job_number"] for j in same[:-1]]})
 
 
-# ── Tools: ribbon inventory (ribbon_stock.py) ─────────────────────────────────
-@app.route("/api/ribbon/inventory")
-def api_ribbon_inventory():
-    with DB.connect() as conn:
-        out = RSTOCK.inventory(conn, get_settings(), job_total_qty)
-        conn.commit()
-    return jsonify(out)
-
-
-@app.route("/api/ribbon/inventory", methods=["POST"])
-def api_ribbon_inventory_save():
-    data = json_body()
-    code, width = text_of(data, "code")[:80], text_of(data, "width")[:12]
-    who = text_of(data, "operator")[:40] or actor()
-    with DB.connect() as conn:
-        try:
-            r = RSTOCK.change(conn, code, width, data, who)
-        except RSTOCK.RibbonStockError as e:
-            return err(e.args[0])
-        if r["on_hand"] != r["before"]:
-            log_activity(conn, "ribbon", None, f"Ribbon {code} {width}: {r['before']:g} to {r['on_hand']:g} rolls ({r['why']})", who)
-        conn.commit()
-    return jsonify({"success": True, "on_hand": r["on_hand"]})
-
-
-# ── Tools: suggestions box and hub (suggestions.py) ───────────────────────────
+# ── Settings: suggestions box and hub (jobmanager/suggestions.py). No sign-in ──
 def _suggestion_call(fn, *args, **kw):
     """Run fn(conn, ...), save, and answer with the lists and what fn returned."""
     with DB.connect() as conn:
@@ -5649,6 +5613,40 @@ def api_suggestion_complete(sid):
 @app.route("/api/suggestions/<int:sid>/reopen", methods=["POST"])
 def api_suggestion_reopen(sid):
     return _suggestion_call(SUGGEST.reopen, sid)
+
+
+# ── Inventory (jobmanager/inventory.py) ────────────────────────────────────────
+@app.route("/api/inventory")
+def api_inventory():
+    with DB.connect() as conn:
+        sections = INVENTORY.overview(conn)
+        conn.commit()
+    return jsonify({"sections": sections})
+
+
+@app.route("/api/inventory/<key>", methods=["POST"])
+def api_inventory_save(key):
+    section = INVENTORY.SECTIONS.get(key)
+    if not section:
+        return err("There is no such inventory", 404)
+    data = json_body()
+    item, width = text_of(data, "item")[:80], text_of(data, "width")[:12]
+    with DB.connect() as conn:
+        try:
+            on_hand = INVENTORY.change(conn, section, item, width, data, actor())
+        except INVENTORY.InventoryError as e:
+            return err(e.args[0])
+        conn.commit()                       # no activity line: the stock log is the history
+    return jsonify({"success": True, "on_hand": on_hand})
+
+
+@app.route("/api/inventory/export")
+def api_inventory_export():
+    with DB.connect() as conn:
+        data = INVENTORY.workbook(conn)
+        conn.commit()
+    return send_file(io.BytesIO(data), as_attachment=True, download_name=f"inventory-{datetime.now():%Y-%m-%d}.xlsx",
+                     mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 
 @app.route("/tools/roll-sheet")

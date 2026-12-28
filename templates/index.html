@@ -743,7 +743,6 @@ input.i.combo-in{padding-right:26px;background-image:url("data:image/svg+xml,%3C
 /* Tools: side by side on wide screens; on narrow ones a left menu shows one tool at a time. */
 .tools-layout{grid-template-columns:minmax(0,1fr)}
 .tools-layout #tool-nav{display:none}
-@container app (min-width:1600.1px){.tools .panel[data-tool=ribbon]{grid-column:span 2}}
 @container app (max-width:1600px){
   .tools-layout{grid-template-columns:220px minmax(0,1fr)}
   .tools-layout #tool-nav{display:flex}
@@ -751,15 +750,13 @@ input.i.combo-in{padding-right:26px;background-image:url("data:image/svg+xml,%3C
   #v-tools .panel[data-tool]:not(.show){display:none}
 }
 @container app (max-width:900px){.tools-layout{grid-template-columns:minmax(0,1fr)}}
+#v-inventory .panel{max-width:980px}#v-inventory a.btn{color:inherit;text-decoration:none}.inv-wrap{overflow:auto}
+.dtab.inv td{padding:4px 8px;vertical-align:middle}.inv .i{width:68px;padding:3px 6px;height:30px}.inv .nw{white-space:nowrap}
+.inv tr.low td{background:var(--amber-soft)}#v-inventory details{margin-top:10px;font-size:13px}#v-inventory summary{cursor:pointer}
 .fill-row{display:flex;gap:8px;align-items:flex-end}.fill-row .f{flex:0 1 220px;min-width:0}.fill-row+.fieldmsg{margin:4px 0 8px}
 .i.filled{background:var(--blue-soft)}
-.rinv-wrap{overflow:auto}
-.dtab.rinv td{padding:4px 8px;vertical-align:middle}.rinv th.num,.rinv td.num{text-align:right}
-.rinv .i{width:68px;padding:3px 6px;height:30px}.rinv .nw{white-space:nowrap}
-.rinv tr.short td{background:var(--red-soft)}.rinv tr.low td{background:var(--amber-soft)}
-#rinv details{margin-top:10px;font-size:13px}#rinv summary{cursor:pointer}#rinv a{color:var(--accent);cursor:pointer;text-decoration:underline}
 .sgh-list{display:flex;flex-direction:column;gap:10px;max-height:60vh;overflow:auto}
-.sgh-item{border:1px solid var(--line);border-radius:var(--r);padding:10px 12px}
+.sgh-item{border:1px solid var(--line);border-radius:var(--r-lg);padding:10px 12px}
 .sgh-item p{margin:0 0 6px;white-space:pre-wrap;overflow-wrap:anywhere}
 .sgh-meta{display:flex;align-items:center;flex-wrap:wrap;gap:10px;font-size:12.5px;color:var(--muted)}
 .sgh-acts{margin-left:auto;display:flex;gap:6px}
@@ -1594,6 +1591,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     <button data-view="jobs" class="on" title="Jobs" aria-label="Jobs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12h6M9 16h4"/></svg><span class="lbl">Jobs</span><span class="nav-badge" id="attn-count" hidden></span></button>
     <button data-view="proofs" title="Proofs" aria-label="Proofs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 14l2 2 4-4"/></svg><span class="lbl">Proofs</span><span class="nav-badge" id="proofs-count" hidden></span></button>
     <button data-view="rolls" title="Roll tracking" aria-label="Roll tracking"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="11" r="6.5"/><circle cx="10" cy="11" r="2"/><path d="M15 16l5 4.5h-9"/></svg><span class="lbl">Roll tracking</span></button>
+    <button data-view="inventory" title="Inventory" aria-label="Inventory"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/></svg><span class="lbl">Inventory</span></button>
     <div class="nav-sep" role="separator"></div>
     <button data-view="archive" title="Archive" aria-label="Archive"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1.2"/><path d="M5 9v10h14V9M10 13h4"/></svg><span class="lbl">Archive</span></button>
     <button data-view="templates" title="Templates" aria-label="Templates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 10v10"/></svg><span class="lbl">Templates</span></button>
@@ -1684,6 +1682,12 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       </div>
       <div class="work" id="work"><div class="empty">Pick a job on the left to track its rolls.</div></div>
     </div>
+  </section>
+
+  <!-- Inventory: the section buttons and one panel for each are made by loadInventory -->
+  <section class="view" id="v-inventory">
+    <div class="bar"><h1>Inventory</h1><a class="help-q" href="#help/guide/inventory" title="Help for this screen" aria-label="Help for this screen">?</a><div class="seg sm" id="inv-tabs" role="group" aria-label="Inventory section"></div><span class="grow"></span><a class="btn" href="/api/inventory/export" download>Export to Excel</a></div>
+    <div id="inv" aria-live="polite"></div>
   </section>
 
   <!-- Archive -->
@@ -1837,8 +1841,6 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <button data-tool="db" onclick="setToolsSection('db')">Encoding database</button>
       <button data-tool="rolls" onclick="setToolsSection('rolls')">Roll tracker from data file</button>
       <button data-tool="serial" onclick="setToolsSection('serial')">Serial numbers</button>
-      <button data-tool="ribbon" onclick="setToolsSection('ribbon')">Ribbon inventory</button>
-      <button data-tool="suggest" onclick="setToolsSection('suggest')">Suggestions box</button>
       <button data-tool="sheets" onclick="setToolsSection('sheets')">Customer data sheets</button>
     </nav>
     <div class="tools">
@@ -1900,22 +1902,6 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
           <button class="btn" onclick="serialLookup()">Look up</button></div>
         <div id="ser-out"></div>
       </div>
-      <div class="panel tool" data-tool="ribbon">
-        <h2>Ribbon inventory</h2>
-        <p class="d">Rolls on hand, what the open jobs still need, and what that leaves. Reorder shows when fewer rolls than the reorder point are left (12 unless changed). Finishing a job doesn't take rolls off: press Out when you use them.</p>
-        <div id="rinv" aria-live="polite"><p class="d">Loading…</p></div>
-      </div>
-      <div class="panel tool" data-tool="suggest">
-        <h2>Suggestions box</h2>
-        <p class="d">An idea, a problem, anything that would make the work easier. Your name is optional.</p>
-        <div class="stack">
-          <label class="f">Suggestion<textarea class="i" id="sg-text" rows="4" maxlength="2000" placeholder="What would you change?"></textarea></label>
-          <label class="f" style="max-width:260px">Your name<input class="i" id="sg-name" maxlength="40" autocomplete="off" list="dl-names" placeholder="Leave blank to stay anonymous"></label>
-        </div>
-        <div class="fieldmsg" id="sg-msg" role="status"></div>
-        <div style="display:flex;gap:8px;margin-top:4px;flex-wrap:wrap"><button class="btn primary" id="sg-go" onclick="suggestSubmit(this)">Submit suggestion</button>
-          <button class="btn" onclick="openSuggestHub()">Open suggestions hub <span class="chip" id="sg-count">0</span></button></div>
-      </div>
       <div class="panel tool" data-tool="sheets">
         <h2>Customer data sheets</h2>
         <p class="d">For a customer whose labels carry their own numbers instead of a UPC. Set up the columns once; New job then picks the sheet when that customer is typed, and no number is ever given out twice.</p>
@@ -1954,6 +1940,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <button data-sec="stock" onclick="setSettingsSection('stock')">Stock list</button>
       <button data-sec="inlays" onclick="setSettingsSection('inlays')">Inlays</button>
       <button data-sec="shared" onclick="setSettingsSection('shared')">Shared settings</button>
+      <button data-sec="suggest" onclick="setSettingsSection('suggest')">Suggestions box</button>
       <button data-sec="import" onclick="setSettingsSection('import')">Import old app</button>
     </nav>
     <div class="set-body">
@@ -2098,9 +2085,6 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
         <div class="grid3"><label class="f">Default overage %<input class="i" id="s-ovg" type="number" min="0" max="100" step="0.5"></label>
           <label class="f">Archive completed jobs after (hours)<input class="i" id="s-autoarch" type="number" min="0" max="8760" step="1"><span class="hint">0 turns it off. Jobs marked Complete move to the Archive by themselves.</span></label>
           <label class="f"><span><input type="checkbox" id="s-autoarch-cx"> Archive cancelled jobs too</span><span class="hint">Cancelled jobs move to the Archive after the same number of hours without a change.</span></label></div>
-        <div class="grid3"><label class="f">Standard ribbon roll length (m)<input class="i" id="s-rroll" type="number" min="1" max="5000" step="1"><span class="hint">AWXFH, AXR1 and AWR1. Colored ribbons are 300 m.</span></label>
-          <label class="f">Gap between labels (in)<input class="i" id="s-rgap" type="number" min="0" max="5" step="0.005"><span class="hint">For the ribbon estimate. Hang tags use no gap.</span></label>
-          <label class="f">Ribbon setup and waste %<input class="i" id="s-rwaste" type="number" min="0" max="100" step="0.5"></label></div>
         <div><button class="btn primary" onclick="saveShared(this)">Save shared settings</button></div>
       </div>
     </div>
@@ -2129,6 +2113,17 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
         <button class="btn primary" onclick="inlayAdd()">Add inlay</button>
       </div>
       <div class="fieldmsg bad" id="inl-msg" role="alert"></div>
+    </div>
+    <div class="panel" data-sec="suggest">
+      <h2>Suggestions box</h2>
+      <p class="d">An idea, a problem, anything that would make the work easier. Your name is optional.</p>
+      <div class="stack">
+        <label class="f">Suggestion<textarea class="i" id="sg-text" rows="4" maxlength="2000" placeholder="What would you change?"></textarea></label>
+        <label class="f" style="max-width:260px">Your name<input class="i" id="sg-name" maxlength="40" autocomplete="off" list="dl-names" placeholder="Leave blank to stay anonymous"></label>
+      </div>
+      <div class="fieldmsg" id="sg-msg" role="status"></div>
+      <div style="display:flex;gap:8px;margin-top:4px;flex-wrap:wrap"><button class="btn primary" id="sg-go" onclick="suggestSubmit(this)">Submit suggestion</button>
+        <button class="btn" onclick="openSuggestHub()">Open suggestions hub <span class="chip" id="sg-count">0</span></button></div>
     </div>
     <div class="panel" data-sec="import">
       <h2>Bring data over from the old app</h2>
@@ -2386,13 +2381,12 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
   <div class="m-foot"><span class="msg" id="nm-msg"></span><button class="btn" id="nm-cancel">Cancel</button><button class="btn primary" id="nm-ok">OK</button></div>
 </div></div>
 
-<!-- Ribbon rolls received or used -->
-<div class="ov" id="ov-rinv"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="ri-title">
-  <div class="m-head"><h2 id="ri-title"></h2></div>
-  <div class="m-body stack"><p id="ri-sub" style="margin:0;color:var(--muted);font-size:13.5px"></p>
-    <label class="f">How many rolls?<input class="i" id="ri-n" type="number" min="0" step="0.5" onkeydown="if(event.key==='Enter')rinvMove()"></label>
-    <label class="f">Your name<input class="i" id="ri-who" list="dl-names" maxlength="40" autocomplete="off" onkeydown="if(event.key==='Enter')rinvMove()"></label></div>
-  <div class="m-foot"><span class="msg" id="ri-msg" role="alert"></span><button class="btn" onclick="closeOv('ov-rinv')">Cancel</button><button class="btn primary" id="ri-ok" onclick="rinvMove()"></button></div>
+<!-- Rolls received or used -->
+<div class="ov" id="ov-inv"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="iv-title">
+  <div class="m-head"><h2 id="iv-title"></h2></div>
+  <div class="m-body stack"><p id="iv-sub" style="margin:0;color:var(--muted);font-size:13.5px"></p>
+    <label class="f">How many rolls?<input class="i" id="iv-n" type="number" min="0" step="0.5" onkeydown="if(event.key==='Enter')invMove()"></label></div>
+  <div class="m-foot"><span class="msg" id="iv-msg" role="alert"></span><button class="btn" onclick="closeOv('ov-inv')">Cancel</button><button class="btn primary" id="iv-ok" onclick="invMove()"></button></div>
 </div></div>
 
 <!-- Suggestions hub -->
@@ -2740,7 +2734,7 @@ async function loadMeta() {
 
 /* ───────────────────────── navigation ───────────────────────── */
 document.querySelectorAll('.sidenav nav button').forEach(b => b.onclick = () => { if (b.dataset.view === 'proofs') { PR_TAB = 'todo'; $('#q-proofs').value = ''; } showView(b.dataset.view); });
-const VIEW_TITLES = {jobs: 'Jobs', rolls: 'Roll tracking', archive: 'Archive', proofs: 'Proofs', proofbuilder: 'Proofs', templates: 'Templates', tools: 'Tools', settings: 'Settings', help: 'Help'};
+const VIEW_TITLES = {jobs: 'Jobs', rolls: 'Roll tracking', inventory: 'Inventory', archive: 'Archive', proofs: 'Proofs', proofbuilder: 'Proofs', templates: 'Templates', tools: 'Tools', settings: 'Settings', help: 'Help'};
 function showView(v) {
   if (v !== 'proofbuilder' && $('#v-proofbuilder').classList.contains('on') && !builderLeave(() => showView(v))) return;
   $('#crumb').textContent = VIEW_TITLES[v] || '';
@@ -2751,6 +2745,7 @@ function showView(v) {
   if (v === 'archive') { AR_META = null; loadArchive(); }
   if (v === 'proofs') loadProofs();
   if (v === 'rolls') loadFloor();
+  if (v === 'inventory') loadInventory();
   if (v === 'jobs') { loadFeed(); loadPriority(); }
   if (v === 'tools') loadTools();
   if (v === 'templates') loadTemplates();
@@ -3982,7 +3977,7 @@ function renderDrawer(keepRoll) {
   $('#d-top').innerHTML = `
     <div class="d-title">
       <div class="dt-main"><h2 id="jm-title"><span class="tk data">${esc(j.job_ticket || '—')}</span> ${esc(j.customer)}</h2>
-      <div class="sub">${sub}</div>${j.ribbon ? `<div class="sub">Ribbon: ${ribbonHtml(j.ribbon)}${j.ribbon_use ? ` · pull <b>${rollCount(j.ribbon_use.pull)}</b>` : ''}</div>` : ''}</div>
+      <div class="sub">${sub}</div>${j.ribbon ? `<div class="sub">Ribbon: ${ribbonHtml(j.ribbon)}</div>` : ''}</div>
       <span class="pill ${stc(j.status)}">${esc(j.status)}</span>
       <span class="jp-nav"><a class="help-q" href="#help/guide/job-details" title="Help for this screen" aria-label="Help for this screen">?</a>${(document.querySelector(`#jobs-body tr[data-id="${j.id}"]`) || {}).offsetParent ? `<button class="btn quiet" onclick="stepJob(-1)" title="Previous job (K)" aria-label="Previous job">‹</button><button class="btn quiet" onclick="stepJob(1)" title="Next job (J)" aria-label="Next job">›</button>` : ''}
       <button class="btn quiet x" onclick="closeDrawer()" aria-label="Close job details" title="Close (Esc)">✕</button></span>
@@ -4025,7 +4020,6 @@ function renderDrawer(keepRoll) {
     kv('DB files', baseQty ? dbSplit(baseQty, j.qty_db).map(fmt).join(' + ') + adds.map(a => `; added #${a.seq}: ` + dbSplit(a.quantity, j.qty_db).map(fmt).join(' + ')).join('') : '', 'num wide')
   ];
   info.push(kv('Material', esc(j.material || '')), kv('Ribbon', ribbonHtml(j.ribbon), 'wide'));
-  if (j.ribbon) info.push(kv('Ribbon use', j.ribbon_use ? esc(j.ribbon_use.text) : '<span class="rb-miss">Needs a quantity and a label size like 4 x 2</span>', 'wide'));
   if (j.proof) info.push(kv('Proof', esc(proofWords(j.proof)), 'wide'));
   info.push(kv('PO #', esc(j.po_number || '')), kv('Item code', esc(j.part_number || '')),
     kv('Created', esc(j.created_at)), kv('Updated', esc(j.updated_at)), kv('Template', j.template_path ? esc(j.template_path.split(/[\\/]/).pop()) : '', 'wide'));
@@ -4831,18 +4825,6 @@ function ribbonFor(material, size, color) {
   const width = lw ? META.ribbon_widths[lw <= META.ribbon_narrow_max ? 0 : 1] : null;
   return {code: m.ribbon, width, color: null, colored: false, material: m.name};
 }
-/* ribbon-use:start */
-/* About how many ribbon rolls a new job uses: the same sum as ribbon.estimate (tests/ribbon_use_test.js). null when it can't be worked out. */
-function ribbonUse(code, size, labels, item, meta) {
-  const nums = String(size || '').match(/\d+(?:\.\d+)?|\.\d+/g) || [], len = +nums[1] || 0, st = meta.settings;
-  if (!code || !len || !(labels > 0)) return null;
-  const c = (meta.colored_ribbons || []).find(x => x.name.toLowerCase() === code.toLowerCase());
-  const gap = /hang[\s_-]*tags?\b/i.test(item) ? 0 : +st.ribbon_gap_in;
-  const rolls = labels * (len + gap) * 0.0254 * (1 + st.ribbon_waste_pct / 100) / (c ? c.roll_m : +st.ribbon_roll_m);
-  return {rolls: rolls.toFixed(2), pull: Math.max(1, Math.ceil(Math.round(rolls * 1000) / 1000))};
-}
-/* ribbon-use:end */
-const rollCount = n => `${n} roll${n === 1 ? '' : 's'}`;
 function ribbonHtml(r) {
   if (!r) return '';
   if (typeof r === 'string') return `<b class="data">${esc(r)}</b>`;
@@ -4917,8 +4899,7 @@ function ribbonPreview(p) {
     r = {code: typed, width: r ? r.width : (lw ? META.ribbon_widths[lw <= META.ribbon_narrow_max ? 0 : 1] : null),
          colored: !!(r && r.colored), color: r && r.color, too_narrow: !!(r && r.too_narrow)};
   }
-  const use = p === 'n' && r && ribbonUse(r.code, size, prodQty(N('qty').value, N('ov').value), N('title').value + ' ' + N('part').value, META);
-  $('#' + p + '-rcall').innerHTML = r ? 'Ribbon for this job: ' + ribbonHtml(r) + (use ? ` · about ${use.rolls} rolls, pull <b>${use.pull}</b>` : '') : '<span class="rb-miss">Pick the material to see which ribbon this job needs.</span>';
+  $('#' + p + '-rcall').innerHTML = r ? 'Ribbon for this job: ' + ribbonHtml(r) : '<span class="rb-miss">Pick the material to see which ribbon this job needs.</span>';
 }
 function setRibbonFields(p, material, color) {
   $('#' + p + '-material').value = material || ''; $('#' + p + '-colored').checked = !!color;
@@ -4928,7 +4909,7 @@ function setRibbonFields(p, material, color) {
     sel.insertAdjacentHTML('beforeend', `<option data-old value="${esc(color)}">${esc(color)}</option>`);
   sel.value = color || ''; if (p !== 'n') sel.hidden = !color; ribbonPreview(p);
 }
-['n-size', 'n-material', 'n-ribbon', 'n-qty', 'n-ov', 'n-title', 'n-part'].forEach(id => ['input', 'change'].forEach(ev => $('#' + id).addEventListener(ev, () => ribbonPreview('n'))));
+['n-size', 'n-material', 'n-ribbon'].forEach(id => ['input', 'change'].forEach(ev => $('#' + id).addEventListener(ev, () => ribbonPreview('n'))));
 ['e-label_size', 'e-material', 'e-rcolor', 'e-ribbon'].forEach(id => ['input', 'change'].forEach(ev => $('#' + id).addEventListener(ev, () => ribbonPreview('e'))));
 
 function openNewJob() {
@@ -5797,7 +5778,6 @@ async function syncTemplates(btn) {
 async function loadSettings() {
   await loadMeta(); const s = META.settings;
   $('#s-operator').value = operator(); $('#s-btw').value = s.btw_template_dir; $('#s-pics').value = s.template_pictures_dir; $('#s-picmake').checked = s.template_pictures_make; $('#s-prooflook').checked = s.proof_files_look; $('#s-ovg').value = s.default_overage_pct; $('#s-autoarch').value = s.auto_archive_hours; $('#s-autoarch-cx').checked = s.auto_archive_cancelled;
-  $('#s-rroll').value = s.ribbon_roll_m; $('#s-rgap').value = s.ribbon_gap_in; $('#s-rwaste').value = s.ribbon_waste_pct;
   $('#s-bdir').value = s.backup_dir; $('#s-bint').value = s.backup_interval_hours; $('#s-bkeep').value = s.backup_keep; $('#s-bauto').value = s.backup_auto ? '1' : '0';
   $('#s-printers').value = s.printers || ''; $('#s-encoders').value = s.encoders || '';
   showHours(s.production_hours);
@@ -5826,7 +5806,6 @@ function setToolsSection(k) {
   setPref('toolsec', k);
   document.querySelectorAll('#tool-nav button').forEach(b => { const on = b.dataset.tool === k; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
   document.querySelectorAll('#v-tools .panel[data-tool]').forEach(el => el.classList.toggle('show', el.dataset.tool === k));
-  if (k === 'ribbon' && META) loadRibbonInventory();
 }
 setToolsSection(pref('toolsec', ''));
 function setSettingsSection(k) {
@@ -5836,11 +5815,11 @@ function setSettingsSection(k) {
   document.querySelectorAll('#v-settings .panel[data-sec]').forEach(el => el.classList.toggle('show', el.dataset.sec === k));
   if (k === 'stock') stockSearch();
   if (k === 'inlays') loadInlays();
+  if (k === 'suggest') { loadSuggestions(); loadEncoders(); }
 }
 async function saveShared(btn) {
   btn.disabled = true;
-  try { await api('/api/settings', {method: 'POST', body: {btw_template_dir: $('#s-btw').value.trim(), template_pictures_dir: $('#s-pics').value.trim(), template_pictures_make: $('#s-picmake').checked, proof_files_look: $('#s-prooflook').checked, default_overage_pct: $('#s-ovg').value || 0, auto_archive_hours: $('#s-autoarch').value === '' ? 32 : $('#s-autoarch').value, auto_archive_cancelled: $('#s-autoarch-cx').checked,
-    ribbon_roll_m: $('#s-rroll').value, ribbon_gap_in: $('#s-rgap').value, ribbon_waste_pct: $('#s-rwaste').value}}); await loadMeta(); toast('Shared settings saved'); }
+  try { await api('/api/settings', {method: 'POST', body: {btw_template_dir: $('#s-btw').value.trim(), template_pictures_dir: $('#s-pics').value.trim(), template_pictures_make: $('#s-picmake').checked, proof_files_look: $('#s-prooflook').checked, default_overage_pct: $('#s-ovg').value || 0, auto_archive_hours: $('#s-autoarch').value === '' ? 32 : $('#s-autoarch').value, auto_archive_cancelled: $('#s-autoarch-cx').checked}}); await loadMeta(); toast('Shared settings saved'); }
   catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
 }
 function showHours(h) {
@@ -6503,7 +6482,7 @@ function renderWork() {
   $('#work').innerHTML = `
     <div class="w-head">
       <div class="wh-l1"><h2>${esc(j.customer)}</h2><span class="pill ${stc(j.status)}">${esc(j.status)}</span>
-        <span class="wh-tk">ticket <b>${esc(j.job_ticket || '\u2014')}</b> ${j.inlay_type ? ' \u00b7 ' + esc(j.inlay_type) : ''}${j.ribbon ? ' \u00b7 ribbon ' + ribbonHtml(j.ribbon) : ''}${j.ribbon_use ? ' \u00b7 pull ' + rollCount(j.ribbon_use.pull) : ''}</span>
+        <span class="wh-tk">ticket <b>${esc(j.job_ticket || '\u2014')}</b> ${j.inlay_type ? ' \u00b7 ' + esc(j.inlay_type) : ''}${j.ribbon ? ' \u00b7 ribbon ' + ribbonHtml(j.ribbon) : ''}</span>
         ${qtyTxt}${j.due_date ? `<span class="wh-qty">due ${dueHtml(j, localIso())}</span>` : ''}<span class="grow"></span>${j.ready && j.ready.state === 'open' ? readyBtn(j, 'w') : ''}${statusBtns}
         <button class="btn" onclick="openFolder(${j.id}, ${esc(JSON.stringify(j.folder_path || ''))})" ${j.folder_path ? '' : 'disabled'}>Open folder</button>
         <button class="btn" onclick="window.open('/jobs/${j.id}/roll-sheet?print=1','_blank')" ${rolls.length ? '' : 'disabled'}>Print roll sheet</button>
@@ -6929,7 +6908,6 @@ async function priorityAddFromInput() {
 const TF = ['customer', 'job_ticket', 'title', 'upc', 'start_serial', 'label_size', 'quantity', 'overage_pct', 'lpr', 'inlay_type', 'po_number', 'part_number'];
 let DB_MODE = 'new';
 async function loadTools() {
-  loadRibbonInventory(); loadSuggestions();
   csLoad();
   try { const h = await api('/api/serials/health'); renderSerialHealth(h); } catch (_) {}
   const active = (await api('/api/jobs?view=active')).jobs;
@@ -7181,6 +7159,7 @@ document.querySelectorAll('#db-mode button').forEach(b => b.onclick = () => {
   DB_MODE = b.dataset.m; document.querySelectorAll('#db-mode button').forEach(x => x.classList.toggle('on', x === b));
   $('#db-new').hidden = DB_MODE !== 'new'; $('#db-job').hidden = DB_MODE !== 'job'; $('#db-msg').textContent = '';
 });
+/* tool-fill:start */
 /* Fill from ticket #: copies a job's details into a Tools form. The job itself never changes. The encoding database
    goes to "For an existing job", so filling never leads to a new serial range for work that already has one. */
 let DB_FILLED = null;      // the job picked by ticket for the encoding database; it can be a finished or archived one
@@ -7189,9 +7168,14 @@ async function toolFill(p) {
   const box = $('#' + p + '-fill'), msg = $('#' + p + '-fill-msg'), ticket = box.value.trim();
   const say = (text, bad) => { msg.className = 'fieldmsg ' + (bad ? 'bad' : 'ok'); msg.textContent = text; };
   if (!ticket) { say('Enter a ticket number', true); box.focus(); return; }
+  if (p === 'db' && DB_FILLED) { DB_FILLED = null; $('#db-jobq').value = ''; $('#db-jobq').classList.remove('filled'); }   // never download an earlier pick
   let d;
   try { d = await api('/api/tools/from-ticket?ticket=' + encodeURIComponent(ticket)); }
-  catch (e) { return say(e.status ? e.message : "Couldn't reach Job Manager. Try again, or type the details yourself.", true); }
+  catch (e) {
+    if (box.value.trim() !== ticket) return;
+    if (p === 't') TF.forEach(k => { const f = $('#t-' + k); if (f.classList.contains('filled')) { f.value = ''; f.classList.remove('filled'); } });
+    return say(e.status ? e.message : "Couldn't reach Job Manager. Try again, or type the details yourself.", true);
+  }
   if (box.value.trim() !== ticket) return;           // another ticket was typed meanwhile
   const where = `${d.job_number} (${d.fields.customer || 'no customer'}, ${d.status}${d.archived ? ', archived' : ''})`
     + (d.others.length ? `, the newest job with this ticket (also ${d.others.join(', ')})` : '');
@@ -7203,7 +7187,8 @@ async function toolFill(p) {
     say(`Filled from ${where}. Changes here are for this printout only.${added}`
       + (miss.length ? ` Not on the job: ${miss.join(', ')}. Type ${miss.length > 1 ? 'them' : 'it'} before printing.` : ''), miss.length || d.added);
   } else if (!d.has_serials) {
-    say(`${where} has no serial range, so it has no encoding database.`, true);
+    const other = d.others.length ? ` For ${d.others.join(' or ')}, choose For an existing job and pick ${d.others.join(' or ')} from the list. An archived job isn't listed until it's moved back to jobs.` : '';
+    say(`${where} has no serial range, so it has no encoding database.${other}`, true);
   } else {
     document.querySelector('#db-mode button[data-m="job"]').click();
     DB_FILLED = {id: d.job_id, job_number: d.job_number};
@@ -7217,6 +7202,7 @@ function toolClear() {
 }
 TF.forEach(k => $('#t-' + k).addEventListener('input', e => e.target.classList.remove('filled')));
 $('#db-jobq').addEventListener('input', e => { e.target.classList.remove('filled'); DB_FILLED = null; $('#db-fill-msg').textContent = ''; });
+/* tool-fill:end */
 async function toolPrint(kind) {
   const q = new URLSearchParams({print: '1'});
   TF.forEach(k => { const v = $('#t-' + k).value.trim(); if (v) q.set(k, v.replace(/,/g, k === 'start_serial' ? '' : ',')); });
@@ -7263,58 +7249,108 @@ async function toolDatabase(btn) {
   } catch (e) { msg.className = 'fieldmsg bad'; msg.textContent = e.message; }
   finally { btn.disabled = false; }
 }
-/* ───────────── ribbon inventory (ribbon_stock.py) ───────────── */
-let RINV = null, RINV_MOVE = null;
-async function loadRibbonInventory() {
-  const box = $('#rinv');
-  let d; try { d = await api('/api/ribbon/inventory'); } catch (e) { box.innerHTML = `<p class="fieldmsg bad">${esc(e.message)}</p><button class="btn sm" onclick="loadRibbonInventory()">Retry</button>`; return; }
-  RINV = d.ribbons;
-  const ST = {short: ['bad', 'Short'], low: ['warn', 'Reorder'], ok: ['ok', 'OK']};
-  const jobLink = x => `<a onclick="openJob(${x.id})">${esc(x.job)}</a>`;
-  const rows = RINV.map((g, i) => { const what = esc(`${g.code} ${g.width}`); return `<tr class="${g.state}">
-    <td>${g.color ? `<span class="rb-color" style="margin:0 6px 0 0">${esc(g.color)}</span>` : ''}<span class="data">${esc(g.code)}</span></td><td class="nw">${esc(g.width)}</td>
-    <td><input class="i" id="ri-oh-${i}" type="number" min="0" step="0.5" value="${g.on_hand}" aria-label="Rolls on hand, ${what}" onchange="rinvSave(${i}, 'on_hand', this)"></td>
-    <td class="nw"><button class="btn sm" onclick="rinvAsk(${i}, 1)" aria-label="Rolls received, ${what}">+ In</button> <button class="btn sm" onclick="rinvAsk(${i}, -1)" aria-label="Rolls used, ${what}">− Out</button></td>
-    <td class="num nw">${g.jobs.length ? `${fmt(g.needed)} <small>(${g.jobs.length} job${g.jobs.length > 1 ? 's' : ''})</small>` : '—'}</td><td class="num"><b>${fmt(g.after)}</b></td>
-    <td><input class="i" type="number" min="0" step="0.5" value="${g.reorder_at}" aria-label="Reorder point, ${what}" onchange="rinvSave(${i}, 'reorder_at', this)"></td>
-    <td><span class="st ${ST[g.state][0]}">${ST[g.state][1]}</span></td></tr>`; }).join('');
-  const needed = RINV.filter(g => g.jobs.length);
-  box.innerHTML = `<div class="rinv-wrap"><table class="dtab rinv"><thead><tr><th>Ribbon</th><th>Width</th><th>On hand</th><th></th><th class="num">Jobs need</th><th class="num">Left</th><th>Reorder at</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>`
-    + (needed.length ? `<details><summary>What each open job needs</summary><table class="dtab"><tbody>${needed.map(g => g.jobs.map(x =>
-        `<tr><td>${jobLink(x)}</td><td class="data">${esc(g.code)} ${esc(g.width)}</td><td>${fmt(x.rolls)} rolls for ${fmt(x.labels_left)} labels left</td></tr>`).join('')).join('')}</tbody></table></details>` : '')
-    + (d.missing.length ? `<details><summary>${d.missing.length} open job${d.missing.length > 1 ? 's are' : ' is'} not counted: no material or label size</summary><p>${d.missing.map(x => `${jobLink(x)} (${esc(x.why)})`).join(', ')}</p></details>` : '')
-    + (d.log.length ? `<details><summary>Recent changes</summary><table class="dtab"><tbody>${d.log.map(l =>
-        `<tr><td class="nw">${esc(l.ts.slice(0, 16))}</td><td class="data">${esc(l.code)} ${esc(l.width)}</td><td>${l.change > 0 ? '+' : ''}${fmt(l.change)} ${esc(l.note)}, ${fmt(l.on_hand)} on hand</td><td>${esc(l.who || '')}</td></tr>`).join('')}</tbody></table></details>` : '');
+/* ───────────── inventory (jobmanager/inventory.py) ───────────── */
+/* One renderer for every section the server sends. Each section has its own panel that stays in the page, so what is
+   half typed in one is still there after looking at another. */
+let INV_TAB = 'ribbon', INV_MOVE = null, INV_SEQ = 0;       // INV_SEQ: only the newest load is shown
+async function loadInventory() {
+  const box = $('#inv'), seq = ++INV_SEQ;
+  let d;
+  try { d = await api('/api/inventory'); }
+  catch (e) {
+    if (seq !== INV_SEQ) return;
+    if (box.querySelector('table')) toast(e.message, true);      // keep what is on screen and half typed
+    else box.innerHTML = `<p class="fieldmsg bad">${esc(e.message)}</p><button class="btn sm" onclick="loadInventory()">Retry</button>`;
+    return;
+  }
+  if (seq !== INV_SEQ) return;
+  if (!box.querySelector('table')) invBuild(box, d.sections);
+  d.sections.forEach(s => { const panel = box.querySelector(`[data-sec="${s.key}"]`); invRows(panel, s); invLog(panel, s); });
 }
-async function rinvSave(i, field, inp) {      // typing over a count or a reorder point saves it
-  const g = RINV[i];
-  if (field === 'on_hand' && inp.value === '') { inp.value = g.on_hand; return; }
-  const who = operator() || await askName('Who counted the ribbon?', 'Every change is kept with a name.');
-  if (!who) { inp.value = g[field]; return; }
-  try { await api('/api/ribbon/inventory', {method: 'POST', body: {code: g.code, width: g.width, [field]: inp.value, operator: who}}); toast('Ribbon inventory saved'); }
-  catch (e) { toast(e.message, true); }
-  loadRibbonInventory();
+function invBuild(box, sections) {
+  $('#inv-tabs').innerHTML = sections.map(s => `<button data-sec="${s.key}" onclick="invTab('${s.key}')">${esc(s.title)}</button>`).join('');
+  box.innerHTML = sections.map(s => `<div class="panel" data-sec="${s.key}"><div class="inv-wrap"><table class="dtab inv"><thead><tr><th>${esc(s.item_label)}</th>${s.has_width ? '<th>Width</th>' : ''}<th>On hand</th><th></th><th>Reorder at</th><th>Status</th></tr></thead><tbody></tbody></table></div>
+    <p class="fieldmsg" hidden>Nothing listed yet. Inlays come from Settings > Inlays and the stock list.</p><details hidden><summary>Recent changes</summary><table class="dtab"><tbody></tbody></table></details></div>`).join('');
+  invTab(INV_TAB);
 }
-function rinvAsk(i, sign) {
-  const g = RINV[i]; RINV_MOVE = {g, sign};
-  $('#ri-title').textContent = sign > 0 ? 'Rolls received' : 'Rolls used';
-  $('#ri-sub').textContent = `${g.code} ${g.width}. On hand now: ${fmt(g.on_hand)}.`;
-  $('#ri-ok').textContent = sign > 0 ? 'Add rolls' : 'Take off rolls';
-  $('#ri-n').value = 1; $('#ri-who').value = operator(); $('#ri-msg').textContent = '';
-  openOv('ov-rinv'); setTimeout(() => $('#ri-n').select(), 30);
+function invTab(key) {
+  INV_TAB = key;
+  document.querySelectorAll('#inv-tabs button').forEach(b => { b.classList.toggle('on', b.dataset.sec === key); b.setAttribute('aria-pressed', b.dataset.sec === key); });
+  document.querySelectorAll('#inv > [data-sec]').forEach(p => { p.hidden = p.dataset.sec !== key; });
 }
-async function rinvMove() {
-  const {g, sign} = RINV_MOVE, n = +$('#ri-n').value, who = $('#ri-who').value.trim(), btn = $('#ri-ok');
+/* A box in the table takes the new figure only when nothing is half typed in it. */
+function invFill(inp, value) {
+  if (inp.validity && inp.validity.badInput) return;          // "1e" or "-" reads as blank, but is being typed
+  if (inp.value === inp.defaultValue) inp.value = inp.defaultValue = String(value ?? '');
+}
+/* The table is updated where it stands, never rebuilt: the box being typed in keeps its text and the focus. */
+function invRows(panel, s) {
+  const body = panel.querySelector('tbody'), key = r => JSON.stringify([r.item.toLowerCase(), r.width]);
+  const ST = {low: ['warn', 'Reorder'], ok: ['ok', 'OK']}, keys = new Set(s.rows.map(key));
+  [...body.children].forEach(tr => { if (!keys.has(tr.dataset.k)) tr.remove(); });   // first, so no other row has to move
+  const old = new Map([...body.children].map(tr => [tr.dataset.k, tr]));
+  s.rows.forEach((r, i) => {
+    let tr = old.get(key(r));
+    if (!tr) {
+      const what = esc(`${r.item} ${r.width}`.trim());
+      tr = document.createElement('tr'); tr.dataset.k = key(r); tr.dataset.sec = s.key;
+      tr.innerHTML = `<td>${r.color ? `<span class="rb-color" style="margin:0 6px 0 0">${esc(r.color)}</span>` : ''}<span class="data">${esc(r.item)}</span></td>${s.has_width ? `<td class="nw">${esc(r.width)}</td>` : ''}
+        <td><input class="i" data-f="on_hand" type="number" min="0" step="0.5" placeholder="0" value="${r.counted ? r.on_hand : ''}" aria-label="Rolls on hand, ${what}" onchange="invSave(this)"></td>
+        <td class="nw"><button class="btn sm" onclick="invAsk(this, 1)" aria-label="Rolls received, ${what}">+ In</button> <button class="btn sm" onclick="invAsk(this, -1)" aria-label="Rolls used, ${what}">− Out</button></td>
+        <td><input class="i" data-f="reorder_at" type="number" min="0" step="0.5" value="${r.reorder_at ?? ''}" aria-label="Reorder point, ${what}" onchange="invSave(this)"></td>
+        <td><span></span></td>`;
+    }
+    tr.row = r; tr.className = r.state || '';
+    tr.querySelectorAll('input').forEach(inp => invFill(inp, inp.dataset.f === 'on_hand' && !r.counted ? null : r[inp.dataset.f]));
+    const st = tr.lastElementChild.firstElementChild, [cls, word] = ST[r.state] || ['', ''];
+    st.className = r.state ? 'st ' + cls : ''; st.textContent = word;
+    if (body.children[i] !== tr) body.insertBefore(tr, body.children[i] || null);
+  });
+  panel.querySelector('.fieldmsg').hidden = s.rows.length > 0;
+}
+/* The history under the table. It is redrawn inside its own box, so one that was open stays open. */
+function invLog(panel, s) {
+  panel.querySelector('details').hidden = !s.log.length;
+  panel.querySelector('details tbody').innerHTML = s.log.map(l =>
+    `<tr><td class="nw">${esc(l.ts.slice(0, 16))}</td><td class="data">${esc(l.item)} ${esc(l.width)}</td><td>${l.change > 0 ? '+' : ''}${fmt(l.change)} ${esc(l.note)}, ${fmt(l.on_hand)} on hand</td><td>${esc(l.who || '')}</td></tr>`).join('');
+}
+const invPost = (tr, body) => api('/api/inventory/' + tr.dataset.sec, {method: 'POST', body: {item: tr.row.item, width: tr.row.width, ...body}});
+async function invSave(inp) {      // typing over a count or a reorder point saves it
+  const field = inp.dataset.f, sent = inp.value;
+  if (inp.validity.badInput) {             // it reads as blank, which would clear the reorder point
+    inp.value = inp.defaultValue; toast("That isn't a number. Nothing was changed.", true); return;
+  }
+  if (field === 'on_hand' && sent === '') { inp.value = inp.defaultValue; return; }
+  try {
+    await invPost(inp.closest('tr'), {[field]: sent});
+    inp.defaultValue = sent;                                   // saved: the next load may write over it
+    toast('Inventory saved');
+  } catch (e) {
+    if (inp.value === sent) inp.value = inp.defaultValue;      // refused: show the figure that is still saved
+    toast(e.message, true);
+  }
+  loadInventory();
+}
+function invAsk(btn, sign) {
+  const tr = btn.closest('tr'), r = tr.row; INV_MOVE = {tr, sign};
+  $('#iv-title').textContent = sign > 0 ? 'Rolls received' : 'Rolls used';
+  $('#iv-sub').textContent = `${`${r.item} ${r.width}`.trim()}. On hand now: ${fmt(r.on_hand)}.`;
+  $('#iv-ok').textContent = sign > 0 ? 'Add rolls' : 'Take off rolls';
+  $('#iv-n').value = 1; $('#iv-msg').textContent = '';
+  openOv('ov-inv'); setTimeout(() => $('#iv-n').select(), 30);
+}
+async function invMove() {
+  const {tr, sign} = INV_MOVE, n = +$('#iv-n').value, btn = $('#iv-ok');
   if (btn.disabled) return;
-  if (!(n > 0)) return $('#ri-msg').textContent = 'Type how many rolls';
-  if (!who) return $('#ri-msg').textContent = 'Enter your name';
+  if (!(n > 0)) return $('#iv-msg').textContent = 'Type how many rolls';
   btn.disabled = true;
   try {
-    await api('/api/ribbon/inventory', {method: 'POST', body: {code: g.code, width: g.width, add: sign * n, operator: who}});
-    localStorage.setItem('jm_operator', who); closeOv('ov-rinv'); toast('Ribbon inventory saved'); loadRibbonInventory();
-  } catch (e) { $('#ri-msg').textContent = e.message; } finally { btn.disabled = false; }
+    await invPost(tr, {add: sign * n});
+    closeOv('ov-inv'); toast('Inventory saved'); loadInventory();
+  } catch (e) { $('#iv-msg').textContent = e.message; } finally { btn.disabled = false; }
 }
-/* ───────────── suggestions box and hub (suggestions.py) ───────────── */
+/* ───────────── suggestions box and hub (jobmanager/suggestions.py) ───────────── */
+/* suggestions:start */
 let SUGG = {open: [], completed: [], cleared: [], keep_days: 30}, SUGG_TAB = 'open', SUGG_DOING = null;
 function setSuggestions(d) { SUGG = d; $('#sg-count').textContent = d.open.length; }
 async function loadSuggestions() { try { setSuggestions(await api('/api/suggestions')); } catch (_) { /* the hub says so when opened */ } }
@@ -7322,9 +7358,11 @@ async function suggestSubmit(btn) {
   const msg = $('#sg-msg');
   if (!$('#sg-text').value.trim()) { msg.className = 'fieldmsg bad'; msg.textContent = 'Type a suggestion first.'; $('#sg-text').focus(); return; }
   btn.disabled = true;
+  const sent = {text: $('#sg-text').value, name: $('#sg-name').value};
   try {
-    setSuggestions(await api('/api/suggestions', {method: 'POST', body: {text: $('#sg-text').value, name: $('#sg-name').value}}));
-    $('#sg-text').value = ''; $('#sg-name').value = '';
+    setSuggestions(await api('/api/suggestions', {method: 'POST', body: sent}));
+    if ($('#sg-text').value === sent.text) $('#sg-text').value = '';      // anything typed meanwhile stays
+    if ($('#sg-name').value === sent.name) $('#sg-name').value = '';
     msg.className = 'fieldmsg ok'; msg.textContent = 'Thanks! Your suggestion was recorded.';
   } catch (e) { msg.className = 'fieldmsg bad'; msg.textContent = e.message; }
   finally { btn.disabled = false; }
@@ -7336,6 +7374,8 @@ async function openSuggestHub() {
 }
 function suggestTab(t) { SUGG_TAB = t; SUGG_DOING = null; $('#sgh-msg').textContent = ''; renderSuggestHub(); }
 function renderSuggestHub() {
+  const form = $('#sgc-by');      // a half-filled Complete form survives the list being drawn again
+  const typed = form && {id: form.dataset.id, by: form.value, on: $('#sgc-on').value, focus: document.activeElement && document.activeElement.id};
   const tab = SUGG_TAB, rows = SUGG[tab], today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   $('#sgh-tabs').innerHTML = [['open', 'Open'], ['completed', 'Completed'], ['cleared', 'Cleared']].map(([k, l]) =>
     `<button class="${k === tab ? 'on' : ''}" aria-pressed="${k === tab}" onclick="suggestTab('${k}')">${l} ${SUGG[k].length}</button>`).join('');
@@ -7349,8 +7389,8 @@ function renderSuggestHub() {
       cleared: `<button class="btn sm" onclick="suggestClear([${r.id}], true)">Put back</button>`}[tab];
     const did = {open: '', completed: `<b style="color:var(--green)">✓ Done by ${esc(r.completed_by)} on ${esc(r.completed_on)}</b>`,
       cleared: `<span>Cleared ${esc((r.cleared_at || '').slice(0, 16))}${r.cleared_by ? ' by ' + esc(r.cleared_by) : ''}</span>`}[tab];
-    const by = ENCODERS.length ? `<select class="i" id="sgc-by"><option value="">Pick a name</option>${ENCODERS.map(n => `<option>${esc(n)}</option>`).join('')}</select>`
-      : '<input class="i" id="sgc-by" maxlength="40" autocomplete="off" list="dl-names">';
+    const by = ENCODERS.length ? `<select class="i" id="sgc-by" data-id="${r.id}"><option value="">Pick a name</option>${ENCODERS.map(n => `<option>${esc(n)}</option>`).join('')}</select>`
+      : `<input class="i" id="sgc-by" data-id="${r.id}" maxlength="40" autocomplete="off" list="dl-names">`;
     return `<div class="sgh-item"><p>${esc(r.text)}</p><div class="sgh-meta"><span>${esc(r.name || 'Anonymous')}</span><span>${esc(r.created_at.slice(0, 16))}</span>${did}<span class="sgh-acts">${acts}</span></div>
       ${tab === 'open' && r.id === SUGG_DOING ? `<div class="sgh-complete"><label class="f">Worked on by${by}</label>
         <label class="f">Date taken care of<input class="i" id="sgc-on" type="date" value="${today}" max="${today}"></label>
@@ -7358,16 +7398,25 @@ function renderSuggestHub() {
   };
   $('#sgh-list').innerHTML = rows.map(item).join('')
     || `<div class="empty">${tab === 'open' ? 'No open suggestions.' : tab === 'completed' ? 'Nothing completed yet.' : 'Nothing cleared.'}</div>`;
+  const again = typed && $('#sgc-by');
+  if (again && again.dataset.id === typed.id) {
+    again.value = typed.by; $('#sgc-on').value = typed.on;
+    if (typed.focus === 'sgc-by' || typed.focus === 'sgc-on') $('#' + typed.focus).focus();
+  }
 }
 async function suggestDoing(id) {
   await loadEncoders(); SUGG_DOING = id; $('#sgh-msg').textContent = ''; renderSuggestHub();
   if (id !== null) $('#sgc-by').focus();
 }
+function suggestRedraw() {      // the Complete form closes only once its own suggestion is no longer open
+  if (!SUGG.open.some(r => r.id === SUGG_DOING)) SUGG_DOING = null;
+  renderSuggestHub();
+}
 async function suggestSend(url, body, done) {
-  try { setSuggestions(await api(url, {method: 'POST', body})); SUGG_DOING = null; renderSuggestHub(); $('#sgh-msg').textContent = done; }
+  try { setSuggestions(await api(url, {method: 'POST', body})); suggestRedraw(); $('#sgh-msg').textContent = done; }
   catch (e) {
     $('#sgh-msg').textContent = e.message;
-    if (e.status === 409) { await loadSuggestions(); SUGG_DOING = null; renderSuggestHub(); }      // dealt with on another PC
+    if (e.status === 409) { await loadSuggestions(); suggestRedraw(); }      // dealt with on another PC
   }
 }
 function suggestComplete(id) {
@@ -7377,11 +7426,12 @@ function suggestComplete(id) {
   suggestSend(`/api/suggestions/${id}/complete`, {by, on}, `Done by ${by}. It is under Completed.`);
 }
 const suggestClear = (ids, restore = false) => suggestSend('/api/suggestions/clear', {ids, restore}, restore ? 'Put back under Open.' : 'Cleared. You can put it back from Cleared.');
-async function suggestAll() {
+function suggestAll() {
   const back = SUGG_TAB === 'cleared', ids = SUGG[SUGG_TAB].map(r => r.id);
-  if (!back && !await ask({title: `Clear ${ids.length} open suggestion${ids.length === 1 ? '' : 's'}?`, text: `They stay under Cleared for ${SUGG.keep_days} days.`, ok: 'Clear all'})) return;
+  if (!back && !confirm(`Clear all ${ids.length} open suggestion${ids.length === 1 ? '' : 's'}?\n\nThey stay under Cleared for ${SUGG.keep_days} days.`)) return;
   suggestClear(ids, back);
 }
+/* suggestions:end */
 /* ───────────── roll tracker from the job's data file ───────────── */
 let RFD = null, RFD_JOB = null;
 async function toolRollsFromData() {
@@ -7949,6 +7999,8 @@ async function poll() {
     const {stamp, serials, backup, proofs_open, version, update} = await api('/api/stamp');
     showUpdateAlert(version, update);
     showSerialStatus(serials); showBackupStatus(backup); proofsOpenCount(proofs_open || 0);
+    // The stamp doesn't cover stock, so the open page asks each time. It keeps what is half typed.
+    if ($('#v-inventory').classList.contains('on') && !document.querySelector('.ov.on')) loadInventory();
     let held = false;                                // something on screen could not be updated yet
     if (STAMP && stamp !== STAMP) {
       if (document.querySelector('.ov.on')) held = true;

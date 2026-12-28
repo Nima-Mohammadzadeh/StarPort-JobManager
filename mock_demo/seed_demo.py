@@ -364,11 +364,15 @@ if up1:
          {"on": f"{datetime.now():%Y-%m-%d}", "by": "Kim Alvarez", "reference": "Email from Kim, new price line"}, headers={"X-Operator": "Dana"})
 print("proofs seeded")
 
-# Tools: ribbon on some jobs, a few rolls on hand, and suggestions in each state.
-for i, mat, color in ((0, "Paper", ""), (1, "Paper", ""), (2, "BOPP", ""), (4, "Clear Wet", "H-GLD-80-Z")):
-    c.patch(f"/api/jobs/{ids[i]}", json={"material": mat, "ribbon_color": color, "operator": "Dana"})
-for code, width, n in (("AWXFH", '2.56"', 20), ("AXR1", '4.33"', 6)):
-    post("/api/ribbon/inventory", {"code": code, "width": width, "on_hand": n, "operator": "Dana"})
+# Inventory: a few rolls of ribbon and inlays on hand.
+dana = {"X-Operator": "Dana"}
+for section, item, width, n in (("ribbon", "AWXFH", '2.56"', 20), ("ribbon", "AXR1", '4.33"', 6),
+                                ("inlays", "Dogbone", "", 14), ("inlays", "EOS-430", "", 3), ("inlays", "Monza R6", "", 8)):
+    post(f"/api/inventory/{section}", {"item": item, "width": width, "on_hand": n}, headers=dana)
+post("/api/inventory/ribbon", {"item": "AXR1", "width": '4.33"', "add": -2}, headers=dana)
+post("/api/inventory/inlays", {"item": "EOS-430", "reorder_at": 5}, headers=dana)
+
+# Settings > Suggestions box: two open and one completed.
 sent = [post("/api/suggestions", {"text": t, "name": who})["result"] for t, who in (
     ("Put the label size on the roll sheet in bigger type.", "Priya"), ("A second scanner at the rewind table.", ""),
     ("Show the due date on the floor page.", "Sam"))]

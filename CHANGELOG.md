@@ -38,15 +38,15 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Proofs: opening a proof warns when its PDF was changed after it was filed. A changed PDF is not printed.
 - Proof builder: change the words, size, font, bold, italic and underline of a text item on the label. Double-click it, or click it and press Aa.
 - Proof builder: the label is drawn in the print color, on screen and on the proof. A color other than black is also named on the proof's second page.
-- Tools > Suggestions box: anyone can send an idea or a problem, with or without a name. The suggestions hub lists the open ones. Complete saves who worked on it and when. Clear drops one, and it can be put back for 30 days.
-- Tools > Ribbon inventory: rolls on hand for every stocked ribbon, what the open jobs still need, and what is left after them. Reorder shows when fewer than 12 rolls are left (each ribbon's reorder point can be changed), and Short when the jobs need more than there is. In, Out and typed counts are kept with a name.
-- Ribbon estimate: New job, the job's details and Roll tracking show how many ribbon rolls to pull. Roll length, gap between labels and waste are in Settings > Shared settings. Colored ribbons count as 300 m rolls and hang tags as no gap.
+- Inventory: a page under Roll tracking with two sections, **Ribbon** and **Inlays**, showing the rolls on hand and when to reorder. In, Out and typed counts are kept with the name set on that PC. **Export to Excel** saves the stock and history of both.
+- Settings > Suggestions box: anyone can send an idea or a problem, with or without a name. The suggestions hub lists the open ones. Complete saves who worked on it and when. Clear drops one, and it can be put back for 30 days.
 - Tools: Fill from ticket # copies a job's details into Print roll sheet, or picks the job in Encoding database so its recorded serials are used. The job doesn't change.
 
 ### Changed
 - Templates: the page opens on pictures, newest first, and each card says when the file was last changed. The list view has a Last modified column. Customers on the left have initials and when they were last updated. The Folders switch only shows when templates are kept in folders.
 - Ready to run: a job with no UPC and no proof now shows an open Proof line. Choose its proof, or close it with No proof needed.
 - The first start after this update upgrades the database to version 15 and saves a copy of it first. 3.17.0 and older can't open the upgraded database.
+- Backup zips can't be downloaded through Job Manager, and the backup folder can't be set inside the job folders.
 
 ### Fixed
 - Templates: the customer list reads the team's naming, Customer_UPC_LabelSize and Customer_NoUPC_LabelSize. Before, almost every template was listed under Other, and a job's saved copy (JOB-0104 - ...) showed as its own customer. Names that follow no pattern go by a known customer name at the start, or by the jobs that used the file or its UPC.
