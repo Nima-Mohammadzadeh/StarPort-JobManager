@@ -412,7 +412,8 @@ def check_folder(root):
     """The installed version and its paths, or a refusal before anything happens."""
     version = installed_version(root)
     if os.path.exists(os.path.join(root, ".git")):
-        raise UpdateError("This folder is a git copy for development. Use git here instead.")
+        raise UpdateError("This folder is a git copy (it has a hidden .git folder), so it was left alone.\n"
+                          "If this is your live Job Manager, rename .git to git-old and try again.")
     if not os.path.isfile(os.path.join(root, "config.ini")):
         raise UpdateError("This folder has no config.ini, so it is not your Job Manager install.")
     paths = app_paths(root)

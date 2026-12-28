@@ -23,3 +23,9 @@ test('a page left open over an update asks to reload instead', () => {
   const h = alertHtml('3.12.0', {version: '3.13.0', notes: []}, '3.11.0', esc);
   assert.ok(h.includes('updated to 3.12.0') && h.includes('Reload') && !h.includes('update.bat'));
 });
+test('only the host PC gets the Update now button', () => {
+  const update = {version: '3.12.0', notes: []};
+  const host = alertHtml('3.11.0', update, '3.11.0', esc, true);
+  assert.ok(host.includes('Update now') && host.includes('runUpdate(this)') && !host.includes('update.bat'));
+  assert.ok(!alertHtml('3.11.0', update, '3.11.0', esc, false).includes('Update now'));
+});
