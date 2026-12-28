@@ -16,6 +16,7 @@ from datetime import datetime
 
 from config import PROOF_ROOT, PROOF_REGISTRY
 from jobmanager.output.generators import safe_folder_name, upc_check_digit
+from jobmanager.proofs import proof_renewals as RENEW
 
 STATE_LABEL = {"draft": "Draft", "awaiting": "Awaiting approval", "approved": "Approved", "superseded": "Superseded"}
 FIELDS = ("customer", "kind", "item", "description", "client_item_code", "label_size", "width", "height", "inlay")
@@ -283,7 +284,7 @@ def _lost_race(conn, version_id):
     return _stale(v) if v else ProofError("That version no longer exists.", 404)
 
 
-def approve(conn, version_id, on, by, reference, who, now):
+def clean_approval(on, by, reference):
     on, by, reference = (on or "").strip(), (by or "").strip(), (reference or "").strip()
     try:
         if not on or datetime.strptime(on, "%Y-%m-%d").strftime("%Y-%m-%d") != on:
@@ -294,6 +295,11 @@ def approve(conn, version_id, on, by, reference, who, now):
         raise ProofError("Enter who approved it")
     if not reference:
         raise ProofError("Enter a reference (email subject or ticket)")
+    return on, by, reference
+
+
+def approve(conn, version_id, on, by, reference, who, now):
+    on, by, reference = clean_approval(on, by, reference)
     v = conn.execute("SELECT * FROM proof_versions WHERE id=?", (version_id,)).fetchone()
     if not v:
         raise ProofError("That version no longer exists.", 404)
@@ -541,6 +547,9 @@ def draft(conn, version_id, base):
     return v
 
 
+LOCKING = ("Permalock", "Locked", "Not locked", "Permanently unlocked")        # the same list is in label-engine.js
+
+
 def pdf_blocker(spec):
     """Why this label can't have its PDF made yet, or None."""
     names = {"nsDesc": "item description", "nsItem": "item number", "nsUpc": "UPC / EAN", "nsPlen": "company prefix",
@@ -548,8 +557,12 @@ def pdf_blocker(spec):
     waiting = [n for k, n in names.items() if (spec.get("checks") or {}).get(k)]
     if waiting:
         return f"Waiting on the customer: {', '.join(waiting)}."
-    if spec["fields"].get("locking") not in ("Permalock", "Locked", "Not locked"):
+    if spec["fields"].get("locking") not in LOCKING:
         return "Choose the locking status"
+    for key, name in (("killpw", "kill"), ("accesspw", "access")):
+        p = re.sub(r"[\s-]", "", str(spec["fields"].get(key) or ""))
+        if p and not re.fullmatch(r"(0[xX])?[0-9A-Fa-f]{8}", p):
+            return f"The {name} password must be 8 hex digits (0-9, A-F)"
     return None
 
 
@@ -570,6 +583,7 @@ def delete_draft(conn, version_id, since, who, now):
     gone = not conn.execute("SELECT 1 FROM proof_versions WHERE proof_id=?", (pid,)).fetchone()
     if gone:
         conn.execute("DELETE FROM proofs WHERE id=?", (pid,))
+        conn.execute("DELETE FROM proof_followups WHERE proof_id=?", (pid,))
     else:
         conn.execute("UPDATE proofs SET updated_at=? WHERE id=?", (_ts(now), pid))
     log(conn, "deleted", now, pid, version_id, who, f"Draft v{v['n']} of {v['customer']} / {v['item']}")
@@ -622,7 +636,7 @@ _BASE = """SELECT t.*, pv.state AS pending_state,
   LEFT JOIN proof_versions pv ON pv.proof_id=t.id AND pv.n=t.pending_n"""
 
 
-def get(conn, proof_id):
+def get(conn, proof_id, now=None):
     p = conn.execute(f"SELECT * FROM ({_BASE}) p WHERE p.id=?", (proof_id,)).fetchone()
     if not p:
         return None
@@ -632,6 +646,7 @@ def get(conn, proof_id):
         v["file_ok"] = bool(v["pdf_path"]) and os.path.isfile(v["pdf_path"])
         if any(x["spec"] for x in versions):
             v["spec"] = None                # Revise needs only the newest label, and each can hold 2 MB of pictures
+        v["renewal"] = RENEW.assess(v, now or datetime.now())
         versions.append(v)
     entries = [dict(r) for r in conn.execute("SELECT * FROM proof_log WHERE proof_id=? ORDER BY id DESC", (proof_id,))]
     return {"proof": {**dict(p), "label_size": shown_size(p["label_size"])}, "versions": versions, "log": entries}
@@ -714,7 +729,7 @@ def _matching(conn, q):
     return [], False
 
 
-def search(conn, q="", state="", customer="", label_size="", kind="", sort="customer", desc=False, page=1, per=50):
+def search(conn, q="", state="", customer="", label_size="", kind="", sort="customer", desc=False, page=1, per=50, renewal="", now=None, first=""):
     where, args, close = [], [], False
     if (q or "").strip():
         ids, close = _matching(conn, q)
@@ -730,18 +745,23 @@ def search(conn, q="", state="", customer="", label_size="", kind="", sort="cust
         where.append("lower(shown_size(p.label_size))=lower(shown_size(?))"); args.append(label_size)
     if kind:
         where.append("p.kind=?"); args.append(kind)
+    now = now or datetime.now()
+    if renewal:
+        where.append("p.id IN (SELECT value FROM json_each(?))")
+        args.append(json.dumps([i for i, r in RENEW.by_proof(conn, now).items() if r["status"] == renewal]))
     cond = (" WHERE " + " AND ".join(where)) if where else ""
     total = conn.execute(f"SELECT COUNT(*) FROM ({_BASE}) p{cond}", args).fetchone()[0]
     per = min(200, max(10, int(per or 50)))
     pages = max(1, math.ceil(total / per))
     page = min(pages, max(1, int(page or 1)))
     order = _SORTS.get(sort, _SORTS["customer"]).format(d="DESC" if desc else "ASC")
-    rows = conn.execute(f"SELECT * FROM ({_BASE}) p{cond} ORDER BY {order}, p.id LIMIT ? OFFSET ?",
-                        (*args, per, (page - 1) * per)).fetchall()
+    rows = conn.execute(f"SELECT * FROM ({_BASE}) p{cond} ORDER BY lower(p.customer)=lower(?) DESC, {order}, p.id LIMIT ? OFFSET ?",
+                        (*args, first.strip(), per, (page - 1) * per)).fetchall()
     distinct = lambda col: [r[0] for r in conn.execute(
         f"SELECT MIN({col}) FROM proofs WHERE {col} IS NOT NULL AND {col} != '' "
         f"GROUP BY lower({col}) ORDER BY lower({col})")]
-    return {"proofs": [{**dict(r), "label_size": shown_size(r["label_size"])} for r in rows],
+    renewals = RENEW.by_proof(conn, now, [r["id"] for r in rows])
+    return {"proofs": [{**dict(r), "label_size": shown_size(r["label_size"]), "renewal": renewals.get(r["id"])} for r in rows],
             "total": total, "page": page, "pages": pages, "per": per, "customers": distinct("customer"),
             "sizes": sorted({shown_size(s) for s in distinct("label_size")}, key=str.lower),
             "close": close and total > 0}
@@ -754,28 +774,31 @@ def upc_key(upc):
 
 
 def by_upc(conn):
-    """{UPC key: its proofs}, each {"customer", "approved": version or None, "waiting": bool}. Waiting: a version newer
+    """{UPC key: its proofs, ("id", proof id): that proof}, each {"id", "customer", "approved": version or None, "waiting": bool}. Waiting: a version newer
     than the approved one is awaiting approval. Drafts don't count, and a proof with neither is left out."""
     proofs = {}
     for v in conn.execute("""SELECT p.id, p.customer, p.item, p.label_size, p.inlay, p.description, v.pf_number, v.state, v.pdf_path, v.sha256,
                                     COALESCE(v.approved_on, v.proof_date, '') AS date, json_extract(v.spec, '$.fields.printcolor') AS color
                                FROM proofs p JOIN proof_versions v ON v.proof_id=p.id
                               WHERE v.state IN ('approved','awaiting') ORDER BY p.id, v.n"""):
-        p = proofs.setdefault(v["id"], {"item": v["item"], "customer": v["customer"], "approved": None, "waiting": False})
+        p = proofs.setdefault(v["id"], {"id": v["id"], "item": v["item"], "customer": v["customer"], "approved": None, "waiting": False})
         if v["state"] == "approved":
             p.update(approved=dict(v), waiting=False)
         else:
             p["waiting"] = True
     out = {}
     for p in proofs.values():
+        out["id", p["id"]] = [p]
         if upc_key(p["item"]):
             out.setdefault(upc_key(p["item"]), []).append(p)
     return out
 
 
-def for_job(proofs, upc, customer):
-    """A job's proofs out of by_upc(): this customer's when they have one, approved or not, else anyone's for that UPC
+def for_job(proofs, upc, customer, proof_id=None):
+    """A job's proofs out of by_upc(): the one chosen for it, else this customer's when they have one, approved or not, else anyone's for that UPC
     (customer names often differ between a job and its proof)."""
+    if proof_id:
+        return proofs.get(("id", proof_id), [])
     mine = proofs.get(upc_key(upc), [])
     return [p for p in mine if same_customer(p, customer)] or mine
 

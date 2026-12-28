@@ -12,6 +12,7 @@ import json
 import os
 import re
 import shutil
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -124,6 +125,14 @@ def job(n):
                              "lpr": 50, "overage_pct": 0})["job"]["start_serial"]
 
 
+def db_version(root):
+    conn = sqlite3.connect(os.path.join(root, "local.db"))
+    try:
+        return conn.execute("PRAGMA user_version").fetchone()[0]
+    finally:
+        conn.close()
+
+
 def app_files(root):
     """{name: bytes} of the app itself, without data and what Python or the app makes while it runs."""
     out, data = {}, {"config.ini", "local.db", "serial_registry", "backups", "template_thumbnails", ".update.json", ".stop-token"}
@@ -177,7 +186,7 @@ def main(base, versions):
         print(f"\n== update.bat: {old} to {'this commit' if new == NEW else new} ({'has updated before' if listed else 'first update ever'})", flush=True)
         use_local_github(root, server.server_address[1])
         offered.update(version=new, zip=release_zip(new))
-        before = app_files(root)
+        before, before_db = app_files(root), db_version(root)
         code, text = bat(root, "update.bat", keys="Y\r\n\r\n")
         check("update.bat says Done", "Done." in text if WINDOWS else "The update stopped" not in text and code == 0, code)
         with zipfile.ZipFile(io.BytesIO(offered["zip"])) as z:
@@ -207,10 +216,18 @@ def main(base, versions):
         check("the app starts again", running(root, NEW, already=False))
 
     print(f"\n== revert.bat: back to {versions[-1]}", flush=True)
+    updated, new_db = app_files(root), db_version(root)
     code, text = bat(root, "revert.bat", keys="Y\r\n\r\n")
-    check("revert.bat says Done", "Done." in text if WINDOWS else "Going back stopped" not in text and "Can't go back" not in text, code)
-    check("every file is exactly as before the update", app_files(root) == before)
-    check("the old version runs", running(root, versions[-1]))
+    if new_db == before_db:
+        check("revert.bat says Done", "Done." in text if WINDOWS else "Going back stopped" not in text and "Can't go back" not in text, code)
+        check("every file is exactly as before the update", app_files(root) == before)
+        check("the old version runs", running(root, versions[-1]))
+    else:                                                # a job was made since, and the old version can't read this database
+        check(f"revert.bat won't go back: the database went from version {before_db} to {new_db} and has new work",
+              "Can't go back" in text and "work was entered since" in text, code)
+        check("every file is still the new version's", app_files(root) == updated)
+        check("the database was not touched", db_version(root) == new_db)
+        check("the new version runs", running(root, NEW))
     n, serial = n + 1, serial + 100
     check("serials still continue, none used twice", job(n) == serial)
     check("no job was lost", len(ask("/api/jobs")["jobs"]) == n)
