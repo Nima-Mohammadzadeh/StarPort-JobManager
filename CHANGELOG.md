@@ -13,6 +13,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+## [3.20.0] - 2026-12-28
+
 ### Added
 - Other PCs can start an update from the Update required alert with a password, set in `config.ini` on the host PC.
 
