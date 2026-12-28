@@ -114,6 +114,11 @@ printer(a, 4, "P1", "Priya")
 printer(b, 9, "P2", "Sam")
 printer(b, 10, "P3", "Priya")
 
+# Rolls stopped partway and resumed, so Tools > Why rolls stopped has something to show.
+for n, why, bad, who in ((9, "Ribbon ran out", None, "Sam"), (10, "Label jam", 12, "Priya"), (9, "Label jam", 4, "Sam"), (10, "Bad tags", 30, "Priya")):
+    post(f"/api/jobs/{b}/rolls/{n}", {"status": "paused", "operator": who, "reason": why, "damaged": bad})
+    roll(b, n, "running", who)
+
 # Job 3: on hold. Job 4: all rolls done (shows the Mark complete prompt). Job 5, 6: queued.
 status(ids[2], "In Progress"); roll(ids[2], 1, "complete", "Sam"); hold(ids[2], "Proof", "Dana", "New artwork approval")
 note(ids[2], "Waiting on new artwork approval.", "Dana", imp=True)
