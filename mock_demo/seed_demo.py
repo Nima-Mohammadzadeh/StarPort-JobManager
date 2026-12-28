@@ -26,6 +26,14 @@ def post(url, body, **kw):
     return check(url, c.post(url, json=body, **kw))
 
 
+# One sign-in account for the sandbox. Accounts have no API: they are made on the host PC (users.bat).
+from jobmanager import signin  # noqa: E402
+
+with A.DB.connect() as conn:
+    signin.set_password(conn, "demo", "demo-inventory")
+    conn.commit()
+
+
 JOBS = [  # customer, title, ticket, upc, qty, lpr, size, inlay, due
     ("Acme Apparel", "Care label woven", "40121", "012345678905", 5000, 500, '1" x 2"', "Dogbone", "10/31/26"),
     ("Northwind Retail", "Hang tag RFID", "40133", "036000291452", 12000, 1000, '2" x 3"', "Monza R6", "11/03/26"),

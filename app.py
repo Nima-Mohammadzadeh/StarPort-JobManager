@@ -27,6 +27,7 @@ import io
 from collections import OrderedDict
 import base64
 import sqlite3
+from functools import wraps
 from html import escape
 from datetime import datetime, timedelta
 from types import SimpleNamespace
@@ -61,6 +62,7 @@ from jobmanager.output.checklist_generator import generate_checklist_html
 from jobmanager.lists import CUSTOMERS, LABEL_SIZES, RIBBONS
 from jobmanager import stock_parts as STOCK
 from jobmanager import ribbon as RIBBON
+from jobmanager import signin as SIGNIN
 import custom_sheets as CUSTOM
 from jobmanager import data_rolls as DATA_ROLLS
 from jobmanager import template_groups as TGROUPS
@@ -162,6 +164,65 @@ def log_activity(conn, kind, job_id, message, who=None):
 
 def job_label(job):
     return f"{job.get('customer') or ''} {job.get('job_ticket') or job.get('job_number')}".strip()
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# Optional sign-in (jobmanager/signin.py): nothing needs it unless it is marked @require_signin
+# ══════════════════════════════════════════════════════════════════════════════
+def signed_in() -> str | None:
+    """The account signed in on this browser, or None."""
+    token = request.cookies.get(SIGNIN.COOKIE)
+    if not token:
+        return None
+    with DB.connect() as conn:
+        return SIGNIN.who(conn, token)
+
+
+def require_signin(view):
+    """For a route only signed-in people may use. Put it under @app.route."""
+    @wraps(view)
+    def guarded(*args, **kwargs):
+        if not signed_in():
+            return err("Sign in first.", 401)
+        return view(*args, **kwargs)
+    return guarded
+
+
+@app.route("/api/me")
+def api_me():
+    response = jsonify({"user": signed_in()})
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@app.route("/api/signin", methods=["POST"])
+def api_signin():
+    data = json_body()
+    name, password, keep = text_of(data, "name"), data.get("password"), data.get("keep") is True
+    if not SIGNIN.allow_try(name, request.remote_addr):
+        return err("Too many wrong tries. Try again in 5 minutes.", 429)
+    with DB.connect() as conn:
+        user = SIGNIN.check(conn, name, password if isinstance(password, str) else "")
+        if not user:
+            return err("Wrong name or password.", 401)
+        SIGNIN.end(conn, request.cookies.get(SIGNIN.COOKIE))
+        token = SIGNIN.start(conn, user, keep)
+        conn.commit()
+    SIGNIN.signed_in_ok(name, request.remote_addr)
+    response = jsonify({"user": user})
+    response.set_cookie(SIGNIN.COOKIE, token, max_age=SIGNIN.KEEP_DAYS * 86400 if keep else None,
+                        httponly=True, samesite="Strict")
+    return response
+
+
+@app.route("/api/signout", methods=["POST"])
+def api_signout():
+    with DB.connect() as conn:
+        SIGNIN.end(conn, request.cookies.get(SIGNIN.COOKIE))
+        conn.commit()
+    response = jsonify({"success": True})
+    response.delete_cookie(SIGNIN.COOKIE, httponly=True, samesite="Strict")
+    return response
 
 
 # ══════════════════════════════════════════════════════════════════════════════

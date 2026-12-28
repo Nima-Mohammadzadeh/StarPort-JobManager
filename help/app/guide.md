@@ -198,6 +198,15 @@ Scan the rewind QR sign, pick the job, then scan a tag to see its roll and which
 
 This page only shows information. It never changes a job.
 
+### Sign in {#sign-in}
+
+You don't need to sign in to use Job Manager.
+
+- **Sign in** is at the bottom left, below Help. Once you're in, it shows your name and **Sign out**.
+- **Keep me signed in** lasts 90 days on that browser. Without it, you're signed out when the browser closes, or after 12 hours.
+- After 5 wrong tries, wait 5 minutes.
+- Accounts are added, reset and removed on the host PC: double-click `users.bat` in the Job Manager folder. A new password or a removed account signs that person out everywhere.
+
 ### Settings {#settings}
 
 Mostly for the Encoding Lead.

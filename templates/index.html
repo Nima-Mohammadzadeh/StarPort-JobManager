@@ -42,6 +42,9 @@ button,input,select,textarea{font:inherit;color:inherit}
 .sidenav nav .nav-help{margin-top:auto}
 .sidenav nav button{display:flex;align-items:center;width:100%;background:none;border:0;cursor:pointer;white-space:nowrap;text-align:left;position:relative}
 .sidenav nav button svg{flex:none}
+.sidenav nav .nav-who{display:flex;align-items:center;gap:11px;height:30px;flex:none;padding:0 10px;font-size:13px;font-weight:650;color:#fff;white-space:nowrap;overflow:hidden}
+.sidenav nav .nav-who svg{width:18px;height:18px;flex:none;color:#5ED0C2}
+.sidenav nav .nav-who .lbl{overflow:hidden;text-overflow:ellipsis}
 .sidenav nav button:hover{color:#fff}
 .sidenav nav button.on::before{content:"";position:absolute;left:-10px;top:10px;bottom:10px;width:3px;border-radius:0 var(--r-xs) var(--r-xs) 0;background:#5ED0C2}
 .nav-sep{height:1px}
@@ -1553,6 +1556,9 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     <button data-view="tools" title="Tools" aria-label="Tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6.2a4.2 4.2 0 0 0 5.3 5.3l-9 9a2.1 2.1 0 0 1-3-3z"/><path d="m15 4 5 5"/></svg><span class="lbl">Tools</span></button>
     <button data-view="settings" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span class="lbl">Settings</span></button>
     <button class="nav-help" data-view="help" title="Help" aria-label="Help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5M10 8.2a2.2 2.2 0 1 1 3 2c-.6.3-1 .8-1 1.5v.3M12 14.6v.1"/></svg><span class="lbl">Help</span></button>
+    <div class="nav-sep" role="separator"></div>
+    <div class="nav-who" id="nav-who" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c1-4 4-6 7-6s6 2 7 6"/></svg><span class="lbl" id="nav-name"></span></div>
+    <button type="button" id="nav-signin" title="Sign in" aria-label="Sign in" onclick="signInButton()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path id="nav-signin-icon" d="M11 4h7a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-7M4 12h10M10.5 8.5 14 12l-3.5 3.5"/></svg><span class="lbl" id="nav-signin-lbl">Sign in</span></button>
   </nav>
 </aside>
 
@@ -2268,6 +2274,15 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
   <div class="m-foot"><button class="btn" onclick="closeOv('ov-tip')">Cancel</button><button class="btn primary" id="tip-save" onclick="tipSave(this)">Save tip</button></div>
 </div></div>
 
+<div class="ov" id="ov-signin"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="si-title"><form id="si-form" onsubmit="signIn(event)">
+  <div class="m-head"><h2 id="si-title">Sign in</h2><a class="help-q" href="#help/guide/sign-in" title="Help for this screen" aria-label="Help for this screen">?</a></div>
+  <div class="m-body stack">
+    <label class="f">Name<input class="i" id="si-name" name="username" maxlength="40" autocomplete="username" required></label>
+    <label class="f">Password<input class="i" id="si-password" name="password" type="password" autocomplete="current-password" required></label>
+    <label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" id="si-keep"> Keep me signed in</label></div>
+  <div class="m-foot"><span class="msg" id="si-msg" role="alert"></span><button type="button" class="btn" onclick="closeOv('ov-signin')">Cancel</button><button class="btn primary" id="si-ok">Sign in</button></div>
+</form></div></div>
+
 <div class="ov" id="ov-name"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="nm-title">
   <div class="m-head"><h2 id="nm-title">Who did this?</h2></div>
   <div class="m-body stack"><p id="nm-sub" style="margin:0;color:var(--muted);font-size:13.5px"></p>
@@ -2530,13 +2545,48 @@ async function loadMeta() {
   c.className = 'conn' + (META.z_reachable && META.z_shared ? '' : ' bad');
 }
 
+/* ───────────────────────── sign-in (optional) ───────────────────────── */
+let ME = null, ME_SEQ = 0;          // ME: the name signed in on this browser, or null
+/* Runs after load, sign in and sign out (also one made elsewhere). Anything marked data-signed-in is for signed-in people only:
+   mark it hidden too. Hiding is not the guard: the server refuses what it should. */
+function onSignInChange() {
+  $('#nav-who').hidden = !ME; $('#nav-who').title = ME || ''; $('#nav-name').textContent = ME || '';
+  const b = $('#nav-signin'), label = ME ? 'Sign out' : 'Sign in';
+  $('#nav-signin-lbl').textContent = label; b.title = ME ? `Sign out ${ME}` : label; b.setAttribute('aria-label', label);
+  $('#nav-signin-icon').setAttribute('d', ME ? 'M13 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h7M10 12h10M16.5 8.5 20 12l-3.5 3.5'
+                                             : 'M11 4h7a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-7M4 12h10M10.5 8.5 14 12l-3.5 3.5');
+  document.querySelectorAll('[data-signed-in]').forEach(e => { e.hidden = !ME; });
+}
+function setMe(name) { ME_SEQ++; ME = name || null; onSignInChange(); }
+/* Asks the server who is signed in. An answer that was on its way during a sign in or out is dropped. */
+async function loadMe(first = false) {
+  const seq = ME_SEQ;
+  try { const {user} = await api('/api/me'); if (seq === ME_SEQ && (first || user !== ME)) setMe(user); } catch (_) { /* asked again at the next check */ }
+}
+async function signInButton() {
+  if (ME) {
+    try { await api('/api/signout', {method: 'POST'}); setMe(null); } catch (e) { toast('Could not sign out: ' + e.message, true); }
+    return;
+  }
+  $('#si-form').reset(); $('#si-msg').textContent = ''; $('#si-ok').disabled = false; openOv('ov-signin'); $('#si-name').focus();
+}
+async function signIn(event) {
+  event.preventDefault();
+  $('#si-ok').disabled = true; $('#si-msg').textContent = '';
+  try {
+    const {user} = await api('/api/signin', {method: 'POST', body: {name: $('#si-name').value, password: $('#si-password').value, keep: $('#si-keep').checked}});
+    $('#si-form').reset(); closeOv('ov-signin'); setMe(user);
+  } catch (e) { $('#si-msg').textContent = e.message; }
+  $('#si-ok').disabled = false;
+}
+
 /* ───────────────────────── navigation ───────────────────────── */
-document.querySelectorAll('.sidenav nav button').forEach(b => b.onclick = () => { if (b.dataset.view === 'proofs') { PR_TAB = 'todo'; $('#q-proofs').value = ''; } showView(b.dataset.view); });
+document.querySelectorAll('.sidenav nav button[data-view]').forEach(b => b.onclick = () => { if (b.dataset.view === 'proofs') { PR_TAB = 'todo'; $('#q-proofs').value = ''; } showView(b.dataset.view); });
 const VIEW_TITLES = {jobs: 'Jobs', rolls: 'Roll tracking', archive: 'Archive', proofs: 'Proofs', proofbuilder: 'Proofs', templates: 'Templates', tools: 'Tools', settings: 'Settings', help: 'Help'};
 function showView(v) {
   if (v !== 'proofbuilder' && $('#v-proofbuilder').classList.contains('on') && !builderLeave(() => showView(v))) return;
   $('#crumb').textContent = VIEW_TITLES[v] || '';
-  document.querySelectorAll('.sidenav nav button').forEach(b => b.classList.toggle('on', b.dataset.view === (v === 'proofbuilder' ? 'proofs' : v)));
+  document.querySelectorAll('.sidenav nav button[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === (v === 'proofbuilder' ? 'proofs' : v)));
   document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
   closeDrawer(); closeProof(false);
   if (v === 'jobs') loadJobs();
@@ -7151,6 +7201,7 @@ async function poll() {
     const {stamp, serials, backup, proofs_open, version, update} = await api('/api/stamp');
     showUpdateAlert(version, update);
     showSerialStatus(serials); showBackupStatus(backup); proofsOpenCount(proofs_open || 0);
+    if (ME) loadMe();                              // signed out elsewhere, password reset or account removed
     let held = false;                                // something on screen could not be updated yet
     if (STAMP && stamp !== STAMP) {
       if (document.querySelector('.ov.on')) held = true;
@@ -7174,6 +7225,7 @@ async function poll() {
 
 (async function start() {
   helpFromHash();
+  loadMe(true);
   try { await loadMeta(); await loadJobs(); loadFeed(); loadPriority(); loadAttention(); } catch (e) { toast('Could not reach the server: ' + e.message, true); }
   setInterval(poll, 15000); poll();
   setInterval(() => document.querySelectorAll('[data-ago]').forEach(e => { e.textContent = ago(e.dataset.ago); }), 30000);

@@ -13,6 +13,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Optional sign-in: a Sign in button at the bottom left, below Help. Nothing needs it yet. Accounts are added, reset and removed on the host PC with `users.bat`.
+
 ## [3.17.0] - 2026-12-27
 
 ### Added

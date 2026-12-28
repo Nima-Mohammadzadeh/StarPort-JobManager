@@ -23,6 +23,8 @@ Rules it never breaks
     here now are kept, whatever is chosen for jobs. What only the backup has is added.
   • Customer data sheets set up in Tools here now are kept. One only the backup has is added,
     retired if there are any here.
+  • Sign-in accounts stay as they are here now, so a removed account or an old password never comes back.
+    Everyone signs in again.
   • Before changing anything it copies the current database, registry, previews and
     config.ini into a restore_safety_<date> folder next to the app.
   • It refuses while Job Manager is running, and refuses a backup that fails its check
@@ -60,6 +62,7 @@ import sheet_serials as SHEETS                 # noqa: E402
 import custom_sheets as CUSTOM                 # noqa: E402
 from jobmanager.output.generators import DATA_SHEETS             # noqa: E402
 from jobmanager import stock_parts as STOCK                          # noqa: E402
+from jobmanager import signin as SIGNIN                              # noqa: E402
 import migrations as MIG                       # noqa: E402
 from jobmanager.help import help_store as HELP_STORE                # noqa: E402
 import backup                                  # noqa: E402
@@ -263,6 +266,7 @@ def print_plan(p):
           + ". Their logs are merged; no number is reused.")
     print("  Proofs          : all proofs here are kept, and any only the backup has are added.")
     print("  Stock and Help  : the stock list, Help tips and feedback here are kept too.")
+    print("  Sign-in         : the accounts here are kept. Everyone signs in again.")
     if p["conflict"]:
         print("-" * 66)
         print(f"  Work since the backup: {len(p['new_jobs'])} new job(s), {len(p['changed_jobs'])} changed job(s)")
@@ -542,6 +546,18 @@ def _restore_help(cur, new):
             ids[t][r["id"]] = _insert(new, t, r, id=None, **change)
 
 
+def _restore_signin(cur, new):
+    """The accounts here now replace the backup's, and no sign-in is carried over. Where accounts were never set up
+    (a new PC, or a current database that can't be read) the backup's are kept."""
+    if _cols(new, "signin_sessions"):
+        new.execute("DELETE FROM signin_sessions")
+    if cur and _cols(cur, "signin_users"):
+        SIGNIN.init_schema(new)
+        new.execute("DELETE FROM signin_users")
+        for r in cur.execute("SELECT * FROM signin_users"):
+            _insert(new, "signin_users", r)
+
+
 def _renumber(entry, version_ids):
     """An approval's log line lists the versions it replaced by id, and undoing it reads them: point them at the new ids."""
     if entry["kind"] != "approved":
@@ -598,6 +614,7 @@ def _build_db(tmp, keep, plan):
             # Settings: the current ones win (folder paths, schedule), job numbers never go back.
             for r in cur.execute("SELECT key, value FROM app_settings"):
                 new.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)", (r["key"], r["value"]))
+        _restore_signin(cur, new)
         top = 0
         for (num,) in list(new.execute("SELECT job_number FROM jobs")) + \
                 (list(cur.execute("SELECT job_number FROM jobs")) if cur else []):
