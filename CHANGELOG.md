@@ -21,7 +21,12 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Proofs: search by job number or ticket number.
 
 ### Changed
-- The first start after this update upgrades the database to version 16 and saves a copy of it first. 3.20.0 and older can't open the upgraded database.
+- The first start after this update upgrades the database to version 16 and saves a copy of it first. 3.21.0 and older can't open the upgraded database.
+
+## [3.21.0] - 2026-12-28
+
+### Changed
+- Big screens (1600px wide and up), such as the host PC, show the app at 110%.
 
 ## [3.20.0] - 2026-12-28
 

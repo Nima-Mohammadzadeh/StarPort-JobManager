@@ -10,7 +10,7 @@ function jmConfetti(from) {
       .map(v => cs.getPropertyValue(v).trim()).filter(Boolean);
     if (!colors.length) colors.push('#0F766E', '#2A7430', '#2563A8', '#9A5B00');
     const c = document.createElement('canvas'), dpr = window.devicePixelRatio || 1;
-    c.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:99999';
+    c.style.cssText = 'position:fixed;inset:0;width:calc(100vw / var(--z,1));height:calc(100vh / var(--z,1));pointer-events:none;z-index:99999';
     c.width = innerWidth * dpr; c.height = innerHeight * dpr;
     document.body.appendChild(c);
     const g = c.getContext('2d'); g.scale(dpr, dpr);
