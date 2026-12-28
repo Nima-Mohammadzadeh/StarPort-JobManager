@@ -35,12 +35,21 @@ def test_floor_config_lists_encoders_and_printers(jm):
 
 
 # ── Task 2: link, QR and the /floor route ─────────────────────────────────────
-def test_rewind_link_unchanged(jm):
+def test_rewind_page_is_gone_but_its_data_stays(jm):
+    c = client(jm)
+    for url in ("/rewind", "/rewind/qr", "/rewind/qr.svg", "/api/rewind/link"):
+        assert c.get(url).status_code == 404, url
+    assert c.get("/api/rewind/jobs?view=open").status_code == 200      # the floor page reads these
+
+
+def test_address_is_set_in_the_floor_panel(jm):
     save(jm, rewind_base_url="http://10.0.0.5:5050")
-    assert client(jm).get("/api/rewind/link").get_json()["url"] == "http://10.0.0.5:5050/rewind"
+    page = client(jm).get("/").get_data(as_text=True)
+    assert 'id="fl-base"' in page and "saveDeviceAddress(this)" in page
+    assert "rw-base" not in page and "loadRewind" not in page and 'href="/rewind' not in page
 
 
-def test_floor_link_uses_same_base(jm):
+def test_floor_link_uses_the_saved_address(jm):
     save(jm, rewind_base_url="http://10.0.0.5:5050")
     assert client(jm).get("/api/floor/link").get_json()["url"] == "http://10.0.0.5:5050/floor"
 

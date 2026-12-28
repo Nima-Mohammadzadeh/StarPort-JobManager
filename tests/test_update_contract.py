@@ -139,7 +139,7 @@ def test_an_app_made_only_of_release_files_works(tmp_path):
     h = conftest.set_up(copy_release(str(tmp_path / "app")))
     try:
         web = h.app.app.test_client()
-        for page in ("/", "/floor", "/rewind", "/help/m", "/api/meta", "/api/jobs", "/api/templates", "/api/proofs", "/api/help"):
+        for page in ("/", "/floor", "/help/m", "/api/meta", "/api/jobs", "/api/templates", "/api/proofs", "/api/help"):
             assert web.get(page).status_code == 200, page
         job = h.job(1)["job"]
         assert web.get(f"/api/jobs/{job['id']}").status_code == 200
@@ -164,7 +164,7 @@ def moved_modules(root):
 
 BROKEN = 'raise RuntimeError("the old copy of a moved module was loaded")\n'
 USE_THE_APP = ("import app; app.init_db(); c = app.app.test_client(); "
-               "bad = [p for p in ('/', '/floor', '/rewind', '/api/meta', '/api/jobs', '/api/attention') if c.get(p).status_code != 200]; "
+               "bad = [p for p in ('/', '/floor', '/api/meta', '/api/jobs', '/api/attention') if c.get(p).status_code != 200]; "
                "print(bad); raise SystemExit(bool(bad))")
 
 

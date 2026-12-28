@@ -65,10 +65,10 @@ def test_pages_are_reread_when_a_file_changes(jm):
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 
 
-def test_handheld_and_rewind_pages_link_to_their_help(jm):
+def test_handheld_page_links_to_its_help(jm):
     c = jm.app.app.test_client()
     pages = _pages(_help(jm))
-    for url in ("/floor", "/rewind"):
+    for url in ("/floor",):
         html = c.get(url).get_data(as_text=True)
         ids = re.findall(r'href="/help/m\?p=([^"]+)"', html)
         assert ids, f"{url} has no Help button"

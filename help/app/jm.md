@@ -149,10 +149,6 @@ Until then, **Open folder** copies the path. Paste it into File Explorer.
 
 Scan one tag again, away from other rolls. If it's still red, set the label aside and tell your Encoding Lead.
 
-### Rewind page can't find a tag {#rewind-scan}
-
-Check you picked the right job, then scan the tag again on its own.
-
-### Tablet or handheld lost the page {#lost-page}
+### Handheld lost the page {#lost-page}
 
 Scan the QR sign again and add the page to the home screen.

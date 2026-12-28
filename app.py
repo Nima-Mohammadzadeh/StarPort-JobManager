@@ -2427,7 +2427,7 @@ def _hold_asks(conn, job, data):
 
 def _reopen_if_rolls_unfinished(conn, job, who, why="reopened"):
     """A Complete job with a roll that is no longer done goes back to In Progress, so it shows up on the
-    floor and rewind lists again and auto-archive leaves it alone. (Setting Complete stays the user's job.)"""
+    floor lists again and auto-archive leaves it alone. (Setting Complete stays the user's job.)"""
     if job["status"] != "Complete":
         return False
     open_rolls = conn.execute("SELECT COUNT(*) FROM job_rolls WHERE job_id=? AND status NOT IN ('complete','verified')",
@@ -2680,17 +2680,12 @@ def api_activity():
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# Rewind page: for the rewind operators on tablets and phones (opened by QR code)
+# Floor page: for encoders on Zebra handhelds (opened by QR code)
 # ══════════════════════════════════════════════════════════════════════════════
-@app.route("/rewind")
-def rewind_page():
-    return render_template("rewind.html")
-
-
-def rewind_link(path="/rewind"):
+def device_link(path):
     """(url, where it came from, usable_by_other_devices). The address other devices
     should open: the one set in Settings, else the address this request used, else this
-    PC's network address. `path` is the page: /rewind or /floor."""
+    PC's network address. `path` is the page, such as /floor."""
     base = (get_settings().get("rewind_base_url") or "").strip().rstrip("/")
     if base:
         return (base if base.lower().startswith("http") else "http://" + base) + path, "set in Settings", True
@@ -2707,7 +2702,7 @@ def rewind_link(path="/rewind"):
 
 
 def _link_json(path):
-    url, source, shareable = rewind_link(path)
+    url, source, shareable = device_link(path)
     try:
         import segno  # noqa: F401
         qr = True
@@ -2722,14 +2717,14 @@ def _qr_svg(path):
     except ImportError:
         return Response("The QR package isn't installed. Run run.bat again, or: pip install segno", status=501)
     buf = io.BytesIO()
-    segno.make(rewind_link(path)[0], error="m").save(buf, kind="svg", scale=10, border=3, omitsize=True,
+    segno.make(device_link(path)[0], error="m").save(buf, kind="svg", scale=10, border=3, omitsize=True,
                                                      dark="#111111", light="#ffffff")
     return Response(buf.getvalue(), mimetype="image/svg+xml", headers={"Cache-Control": "no-store"})
 
 
 def _qr_sign(path, title, subtitle, page_title):
     """A printable sign with the QR code, to put up where the page is used."""
-    url, source, shareable = rewind_link(path)
+    url, source, shareable = device_link(path)
     try:
         import segno  # noqa: F401
         qr = f'<img src="{path}/qr.svg" alt="QR code" style="width:5.2in;height:5.2in">'
@@ -2746,21 +2741,6 @@ h1{{font-size:44pt;margin:.1in 0 0}}p.s{{font-size:18pt;margin:.05in 0 .25in;col
 {qr}<div class="u">{escape(url)}</div>{warn}
 <p><button onclick="print()" style="font-size:16pt;padding:8px 20px;margin-top:.2in">Print</button></p></body></html>"""
     return Response(html, mimetype="text/html")
-
-
-@app.route("/api/rewind/link")
-def api_rewind_link():
-    return _link_json("/rewind")
-
-
-@app.route("/rewind/qr.svg")
-def rewind_qr_svg():
-    return _qr_svg("/rewind")
-
-
-@app.route("/rewind/qr")
-def rewind_qr_sign():
-    return _qr_sign("/rewind", "REWIND", "Scan with the tablet camera, then pick the job you are rewinding", "Rewind")
 
 
 @app.route("/floor")
@@ -2790,7 +2770,7 @@ _REWIND_FIELDS = """j.id, j.job_number, j.job_ticket, j.customer, j.title, j.sta
 
 @app.route("/api/rewind/jobs")
 def api_rewind_jobs():
-    """Jobs the rewind operators pick from.
+    """Jobs a handheld picks from.
     view=open (default): every open job in encoding: priority jobs first, then In Progress,
     then newest first, so a job created a minute ago is near the top.
     view=running: only jobs marked In Progress. view=done: recently completed."""
@@ -2842,7 +2822,7 @@ def _clean_epc(raw):
 
 
 def _roll_detail(conn, o, serial=None):
-    """One roll as the rewind page shows it, plus where a scanned tag sits on it."""
+    """One roll as a handheld shows it, plus where a scanned tag sits on it."""
     total = conn.execute("SELECT COUNT(*) FROM job_rolls WHERE job_id=?", (o["job_id"],)).fetchone()[0]
     d = {k: o.get(k) for k in ("job_id", "job_number", "job_ticket", "customer", "title", "upc", "roll_number",
                                "quantity", "serial_start", "serial_end", "epc_start", "epc_end", "status",
@@ -4818,7 +4798,7 @@ def api_help():
 
 @app.route("/help/m")
 def help_mobile():
-    """Help sized for the Zebra handhelds and rewind tablets (opened from their "?" button)."""
+    """Help sized for the Zebra handhelds (opened from their "?" button)."""
     return render_template("help_mobile.html")
 
 

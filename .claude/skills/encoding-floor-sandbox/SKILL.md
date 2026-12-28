@@ -1,6 +1,6 @@
 ---
 name: encoding-floor-sandbox
-description: Test and review Job Manager's encoding workflow (roll tracking, job drawer, rewind page, serial and EPC checks) in a throwaway sandbox with demo jobs, never the live database. Use when changing or reviewing UI or behaviour that encoding operators touch, when asked to "see the layout", "try it with demo data", "test the roll tracker", or before handing a change to the shop floor.
+description: Test and review Job Manager's encoding workflow (roll tracking, job drawer, floor page, serial and EPC checks) in a throwaway sandbox with demo jobs, never the live database. Use when changing or reviewing UI or behaviour that encoding operators touch, when asked to "see the layout", "try it with demo data", "test the roll tracker", or before handing a change to the shop floor.
 ---
 
 # Encoding floor sandbox
@@ -84,13 +84,12 @@ reset to `desktop` afterwards):
    state, tag-check results are announced (`aria-live`).
 10. **Console**: `read_console_messages` with `onlyErrors` is clean after the pass.
 
-Also glance at the Jobs drawer (Rolls section) and `/rewind` if the change touched shared roll
+Also glance at the Jobs drawer (Rolls section) and `/floor` if the change touched shared roll
 logic or helpers.
 
 ## Floor page (Zebra handhelds, `/floor`)
 
-Design for 360x640 (also check 320x533). The demo seeds encoder names Sam, Priya and Dana. `/floor` shares the lookup and
-roll endpoints with `/rewind`; there is no scanner in the sandbox, so type a tag into the scan field (Playwright:
+Design for 360x640 (also check 320x533). The demo seeds encoder names Sam, Priya and Dana. There is no scanner in the sandbox, so type a tag into the scan field (Playwright:
 `fill`, with no Enter, to prove auto-submit). Take EPCs from `GET /api/rewind/jobs/<id>` (`epc_start`). Restart the
 sandbox after editing `floor.html`: Flask keeps the template in memory. Run tests with
 `--basetemp=<scratch>`: every test copies the repo.
@@ -110,9 +109,7 @@ sandbox after editing `floor.html`: Flask keeps the template in memory. Run test
 7. **Offline**: set the browser offline: the banner shows, every action is disabled, and they return when it reconnects.
 8. **Browse**: Browse jobs, a job, a roll: its card shows on the home screen; Back returns.
 9. **Ticket**: type `40133` and Enter (and once without Enter): the job's roll list opens with "Scan a tag or tap a roll" and
-   any roll card is cleared; `99999` says "No job with ticket 99999"; an archived job's ticket says it is archived. On
-   `/rewind`, `40133` + Enter in the list's search box opens the job, typing without Enter only filters, and the scan box
-   inside a job also takes a ticket.
+   any roll card is cleared; `99999` says "No job with ticket 99999"; an archived job's ticket says it is archived.
 10. **Scan test** (gear icon): a good tag stays on the test screen and shows "Found"; the raw text and length are shown.
 
 ## Templates page (mock BarTender library)
@@ -154,6 +151,6 @@ status / archived-date filters, search, Clear filters, and the empty state.
 
 ## Reporting
 
-State what you ran in the sandbox and what you did not (for example phone width, `/rewind`, a
+State what you ran in the sandbox and what you did not (for example phone width, `/floor`, a
 real scanner). Say clearly that nothing was tested against live data. Demo data changes made
 during testing (rolls you completed) are disposable: `--reset` restores them.

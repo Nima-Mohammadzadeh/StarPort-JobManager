@@ -201,12 +201,6 @@ The first serial is the last number the customer ever used, plus 1. Check their 
 
 **Checks still open** means the job can't start yet. Tap it to close the ones you can. The rest are fixed on a PC.
 
-### Rewind page {#rewind}
-
-Scan the rewind QR sign, pick the job, then scan a tag to see its roll and which label it is.
-
-This page only shows information. It never changes a job.
-
 ### Settings {#settings}
 
 Mostly for the Encoding Lead.
@@ -217,7 +211,7 @@ Mostly for the Encoding Lead.
 | Printers | Printer names for Roll tracking |
 | This PC | Your name, roll sheet printing and Open folder setup |
 | Appearance | Themes |
-| Tablets and handhelds | Encoder names and the QR signs |
+| Tablets and handhelds | Encoder names, the QR sign and the address handhelds use |
 | Stock list | Item codes with their label size and inlay |
 | Inlays | Label size and antenna drawing for proofs |
 | Shared settings | Templates folder, default overage and when jobs archive |

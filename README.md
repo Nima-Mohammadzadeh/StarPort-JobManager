@@ -88,12 +88,6 @@ a second, empty one. A database newer than the app is refused the same way.
   copy of the database; **Check the latest backup** repeats that on demand. With no backup folder set, backups go to
   `backups` next to the app; set a folder on the share for real protection (it also turns on the serial journal).
   A header warning shows whenever backups need attention.
-- **Rewind page (Android tablets)**: for rewind operators at `http://<host-ip>:5050/rewind`, not in the desktop menu.
-  They scan the QR sign (Settings, Rewind page, Print QR sign) and add it to the home screen. They pick an open job
-  (new jobs appear within seconds), see every roll as on the printed sheet, and **scan a tag with the fob** (Serial Magic
-  types it): the page jumps to that roll and shows its label, calling out FIRST and LAST. The job list search takes a
-  scan too, and a **ticket number plus Enter** opens that job; the scan box inside a job takes a ticket as well.
-  Read-only.
 - **Floor page (Zebra RFID handhelds)**: for encoders at `http://<host-ip>:5050/floor`, from its own QR sign
   (Settings, Tablets and handhelds, Print QR sign). Pull the trigger on a tag to open its roll with one big button
   for the next step; names come from the **Encoders** box in Settings. DataWedge setup and tuning:
@@ -139,7 +133,6 @@ is flagged as a conflict.
 | `restore_backup.bat` | Emergency restore (see RESTORE.md) |
 | `tools/` | Run by hand with the app closed: the restore script, `import_old.bat` (bring data over from the old app), `seed_serials.bat` (reserve serials used before the app) |
 | `templates/index.html` | The desktop interface |
-| `templates/rewind.html` | The rewind operators' page (tablets, phones) |
 | `templates/floor.html` | The encoders' page for Zebra RFID handhelds |
 | `run.bat`, `run.sh` | Start the app |
 | `update_check.py` | Looks for a newer release, for the alert on the main screen |

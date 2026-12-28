@@ -55,8 +55,8 @@ h1{font-size:22px;line-height:1.25;margin:6px 0 10px}
 <main id="main"><div class="empty">Loading…</div></main>
 <script>
 {% include '_help_md.html' %}
-/* Help for the handhelds and rewind tablets: one page at a time, big text, ?p=<page id>. */
-const HANDY = ['jm/handheld-scan', 'jm/rewind-scan', 'jm/roll-needs-name', 'jm/cant-start', 'jm/on-hold', 'jm/lost-page', 'jm/server', 'guide/floor', 'guide/rewind'];
+/* Help for the handhelds: one page at a time, big text, ?p=<page id>. */
+const HANDY = ['jm/handheld-scan', 'jm/roll-needs-name', 'jm/cant-start', 'jm/on-hold', 'jm/lost-page', 'jm/server', 'guide/floor'];
 let PAGES = [], BY = {}, NOTES = {};
 const $ = s => document.querySelector(s);
 const label = p => p.title.replace(/^WI-ENC-\d{3}:\s*/, '');
