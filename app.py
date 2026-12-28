@@ -72,6 +72,7 @@ from jobmanager import inventory as INVENTORY
 from jobmanager import suggestions as SUGGEST
 import custom_sheets as CUSTOM
 from jobmanager import data_rolls as DATA_ROLLS
+from jobmanager import lineup as LINEUP
 from jobmanager import template_groups as TGROUPS
 from jobmanager import template_zip as TZIP
 from jobmanager.help import help_pages as HELP
@@ -2207,6 +2208,9 @@ def api_job_detail(job_id):
         if not job:
             return err("Job not found", 404)
         rolls = STOPS.attach(conn, job_id, ensure_rolls(conn, job))
+        lined = LINEUP.for_job(conn, job_id)
+        for r in rolls:
+            r["lined_up"] = lined.get(r["roll_number"]) if r["status"] == "pending" else None
         notes = _notes(conn, job_id)
         additions = job_additions(conn, job_id)
         ranges = job_serial_ranges(conn, job)
@@ -2501,9 +2505,45 @@ def api_printers():
         WHERE r.printer IS NOT NULL AND r.printer != '' AND r.status IN ('running', 'paused')
           AND j.archived_at IS NULL
         ORDER BY r.started_at""")]
+        next_up = LINEUP.next_up(conn)
     known = {n.lower() for n in names}
     extra = sorted({b["printer"] for b in busy if b["printer"].lower() not in known})
-    return jsonify({"printers": names + extra, "busy": busy})
+    return jsonify({"printers": names + extra, "busy": busy, "next": next_up})
+
+
+@app.route("/api/lineup")
+def api_lineup():
+    """The Printer line-up screen (jobmanager/lineup.py): what each printer is running and what comes next."""
+    names = [n for n in get_settings()["printers"].split("\n") if n.strip()]
+    with DB.connect() as conn:
+        out = LINEUP.board(conn, names)
+        for j in READY.attach(conn, HOLDS.attach(conn, list(out["jobs"].values()))):
+            RIBBON.with_ribbon(j)
+    return jsonify(out)
+
+
+@app.route("/api/lineup", methods=["POST"])
+def api_lineup_move():
+    """{rolls: [{job_id, roll_number}], printer, before: {job_id, roll_number} or null}. printer "" takes them out."""
+    data = json_body()
+    names = [n for n in get_settings()["printers"].split("\n") if n.strip()]
+    printer = " ".join(text_of(data, "printer").split())[:30]
+    with DB.connect() as conn:
+        LINEUP.init_schema(conn)
+        conn.commit()
+        conn.execute("BEGIN IMMEDIATE")                 # two people moving rolls at once must not lose a move
+        try:
+            moved = LINEUP.move(conn, data.get("rolls"), printer, data.get("before"), names)
+        except LINEUP.LineupError as e:
+            conn.rollback()
+            return err(e.args[0], e.status)
+        for job_id, nums in moved.items():              # a new place in the same line is not worth a line in the activity log
+            log_activity(conn, "lineup", job_id, f"{job_label(_load_job(conn, job_id))}: roll{'s' if len(nums) > 1 else ''} "
+                         f"{_ranges(nums)} {f'lined up for {printer}' if printer else 'taken out of the line-up'}")
+        first = data["rolls"][0]["job_id"]              # so the other PCs notice, also when only the order changed
+        conn.execute("UPDATE jobs SET updated_at=? WHERE id=?", (now_str(), first))
+        conn.commit()
+    return jsonify({"success": True})
 
 
 @app.route("/api/floor/config")

@@ -28,6 +28,12 @@ test('done has no action', () => {
   const a = rtRowAction('done', {}, true);
   assert.strictEqual(a.kind, null); assert.strictEqual(a.ready, false);
 });
+test('a lined-up roll starts with its printer picked, until someone picks another or none', () => {
+  assert.strictEqual(rtPick(undefined, 'Sam', 'P2').printer, 'P2');
+  assert.strictEqual(rtPick({printer: 'P1'}, 'Sam', 'P2').printer, 'P1');
+  assert.strictEqual(rtPick({printer: ''}, 'Sam', 'P2').printer, '');
+  assert.strictEqual(rtPick({}, 'Sam', null).printer, undefined);
+});
 test('rtNeedText wording', () => {
   assert.strictEqual(rtNeedText(9, {printer: true, name: true}), 'Roll 9: pick a printer and your name first.');
   assert.strictEqual(rtNeedText(9, {printer: false, name: true}), 'Roll 9: pick your name first.');
