@@ -24,6 +24,7 @@ import threading
 import traceback
 import subprocess
 import io
+from collections import OrderedDict
 import base64
 import sqlite3
 from html import escape
@@ -138,9 +139,25 @@ def text_of(data, key) -> str:
     return str(v).strip() if isinstance(v, (str, int, float)) and not isinstance(v, bool) else ""
 
 
+# Which browser tab wrote each recent activity row, so a tab only announces other people's changes.
+# Kept in memory: it only matters between two checks of an open page.
+_ACTIVITY_CLIENT = OrderedDict()
+
+
+def client_id():
+    """The id the desktop page makes up each time it loads. None for background work and other pages."""
+    try:
+        return (request.headers.get("X-Client") or "")[:40] or None
+    except RuntimeError:
+        return None
+
+
 def log_activity(conn, kind, job_id, message, who=None):
-    conn.execute("INSERT INTO activity (ts, job_id, kind, actor, message) VALUES (?,?,?,?,?)",
-                 (now_str(), job_id, kind, who or actor(), message))
+    cur = conn.execute("INSERT INTO activity (ts, job_id, kind, actor, message) VALUES (?,?,?,?,?)",
+                       (now_str(), job_id, kind, who or actor(), message))
+    _ACTIVITY_CLIENT[cur.lastrowid] = client_id()
+    if len(_ACTIVITY_CLIENT) > 1000:
+        _ACTIVITY_CLIENT.popitem(last=False)
 
 
 def job_label(job):
@@ -2424,6 +2441,9 @@ def api_activity():
     sql += " ORDER BY a.id DESC LIMIT ?"; params.append(limit)
     with DB.connect() as conn:
         rows = [dict(r) for r in conn.execute(sql, params)]
+    me = client_id()
+    for r in rows:
+        r["mine"] = bool(me) and _ACTIVITY_CLIENT.get(r["id"]) == me
     return jsonify({"items": rows})
 
 

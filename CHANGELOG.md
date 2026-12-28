@@ -13,6 +13,14 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Jobs screen: when someone else changes something while you have a window open or are typing, a note slides into the bottom-right corner and leaves by itself. It never takes clicks or the cursor.
+
+### Fixed
+- Priority: adding a ticket said "No open job with that ticket" when a search was typed and the job wasn't in the results.
+- A change made while a window was open could stay off your screen until the next change. It now shows when you close the window.
+- Jobs: a slow answer to an earlier search could replace the results of a newer one.
+
 ## [3.16.0] - 2026-12-26
 
 ### Added
