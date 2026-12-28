@@ -1,6 +1,7 @@
 """The proof a customer sees (proof_pdf.py): a US Letter page in the MCC layout, made into a PDF by the host's Edge or Chrome.
-A second page has the tag passwords, the print settings and the notes, when the label has them."""
+It is always one page: the tag passwords, the print settings and the notes go under the other details when the label has them."""
 import base64
+import math
 import os
 import re
 import shutil
@@ -22,31 +23,42 @@ _PAGE = """<!doctype html>
 html,body{{width:8.5in}}
 body{{font:15pt/1.4 Arial,Helvetica,sans-serif;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 .page{{position:relative;width:8.5in;height:11in;overflow:hidden;display:flex;flex-direction:column;padding:.4in}}
-.page+.page{{break-before:page}}
 .bar{{flex:none;background:#d0d0d0;text-align:center;font-weight:700;font-size:20pt;padding:.13in .2in;margin-bottom:.25in}}
 .art{{flex:0 1 {art_h:.2f}in;min-height:1in}}
 .art img{{display:block;width:100%;height:100%;object-fit:contain}}
 .line{{flex:none;text-align:center;font-weight:700;font-style:italic;font-size:10.5pt;padding:.22in 0 .2in}}
-table{{flex:none;border-collapse:collapse;table-layout:fixed;width:7.7in}}
+table{{flex:none;margin-bottom:.1in;font-size:{pt:g}pt;border-collapse:collapse;table-layout:fixed;width:7.7in}}
 th{{width:3in;text-align:right;font-weight:700;padding:0 .15in 0 0;vertical-align:top}}
 td{{text-align:left;overflow-wrap:anywhere;vertical-align:top}}
 .foot{{flex:none;margin-top:auto;border-top:1.5pt solid #b0b0b0;padding-top:.05in;font-size:9pt;color:#777}}
-.two table{{font-size:12pt;line-height:1.35}}
-.notes{{margin-top:.15in;font-size:9.5pt;line-height:1.35}}.notes b{{font-size:12pt}}.notes p{{white-space:pre-wrap;overflow-wrap:anywhere}}
+.notes{{flex:none;margin:.05in 0 .1in;font-size:9.5pt;line-height:1.35}}.notes b{{font-size:12pt}}.notes p{{white-space:pre-wrap;overflow-wrap:anywhere}}
 </style></head><body><div class="page">
 <div class="bar">RFID Tag: {tag}</div>
 <div class="art"><img alt="" src="data:image/svg+xml;base64,{art}"></div>
 <div class="line">TAG PLACEMENT AS SEEN THROUGH THE FACE OF THE LABEL. TAG ORIENTATION MAY VARY.</div>
-<table>{rows}</table>
+<table>{rows}</table>{notes}
 <div class="foot">{pf} · v{n}</div>
-</div>{two}</body></html>
+</div></body></html>
 """
 
-def _second_page(two, pf, n):
-    if not two:
-        return ""
-    notes = f'<div class="notes"><b>Notes</b><p>{escape(two["notes"])}</p></div>' if two["notes"] else ""
-    return f'<div class="page two"><div class="bar">Production details</div><table>{_table(two["rows"])}</table>{notes}<div class="foot">{escape(pf)} · v{int(n)}</div></div>'
+
+def _lines(text, pt):
+    """How many lines a value takes in its 4.7 in column, with some room for words that wrap early."""
+    wide = sum(.95 if c in "WM@%" else .56 if c.islower() or c in " .,-1" else .74 for c in text) * pt
+    return max(1, math.ceil(wide / 338 * 1.1)) if wide > 338 else 1
+
+
+def _row_size(rows, notes, art_h):
+    """The rows' text size in points: 15, or smaller (down to 10) when more rows or notes have to fit on the one page and
+    the drawing would get under 3 in. The lines are counted generously, so nothing runs off the page. The builder refuses
+    notes that would not fit even at 10 (label-engine.js, noteRoom)."""
+    room = 8 - max(1, min(art_h, 3))         # inches left by the margins, the bar, the placement line and the footer
+    if notes:
+        room -= .4 + .178 * sum(max(1, math.ceil(len(x) / 85)) for x in notes.split("\n"))
+    pt = 15
+    while pt > 10 and sum(_lines(v, pt) for _, v in rows) * pt * 1.4 / 72 > room:
+        pt -= .5
+    return pt
 
 
 def _rows_ok(rows, least):
@@ -55,7 +67,7 @@ def _rows_ok(rows, least):
 
 
 def problem(art, rows, two=None):
-    """What is wrong with the drawing, rows and second page the browser sent, or None."""
+    """What is wrong with the drawing, rows, or passwords, print settings and notes (`two`) the browser sent, or None."""
     if not isinstance(art, str) or not art.startswith("<svg") or len(art) > ART_LIMIT:
         return "The label drawing did not arrive. Reload the page and try again."
     if not _rows_ok(rows, 1) or two is not None and not (
@@ -81,8 +93,11 @@ def _table(rows):
 
 
 def page_html(art_svg, rows, inlay, pf_number, n, two=None):
-    return _PAGE.format(art_h=_art_height(art_svg), tag=escape(tag_name(inlay)), art=base64.b64encode(art_svg.encode("utf-8")).decode(),
-                        rows=_table(rows), pf=escape(pf_number), n=int(n), two=_second_page(two, pf_number, n))
+    more = two or {"rows": [], "notes": ""}
+    rows, art_h = [*rows, *more["rows"]], _art_height(art_svg)
+    notes = f'<div class="notes"><b>Notes</b><p>{escape(more["notes"])}</p></div>' if more["notes"] else ""
+    return _PAGE.format(art_h=art_h, tag=escape(tag_name(inlay)), art=base64.b64encode(art_svg.encode("utf-8")).decode(),
+                        rows=_table(rows), notes=notes, pt=_row_size(rows, more["notes"], art_h), pf=escape(pf_number), n=int(n))
 
 
 def make(html):

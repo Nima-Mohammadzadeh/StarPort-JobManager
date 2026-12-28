@@ -439,8 +439,10 @@ function readInputs(spec){
     filter:fam==="sgtin"?1:fl.some(o=>String(o[0])===f.filter)?+f.filter:fl[0][0],
     desc:f.desc.trim(),item:f.item.trim(),code:parseCode(k.nsUpc?"":f.upc)}}
 /* company prefix, EPC plan, first and last tag, barcode content */
-/* roughly how many lines the notes take on the proof's second page, and how many fit */
-const NOTE_LINES=20,noteLines=t=>t.trim()?t.trim().split("\n").reduce((n,l)=>n+Math.max(1,Math.ceil(l.length/85)),0):0;
+/* roughly how many lines the notes take on the proof, and how many fit under its other rows at their smallest size
+   (proof_pdf.py, _row_size) with room left for the drawing */
+const noteRoom=rows=>Math.max(0,Math.min(20,Math.floor((6.05-0.195*rows.reduce((n,x)=>n+Math.max(1,Math.ceil(x[1].length/50)),0))/0.178)));
+const noteLines=t=>t.trim()?t.trim().split("\n").reduce((n,l)=>n+Math.max(1,Math.ceil(l.length/85)),0):0;
 function workOutEncoding(c,issues,open){
   const {f,fam,un,code,show,bct}=c,hints=c.hints={};
   c.bcNeedsCode=show.b&&(bct==="upca"||bct==="ean13"||(bct in BC_SRC&&["code","link","gs1"].includes(c.bcs)));
@@ -462,7 +464,6 @@ function workOutEncoding(c,issues,open){
   if(!LOCKING.includes(f.locking))issues.push(iss("bad","Choose the locking status",2,"locking"));
   [["killpw","kill"],["accesspw","access"]].forEach(([k,n])=>{if(cleanPassword(f[k])===null)issues.push(iss("bad",`The ${n} password must be 8 hex digits (0-9, A-F)`,2,k))});
   if(f.locking==="Locked"&&/^0*$/.test(cleanPassword(f.accesspw)??"x"))issues.push(iss("warn","Locked with no access password: any reader can unlock the tag",2,"accesspw"));
-  if(c.shownotes&&noteLines(f.notes)>NOTE_LINES)issues.push(iss("bad","The notes are too long to show on the proof. Shorten them or untick the box.",2,"notes"));
 
   const qty=BigInt(Math.min(1e12,Math.max(1,Math.floor(+f.qty||1)))),serRaw=f.serial.trim(),serialOk=/^\d+$/.test(serRaw),serial=serialOk?BigInt(serRaw):0n;
   Object.assign(c,{qty,serialOk,serial});
@@ -533,9 +534,12 @@ function render(spec){
   workOutEncoding(c,issues,open);
   _face=faceOf(spec.fields.font);_styles=readStyles(spec.fields.sty);setPrint(spec.fields.printcolor);
   try{drawLabel(c,issues)}finally{_face=FONT;_styles={};setPrint("")}
-  return{inner:c.inner,W:c.W,H:c.H,lcode:c.lcode,encoding:c.first?{first:c.first,last:c.last,plan:c.plan}:null,issues,open,placeholders:c.ph,
+  const r={inner:c.inner,W:c.W,H:c.H,lcode:c.lcode,encoding:c.first?{first:c.first,last:c.last,plan:c.plan}:null,issues,open,placeholders:c.ph,
     onGray:spec.fields.printcolor==="White",v:c.v,show:c.show,size:c.s,fam:c.fam,scheme:c.sch,filter:c.filter,bcsrc:c.bcs,plen:c.pf.plen,fromPrefix:c.pf.fromPrefix,prefix:c.pf.prefix,
-    code:c.code,opts:c.o,serial:c.serialOk?c.serial.toString():null,firstSerial:c.firstSerial,off:c.off,xtra:c.xtra,hints:c.hints}}
+    code:c.code,opts:c.o,serial:c.serialOk?c.serial.toString():null,firstSerial:c.firstSerial,off:c.off,xtra:c.xtra,hints:c.hints};
+  if(c.shownotes){const fit=noteRoom([...pdfRows(spec,r),...(productionDetails(spec,r)||{rows:[]}).rows]);
+    if(noteLines(spec.fields.notes)>fit)issues.push(iss("bad",`The notes are too long to fit on the proof. About ${fit} lines fit. Shorten them or untick the box.`,2,"notes"))}
+  return r}
 const usesQr=spec=>(!!spec.checks.sb&&spec.fields.bctype==="qr")||readXtra(spec.fields.xtra).some(x=>x.k==="bc"&&x.ty==="qr");
 
 /* ---------- the proof: the label with its antenna and sizes, and the rows under it ---------- */
@@ -565,7 +569,7 @@ function proofArt(r,href,fontCss){
     +line(L,ay,x2,ay)+tip(x2,ay,1,0)+tip(L,ay,-1,0)+text(L+W/2,ay-5,`${num(r.size.w)} in (${mm(r.size.w)} mm)`,"middle")
     +line(ax,T,ax,y2)+tip(ax,y2,0,1)+tip(ax,T,0,-1)+text(ax+5,my-1,`${num(r.size.h)} in`,"start")+text(ax+5,my+9,`(${mm(r.size.h)} mm)`,"start")
     +`<svg x="${L}" y="${T}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${artInner(r,href)}</svg></svg>`}
-/* [[label, value], ...] in the order of the MCC proof. The print color shows in the drawing, and by name on the second page. */
+/* [[label, value], ...] in the order of the MCC proof. The print color shows in the drawing, and by name in productionDetails. */
 function pdfRows(spec,r){
   const f=spec.fields,e=r.encoding,or=v=>v||"-",code=r.code;
   const rows=[["Customer",or(f.customer.trim())],
@@ -581,9 +585,9 @@ function pdfRows(spec,r){
     ["EPC Hex Value",e?e.first.hex:"-"],["Locking Status",or(f.locking)]);
   if(r.fam!=="pfx")rows.push(["Filter Value",String(r.filter)]);
   return rows}
-/* The proof's second page: {rows, notes}, or null when nothing goes on it. Rows are how the tags are printed and
+/* What goes under those rows: {rows, notes}, or null when there is nothing. Rows are how the tags are printed and
    locked, and only the ones filled in; notes only when ticked. */
-function productionPage(spec,r){
+function productionDetails(spec,r){
   const f=spec.fields,t=k=>f[k].trim(),pw=k=>cleanPassword(f[k])??t(k);
   const rows=[["Kill Password",pw("killpw")],["Access Password",pw("accesspw")]].filter(x=>x[1]);
   const set=[["Font Type and Size",t("fontsize")],["Print",t("printmethod")],["Printer Speed",t("speed")],["Printer Darkness",t("darkness")],["Rewind Orientation",t("rewind")],["Human Readable",t("human")]];
@@ -596,5 +600,5 @@ function productionPage(spec,r){
 
 return{EPC_VEC,SIZES,INLAYS,INLAY_SIZE,VARS,SCHEMES,FILTERS,PRESETS,BC_NAMES,BC_SRC,LOCKING,LABEL_FONTS,TEXT_FONTS,FONT,PT,layoutName,esc,offTf,
   parseCode,epcPlan,setMeasurer,setQr,usesQr,
-  newSpec,cleanSpec,showChecks,cleanPassword,readStyles,fontsUsed,render,artInner,proofArt,pdfRows,productionPage};
+  newSpec,cleanSpec,showChecks,cleanPassword,readStyles,fontsUsed,render,artInner,proofArt,pdfRows,productionDetails};
 });

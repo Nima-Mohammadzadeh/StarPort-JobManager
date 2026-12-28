@@ -401,27 +401,36 @@ def test_the_label_is_drawn_across_the_full_page_width(jm):
     assert "flex:0 1 5.50in" in proof_pdf.page_html("<svg></svg>", ROWS, "Custom", "PF-1", 1)
 
 
-# --- the second page: passwords, print settings, notes and the customer's signature --------------------------------
+# --- one page: passwords, print settings and notes go under the other rows -----------------------------------------
 
 TWO = {"rows": [["Kill Password", "1A2B3C4D"], ["Print", "<b>"]], "notes": "Line one\nLine two"}
 
 
-def test_second_page_only_when_there_is_something_on_it(jm):
+def test_passwords_and_notes_go_on_the_one_page(jm):
     from jobmanager.proofs import proof_pdf
     page = lambda two: proof_pdf.page_html(ART, ROWS, "Custom", "PF-1", 3, two)
-    assert page(None).count('<div class="page') == 1
+    assert "Notes" not in page(None)
     h = page(TWO)
-    assert h.count('<div class="page') == 2 and h.count("PF-1 · v3") == 2
-    assert "Production details" in h and "&lt;b&gt;" in h and "Line one\nLine two" in h
+    assert h.count('<div class="page') == h.count("<table>") == h.count("PF-1 · v3") == 1
+    assert "1A2B3C4D" in h and "&lt;b&gt;" in h and "Line one\nLine two" in h
 
 
-def test_make_pdf_puts_the_passwords_on_the_second_page(api):
+def test_the_rows_get_smaller_only_when_they_have_to(jm):
+    from jobmanager.proofs import proof_pdf
+    size = lambda n, notes="", art=2.8, value="x": proof_pdf._row_size([["k", value]] * n, notes, art)
+    assert size(10) == size(13) == 15
+    assert 10 <= size(22) < size(20) < 15
+    assert size(12, "x\n" * 12) < 15 and size(19, art=5.5) == size(19, art=3)
+    assert size(12, value="x" * 60) < 15 and size(40) == 10
+
+
+def test_make_pdf_puts_the_passwords_on_the_page(api):
     d = post_draft(api).get_json()
     assert make(api, d, page2=TWO).status_code == 200
-    assert "1A2B3C4D" in api.pages[0] and api.pages[0].count('<div class="page') == 2
+    assert "1A2B3C4D" in api.pages[0] and api.pages[0].count('<div class="page') == 1
 
 
-def test_a_bad_second_page_is_refused(api):
+def test_bad_passwords_and_notes_are_refused(api):
     d = post_draft(api).get_json()
     for two in ([], "x", {}, {**TWO, "rows": [["a"]]}, {**TWO, "notes": None}, {**TWO, "notes": "x" * 2001}):
         assert make(api, d, page2=two).status_code == 400, two

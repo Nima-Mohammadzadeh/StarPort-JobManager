@@ -147,8 +147,8 @@ test('the label is drawn in its print color, and black again after it', () => {
   assert.ok(!r.inner.includes('#1a1a1a') && !r.inner.includes('#000'));
   assert.strictEqual(E.render(specFor('L', 3)).inner, plain);
   assert.strictEqual(E.render(specFor('L', 3, {printcolor: ''})).inner, plain);
-  assert.ok(!JSON.stringify(E.pdfRows(red, r)).includes('Red'));                        // named on the second page only
-  assert.deepStrictEqual(E.productionPage(red, r).rows, [['Print Color', 'Red']]);
+  assert.ok(!JSON.stringify(E.pdfRows(red, r)).includes('Red'));                        // named under them
+  assert.deepStrictEqual(E.productionDetails(red, r).rows, [['Print Color', 'Red']]);
   const white = E.render(specFor('L', 1, {printcolor: 'White'}));
   assert.match(white.inner, /^<rect [^>]*fill="#4b5563"/);
   assert.match(E.artInner(white, 'data:image/png;base64,AAAA'), /class="antenna"[^>]*opacity="0.5"/);
@@ -230,7 +230,7 @@ test('added text has its own style, and made-up styles are dropped', () => {
   assert.strictEqual(E.cleanSpec(specFor('L', 1, {sty: '[1]'})).fields.sty, '');
 });
 
-// ---- tag passwords, print settings and the second page ----
+// ---- tag passwords, print settings and notes ----
 test('passwords are 8 hex digits', () => {
   assert.deepStrictEqual(['', '0x1a2b3c4d', '1A2B 3C4D', '1234', 'zzzzzzzz'].map(E.cleanPassword), ['', '1A2B3C4D', '1A2B3C4D', null, null]);
   const fields = f => E.render(specFor('L', 1, f)).issues.filter(i => i.lv !== 'ok' && /pw$/.test(i.field || '')).map(i => i.lv + ':' + i.field);
@@ -240,8 +240,8 @@ test('passwords are 8 hex digits', () => {
   assert.deepStrictEqual(fields({locking: 'Locked', accesspw: '1A2B3C4D'}), []);
   assert.deepStrictEqual(E.render(specFor('L', 1, {locking: 'Permanently unlocked'})).issues.filter(i => i.lv === 'bad'), []);
 });
-test('the second page has only what was filled in or ticked', () => {
-  const two = (f, c) => { const s = specFor('L', 1, f, c); return E.productionPage(s, E.render(s)); };
+test('the proof adds only what was filled in or ticked', () => {
+  const two = (f, c) => { const s = specFor('L', 1, f, c); return E.productionDetails(s, E.render(s)); };
   assert.strictEqual(two({notes: 'Call first'}), null);
   assert.deepStrictEqual(two({notes: ' Call first '}, {shownotes: true}), {rows: [], notes: 'Call first'});
   assert.deepStrictEqual(two({killpw: '0x1a2b3c4d', darkness: '18'}).rows,
@@ -251,4 +251,7 @@ test('the second page has only what was filled in or ticked', () => {
 test('notes too long for the page are named before the PDF is made', () => {
   const bad = c => E.render(specFor('L', 1, {notes: 'x\n'.repeat(30)}, c)).issues.some(i => i.field === 'notes');
   assert.deepStrictEqual([bad({}), bad({shownotes: true})], [false, true]);
+  const fits = (lines, f) => !E.render(specFor('L', 1, {notes: 'x\n'.repeat(lines), ...f}, {shownotes: true})).issues.some(i => i.field === 'notes');
+  const all = {killpw: '1A2B3C4D', accesspw: '1A2B3C4D', printcolor: 'Red', fontsize: 'a', printmethod: 'b', speed: 'c', darkness: 'd', rewind: 'e', human: 'f'};
+  assert.deepStrictEqual([fits(20, {}), fits(20, all), fits(10, all)], [true, false, true]);      // less room when there is more above them
 });
