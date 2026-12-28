@@ -40,8 +40,12 @@ Job folders and Master Templates are on the share, which IT backs up. A restore 
 - Job numbers never go backwards.
 - Proofs are never lost. Proofs, approvals and inlays added since the backup stay, whether you keep or drop
   jobs. Proofs only the backup has are added.
-- The stock list, Help tips (with photos and history), page feedback and "Later" reminders stay as they are now, whether
+- The stock list, suggestions, Help tips (with photos and history), page feedback and "Later" reminders stay as they are now, whether
   you keep or drop jobs. What only the backup has is added.
+- Inventory is decided for ribbon and for inlays separately. If any ribbon was counted here, every ribbon count and its
+  history stay as they are now; if none was, the backup's come back and reorder points set here are kept. Inlays follow
+  the same rule on their own.
+- A suggestion that was cleared and then removed for good (30 days later) can come back from an older backup.
 - A backup from an older version is brought up to date first, so newer details such as a job's ribbon and material fit in.
 - If the current database is damaged and can't be read, only what the backup holds comes back, plus every serial still
   in the registry and journal. The damaged file is saved too.
