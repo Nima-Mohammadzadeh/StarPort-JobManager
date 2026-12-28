@@ -14,6 +14,7 @@ R=repos/nima-mohammadzadeh/starport-jobmanager
 gh api $R/pulls/N --jq '{title,state,merged,draft,body,base:.base.sha,head:.head.sha,mergeable,merged_at}'
 gh api "$R/pulls/N/files?per_page=100" --jq '.[]|[.status,.filename,.additions,.deletions]|@tsv'
 gh api "$R/issues/N/comments?per_page=100" --jq '.[]|{user:.user.login,body}'
+gh api "$R/pulls/N/reviews?per_page=100" --jq '.[]|{user:.user.login,state,body}'   # "changes requested" may be only here
 gh api $R/pulls/N/ccr/review_threads
 git fetch -q origin main pull/N/head
 git diff <base sha>...<head sha>        # still works after the work is in main
@@ -47,7 +48,8 @@ Short, in this order:
 1. Where it stands: open, merged, folded into #M, or dropped, and the release.
 2. What it is for, as what a user would notice.
 3. The files that matter, one line each.
-4. What the PR says was not tested, and anything still open (unanswered comments, failing checks, conflicts).
+4. What the PR says was not tested, and anything still open (unanswered comments, requested changes, failing checks,
+   conflicts).
 
 The PR body describes the day it was written. Mark claims taken from it that you did not check.
 
