@@ -99,7 +99,7 @@ def test_standard_addition_contiguous(jm):
     assert len(added) == 1
     got = rows(os.path.join(res["folder_path"], "Data", added[0]))
     assert len(got) == 1000 and got[0][0] == a["serial_start"] and got[-1][0] == a["serial_end"]
-    assert got[0][2] == __import__("sys").modules["generators"].generate_epc(job["upc"], a["serial_start"])
+    assert got[0][2] == __import__("sys").modules["jobmanager.output.generators"].generate_epc(job["upc"], a["serial_start"])
 
 
 def test_non_contiguous_addition(jm):

@@ -103,3 +103,14 @@ def test_auto_archive_skips_jobs_with_unfinished_rolls(jm):
     c.commit(); c.close()
     assert jm.app.auto_archive_completed() == 1
     assert status(jm, a)["archived_at"] and not status(jm, b)["archived_at"]
+
+
+def test_starting_a_left_over_roll_on_a_completed_job_reopens_it(jm):
+    """Completed with rolls left as they were, then one is put on a printer from Roll tracking or a handheld."""
+    c = jm.app.app.test_client()
+    j = c.post("/api/jobs", json={"upc": jm.upc(41), "quantity": 3000, "lpr": 1000, "customer": "A", "title": "T",
+                                  "job_ticket": "7001", "created_by": "me"}).json["job"]["id"]
+    assert c.patch(f"/api/jobs/{j}", json={"status": "Complete", "finish_rolls": False}).status_code == 200
+    assert c.post(f"/api/jobs/{j}/rolls/1/printer", json={"printer": "P1", "operator": "me"}).status_code == 200
+    job = c.get(f"/api/jobs/{j}").json["job"]
+    assert job["status"] == "In Progress" and not job["completed_at"]

@@ -4,6 +4,8 @@ import time
 
 import pytest
 
+import source
+
 SAVE = ("/api/settings", {"encoders": "Sam"})
 
 
@@ -48,10 +50,14 @@ def test_only_the_host_pc_with_the_token_can_ask(web, token, addr):
 
 def test_waits_for_a_save_in_progress(web):
     assert web.gate.enter()
-    threading.Timer(0.3, web.gate.leave).start()
-    started = time.time()
+    done = []
+
+    def finish():
+        done.append("saved")
+        web.gate.leave()
+    threading.Timer(0.3, finish).start()
     assert web.stop().status_code == 200
-    assert time.time() - started >= 0.3
+    assert done == ["saved"]                     # it answered only after the save finished
 
 
 @pytest.mark.parametrize("busy", ["save", "background", "backup", "roll sheet"])
@@ -94,7 +100,7 @@ def test_a_second_stop_cannot_reopen_saving(web):
 
 def test_a_second_copy_of_the_app_keeps_the_running_apps_token(tmp_path):
     import socket
-    import host_stop
+    host_stop = source.load("host_stop")
     with socket.socket() as running:
         running.bind(("127.0.0.1", 0))
         running.listen()
@@ -105,7 +111,7 @@ def test_a_second_copy_of_the_app_keeps_the_running_apps_token(tmp_path):
 
 def test_a_download_still_being_sent_counts_as_unfinished(monkeypatch):
     import socket
-    import host_stop
+    host_stop = source.load("host_stop")
     from waitress.server import create_server
     size = 30_000_000
 

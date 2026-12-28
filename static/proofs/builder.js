@@ -99,7 +99,6 @@ if (typeof document !== 'undefined') (function () {
 
   /* ---------- open, leave, save ---------- */
   function builderSpec() { const s = E.cleanSpec(B.spec), z = E.render(s).size; return {...s, w: z.w, h: z.h}; }
-  function builderApply(spec) { B.spec = E.cleanSpec(spec); fillForm(); draw(); }
   async function builderOpen({proofId = null, versionId = null, spec = null, base = null, title = '', request = null} = {}) {
     const b = {proofId, versionId, base, title, spec: spec ? E.cleanSpec(spec) : E.newSpec('L'), step: 1, touched: new Set(), visited: new Set(), busy: false};
     b.saved = JSON.stringify(b.spec);
@@ -413,5 +412,5 @@ if (typeof document !== 'undefined') (function () {
   const editor = window.LabelEditor({stage: el('stage'), toolbar: el('toolbar'), hint: el('armhint'), file: el('imgfile'), live: el('live'),
     spec: () => B && B.spec, result: () => R, draw, fill: fillForm, active: () => !!B && B.step === 1 && !B.busy});
 
-  Object.assign(window, {builderOpen, builderLeave, builderSpec, builderApply, builderSave, builderMakePdf, builderOpenFile: openFile, builderDirty: dirty});
+  Object.assign(window, {builderOpen, builderLeave, builderSpec, builderSave, builderMakePdf, builderOpenFile: openFile, builderDirty: dirty});
 })();

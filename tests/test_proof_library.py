@@ -10,7 +10,7 @@ PDF = b"%PDF-1.4 demo proof"
 
 @pytest.fixture
 def lib(jm, tmp_path, monkeypatch):
-    import proof_library as L
+    from jobmanager.proofs import proof_library as L
     monkeypatch.setattr(L, "PROOF_ROOT", str(tmp_path / "Proofs"))
     L.conn = jm.app.get_db()
     yield L

@@ -5,7 +5,9 @@ import subprocess
 
 import pytest
 
-import ribbon as R
+import source
+
+R = source.load("jobmanager.ribbon")
 
 AWXFH = {"code": "AWXFH", "width": '4.33"', "operator": "Dana"}
 

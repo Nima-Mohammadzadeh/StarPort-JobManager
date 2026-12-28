@@ -8,9 +8,9 @@ if errorlevel 1 (
     pause
     exit /b 1
 )
-python -c "import flask, openpyxl, waitress, segno" >nul 2>&1
+python -c "import flask, openpyxl, waitress, segno, pypdf" >nul 2>&1
 if errorlevel 1 (
-    echo Installing Flask, openpyxl, waitress and segno...
+    echo Installing the Python packages Job Manager needs...
     python -m pip install -r requirements.txt --quiet
 )
 rem One line, because an update can replace this file while it runs. 42 = closed by the updater.
