@@ -42,6 +42,7 @@ Job folders and Master Templates are on the share, which IT backs up. A restore 
   jobs. Proofs only the backup has are added.
 - The stock list, Help tips (with photos and history), page feedback and "Later" reminders stay as they are now, whether
   you keep or drop jobs. What only the backup has is added.
+- The ribbon count and its history stay as they are now. The backup's are used only when nothing is counted here.
 - Sign-in accounts stay as they are now, so a removed account or an old password never comes back, and everyone signs
   in again. The backup's accounts are used only where there are none to go by (a new PC, or a damaged database);
   check them there with `users.bat`.
