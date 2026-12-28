@@ -7,13 +7,13 @@
 #theme-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,300px));gap:0 24px}
 #theme-choices .tm-list{display:flex;flex-direction:column;gap:6px}
 /* each theme is a row painted in that theme's own colors, with a tiny picture of the app on the right */
-#theme-choices button{display:flex;align-items:center;gap:9px;width:100%;height:40px;padding:0 6px 0 10px;border:1px solid var(--tc-line);border-radius:7px;background:var(--tc-bg);color:var(--tc-ink);cursor:pointer;text-align:left;font:inherit;font-size:13.5px;font-weight:550}
+#theme-choices button{display:flex;align-items:center;gap:9px;width:100%;height:40px;padding:0 6px 0 10px;border:1px solid var(--tc-line);border-radius:var(--r);background:var(--tc-bg);color:var(--tc-ink);cursor:pointer;text-align:left;font:inherit;font-size:13.5px;font-weight:550}
 #theme-choices button:hover{border-color:var(--tc-acc)}
 #theme-choices button.on{border-color:var(--tc-acc);box-shadow:0 0 0 2px var(--tc-acc);font-weight:700}
 #theme-choices button svg{width:18px;height:18px;flex:none;color:var(--tc-acc)}
 #theme-choices button .nm{flex:1;min-width:0}
 /* the picture: side bar, a button and three job rows with status colors (in progress, waiting, done) */
-#theme-choices .tp-pv{flex:none;display:flex;width:64px;height:28px;border-radius:5px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--tc-line)}
+#theme-choices .tp-pv{flex:none;display:flex;width:64px;height:28px;border-radius:var(--r-sm);overflow:hidden;box-shadow:inset 0 0 0 1px var(--tc-line)}
 #theme-choices .tp-pv .tp-nv{width:9px;flex:none;display:flex;flex-direction:column;gap:2px;padding:4px 2px}
 #theme-choices .tp-pv .tp-nv i{height:2px;border-radius:1px;opacity:.55}
 #theme-choices .tp-pv .tp-nv i.hi{opacity:1}

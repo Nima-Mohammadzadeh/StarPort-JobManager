@@ -6,7 +6,7 @@ UPC, START = "719195001340", 26000000001
 
 @pytest.fixture
 def S(jm):
-    import epc_sample
+    from jobmanager import epc_sample
     return epc_sample
 
 
@@ -15,7 +15,7 @@ def job(**k):
 
 
 def test_a_standard_job_finds_the_serial(S):
-    from generators import generate_epc
+    from jobmanager.output.generators import generate_epc
     ranges = [{"start": START, "end": START + 4999}, {"start": START + 90000, "end": START + 90009}]
     for serial in (START, START + 4999, START + 90005):
         epc = generate_epc(UPC, serial)
@@ -26,7 +26,7 @@ def test_a_standard_job_finds_the_serial(S):
 
 
 def test_a_long_job_is_quick_and_exact(S):
-    from generators import generate_epc
+    from jobmanager.output.generators import generate_epc
     r = [{"start": 1, "end": 3_000_000}]
     s = S.find(job(start_serial=1), r, generate_epc(UPC, 2_500_000))
     assert s == 2_500_000 and S.find(job(start_serial=1), r, generate_epc(UPC, 3_000_001)) is None
@@ -34,7 +34,7 @@ def test_a_long_job_is_quick_and_exact(S):
 
 @pytest.mark.parametrize("sheet", ["cdo_seq", "venture_seq", "excelta_seq"])
 def test_customer_sheets_that_count_up(S, sheet):
-    from generators import SEQ_FORMATS
+    from jobmanager.output.generators import SEQ_FORMATS
     assert sheet in SEQ_FORMATS
     epc, r = SEQ_FORMATS[sheet]["epc"], [{"start": 123450, "end": 123999}]
     j = job(upc=None, data_sheet=sheet, start_serial=123450)       # these customers' jobs have no UPC

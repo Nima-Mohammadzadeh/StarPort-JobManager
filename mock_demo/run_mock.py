@@ -24,6 +24,12 @@ os.makedirs(SITE, exist_ok=True)
 for f in os.listdir(ROOT):
     if f.endswith(".py"):
         shutil.copy2(os.path.join(ROOT, f), SITE)
+    elif os.path.isfile(os.path.join(ROOT, f, "__init__.py")):          # a folder of app code, e.g. jobmanager
+        shutil.rmtree(os.path.join(SITE, f), ignore_errors=True)
+        shutil.copytree(os.path.join(ROOT, f), os.path.join(SITE, f), ignore=shutil.ignore_patterns("__pycache__"))
+for f in os.listdir(SITE):                                              # a module that moved or was deleted
+    if f.endswith(".py") and not os.path.isfile(os.path.join(ROOT, f)):
+        os.remove(os.path.join(SITE, f))
 for d in ("templates", "static", "label_fonts"):
     shutil.rmtree(os.path.join(SITE, d), ignore_errors=True)
     if os.path.isdir(os.path.join(ROOT, d)):          # label_fonts is only there when someone added the files
@@ -59,8 +65,9 @@ check = no
 
 env = dict(os.environ, JM_NO_BROWSER="1")
 if not os.path.exists(os.path.join(SITE, "demo.db")):
-    subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "seed_demo.py"), SITE],
-                   cwd=SITE, env=env, check=True)
+    if subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "seed_demo.py"), SITE],
+                      cwd=SITE, env=env).returncode:
+        sys.exit("\nSeeding the demo data failed (see above). Fix it, then run this again with --reset.")
 if not os.path.isdir(os.path.join(SITE, "Master Templates")):      # mock BarTender templates
     subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "seed_templates.py"), SITE],
                    cwd=SITE, env=env, check=True)

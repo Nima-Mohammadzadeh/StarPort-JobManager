@@ -9,7 +9,10 @@ Type a ticket number, customer or UPC in the search box on **Jobs**, then click 
 The job's main button is the next step: **Start job**, **Roll tracking**, then **Mark complete** once every roll is done. To reopen a completed job, choose **⋯ > Reopen job**.
 
 - **Status** shows only some jobs. Set it back to **All** if a job seems to be missing.
-- **Group by** sorts the list by status, customer or due date.
+- **Group by** sorts the list by status, customer or due date. Jobs in progress come first, then pending; by
+  customer, the customers with a job in progress are at the top.
+- **Rolls** shows the labels encoded out of the total (finished rolls only), how many rolls are done, and which
+  rolls are running or were left in progress.
 - **Priority** on the right is what runs next. Type a ticket there to add it, and drag to change the order.
 
 ### Needs attention {#attention}
@@ -101,16 +104,16 @@ Your Encoding Lead sets the shifts in **Settings > Production hours**.
 ### Track rolls {#rolls}
 
 1. Open **Roll tracking** and pick the job.
-2. Press **Start** when a roll goes on the printer.
-3. Press **Complete** when it's done and checked.
+2. Pick the printer and your name beside the roll, then press **Start** when it goes on the printer.
+3. Press **Complete** when it's done and checked. The next roll is filled in with the same printer, so check it before you press Start.
 
 If the job has more than one database file, rolls are listed under their file (**DB1**, **DB2**). Record numbers start again at 1 in each file, so load the file shown on the roll. Jobs with over 100 rolls fold into groups; press a group to open it.
 
 Click a roll number to see its serials, first and last EPC and notes.
 
-Stopping before a roll is done? Open the roll, press **In progress** and say where it stopped.
+Stopping before a roll is done? Press **Stop** beside the roll and say where it stopped. Press **Resume** to carry on.
 
-**Reopen** and **Reset** undo a roll. Ask your Encoding Lead first.
+**Reopen** (beside a finished roll) and **Reset** (in the details of a started one) undo a roll. Ask your Encoding Lead first.
 
 ### What the statuses mean {#statuses}
 

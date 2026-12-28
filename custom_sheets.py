@@ -31,7 +31,7 @@ import threading
 from datetime import datetime
 
 import db as DB
-import generators as G
+from jobmanager.output import generators as G
 import sheet_serials as SHEETS_SEQ
 
 KEY_PREFIX = "custom_"

@@ -146,7 +146,7 @@ def _jobs_last_end(conn, upc):
     """Fourth safety net: the highest serial any job in the database used for this UPC,
     worked out from its start serial and quantity. Protects against a registry folder
     that was never copied or was lost."""
-    from generators import production_qty
+    from jobmanager.output.generators import production_qty
     best = None
     for r in conn.execute("SELECT start_serial, quantity, overage_pct FROM jobs WHERE upc=? AND start_serial IS NOT NULL", (upc,)):
         if r[0] and r[1]:
@@ -186,7 +186,7 @@ def _journal_ranges(upc):
 
 
 def _jobs_ranges(conn, upc):
-    from generators import production_qty
+    from jobmanager.output.generators import production_qty
     out = []
     for r in conn.execute("SELECT job_number, start_serial, quantity, overage_pct FROM jobs "
                           "WHERE upc=? AND start_serial IS NOT NULL", (upc,)):
@@ -207,7 +207,7 @@ def used_ranges(upc, conn=None, include_registry=True):
                 for r in conn.execute('SELECT job_number, start, "end" FROM serial_allocations WHERE upc=?', (upc,))]
         rows += _journal_ranges(upc) + _jobs_ranges(conn, upc)
         if include_registry and registry_ok()[0]:
-            rows += [{"job_number": r["job_number"], "start": r["start"], "end": r["end"]} for r in R.read_records(upc)]
+            rows += R.used_ranges(upc)
         return rows
     finally:
         if own:
@@ -382,7 +382,7 @@ def registry_gaps():
     file — usually a serial_registry folder that wasn't copied. Returns a list."""
     if not registry_ok()[0]:
         return []
-    from generators import production_qty
+    from jobmanager.output.generators import production_qty
     conn = DB.open()
     try:
         ends = {}
@@ -449,7 +449,7 @@ def sync_pending():
                 'SELECT id, upc, job_number, start, "end", qty, note, created_at FROM serial_allocations '
                 'WHERE registry_state=0 ORDER BY id')]
             for row in rows:
-                clash = [r for r in R.read_records(row["upc"])
+                clash = [r for r in R.used_ranges(row["upc"])
                          if (r["job_number"], r["start"]) != (row["job_number"], row["start"])
                          and r["start"] <= row["end"] and row["start"] <= r["end"]]
                 if clash:

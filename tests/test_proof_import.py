@@ -13,7 +13,7 @@ NOW = datetime(2026, 12, 21, 9, 0)
 
 @pytest.fixture
 def lib(jm):
-    import proof_library as L
+    from jobmanager.proofs import proof_library as L
     L.conn = jm.app.get_db()
     yield L
     L.conn.close()

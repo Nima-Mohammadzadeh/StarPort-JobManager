@@ -93,8 +93,7 @@ Design for 360x640 (also check 320x533). The demo seeds encoder names Sam, Priya
 roll endpoints with `/rewind`; there is no scanner in the sandbox, so type a tag into the scan field (Playwright:
 `fill`, with no Enter, to prove auto-submit). Take EPCs from `GET /api/rewind/jobs/<id>` (`epc_start`). Restart the
 sandbox after editing `floor.html`: Flask keeps the template in memory. Run tests with
-`-o tmp_path_retention_policy=none --basetemp=<scratch>`: every test copies the repo, and pytest otherwise keeps
-three sessions of copies and can fill the disk.
+`--basetemp=<scratch>`: every test copies the repo.
 
 1. **Names**: an empty Encoders list shows "No encoder names are set up" and no input; with names, tap one: it shows in the
    header and survives a reload; tapping it re-opens the picker.

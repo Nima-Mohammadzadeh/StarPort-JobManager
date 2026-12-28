@@ -1,0 +1,4 @@
+# What the tests need, on top of what the app needs.
+-r requirements.txt
+pytest>=8
+pytest-xdist>=3

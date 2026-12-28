@@ -17,4 +17,4 @@
 ## Release PR
 <!-- Releases only. Delete this section otherwise. -->
 - [ ] `APP_VERSION`, `VERSION`, README title and CHANGELOG heading all match
-- [ ] Tag the merge commit `vX.Y.Z` after merging
+- [ ] After merging, the Release workflow passed and the `vX.Y.Z` tag exists

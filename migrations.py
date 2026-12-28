@@ -24,12 +24,12 @@ import os
 import sqlite3
 from datetime import datetime
 
-import holds as HOLDS
-import job_proof as JPROOF
-import ready as READY
+from jobmanager import holds as HOLDS
+from jobmanager import job_proof as JPROOF
+from jobmanager import ready as READY
 import serial_store as SS
 import sheet_serials as SHEETS_SEQ
-import stock_parts as STOCK
+from jobmanager import stock_parts as STOCK
 
 
 class SchemaError(Exception):
@@ -200,6 +200,7 @@ def _v12_proof_facts(conn):
         conn.execute("ALTER TABLE jobs ADD COLUMN proof_facts TEXT")
 
 
+# restore_backup.py runs every step on a backup's database, and the app may then run it again: a step must be safe to run twice.
 # (version, what it does, function). Add new steps at the end; never change one that has shipped.
 MIGRATIONS = [
     (1, "tables and columns as of Job Manager 3.3", _v1_baseline),
