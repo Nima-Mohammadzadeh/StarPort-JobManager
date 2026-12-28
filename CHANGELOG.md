@@ -14,7 +14,6 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ## [Unreleased]
 
 ### Added
-- **Update now** button in the Update required alert, on the host PC. It opens the same window as `update.bat`.
 - Job details, Roll tracking, the floor page and the rewind page show a progress line: created, ready, started, encoding, rewind check, complete and archived, with the date of each step and what to do next. It moves by itself as the job does.
 - Job details: All steps under the line shows times, names and what is still open. Click a step to open where it's done.
 - On-time forecast: each open job shows Ahead of Schedule, On Track, At Risk, Behind Schedule or Insufficient Data, with an estimated finish. It is on the Jobs list, in job details and in Roll tracking.
@@ -44,15 +43,22 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Tools: Fill from ticket # copies a job's details into Print roll sheet, or picks the job in Encoding database so its recorded serials are used. The job doesn't change.
 
 ### Changed
-- When the updater refuses a git copy, it now says how to fix it.
 - Templates: the page opens on pictures, newest first, and each card says when the file was last changed. The list view has a Last modified column. Customers on the left have initials and when they were last updated. The Folders switch only shows when templates are kept in folders.
 - Ready to run: a job with no UPC and no proof now shows an open Proof line. Choose its proof, or close it with No proof needed.
-- The first start after this update upgrades the database to version 15 and saves a copy of it first. 3.17.0 and older can't open the upgraded database.
+- The first start after this update upgrades the database to version 15 and saves a copy of it first. 3.18.0 and older can't open the upgraded database.
 - Backup zips can't be downloaded through Job Manager, and the backup folder can't be set inside the job folders.
 
 ### Fixed
 - Templates: the customer list reads the team's naming, Customer_UPC_LabelSize and Customer_NoUPC_LabelSize. Before, almost every template was listed under Other, and a job's saved copy (JOB-0104 - ...) showed as its own customer. Names that follow no pattern go by a known customer name at the start, or by the jobs that used the file or its UPC.
 - Error messages say what went wrong in plain words. The technical detail goes to the Job Manager window on the host PC.
+
+## [3.18.0] - 2026-12-28
+
+### Added
+- **Update now** button in the Update required alert, on the host PC. It opens the same window as `update.bat`.
+
+### Changed
+- When the updater refuses a git copy, it now says how to fix it.
 
 ## [3.17.0] - 2026-12-27
 
