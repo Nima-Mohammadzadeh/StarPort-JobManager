@@ -77,7 +77,7 @@ from jobmanager.help import help_pages as HELP
 from jobmanager.help import help_store as HELP_STORE
 import update_check as UPDATES
 
-APP_VERSION = "3.18.0"
+APP_VERSION = "3.19.0"
 DEFAULT_TEMPLATE_DIR = r"Z:\3 Encoding and Printing Files\Master Templates"
 STATUSES    = ["Pending", "In Progress", "On Hold", "Complete", "Cancelled"]
 JUNK_PO     = {"0", "00", "000", "na", "n/a", "none", "-", "--", "tbd", "x"}

@@ -14,6 +14,27 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ## [Unreleased]
 
 ### Added
+- Job details, Roll tracking, the floor page and the rewind page show a progress line: created, ready, started, encoding, rewind check, complete and archived, with the date of each step and what to do next. It moves by itself as the job does.
+- Job details: All steps under the line shows times, names and what is still open. Click a step to open where it's done.
+- On-time forecast: each open job shows Ahead of Schedule, On Track, At Risk, Behind Schedule or Insufficient Data, with an estimated finish. It is on the Jobs list, in job details and in Roll tracking.
+- Job details and Roll tracking say how much production time is left, what is slowing the job down, how sure the estimate is and when it was worked out. It is an estimate for encoding only and changes nothing on the job.
+- Needs attention lists jobs that are likely to miss their due date.
+- Settings > Production hours: work days, shifts and days closed. The forecast needs these before it gives a finish time.
+- Inventory: a page under Roll tracking with two sections, **Ribbon** and **Inlays**, showing the rolls on hand and when to reorder. In, Out and typed counts are kept with the name set on that PC. **Export to Excel** saves the stock and history of both.
+- Settings > Suggestions box: anyone can send an idea or a problem, with or without a name. The suggestions hub lists the open ones. Complete saves who worked on it and when. Clear drops one, and it can be put back for 30 days.
+- Tools: Fill from ticket # copies a job's details into Print roll sheet, or picks the job in Encoding database so its recorded serials are used. The job doesn't change.
+- Other PCs can start an update from the Update required alert with a password, set in `config.ini` on the host PC.
+
+### Changed
+- Templates: the page opens on pictures, newest first, and each card says when the file was last changed. The list view has a Last modified column. Customers on the left have initials and when they were last updated. The Folders switch only shows when templates are kept in folders.
+- Backup zips can't be downloaded through Job Manager, and the backup folder can't be set inside the job folders.
+
+### Fixed
+- Templates: the customer list reads the team's naming, Customer_UPC_LabelSize and Customer_NoUPC_LabelSize. Before, almost every template was listed under Other, and a job's saved copy (JOB-0104 - ...) showed as its own customer. Names that follow no pattern go by a known customer name at the start, or by the jobs that used the file or its UPC.
+
+## [3.19.0] - 2026-12-28
+
+### Added
 - Proofs: a two-year renewal check. An approved proof whose artwork or approval is over two years old shows Renewal required, one with 90 days left shows its renew by date, and one with no approval date shows Approval not documented. The Archive has a Renewal filter, and the proof says what to do.
 - Proofs: Record approval writes down the date a customer approved an imported proof. It doesn't renew a proof that is over two years old.
 - Proofs: a Follow-ups tab lists what needs chasing, most urgent first, each with a status, owner, next date and note. Track items adds something a customer orders that has no proof yet, one at a time or from a CSV file.
@@ -27,25 +48,10 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Proof builder: the notes can be shown on the proof's second page.
 - Proof builder: change the words, size, font, bold, italic and underline of a text item on the label. Double-click it, or click it and press Aa.
 - Proof builder: the Bogle fonts come with Job Manager, so Bogle, Bogle Bold and Bogle Black are always offered, and a new label starts in Bogle. Italic text in Bogle uses Bogle's own italic.
-- Job details, Roll tracking, the floor page and the rewind page show a progress line: created, ready, started, encoding, rewind check, complete and archived, with the date of each step and what to do next. It moves by itself as the job does.
-- Job details: All steps under the line shows times, names and what is still open. Click a step to open where it's done.
-- On-time forecast: each open job shows Ahead of Schedule, On Track, At Risk, Behind Schedule or Insufficient Data, with an estimated finish. It is on the Jobs list, in job details and in Roll tracking.
-- Job details and Roll tracking say how much production time is left, what is slowing the job down, how sure the estimate is and when it was worked out. It is an estimate for encoding only and changes nothing on the job.
-- Needs attention lists jobs that are likely to miss their due date.
-- Settings > Production hours: work days, shifts and days closed. The forecast needs these before it gives a finish time.
-- Inventory: a page under Roll tracking with two sections, **Ribbon** and **Inlays**, showing the rolls on hand and when to reorder. In, Out and typed counts are kept with the name set on that PC. **Export to Excel** saves the stock and history of both.
-- Settings > Suggestions box: anyone can send an idea or a problem, with or without a name. The suggestions hub lists the open ones. Complete saves who worked on it and when. Clear drops one, and it can be put back for 30 days.
-- Tools: Fill from ticket # copies a job's details into Print roll sheet, or picks the job in Encoding database so its recorded serials are used. The job doesn't change.
-- Other PCs can start an update from the Update required alert with a password, set in `config.ini` on the host PC.
 
 ### Changed
 - Ready to run: a job with no UPC and no proof now shows an open Proof line. Choose its proof, or close it with No proof needed.
 - The first start after this update upgrades the database to version 15 and saves a copy of it first. 3.18.0 and older can't open the upgraded database.
-- Templates: the page opens on pictures, newest first, and each card says when the file was last changed. The list view has a Last modified column. Customers on the left have initials and when they were last updated. The Folders switch only shows when templates are kept in folders.
-- Backup zips can't be downloaded through Job Manager, and the backup folder can't be set inside the job folders.
-
-### Fixed
-- Templates: the customer list reads the team's naming, Customer_UPC_LabelSize and Customer_NoUPC_LabelSize. Before, almost every template was listed under Other, and a job's saved copy (JOB-0104 - ...) showed as its own customer. Names that follow no pattern go by a known customer name at the start, or by the jobs that used the file or its UPC.
 
 ## [3.18.0] - 2026-12-28
 
