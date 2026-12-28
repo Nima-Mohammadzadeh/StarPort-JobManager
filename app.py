@@ -15,6 +15,7 @@ import os
 import re
 import sys
 import json
+import hmac
 import time
 import shutil
 import zipfile
@@ -33,7 +34,7 @@ from types import SimpleNamespace
 
 from flask import Flask, g, jsonify, render_template, request, send_file, abort, Response
 
-from config import (DB_PATH, Z_DRIVE_BASE, Z_IS_DEFAULT, SERIAL_REGISTRY_DIR, THUMBNAIL_DIR, LABEL_FONTS_DIR, CONFIG_INI,
+from config import (update_password, DB_PATH, Z_DRIVE_BASE, Z_IS_DEFAULT, SERIAL_REGISTRY_DIR, THUMBNAIL_DIR, LABEL_FONTS_DIR, CONFIG_INI,
                     HOST, PORT, SYSTEM, PROOF_AUTO_PRINT, READY_NEW_JOBS, UPDATE_CHECK, validate_and_prepare)
 from jobmanager.output.generators import (decode_epc, validate_upc, production_qty, roll_plan, roll_plan_plain, db_file_split,
                         generate_db_files, generate_go2_files, generate_cdo_files, generate_seq_files, DATA_SHEETS, GO2_SHEET, CDO_SHEET, SEQ_SHEET_KEYS, SEQ_FORMATS,
@@ -116,22 +117,74 @@ def api_host_stop():
     return jsonify({"success": True})
 
 
-def can_open_updater():
-    """The "Update now" button: only in a browser on the host PC, where update.bat's window can be seen."""
-    return (request.remote_addr in ("127.0.0.1", "::1") and SYSTEM == "Windows"
-            and os.path.isfile(os.path.join(os.path.dirname(os.path.abspath(__file__)), "update.bat")))
+WRONG_PASSWORD_LIMIT = 5         # wrong update passwords from other PCs before they are all shut out for a while
+WRONG_PASSWORD_WAIT = 5 * 60
+REOPEN_WAIT = 60                 # an update started from another PC: no second window inside this
+_update_lock = threading.Lock()
+_update_guard = {"wrong": 0, "locked_until": 0.0, "opened": None}
+
+
+def _on_host():
+    return request.remote_addr in ("127.0.0.1", "::1")
+
+
+def _updater_here():
+    return SYSTEM == "Windows" and os.path.isfile(os.path.join(os.path.dirname(os.path.abspath(__file__)), "update.bat"))
+
+
+def can_update():
+    """For the alert: True on the host PC, "password" on another PC when config.ini has one, else False."""
+    if not _updater_here():
+        return False
+    return True if _on_host() else "password" if update_password() else False
+
+
+def _refuse_remote(data):
+    """Why another PC may not start an update, or None."""
+    secret = update_password()
+    if not secret:
+        return err("Update from the host PC.", 403)
+    now = time.monotonic()
+    if now < _update_guard["locked_until"]:
+        return err("Too many wrong passwords. Wait a few minutes.", 429)
+    given = data.get("password")
+    if not isinstance(given, str) or not hmac.compare_digest(given.encode(), secret.encode()):
+        _update_guard["wrong"] += 1
+        if _update_guard["wrong"] >= WRONG_PASSWORD_LIMIT:
+            _update_guard.update(wrong=0, locked_until=now + WRONG_PASSWORD_WAIT)
+        print(f"[UPD] wrong update password from {request.remote_addr}")
+        return err("Wrong password.", 403)
+    _update_guard["wrong"] = 0
+    if not UPDATES.available():
+        return err("There is no newer version to install.", 409)
+    if _update_guard["opened"] is not None and now - _update_guard["opened"] < REOPEN_WAIT:
+        return err("The update is already starting.", 409)
+    return None
 
 
 @app.route("/api/host/update", methods=["POST"])
 def api_host_update():
-    """Opens update.bat in its own window, as a double-click would. It asks before changing anything."""
-    # JSON only: another web page open on the host PC can't send that here without being refused.
-    if request.remote_addr not in ("127.0.0.1", "::1") or not request.is_json:
-        return jsonify({"error": "Update from the host PC."}), 403
-    if not can_open_updater():
-        return jsonify({"error": "update.bat can't be opened from here. Open it in the Job Manager folder."}), 400
-    subprocess.Popen(["cmd", "/c", r".\update.bat"], cwd=os.path.dirname(os.path.abspath(__file__)),
-                     creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
+    """Opens update.bat in its own window. From the host PC it asks there before changing anything. From another PC
+    it needs the password in config.ini, and was confirmed in that browser, as nobody may be at the host."""
+    # JSON only: another web page open in someone's browser can't send that here without being refused.
+    if not request.is_json:
+        return err("Update from the Job Manager page.", 403)
+    data = request.get_json(silent=True)
+    data = data if isinstance(data, dict) else {}
+    with _update_lock:
+        remote = not _on_host()
+        if remote:
+            refused = _refuse_remote(data)
+            if refused:
+                return refused
+        if not _updater_here():
+            return err("update.bat can't be opened from here. Open it in the Job Manager folder.")
+        subprocess.Popen(["cmd", "/c", r".\update.bat"] + ["confirmed"] * remote,
+                         cwd=os.path.dirname(os.path.abspath(__file__)),
+                         creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
+        if remote:
+            _update_guard["opened"] = time.monotonic()
+            print(f"[UPD] update started from {request.remote_addr}")
     return jsonify({"success": True})
 
 
@@ -1417,7 +1470,7 @@ def api_stamp():
     h = {**SS.health(), "registry_gaps": _registry_gap_count["n"]}
     return jsonify({"stamp": f"{r['c']}|{r['m']}|{r['a']}|{r['p']}|{r['h']}|{r['pl']}",
                     "proofs_open": proofs_open, "version": APP_VERSION, "update": UPDATES.available(),
-                    "can_update": can_open_updater(),
+                    "can_update": can_update(),
                     "serials_ok": h["registry_ok"] and not h["conflicts"], "serials": h,
                     "backup": backup_health()})
 

@@ -591,3 +591,9 @@ def test_port_free(U):
         port = s.getsockname()[1]
         assert not U.port_free("0.0.0.0", port)
     assert U.port_free("0.0.0.0", port)
+
+
+def test_confirmed_in_the_browser_does_not_ask_again(U, site, monkeypatch):
+    monkeypatch.setattr("builtins.input", lambda *_: pytest.fail("nobody is at the host PC to answer"))
+    assert U.update(site.root, confirmed=True) == 0
+    assert U.installed_version(site.root) == "1.1.0"

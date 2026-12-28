@@ -29,3 +29,7 @@ test('only the host PC gets the Update now button', () => {
   assert.ok(host.includes('Update now') && host.includes('runUpdate(this)') && !host.includes('update.bat'));
   assert.ok(!alertHtml('3.11.0', update, '3.11.0', esc, false).includes('Update now'));
 });
+test('another PC gets a password box when the host has a password', () => {
+  const h = alertHtml('3.11.0', {version: '3.12.0', notes: []}, '3.11.0', esc, 'password');
+  assert.ok(h.includes('type="password"') && h.includes('runUpdate(') && h.includes('Update now'));
+});

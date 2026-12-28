@@ -21,6 +21,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Needs attention lists jobs that are likely to miss their due date.
 - Settings > Production hours: work days, shifts and days closed. The forecast needs these before it gives a finish time.
 - New job and the job pane warn when the proof's UPC or label size doesn't match the job.
+- Other PCs can start an update from the Update required alert with a password, set in `config.ini` on the host PC.
 
 ## [3.19.0] - 2026-12-28
 
