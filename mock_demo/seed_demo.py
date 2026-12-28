@@ -105,12 +105,12 @@ roll(b, 9, "running", "Sam")
 roll(b, 10, "running", "Priya")
 note(b, "Customer wants first and last tag of each roll photographed.", "Dana", imp=True)
 
-def printer(j, n, name, who):
-    post(f"/api/jobs/{j}/rolls/{n}/printer", {"printer": name, "operator": who, "checks": CHECKED})
+def printer(j, n, name, who, loaded=None):
+    post(f"/api/jobs/{j}/rolls/{n}/printer", {"printer": name, "operator": who, "checks": CHECKED, "loaded": loaded})
 
 
 # The names and printers Roll tracking offers.
-post("/api/settings", {"encoders": "Sam\nPriya\nDana", "printers": "P1\nP2\nP3\nP4"})
+post("/api/settings", {"encoders": "Sam\nPriya\nDana", "printers": "P1\nP2\nP3\nP4\nP5"})
 
 # Running rolls are on printers (an encoder picks one when loading a roll).
 printer(a, 4, "P1", "Priya")
@@ -136,10 +136,17 @@ for title, tk, upc, qty, qdb, done in (("Shelf label, two files", "40190", "0708
     big = (r.get("job") or {}).get("id") or r.get("id")
     status(big, "In Progress")
     post(f"/api/jobs/{big}/rolls/done-through", {"roll_number": done, "operator": "Sam"})
-    printer(big, done + 1, "P4" if qdb else "P1", "Priya")
+    printer(big, done + 1, "P4" if qdb else "P1", "Priya", "0:1" if qdb else None)
 # Printer line-up: what comes next on three of the printers.
 for j, rolls, name in ((a, (5, 6), "P1"), (big, (40, 41, 42), "P1"), (b, (11, 12), "P2"), (ids[4], (1,), "P2"), (a, (7,), "P3")):
     post("/api/lineup", {"rolls": [{"job_id": j, "roll_number": n} for n in rolls], "printer": name})
+# Which database to load: files of 2,000 and rolls of 600, so roll 4 runs over from DB1 into DB2.
+r = post("/api/jobs", {"customer": "Umbrella Pharma", "title": "Bottle label, two files", "job_ticket": "40199", "upc": "036000291452",
+                       "quantity": 4000, "lpr": 600, "qty_db": 2000, "label_size": '2" x 1"', "inlay_type": "Dogbone"})
+two = (r.get("job") or {}).get("id") or r.get("id")
+status(two, "In Progress")
+post(f"/api/jobs/{two}/rolls/done-through", {"roll_number": 2, "operator": "Sam"})
+printer(two, 3, "P5", "Sam", "0:1")
 # Bulk jobs so grouping, folding and scrolling can be judged with a realistic pile.
 import datetime
 import random

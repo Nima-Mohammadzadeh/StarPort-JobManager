@@ -10,7 +10,7 @@ NEW_COLUMNS = ("ribbon", "material", "ribbon_color", "proof_status", "proof_fact
 NEW_TABLES = ("stock_parts", "attention_hidden", "proof_log", "proof_versions", "proofs", "inlays", "job_holds", "job_ready", "roll_stops",
               "custom_sheets", "help_tips", "help_tip_history", "help_images", "help_feedback",
               "proof_tracked", "proof_followups", "proof_followup_log", "proof_files",
-              "inventory_stock", "inventory_log", "suggestions", "roll_lineup")
+              "inventory_stock", "inventory_log", "suggestions", "roll_lineup", "printer_loads")
 REBUILT = {"btw_templates": "refilled from the template folders", "_meta": "only says when the database was made"}
 
 
@@ -112,6 +112,7 @@ def work(jm, cl, n):
     sql(jm, "INSERT INTO job_holds (job_id, reason, waiting_on, held_at) VALUES (?, 'Other', 'Sam', '2026-01-01 00:00:00')", job)
     sql(jm, "INSERT INTO job_ready (job_id, line, done_at) VALUES (?, 'material', '2026-01-01 00:00:00')", job)
     sql(jm, "INSERT INTO roll_stops (job_id, roll_number, reason, stopped_at) VALUES (?, 1, 'Label jam', '2026-01-01 00:00:00')", job)
+    sql(jm, "INSERT INTO printer_loads (ts, printer, job_id, roll_number, file) VALUES ('2026-01-01 00:00:00', 'P1', ?, 1, '0:1')", job)
     item = ("Acme", f"Item {n}")
     sql(jm, "INSERT INTO proof_tracked (id, customer, item, added_at) VALUES (?, ?, ?, '2026-01-01 00:00:00')", n, *item)
     sql(jm, "INSERT INTO proof_followups (tracked_id, status, note, updated_at) VALUES (?, 'open', 'x', '2026-01-01 00:00:00')", n)
@@ -150,7 +151,7 @@ def test_a_new_table_needs_a_decision_in_restore(jm, cl):
              "serial_allocations", "sheet_serials", "custom_sheets", "stock_parts", "attention_hidden", "proofs", "proof_versions", "proof_log",
              "inlays", "help_tips", "help_tip_history", "help_images", "help_feedback",
              "proof_tracked", "proof_followups", "proof_followup_log", "proof_files",
-             "inventory_stock", "inventory_log", "suggestions", "roll_lineup"}
+             "inventory_stock", "inventory_log", "suggestions", "roll_lineup", "printer_loads"}
     assert set(tables(jm)) == known
 
 

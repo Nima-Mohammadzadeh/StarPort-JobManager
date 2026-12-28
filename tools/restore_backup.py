@@ -62,6 +62,7 @@ import serial_store as SS                      # noqa: E402
 import sheet_serials as SHEETS                 # noqa: E402
 import custom_sheets as CUSTOM                 # noqa: E402
 from jobmanager.output.generators import DATA_SHEETS             # noqa: E402
+from jobmanager import printer_loads as LOADS                       # noqa: E402
 from jobmanager import stock_parts as STOCK                          # noqa: E402
 from jobmanager import inventory as INVENTORY                        # noqa: E402
 from jobmanager import suggestions as SUGGEST                        # noqa: E402
@@ -71,7 +72,7 @@ from jobmanager import lineup as LINEUP          # noqa: E402
 import backup                                  # noqa: E402
 from tools.import_old import merge_registry          # noqa: E402
 
-JOB_TABLES = ("job_additions", "job_rolls", "job_notes", "job_holds", "job_ready", "roll_stops")      # job_additions first: rolls point at it
+JOB_TABLES = ("job_additions", "job_rolls", "job_notes", "job_holds", "job_ready", "roll_stops", "printer_loads")      # job_additions first: rolls point at it
 
 
 class RestoreError(Exception):
@@ -665,6 +666,7 @@ def _build_db(tmp, keep, plan):
         for _v, _what, step in MIG.MIGRATIONS:    # an older backup gets every table and column this app has: a field it has
             step(new)                             # no place for would be left out below. Each is safe to run again at the next start
         CUSTOM.init_schema(new)                   # the customer data sheets set up in Tools and the Help tips are made
+        LOADS.init_schema(new)                    # (and what each printer was last given)
         HELP_STORE._ensure(new)                   # when first used, not by a migration
         LINEUP.init_schema(new)                   # and so is the printer line-up
         if plan["current_readable"]:

@@ -101,6 +101,13 @@ Everyone sees the reason. **Change** updates it. **Resume job** ends the hold.
 
 If the job has more than one database file, rolls are listed under their file (**DB1**, **DB2**). Record numbers start again at 1 in each file, so load the file shown on the roll. Jobs with over 100 rolls fold into groups; press a group to open it.
 
+Those jobs also show a **Database** box above the rolls. It says which file each printer should have loaded and when the next change comes.
+
+- **Load DB2 on Printer 1** opens when you start, move or resume a roll and that printer had something else last. Load the file, then press **DB2 is loaded**.
+- When a roll runs over into the next file, press **I switched to DB2** after you change it. You can't complete the roll until someone has.
+- **Check now** means nobody has said the right file is on that printer. Look at the printer first, then confirm it.
+- **Report a problem** starts an important note on the roll.
+
 Click a roll number to see its serials, first and last EPC and notes.
 
 Stopping before a roll is done? Press **Stop** beside the roll and pick why. You can also say where it stopped and how many labels were damaged. Press **Resume** to carry on.

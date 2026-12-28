@@ -21,14 +21,25 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Proof builder: the label is drawn in the print color, on screen and on the proof. A color other than black is also named in the proof's details.
 - Proof builder: pick the print color by Pantone number from a list your team fills in, with its screen color and the ribbon to print it with. The label is drawn in that color and the proof names it.
 - Proof builder: print settings (font, print method, speed, darkness, rewind, human readable). They print on the proof when filled in, and show in the proof's details.
-- Proofs: a proof can replace another item's proof when an item number changes. The old one is superseded when the new one is approved, and undoing the approval brings it back.
-- Proofs: opening a proof warns when its PDF was changed after it was filed. The Proofs screen won't print a changed PDF.
-- Proofs: search by job number or ticket number.
 - Proofs: a proof can replace another item's proof when an item number changes. The old one is superseded when the new one is approved, and undoing the approval brings it back. A replaced proof takes no new version until then.
+- Proofs: opening a proof warns when its PDF was changed after it was filed. The Proofs screen won't print a changed PDF.
 - Proofs: search by job number or ticket number. It finds that customer's proof.
+- Proofs: a proof can replace another item's proof when an item number changes. The old one is superseded when the new one is approved, and undoing the approval brings it back.
+- Proofs: search by job number or ticket number.
 - New job, Batch add and the Encoding database tool: choose the EPC filter value, 0 to 7. It stays on 1 (item sold at checkout) unless changed. Use 2 for a full case. Added data, rebuilt files, the sample check, the roll sheet and the checklist follow the job's value.
 - UPC boxes also take a 14-digit GTIN, the number on a case label. Its data file, rolls and serial numbers work like a UPC's, with a serial series of its own.
 - Proof builder: choose the filter value for UPC labels. A proof started from a job uses the job's value.
+- Roll tracking: Stop asks why the roll stopped (ribbon, jam, bad tags, wrong data, end of day or other), with an optional count of damaged labels. Both show in the stopped roll's details and history.
+- Tools: Why rolls stopped adds up each month's stops by reason, with the time lost and labels damaged.
+- Printer line-up: a new screen with a column for each printer, showing what is running and which rolls come next. Drag a job, or one roll, to a printer or to a new place in line. Move does the same without dragging.
+- Roll tracking: a lined-up roll has its printer already picked, and finishing a roll says what is next on that printer.
+- Roll tracking: starting a roll asks for the ribbon and the first tag. Scan the tag, or type the last 5 of its EPC; a tag from another roll or job is refused. A check that can't be done is skipped with a reason. The job's history keeps what was checked.
+- Settings, Printers: a switch to turn the roll start checks off.
+- Jobs: saved views. Save view keeps a search, status and grouping as a tab over the jobs list, on that PC.
+- Jobs: tick several jobs, then print their roll sheets, add them to priority, put them on hold or change their due date together.
+- Jobs: a Due this week choice under Status, for open jobs due in the next 7 days.
+- Roll tracking: jobs with more than one data file show a Database box. It says which file each printer should have loaded, when the next change comes, and has a Report a problem button.
+- Starting, moving or resuming a roll asks for the right data file when that printer had something else last. A roll that runs over into the next file asks before it can be completed.
 
 ### Changed
 - Settings: Tablets and handhelds is now Encoder names. The names are kept.
@@ -45,6 +56,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Templates: a rename is saved even when an older version in `_Previous versions` can't be renamed, and the app says which stayed under the old name. Before, the file was renamed but the app lost track of it until the next rescan.
 - New job: a template or number the app can't read is refused before the job number, folder and serials are taken.
 - Edit job, Priority list, Batch add and Tools: a value of the wrong kind gets a plain message instead of "Server error".
+- Roll tracking: opening a job during a background refresh could switch back to the job before it.
 
 ### Removed
 - The rewind page for tablets and the floor page for Zebra handhelds, with their QR signs, settings and Help. Start, pause and complete rolls in Roll tracking.
