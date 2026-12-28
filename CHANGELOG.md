@@ -13,6 +13,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+## [3.20.0] - 2026-12-28
+
 ### Added
 - Job details, Roll tracking, the floor page and the rewind page show a progress line: created, ready, started, encoding, rewind check, complete and archived, with the date of each step and what to do next. It moves by itself as the job does.
 - Job details: All steps under the line shows times, names and what is still open. Click a step to open where it's done.
