@@ -102,6 +102,9 @@ a second, empty one. A database newer than the app is refused the same way.
   for the next step; names come from the **Encoders** box in Settings. DataWedge setup and tuning:
   [docs/floor-page.md](docs/floor-page.md).
 - **Tools**: roll tracker sheet, checklist, encoding database, roll tracker from a job's data file, serial lookup.
+- **Suggestions box** (Settings): ideas and problems, with or without a name. Kept in the app database, so they are in every backup.
+- **Inventory**: ribbon and inlay rolls on hand, reorder warnings and an Excel export.
+  Counts are kept in the app database, so they are in every backup.
 - **BarTender**: the template is copied into `Print\`. **Copy path** buttons on each job give the template and encoding
   database paths for BarTender's file box.
 - **Templates**: Master Templates index, picked automatically by UPC.
@@ -136,7 +139,7 @@ is flagged as a conflict.
 | `serial_registry.py` | Per-UPC registry files with locks |
 | `bartender/` | The small program that has BarTender make the template pictures (`jobmanager/template_pictures.py`) |
 | `config.py`, `config.ini.example` | Paths and port |
-| `jobmanager/` | The smaller modules: holds, the ready checklist, needs attention, ribbon, stock list, template grouping, starter lists, and undoing a half-made job |
+| `jobmanager/` | The smaller modules: holds, the ready checklist, needs attention, ribbon, stock list, inventory, suggestions, template grouping, starter lists, and undoing a half-made job |
 | `jobmanager/proofs/` | Proofs library, the proof PDF, and finding, copying and printing a job's proof |
 | `jobmanager/output/` | EPC encoding and UPC checks, databases, roll plans, QC sheet, checklist, printing the roll sheet |
 | `jobmanager/help/`, `help/` | Help pages, What's new, team tips and page feedback |
