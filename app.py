@@ -72,6 +72,7 @@ from jobmanager import template_zip as TZIP
 from jobmanager.help import help_pages as HELP
 from jobmanager.help import help_store as HELP_STORE
 import update_check as UPDATES
+from jobmanager import compress as COMPRESS
 
 APP_VERSION = "3.21.0"
 DEFAULT_TEMPLATE_DIR = r"Z:\3 Encoding and Printing Files\Master Templates"
@@ -82,6 +83,7 @@ EDITABLE    = ["title", "job_ticket", "customer", "status", "due_date", "notes",
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 250 * 1024 * 1024   # uploads into job folders
+COMPRESS.install(app)                                   # pages and lists go out gzip-compressed
 
 STOP_WAIT_SECONDS = 60          # how long the updater's stop waits for saves and backups to finish
 

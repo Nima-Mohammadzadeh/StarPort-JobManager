@@ -13,6 +13,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Changed
+- Pages and lists are sent compressed, so they load faster on handhelds and other PCs. The Jobs page goes from about 620 KB to 170 KB.
+
 ### Fixed
 - Rewind page: the job's label total counts added data, as the job pane does.
 - Priority list: deleting a job that is on the list closes the gap it left, so the numbers no longer skip.
