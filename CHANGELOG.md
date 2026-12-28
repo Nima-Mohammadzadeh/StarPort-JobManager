@@ -35,7 +35,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ### Changed
 - Ready to run: a job with no UPC and no proof now shows an open Proof line. Choose its proof, or close it with No proof needed.
-- The first start after this update upgrades the database to version 15 and saves a copy of it first. 3.12.0 can't open the upgraded database.
+- The first start after this update upgrades the database to version 15 and saves a copy of it first. 3.17.0 and older can't open the upgraded database.
 
 ### Fixed
 - Error messages say what went wrong in plain words. The technical detail goes to the Job Manager window on the host PC.
