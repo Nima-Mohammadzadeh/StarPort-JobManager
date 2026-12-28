@@ -180,6 +180,8 @@ Nothing here creates a job.
 - **Roll tracker from data file:** cuts a job's data file into rolls. Check the preview before you replace the tracker.
 - **Serial numbers:** look up every range used for a UPC. Only the Encoding Lead reserves or records serials.
 
+**Fill from ticket #** copies an existing job's details into the form, for **Print roll sheet** or **Encoding database**. The job doesn't change, and no new serials are taken.
+
 **Customer data sheets** is for a customer whose labels carry their own numbers instead of a UPC. Set the columns and the first serial once. New job then picks the sheet when you type that customer. It shows the saved prefix and the next label's numbers, so nothing is made up or typed again.
 
 The first serial is the last number the customer ever used, plus 1. Check their last sheet or proof first.
@@ -234,4 +236,7 @@ Mostly for the Encoding Lead.
 | Stock list | Item codes with their label size and inlay |
 | Inlays | Label size and antenna drawing for proofs |
 | Shared settings | Templates folder, default overage and when jobs archive |
+| Suggestions box | Send an idea or a problem, with or without a name |
 | Import old app | Bringing data over from the old app |
+
+The **Suggestions box** is for everyone. **Open suggestions hub** lists them all. **Complete** saves who worked on one and when. **Clear** drops one, and it can be put back for 30 days.

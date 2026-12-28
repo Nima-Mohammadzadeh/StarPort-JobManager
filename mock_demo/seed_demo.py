@@ -316,6 +316,12 @@ for code, width, n in (("AWXFH", '2.56"', 20), ("AXR1", '4.33"', 6)):
 post("/api/ribbon/inventory", {"code": "AXR1", "width": '4.33"', "add": -2})
 post("/api/signout", {})
 
+# Settings > Suggestions box: two open and one completed.
+sent = [post("/api/suggestions", {"text": t, "name": who})["result"] for t, who in (
+    ("Put the label size on the roll sheet in bigger type.", "Priya"), ("A second scanner at the rewind table.", ""),
+    ("Show the due date on the floor page.", "Sam"))]
+post(f"/api/suggestions/{sent[0]}/complete", {"by": "Dana"})
+
 # Tools > Customer data sheets: one that a job uses.
 key = post("/api/custom-sheets", {"customer": "Northline Labs", "first_serial": 1201, "epc_column": "EPC", "operator": "Dana", "columns": [
     {"header": "Prefix", "type": "text", "value": "4E4C5200000000"}, {"header": "Serial", "type": "serial", "digits": 10, "base": "dec"},

@@ -64,6 +64,7 @@ from jobmanager import stock_parts as STOCK
 from jobmanager import ribbon as RIBBON
 from jobmanager import signin as SIGNIN
 from jobmanager import ribbon_stock as RSTOCK
+from jobmanager import suggestions as SUGGEST
 import custom_sheets as CUSTOM
 from jobmanager import data_rolls as DATA_ROLLS
 from jobmanager import template_groups as TGROUPS
@@ -5297,6 +5298,75 @@ def _tool_job(a):
             "label_size": g("label_size"), "due_date": g("due_date"), "quantity": n("quantity"),
             "lpr": n("lpr"), "qty_db": n("qty_db") or None, "start_serial": n("start_serial") or None,
             "overage_pct": overage, "job_number": g("job_ticket") or "TOOL"}
+
+
+TOOL_FILL_FIELDS = ("customer", "job_ticket", "title", "upc", "start_serial", "label_size", "quantity",
+                    "overage_pct", "lpr", "inlay_type", "po_number", "part_number")
+
+
+@app.route("/api/tools/from-ticket")
+def api_tools_from_ticket():
+    """Fill from ticket #: a copy of the newest job with this ticket, for the Tools forms. Changes nothing."""
+    ticket = request.args.get("ticket", "").strip()
+    if not ticket:
+        return err("Enter a ticket number")
+    with DB.connect() as conn:
+        same = _same_ticket(conn, ticket)
+        if not same:
+            return err(f"No job has ticket {ticket}. Check the number, or type the details yourself.", 404)
+        job = _load_job(conn, same[-1]["id"])
+        added = sum(a["quantity"] for a in job_additions(conn, job["id"]))
+    missing = [k for k in ("customer", "quantity", "lpr", "label_size") if not job[k]]
+    if job["upc"] and not job["start_serial"]:
+        missing.append("start_serial")
+    return jsonify({"job_id": job["id"], "job_number": job["job_number"], "status": job["status"],
+                    "archived": bool(job["archived_at"]), "fields": {k: job[k] for k in TOOL_FILL_FIELDS},
+                    "missing": missing, "added": added, "has_serials": bool(job["upc"] and job["start_serial"]),
+                    "others": [j["job_number"] for j in same[:-1]]})
+
+
+# ── Settings: suggestions box and hub (jobmanager/suggestions.py). No sign-in ──
+def _suggestion_call(fn, *args, **kw):
+    """Run fn(conn, ...), save, and answer with the lists and what fn returned."""
+    with DB.connect() as conn:
+        try:
+            result = fn(conn, *args, **kw)
+        except SUGGEST.SuggestionError as e:
+            conn.rollback()
+            return err(e.args[0], e.status)
+        out = SUGGEST.listing(conn)
+        conn.commit()
+    return jsonify({"success": True, "result": result, **out})
+
+
+@app.route("/api/suggestions")
+def api_suggestions():
+    return _suggestion_call(lambda conn: None)
+
+
+@app.route("/api/suggestions", methods=["POST"])
+def api_suggestion_add():
+    data = json_body()
+    return _suggestion_call(SUGGEST.add, text_of(data, "text"), text_of(data, "name"))
+
+
+@app.route("/api/suggestions/clear", methods=["POST"])
+def api_suggestions_clear():
+    """Clear the suggestions in ids; restore=true puts cleared ones back."""
+    data = json_body()
+    return _suggestion_call(SUGGEST.clear, data.get("ids"), actor(), restore=data.get("restore") is True)
+
+
+@app.route("/api/suggestions/<int:sid>/complete", methods=["POST"])
+def api_suggestion_complete(sid):
+    data = json_body()
+    names = [n for n in get_settings()["encoders"].split("\n") if n.strip()]
+    return _suggestion_call(SUGGEST.complete, sid, text_of(data, "by"), text_of(data, "on"), names)
+
+
+@app.route("/api/suggestions/<int:sid>/reopen", methods=["POST"])
+def api_suggestion_reopen(sid):
+    return _suggestion_call(SUGGEST.reopen, sid)
 
 
 # ── Inventory: ribbon rolls (jobmanager/ribbon_stock.py). Signed-in people only ──

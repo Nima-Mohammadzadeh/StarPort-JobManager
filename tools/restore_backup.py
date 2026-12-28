@@ -27,6 +27,7 @@ Rules it never breaks
     Everyone signs in again.
   • The ribbon count here now is kept. The backup's is used only when nothing was ever counted here,
     and reorder points set here are kept either way.
+  • The suggestions box here now is kept. The backup's is used only when there is nothing here.
   • Before changing anything it copies the current database, registry, previews and
     config.ini into a restore_safety_<date> folder next to the app.
   • It refuses while Job Manager is running, and refuses a backup that fails its check
@@ -66,6 +67,7 @@ from jobmanager.output.generators import DATA_SHEETS             # noqa: E402
 from jobmanager import stock_parts as STOCK                          # noqa: E402
 from jobmanager import signin as SIGNIN                              # noqa: E402
 from jobmanager import ribbon_stock as RSTOCK                        # noqa: E402
+from jobmanager import suggestions as SUGGEST                        # noqa: E402
 import migrations as MIG                       # noqa: E402
 from jobmanager.help import help_store as HELP_STORE                # noqa: E402
 import backup                                  # noqa: E402
@@ -270,6 +272,7 @@ def print_plan(p):
     print("  Proofs          : all proofs here are kept, and any only the backup has are added.")
     print("  Stock and Help  : the stock list, Help tips and feedback here are kept too.")
     print("  Ribbon count    : the count here is kept.")
+    print("  Suggestions     : the suggestions here are kept.")
     print("  Sign-in         : the accounts here are kept. Everyone signs in again.")
     if p["conflict"]:
         print("-" * 66)
@@ -568,6 +571,16 @@ def _restore_ribbon(cur, new):
             _insert(new, "ribbon_stock", r)
 
 
+def _restore_suggestions(cur, new):
+    """The suggestions here now replace the backup's. An empty box here leaves the backup's."""
+    if not _cols(cur, "suggestions") or not cur.execute("SELECT 1 FROM suggestions").fetchone():
+        return
+    SUGGEST.init_schema(new)
+    new.execute("DELETE FROM suggestions")
+    for r in cur.execute("SELECT * FROM suggestions"):
+        _insert(new, "suggestions", r)
+
+
 def _restore_signin(cur, new):
     """The accounts here now replace the backup's, and no sign-in is carried over. Where accounts were never set up
     (a new PC, or a current database that can't be read) the backup's are kept."""
@@ -632,6 +645,7 @@ def _build_db(tmp, keep, plan):
             _restore_reminders(cur, new, id_map)
             _restore_stock(cur, new)
             _restore_ribbon(cur, new)
+            _restore_suggestions(cur, new)
             _restore_help(cur, new)
             proofs_added = _restore_proofs(cur, new)
             # Settings: the current ones win (folder paths, schedule), job numbers never go back.
