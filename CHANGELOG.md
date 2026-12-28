@@ -13,6 +13,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Changed
+- Big screens, such as the host PC, show the app larger: 120% from 1800px wide, 110% from 1600px.
+
 ## [3.20.0] - 2026-12-28
 
 ### Added
