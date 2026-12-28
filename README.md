@@ -129,7 +129,7 @@ is flagged as a conflict.
 | `serial_store.py` | Registry + database copy + journal, health, sync |
 | `serial_registry.py` | Per-UPC registry files with locks |
 | `config.py`, `config.ini.example` | Paths and port |
-| `jobmanager/` | The smaller modules: holds, the ready checklist, needs attention, ribbon, stock list, template grouping, starter lists, and undoing a half-made job |
+| `jobmanager/` | The smaller modules: holds, the ready checklist, needs attention, the progress line, the on-time forecast, ribbon, stock list, template grouping, starter lists, and undoing a half-made job |
 | `jobmanager/proofs/` | Proofs library, the proof PDF, and finding, copying and printing a job's proof |
 | `jobmanager/output/` | EPC encoding and UPC checks, databases, roll plans, QC sheet, checklist, printing the roll sheet |
 | `jobmanager/help/`, `help/` | Help pages, What's new, team tips and page feedback |

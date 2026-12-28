@@ -52,14 +52,16 @@ from jobmanager import proof_todo as PTODO
 from jobmanager.proofs import proof_followups as FOLLOW
 from jobmanager.proofs import proof_jobs as PJOBS
 from jobmanager.proofs import proof_files as PFILES
-from safe import inside
+from safe import explain, inside
 from jobmanager.output import rollprint as ROLLPRINT
 from jobmanager import holds as HOLDS
 from jobmanager import job_proof as JPROOF
 import host_stop
 from jobmanager import ready as READY
+from jobmanager import job_progress as PROGRESS
 from jobmanager import epc_sample as SAMPLE
 from jobmanager import attention as ATTN
+from jobmanager import forecast as FORECAST
 from jobmanager.output.checklist_generator import generate_checklist_html
 from jobmanager.lists import CUSTOMERS, LABEL_SIZES, RIBBONS
 from jobmanager import stock_parts as STOCK
@@ -311,6 +313,7 @@ def get_settings() -> dict:
         "encoders":              s.get("encoders", ""),
         "auto_archive_hours":    _number_setting(s, "auto_archive_hours"),
         "auto_archive_cancelled": s.get("auto_archive_cancelled", "1") == "1",
+        "production_hours":      FORECAST.read_hours(s.get(FORECAST.SETTING)),      # None until someone fills them in
     }
 
 
@@ -1362,9 +1365,16 @@ def api_attention():
     """The Needs attention list on the Jobs screen (attention.py): lines to show, and lines hidden with Later."""
     now = datetime.now()
     with DB.connect() as conn:
-        shown, hidden = ATTN.split(conn, ATTN.items(conn, now), now)
+        shown, hidden = ATTN.split(conn, ATTN.items(conn, now, FORECAST.all_open(conn, now)["jobs"]), now)
         conn.commit()
     return jsonify({"items": shown, "hidden": hidden})
+
+
+@app.route("/api/forecasts")
+def api_forecasts():
+    """When each open job is likely to be done, and whether that is on time (forecast.py). Only reads."""
+    with DB.connect() as conn:
+        return jsonify(FORECAST.all_open(conn, datetime.now()))
 
 
 @app.route("/api/attention/hide", methods=["POST"])
@@ -1377,7 +1387,7 @@ def api_attention_hide():
         return err("Enter your name")
     now = datetime.now()
     with DB.connect() as conn:
-        item = next((i for i in ATTN.items(conn, now) if i["key"] == data.get("key")), None)
+        item = next((i for i in ATTN.items(conn, now, FORECAST.all_open(conn, now)["jobs"]) if i["key"] == data.get("key")), None)
         if not item:
             return err("That line has already cleared.", 404)
         ATTN.hide(conn, item, data["mode"], who, now)
@@ -2078,6 +2088,7 @@ def api_job_detail(job_id):
             conn.commit()
         job["proof"] = JPROOF.view(conn, job)
         job["ready"] = _ready_view(conn, job)
+        job["progress"] = _progress(conn, job, rolls, job)
         proof = PJOBS.for_pane(conn, job, datetime.now())
     RIBBON.with_ribbon(job)
     return jsonify({"job": job, "proof": proof, "rolls": rolls, "notes": notes, "files": _list_files(job["folder_path"]),
@@ -2352,6 +2363,11 @@ def _ready_view(conn, job):
         return None
     serials = ", ".join(f"{r['start']:,} to {r['end']:,}" for r in job_serial_ranges(conn, job))
     return READY.view(conn, job, job_total_qty(conn, job) if job["quantity"] else None, serials and f"Serials {serials}")
+
+
+def _progress(conn, job, rolls, seen):
+    """The job's progress line. seen holds the hold, ready and proof already worked out for this answer."""
+    return PROGRESS.view(conn, job, rolls, seen["hold"], seen["ready"], seen["proof"], get_settings()["auto_archive_hours"])
 
 
 def _not_ready(conn, job):
@@ -2776,6 +2792,7 @@ def api_rewind_job(job_id):
         job["proof"] = JPROOF.view(conn, full)
         job["ready"] = _ready_view(conn, full)
         rolls = ensure_rolls(conn, full)
+        job["progress"] = _progress(conn, full, rolls, job)
         notes = _notes(conn, job_id)
     keep = ("roll_number", "quantity", "serial_start", "serial_end", "epc_start", "epc_end", "status",
             "started_at", "started_by", "paused_at", "paused_by", "completed_at", "completed_by", "printer")
@@ -4901,7 +4918,7 @@ def api_settings_save():
     data = json_body()
     allowed = {"btw_template_dir", "default_overage_pct", "backup_dir",
                "backup_interval_hours", "backup_auto", "backup_keep", "rewind_base_url", "printers",
-               "encoders", "auto_archive_hours", "auto_archive_cancelled", "proof_files_look"}
+               "encoders", "auto_archive_hours", "auto_archive_cancelled", "proof_files_look", FORECAST.SETTING}
     for k, label in (("backup_interval_hours", "Hours between backups"), ("backup_keep", "Backups to keep")):
         if data.get(k) not in (None, ""):
             try:
@@ -4917,6 +4934,11 @@ def api_settings_save():
     for k in ("btw_template_dir", "backup_dir", "rewind_base_url"):
         if not isinstance(data.get(k, ""), (str, type(None))):
             return err("Folders and addresses must be text")
+    if FORECAST.SETTING in data:
+        try:
+            data[FORECAST.SETTING] = FORECAST.clean_hours(data[FORECAST.SETTING])
+        except ValueError as e:
+            return err(explain(e))
     with DB.connect() as conn:
         for k, v in data.items():
             if k in allowed:

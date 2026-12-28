@@ -27,6 +27,12 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Proof builder: the notes can be shown on the proof's second page.
 - Proof builder: change the words, size, font, bold, italic and underline of a text item on the label. Double-click it, or click it and press Aa.
 - Proof builder: the Bogle fonts come with Job Manager, so Bogle, Bogle Bold and Bogle Black are always offered, and a new label starts in Bogle. Italic text in Bogle uses Bogle's own italic.
+- Job details, Roll tracking, the floor page and the rewind page show a progress line: created, ready, started, encoding, rewind check, complete and archived, with the date of each step and what to do next. It moves by itself as the job does.
+- Job details: All steps under the line shows times, names and what is still open. Click a step to open where it's done.
+- On-time forecast: each open job shows Ahead of Schedule, On Track, At Risk, Behind Schedule or Insufficient Data, with an estimated finish. It is on the Jobs list, in job details and in Roll tracking.
+- Job details and Roll tracking say how much production time is left, what is slowing the job down, how sure the estimate is and when it was worked out. It is an estimate for encoding only and changes nothing on the job.
+- Needs attention lists jobs that are likely to miss their due date.
+- Settings > Production hours: work days, shifts and days closed. The forecast needs these before it gives a finish time.
 
 ### Changed
 - Ready to run: a job with no UPC and no proof now shows an open Proof line. Choose its proof, or close it with No proof needed.
