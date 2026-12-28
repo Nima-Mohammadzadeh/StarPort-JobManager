@@ -27,6 +27,11 @@ BLOCKED = [
     r"cd mock_demo/site && copy demo.db Z:\x", "grep -rn foo Z:/Proofs",
     "kill $(lsof -ti:5050)", "lsof -ti:5050 | xargs kill -9", "npx kill-port 5050", "taskkill /F /IM python.exe",
     "Stop-Process -Name python", "pkill python",
+    "python -m tools.restore_backup", "python -m tools.seed_serials", "python -m tools.import_old", "python -m update",
+    "python -mtools.restore_backup", "python3.11 app.py", "python3.13 -m tools.restore_backup", "python3.11.exe app.py",
+    "python app.py -m x", "python3.12 - <<'EOF'\nimport app\nEOF",
+    "git clean -fdx", "git clean -fdX", "git clean -X -f", "git clean -d --force -x", "git -C . clean -fdX",
+    "cd mock_demo/site && git clean -fdX ../..",
 ]
 
 ALLOWED = [
@@ -41,6 +46,8 @@ ALLOWED = [
     'git commit -m "Stop reading local.db from Z:\\ and run.bat"',
     "git commit -m \"$(cat <<'EOF'\nUpdates: run.bat waits\n\n- local.db is left alone; python app.py is not run\nEOF\n)\"",
     "cat > notes.md <<'EOF'\nrun.bat\npython app.py uses local.db\nEOF",
+    "python -m http.server", "python3.11 -m pytest -q", "python -m tools.other",
+    "git clean -fd", "git clean -ndX", "git clean -fdx --dry-run", "git clean -fd -- -x", "cd mock_demo/site && git clean -fdx",
     "curl http://127.0.0.1:5051/", "kill $(lsof -ti:5051)", "echo done", "", "pip install -r requirements.txt pytest",
 ]
 
@@ -63,6 +70,17 @@ def test_allows(command):
 ])
 def test_file_paths(path, blocked):
     assert bool(guard.path_problem(path)) is blocked
+
+
+@pytest.mark.parametrize("folder", ["/tmp/repo", r"C:\Users\a\AppData\Local\Temp\repo"])
+def test_a_temp_folder_is_not_the_sandbox(folder):
+    for command in ("python app.py", "cat local.db", f"cat {folder}/config.ini"):
+        assert guard.command_problem(command, folder)
+    assert guard.command_problem("python app.py", folder + "/mock_demo/site") is None
+
+
+def test_pytest_temp_folders_are_still_open():
+    assert guard.command_problem("cat local.db", "/tmp/pytest-of-me/pytest-0/test_x0") is None
 
 
 def run_hook(text):

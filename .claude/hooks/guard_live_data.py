@@ -13,12 +13,12 @@ SHELL_TOOLS = {"Bash", "PowerShell", "Monitor"}
 LIVE_SCRIPTS = {"app.py", "run.bat", "run.sh", "update.py", "update.bat", "revert.bat", "new_install.bat",
                 "seed_serials.py", "seed_serials.bat", "import_old.py", "import_old.bat",
                 "restore_backup.py", "restore_backup.bat"}
-LIVE_MODULES = {"app", "seed_serials", "import_old", "restore_backup"}
+LIVE_MODULES = {"app", "update", "seed_serials", "import_old", "restore_backup"}
 LIVE_FOLDERS = {"serial_registry", "backups"}
 
 SHARE = re.compile(r"(?<![a-z0-9])z:[\\/]|^z:$|^/(?:mnt/|cygdrive/)?z(?:/|$)|10\.44\.4\.15", re.I)
 CODE_DATA = re.compile(r"\blocal\.db|['\"/\\](?:serial_registry|backups)['\"/\\]|(?<![\w/\\])config\.ini(?!\.example)", re.I)
-SAFE_PLACE = re.compile(r"mock_demo/site(?:/|$)|^/tmp/|/appdata/local/temp/|/pytest-of-", re.I)
+SAFE_PLACE = re.compile(r"mock_demo/site(?:/|$)|/pytest-of-", re.I)      # not all of temp: a copy of the app can sit there
 KILL = re.compile(r"\b(?:taskkill|kill|pkill|killall|fuser|stop-process|spps|kill-port)\b", re.I)
 
 INTERPRETERS = {"python", "python3", "py", "pythonw", "bash", "sh", "zsh", "pwsh", "powershell", "cmd", "node", "sqlite3"}
@@ -32,7 +32,37 @@ CD = {"cd", "chdir", "pushd", "set-location", "sl"}
 
 def name_of(word):
     base = re.split(r"[\\/]", word)[-1].lower()
-    return base[:-4] if base.endswith(".exe") else base
+    base = base[:-4] if base.endswith(".exe") else base
+    return "python" if re.fullmatch(r"pythonw?\d+(\.\d+)*|pythonw|py", base) else base
+
+
+def module_of(args):
+    """The module in "python -m tools.restore_backup", or None. A -m after the script belongs to the script."""
+    for i, arg in enumerate(args):
+        if arg.startswith("-m"):
+            return arg[2:] or (args[i + 1] if i + 1 < len(args) else None)
+        if arg.lower().endswith(".py"):
+            return None
+    return None
+
+
+def git_clean_problem(args, in_sandbox):
+    """git clean -x or -X deletes ignored files: the database, registry, backups and config.ini."""
+    i = 0
+    while i < len(args) and args[i].startswith("-"):
+        i += 2 if args[i] in ("-C", "-c") else 1
+    if args[i:i + 1] != ["clean"]:
+        return None
+    rest = args[i + 1:]
+    flags = rest[:rest.index("--")] if "--" in rest else rest
+    if "--dry-run" in flags or any(re.match(r"-[a-zA-Z]*n", f) for f in flags):
+        return None
+    if not any(re.match(r"-[a-zA-Z]*[xX]", f) for f in flags):
+        return None
+    folder = args[args.index("-C") + 1] if "-C" in args[:i] else ""
+    if (safe(folder) if folder else in_sandbox) and not any(".." in a for a in rest):
+        return None
+    return "git clean -x/-X deletes ignored files, which include the database, serial registry and backups"
 
 
 def safe(path):
@@ -102,7 +132,7 @@ def code_problem(code):
     if SHARE.search(code) or CODE_DATA.search(code):
         return "this code opens live data or the live share"
     for found in re.finditer(r"\b(?:import|from)\s+(\w+)|run_path\(\s*['\"]([^'\"]+)", code):
-        if found.group(1) in LIVE_MODULES or name_of(found.group(2) or "") in LIVE_SCRIPTS:
+        if found.group(1) in LIVE_MODULES - {"update"} or name_of(found.group(2) or "") in LIVE_SCRIPTS:
             return "this code starts a script that works on the real install"
     return None
 
@@ -147,7 +177,11 @@ def command_problem(text, cwd="", depth=0):
         script = next((a for a in args if not a.startswith("-")), "") if program in INTERPRETERS else ""
         inline = next((args[i + 1] for i, a in enumerate(args[:-1])
                        if re.match(r"(?:-\w*c|-e|-command|//?c|//?k)$", a, re.I)), None) if program in INTERPRETERS else None
-        module = args[args.index("-m") + 1].split(".")[0] if program.startswith("py") and "-m" in args[:-1] else None
+        module = module_of(args) if program == "python" else None
+        if module and module.startswith("tools."):
+            module = module.split(".")[1]
+        if program == "git" and git_clean_problem(args, in_sandbox):
+            return git_clean_problem(args, in_sandbox)
 
         if inline is not None:
             rest = " ".join(args[args.index(inline):]) if program in SHELLS else inline
