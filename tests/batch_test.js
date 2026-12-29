@@ -96,3 +96,8 @@ test('summary line', () => {
   assert.strictEqual(L.batchSummary(0, 2), '2 rows, 2 need fixing');
   assert.strictEqual(L.batchSummary(1, 0), '1 row ready');
 });
+test('a joined customer name is noted, and the sheet of the name in use is picked', () => {
+  const [r] = check([{customer: 'CDO Tech', title: 'Tag', quantity: '5'}], {custNow: n => n === 'CDO Tech' ? 'CDO' : n, sheets: [{customer: 'CDO'}]});
+  assert.deepStrictEqual(r.errors, []);
+  assert.deepStrictEqual(r.warns.map(w => w.k), ['customer', 'upc']);
+});

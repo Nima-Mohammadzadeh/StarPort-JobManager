@@ -63,6 +63,7 @@ from jobmanager.output.generators import DATA_SHEETS             # noqa: E402
 from jobmanager import printer_loads as LOADS                       # noqa: E402
 from jobmanager import job_changes as CHANGES                        # noqa: E402
 from jobmanager import stock_parts as STOCK                          # noqa: E402
+from jobmanager import customer_names as NAMES                       # noqa: E402
 import migrations as MIG                       # noqa: E402
 from jobmanager import data_files as DFILES                        # noqa: E402
 from jobmanager import questions as ASK                              # noqa: E402
@@ -634,6 +635,7 @@ def _build_db(tmp, keep, plan):
         LINEUP.init_schema(new)                   # and so is the printer line-up
         CARE.init_schema(new)                     # and the printer cleanings
         ASK.init_schema(new)                      # and the questions on jobs at every start
+        NAMES.init_schema(new)                    # joined customer names: made at every start
         if plan["current_readable"]:
             cur = sqlite3.connect(config.DB_PATH); cur.row_factory = sqlite3.Row
         kept = []
@@ -667,6 +669,7 @@ def _build_db(tmp, keep, plan):
             CARE.restore(cur, new)
             _restore_stock(cur, new)
             _restore_help(cur, new)
+            NAMES.restore(cur, new)
             proofs_added = _restore_proofs(cur, new, kept)
             # Settings: the current ones win (folder paths, schedule), job numbers never go back.
             for r in cur.execute("SELECT key, value FROM app_settings"):

@@ -21,3 +21,11 @@ test('the lines under the numbers say only what is there', () => {
   assert.deepStrictEqual(busy, {open: ['1 late, 1 on hold', true], past: ['last one 2026-12-03', false],
     proofs: ['1 to renew, 1 not approved yet', true], templates: ['1 older version', false]});
 });
+test('a joined name becomes the one in use, any other name stays', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'templates', 'index.html'), 'utf8');
+  const custNow = new Function('META', html.match(/^const custNow = .*$/m)[0] + '; return custNow;')({joined_names: {'northwnd retail': 'Northwind Retail'}});
+  assert.strictEqual(custNow(' NORTHWND  Retail '), 'Northwind Retail');
+  assert.strictEqual(custNow('Northwind Retail'), 'Northwind Retail');
+  assert.strictEqual(custNow('constructor'), 'constructor');
+  assert.strictEqual(custNow(null), null);
+});

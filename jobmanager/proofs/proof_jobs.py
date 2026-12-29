@@ -4,9 +4,11 @@ proof_jobs.py: which proof belongs to a job
 A job with a UPC takes the proof with the same UPC (proofs.py). Any job can also have one chosen by a person, kept in
 jobs.proof_id; that is how a job with no UPC gets its proof. The choice is remembered for the customer and item code.
 """
+import json
 import os
 import re
 
+from jobmanager import customer_names as NAMES
 from jobmanager.proofs import proof_library as PLIB
 from jobmanager.proofs import proof_renewals as RENEW
 from jobmanager.proofs import proofs as PROOFS
@@ -20,15 +22,16 @@ def exists(conn, proof_id):
 def remembered(conn, customer, part):
     """The proof for a job with no UPC: the one last chosen for this customer and item code, else this customer's only
     approved proof with that item or client code. None when there is nothing sure to offer."""
-    who, code = (str(customer or "").strip().lower(), str(part or "").strip().lower())
-    if not who or not code:
+    code = str(part or "").strip().lower()
+    if not str(customer or "").strip() or not code:
         return None
+    who = json.dumps([n.strip().lower() for n in NAMES.spellings(customer)])
     r = conn.execute("""SELECT j.proof_id FROM jobs j JOIN proofs p ON p.id=j.proof_id
-                         WHERE lower(j.customer)=? AND lower(j.part_number)=? AND COALESCE(j.upc,'')=''
+                         WHERE lower(j.customer) IN (SELECT value FROM json_each(?)) AND lower(j.part_number)=? AND COALESCE(j.upc,'')=''
                            AND EXISTS (SELECT 1 FROM proof_versions v WHERE v.proof_id=p.id AND v.state != 'superseded') ORDER BY j.id DESC LIMIT 1""", (who, code)).fetchone()
     if r:
         return r[0]
-    rows = conn.execute("""SELECT id FROM proofs p WHERE lower(customer)=? AND (lower(item)=? OR lower(client_item_code)=?)
+    rows = conn.execute("""SELECT id FROM proofs p WHERE lower(customer) IN (SELECT value FROM json_each(?)) AND (lower(item)=? OR lower(client_item_code)=?)
                             AND EXISTS (SELECT 1 FROM proof_versions v WHERE v.proof_id=p.id AND v.state='approved')""", (who, code, code)).fetchall()
     return rows[0][0] if len(rows) == 1 else None
 

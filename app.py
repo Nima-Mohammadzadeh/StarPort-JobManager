@@ -60,14 +60,17 @@ from safe import explain, inside
 from jobmanager.output import rollprint as ROLLPRINT
 from jobmanager import holds as HOLDS
 from jobmanager import printer_loads as LOADS
+from jobmanager import customer_names as NAMES
 from jobmanager import customer_page as CUSTPAGE
 from jobmanager import job_changes as CHANGES
 from jobmanager import job_proof as JPROOF
 from jobmanager import job_open as JOPEN
+from jobmanager import po_jobs as POJOBS
 import host_stop
 from jobmanager import ready as READY
 from jobmanager import overage as OVERAGE
 from jobmanager import roll_stops as STOPS
+from jobmanager import same_order as SAME
 from jobmanager import epc_sample as SAMPLE
 from jobmanager import attention as ATTN
 from jobmanager import job_template as JTPL
@@ -294,6 +297,8 @@ def init_db(create=False):
         CUSTOM.load_all(conn)                # customer data sheets set up in Tools
         LOADS.init_schema(conn)              # what each printer was last given
         CARE.init_schema(conn); CARE.begin(conn, now_str()); conn.commit()   # and when it was last cleaned
+        NAMES.load(conn)                     # customer names a person joined
+        conn.commit()
     print(f"  [DB]   ready (version {v}) → {DB_PATH}")
 
 
@@ -519,6 +524,13 @@ def api_ticket_check():
     return jsonify({"exists": bool(jobs), "jobs": jobs})
 
 
+def customer_now(name):
+    """The name a job gets for a customer name that was typed: the one it was joined to, else as typed. A customer with a
+    data sheet keeps the sheet's own name (go2 / Go2 / cdo / Cdo are one customer each, for folders and grouping)."""
+    now = sheet_customer(name) or NAMES.current(name)
+    return sheet_customer(now) or now
+
+
 def create_job(data: dict) -> tuple[dict, int]:
     """Returns (result, http_status). Used by single and batch creation.
 
@@ -578,13 +590,14 @@ def _read_new_job(data) -> SimpleNamespace:
         ribbon=(g("ribbon") or "")[:40] or None,
         material=_material(g("material")), ribbon_color=_ribbon_name(g("ribbon_color")))
     s.created_by = (g("created_by") or actor() or "")[:40] or None
+    s.not_same_as = SAME.confirmed_ids(data.get("confirm_same_order"))      # earlier jobs someone said this isn't a copy of
     s.job_type = (g("job_type") or ("standard" if s.upc else "special")).lower()
     if s.job_type not in ("standard", "special"):
         raise refuse("Job type must be standard or special", 400)
 
     if not s.customer:
         raise refuse("Customer is required", 400)
-    s.customer = sheet_customer(s.customer) or s.customer     # go2 / Go2 / cdo / Cdo are one customer each (folders, grouping)
+    s.customer = customer_now(s.customer)
     if not s.title:
         raise refuse("Item / title is required", 400)
     if s.job_type == "standard" and not s.upc:
@@ -684,15 +697,20 @@ def _reserve_job_number(build, s):
             if dup:
                 conn.rollback()
                 raise Stop(dup, 409)
+            same = SAME.find(conn, {"customer": s.customer, "po_number": s.po, "upc": s.upc, "title": s.title,
+                                    "part_number": s.part}, JUNK_PO)
+            if not {j["id"] for j in same} <= s.not_same_as:
+                conn.rollback()
+                raise Stop(SAME.question(same), 409)
             job_number = next_job_number(conn)
             ts = now_str()
-            # The ticket, UPC and quantity go in with the reservation so a second request that
-            # arrives while this one is still being built can see it and be refused.
+            # The ticket, PO, item and quantity go in with the reservation so a second request that
+            # arrives while this one is still being built can see it and be refused or asked about.
             cur = conn.execute(
                 "INSERT INTO jobs (job_number, job_ticket, title, customer, upc, quantity, status, created_at, updated_at,"
-                " data_sheet, ready_state) VALUES (?, ?, ?, ?, ?, ?, 'Pending', ?, ?, ?, ?)",
+                " data_sheet, ready_state, po_number, part_number, created_by) VALUES (?, ?, ?, ?, ?, ?, 'Pending', ?, ?, ?, ?, ?, ?, ?)",
                 (job_number, s.ticket, s.title, s.customer, s.upc, s.quantity, ts, ts, s.data_sheet,
-                 "open" if READY_NEW_JOBS else None))
+                 "open" if READY_NEW_JOBS else None, s.po, s.part, s.created_by))
             job_id = cur.lastrowid
             conn.commit()
         except Stop:
@@ -1455,6 +1473,12 @@ def _dedupe(values):
     return sorted(seen.values(), key=str.lower)
 
 
+def _customer_names(on_jobs):
+    """The names New job offers. A joined name is left out, and so is its job folder on Z:."""
+    gone = {NAMES.flat(safe_folder_name(n)) for n in NAMES.lookup()}
+    return NAMES.once(CUSTOMERS + on_jobs + [f for f in _customer_folders() if NAMES.flat(f) not in gone])
+
+
 @app.route("/api/meta")
 def api_meta():
     with DB.connect() as conn:
@@ -1484,7 +1508,7 @@ def api_meta():
         "epc_filters": [[k, filter_text(k)] for k in EPC_FILTERS], "epc_filter_default": DEFAULT_FILTER,
         "db_path": DB_PATH, "registry_dir": SERIAL_REGISTRY_DIR, "z_drive_base": Z_DRIVE_BASE,
         "z_reachable": os.path.isdir(Z_DRIVE_BASE), "z_shared": not Z_IS_DEFAULT,
-        "customers": _dedupe(CUSTOMERS + hist_c + _customer_folders()),
+        "customers": _customer_names(hist_c), "joined_names": NAMES.lookup(),
         "label_sizes": _dedupe(LABEL_SIZES + hist_s + stock_sizes),
         "inlays": inlays, "statuses": STATUSES, "hold_reasons": HOLDS.REASONS, "stop_reasons": STOPS.REASONS,
         "stock": [{"part": p, "size": s, "inlay": i} for p, s, i in stock],
@@ -1563,7 +1587,7 @@ def api_stamp():
                                (SELECT IFNULL(MAX(id), 0) FROM proof_log) pl""").fetchone()
         proofs_open = PTODO.todo(conn, datetime.now())["total"]
     h = {**SS.health(), "registry_gaps": _registry_gap_count["n"]}
-    return jsonify({"stamp": f"{r['c']}|{r['m']}|{r['a']}|{r['p']}|{r['h']}|{r['pl']}|{JTPL.version()}",
+    return jsonify({"joined_names": NAMES.lookup(), "stamp": f"{r['c']}|{r['m']}|{r['a']}|{r['p']}|{r['h']}|{r['pl']}|{JTPL.version()}",
                     "proofs_open": proofs_open, "version": APP_VERSION, "update": UPDATES.available(),
                     "can_update": can_update(),
                     "serials_ok": h["registry_ok"] and not h["conflicts"], "serials": h,
@@ -2104,14 +2128,14 @@ ROLL_SUMMARY = """(SELECT COUNT(*) FROM job_rolls r WHERE r.job_id=j.id) AS roll
                   (SELECT COALESCE(SUM(r.quantity),0) FROM job_rolls r WHERE r.job_id=j.id AND r.status='paused') AS roll_paused_qty"""
 
 
-JOB_SEARCH_COLUMNS = ("job_number", "customer", "title", "job_ticket", "po_number", "upc", "part_number", "inlay_type")
+JOB_HAS_WORD = ("(j.job_number LIKE ? OR j.customer LIKE ? OR j.title LIKE ? OR j.job_ticket LIKE ?"
+                " OR j.po_number LIKE ? OR j.upc LIKE ? OR j.part_number LIKE ? OR j.inlay_type LIKE ?"
+                " OR j.customer IN (SELECT value FROM json_each(?)))")
 
 
-def _job_search(q):
-    """(WHERE clauses, their parameters) for a search typed on Jobs or Archive: every word must be in one of the columns."""
-    words = q.split()
-    clause = "(" + " OR ".join(f"j.{c} LIKE ?" for c in JOB_SEARCH_COLUMNS) + ")"
-    return [clause] * len(words), [f"%{w}%" for w in words for _ in JOB_SEARCH_COLUMNS]
+def _word_params(conn, word):
+    """For JOB_HAS_WORD. A word in one of a customer's joined names finds the jobs under all of them."""
+    return [f"%{word}%"] * 8 + [json.dumps(NAMES.on_jobs(conn, NAMES.holding(word)))]
 
 
 @app.route("/api/jobs")
@@ -2120,12 +2144,13 @@ def api_jobs():
     q    = request.args.get("q", "").strip()
     sql  = f"SELECT j.*, {ROLL_SUMMARY} FROM jobs j WHERE "
     sql += "j.archived_at IS NULL" if view == "active" else "j.archived_at IS NOT NULL"
-    words, params = _job_search(q)
-    sql += "".join(f" AND {w}" for w in words)
+    words = q.split()
+    sql += (" AND " + JOB_HAS_WORD) * len(words)
     sql += " ORDER BY j.created_at DESC"
     if view != "active":
         sql += " LIMIT 500"
     with DB.connect() as conn:
+        params = [p for word in words for p in _word_params(conn, word)]
         rows = READY.attach(conn, HOLDS.attach(conn, [dict(r) for r in conn.execute(sql, params)]))
     return jsonify({"jobs": rows})
 
@@ -2143,12 +2168,14 @@ ARCHIVE_SORTS = {
 }
 
 
-def _archive_query(a):
+def _archive_query(conn, a):
     """WHERE clause, its parameters and ORDER BY for the Archive filters in request args a."""
-    words, params = _job_search(a.get("q", ""))
-    where = ["j.archived_at IS NOT NULL", *words]
+    where, params = ["j.archived_at IS NOT NULL"], []
+    for word in a.get("q", "").split():
+        where.append(JOB_HAS_WORD); params += _word_params(conn, word)
     if a.get("customer"):
-        where.append("j.customer = ? COLLATE NOCASE"); params.append(a["customer"])
+        where.append("j.customer IN (SELECT value FROM json_each(?))")
+        params.append(json.dumps(NAMES.on_jobs(conn, NAMES.spellings(a["customer"]))))
     if a.get("status"):
         where.append("j.status = ?"); params.append(a["status"])
     if re.fullmatch(r"\d{4}-\d{2}-\d{2}", a.get("from", "")):
@@ -2163,9 +2190,8 @@ def _archive_query(a):
 def _archive_meta(conn):
     """Customer and status choices for the Archive filters."""
     return {
-        "customers": [r[0] for r in conn.execute(
-            "SELECT DISTINCT customer FROM jobs WHERE archived_at IS NOT NULL AND customer IS NOT NULL "
-            "ORDER BY customer COLLATE NOCASE")],
+        "customers": NAMES.once(r[0] for r in conn.execute(
+            "SELECT DISTINCT customer FROM jobs WHERE archived_at IS NOT NULL AND customer IS NOT NULL")),
         "statuses": [r[0] for r in conn.execute(
             "SELECT DISTINCT status FROM jobs WHERE archived_at IS NOT NULL ORDER BY status")]}
 
@@ -2182,8 +2208,8 @@ def api_archive_list():
         page = max(1, int(a.get("page", 1)))
     except ValueError:
         return err("Bad page or size")
-    w, params, order = _archive_query(a)
     with DB.connect() as conn:
+        w, params, order = _archive_query(conn, a)
         total = conn.execute(f"SELECT COUNT(*) FROM jobs j WHERE {w}", params).fetchone()[0]
         pages = max(1, -(-total // size)); page = min(page, pages)
         ids = [r[0] for r in conn.execute(
@@ -2211,8 +2237,8 @@ ARCHIVE_EXPORT_COLS = [("Ticket", "job_ticket"), ("Job number", "job_number"), (
 def api_archive_export():
     """Every archived job that matches the Archive filters, as a CSV file for Excel (no paging)."""
     import csv
-    w, params, order = _archive_query(request.args)
     with DB.connect() as conn:
+        w, params, order = _archive_query(conn, request.args)
         rows = conn.execute(f"SELECT j.* FROM jobs j WHERE {w} ORDER BY {order} LIMIT ?",
                             params + [ARCHIVE_EXPORT_MAX]).fetchall()
     buf = io.StringIO()
@@ -2250,13 +2276,14 @@ def api_customer():
     past_limit = max(1, min(1000, request.args.get("past", 10, type=int)))
     with DB.connect() as conn:
         every = CUSTPAGE.names(conn)
-        spelled = sorted((n for n in every if CUSTPAGE.same(n, name)), key=lambda n: (-every[n], n))
+        mine = CUSTPAGE.family(name, every)
+        chosen = next((NAMES.current(n) for n in mine if NAMES.flat(n) in NAMES.lookup()), None)      # the name people picked for it
+        spelled = sorted((n for n in every if n in mine), key=lambda n: (n != chosen, -every[n], n))
         active, past, past_total, last = CUSTPAGE.jobs(conn, spelled, past_limit)
         rows = {r["id"]: dict(r) for r in conn.execute(
             f"SELECT j.*, {ROLL_SUMMARY} FROM jobs j WHERE j.id IN (SELECT value FROM json_each(?))", (json.dumps(active + past),))}
         rows = {r["id"]: r for r in READY.attach(conn, HOLDS.attach(conn, list(rows.values())))}
         used = CUSTPAGE.job_templates(conn, spelled)
-        mine = spelled or [name]
         proofs = PLIB.listed(conn, CUSTPAGE.proof_ids(conn, mine), datetime.now())
         for p in proofs:
             p["filed_under"] = None if any(CUSTPAGE.same(p["customer"], s) for s in mine) else p["customer"]
@@ -2266,7 +2293,8 @@ def api_customer():
     pics, paths = _pics(), {r["id"]: r["file_path"] for r in index}
     for t in templates:
         t["has_thumb"] = bool(PICS.find(pics[0], t["id"], paths[t["id"]], pics[1]))
-    return jsonify({"name": spelled[0] if spelled else name, "also": spelled[1:], "open": [rows[i] for i in active],
+    title = chosen or (spelled[0] if spelled else name)
+    return jsonify({"name": title, "also": [n for n in spelled if n != title], "open": [rows[i] for i in active],
                     "past": [rows[i] for i in past], "past_total": past_total, "last": last,
                     "proofs": proofs, "templates": templates, "sheets": sheets})
 
@@ -2323,7 +2351,7 @@ def api_batch_create():
         default_overage = _overage(get_settings()["default_overage_pct"])
     except ValueError:
         default_overage = 0
-    results = []
+    results, made_ids = [], []
     for i, row in enumerate(rows):
         if not isinstance(row, dict):
             results.append({"row": i, "ok": False, "job_number": None, "job_id": None, "rolls": 0, "template": None,
@@ -2333,7 +2361,7 @@ def api_batch_create():
         if row.get("overage_pct") in (None, ""):
             row["overage_pct"] = default_overage
         if not row.get("upc") and not row.get("data_sheet") and row.get("job_type") != "standard":
-            row["data_sheet"] = sheet_for_customer(str(row.get("customer") or ""))
+            row["data_sheet"] = sheet_for_customer(customer_now(str(row.get("customer") or "").strip()))
         picked = None
         if not row.get("template_id") and not row.get("no_template"):
             m = match_templates_fresh(text_of(row, "upc"), text_of(row, "customer"),
@@ -2341,16 +2369,21 @@ def api_batch_create():
             if m["auto_id"] and m["confidence"] in ("upc", "history"):
                 row["template_id"] = m["auto_id"]
                 picked = next(c["file_name"] for c in m["candidates"] if c["id"] == m["auto_id"])
+        if isinstance(row.get("confirm_same_order"), list):      # already asked about, together with the rows above it
+            row["confirm_same_order"] += made_ids
         try:
             res, code = create_job(row)
         except Exception as e:
             res, code = {"error": str(e)}, 500
         made = code == 201
+        if made:
+            made_ids.append(res["job"]["id"])
         results.append({"row": i, "ok": made, "job_number": res.get("job_number"),
                         "job_id": (res.get("job") or {}).get("id") if made else None,
                         "rolls": res.get("rolls", 0) if made else 0,
                         "template": picked if code == 201 and (res.get("job") or {}).get("template_path") else None,
                         "error": res.get("error"), "duplicate_of": res.get("duplicate_of"),
+                        "same_order": res.get("same_order"),
                         "warnings": res.get("warnings", [])})
     ok = sum(r["ok"] for r in results)
     return jsonify({"results": results, "created": ok, "failed": len(results) - ok})
@@ -2392,6 +2425,7 @@ def api_job_detail(job_id):
             r["lined_up"] = lined.get(r["roll_number"]) if r["status"] == "pending" else None
         notes = _notes(conn, job_id)
         additions = job_additions(conn, job_id)
+        job["po_jobs"] = POJOBS.view(conn, job, clean_po, lambda j: job_total_qty(conn, j))
         ranges = job_serial_ranges(conn, job)
         total = job_total_qty(conn, job) if job["quantity"] else None
         job["hold"] = HOLDS.view(conn, job)
@@ -2510,6 +2544,8 @@ def _edit_job(job_id, data, put_back=None):
             return err(f"{put_back[1]['label']} was changed again after this, so it wasn't put back.", 409)
         if before and was and (since := JOPEN.saved_since(conn, before, was, EDIT_BOXES)):
             return err("Not saved. Someone else saved this job while you had it open.", 409, saved=since)
+        if before and saved.get("customer") and NAMES.flat(saved["customer"]) != NAMES.flat(before["customer"]):
+            saved["customer"] = vals[sets.index("customer=?")] = customer_now(saved["customer"])      # as New job does
         who = text_of(data, "operator")[:40] or actor()
         if before:
             new_ticket = (saved["job_ticket"] if "job_ticket" in data else before.get("job_ticket")) or ""
@@ -3960,6 +3996,14 @@ def api_custom_sheet_preview():
         return err(e.args[0])
 
 
+def _save_sheet(d, who, key=None):
+    """A sheet for a joined name would never be picked: jobs use the other name now."""
+    name = text_of(d, "customer")
+    if NAMES.flat(NAMES.current(name)) != NAMES.flat(name):
+        raise CUSTOM.SheetError(f"{name} is joined to {NAMES.current(name)}. Set the sheet up for {NAMES.current(name)}.")
+    return CUSTOM.save(d, who=who, key=key)
+
+
 def _custom_sheet_change(change, message, code=200):
     """Run one change to the customer data sheets and log it under the name that was typed."""
     data = json_body()
@@ -3976,12 +4020,12 @@ def _custom_sheet_change(change, message, code=200):
 
 @app.route("/api/custom-sheets", methods=["POST"])
 def api_custom_sheet_add():
-    return _custom_sheet_change(lambda d, who: CUSTOM.save(d, who=who), lambda s: f"{s['customer']} data sheet added", 201)
+    return _custom_sheet_change(_save_sheet, lambda s: f"{s['customer']} data sheet added", 201)
 
 
 @app.route("/api/custom-sheets/<key>", methods=["PUT"])
 def api_custom_sheet_change(key):
-    return _custom_sheet_change(lambda d, who: CUSTOM.save(d, who=who, key=key), lambda s: f"{s['customer']} data sheet changed")
+    return _custom_sheet_change(lambda d, who: _save_sheet(d, who, key), lambda s: f"{s['customer']} data sheet changed")
 
 
 @app.route("/api/custom-sheets/<key>/retire", methods=["POST"])
@@ -3993,6 +4037,60 @@ def api_custom_sheet_retire(key):
 @app.route("/api/custom-sheets/<key>", methods=["DELETE"])
 def api_custom_sheet_delete(key):
     return _custom_sheet_change(lambda d, who: {"customer": CUSTOM.delete(key)}, lambda s: f"{s['customer']} data sheet deleted")
+
+
+# ── Customer names: which ones are the same company (customer_names.py) ──────
+def _has_sheet(name):
+    """Retired sheets count too: one can be turned back on."""
+    return any(NAMES.flat(c["customer"]) == NAMES.flat(name) for c in list(DATA_SHEETS.values()))
+
+
+@app.route("/api/customer-names")
+def api_customer_names():
+    """Names that look like the same company, and what people chose before."""
+    with DB.connect() as conn:
+        counts = CUSTPAGE.names(conn)
+        folders = {NAMES.flat(safe_folder_name(n)) for n in [*counts, *CUSTOMERS, *NAMES.lookup()]}     # a name's own job folder is not another name
+        others = CUSTOMERS + [f for f in _customer_folders() if NAMES.flat(f) not in folders and not f.startswith("_")]
+        return jsonify({"suggestions": NAMES.suggestions(conn, counts, others, _has_sheet), "chosen": NAMES.chosen(conn)})
+
+
+def _names_change(change, code=200):
+    """Run change(conn, data, who, ts), which returns the line for the activity log. One at a time: two people can
+    choose at once."""
+    data = json_body()
+    who = (text_of(data, "operator") or actor() or "")[:40]
+    try:
+        with DB.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            log_activity(conn, "customer", None, change(conn, data, who, now_str()), who)
+            conn.commit()
+            NAMES.load(conn)
+    except NAMES.NameProblem as e:
+        return err(str(e), e.status)
+    return jsonify({"success": True, "joined_names": NAMES.lookup()}), code
+
+
+@app.route("/api/customer-names", methods=["POST"])
+def api_customer_names_join():
+    """{"name", "goes_by"}: use goes_by for name from now on. With "different": true they are not the same customer."""
+    def change(conn, d, who, ts):
+        name, goes_by = (" ".join(text_of(d, k).split()) for k in ("name", "goes_by"))
+        if d.get("different") is True:
+            NAMES.keep_apart(conn, name, goes_by, who, ts)
+            return f"{name} and {goes_by} marked as different customers"
+        known = [*CUSTPAGE.names(conn), *CUSTOMERS, *_customer_folders()]
+        NAMES.join(conn, name, goes_by, who, ts, known, _has_sheet)
+        return f"Customer name {name} joined to {goes_by}"
+    return _names_change(change, 201)
+
+
+@app.route("/api/customer-names/<int:row_id>/undo", methods=["POST"])
+def api_customer_names_undo(row_id):
+    def change(conn, d, who, ts):
+        r = NAMES.undo(conn, row_id, who, ts)
+        return f"{r['name']} is no longer {'joined to' if r['joined'] else 'marked as different from'} {r['goes_by']}"
+    return _names_change(change)
 
 
 @app.route("/api/jobs/<int:job_id>/template", methods=["POST"])
@@ -4300,6 +4398,7 @@ def api_upc(upc):
     with DB.connect() as conn:
         prev = conn.execute("""SELECT customer, label_size, inlay_type, lpr, title, part_number, ribbon, epc_filter
         FROM jobs WHERE upc=? ORDER BY id DESC LIMIT 1""", (upc,)).fetchone()
+        prev = {**dict(prev), "customer": NAMES.current(prev["customer"])} if prev else None
     proof = None                     # what the approved proof says about the ribbon, for the New Job form
     try:
         p = PROOFS.find(upc, request.args.get("customer"))["proof"]
@@ -4315,7 +4414,7 @@ def api_upc(upc):
                     "registry_ok": h["registry_ok"],
                     "last_alloc": ({"job_number": last["job_number"], "end": last["end"],
                                     "date": (last["when"] or "")[:10], "note": last["note"]} if last else None),
-                    "last_job": dict(prev) if prev else None, "proof": proof})
+                    "last_job": prev, "proof": proof})
 
 
 # ── Stock list: STK part number -> label size and inlay (stock_parts.py) ───────
@@ -4560,6 +4659,8 @@ def _upc_forms(upc):
 
 def match_templates(upc="", customer="", label_size="", part_number="", limit=8):
     upc, part_number = (upc or "").strip(), (part_number or "").strip()
+    called = NAMES.spellings(customer) if (customer or "").strip() else []       # files are still named after a joined name
+    c_norms, c_tok = {_norm(n) for n in called} - {""}, set().union(*map(_tokens, called))
     with DB.connect() as conn:
         rows = [dict(r) for r in conn.execute("SELECT id, name, file_path FROM btw_templates WHERE active=1")]
         used_upc, used_cust = {}, {}
@@ -4570,11 +4671,10 @@ def match_templates(upc="", customer="", label_size="", part_number="", limit=8)
                 base = base.split(" - ", 1)[1] if base.startswith("JOB-") and " - " in base else base
                 if upc and r["upc"] == upc:
                     used_upc[base.lower()] = used_upc.get(base.lower(), 0) + 1
-                if customer and _norm(r["customer"]) == _norm(customer):
+                if _norm(r["customer"]) in c_norms:
                     used_cust[base.lower()] = used_cust.get(base.lower(), 0) + 1
 
     forms = _upc_forms(upc) if re.fullmatch(r"\d{12}|\d{14}", upc) else {"exact": [], "variant": []}
-    c_norm, c_tok = _norm(customer), _tokens(customer)
     sizes = _sizes(label_size)
     out = []
     for t in rows:
@@ -4592,7 +4692,7 @@ def match_templates(upc="", customer="", label_size="", part_number="", limit=8)
         if used_upc.get(fname.lower()):
             score += 150; why.append("Used before for this UPC")
         tc = _norm(t_cust)
-        if c_norm and tc and (tc == c_norm or tc in c_norm or c_norm in tc):
+        if tc and any(tc in c or c in tc for c in c_norms):
             score += 40; why.append("Customer")
         elif c_tok and c_tok & _tokens(t_cust + " " + t["name"]):
             score += 20; why.append("Customer (partial)")
@@ -4853,7 +4953,7 @@ def _tpl_with_versions(items):
     groups, by_id = TGROUPS.by_label(every, who), {r["id"]: r for r in every}
     for t in items:
         row = by_id.get(t["id"])
-        t["customer"] = who(t["name"], t["folder"], t["file_name"])
+        t["customer"] = NAMES.current(who(t["name"], t["folder"], t["file_name"]))
         t["newer"] = _tpl_newer_public(TGROUPS.newer(row, groups, os.path.isfile, who)) if row else None
     return items
 
@@ -4870,7 +4970,7 @@ def api_templates():
     a = request.args
     q = a.get("q", "").strip()
     folder = a.get("folder")
-    customer = TGROUPS.key(a.get("customer"))
+    customer = TGROUPS.key(NAMES.current(a.get("customer")))
     sort = a.get("sort") if a.get("sort") in ("name", "modified", "size", "used") else "name"
     desc = a.get("dir") == "desc"
     sql, params = "SELECT * FROM btw_templates WHERE active=1", []
@@ -4886,7 +4986,7 @@ def api_templates():
     pics = _pics()
     items = [_tpl_public(r, root, pics, used) for r in rows]
     if customer:
-        items = [t for t in items if TGROUPS.key(who(t["name"], t["folder"], t["file_name"])) == customer]
+        items = [t for t in items if TGROUPS.key(NAMES.current(who(t["name"], t["folder"], t["file_name"]))) == customer]
     if folder is not None:
         if folder == ".":
             items = [t for t in items if t["folder"] == ""]
@@ -4918,7 +5018,7 @@ def api_template_customers():
         rows = _tpl_index(conn)
         who = _tpl_who(conn, rows)
     return jsonify({"root": root, "root_ok": os.path.isdir(root), "total": len(rows),
-                    "customers": TGROUPS.customers(rows, who)})
+                    "customers": TGROUPS.customers(rows, who, NAMES.current)})
 
 
 @app.route("/api/templates/folders")

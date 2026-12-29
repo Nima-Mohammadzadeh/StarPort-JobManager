@@ -17,6 +17,7 @@ from datetime import datetime
 from config import PROOF_ROOT, PROOF_REGISTRY
 from jobmanager.output.generators import safe_folder_name, upc_check_digit
 from jobmanager.proofs import proof_renewals as RENEW
+from jobmanager import customer_names as NAMES
 from safe import PlainError
 
 STATE_LABEL = {"draft": "Draft", "awaiting": "Awaiting approval", "approved": "Approved", "superseded": "Superseded"}
@@ -154,7 +155,7 @@ def customer_key(name):
 
 def customers_fit(a, b):
     """The same customer, or one of them is blank."""
-    a, b = customer_key(a), customer_key(b)
+    a, b = customer_key(NAMES.current(a)), customer_key(NAMES.current(b))
     return not (a and b) or a == b
 
 
@@ -163,8 +164,13 @@ def _check_pdf(pdf):
         raise ProofError("That file is not a PDF.")
 
 
+def taken(conn, customer, item):
+    """The id of the proof this customer already has for the item, under any of their joined names, or None."""
+    return next((i for n in NAMES.spellings(customer) if (i := _taken(conn, n, item))), None)
+
+
 def _taken(conn, customer, item, except_id=None):
-    """The id of the proof this customer already has for the item, or None."""
+    """The same for exactly this name. Two proofs made before their names were joined can still be edited."""
     r = conn.execute("SELECT id FROM proofs WHERE lower(customer)=lower(?) AND lower(item)=lower(?) AND id IS NOT ?",
                      (customer, item, except_id)).fetchone()
     return r["id"] if r else None
@@ -308,7 +314,7 @@ def add_proof(conn, fields, pdf, who, now, note=""):
     if not f.get("customer") or not f.get("item"):
         raise ProofError("A proof needs a customer and an item.")
     _check_pdf(pdf)
-    if _taken(conn, f["customer"], f["item"]):
+    if taken(conn, f["customer"], f["item"]):
         raise ProofError(DUPLICATE, 409)
     if not f.get("kind"):
         f["kind"] = "upc" if re.fullmatch(r"\d{12,13}", f["item"]) else "item"
@@ -564,7 +570,7 @@ def save_draft(conn, proof_id, spec, base, who, now, request=None):
         raise ProofError("Enter the customer and a UPC, item number or description before saving.")
     ts = _ts(now)
     if proof_id is None:
-        other = _taken(conn, f["customer"], f["item"])
+        other = taken(conn, f["customer"], f["item"])
         if other:
             raise ProofError(DUPLICATE, 409, proof_id=other)
         f = {k: f.get(k) for k in FIELDS}
@@ -759,7 +765,7 @@ def _documents(conn):
 
     for p in conn.execute("SELECT * FROM proofs"):
         doc = docs[p["id"]] = {"text": [], "sizes": set(), "pf": []}
-        add(doc, *(p[k] for k in FIELDS if k != "kind"), shown_size(p["label_size"]), _KIND_TO_SHEET.get(p["kind"]),
+        add(doc, *(p[k] for k in FIELDS if k != "kind"), *NAMES.spellings(p["customer"]), shown_size(p["label_size"]), _KIND_TO_SHEET.get(p["kind"]),
             p["updated_at"][:10])
         if p["width"] is not None and p["height"] is not None:
             doc["sizes"].add((p["width"], p["height"]))
@@ -826,7 +832,8 @@ def search(conn, q="", state="", customer="", label_size="", kind="", sort="cust
         where.append("EXISTS (SELECT 1 FROM proof_versions v WHERE v.proof_id=p.id AND v.state=? AND v.state != 'superseded')")
         args.append(state)
     if customer:
-        where.append("lower(p.customer)=lower(?)"); args.append(customer)
+        where.append("lower(trim(p.customer)) IN (SELECT value FROM json_each(?))")
+        args.append(json.dumps([n.strip().lower() for n in NAMES.spellings(customer)]))
     if label_size:
         conn.create_function("shown_size", 1, shown_size, deterministic=True)
         where.append("lower(shown_size(p.label_size))=lower(shown_size(?))"); args.append(label_size)
@@ -842,13 +849,13 @@ def search(conn, q="", state="", customer="", label_size="", kind="", sort="cust
     pages = max(1, math.ceil(total / per))
     page = min(pages, max(1, int(page or 1)))
     order = _SORTS.get(sort, _SORTS["customer"]).format(d="DESC" if desc else "ASC")
-    rows = conn.execute(f"SELECT * FROM ({_BASE}) p{cond} ORDER BY lower(p.customer)=lower(?) DESC, {order}, p.id LIMIT ? OFFSET ?",
-                        (*args, first.strip(), per, (page - 1) * per)).fetchall()
+    rows = conn.execute(f"SELECT * FROM ({_BASE}) p{cond} ORDER BY lower(trim(p.customer)) IN (SELECT value FROM json_each(?)) DESC, {order}, p.id LIMIT ? OFFSET ?",
+                        (*args, json.dumps([n.strip().lower() for n in NAMES.spellings(first)] if first.strip() else []), per, (page - 1) * per)).fetchall()
     distinct = lambda col: [r[0] for r in conn.execute(
         f"SELECT MIN({col}) FROM proofs WHERE {col} IS NOT NULL AND {col} != '' "
         f"GROUP BY lower({col}) ORDER BY lower({col})")]
     return {"proofs": _listed(conn, rows, now),
-            "total": total, "page": page, "pages": pages, "per": per, "customers": distinct("customer"),
+            "total": total, "page": page, "pages": pages, "per": per, "customers": NAMES.once(distinct("customer")),
             "sizes": sorted({shown_size(s) for s in distinct("label_size")}, key=str.lower),
             "close": close and total > 0}
 
@@ -904,8 +911,7 @@ def for_job(proofs, upc, customer, proof_id=None):
 
 
 def same_customer(p, customer):
-    who = str(customer or "").strip().lower()
-    return bool(who) and (p["customer"] or "").strip().lower() == who
+    return NAMES.same(p["customer"], customer)
 
 
 def open_count(conn):

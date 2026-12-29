@@ -231,7 +231,7 @@ def _public(conn, r):
         codes = {PLIB._upc_digits(d) for d in re.findall(r"(?<!\d)\d{12,14}(?!\d)", os.path.basename(r["path"]))} - {""}
         fields["item"] = codes.pop() if len(codes) == 1 else None
     signed = _signed(conn, hints.get("pf"))
-    pid = signed["proof_id"] if signed else fields["customer"] and fields["item"] and PLIB._taken(conn, fields["customer"], fields["item"])
+    pid = signed["proof_id"] if signed else fields["customer"] and fields["item"] and PLIB.taken(conn, fields["customer"], fields["item"])
     p = pid and conn.execute("SELECT id, customer, item FROM proofs WHERE id=?", (pid,)).fetchone()
     try:
         folder = os.path.relpath(os.path.dirname(r["path"]), PLIB.PROOF_ROOT or ".")

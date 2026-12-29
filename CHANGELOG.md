@@ -56,6 +56,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Job details and Roll tracking say who else has the job open or is editing it, by the name set on their PC. It is only a warning: nobody is locked out. It goes away when they close the job, or within 2 minutes if their PC drops off.
 - Edit job: if someone else saves the job while you are typing, the window shows what they changed before you can save. Boxes you didn't touch take their change. For a box you both changed, you choose.
 - Jobs: ask one person a question about a job or a roll. Type it where notes go, press Ask someone and pick a name. It stays in Needs attention until it is answered, on top for that person. The answer goes back to whoever asked and stays on the job.
+- New job and Batch add ask before making a job when the same customer, PO and item are already on another ticket. The question shows the earlier job and opens it. No serials are taken until someone says it's a new order. Blank POs and cancelled jobs are never asked about.
+- Job details: a job whose PO has other jobs shows them all under "Jobs on PO", with how many jobs and labels are done, what is on hold and the latest due date. Click one to open it. Finished and archived jobs count, cancelled ones don't. Only the same customer's jobs are shown.
+- One name per customer, in Tools, Customer names. It lists customer names that look like the same company and you pick the one to use. New job, search and the customer lists use it from then on. You can also join two names yourself, and undo any of it.
 
 ### Changed
 - Proof builder: the rewind box under Print settings is now a list under Encoding. A rewind already typed as words, such as "Out, top first", is kept. Anything else, such as a position number, has to be picked again.
@@ -78,6 +81,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Roll tracking: opening a job during a background refresh could switch back to the job before it.
 - A UPC scanned into Quantity is refused in New job, Batch add, Add data and Tools, before any serials are taken. One job can have at most 9,999,999 labels.
 - Batch add: the reason a row was not created stays on the row.
+- Batch add: a row that wasn't created keeps its red note saying why. The note disappeared right away for anything but a repeated ticket.
 
 ## [4.2.0] - 2026-12-29
 

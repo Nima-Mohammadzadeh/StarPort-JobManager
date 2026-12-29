@@ -77,6 +77,7 @@ Click a job to open it on the right.
 - **⋯** has Put on hold, Print roll sheet, Print packing list, Add data, Add to priority, Archive and Set status.
 - **Notes** are for the next person. Tick **Important** to show one at the top of Roll tracking.
 - **History** lists what happened to the job, with the old and new value of each changed detail. **Put back** returns the old value. Quantity and labels per roll are only shown, because the serials and data files go with them.
+- **Jobs on PO** shows the customer's other jobs on the same PO: labels done, what is on hold and the last due date. Click one to open it.
 - **Files** has the job's files. Click a path to copy it for BarTender.
 
 ### Find a ticket from any screen {#find-ticket}
@@ -109,6 +110,8 @@ The button at the top left goes back to the screen you came from.
 
 A UPC scanned into **Quantity** is refused. A job of more than 500,000 labels asks you to check the quantity first. The number is in Settings, under Shared settings.
 
+**You may already have this order** means the same customer, PO and item are on another ticket. Press **Open** to look at that job, or **It's a new order** to go on. No serials are taken until you answer.
+
 The filter value can't be changed after the job is made, because the data file already has it. Cancel the job and make a new one.
 
 **Overage %** may show what earlier jobs of the same material and label size lost, and suggest a number. Press **Use** to take it, or keep your own. It needs five finished jobs where every stop has a **Damaged labels** count, so type 0 when none were damaged.
@@ -123,7 +126,7 @@ Then close the [Ready to run](#help/guide/ready) checks.
 2. Paste rows from Excel.
 3. Fix anything marked, then press **Create jobs**.
 
-Rows that weren't created stay there to fix and try again.
+Rows that weren't created stay there to fix and try again. Rows that may already be ordered are asked about together, after the others are made.
 
 ### Ready to run checklist {#ready}
 
@@ -378,6 +381,22 @@ Nothing here creates a job.
 **Customer data sheets** is for a customer whose labels carry their own numbers instead of a UPC. Set the columns and the first serial once. New job then picks the sheet when you type that customer. It shows the saved prefix and the next label's numbers, so nothing is made up or typed again.
 
 The first serial is the last number the customer ever used, plus 1. Check their last sheet or proof first.
+
+### Customer names {#customer-names}
+
+When a customer has been typed in more than one way, join the names in **Tools > Customer names**.
+
+1. Look through **Are these the same customer?** Click a name to see its jobs and proofs.
+2. Press **Use this name** beside the right one and enter your name. Press **They're different** if they are two customers.
+3. For names that don't look alike, such as an old company name, use **Join two names yourself**.
+
+From then on:
+
+- New job changes the old name to the one you picked. It also picks the proofs and templates filed under either name.
+- Searching for one name finds the jobs and proofs of both. They share one customer page and one group in the jobs list.
+- Older jobs, proofs, files and folders keep the name they had. New jobs go in the folder of the name you picked.
+
+**Undo** is under **Chosen before**. Jobs made in the meantime keep the name they got. A customer with a data sheet keeps that name, so its numbers stay together.
 
 ### Settings {#settings}
 
