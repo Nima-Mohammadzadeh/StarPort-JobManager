@@ -4,6 +4,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Job list copy, {{ saved.strftime('%m/%d %H:%M') }}</title>
 <style>
+:root{--r-lg:8px;--r:6px}
 *{box-sizing:border-box}
 body{margin:0;font:15px/1.45 "Segoe UI",system-ui,Arial,sans-serif;color:#1B2A2F;background:#EEF2F3}
 main{max-width:1180px;margin:0 auto;padding:16px 20px 60px}
@@ -12,14 +13,14 @@ h1{font-size:22px;margin:0}h2{font-size:17px;margin:26px 0 8px}h3{font-size:17px
 .top.old{background:#F9E2E0;border-color:#B3322B;color:#7A2626}
 .top>div{max-width:1140px;margin:0 auto;display:flex;gap:6px 18px;align-items:center;flex-wrap:wrap}
 .top p{margin:0;flex:1 1 420px}.when{font-size:17px;font-weight:700}
-button{font:inherit;font-size:14px;padding:6px 12px;border:1px solid #8FA3A8;border-radius:6px;background:#fff;color:#1B2A2F;cursor:pointer}
+button{font:inherit;font-size:14px;padding:6px 12px;border:1px solid #8FA3A8;border-radius:var(--r);background:#fff;color:#1B2A2F;cursor:pointer}
 button:focus-visible,a:focus-visible{outline:2px solid #0F766E;outline-offset:2px}
 table{width:100%;border-collapse:collapse;background:#fff}
 th,td{text-align:left;vertical-align:top;padding:6px 9px;border:1px solid #CBD6D9}
 th{font-size:12.5px;background:#E2E9EB}
 .num{font-family:Consolas,monospace;white-space:nowrap}
 a{color:#0B5A54}
-.job{background:#fff;border:1px solid #CBD6D9;border-radius:8px;padding:14px 16px;margin:0 0 14px;scroll-margin-top:110px;overflow-x:auto}
+.job{background:#fff;border:1px solid #CBD6D9;border-radius:var(--r-lg);padding:14px 16px;margin:0 0 14px;scroll-margin-top:110px;overflow-x:auto}
 .head{display:flex;gap:4px 12px;align-items:baseline;flex-wrap:wrap}.head button{margin-left:auto}
 .st{font-weight:650}.late{color:#B3322B;font-weight:700}
 .stop{margin:8px 0;padding:7px 11px;border-left:5px solid #B3322B;background:#F9E2E0;color:#7A2626;font-weight:600}
