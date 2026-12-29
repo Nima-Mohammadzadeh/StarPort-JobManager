@@ -227,7 +227,12 @@ def _v15_proof_files(conn):
         found_at TEXT NOT NULL, hidden_by TEXT, hidden_at TEXT)""")
 
 
-def _v16_roll_stops(conn):
+def _v16_epc_filter(conn):
+    """The EPC filter value a job's tags are encoded with. Empty on older jobs, which all used 1."""
+    _add_col(conn, "jobs", "epc_filter", "epc_filter INTEGER")
+
+
+def _v17_roll_stops(conn):
     """Why each roll was stopped partway, for how long, and how many labels were damaged (roll_stops.py)."""
     STOPS.init_schema(conn)
 
@@ -250,7 +255,8 @@ MIGRATIONS = [
     (13, "proof follow-ups, tracked items and their history", _v13_followups),
     (14, "the proof chosen for a job", _v14_chosen_proof),
     (15, "new proof PDFs found in the folder", _v15_proof_files),
-    (16, "why rolls were stopped", _v16_roll_stops),
+    (16, "the EPC filter value of each job", _v16_epc_filter),
+    (17, "why rolls were stopped", _v17_roll_stops),
 ]
 LATEST = MIGRATIONS[-1][0]
 

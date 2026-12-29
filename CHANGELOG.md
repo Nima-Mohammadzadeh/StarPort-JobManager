@@ -16,6 +16,14 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ### Added
 - Roll tracking: Stop asks why the roll stopped (ribbon, jam, bad tags, wrong data, end of day or other), with an optional count of damaged labels. Both show in the stopped roll's details and history.
 - Tools: Why rolls stopped adds up each month's stops by reason, with the time lost and labels damaged.
+- New job, Batch add and the Encoding database tool: choose the EPC filter value, 0 to 7. It stays on 1 (item sold at checkout) unless changed. Use 2 for a full case. Added data, rebuilt files, the sample check, the roll sheet and the checklist follow the job's value.
+- UPC boxes also take a 14-digit GTIN, the number on a case label. Its data file, rolls and serial numbers work like a UPC's, with a serial series of its own.
+- Proof builder: choose the filter value for UPC labels. A proof started from a job uses the job's value.
+
+### Removed
+- The `seed_serials` tool in the `tools` folder, which recorded serials used before Job Manager. To record them now, use Tools, then Serial numbers.
+
+## [4.0.0] - 2026-12-29
 
 ### Changed
 - Settings: Tablets and handhelds is now Encoder names. The names are kept.
