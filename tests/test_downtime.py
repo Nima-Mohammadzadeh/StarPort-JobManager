@@ -3,7 +3,6 @@ import json
 import os
 import re
 import subprocess
-import time
 from datetime import datetime
 
 import pytest
@@ -13,14 +12,16 @@ from test_front_end import find_node
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-def _save(jm, folder=None, **k):
-    a = jm.app
-    return a.DOWN.save(a.DB.connect, a._downtime_page, folder or jm.customers, a.explain, **k)
+def _copy(jm):
+    """What a PC gets, always freshly made."""
+    jm.app._downtime["data"] = None
+    r = jm.app.app.test_client().get("/api/downtime")
+    assert r.status_code == 200 and r.headers["Cache-Control"] == "no-store"
+    return r.get_json()
 
 
 def _page(jm):
-    with open(os.path.join(jm.customers, jm.app.DOWN.FILE_NAME), encoding="utf-8") as fh:
-        return fh.read()
+    return _copy(jm)["html"]
 
 
 def _sql(jm, *statements):
@@ -42,20 +43,42 @@ def test_has_what_is_needed_to_keep_working(jm):
          ("UPDATE job_rolls SET status='running', printer='Printer 2', started_by='Sam', started_at='2026-12-29 09:30:00' WHERE job_id=? AND roll_number=3", (j["id"],)),
          ("INSERT INTO job_notes (job_id, roll_number, author, body, important, created_at) VALUES (?,3,'Ann','Watch the ribbon',0,'2026-12-29')", (j["id"],)),
          ("INSERT INTO job_notes (job_id, author, body, important, created_at) VALUES (?,'Ann','Use the <new> core',1,'2026-12-29')", (j["id"],)))
-    assert _save(jm, now=datetime(2026, 12, 29, 14, 5))
     html = _page(jm)
-    for words in ("Copy saved Tue 12/29/2026 at 14:05", "40133", "Acme", "Late", "Running · Printer 2 · Sam · 12/29 09:30", "Watch the ribbon",
+    for words in ("40133", "Acme", "Late", "Running · Printer 2 · Sam · 12/29 09:30", "Watch the ribbon",
                   "2 of 5 rolls done", "(roll 1–2)", "101–150", r"Z:\Jobs\Print\label.btw", "Use the &lt;new&gt; core"):
         assert words in html, words
     assert j["folder_path"] in html
     assert "<new>" not in html
 
 
-def test_needs_nothing_from_the_server(jm):
+def test_the_kept_page_needs_nothing_from_the_server(jm):
+    """It is opened with the host PC off. The one thing it asks for is a newer list."""
     jm.job(1)
-    _save(jm)
-    html = _page(jm)
-    assert not re.findall(r"""(?:src|action)=|fetch\(|url\(|href="(?!#)""", html)
+    r = jm.app.app.test_client().get("/downtime")
+    page = r.get_data(as_text=True)
+    assert r.headers["Cache-Control"] == "private, max-age=31536000"
+    assert re.findall(r"fetch\('([^']*)'", page) == ["/api/downtime"]
+    for html in (page, _page(jm)):
+        assert not re.findall(r"""(?:src|action)=|url\(|href="(?!#)""", html)
+
+
+def test_the_page_is_fetched_again_only_when_it_changed(jm, monkeypatch):
+    """Browsers keep it for a year, so its mark has to change with it, and with nothing else."""
+    cl = jm.app.app.test_client()
+    first = _copy(jm)["page"]
+    assert f"<!-- {first} -->" in cl.get("/downtime").get_data(as_text=True)
+    jm.job(1)
+    assert _copy(jm)["page"] == first
+    monkeypatch.setattr(jm.app.DOWN, "OLD_AFTER", 11)
+    after = _copy(jm)["page"]
+    assert after != first and f"<!-- {after} -->" in cl.get("/downtime").get_data(as_text=True)
+
+
+def test_pcs_that_ask_together_share_one_list(jm, monkeypatch):
+    jm.job(1)
+    _copy(jm)
+    monkeypatch.setattr(jm.app.DOWN, "jobs", lambda *a: pytest.fail("the list was just made"))
+    assert jm.app.app.test_client().get("/api/downtime").status_code == 200
 
 
 def test_only_open_jobs_and_priority_first(jm):
@@ -80,69 +103,12 @@ def test_reads_only(jm):
     _sql(jm, ("DELETE FROM job_rolls WHERE job_id=?", (j["id"],)))
     with jm.app.DB.connect() as conn:
         before = list(conn.iterdump())
-    assert _save(jm)
+    assert "Use its printed roll sheet" in _page(jm)
     with jm.app.DB.connect() as conn:
         assert list(conn.iterdump()) == before
-    assert "Use its printed roll sheet" in _page(jm)
-
-
-def test_share_gone_keeps_the_last_copy_and_recovers(jm, monkeypatch):
-    jm.job(1, ticket="OLD1")
-    assert _save(jm)
-    good, saved = _page(jm), jm.app.DOWN.state()["at"]
-    gone = os.path.join(jm.root, "unplugged")
-    assert not _save(jm, gone)
-    st = jm.app.DOWN.state()
-    assert st["error"] and st["at"] == saved and not os.path.exists(gone)      # the folder is not made
-
-    def in_use(*a):
-        raise PermissionError(13, "in use")
-    with monkeypatch.context() as m:
-        m.setattr(jm.app.DOWN.os, "replace", in_use)
-        assert not _save(jm)
-    assert _page(jm) == good
-    assert [n for n in os.listdir(jm.customers) if n.endswith(".tmp")] == []
-    assert _save(jm) and jm.app.DOWN.state()["error"] is None
-
-
-def test_a_hanging_share_holds_nobody_up(jm, monkeypatch):
-    jm.job(1)
-    hung = []
-
-    def hang(folder, html):
-        hung.append(1)
-        time.sleep(3)
-        return "x"
-    monkeypatch.setattr(jm.app.DOWN, "write", hang)
-    jm.app.start_downtime_copy()
-    end = time.time() + 2
-    while not hung and time.time() < end:
-        time.sleep(0.01)
-    assert hung
-    t = time.time()
-    cl = jm.app.app.test_client()
-    assert cl.get("/api/stamp").status_code == 200
-    assert jm.job(2)["success"]                             # the database isn't held while the share is slow
-    assert jm.app.host_stop.GATE.stop(0.5), "an update must not wait for the copy"
-    assert time.time() - t < 2.5
-
-
-def test_off_when_the_job_folders_are_not_shared(jm, monkeypatch):
-    monkeypatch.setattr(jm.app, "Z_IS_DEFAULT", True)
-    monkeypatch.setattr(jm.app.DOWN, "start", lambda *a: pytest.fail("no copy on this PC's own disk"))
-    jm.app.start_downtime_copy()
-
-
-def test_stamp_tells_the_screens_where_it_is(jm):
-    cl = jm.app.app.test_client()
-    assert cl.get("/api/stamp").get_json()["copy"]["at"] is None
-    _save(jm)
-    copy = cl.get("/api/stamp").get_json()["copy"]
-    assert copy["path"] == os.path.join(jm.customers, jm.app.DOWN.FILE_NAME) and copy["at"] and copy["error"] is None
 
 
 def test_no_open_jobs(jm):
-    assert _save(jm)
     assert "There were no open jobs." in _page(jm)
 
 
@@ -168,7 +134,7 @@ def test_spans(jm):
     assert jm.app.DOWN.spans([]) == ""
 
 
-# ---------------------------------------------------------------- rolls marked done on the page, sent in afterwards
+# ---------------------------------------------------------------- rolls marked done on the page, saved afterwards
 def _mark(jm, j, roll, **k):
     with jm.app.DB.connect() as conn:
         r = conn.execute("SELECT * FROM job_rolls WHERE job_id=? AND roll_number=?", (j["id"], roll)).fetchone()
@@ -226,24 +192,4 @@ def test_marks_that_cannot_be_read(jm, bad):
     j = jm.job(1)["job"]
     for change in ({"who": " "}, {"at": "soon"}, {"roll": -1}, {"quantity": 1.5}):
         assert _send(jm, [_mark(jm, j, 1), {**_mark(jm, j, 2), **change}], True)[0] == 400
-    assert _roll(jm, j, 1)["status"] == "pending"                               # all or nothing when the link is damaged
-
-
-def test_page_knows_which_rolls_made_it_in(jm):
-    j = jm.job(1)["job"]
-    _send(jm, [_mark(jm, j, 1)], True)
-    _sql(jm, ("UPDATE jobs SET status='Complete' WHERE id=?", (j["id"],)))      # a closed job isn't on the list, but its marks still clear
-    _save(jm)
-    assert f'DONE_ROLLS = {{"{j["id"]}": [1]}}' in _page(jm)
-
-
-def test_sends_to_this_pc_only(jm, monkeypatch):
-    a = jm.app
-    monkeypatch.setattr(a, "HOST", "0.0.0.0")
-    monkeypatch.setattr(a, "_lan_ips", lambda: ["10.0.0.5", "10.0.0.9"])
-    cl = a.app.test_client()
-    assert a._app_address() == "http://10.0.0.5:5999"
-    cl.get("/api/stamp", headers={"Host": "10.0.0.9:5999"}, environ_base={"REMOTE_ADDR": "10.0.0.20"})
-    assert a._app_address() == "http://10.0.0.9:5999"
-    cl.get("/api/stamp", headers={"Host": "evil.example:5999"}, environ_base={"REMOTE_ADDR": "10.0.0.20"})
-    assert a._app_address() == "http://10.0.0.5:5999"
+    assert _roll(jm, j, 1)["status"] == "pending"                               # all or nothing when the list is damaged

@@ -17,9 +17,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Encoding certificate, in the job's ⋯ menu once a roll is complete: a one-page PDF for the customer with their PO, item, quantity, first and last EPC and chip. Our company name is not on it.
 - The certificate mentions a checked sample only when the job's Ready to run checklist has one, and says it was one label. If there is none, you are told before you save it. Rolls that aren't complete are left out, and it says so.
 - Jobs, Priority: **Run together** shows open jobs that use the same ribbon, label size and inlay. **Put together** places them next to each other in the list. A job never goes behind one that is due later.
-- A copy of the job list for when the app is down. Every two minutes the host PC saves one page with the open jobs, their priority, rolls and file paths to the job folders: Job list for when the app is down.html. Any PC can open and print it with Job Manager stopped, and it says how old it is.
-- On that copy, mark the rolls you finish. They are kept on that PC. When Job Manager is back, Send to Job Manager shows them for a check and saves them as done, with your name and the time.
-- When Job Manager stops answering, the screens show where that copy is. Settings, This PC shows it too.
+- A copy of the job list for when the app is down. While Job Manager is open on a PC, its browser keeps the open jobs, their priority, rolls and file paths, newest every two minutes. It opens and prints with the host PC off, and says how old it is.
+- On that copy, mark the rolls you finish. They are kept on that PC. When Job Manager is back it shows them for a check, then saves them as done with your name and the time.
+- When Job Manager stops answering, the screens offer that copy. Settings, This PC has its address to bookmark.
 
 ### Changed
 - Pages and lists are sent compressed, so they load faster on other PCs. The Jobs page goes from about 620 KB to 170 KB.

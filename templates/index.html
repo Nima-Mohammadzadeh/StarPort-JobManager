@@ -1963,10 +1963,10 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     </div>
     <div class="panel" data-sec="pc" id="down-panel">
       <h2>Job list for when the app is down</h2>
-      <p class="d">Every two minutes the host PC saves a page with the open jobs, their priority, rolls and file paths to the job folders.
-        It opens with Job Manager stopped. It says how old it is. Rolls marked done on it are kept on that PC until they are sent to Job Manager.</p>
+      <p class="d">While Job Manager is open on this PC, the browser keeps a copy of the open jobs, their priority, rolls and file paths, newest every two minutes.
+        It opens with the host PC off, and says how old it is. Rolls marked done on it are kept here, and Job Manager asks to save them when it is back.</p>
       <div id="down-state" class="helper-state"></div>
-      <p class="d" style="margin:10px 0 0">Set it up on this PC now, while the app works: find the file in File Explorer, right-click it and choose Send to, Desktop (create shortcut).</p>
+      <p class="d" style="margin:10px 0 0">Save this address as a bookmark, in the browser you use Job Manager in: <a class="data" id="down-link" href="/downtime" target="_blank"></a></p>
     </div>
     <div class="panel" data-sec="printers" id="printers-panel">
       <h2>Printers</h2>
@@ -7644,40 +7644,51 @@ async function announceChanges(since) {
 /* NOTED: the stamp already announced while the screen could not be updated. */
 let NOTED = null;
 /* down-logic:start */
-/* The copy of the open jobs on the share (jobmanager/downtime.py). A web page isn't allowed to open a file, so it hands over the path. */
-function downCopyButtons(path, helper, esc) {
-  return `<button class="btn sm" data-path="${esc(path)}" onclick="copyAndSay(this.dataset.path, 'Path copied. Paste it into the browser\'s address bar.')">Copy path</button>`
-    + (helper ? ` <button class="btn sm" data-path="${esc(path.replace(/[^\\/]+$/, ''))}" onclick="openFolderElsewhere(this.dataset.path)">Open its folder</button>` : '');
-}
-/* One missed answer is a blip. Two in a row is worth a message. */
-function downAlertHtml(missed, copy, helper, esc) {
-  if (missed < 2) return '';
-  return `<div class="upd-row"><b>Job Manager isn't answering</b><span>${copy && copy.at
-    ? `A copy of the open jobs is on the share. Paste this path into the browser's address bar:</span></div>
-      <div class="upd-row" style="margin-top:6px"><span class="data" style="overflow-wrap:anywhere">${esc(copy.path)}</span> ${downCopyButtons(copy.path, helper, esc)}</div>`
+/* This PC's copy of the open jobs (jobmanager/downtime.py). One missed answer is a blip. Two in a row is worth a message. */
+function downAlertHtml(missed, saved, marked, esc) {
+  if (missed >= 2) return `<div class="upd-row"><b>Job Manager isn't answering</b><span>${saved
+    ? `This PC has a copy of the open jobs, saved ${esc(saved)}.</span> <button class="btn sm" onclick="window.open('/downtime')">Open the copy</button></div>`
     : 'Check the network, or tell your Encoding Lead.</span></div>'}`;
+  if (marked) return `<div class="upd-row"><b>${marked} roll${marked > 1 ? 's' : ''} marked done while the app was down</b><span>Not saved in Job Manager yet.</span>
+    <button class="btn sm" onclick="marksCheck()">Check and save</button></div>`;
+  return '';
 }
-/* The rolls in a link from the copy, or null. The server checks each one. */
-function marksFromHash(hash) {
-  if (!hash.startsWith('#downtime=')) return null;
-  try { const a = JSON.parse(decodeURIComponent(hash.slice(10))); return Array.isArray(a) ? a : []; } catch (_) { return []; }
+/* The marks the server has settled leave the list. One made again since then (another time) stays. */
+function marksLeft(marks, lines) {
+  const gone = new Set(lines.filter(l => l.state === 'saved' || l.state === 'done').map(l => `${l.job}:${l.roll} ${l.at}`));
+  return Object.fromEntries(Object.entries(marks).filter(([k, m]) => !gone.has(`${k} ${m.at}`)));
 }
 /* down-logic:end */
-let DOWN_MARKS = [];
-async function downtimeFromHash() {
-  const rolls = marksFromHash(location.hash); if (!rolls) return;
-  history.replaceState(null, '', location.pathname + location.search);      // a reload doesn't ask again
-  DOWN_MARKS = rolls;
-  try { marksShow((await api('/api/downtime/rolls', {method: 'POST', body: {rolls}})).rolls); }
+const DOWN_COPY = 'jm_down_copy', DOWN_KEEP = 'jm_down_marks', DOWN_EVERY = 120000;      // the same names as in downtime_copy.html
+let MISSED = 0, DOWN_HTML = '', DOWN_AT = 0, DOWN_SAVED = '', DOWN_ERROR = '', DOWN_ASKED = false, DOWN_MARKS = [];
+function marksRead() { try { return JSON.parse(localStorage.getItem(DOWN_KEEP)) || {}; } catch (_) { return {}; } }
+function marksWrite(m) { try { localStorage.setItem(DOWN_KEEP, JSON.stringify(m)); } catch (_) { /* they stay, and are asked about again */ } }
+/* Keep the list, and see that the browser still has the page that shows it. The page itself is only fetched when it is missing or changed. */
+async function downKeep() {
+  if (Date.now() - DOWN_AT < DOWN_EVERY) return;
+  DOWN_AT = Date.now();
+  try {
+    const d = await api('/api/downtime');
+    localStorage.setItem(DOWN_COPY, JSON.stringify(d));
+    const kept = await fetch('/downtime', {cache: 'only-if-cached', mode: 'same-origin'}).then(r => r.ok ? r.text() : '', () => '');
+    if (!kept.includes(d.page) && !(await (await fetch('/downtime', {cache: 'reload'})).text()).includes(d.page)) throw new Error('the page could not be fetched');
+    DOWN_SAVED = d.saved; DOWN_ERROR = '';
+  } catch (e) { DOWN_ERROR = e.name === 'QuotaExceededError' ? 'this browser has no room for it' : e.message; }
+  showDownState();
+}
+async function marksCheck() {
+  DOWN_MARKS = Object.values(marksRead()); if (!DOWN_MARKS.length) return;
+  try { marksShow((await api('/api/downtime/rolls', {method: 'POST', body: {rolls: DOWN_MARKS}})).rolls); }
   catch (e) { toast(e.message, true, true); }
 }
+function marksRemove(job, roll, btn) { const m = marksRead(); delete m[`${job}:${roll}`]; marksWrite(m); btn.closest('tr').remove(); showDown(); }
 function marksShow(lines, saved) {
   const n = lines.filter(l => l.state === 'new').length, bad = lines.filter(l => l.state === 'no').length;
   $('#mk-text').textContent = (saved ? `${lines.filter(l => l.state === 'saved').length} saved.` : n ? 'Check these against what was printed, then save them.' : 'There is nothing to save.')
-    + (bad ? ` ${bad} can't be saved: see the last column, and enter ${bad > 1 ? 'them' : 'it'} in Roll tracking.` : '')
-    + (saved ? ' The copy of the job list lets go of the saved rolls when it is opened again in a few minutes.' : '');
+    + (bad ? ` ${bad} can't be saved: see the last column, and enter ${bad > 1 ? 'them' : 'it'} in Roll tracking.` : '');
+  marksWrite(marksLeft(marksRead(), lines)); showDown();
   $('#mk-rows').innerHTML = lines.map(l => `<tr><td><b>${esc(l.ticket)}</b> ${esc(l.customer || '')}</td><td>${fmt(l.roll)}</td><td>${fmt(l.quantity)}</td><td>${esc(l.who)}</td><td>${esc(l.at.slice(0, 16))}</td><td>${esc(l.note)}</td>
-    <td>${l.state === 'new' ? 'Not done yet' : l.state === 'no' ? `<span class="fieldmsg bad">${esc(l.text)}</span>` : esc(l.text)}</td></tr>`).join('');
+    <td>${l.state === 'new' ? 'Not done yet' : l.state === 'no' ? `<span class="fieldmsg bad">${esc(l.text)}</span> <button class="btn sm" onclick="marksRemove(${+l.job}, ${+l.roll}, this)">Remove</button>` : esc(l.text)}</td></tr>`).join('');
   $('#mk-msg').textContent = ''; $('#mk-ok').hidden = saved || !n; $('#mk-ok').textContent = `Save ${n} roll${n === 1 ? '' : 's'} as done`; $('#mk-close').textContent = saved || !n ? 'Close' : 'Cancel';
   if (!$('#ov-marks').classList.contains('on')) openOv('ov-marks');
 }
@@ -7687,30 +7698,27 @@ async function marksSave(btn) {
   catch (e) { $('#mk-msg').textContent = e.message + ' Rolls already saved are not saved twice.'; }
   finally { btn.disabled = false; }
 }
-window.addEventListener('hashchange', downtimeFromHash);
-let MISSED = 0, DOWN_COPY = null, DOWN_HTML = '';
 function showDown() {
-  const h = downAlertHtml(MISSED, DOWN_COPY, localStorage.getItem('jm_helper') === '1', esc);
+  const h = downAlertHtml(MISSED, DOWN_SAVED, Object.keys(marksRead()).length, esc);
   if (h === DOWN_HTML) return;               // unchanged: a screen reader isn't told again, and focus stays
   DOWN_HTML = h; const el = $('#down-alert'); el.innerHTML = h; el.hidden = !h;
 }
 /* After every poll. An error page (it has a status) is still an answer. */
-function downPolled(copy, e) {
+function downPolled(e) {
   if (e) { if (!e.status) MISSED++; showDown(); return; }
-  if (MISSED > 1) toast('Job Manager is back. If you marked rolls on the copy of the job list, open it and press Send to Job Manager.', false, true);
-  MISSED = 0; DOWN_COPY = copy; showDown(); showDownState();
+  if (MISSED) { MISSED = 0; DOWN_AT = 0; DOWN_ASKED = false; }
+  showDown(); downKeep();
+  if (!DOWN_ASKED && !document.querySelector('.ov.on')) { DOWN_ASKED = true; marksCheck(); }      // once by itself; the bar stays until they are settled
 }
 function showDownState() {
-  const c = DOWN_COPY; if (!c) return;
-  const h = (c.at ? `<div>Last saved ${esc(c.at)}</div><div class="data" style="margin:6px 0;overflow-wrap:anywhere">${esc(c.path)}</div>${downCopyButtons(c.path, localStorage.getItem('jm_helper') === '1', esc)}`
-    : META && !META.z_shared ? '<span class="pill st-pending">Off</span> The job folders are on the host PC only, so a copy there would go down with it.' : 'No copy has been saved yet.')
-    + (c.error ? `<div class="fieldmsg bad" style="margin-top:6px">The latest copy couldn't be saved: ${esc(c.error)}</div>` : '');
-  const el = $('#down-state'); if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; }
+  $('#down-state').innerHTML = (DOWN_SAVED ? `<span class="pill st-complete">On this PC</span> Saved ${esc(DOWN_SAVED)}` : 'No copy on this PC yet.')
+    + (DOWN_ERROR ? `<div class="fieldmsg bad" style="margin-top:6px">The latest copy couldn't be kept: ${esc(DOWN_ERROR)}</div>` : '');
+  $('#down-link').textContent = location.origin + '/downtime';
 }
 async function poll() {
   try {
-    const {stamp, serials, backup, proofs_open, version, update, can_update, copy} = await api('/api/stamp');
-    downPolled(copy);
+    const {stamp, serials, backup, proofs_open, version, update, can_update} = await api('/api/stamp');
+    downPolled();
     showUpdateAlert(version, update, can_update);
     showSerialStatus(serials); showBackupStatus(backup); proofsOpenCount(proofs_open || 0);
     let held = false;                                // something on screen could not be updated yet
@@ -7733,12 +7741,12 @@ async function poll() {
     if ($('#conn').textContent === 'Server not responding') loadMeta();
   } catch (e) {
     const c = $('#conn'); c.textContent = 'Server not responding'; c.className = 'conn bad';
-    downPolled(null, e);
+    downPolled(e);
   }
 }
 
 (async function start() {
-  helpFromHash(); downtimeFromHash();
+  helpFromHash();
   try { await loadMeta(); await loadJobs(); loadFeed(); loadPriority(); loadAttention(); } catch (e) { toast('Could not reach the server: ' + e.message, true); }
   setInterval(poll, 15000); poll();
   setInterval(() => document.querySelectorAll('[data-ago]').forEach(e => { e.textContent = ago(e.dataset.ago); }), 30000);
