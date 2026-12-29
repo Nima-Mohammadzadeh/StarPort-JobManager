@@ -13,10 +13,12 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Check a tag, at the top of every screen: scan or paste an EPC to see its job, roll and label number, then go to the roll. It also says when a tag has the wrong filter value or was not made here.
+
 ## [4.1.0] - 2026-12-29
 
 ### Added
-- Check a tag, at the top of every screen: scan or paste an EPC to see its job, roll and label number, then go to the roll. It also says when a tag has the wrong filter value or was not made here.
 - New job, Batch add and the Encoding database tool: choose the EPC filter value, 0 to 7. It stays on 1 (item sold at checkout) unless changed. Use 2 for a full case. Added data, rebuilt files, the sample check, the roll sheet and the checklist follow the job's value.
 - UPC boxes also take a 14-digit GTIN, the number on a case label. Its data file, rolls and serial numbers work like a UPC's, with a serial series of its own.
 - Proof builder: choose the filter value for UPC labels. A proof started from a job uses the job's value.
