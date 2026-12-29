@@ -45,7 +45,8 @@ def underscore(name):
     """The team's naming, "Customer_UPC_LabelSize" or "Customer_NoUPC_LabelSize": the part before the first "_"."""
     first, bar, _ = (name or "").partition("_")
     first = first.strip()
-    ok = bar and re.search(r"[a-z]", first, re.I) and not re.fullmatch(r"[\d.\sx×]+", first, re.I)
+    ok = bar and re.search(r"[a-z]", first, re.I) and not re.fullmatch(r"[\d.\sx×]+", first, re.I) \
+        and first.lower() not in _NOT_A_CUSTOMER
     return first if ok and " - " not in first else ""
 
 
@@ -61,7 +62,7 @@ def _most(counts):
 
 
 class Who:
-    """Whose template is it, for names that don't follow "<Customer> - ...". In order: a known customer name at the
+    """Whose template is it. In order: the part before the first "_" (the team's naming), a known customer name at the
     start of the file name (longest first, so "Bayer - Monsanto Caribe" beats "Bayer"), the part before " - ", the top
     folder, the customer of the jobs that used the file, and last a first word that at least two template names start
     with ("Shopify_NoUPC_..." and "Shopify 2x1 ..." are Shopify's). Anything else is Other.
@@ -117,9 +118,13 @@ class Who:
 
     def _raw(self, name, folder="", file_name=""):
         job, rest = _job_copy(name)
-        hit = self._known_start(rest) or underscore(rest)
+        team = underscore(rest)
+        hit = team and (self.known.get(_spaced(team)) or self.compact.get(_spaced(team).replace(" ", "")))
+        if not hit and (not team or re.search(r"\d", team)):    # "Acme Apparel 2x1_old": not the team's naming
+            hit = self._known_start(rest)
+        hit = hit or team
         if hit:
-            return self.known.get(_spaced(hit), hit)
+            return hit
         hit = _plain_first(rest) or (folder or "").split("/")[0].strip()
         if hit:
             return hit

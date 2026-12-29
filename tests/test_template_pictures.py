@@ -36,7 +36,7 @@ def lib(jm, monkeypatch):
         return said
     monkeypatch.setattr(P, "_run", run)
     c = jm.app.app.test_client()
-    assert c.post("/api/settings", json={"btw_template_dir": root}).status_code == 200
+    assert c.post("/api/settings", json={"btw_template_dir": root, "template_pictures_bartender": True}).status_code == 200
     assert jm.app.sync_templates()["found"] == 3
     jm.c = c
     return jm
@@ -174,3 +174,68 @@ def test_a_hung_bartender_is_stopped_and_only_the_one_that_was_started(jm, monke
     out = P.make({"btw_template_dir": str(root)}, [str(root / "a.btw"), str(root / "b.btw")])
     assert killed == ["helper", "4242"]
     assert list(out.values()) == [None, "BarTender took too long and was stopped."]
+
+
+def test_bartender_stays_off_until_settings_switches_it_on(lib):
+    lib.c.post("/api/settings", json={"template_pictures_bartender": False, "template_pictures_make": True})
+    t = tid(lib, "Acme - Tag")
+    assert lib.c.get(f"/api/templates/{t}/picture").get_json()["can_make"] is False
+    r = lib.c.post(f"/api/templates/{t}/picture", json={})
+    assert r.status_code == 400 and "Settings" in r.get_json()["error"]
+    lib.app._make_pictures()
+    lib.c.get(f"/api/jobs/{job(lib, template_id=t)}/label-picture")
+    assert lib.ran == []
+
+
+def test_bartender_is_off_on_a_new_install(jm):
+    s = jm.app.get_settings()
+    assert (s["template_pictures_bartender"], s["template_pictures_make"]) == (False, False)
+
+
+def test_one_picture_is_not_shared_by_two_templates_of_the_same_name(lib):
+    for rel in ("A/Tag_1.btw", "B/Tag_1.btw"):
+        p = os.path.join(lib.root_tpl, rel)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "wb") as fh:
+            fh.write(b"btw")
+    lib.app.sync_templates()
+    pics = lambda: {t["folder"]: t["has_thumb"] for t in lib.c.get("/api/templates?per=50&q=Tag_1").get_json()["templates"]}
+    put(lib, "A/Tag_1.png")
+    assert pics() == {"A": True, "B": False}
+    os.remove(os.path.join(lib.pics, "A", "Tag_1.png"))
+    put(lib, "Tag_1.png")                                         # could be either: not guessed
+    assert pics() == {"A": False, "B": False}
+
+
+def test_a_template_outside_master_templates_does_not_stop_the_others(lib, tmp_path):
+    outside = tmp_path / "elsewhere.btw"
+    outside.write_bytes(b"x")
+    lib.c.post("/api/settings", json={"template_pictures_make": True})
+    with lib.app.DB.connect() as conn:
+        conn.execute("INSERT INTO btw_templates (name, file_path, active, created_at, updated_at) VALUES ('elsewhere', ?, 1, 'x', 'x')",
+                     (str(outside),))
+        conn.commit()
+    lib.app._make_pictures()
+    assert sorted(names(lib)) == ["Acme - 012345678905.btw", "Acme - Tag.btw", "Top.btw"]
+    assert "not in the Master Templates" in lib.P.state(str(outside))[1]
+
+
+def test_a_replaced_picture_is_kept(lib):
+    t = tid(lib, "Acme - Tag")
+    put(lib, "Acme/Acme - Tag.png")
+    lib.c.post(f"/api/templates/{t}/picture", json={"replace": True})
+    assert wait(lib, t)["why"] is None
+    kept = os.path.join(lib.pics, "_Previous pictures", "Acme")
+    with open(os.path.join(kept, os.listdir(kept)[0]), "rb") as fh:
+        assert fh.read() == PNG
+    with lib.app.DB.connect() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM activity WHERE message LIKE '%BarTender%'").fetchone()[0]
+
+
+def test_the_newer_of_two_pictures_wins(lib):
+    t = tid(lib, "Acme - Tag")
+    put(lib, "Acme/Acme - Tag.png", PNG + b" new")
+    put(lib, "Acme/Acme - Tag.webp", b"old")
+    os.utime(os.path.join(lib.pics, "Acme", "Acme - Tag.webp"), (1, 1))
+    lib.P.look_again()
+    assert lib.c.get(f"/api/templates/{t}/thumbnail").data == PNG + b" new"
