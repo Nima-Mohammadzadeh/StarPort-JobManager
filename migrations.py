@@ -27,7 +27,6 @@ from datetime import datetime
 from jobmanager import holds as HOLDS
 from jobmanager import job_proof as JPROOF
 from jobmanager import ready as READY
-from jobmanager import roll_stops as STOPS
 import serial_store as SS
 import sheet_serials as SHEETS_SEQ
 from jobmanager import stock_parts as STOCK
@@ -227,19 +226,14 @@ def _v15_proof_files(conn):
         found_at TEXT NOT NULL, hidden_by TEXT, hidden_at TEXT)""")
 
 
-def _v16_replaces(conn):
-    """The other item's proof that a proof takes the place of (proof_library.set_replaces)."""
-    _add_col(conn, "proofs", "replaces_id", "replaces_id INTEGER")
-
-
-def _v17_epc_filter(conn):
+def _v16_epc_filter(conn):
     """The EPC filter value a job's tags are encoded with. Empty on older jobs, which all used 1."""
     _add_col(conn, "jobs", "epc_filter", "epc_filter INTEGER")
 
 
-def _v18_roll_stops(conn):
-    """Why each roll was stopped partway, for how long, and how many labels were damaged (roll_stops.py)."""
-    STOPS.init_schema(conn)
+def _v17_replaces(conn):
+    """The other item's proof that a proof takes the place of (proof_library.set_replaces)."""
+    _add_col(conn, "proofs", "replaces_id", "replaces_id INTEGER")
 
 
 # restore_backup.py runs every step on a backup's database, and the app may then run it again: a step must be safe to run twice.
@@ -260,9 +254,8 @@ MIGRATIONS = [
     (13, "proof follow-ups, tracked items and their history", _v13_followups),
     (14, "the proof chosen for a job", _v14_chosen_proof),
     (15, "new proof PDFs found in the folder", _v15_proof_files),
-    (16, "proofs that replace another item's proof", _v16_replaces),
-    (17, "the EPC filter value of each job", _v17_epc_filter),
-    (18, "why rolls were stopped", _v18_roll_stops),
+    (16, "the EPC filter value of each job", _v16_epc_filter),
+    (17, "proofs that replace another item's proof", _v17_replaces),
 ]
 LATEST = MIGRATIONS[-1][0]
 
