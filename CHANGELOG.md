@@ -21,6 +21,18 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Jobs: saved views. Save view keeps a search, status and grouping as a tab over the jobs list, on that PC.
 - Jobs: tick several jobs, then print their roll sheets, add them to priority, put them on hold or change their due date together.
 - Jobs: a Due this week choice under Status, for open jobs due in the next 7 days.
+- Proof builder: the label is drawn in the print color, on screen and on the proof. A color other than black is also named in the proof's details.
+- Proof builder: pick the print color by Pantone number from a list your team fills in, with its screen color and the ribbon to print it with. The label is drawn in that color and the proof names it.
+- Proof builder: print settings (font, print method, speed, darkness, rewind, human readable). They print on the proof when filled in, and show in the proof's details.
+- Proofs: a proof can replace another item's proof when an item number changes. The old one is superseded when the new one is approved, and undoing the approval brings it back. A replaced proof takes no new version until then.
+- Proofs: opening a proof warns when its PDF was changed after it was filed. The Proofs screen won't print a changed PDF.
+- Proofs: search by job number or ticket number. It finds that customer's proof.
+- Settings, Inlays has 273 more inlays with their antenna drawings, from Alien, Avery, BoingTech, BeonTag, Hana, Identiv, Laxcen, SML, Tageos and others, and a box to find one by name. Inlays already on the list keep their name, size and drawing.
+- The Inlay boxes on jobs, proofs and the stock list offer every inlay on that list. The ones already used on jobs or in the stock list come first.
+
+### Changed
+- Proofs are always one page. Passwords, print settings and notes print under the other details instead of on a second page.
+- The first start after this update upgrades the database to version 18 and saves a copy of it first. 4.1.0 and older can't open the upgraded database.
 
 ### Fixed
 - A UPC scanned into Quantity is refused in New job, Batch add, Add data and Tools, before any serials are taken. One job can have at most 9,999,999 labels.
