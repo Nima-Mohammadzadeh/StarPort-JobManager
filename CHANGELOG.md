@@ -25,10 +25,16 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ### Changed
 - The first start after this update upgrades the database to version 19 and saves a copy of it first. 4.2.0 and older can't open the upgraded database.
-- Pages and lists are sent compressed, so they load faster on other PCs. The Jobs page goes from about 620 KB to 170 KB.
 
 ### Fixed
 - Roll tracking: opening a job during a background refresh could switch back to the job before it.
+
+## [4.2.1] - 2026-12-29
+
+### Changed
+- Pages and lists are sent compressed, so they load faster on other PCs. The Jobs page goes from about 620 KB to 170 KB.
+
+### Fixed
 - Priority list: deleting a job that is on the list closes the gap it left, so the numbers no longer skip.
 - Priority list: a new order that can't be read is refused, and jobs left out of one keep their place in line.
 - Templates: a rename is saved even when an older version in `_Previous versions` can't be renamed, and the app says how many stayed under the old name. Before, the file was renamed but the app lost track of it until the next rescan.
