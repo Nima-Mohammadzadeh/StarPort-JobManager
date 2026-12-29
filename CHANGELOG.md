@@ -14,6 +14,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ## [Unreleased]
 
 ### Added
+- New job, Batch add and the Encoding database tool: choose the EPC filter value, 0 to 7. It stays on 1 (item sold at checkout) unless changed. Use 2 for a full case. Added data, rebuilt files, the sample check, the roll sheet and the checklist follow the job's value.
+- UPC boxes also take a 14-digit GTIN, the number on a case label. Its data file, rolls and serial numbers work like a UPC's, with a serial series of its own.
+- Proof builder: choose the filter value for UPC labels. A proof started from a job uses the job's value.
 - Templates: pictures also come from the Template Pictures folder. When a template has none, Make it with BarTender makes one on the host PC. Settings can do this by itself for new templates; it is off until you switch it on.
 - Inventory: a page under Roll tracking with two sections, **Ribbon** and **Inlays**, showing the rolls on hand and when to reorder. In, Out and typed counts are kept with the name set on that PC. **Export to Excel** saves the stock and history of both.
 - Settings > Suggestions box: anyone can send an idea or a problem, with or without a name. The suggestions hub lists the open ones. Complete saves who worked on it and when. Clear drops one, and it can be put back for 30 days.
@@ -26,9 +29,6 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Proofs: search by job number or ticket number. It finds that customer's proof.
 - Proofs: a proof can replace another item's proof when an item number changes. The old one is superseded when the new one is approved, and undoing the approval brings it back.
 - Proofs: search by job number or ticket number.
-- New job, Batch add and the Encoding database tool: choose the EPC filter value, 0 to 7. It stays on 1 (item sold at checkout) unless changed. Use 2 for a full case. Added data, rebuilt files, the sample check, the roll sheet and the checklist follow the job's value.
-- UPC boxes also take a 14-digit GTIN, the number on a case label. Its data file, rolls and serial numbers work like a UPC's, with a serial series of its own.
-- Proof builder: choose the filter value for UPC labels. A proof started from a job uses the job's value.
 - Roll tracking: Stop asks why the roll stopped (ribbon, jam, bad tags, wrong data, end of day or other), with an optional count of damaged labels. Both show in the stopped roll's details and history.
 - Tools: Why rolls stopped adds up each month's stops by reason, with the time lost and labels damaged.
 - Printer line-up: a new screen with a column for each printer, showing what is running and which rolls come next. Drag a job, or one roll, to a printer or to a new place in line. Move does the same without dragging.
@@ -40,18 +40,15 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Jobs: a Due this week choice under Status, for open jobs due in the next 7 days.
 - Roll tracking: jobs with more than one data file show a Database box. It says which file each printer should have loaded, when the next change comes, and has a Report a problem button.
 - Starting, moving or resuming a roll asks for the right data file when that printer had something else last. A roll that runs over into the next file asks before it can be completed.
-
-### Removed
-- The `seed_serials` tool in the `tools` folder, which recorded serials used before Job Manager. To record them now, use Tools, then Serial numbers.
-
-## [4.0.0] - 2026-12-29
+- Settings, Inlays has 273 more inlays with their antenna drawings, from Alien, Avery, BoingTech, BeonTag, Hana, Identiv, Laxcen, SML, Tageos and others, and a box to find one by name. Inlays already on the list keep their name, size and drawing.
+- The Inlay boxes on jobs, proofs and the stock list offer every inlay on that list. The ones already used on jobs or in the stock list come first.
 
 ### Changed
-- Settings: Tablets and handhelds is now Encoder names. The names are kept.
 - Templates: the page opens on pictures, newest first, and each card says when the file was last changed. The list view has a Last modified column. Customers on the left have initials and when they were last updated. The Folders switch only shows when templates are kept in folders.
 - Backup zips can't be downloaded through Job Manager, and the backup folder can't be set inside the job folders.
 - Proofs are always one page. Passwords, print settings and notes print under the other details instead of on a second page.
 - The first start after this update upgrades the database to version 16 and saves a copy of it first. 3.21.0 and older can't open the upgraded database.
+- The first start after this update upgrades the database to version 17 and saves a copy of it first. 4.0.0 and older can't open the upgraded database.
 - Pages and lists are sent compressed, so they load faster on other PCs. The Jobs page goes from about 620 KB to 170 KB.
 
 ### Fixed
@@ -62,6 +59,14 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - New job: a template or number the app can't read is refused before the job number, folder and serials are taken.
 - Edit job, Priority list, Batch add and Tools: a value of the wrong kind gets a plain message instead of "Server error".
 - Roll tracking: opening a job during a background refresh could switch back to the job before it.
+
+### Removed
+- The `seed_serials` tool in the `tools` folder, which recorded serials used before Job Manager. To record them now, use Tools, then Serial numbers.
+
+## [4.0.0] - 2026-12-29
+
+### Changed
+- Settings: Tablets and handhelds is now Encoder names. The names are kept.
 
 ### Removed
 - The rewind page for tablets and the floor page for Zebra handhelds, with their QR signs, settings and Help. Start, pause and complete rolls in Roll tracking.
