@@ -13,6 +13,10 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Settings, Inlays has 273 more inlays with their antenna drawings, from Alien, Avery, BoingTech, BeonTag, Hana, Identiv, Laxcen, SML, Tageos and others, and a box to find one by name. Inlays already on the list keep their name, size and drawing.
+- The Inlay boxes on jobs, proofs and the stock list offer every inlay on that list. The ones already used on jobs or in the stock list come first.
+
 ### Removed
 - The `seed_serials` tool in the `tools` folder, which recorded serials used before Job Manager. To record them now, use Tools, then Serial numbers.
 
