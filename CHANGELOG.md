@@ -13,6 +13,12 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Roll tracking: Start and Resume check that the roll's data file is still the one Job Manager made. If someone changed it, for example by saving it in Excel, the roll doesn't start and a window shows what is different.
+- Make it again brings the file back with the same serials. No new serials are taken, and the changed file is kept in Changed data in the job folder.
+- A customer's file is checked the same way once the roll tracker is made from it. You can put the old file back or use the changed one.
+- Each new job keeps a copy of its data files in Original data in the job folder. Jobs made before this update have no copy and start as before.
+
 ## [4.2.0] - 2026-12-29
 
 ### Added

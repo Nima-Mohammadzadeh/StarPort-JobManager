@@ -52,6 +52,8 @@ def _state(jm):
     tree = []
     for base, _dirs, files in os.walk(jm.customers):
         rel = os.path.relpath(base, jm.customers)
+        if os.path.basename(base) == "Original data":           # the copies are tested in test_data_files.py
+            continue
         tree.append(rel + "/")
         tree += [os.path.join(rel, f) for f in files]
     s["folders"] = sorted(tree)
