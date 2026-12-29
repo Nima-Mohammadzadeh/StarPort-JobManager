@@ -449,3 +449,15 @@ def test_the_lock_choices_match_the_builder(jm):
     from jobmanager.proofs import proof_library as L
     js = open(os.path.join(os.path.dirname(__file__), "..", "static", "proofs", "label-engine.js"), encoding="utf-8").read()
     assert json.loads(re.search(r"const LOCKING=(\[.*?\]);", js)[1]) == list(L.LOCKING)
+
+
+def test_a_replaced_proof_takes_no_new_draft(jm, api):
+    old = post_draft(api).get_json()
+    assert make(api, old).status_code == 200
+    with jm.db.connect() as c:
+        new = c.execute("INSERT INTO proofs (customer, kind, item, created_at, updated_at, replaces_id) VALUES ('Acme', 'item', 'NEW-1', 't', 't', ?)",
+                        (old["proof_id"],)).lastrowid
+        c.execute("INSERT INTO proof_versions (proof_id, n, pf_number, state, source, created_at) VALUES (?, 1, 'PF-NEW', 'approved', 'upload', 't')", (new,))
+        c.commit()
+    r = post_draft(api, pid=old["proof_id"])
+    assert r.status_code == 409 and "NEW-1" in r.get_json()["error"], r.get_json()

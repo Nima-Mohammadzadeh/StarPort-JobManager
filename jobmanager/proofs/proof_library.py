@@ -241,6 +241,21 @@ def _retire(conn, old_id, who, now):
     return _supersede_older(conn, old_id, 0, who, now, ("draft", "awaiting", "approved")) if old_id else []
 
 
+def _check_not_replaced(conn, proof_id):
+    """A replaced proof takes no new version, or both items would have an approved one. A proof further along the chain
+    counts too: its approval retired the ones before it."""
+    seen = {proof_id}
+    while True:
+        p = conn.execute("""SELECT id, customer, item, EXISTS (SELECT 1 FROM proof_versions v WHERE v.proof_id=p.id AND v.state='approved')
+                            AS approved FROM proofs p WHERE replaces_id=?""", (proof_id,)).fetchone()
+        if not p or p["id"] in seen:
+            return
+        if p["approved"]:
+            raise ProofError(f"{p['customer']} / {p['item']} has replaced this proof. Undo its approval first.", 409)
+        proof_id = p["id"]
+        seen.add(proof_id)
+
+
 def set_replaces(conn, proof_id, old_id, who, now):
     """Say which proof this one replaces, for an item whose number changed. The old one stays in use until this one is approved."""
     p = conn.execute(f"SELECT * FROM ({_BASE}) WHERE id=?", (proof_id,)).fetchone()
@@ -298,6 +313,7 @@ def add_version(conn, proof_id, pdf, who, now, note=""):
     p = conn.execute("SELECT * FROM proofs WHERE id=?", (proof_id,)).fetchone()
     if not p:
         raise ProofError("That proof no longer exists.", 404)
+    _check_not_replaced(conn, proof_id)
     _check_pdf(pdf)
     v = _insert_version(conn, proof_id, bytes(pdf), who, now, note, p["customer"])
     conn.execute("UPDATE proofs SET updated_at=? WHERE id=?", (_ts(now), proof_id))
@@ -554,6 +570,7 @@ def save_draft(conn, proof_id, spec, base, who, now, request=None):
                             (text, who, vid, base)).rowcount:
             raise ProofError(_CHANGED, 409)
     else:
+        _check_not_replaced(conn, proof_id)
         pf = new_pf_number(conn)
         n = conn.execute("SELECT COALESCE(MAX(n), 0) + 1 FROM proof_versions WHERE proof_id=?", (proof_id,)).fetchone()[0]
         vid = conn.execute("""INSERT INTO proof_versions (proof_id, n, pf_number, state, source, spec, made_by, created_at)

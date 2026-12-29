@@ -165,3 +165,13 @@ def test_a_proof_replaced_by_another_items_says_so(jm, lib, api):  # noqa: F811
         jm.app.PLIB.set_replaces(c, new["proof_id"], old["proof_id"], "Dana", jm.app.datetime.now()); c.commit()
     seen = api.get(f"/api/jobs/{jid}").get_json()["job"]["proof"]
     assert seen["stale"] and "another proof has replaced it" in seen["text"]
+
+
+def test_a_job_number_finds_only_that_customers_proof(jm, lib, api):  # noqa: F811
+    upc = jm.upc(1)
+    mine, theirs = add(api, upc, customer="Acme"), add(api, upc, customer="Zed Co")
+    r = api.post("/api/jobs", json={"customer": " acme ", "title": "x", "job_ticket": "T77", "upc": upc, "quantity": 10, "lpr": 10,
+                                    "created_by": "Dana", "serial_mode": "auto"})
+    assert r.status_code == 201, r.get_json()
+    find = lambda q: [x["id"] for x in api.get("/api/proofs", query_string={"q": q}).get_json()["proofs"]]
+    assert find("T77") == find(r.get_json()["job"]["job_number"]) == [mine["proof_id"]] != [theirs["proof_id"]]

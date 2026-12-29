@@ -310,6 +310,19 @@ def test_what_a_proof_replaces_and_hidden_files_survive(jm, RB, api):
     assert [s for _, _, s in _states(jm, "Old item")] == ["approved"]             # undo still finds the one it replaced
 
 
+def test_undo_after_a_restore_brings_back_a_proof_replaced_after_approval(jm, RB, api):
+    a, b = _add(api, "Old item"), _add(api, "New item")
+    _approve(api, a["version_id"]); _approve(api, b["version_id"])    # both approved first: replacing logs its own line
+    assert api.post(f"/api/proofs/{b['proof_id']}/replaces", json={"proof_id": a["proof_id"]}).status_code == 200
+    z = _zip(jm)
+    _forget_proofs(jm)
+    _add(api, "Other")                                              # takes the old item's id, so the ids in that line change
+    RB.apply_restore(z)
+    new = _sql(jm, "SELECT v.id FROM proof_versions v JOIN proofs p ON p.id=v.proof_id WHERE p.item='New item'")[0][0]
+    assert api.post(f"/api/proofs/versions/{new}/unapprove").status_code == 200
+    assert [s for _, _, s in _states(jm, "Old item")] == ["approved"]
+
+
 def test_a_backup_made_by_3_18_keeps_what_was_entered_since(jm, RB, api, tmp_path):
     """The first backups after the update are from version 12: no follow-ups, no chosen proofs, no found PDFs."""
     a = _add(api, "Tag A")
