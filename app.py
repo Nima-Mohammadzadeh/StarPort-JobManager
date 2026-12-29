@@ -70,6 +70,7 @@ from jobmanager import stock_parts as STOCK
 from jobmanager import roll_start as RSTART
 from jobmanager import ribbon as RIBBON
 from jobmanager import inventory as INVENTORY
+from jobmanager import stock_use as USE
 from jobmanager import suggestions as SUGGEST
 import custom_sheets as CUSTOM
 from jobmanager import data_rolls as DATA_ROLLS
@@ -1467,14 +1468,16 @@ def api_attention_unhide():
 def api_stamp():
     """Cheap change marker the browser polls to know when to refresh."""
     with DB.connect() as conn:
+        INVENTORY.init_schema(conn)
         r = conn.execute("""SELECT (SELECT COUNT(*) FROM jobs) c, (SELECT MAX(updated_at) FROM jobs) m,
                                (SELECT MAX(id) FROM activity) a,
                                (SELECT value FROM app_settings WHERE key='priority_version') p,
                                (SELECT COUNT(*) || ':' || IFNULL(MAX(hidden_at), '') FROM attention_hidden) h,
-                               (SELECT IFNULL(MAX(id), 0) FROM proof_log) pl""").fetchone()
+                               (SELECT IFNULL(MAX(id), 0) FROM proof_log) pl,
+                               (SELECT IFNULL(MAX(id), 0) FROM inventory_log) || ':' || (SELECT IFNULL(MAX(updated_at), '') FROM inventory_stock) st""").fetchone()
         proofs_open = PTODO.todo(conn, datetime.now())["total"]
     h = {**SS.health(), "registry_gaps": _registry_gap_count["n"]}
-    return jsonify({"stamp": f"{r['c']}|{r['m']}|{r['a']}|{r['p']}|{r['h']}|{r['pl']}",
+    return jsonify({"stamp": f"{r['c']}|{r['m']}|{r['a']}|{r['p']}|{r['h']}|{r['pl']}|{r['st']}",
                     "proofs_open": proofs_open, "version": APP_VERSION, "update": UPDATES.available(),
                     "can_update": can_update(),
                     "serials_ok": h["registry_ok"] and not h["conflicts"], "serials": h,
@@ -2193,9 +2196,10 @@ def api_job_detail(job_id):
         job["ready"] = _ready_view(conn, job)
         proof = PJOBS.for_pane(conn, job, datetime.now())
         files = _list_files(job["folder_path"])
+        short = USE.short_jobs(conn).get(job_id, [])
         load = LOADS.view(conn, job, rolls, additions, [f["name"] for f in files if f["folder"] == "Data"])
     RIBBON.with_ribbon(job)
-    return jsonify({"job": job, "proof": proof, "rolls": rolls, "notes": notes, "files": files, "load": load,
+    return jsonify({"job": job, "proof": proof, "rolls": rolls, "notes": notes, "files": files, "load": load, "stock_short": short,
                     "total_qty": total, "additions": additions, "serial_ranges": ranges,
                     "end_serial": ranges[-1]["end"] if ranges else None,
                     "folder_exists": bool(job["folder_path"] and os.path.isdir(job["folder_path"]))})
@@ -2609,6 +2613,7 @@ def _finish_open_rolls(conn, job, nums, who):
     conn.execute("""UPDATE job_rolls SET status='complete', completed_at=?, completed_by=?, paused_at=NULL, paused_by=NULL
                     WHERE job_id=? AND status NOT IN ('complete','verified')""", (ts, who, job["id"]))
     STOPS.end(conn, job["id"], nums, who, ts)
+    USE.take(conn, job, nums, who, ts)
     log_activity(conn, "roll", job["id"], f"{job_label(job)}: roll{'s' if len(nums) > 1 else ''} {_ranges(nums)} "
                  "marked done when the job was completed", who)
 
@@ -2655,7 +2660,7 @@ def _set_rolls(job_id, nums, status, who, note="", hold_ok=False, ask_file=False
                 checked = None                                  # resuming or reopening: only a start is checked
             elif checked["stop"]:
                 return checked["stop"]
-        ts, changed, words = now_str(), [], []
+        ts, changed, words, finished, reopened = now_str(), [], [], [], []
         need = None
         if ask_file and status in ("running", "complete"):
             r = conn.execute("SELECT status, printer FROM job_rolls WHERE job_id=? AND roll_number=?", (job_id, nums[0])).fetchone()
@@ -2703,7 +2708,13 @@ def _set_rolls(job_id, nums, status, who, note="", hold_ok=False, ask_file=False
                 LOADS.forget_roll(conn, job_id, n)
                 words.append("reset to not started")
             changed.append(n)
+            if status == "complete" and before != "verified":
+                finished.append(n)
+            elif before in ("complete", "verified") and status != "complete":
+                reopened.append(n)
         if changed:
+            USE.take(conn, job, finished, who, ts)
+            USE.give_back(conn, job, reopened, who, ts)
             if status != "paused":
                 STOPS.end(conn, job_id, changed, who, ts)
             if status != "pending":
@@ -2848,12 +2859,15 @@ def api_rolls_done_through(job_id):
             return stop
         who = text_of(data, "operator")[:40] or actor()
         ts = now_str()
+        nums = [r[0] for r in conn.execute("SELECT roll_number FROM job_rolls WHERE job_id=? AND roll_number<=? AND status='pending'",
+                                           (job_id, upto))]
         # started_at/by filled in too so duration reporting works for caught-up rolls.
         cur = conn.execute("""UPDATE job_rolls SET status='complete', completed_at=?, completed_by=?,
                           started_at=COALESCE(started_at, ?), started_by=COALESCE(started_by, ?)
                           WHERE job_id=? AND roll_number<=? AND status='pending'""",
                            (ts, who, ts, who, job_id, upto))
         if cur.rowcount:
+            USE.take(conn, job, nums, who, ts)
             READY.passed(conn, job, datetime.now())
             if job["status"] == "Pending":
                 conn.execute("UPDATE jobs SET status='In Progress' WHERE id=?", (job_id,))
@@ -5761,7 +5775,7 @@ def api_suggestion_reopen(sid):
 @app.route("/api/inventory")
 def api_inventory():
     with DB.connect() as conn:
-        sections = INVENTORY.overview(conn)
+        sections = USE.overview(conn)
         conn.commit()
     return jsonify({"sections": sections})
 

@@ -611,24 +611,28 @@ def _counted(conn):
     return {r[0] for r in conn.execute("SELECT DISTINCT section FROM inventory_log")}
 
 
-def _restore_inventory(cur, new):
+def _restore_inventory(cur, new, id_map):
     """A section's counts and history here now replace the backup's. In a section never counted here (no history,
-    at most reorder points), the backup's counts stay and take the reorder points set here."""
+    at most reorder points), the backup's counts stay and take the reorder points and roll sizes set here."""
     if not _cols(cur, "inventory_stock"):
         return
     INVENTORY.init_schema(new)
     counted = _counted(cur)
     for section in counted:
-        for t in ("inventory_stock", "inventory_log"):
+        for t in ("inventory_stock", "inventory_log", "inventory_use"):
             new.execute(f"DELETE FROM {t} WHERE section=?", (section,))
     for r in cur.execute("SELECT * FROM inventory_stock").fetchall():
         if r["section"] in counted or not new.execute(
-                "UPDATE inventory_stock SET reorder_at=COALESCE(?, reorder_at) WHERE section=? AND item=? AND width=?",
-                (r["reorder_at"], r["section"], r["item"], r["width"])).rowcount:
+                "UPDATE inventory_stock SET reorder_at=COALESCE(?, reorder_at), per_roll=COALESCE(?, per_roll) WHERE section=? AND item=? AND width=?",
+                (r["reorder_at"], dict(r).get("per_roll"), r["section"], r["item"], r["width"])).rowcount:
             _insert(new, "inventory_stock", r)
     for r in cur.execute("SELECT * FROM inventory_log ORDER BY id").fetchall():
         if r["section"] in counted:
             _insert(new, "inventory_log", r, id=None)       # the backup may use this id for another section
+    if _cols(cur, "inventory_use"):               # goes with the counts: a roll already taken off isn't taken off again when
+        for r in cur.execute("SELECT * FROM inventory_use").fetchall():     # it is completed a second time after the restore
+            if r["section"] in counted and id_map.get(r["job_id"]):
+                _insert(new, "inventory_use", r, job_id=id_map[r["job_id"]])
 
 
 def _restore_suggestions(cur, new):
@@ -703,7 +707,7 @@ def _build_db(tmp, keep, plan):
             _restore_reminders(cur, new, id_map)
             LINEUP.restore(cur, new, id_map)
             _restore_stock(cur, new)
-            _restore_inventory(cur, new)
+            _restore_inventory(cur, new, id_map)
             _restore_suggestions(cur, new)
             _restore_help(cur, new)
             proofs_added = _restore_proofs(cur, new, kept)

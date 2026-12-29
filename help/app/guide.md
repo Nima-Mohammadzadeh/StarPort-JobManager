@@ -17,7 +17,7 @@ The job's main button is the next step: **Start job**, **Roll tracking**, then *
 
 ### Needs attention {#attention}
 
-The list on **Jobs** shows what is stuck: rolls left running overnight, finished jobs not marked complete, holds, jobs due soon, missing proofs and late jobs.
+The list on **Jobs** shows what is stuck: rolls left running overnight, finished jobs not marked complete, holds, jobs due soon, missing proofs, jobs short of ribbon or inlays, and late jobs.
 
 1. Press the button on a line to deal with it.
 2. Not now? Press **Later**. That hides the line for everyone, so pick how long.
@@ -240,7 +240,11 @@ The first serial is the last number the customer ever used, plus 1. Check their 
 Rolls of ribbon and inlays on hand, under **Roll tracking**. Click **Ribbon** or **Inlays** to switch.
 
 - **On hand** is what you counted. Type over it to correct it. It's blank until counted: type 0 if there are none.
-- **+ In** when rolls arrive, **− Out** when they're used. Finishing a job doesn't take rolls off.
+- Completing a roll takes off the ribbon and inlays it used, damaged labels included. Reopening the roll puts them back. Only what has been counted is taken off.
+- **+ In** when rolls arrive. **− Out** is only for rolls used outside a job, such as samples.
+- **Meters on a roll** is 450 for ribbon and 300 for colored ribbon. Change it if yours differ. Fill in **Inlays on a roll** once for each inlay, or it isn't taken off.
+- **Open jobs need** adds up the labels still to encode. **Short** means a job will run out, and names it. The job shows the same warning, and so does **Needs attention** on **Jobs**. Stock goes to jobs in Priority order, then by due date.
+- Count again now and then. A typed count always wins.
 - **Reorder** shows when fewer rolls are left than **Reorder at**. Ribbon starts at 12. An inlay has no status until you give it a number.
 - Inlays are listed from **Settings > Inlays** and the stock list. One taken off both stays while it has rolls or a reorder point.
 - **Recent changes** shows who changed what. The name is the one set on that PC in Settings.

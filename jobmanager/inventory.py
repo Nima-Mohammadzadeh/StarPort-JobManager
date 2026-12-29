@@ -8,7 +8,7 @@ its names and a function listing what it stocks. The routes, the page, the expor
     inventory_log      every change to a count, with who and why
 
 Kept in the app database. The tables are made on first use (no migration step), like the Help tips.
-Counts only change when someone enters them. The stock log is the only history: nothing about a count goes to the
+Counts change when someone enters them, and when a roll is completed (stock_use.py). The stock log is the only history: nothing about a count goes to the
 activity log.
 """
 import io
@@ -39,6 +39,8 @@ class Section:
     items: Callable                 # conn -> [(item, width, color)]: what is listed before anything is counted
     reorder_at: float | None = None # the reorder point until one is set; None: no status until then
     has_width: bool = False         # rows have a width and may have a color
+    roll_label: str = ""            # what a full roll holds, for the column that says how much
+    roll_holds: Callable = lambda item: None    # item -> what a full roll holds until one is set; None: not known
 
 
 def _ribbons(conn):
@@ -62,8 +64,9 @@ def _inlays(conn):
 
 
 SECTIONS = {s.key: s for s in (
-    Section("ribbon", "Ribbon", "Ribbon", "Ribbon history", "Ribbon count", _ribbons, reorder_at=12, has_width=True),
-    Section("inlays", "Inlays", "Inlay", "Inlay history", "Inlay count", _inlays),
+    Section("ribbon", "Ribbon", "Ribbon", "Ribbon history", "Ribbon count", _ribbons, reorder_at=12, has_width=True,
+            roll_label="Meters on a roll", roll_holds=RIBBON.roll_meters),
+    Section("inlays", "Inlays", "Inlay", "Inlay history", "Inlay count", _inlays, roll_label="Inlays on a roll"),
 )}
 
 
@@ -71,11 +74,18 @@ def init_schema(conn):
     """Also used by the restore tool, so a backup made before this existed gets the tables too."""
     conn.execute("""CREATE TABLE IF NOT EXISTS inventory_stock (
         section TEXT NOT NULL, item TEXT NOT NULL COLLATE NOCASE, width TEXT NOT NULL DEFAULT '',
-        on_hand REAL NOT NULL DEFAULT 0, reorder_at REAL, updated_at TEXT, updated_by TEXT,
+        on_hand REAL NOT NULL DEFAULT 0, reorder_at REAL, updated_at TEXT, updated_by TEXT, per_roll REAL,
         PRIMARY KEY (section, item, width))""")
+    if "per_roll" not in {r[1] for r in conn.execute("PRAGMA table_info(inventory_stock)")}:     # made before it was kept
+        conn.execute("ALTER TABLE inventory_stock ADD COLUMN per_roll REAL")
     conn.execute("""CREATE TABLE IF NOT EXISTS inventory_log (
         id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, section TEXT NOT NULL, item TEXT NOT NULL,
         width TEXT NOT NULL DEFAULT '', change REAL NOT NULL, on_hand REAL NOT NULL, who TEXT, note TEXT)""")
+    # What each completed roll took off (stock_use.py), so reopening it puts the same back.
+    conn.execute("""CREATE TABLE IF NOT EXISTS inventory_use (
+        job_id INTEGER NOT NULL REFERENCES jobs(id) ON DELETE CASCADE, roll_number INTEGER NOT NULL, section TEXT NOT NULL,
+        item TEXT NOT NULL, width TEXT NOT NULL DEFAULT '', rolls REAL NOT NULL, ts TEXT NOT NULL,
+        PRIMARY KEY (job_id, roll_number, section))""")
 
 
 def rows(conn, section) -> list:
@@ -96,7 +106,8 @@ def rows(conn, section) -> list:
         (item, width, color), s = listed[key], stock.get(key, {})
         on_hand = s.get("on_hand") or 0
         reorder = section.reorder_at if s.get("reorder_at") is None else s["reorder_at"]
-        out.append({"item": item, "width": width, "color": color, "on_hand": on_hand, "reorder_at": reorder,
+        per_roll = s.get("per_roll") or section.roll_holds(item)
+        out.append({"item": item, "width": width, "color": color, "on_hand": round(on_hand, 2), "reorder_at": reorder, "per_roll": per_roll,
                     "counted": key in counted,
                     "state": None if reorder is None else "low" if on_hand < reorder else "ok"})
     return out
@@ -110,11 +121,11 @@ def _log(conn, section, limit=-1):
 def overview(conn) -> list:
     """What the page shows: every section with its rows and its latest changes."""
     init_schema(conn)
-    return [{"key": s.key, "title": s.title, "item_label": s.item_label, "has_width": s.has_width,
+    return [{"key": s.key, "title": s.title, "item_label": s.item_label, "has_width": s.has_width, "roll_label": s.roll_label,
              "rows": rows(conn, s), "log": _log(conn, s, 30)} for s in SECTIONS.values()]
 
 
-def _rolls(value, label, low=0):
+def _rolls(value, label, low=0, unit="number of rolls"):
     """A number of rolls, or None for blank."""
     if value is None or value == "":
         return None
@@ -123,13 +134,13 @@ def _rolls(value, label, low=0):
     except (TypeError, ValueError, OverflowError):
         n = None
     if n is None or not low <= n <= ROLLS_MAX:
-        raise InventoryError(f"{label} must be a number of rolls" + (", 0 or more" if low == 0 else ""))
+        raise InventoryError(f"{label} must be a {unit}" + (", 0 or more" if low == 0 else ""))
     return round(n, 2)
 
 
 def change(conn, section, item, width, data, who) -> float:
     """Set the rolls on hand (on_hand: a count), or add to them (add: + received, - used), and/or the reorder
-    point (reorder_at, blank = the section's usual one). Returns the rolls on hand; the caller commits."""
+    point (reorder_at) and/or what a full roll holds (per_roll); blank = the section's usual one. Returns the rolls on hand; the caller commits."""
     item = " ".join(item.split())
     try:
         f"{item}{width}".encode()                   # half a surrogate pair from JSON: SQLite can't take it
@@ -139,7 +150,10 @@ def change(conn, section, item, width, data, who) -> float:
         raise InventoryError(f"Which {section.item_label.lower()}?")
     count, add = _rolls(data.get("on_hand"), "On hand"), _rolls(data.get("add"), "Rolls", low=-ROLLS_MAX)
     reorder = _rolls(data.get("reorder_at"), "Reorder at")
-    if count is None and add is None and "reorder_at" not in data:
+    per_roll = _rolls(data.get("per_roll"), section.roll_label, unit="number")
+    if per_roll == 0:
+        raise InventoryError(f"{section.roll_label} must be more than 0")
+    if count is None and add is None and "reorder_at" not in data and "per_roll" not in data:
         raise InventoryError("Nothing to change")
     init_schema(conn)
     conn.commit()
@@ -147,21 +161,25 @@ def change(conn, section, item, width, data, who) -> float:
     where = (section.key, item, width)
     row = conn.execute("SELECT * FROM inventory_stock WHERE section=? AND item=? AND width=?", where).fetchone()
     before = row["on_hand"] if row else 0
-    after = round((before if count is None else count) + (add or 0), 2)
+    after = round((before if count is None else count) + (add or 0), 4)      # finer than typed: a small roll takes 0.01 of a ribbon
+    if -0.005 <= after < 0:                         # all of what the page shows, which is rounded
+        after = 0
     if after < 0:
-        raise InventoryError(f"That would leave {after:g} rolls. On hand is {before:g}.")
+        raise InventoryError(f"That would leave {after:.2f} rolls. On hand is {before:.2f}.")
     if "reorder_at" not in data:
         reorder = row["reorder_at"] if row else None
+    if "per_roll" not in data:
+        per_roll = row["per_roll"] if row else None
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    conn.execute("""INSERT INTO inventory_stock (section, item, width, on_hand, reorder_at, updated_at, updated_by)
-        VALUES (?,?,?,?,?,?,?) ON CONFLICT(section, item, width) DO UPDATE SET on_hand=excluded.on_hand,
-        reorder_at=excluded.reorder_at, updated_at=excluded.updated_at, updated_by=excluded.updated_by""",
-                 (*where, after, reorder, now, who))
+    conn.execute("""INSERT INTO inventory_stock (section, item, width, on_hand, reorder_at, updated_at, updated_by, per_roll)
+        VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(section, item, width) DO UPDATE SET on_hand=excluded.on_hand,
+        reorder_at=excluded.reorder_at, updated_at=excluded.updated_at, updated_by=excluded.updated_by, per_roll=excluded.per_roll""",
+                 (*where, after, reorder, now, who, per_roll))
     if after != before or count is not None:          # a count of 0 is a count too: restore goes by the history
         why = "counted" if add is None else "received" if add > 0 else "used"
         conn.execute("INSERT INTO inventory_log (ts, section, item, width, change, on_hand, who, note) VALUES (?,?,?,?,?,?,?,?)",
-                     (now, *where, round(after - before, 2), after, who, why))
-    return after
+                     (now, *where, round(after - before, 4), after, who, why))
+    return round(after, 2)
 
 
 # ── Excel export ─────────────────────────────────────────────────────────────
@@ -198,7 +216,7 @@ def workbook(conn) -> bytes:
                [[*wide(r, r["color"]), r["on_hand"], r["reorder_at"], STATE_WORDS[r["state"]]] for r in rows(conn, s)])
         _sheet(wb.create_sheet(s.history_title),
                ["Date", s.item_label, *(["Width"] if s.has_width else []), "Change", "On hand", "Who", "Why"],
-               [[datetime.strptime(e["ts"], "%Y-%m-%d %H:%M:%S"), *wide(e), e["change"], e["on_hand"], e["who"], e["note"]]
+               [[datetime.strptime(e["ts"], "%Y-%m-%d %H:%M:%S"), *wide(e), round(e["change"], 2), round(e["on_hand"], 2), e["who"], e["note"]]
                 for e in _log(conn, s)])
     out = io.BytesIO()
     wb.save(out)

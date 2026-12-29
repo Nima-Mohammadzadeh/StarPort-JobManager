@@ -181,13 +181,12 @@ def test_stock_changes_are_not_in_the_activity_log(api):
     assert api.get("/api/activity?limit=200").get_json()["items"] == before
 
 
-def test_jobs_say_nothing_about_ribbon_use(jm, api):
+def test_a_job_is_not_given_a_ribbon_estimate(jm, api):
     jid = jm.job(1)["job"]["id"]
     assert api.patch(f"/api/jobs/{jid}", json={"material": "Paper", "label_size": "4 x 2", "operator": "Dana"}).status_code == 200
     job = api.get(f"/api/jobs/{jid}").get_json()["job"]
     assert job["ribbon"]["code"] == "AWXFH" and "ribbon_use" not in job
     assert not [k for k in api.get("/api/meta").get_json()["settings"] if k.startswith("ribbon_")]
-    assert not {"needed", "after", "jobs"} & set(_row(api))
 
 
 # ── the export ───────────────────────────────────────────────────────────────

@@ -348,7 +348,8 @@ for section, item, width, n in (("ribbon", "AWXFH", '2.56"', 20), ("ribbon", "AX
                                 ("inlays", "Dogbone", "", 14), ("inlays", "EOS-430", "", 3), ("inlays", "Monza R6", "", 8)):
     post(f"/api/inventory/{section}", {"item": item, "width": width, "on_hand": n}, headers=dana)
 post("/api/inventory/ribbon", {"item": "AXR1", "width": '4.33"', "add": -2}, headers=dana)
-post("/api/inventory/inlays", {"item": "EOS-430", "reorder_at": 5}, headers=dana)
+post("/api/inventory/inlays", {"item": "EOS-430", "reorder_at": 5, "per_roll": 400}, headers=dana)       # short for the open jobs
+post("/api/inventory/inlays", {"item": "Dogbone", "per_roll": 12500}, headers=dana)
 
 # Settings > Suggestions box: two open and one completed.
 sent = [post("/api/suggestions", {"text": t, "name": who})["result"] for t, who in (

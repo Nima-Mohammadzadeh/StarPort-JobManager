@@ -31,6 +31,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Settings, Inlays has 273 more inlays with their antenna drawings, from Alien, Avery, BoingTech, BeonTag, Hana, Identiv, Laxcen, SML, Tageos and others, and a box to find one by name. Inlays already on the list keep their name, size and drawing.
 - The Inlay boxes on jobs, proofs and the stock list offer every inlay on that list. The ones already used on jobs or in the stock list come first.
 - Inventory: a page under Roll tracking with two sections, **Ribbon** and **Inlays**, showing the rolls on hand and when to reorder. In, Out and typed counts are kept with the name set on that PC. **Export to Excel** saves the stock and history of both.
+- Inventory counts itself: completing a roll takes off the ribbon and inlays it used, damaged labels included. Reopening the roll puts them back. Fill in **Inlays on a roll** once for each inlay to have it taken off.
+- Inventory shows what the open jobs still need. A job that will run short of ribbon or inlays says so in its details, in Roll tracking and in Needs attention.
 - Settings > Suggestions box: anyone can send an idea or a problem, with or without a name. The suggestions hub lists the open ones. Complete saves who worked on it and when. Clear drops one, and it can be put back for 30 days.
 - Tools: Fill from ticket # copies a job's details into Print roll sheet, or picks the job in Encoding database so its recorded serials are used. The job doesn't change.
 

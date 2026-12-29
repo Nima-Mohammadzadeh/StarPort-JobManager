@@ -151,7 +151,7 @@ table.jobs{width:100%;border-collapse:collapse}
 .attn-kind{font-size:12px;font-weight:600;border-radius:var(--r-sm);padding:2px 8px;text-align:center;white-space:nowrap}
 .attn-kind.k-running{background:var(--blue-soft);color:var(--blue)}.attn-kind.k-complete{background:var(--green-soft);color:var(--green)}
 .attn-kind.k-hold{background:var(--violet-soft);color:var(--violet)}.attn-kind.k-due{background:var(--amber-soft);color:var(--amber)}
-.attn-kind.k-proof{background:var(--sunk);color:var(--ink-2,var(--ink))}.attn-kind.k-late{background:var(--red-soft);color:var(--red)}
+.attn-kind.k-stock{background:var(--amber-soft);color:var(--amber)}.attn-kind.k-proof{background:var(--sunk);color:var(--ink-2,var(--ink))}.attn-kind.k-late{background:var(--red-soft);color:var(--red)}
 .hold-band{display:flex;align-items:flex-start;gap:10px;background:var(--violet-soft);color:var(--violet);border-radius:var(--r);padding:8px 8px 8px 12px;font-size:13.5px;margin-top:12px}
 .hold-band>div{flex:1;min-width:0;overflow-wrap:anywhere}.hold-band b{display:block;font-size:14.5px}
 .hold-why{font-size:12.5px;color:var(--muted);max-width:190px;overflow-wrap:anywhere;margin-top:2px;white-space:normal}.hold-alt{display:none}.jobs.g-status .hold-alt{display:block;max-width:none}
@@ -731,7 +731,7 @@ input.i.combo-in{padding-right:26px;background-image:url("data:image/svg+xml,%3C
 }
 @container app (max-width:900px){.tools-layout{grid-template-columns:minmax(0,1fr)}}
 #v-inventory .panel{max-width:980px}#v-inventory a.btn{color:inherit;text-decoration:none}.inv-wrap{overflow:auto}
-.dtab.inv td{padding:4px 8px;vertical-align:middle}.inv .i{width:68px;padding:3px 6px;height:30px}.inv .nw{white-space:nowrap}
+.dtab.inv td{padding:4px 8px;vertical-align:middle}.inv td small:not(:empty){margin-left:6px;color:var(--muted);white-space:nowrap}.stock-short{margin:10px 0}.inv .i{width:68px;padding:3px 6px;height:30px}.inv .nw{white-space:nowrap}
 .inv tr.low td{background:var(--amber-soft)}#v-inventory details{margin-top:10px;font-size:13px}#v-inventory summary{cursor:pointer}
 .fill-row{display:flex;gap:8px;align-items:flex-end}.fill-row .f{flex:0 1 220px;min-width:0}.fill-row+.fieldmsg{margin:4px 0 8px}
 .i.filled{background:var(--blue-soft)}
@@ -3809,6 +3809,10 @@ function jobWarnHtml(id) {
   return `<div class="warnbox jp-warn" id="jp-warn" role="alert"><b>This job was created with ${w.length === 1 ? 'a warning' : w.length + ' warnings'}</b>
     <ul>${w.map(x => `<li>${esc(x)}</li>`).join('')}</ul><button class="btn sm" onclick="dismissJobWarn(${+id})">Dismiss</button> ${helpLink('jm/job-warnings')}</div>`;
 }
+/* This job needs more ribbon or inlays than Inventory has left for it (stock_use.py). */
+function stockShortHtml(lines) {
+  return lines && lines.length ? `<div class="warnbox stock-short" role="status"><b>Not enough stock to finish this job.</b> ${lines.map(esc).join('. ')}.</div>` : '';
+}
 function jobOpen() { return $('#job-pane').classList.contains('on'); }
 /* The pane always floats over the page with a dim backdrop (click it to close), so the page behind never moves or reflows. */
 function syncPaneMode() {
@@ -3944,7 +3948,7 @@ function renderDrawer(keepRoll) {
       <button class="btn quiet x" onclick="closeDrawer()" aria-label="Close job details" title="Close (Esc)">✕</button></span>
     </div>`;
   $('#d-head').innerHTML = `
-    ${holdBand(j, 'holdEdit()')}${proofBand(j)}
+    ${holdBand(j, 'holdEdit()')}${proofBand(j)}${stockShortHtml(CURRENT.stock_short)}
     <dl class="jm-tiles">
       ${tile('Due', j.due_date ? dueHtml(j, localIso()) : '<span class="sub">Not set</span>')}
       ${tile(j.job_type === 'special' ? 'Quantity' : 'To encode', fmt(total_qty || j.quantity), (j.overage_pct ? `<small>incl. +${j.overage_pct}% overage</small>` : '') + (addedQty ? `<small>${fmt(baseQty)} + ${fmt(addedQty)} added</small>` : ''))}
@@ -6546,7 +6550,7 @@ function renderWork() {
   const listHtml = !rolls.length ? `<div class="ticketnote">This job has no rolls to track (no UPC or labels per roll).</div>` : `
     ${done === rolls.length ? `<div class="alldone"><b>All ${rolls.length} rolls done.</b>
       ${j.status !== 'Complete' ? `<button class="btn primary sm" onclick="workStatus('Complete', this)">Mark job complete</button>` : ''}</div>` : ''}
-    ${loadBoxHtml(WORK.load)}
+    ${stockShortHtml(WORK.stock_short)}${loadBoxHtml(WORK.load)}
     <div class="rt-card"><div class="rt-bar"><div class="rfilter" role="group" aria-label="Filter rolls">${[['all', 'All', rolls.length], ['pending', 'Not started', cnt('pending')], ['running', 'In progress', cnt('running')], ['done', 'Done', done]].map(([k, l, n]) =>
       `<button class="f-${k} ${k === ROLL_FILTER ? 'on' : ''}" aria-pressed="${k === ROLL_FILTER}" onclick="setRollFilter('${k}')">${l}<b>${n}</b></button>`).join('')}</div>
       <div class="rt-prog"><span class="fc-bar" data-bar="w:${j.id}" aria-hidden="true"><i style="width:${pct(done)}%"></i><i class="r" style="width:${pct(cnt('running'))}%"></i></span>
@@ -7364,7 +7368,7 @@ async function loadInventory() {
 }
 function invBuild(box, sections) {
   $('#inv-tabs').innerHTML = sections.map(s => `<button data-sec="${s.key}" onclick="invTab('${s.key}')">${esc(s.title)}</button>`).join('');
-  box.innerHTML = sections.map(s => `<div class="panel" data-sec="${s.key}"><div class="inv-wrap"><table class="dtab inv"><thead><tr><th>${esc(s.item_label)}</th>${s.has_width ? '<th>Width</th>' : ''}<th>On hand</th><th></th><th>Reorder at</th><th>Status</th></tr></thead><tbody></tbody></table></div>
+  box.innerHTML = sections.map(s => `<div class="panel" data-sec="${s.key}"><div class="inv-wrap"><table class="dtab inv"><thead><tr><th>${esc(s.item_label)}</th>${s.has_width ? '<th>Width</th>' : ''}<th>On hand</th><th></th><th>${esc(s.roll_label)}</th><th>Open jobs need</th><th>Reorder at</th><th>Status</th></tr></thead><tbody></tbody></table></div>
     <p class="fieldmsg" hidden>Nothing listed yet. Inlays come from Settings > Inlays and the stock list.</p><details hidden><summary>Recent changes</summary><table class="dtab"><tbody></tbody></table></details></div>`).join('');
   invTab(INV_TAB);
 }
@@ -7390,19 +7394,37 @@ function invRows(panel, s) {
       const what = esc(`${r.item} ${r.width}`.trim());
       tr = document.createElement('tr'); tr.dataset.k = key(r); tr.dataset.sec = s.key;
       tr.innerHTML = `<td>${r.color ? `<span class="rb-color" style="margin:0 6px 0 0">${esc(r.color)}</span>` : ''}<span class="data">${esc(r.item)}</span></td>${s.has_width ? `<td class="nw">${esc(r.width)}</td>` : ''}
-        <td><input class="i" data-f="on_hand" type="number" min="0" step="0.5" placeholder="0" value="${r.counted ? r.on_hand : ''}" aria-label="Rolls on hand, ${what}" onchange="invSave(this)"></td>
+        <td><input class="i" data-f="on_hand" type="number" min="0" step="any" placeholder="0" value="${r.counted ? r.on_hand : ''}" aria-label="Rolls on hand, ${what}" onchange="invSave(this)"></td>
         <td class="nw"><button class="btn sm" onclick="invAsk(this, 1)" aria-label="Rolls received, ${what}">+ In</button> <button class="btn sm" onclick="invAsk(this, -1)" aria-label="Rolls used, ${what}">− Out</button></td>
+        <td><input class="i" data-f="per_roll" type="number" min="0" step="any" value="${r.per_roll ?? ''}" aria-label="${esc(s.roll_label)}, ${what}" onchange="invSave(this)"></td>
+        <td class="nw"></td>
         <td><input class="i" data-f="reorder_at" type="number" min="0" step="0.5" value="${r.reorder_at ?? ''}" aria-label="Reorder point, ${what}" onchange="invSave(this)"></td>
-        <td><span></span></td>`;
+        <td><span></span><small></small></td>`;
     }
-    tr.row = r; tr.className = r.state || '';
+    const short = !!(r.need && r.need.jobs.length);
+    tr.row = r; tr.className = short ? 'low' : r.state || '';
     tr.querySelectorAll('input').forEach(inp => invFill(inp, inp.dataset.f === 'on_hand' && !r.counted ? null : r[inp.dataset.f]));
-    const st = tr.lastElementChild.firstElementChild, [cls, word] = ST[r.state] || ['', ''];
-    st.className = r.state ? 'st ' + cls : ''; st.textContent = word;
+    tr.querySelector('[data-f="reorder_at"]').closest('td').previousElementSibling.textContent = invNeed(s, r);
+    const st = tr.lastElementChild.firstElementChild, [cls, word] = short ? ['bad', 'Short'] : ST[r.state] || ['', ''];
+    st.className = word ? 'st ' + cls : ''; st.textContent = word;
+    st.nextElementSibling.textContent = short ? jobsShort(r.need.jobs) : '';
     if (body.children[i] !== tr) body.insertBefore(tr, body.children[i] || null);
   });
   panel.querySelector('.fieldmsg').hidden = s.rows.length > 0;
 }
+/* Bring one item's row into view: the inlay list is long. */
+function invFind({section, item, width}) {
+  const tr = [...document.querySelectorAll(`#inv > [data-sec="${section}"] tbody tr`)].find(t => t.row && t.row.item.toLowerCase() === item.toLowerCase() && t.row.width === width);
+  if (tr) { tr.scrollIntoView({block: 'center'}); tr.querySelector('input').focus({preventScroll: true}); }
+}
+/* What the open jobs still take: "1.4 rolls", with the count of inlays, or only that when a full roll isn't known. */
+function invNeed(s, r) {
+  if (!r.need) return '';
+  const rolls = r.need.rolls === null ? '' : `${r.need.rolls < 0.01 ? 'under 0.01' : fmt(r.need.rolls)} roll${r.need.rolls === 1 ? '' : 's'}`;
+  return s.has_width ? rolls : [rolls, `${fmt(r.need.labels)} inlays`].filter(Boolean).join(', ');
+}
+/* Which jobs run short: "for 40133", "for 40133 and 2 more". */
+const jobsShort = t => `for ${t[0]}${t.length > 1 ? ` and ${t.length - 1} more` : ''}`;
 /* The history under the table. It is redrawn inside its own box, so one that was open stays open. */
 function invLog(panel, s) {
   panel.querySelector('details').hidden = !s.log.length;
@@ -7658,8 +7680,8 @@ async function serialChange(kind) {
 /* ───────────────────────── needs attention ───────────────────────── */
 /* Lines worked out by the server (attention.py); each has one button that deals with it, and Later. */
 let ATTN = {items: [], hidden: []}, ATTN_ALL = false, ATTN_HID = false;
-const ATTN_KIND = {running: 'Left running', complete: 'All rolls done', hold: 'On hold', due: 'Due soon', proof: 'No proof', late: 'Late'};
-const ATTN_ACT = {roll: 'Open roll', complete: 'Mark complete', hold: 'Update', hold_add: 'Add reason', priority: 'Add to Priority', open: 'Open job', folder: 'Open folder', getproof: 'Get approved proof', late: 'Show them'};
+const ATTN_KIND = {running: 'Left running', complete: 'All rolls done', hold: 'On hold', due: 'Due soon', proof: 'No proof', stock: 'Stock short', late: 'Late'};
+const ATTN_ACT = {roll: 'Open roll', complete: 'Mark complete', hold: 'Update', hold_add: 'Add reason', priority: 'Add to Priority', open: 'Open job', folder: 'Open folder', getproof: 'Get approved proof', inventory: 'Open Inventory', late: 'Show them'};
 async function loadAttention() {
   try { ATTN = await api('/api/attention'); } catch (_) { return; }
   renderAttention();
@@ -7705,6 +7727,7 @@ async function attnAct(key, btn) {
   else if (a.type === 'hold' || a.type === 'hold_add') { await openJob(id); holdEdit(); }
   else if (a.type === 'priority') { await priorityChange('add', id); loadAttention(); }
   else if (a.type === 'open') openJob(id);
+  else if (a.type === 'inventory') { INV_TAB = a.section; showView('inventory'); await loadInventory(); if ($('#inv table')) invTab(a.section); invFind(a); }
   else if (a.type === 'folder') openFolder(id, it.folder_path);
   else if (a.type === 'getproof') {
     btn.disabled = true;
@@ -8072,7 +8095,7 @@ async function poll() {
     const {stamp, serials, backup, proofs_open, version, update, can_update} = await api('/api/stamp');
     showUpdateAlert(version, update, can_update);
     showSerialStatus(serials); showBackupStatus(backup); proofsOpenCount(proofs_open || 0);
-    // The stamp doesn't cover stock, so the open page asks each time. It keeps what is half typed.
+    // The open Inventory page asks each time. It keeps what is half typed.
     if ($('#v-inventory').classList.contains('on') && !document.querySelector('.ov.on')) loadInventory();
     let held = false;                                // something on screen could not be updated yet
     if (STAMP && stamp !== STAMP) {
