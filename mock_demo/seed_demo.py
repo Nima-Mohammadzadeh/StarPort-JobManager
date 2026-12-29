@@ -352,7 +352,7 @@ roll(po["40202"], 1, "complete", "Priya")
 hold(po["40203"], "Material", "Purchasing", "Inlays due Friday")
 
 # Tools > Customer names: a typo and a longer name to join, and one pair joined already.
-for cust, tk in (("Northwnd Retail", "40195"), ("Fabrikam Goods Inc", "40196"), ("Fabrikam", "40197"), ("Tailspin Outdoors", "40198")):
+for cust, tk in (("Northwnd Retail", "40221"), ("Fabrikam Goods Inc", "40222"), ("Fabrikam", "40223"), ("Tailspin Outdoors", "40224")):
     post("/api/jobs", {"customer": cust, "title": "Swing tag", "job_ticket": tk, "job_type": "special", "quantity": 500, "lpr": 250,
                        "label_size": "2 x 1", "created_by": "Dana"})
 post("/api/customer-names", {"name": "Tailspin Outdoors", "goes_by": "Tailspin Outdoor", "operator": "Dana"})
