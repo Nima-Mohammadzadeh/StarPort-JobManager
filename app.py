@@ -62,6 +62,7 @@ from jobmanager import printer_loads as LOADS
 from jobmanager import job_proof as JPROOF
 import host_stop
 from jobmanager import ready as READY
+from jobmanager import overage as OVERAGE
 from jobmanager import roll_stops as STOPS
 from jobmanager import epc_sample as SAMPLE
 from jobmanager import attention as ATTN
@@ -2450,6 +2451,14 @@ def api_roll_stops():
         return err("Pick a month")
     with DB.connect() as conn:
         return jsonify(STOPS.month_view(conn, month, today))
+
+
+@app.route("/api/overage")
+def api_overage():
+    """What finished jobs of this material and label size lost, and an overage to suggest in New job. null: too few to say."""
+    material = RIBBON.material_name(request.args.get("material"))
+    with DB.connect() as conn:
+        return jsonify({"suggestion": OVERAGE.suggest(conn, material, request.args.get("label_size"))})
 
 
 @app.route("/api/printers")

@@ -182,6 +182,17 @@ for i in range(50):
         for n in range(1, qty // lpr + 1):
             roll(jid, n, "complete", "Sam")
         status(jid, "Complete")
+# Finished BOPP 2 x 3 jobs with every stop's damaged labels counted, so New job has an overage to suggest.
+for i, bad in enumerate((12, 18, 9, 31, 20, 16)):
+    r = post("/api/jobs", {"customer": "Wayne Logistics", "title": "Pallet label", "job_ticket": str(42000 + i), "upc": "078742013459",
+                           "quantity": 1000, "lpr": 500, "label_size": '2" x 3"', "inlay_type": "Dogbone", "material": "BOPP"})
+    jid = (r.get("job") or {}).get("id") or r.get("id")
+    status(jid, "In Progress")
+    roll(jid, 1, "running", "Sam")
+    post(f"/api/jobs/{jid}/rolls/1", {"status": "paused", "operator": "Sam", "reason": "Label jam", "damaged": bad})
+    roll(jid, 1, "complete", "Sam")
+    roll(jid, 2, "complete", "Priya")
+    status(jid, "Complete")
 print("seeded", ids)
 
 

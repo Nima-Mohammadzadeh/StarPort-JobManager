@@ -22,6 +22,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Roll tracking: a lined-up roll has its printer already picked, and finishing a roll says what is next on that printer.
 - Roll tracking: starting a roll asks for the ribbon and the first tag. Scan the tag, or type the last 5 of its EPC; a tag from another roll or job is refused. A check that can't be done is skipped with a reason. The job's history keeps what was checked.
 - Settings, Printers: a switch to turn the roll start checks off.
+- New job: once five finished jobs of the same material and label size have every stop's damaged labels counted, a line under Overage % says what they lost and suggests an overage. You still choose the number.
 
 ### Changed
 - The first start after this update upgrades the database to version 19 and saves a copy of it first. 4.2.0 and older can't open the upgraded database.
