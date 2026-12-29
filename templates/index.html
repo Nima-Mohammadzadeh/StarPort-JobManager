@@ -168,7 +168,7 @@ table.jobs{width:100%;border-collapse:collapse}
 .rdy-m{width:20px;height:20px;border-radius:50%;border:2px solid var(--line-strong);display:grid;place-items:center;font-size:12px;font-weight:700;line-height:1}.rdy-l:not(.open) .rdy-m{background:var(--green);border-color:var(--green);color:var(--surface)}
 .rdy-a{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;max-width:300px}.rdy-hand{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;color:var(--muted);font-size:12.5px}
 @media (max-width:560px){.rdy-a{grid-column:2/-1;justify-content:flex-start;max-width:none}}
-.rs-scan{grid-column:2/-1;display:flex;gap:8px}.rs-scan .i{flex:1;min-width:0;min-height:44px;font-size:16px}.rs-scan .btn{min-height:44px;min-width:96px;justify-content:center}.rs-later{opacity:.6}.rdy-l .rs-big{font-size:16px;font-weight:600;color:var(--ink)}#ov-rstart .rdy-l{padding:12px 0}#ov-rstart .rdy-l:first-child{border-top:0}
+.rs-scan{grid-column:2/-1;display:flex;gap:8px}.rs-scan .i{flex:1;min-width:0;min-height:44px;font-size:16px}.rs-scan .btn{min-height:44px;min-width:96px;justify-content:center}.rs-later{opacity:.6}.rs-note{display:block;margin-top:2px}#ov-rstart li:focus{outline:none}.rdy-l .rs-big{font-size:16px;font-weight:600;color:var(--ink)}#ov-rstart .rdy-l{padding:12px 0}#ov-rstart .rdy-l:first-child{border-top:0}
 .hold-rs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.hold-rs .btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-fill)}
 .attn-w{font-size:13.5px;min-width:0}.attn-w small{display:block;color:var(--muted);font-size:12.5px}
 .attn-tk{background:none;border:0;padding:0;font:inherit;font-weight:700;font-family:var(--data);color:var(--ink);cursor:pointer;text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:2px}
@@ -2056,6 +2056,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <h2>Printers</h2>
       <p class="d">One printer name per line. Encoders pick one of these on a roll to say where it is running. Running rolls show their printer in the list.</p>
       <label class="f">Printer names<textarea class="i" id="s-printers" rows="5" placeholder="Printer 1&#10;Printer 2"></textarea></label>
+      <label class="f" style="margin-top:10px">Labels between cleanings<input class="i" id="s-clean" type="number" min="0" step="1000" style="max-width:180px"><span class="hint">Printer line-up says when each printer is due. 0 turns it off. A renamed printer starts a new count.</span></label>
       <div style="display:flex;gap:8px;margin-top:10px"><button class="btn primary" onclick="savePrinters()">Save printers</button></div>
       <label class="ck" style="display:flex;gap:8px;font-size:13.5px;margin-top:16px"><input type="checkbox" id="s-rstart" onchange="setStartChecks(this)"> Check the ribbon and the first tag before a roll starts</label>
     </div>
@@ -2238,6 +2239,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
         <label class="f">Labels per roll<input class="i" id="n-lpr" type="number" min="1"></label>
         <label class="f" id="n-qtydb-wrap">Qty per DB file<input class="i" id="n-qtydb" type="number" min="1" placeholder="One file"></label>
       </div>
+      <div class="ribbon-call" id="n-ov-msg" aria-live="polite"></div>
       <div id="n-attach-row" hidden><label class="f">Attach files<input class="i" type="file" id="n-files" multiple>
         <span class="hint">Optional: customer data, art or instructions, saved in the job's Data folder.</span></label></div>
       <div class="tpl-box"><div class="tpl-head"><p class="nj-sec">Proof</p></div><div class="pj" id="n-proof" aria-live="polite"></div></div>
@@ -2635,6 +2637,13 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 </div></div>
 
 <!-- The app's question box, ask(). Last, so it opens above any other window. -->
+<!-- A roll whose data file is not as it was made -->
+<div class="ov" id="ov-dfile"><div class="modal narrow" role="alertdialog" aria-modal="true" aria-labelledby="df-title" aria-describedby="df-text">
+  <div class="m-head"><h2 id="df-title"></h2><a class="help-q" href="#help/jm/data-file-changed" title="Help for this" aria-label="Help for this">?</a></div>
+  <div class="m-body stack" id="df-text"></div>
+  <div class="m-foot"><button class="btn" id="df-back">Go back</button><button class="btn" id="df-keep">Use the changed file</button><button class="btn primary" id="df-fix"></button></div>
+</div></div>
+
 <div class="ov" id="ov-ask"><div class="modal narrow" role="alertdialog" aria-modal="true" aria-labelledby="ask-title" aria-describedby="ask-body">
   <div class="m-head"><h2 id="ask-title"></h2></div>
   <div class="m-body stack" id="ask-body"></div>
@@ -4417,11 +4426,13 @@ async function startRollApi(j, n, url, body) {
     try { await api(url, {method: 'POST', body}); return true; }
     catch (e) {
       if (readyBlocked(e, j)) return false;
-      const {load, hold, start_checks} = e.status === 409 && e.data || {};
-      if (start_checks) {
+      const {load, hold, start_checks, data_file} = e.status === 409 && e.data || {};
+      if (data_file) {
+        if (!await askDataFile(j, data_file, body.operator)) return false;
+      } else if (start_checks) {
         const checks = await askStartChecks(j, n, start_checks, body);
         if (!checks) return false;
-        body = {...body, checks};
+        body = {...body, checks, loaded: checks.file || body.loaded};
       } else if (load && body.loaded !== load.file) {
         if (!await askLoaded(load)) return false;
         body = {...body, loaded: load.file};
@@ -4442,26 +4453,31 @@ function askLoaded(d) {
   $('#ask-cancel').focus();
   return p;
 }
-/* The checks before a roll starts (jobmanager/roll_start.py): the ribbon, then the first tag, in that order.
-   RS: {j, n, steps, reasons, done: {key: answer}, said: {key: words}, bad, typed, busy, skip, resolve} while the window is open. */
+/* The checks before a roll starts (jobmanager/roll_start.py): the ribbon, the data file if the printer needs another one, then
+   the first tag, in that order. A step with must (the data file) can't be skipped.
+   RS: {j, n, steps, reasons, done: {key: answer}, said: {key: words}, bad, typed, busy, skip, why, resolve} while the window is open.
+   why: the reason picked for the checks that can't be done. */
 let RS = null;
 /* roll-start-logic:start */
-const rsNext = rs => rs.steps.find(s => !rs.done[s.key]) || null;
+const rsSkipped = (rs, s) => !!rs.why && !s.must && !rs.done[s.key];
+const rsNext = rs => rs.steps.find(s => !rs.done[s.key] && !rsSkipped(rs, s)) || null;
+const rsCanSkip = rs => rs.steps.some(s => !s.must && !rs.done[s.key]);
 function rsStepHtml(rs, s, i) {
-  const ok = !!rs.done[s.key], now = rsNext(rs) === s;
-  const btn = s.scan ? '' : `<button type="button" class="btn sm ${now ? 'primary' : ''}" data-rs="${ok ? 'undo' : 'tick'}" data-k="${s.key}">${ok ? 'Undo' : 'Loaded'}</button>`;
+  const ok = !!rs.done[s.key], now = rsNext(rs) === s, skipped = rsSkipped(rs, s), note = skipped ? `Not checked: ${rs.why}` : s.note || '';
+  const btn = s.scan ? '' : `<button type="button" class="btn sm ${now ? 'primary' : ''}" data-rs="${ok ? 'undo' : 'tick'}" data-k="${s.key}" aria-label="${esc(s.title)}: ${ok ? 'undo' : 'loaded'}">${ok ? 'Undo' : 'Loaded'}</button>`;
   const scan = s.scan && now ? `<form class="rs-scan" id="rs-form"><input class="i data" id="rs-tag" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="120" aria-label="First tag of roll ${rs.n}" placeholder="Scan or type" value="${esc(rs.typed || '')}">
       <button class="btn primary" ${rs.busy ? 'disabled' : ''}>${rs.busy ? 'Checking\u2026' : 'Check'}</button></form><div class="rdy-bad" role="alert">${esc(rs.bad || '')}</div>` : '';
-  return `<li class="rdy-l ${ok ? '' : 'open'} ${ok || now ? '' : 'rs-later'}" ${now ? 'aria-current="step"' : ''}><span class="rdy-m" aria-hidden="true">${ok ? '\u2713' : i + 1}</span>
-    <span><b>${esc(s.title)}</b><small class="${s.scan ? '' : 'rs-big'}">${esc(rs.said[s.key] || s.detail)}</small></span><span class="rdy-a">${btn}</span>${scan}</li>`;
+  return `<li class="rdy-l ${ok ? '' : 'open'} ${ok || now ? '' : 'rs-later'}" ${now ? 'aria-current="step"' : ''} ${s.must ? 'tabindex="-1"' : ''}><span class="rdy-m" aria-hidden="true">${ok ? '\u2713' : skipped ? '\u2013' : i + 1}</span>
+    <span><b>${esc(s.title)}</b><small class="${s.scan ? '' : 'rs-big'}">${esc(rs.said[s.key] || s.detail)}</small>${note ? `<small class="rs-note">${esc(note)}</small>` : ''}</span><span class="rdy-a">${btn}</span>${scan}</li>`;
 }
+const rsAnswer = rs => ({...rs.done, ...(rs.why ? {skip: rs.why} : {})});
 /* roll-start-logic:end */
 function askStartChecks(j, n, asked, body) {
   const was = body.checks || {};
   return new Promise(resolve => {
-    RS = {j, n, steps: asked.steps, reasons: asked.skip_reasons, done: {}, said: {}, bad: '', typed: '', busy: false, skip: false, resolve};
-    /* Sent back: the ribbon stays ticked if it is still the same one, and the tag is scanned again. */
-    asked.steps.forEach(s => { if (!s.scan && was[s.key] === s.value) RS.done[s.key] = s.value; });
+    RS = {j, n, steps: asked.steps, reasons: asked.skip_reasons, done: {}, said: {}, bad: '', typed: '', busy: false, skip: false, why: '', resolve};
+    /* Sent back: the ribbon and data file stay ticked if they are still the same ones, and the tag is scanned again. */
+    asked.steps.forEach(s => { if (s.load) s.note = rtLoadAsk(s.load, loadName(s.value)).text; if (!s.scan && was[s.key] === s.value) RS.done[s.key] = s.value; });
     $('#rs-title').textContent = `Start roll ${n}`;
     $('#rs-sub').textContent = [j.customer, j.job_ticket || j.job_number, body.printer].filter(Boolean).join(' \u00b7 ');
     rsDraw(); openOv('ov-rstart'); setTimeout(rsFocus, 30);
@@ -4471,11 +4487,15 @@ function rsDraw() {
   $('#rs-steps').innerHTML = RS.steps.map((s, i) => rsStepHtml(RS, s, i)).join('');
   const left = !!rsNext(RS);
   $('#rs-go').disabled = left; $('#rs-go').textContent = `Start roll ${RS.n}`;
-  $('#rs-cant').hidden = !left || RS.skip; $('#rs-skip').hidden = !left || !RS.skip;
-  $('#rs-reasons').innerHTML = RS.reasons.map(r => `<button type="button" class="btn sm" data-r="${esc(r)}">${esc(r)}</button>`).join('');
+  const can = rsCanSkip(RS), must = RS.steps.some(s => s.must && !RS.done[s.key]);
+  $('#rs-cant').hidden = !can || RS.skip; $('#rs-skip').hidden = !can || !RS.skip;
+  $('#rs-skip-l').textContent = must ? 'Start without the other checks. Why? The database still has to be loaded.' : 'Start without the checks that are left. Why?';
+  $('#rs-reasons').innerHTML = RS.reasons.map(r => `<button type="button" class="btn sm" data-r="${esc(r)}" aria-pressed="${r === RS.why}">${esc(r)}</button>`).join('');
 }
+/* The data file's line gets the focus, not its button, so a stray Enter or a scanner doesn't confirm it. */
 function rsFocus() {
-  const f = $('#rs-tag') || document.querySelector('#rs-steps [data-rs="tick"]') || $('#rs-go'); if (f) f.focus();
+  const now = rsNext(RS);
+  const f = !now ? $('#rs-go') : now.must ? document.querySelector('#rs-steps [aria-current="step"]') : $('#rs-tag') || document.querySelector('#rs-steps [data-rs="tick"]') || $('#rs-go'); if (f) f.focus();
 }
 function rsDone(checks) { if (!RS) return; const r = RS.resolve; RS = null; closeOv('ov-rstart'); r(checks); }
 async function rsCheck() {
@@ -4494,12 +4514,18 @@ $('#rs-steps').addEventListener('submit', e => { e.preventDefault(); rsCheck(); 
 $('#rs-steps').addEventListener('click', e => {
   const b = e.target.closest('[data-rs]'); if (!b || !RS || RS.busy) return;
   const s = RS.steps.find(x => x.key === b.dataset.k);
-  if (b.dataset.rs === 'tick') RS.done[s.key] = s.value; else delete RS.done[s.key];
+  if (b.dataset.rs === 'tick') RS.done[s.key] = s.value; else { delete RS.done[s.key]; RS.why = ''; }
   rsDraw(); rsFocus();
 });
-$('#rs-reasons').onclick = e => { const b = e.target.closest('button'); if (b && RS && !RS.busy) rsDone({...RS.done, skip: b.dataset.r}); };
+/* A reason starts the roll, unless the data file is still to be loaded: then it is kept until that is done. */
+$('#rs-reasons').onclick = e => {
+  const b = e.target.closest('button'); if (!b || !RS || RS.busy) return;
+  RS.why = RS.why === b.dataset.r ? '' : b.dataset.r;
+  if (RS.why && !rsNext(RS)) return rsDone(rsAnswer(RS));
+  RS.bad = ''; rsDraw(); rsFocus();
+};
 $('#rs-cant').onclick = () => { RS.skip = true; rsDraw(); $('#rs-reasons button').focus(); };
-$('#rs-go').onclick = () => { if (RS && !rsNext(RS)) rsDone({...RS.done}); };
+$('#rs-go').onclick = () => { if (RS && !rsNext(RS)) rsDone(rsAnswer(RS)); };
 $('#rs-back').onclick = () => rsDone(null);
 function hsDone(go) { closeOv('ov-hstart'); const r = HS_RESOLVE; HS_RESOLVE = null; if (r) r(go); }
 $('#hs-go').onclick = () => hsDone(true);
@@ -4530,6 +4556,38 @@ function frDone(finish) { closeOv('ov-finish'); const r = FR_RESOLVE; FR_RESOLVE
 $('#fr-mark').onclick = () => frDone(true);
 $('#fr-leave').onclick = () => frDone(false);
 $('#fr-x').onclick = () => frDone(null);
+/* data-file-logic:start */
+/* The words of the "data file was changed" window (jobmanager/data_files.py). can: which answers there are. */
+function dataFileAsk(j, d) {
+  const made = d.source === 'app', gone = d.state === 'missing', ex = d.examples || [];
+  const shown = v => v === '' ? 'empty' : v;
+  return {title: `${j.job_ticket || j.job_number}: ${d.label} ${gone ? 'is missing' : 'was changed'}`,
+    fix: d.can_put_back ? (made ? 'Make it again' : 'Put the old file back') : '',
+    keep: made && d.can_put_back ? '' : gone ? (d.can_put_back ? '' : 'Start without it') : 'Use the changed file',
+    lines: ex.map(x => `Row ${Number(x.row).toLocaleString()}, ${x.column}: was ${shown(x.was)}, now ${shown(x.now)}${x.kind ? ` (saved as ${x.kind})` : ''}`),
+    after: d.can_put_back ? (made ? 'Making it again uses the same serials. No new ones are taken.' : 'Putting the old file back undoes the change.') + (gone ? '' : ' The changed file is kept in Changed data in the job folder.')
+      : 'There is no saved copy, so it can\u2019t be put back from here. Check it against the roll tracker before you use it.'};
+}
+/* data-file-logic:end */
+/* Resolves to true only when the person keeps the file as it is: then the roll may start. After the file is put back they
+   open it again in BarTender first, and press Start themselves. */
+let DF_RESOLVE = null;
+async function askDataFile(j, d, who) {
+  const w = dataFileAsk(j, d), fix = $('#df-fix'), keep = $('#df-keep');
+  $('#df-title').textContent = w.title;
+  $('#df-text').innerHTML = `<div class="warnbox">Don\u2019t print from it yet.</div><p style="margin:0;overflow-wrap:anywhere"><b>${esc(d.name)}</b><br>${esc(d.text)}</p>`
+    + (w.lines.length ? `<ul style="margin:0;padding-left:18px;overflow-wrap:anywhere">${w.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : '') + `<p class="sub" style="margin:0">${esc(w.after)}</p>`;
+  fix.textContent = w.fix; fix.hidden = !w.fix; keep.textContent = w.keep; keep.hidden = !w.keep;
+  const does = await new Promise(r => { DF_RESOLVE = r; openOv('ov-dfile'); setTimeout(() => $('#df-back').focus(), 30); });
+  if (!does) return false;
+  await api(`/api/jobs/${j.id}/data-files/fix`, {method: 'POST', body: {name: d.name, sha: d.sha, action: does, operator: who}});
+  if (does === 'put_back') toast(`${d.name} was ${d.source === 'app' ? 'made again with the same serials' : 'put back'}. Open it again in BarTender, then press Start.`, false, true);
+  return does === 'keep';
+}
+function dfDone(does) { closeOv('ov-dfile'); const r = DF_RESOLVE; DF_RESOLVE = null; if (r) r(does); }
+$('#df-fix').onclick = () => dfDone('put_back');
+$('#df-keep').onclick = () => dfDone('keep');
+$('#df-back').onclick = () => dfDone(null);
 async function setStatus(s, btn, reason) {
   if (s === 'On Hold') {
     const j = CURRENT.job, a = await askHold(j, reason);
@@ -4724,7 +4782,7 @@ function closeOv(id) {
 }
 /* Leave a window without answering it: Esc, or a Help link in it. */
 function dismissOv(id) {
-  if (id === 'ov-name') nmDone(false); else if (id === 'ov-hold') hdDone(false); else if (id === 'ov-hstart') hsDone(false); else if (id === 'ov-rstart') rsDone(null); else if (id === 'ov-ready') rbClose(); else if (id === 'ov-ask') askDone(false); else if (id === 'ov-finish') frDone(null); else if (id === 'ov-tag') closeTag(); else if (id === 'ov-many') manyClose(); else closeOv(id);
+  if (id === 'ov-name') nmDone(false); else if (id === 'ov-hold') hdDone(false); else if (id === 'ov-hstart') hsDone(false); else if (id === 'ov-rstart') rsDone(null); else if (id === 'ov-ready') rbClose(); else if (id === 'ov-ask') askDone(false); else if (id === 'ov-finish') frDone(null); else if (id === 'ov-tag') closeTag(); else if (id === 'ov-many') manyClose(); else if (id === 'ov-dfile') dfDone(null); else closeOv(id);
 }
 /* The app's own question box, instead of the browser's pop-ups. Resolves true for OK, false for Cancel or Esc.
    text: what will happen. html: a small form instead. danger: a red button, and Cancel has the focus.
@@ -5187,7 +5245,7 @@ function useProofRibbon() {
 }
 function ribbonPreview(p) {
   const size = p === 'n' ? N('size').value : $('#e-label_size').value;
-  if (p === 'n') { proofRibbonCheck(); syncRibbonPick(); }
+  if (p === 'n') { proofRibbonCheck(); syncRibbonPick(); overageLook(); }
   let r = ribbonFor($('#' + p + '-material').value, size, $('#' + p + '-colored').checked ? $('#' + p + '-rcolor').value : '');
   const typed = $('#' + p + '-ribbon').value.trim();
   if (p === 'e') $('#e-ribbon').placeholder = r ? 'Automatic: ' + r.code : 'Automatic';
@@ -5198,6 +5256,35 @@ function ribbonPreview(p) {
   }
   $('#' + p + '-rcall').innerHTML = r ? 'Ribbon for this job: ' + ribbonHtml(r) : '<span class="rb-miss">Pick the material to see which ribbon this job needs.</span>';
 }
+/* overage-suggest:start */
+/* The line under Overage % in New job: what jobs of this material and size lost, and the overage that covers most of them. */
+function overageSay(s, label, now) {
+  const set = +now || 0;
+  return {text: `The last ${s.jobs} ${label} jobs with every stop's damaged labels counted lost ${s.average}% on average, ${s.most}% at most.`,
+    use: set === s.overage ? null : s.overage, tail: set === s.overage ? `${s.overage}% covers most of them.` : ''};
+}
+/* overage-suggest:end */
+let N_OVER = null, N_OVER_FOR = '';   // the suggestion shown, and the material and size it is for
+function overageDraw() {
+  const out = $('#n-ov-msg');
+  if (!N_OVER) { out.innerHTML = ''; return; }
+  const say = overageSay(N_OVER, `${N('material').value} ${N('size').value.trim()}`, N('ov').value);
+  out.innerHTML = esc(say.text) + (say.use === null ? ' ' + esc(say.tail) : ` <a href="#" onclick="overageUse();return false">Use ${say.use}%</a>`);
+}
+function overageUse() { N('ov').value = N_OVER.overage; N('ov').dispatchEvent(new Event('input')); N('ov').focus(); }
+const overageLoad = debounce(async key => {
+  let d;
+  try { d = await api('/api/overage?' + key); } catch (_) { return; }          // only a hint: New job works without it
+  if (key === N_OVER_FOR) { N_OVER = d.suggestion; overageDraw(); }
+}, 250);
+function overageLook() {
+  const material = N('material').value, size = N('size').value.trim(), key = material && size ? new URLSearchParams({material, label_size: size}).toString() : '';
+  if (key === N_OVER_FOR) return;
+  N_OVER_FOR = key; N_OVER = null; overageDraw();
+  if (key) overageLoad(key);
+}
+N('ov').addEventListener('input', overageDraw);
+
 function setRibbonFields(p, material, color) {
   $('#' + p + '-material').value = material || ''; $('#' + p + '-colored').checked = !!color;
   const sel = $('#' + p + '-rcolor');
@@ -5212,6 +5299,7 @@ function setRibbonFields(p, material, color) {
 function openNewJob() {
   ['ticket', 'due', 'customer', 'title', 'size', 'inlay', 'part', 'ribbon', 'po', 'notes', 'upc', 'qty', 'lpr', 'qtydb', 'tq', 'start'].forEach(k => N(k).value = '');
   N_RIB_OTHER = false; N_STOCK = null; N_STOCK_FILLED = {size: '', inlay: ''}; $('#n-part-msg').textContent = ''; $('#n-part-msg').className = 'fieldmsg stockmsg';
+  N_OVER = null; N_OVER_FOR = ''; overageDraw();
   N_PROOF = null; N_JP = N_JPICK = null; N_JNONE = false; njProofDraw(); setRibbonFields('n', '', ''); setRibbonKind('n', false, true);
   fillSheetOptions(); N('sheet').value = ''; N_SHEET_AUTO = ''; N_AUTO_SPECIAL = false;
   N('ov').value = META.settings.default_overage_pct && +META.settings.default_overage_pct ? META.settings.default_overage_pct : '';
@@ -6120,7 +6208,7 @@ async function loadSettings() {
   await loadMeta(); const s = META.settings;
   $('#s-operator').value = operator(); $('#s-btw').value = s.btw_template_dir; $('#s-pics').value = s.template_pictures_dir; $('#s-picbt').checked = s.template_pictures_bartender; $('#s-picmake').checked = s.template_pictures_make; picSwitch(); $('#s-prooflook').checked = s.proof_files_look; $('#s-ovg').value = s.default_overage_pct; $('#s-autoarch').value = s.auto_archive_hours; $('#s-autoarch-cx').checked = s.auto_archive_cancelled; $('#s-rstart').checked = s.roll_start_checks; $('#s-askqty').value = s.ask_above_labels;
   $('#s-bdir').value = s.backup_dir; $('#s-bint').value = s.backup_interval_hours; $('#s-bkeep').value = s.backup_keep; $('#s-bauto').value = s.backup_auto ? '1' : '0';
-  $('#s-printers').value = s.printers || ''; $('#s-encoders').value = s.encoders || '';
+  $('#s-printers').value = s.printers || ''; $('#s-clean').value = s.clean_every; $('#s-encoders').value = s.encoders || '';
   loadDataPanel(); loadBackups(); showHelperState(); showPrintState();
   setSettingsSection(pref('setsec', 'data'));
 }
@@ -6171,7 +6259,7 @@ async function setStartChecks(el) {
   catch (e) { el.checked = !el.checked; toast(e.message, true); }
 }
 async function savePrinters() {
-  try { await api('/api/settings', {method: 'POST', body: {printers: $('#s-printers').value}}); await loadMeta(); $('#s-printers').value = META.settings.printers; toast('Printers saved'); loadPrinters(); }
+  try { await api('/api/settings', {method: 'POST', body: {printers: $('#s-printers').value, clean_every: $('#s-clean').value}}); await loadMeta(); $('#s-printers').value = META.settings.printers; $('#s-clean').value = META.settings.clean_every; toast('Printers saved'); loadPrinters(); }
   catch (e) { toast(e.message, true); }
 }
 function copyPlain(btn) { return copyAndSay(btn.dataset.path, 'Path copied'); }
@@ -7081,7 +7169,7 @@ function feedHtml(items, withDays = true) {
    updates to one job's rolls fold into one entry, and routine items (template copies,
    priority moves, edits) only show under All. Hover an entry for the full wording; the
    job's own history (feedHtml above) still lists every entry in full. */
-const FEED_ROUTINE = new Set(['template', 'priority', 'edited', 'proof', 'print', 'upload', 'import', 'data_added', 'serials', 'lineup']);
+const FEED_ROUTINE = new Set(['template', 'priority', 'edited', 'proof', 'print', 'upload', 'import', 'data_added', 'serials', 'lineup', 'cleaned']);
 const FEED_PAGE = 10;
 let FEED_SHOW = FEED_PAGE;
 function feedJob(it) { return it.job_id ? `${it.customer || ''} ${it.job_ticket || it.job_number || ''}`.trim() : ''; }

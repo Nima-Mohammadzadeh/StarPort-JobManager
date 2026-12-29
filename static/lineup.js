@@ -29,6 +29,13 @@ function luBefore(line, block, after) {
   const r = at < 0 ? null : line[at + (after ? 1 : 0)];
   return r ? {job_id: r.job_id, roll_number: r.roll_number} : null;
 }
+/* A printer's cleaning line: {tag, text, tip}. c: what the server counted since its last cleaning (jobmanager/printer_care.py). */
+function luCare(c, when) {
+  const n = x => x.toLocaleString('en-US');
+  return {tag: {due: 'Cleaning due', soon: 'Clean soon'}[c.state] || '',
+    text: `${n(c.labels)} label${c.labels === 1 ? '' : 's'}${c.jams ? `, ${n(c.jams)} jam${c.jams === 1 ? '' : 's'}` : ''} since cleaning`,
+    tip: `${c.at ? `Last cleaned ${when(c.at)} by ${c.by}.` : `No cleaning recorded yet. Counting since ${when(c.since)}.`} Due every ${n(c.every)} labels.`};
+}
 const luMatch = (j, q) => !q || [j.job_ticket, j.job_number, j.customer, j.title, j.upc].join(' ').toLowerCase().includes(q.toLowerCase().trim());
 /* lineup-logic:end */
 const LU_CHIPS = 12;                 // a longer block shows this many rolls to drag one by one; Move reaches the rest
@@ -61,6 +68,24 @@ function luNowHtml(r) {
   return `<div class="lu-now">${ringHtml(still, true)}<button class="lu-open" onclick="luOpen(${j.id},${r.roll_number})" title="Open in Roll tracking"><b>${esc(j.job_ticket || j.job_number)} roll ${r.roll_number}</b> ${esc(j.customer)}</button>
     <small>${[still ? 'Stopped partway' : 'Running', r.started_by && esc(r.started_by)].filter(Boolean).join(' \u00b7 ')}</small></div>`;
 }
+function luCareHtml(p, i) {
+  const c = p.care; if (!c) return '';
+  const w = luCare(c, ago);
+  return `<div class="lu-care ${c.state}" title="${esc(w.tip)}"><span>${w.tag ? `<b>${w.tag}</b>` : ''}${esc(w.text)}${c.undo ? `<small>Cleaned ${esc(ago(c.at))} by ${esc(c.by)} <button class="lu-undo" onclick="luUndoClean(${i})" aria-label="Undo the cleaning of ${esc(p.name)}">Undo</button></small>` : ''}</span>
+    <button class="btn sm ${c.state === 'due' ? 'primary' : ''}" onclick="luCleaned(${i})" aria-label="Record that ${esc(p.name)} was cleaned">Cleaned</button></div>`;
+}
+async function luCleaned(i) {
+  const p = LU.printers[i], who = await askName(`Who cleaned ${p.name}?`, 'The label and jam counts start again from 0.'); if (!who) return;
+  try { await api('/api/printers/cleaned', {method: 'POST', body: {printer: p.name, operator: who, last: p.care.id}}); toast(`${p.name} cleaned`); }
+  catch (e) { toast(e.message, true); }
+  loadLineup();
+}
+async function luUndoClean(i) {
+  const p = LU.printers[i];
+  try { await api(`/api/printers/cleaned/${p.care.id}/undo`, {method: 'POST'}); toast(`${p.name}: cleaning undone`); }
+  catch (e) { toast(e.message, true); }
+  loadLineup();
+}
 function renderLineup() {
   if (!LU) return;
   LU_BOXES = [];
@@ -71,6 +96,7 @@ function renderLineup() {
   $('#lu-cols').innerHTML = LU.printers.map((p, i) => `<section class="lu-col" data-p="${i}" aria-label="${esc(p.name)}">
       <h3><span>${esc(p.name)}</span><small>${p.next.length ? `${p.next.length} next` : ''}</small></h3>
       ${p.listed ? '' : '<div class="lu-gone">Not in the printer list in Settings</div>'}
+      ${luCareHtml(p, i)}
       ${p.now.map(luNowHtml).join('') || '<div class="lu-now idle">Nothing running</div>'}
       <div class="lu-list" role="list" aria-label="Next on ${esc(p.name)}">${luBlocks(p.next).map((b, k) => luBlockHtml(b, p.name, !k)).join('') || '<div class="lu-none">Drag rolls here</div>'}</div></section>`).join('')
     || '<div class="empty">No printers yet. Add them in Settings, Printers.</div>';

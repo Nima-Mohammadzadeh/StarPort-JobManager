@@ -87,6 +87,8 @@ A UPC scanned into **Quantity** is refused. A job of more than 500,000 labels as
 
 The filter value can't be changed after the job is made, because the data file already has it. Cancel the job and make a new one.
 
+**Overage %** may show what earlier jobs of the same material and label size lost, and suggest a number. Press **Use** to take it, or keep your own. It needs five finished jobs where every stop has a **Damaged labels** count, so type 0 when none were damaged.
+
 GO2, CDO, Venture Research and Excelta jobs get their customer data sheet by themselves.
 
 Then close the [Ready to run](#help/guide/ready) checks.
@@ -132,9 +134,12 @@ Everyone sees the reason. **Change** updates it. **Resume job** ends the hold.
 
 If the job has more than one database file, rolls are listed under their file (**DB1**, **DB2**). Record numbers start again at 1 in each file, so load the file shown on the roll. Jobs with over 100 rolls fold into groups; press a group to open it.
 
+Before a roll starts, the app checks that its data file is still the one it made. If it was changed, [this says what to do](#help/jm/data-file-changed).
+
 Those jobs also show a **Database** box above the rolls. It says which file each printer should have loaded and when the next change comes.
 
-- **Load DB2 on Printer 1** opens when you start, move or resume a roll and that printer had something else last. Load the file, then press **DB2 is loaded**.
+- When you start a roll and that printer had something else last, the [start checks](#help/guide/roll-start) ask for the file too.
+- **Load DB2 on Printer 1** opens when you move or resume a roll and that printer had something else last. Load the file, then press **DB2 is loaded**.
 - When a roll runs over into the next file, press **I switched to DB2** after you change it. You can't complete the roll until someone has.
 - **Check now** means nobody has said the right file is on that printer. Look at the printer first, then confirm it.
 - **Report a problem** starts an important note on the roll.
@@ -155,17 +160,20 @@ Stopping before a roll is done? Press **Stop** beside the roll and pick why. You
 
 Lining up doesn't start a roll. In **Roll tracking**, a lined-up roll has its printer already picked. When it starts, it leaves the line. **Reset** puts it back.
 
+**Cleaning:** each column counts the labels and label jams since that printer was cleaned. It says **Clean soon**, then **Cleaning due**. Press **Cleaned** after you clean it and enter your name. Wrong printer? Press **Undo** the same day. A roll counts when it's completed. Your Encoding Lead sets the number of labels in **Settings**, **Printers**.
+
 ### Start a roll {#roll-start}
 
 **Start** opens the checks for the roll. They pass in order:
 
 1. **Ribbon:** load the ribbon shown, then press **Loaded**.
-2. **First tag:** print the first label and scan it. No scanner? Type the last 5 of its EPC and press **Check**.
-3. Press **Start roll**.
+2. **Database:** load the file shown, then press **Loaded**. You only see this when the job has more than one file and that printer had something else last.
+3. **First tag:** print the first label and scan it. No scanner? Type the last 5 of its EPC and press **Check**.
+4. Press **Start roll**.
 
 The tag has to be from this roll. If it isn't, the window says which roll or job it's from. GO2 tags are only checked against the job.
 
-A job with no ribbon or no EPCs skips that check. **Can't do a check?** starts the roll without it once you pick why. The job's history keeps what was checked and what wasn't.
+A job with no ribbon or no EPCs skips that check. **Can't do a check?** starts the roll without it once you pick why. The database can't be skipped. The job's history keeps what was checked and what wasn't.
 
 **Resume** and **Reopen** don't ask again.
 
@@ -330,7 +338,7 @@ Mostly for the Encoding Lead.
 | Section | What's there |
 |---|---|
 | Backups | Back up now, check the latest backup, and the schedule |
-| Printers | Printer names for Roll tracking, and the checks before a roll starts |
+| Printers | Printer names for Roll tracking, labels between cleanings, and the checks before a roll starts |
 | This PC | Your name, roll sheet printing and Open folder setup |
 | Appearance | Themes |
 | Encoder names | The names encoders pick in Roll tracking and New job |

@@ -147,6 +147,25 @@ printer(two, 3, "P5", "Sam", "0:1")
 # Printer line-up: what comes next on three of the printers.
 for j, rolls, name in ((a, (5, 6), "P1"), (big, (40, 41, 42), "P1"), (b, (11, 12), "P2"), (ids[4], (1,), "P2"), (a, (7,), "P3")):
     post("/api/lineup", {"rolls": [{"job_id": j, "roll_number": n} for n in rolls], "printer": name})
+# Printer cleaning: due on P1, close on P2, just done on P3.
+post("/api/settings", {"clean_every": 1000})
+for name, nums in (("P1", range(43, 49)), ("P2", range(49, 53))):
+    for n in nums:
+        printer(big, n, name, "Sam"); roll(big, n, "complete", "Sam")
+post("/api/printers/cleaned", {"printer": "P3", "operator": "Priya", "last": None})
+# Two data files, and DB2 was opened and saved in Excel: starting roll 4 asks about it.
+r = post("/api/jobs", {"customer": "Northwind Retail", "title": "Shelf strip, changed file", "job_ticket": "40198", "upc": "036000291452", "quantity": 6000,
+                       "lpr": 1000, "qty_db": 3000, "label_size": '2" x 1"', "inlay_type": "Dogbone"})
+strip = r["job"]["id"]
+status(strip, "In Progress")
+for n in (1, 2, 3):
+    roll(strip, n, "complete", "Sam")
+from openpyxl import load_workbook  # noqa: E402
+path = os.path.join(r["folder_path"], "Data", "036000291452_DB2.xlsx")
+wb = load_workbook(path)
+for row in range(2, 214):
+    wb.active.cell(row=row, column=2, value=36000291452)
+wb.save(path)
 # Bulk jobs so grouping, folding and scrolling can be judged with a realistic pile.
 import datetime
 import random
@@ -182,6 +201,17 @@ for i in range(50):
         for n in range(1, qty // lpr + 1):
             roll(jid, n, "complete", "Sam")
         status(jid, "Complete")
+# Finished BOPP 2 x 3 jobs with every stop's damaged labels counted, so New job has an overage to suggest.
+for i, bad in enumerate((12, 18, 9, 31, 20, 16)):
+    r = post("/api/jobs", {"customer": "Wayne Logistics", "title": "Pallet label", "job_ticket": str(42000 + i), "upc": "078742013459",
+                           "quantity": 1000, "lpr": 500, "label_size": '2" x 3"', "inlay_type": "Dogbone", "material": "BOPP"})
+    jid = (r.get("job") or {}).get("id") or r.get("id")
+    status(jid, "In Progress")
+    roll(jid, 1, "running", "Sam")
+    post(f"/api/jobs/{jid}/rolls/1", {"status": "paused", "operator": "Sam", "reason": "Label jam", "damaged": bad})
+    roll(jid, 1, "complete", "Sam")
+    roll(jid, 2, "complete", "Priya")
+    status(jid, "Complete")
 print("seeded", ids)
 
 

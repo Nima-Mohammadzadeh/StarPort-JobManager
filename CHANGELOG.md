@@ -25,6 +25,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Printer line-up: a new screen with a column for each printer, showing what is running and which rolls come next. Drag a job, or one roll, to a printer or to a new place in line. Move does the same without dragging.
 - Roll tracking: a lined-up roll has its printer already picked, and finishing a roll says what is next on that printer.
 - Roll tracking: starting a roll asks for the ribbon and the first tag. Scan the tag, or type the last 5 of its EPC; a tag from another roll or job is refused. A check that can't be done is skipped with a reason. The job's history keeps what was checked.
+- Roll tracking: the data file is part of the same start window, between the ribbon and the first tag. It can't be skipped.
 - Settings, Printers: a switch to turn the roll start checks off.
 - **Find ticket** at the top of every screen, or Ctrl+K: type or scan a ticket, then open the job, go to a roll, put it on hold, resume it or print its roll sheet. Typing `40133 4` goes to roll 4.
 - Check a tag, at the top of every screen: scan or paste an EPC to see its job, roll and label number, then go to the roll. It also says when a tag has the wrong filter value or was not made here.
@@ -36,6 +37,13 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Jobs: saved views. Save view keeps a search, status and grouping as a tab over the jobs list, on that PC.
 - Jobs: tick several jobs, then print their roll sheets, add them to priority, put them on hold or change their due date together.
 - Jobs: a Due this week choice under Status, for open jobs due in the next 7 days.
+- Printer line-up: each printer's column counts the labels and label jams since it was cleaned, and says when cleaning is close or due. Cleaned records who did it; Undo takes it back the same day.
+- Settings, Printers: how many labels a printer runs between cleanings. It starts at 50,000, and 0 turns it off.
+- New job: once five finished jobs of the same material and label size have every stop's damaged labels counted, a line under Overage % says what they lost and suggests an overage. You still choose the number.
+- Roll tracking: Start and Resume check that the roll's data file is still the one Job Manager made. If someone changed it, for example by saving it in Excel, the roll doesn't start and a window shows what is different.
+- Make it again brings the file back with the same serials. No new serials are taken, and the changed file is kept in Changed data in the job folder.
+- A customer's file is checked the same way once the roll tracker is made from it. You can put the old file back or use the changed one.
+- Each new job keeps a copy of its data files in Original data in the job folder. Jobs made before this update have no copy and start as before.
 
 ### Changed
 - Proof builder: the rewind box under Print settings is now a list under Encoding. A rewind already typed as words, such as "Out, top first", is kept. Anything else, such as a position number, has to be picked again.

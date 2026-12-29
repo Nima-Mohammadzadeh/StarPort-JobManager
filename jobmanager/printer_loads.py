@@ -8,6 +8,7 @@ last given (one row in printer_loads per roll put on a printer, or file confirme
 To check before a roll starts, moves, resumes or completes, call need_start() or need_complete(). They return None, or
 {kind, file, label, from, to, roll_number, printer, ...} for the person to confirm. The roll calls in app.py answer 409
 with that as `load`; sending the call again with loaded=<file> confirms it. startRollApi() in index.html does this.
+When a roll's start is also checked (roll_start.py), the file is one line in that list instead of a question of its own.
 
 A file is named by a key, "<addition number>:<file number>": "0:1" is the original DB1, "2:1" the first file of ADD2.
 Nothing here changes rolls, serials or data files. The table is made at every start, like custom_sheets, so it takes no

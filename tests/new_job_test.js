@@ -70,3 +70,16 @@ test('a ribbon choice fills one field only, and the list shows it again', () => 
   assert.deepStrictEqual([ribbonPicked('', '', false), ribbonPicked('H-GLD-80-Z', '', false), ribbonPicked('', 'AXR7+', false), ribbonPicked('', '', true)],
     ['', 'c:H-GLD-80-Z', 'other', 'other']);
 });
+
+const over = html.match(/\/\* overage-suggest:start \*\/([\s\S]*?)\/\* overage-suggest:end \*\//);
+assert.ok(over, 'overage-suggest markers not found in templates/index.html');
+const {overageSay} = new Function(over[1] + '; return {overageSay};')();
+
+test('the overage line offers its number, unless it is already set', () => {
+  const s = {jobs: 14, average: 1.8, most: 3.1, overage: 3};
+  assert.strictEqual(overageSay(s, 'BOPP 2 x 3', '2').text, "The last 14 BOPP 2 x 3 jobs with every stop's damaged labels counted lost 1.8% on average, 3.1% at most.");
+  assert.strictEqual(overageSay(s, 'BOPP 2 x 3', '2').use, 3);
+  assert.strictEqual(overageSay(s, 'BOPP 2 x 3', '').use, 3);
+  assert.strictEqual(overageSay(s, 'BOPP 2 x 3', '3.0').use, null);
+  assert.strictEqual(overageSay(s, 'BOPP 2 x 3', '3.0').tail, '3% covers most of them.');
+});

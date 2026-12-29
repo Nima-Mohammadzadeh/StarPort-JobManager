@@ -7,7 +7,7 @@ const path = require('node:path');
 const src = fs.readFileSync(path.join(__dirname, '..', 'static', 'lineup.js'), 'utf8');
 const m = src.match(/\/\* lineup-logic:start \*\/([\s\S]*?)\/\* lineup-logic:end \*\//);
 assert.ok(m, 'lineup-logic markers not found in static/lineup.js');
-const {luBlocks, luRollText, luBefore, luMatch} = new Function(m[1] + '; return {luBlocks, luRollText, luBefore, luMatch};')();
+const {luBlocks, luRollText, luBefore, luCare, luMatch} = new Function(m[1] + '; return {luBlocks, luRollText, luBefore, luCare, luMatch};')();
 const line = [[1, 5], [1, 6], [2, 1], [1, 7], [1, 9]].map(([job_id, roll_number]) => ({job_id, roll_number, quantity: 100}));
 
 test('rolls that follow on from each other share a block, others do not', () => {
@@ -28,4 +28,11 @@ test('the top half of a block drops before it, the bottom half after it', () => 
 test('search looks at ticket, customer, item and UPC', () => {
   const j = {job_ticket: '40121', customer: 'Acme', title: 'Shelf', upc: '012'};
   assert.ok(luMatch(j, '') && luMatch(j, ' acme') && luMatch(j, '4012') && !luMatch(j, 'zed'));
+});
+test('the cleaning line says what is due in words', () => {
+  const c = {state: 'due', labels: 52000, jams: 3, at: 'T1', by: 'Sam', since: 'T1', every: 50000};
+  assert.deepStrictEqual(luCare(c, t => t), {tag: 'Cleaning due', text: '52,000 labels, 3 jams since cleaning', tip: 'Last cleaned T1 by Sam. Due every 50,000 labels.'});
+  const never = luCare({...c, state: '', labels: 1, jams: 1, at: null, by: null}, t => t);
+  assert.deepStrictEqual([never.tag, never.text], ['', '1 label, 1 jam since cleaning']);
+  assert.match(never.tip, /^No cleaning recorded yet\. Counting since T1\./);
 });
