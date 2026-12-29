@@ -1,13 +1,14 @@
 """
 ready.py — the Ready to run checklist
 =====================================
-Six checks on each new job. The job can't start until all six are closed. The app closes proof, layout and
+Six checks on each new job, and a seventh when its item is new or changed (first_run.py). The job can't start until all are closed. The app closes proof, layout and
 template by itself, worked out from the job each time; people close the rest, and each tick is one row in job_ready.
 
 jobs.ready_state is empty for a job without a checklist, 'open' until it starts, then 'passed'. When a job
 passes, the app's own lines are saved too, so later edits don't change what was checked.
 """
 from jobmanager import epc_sample as SAMPLE
+from jobmanager import first_run as FIRST
 from jobmanager import job_proof as JPROOF
 from jobmanager import ribbon as RIBBON
 
@@ -101,18 +102,20 @@ def view(conn, job, total=None, serials="", ticks=None):
         lines.append({"key": key, "title": title, "detail": words, "done": closed or bool(t), "app": auto, "by_app": by_app,
                       "answer": t["answer"] if t and not closed else None, "by": t["done_by"] if t and not closed else None,
                       "at": t["done_at"] if t and not closed else None, "options": options, "input": key == "encoding" and not closed, "hold_reason": reason})
-    return {"state": state, "at": job.get("ready_at"), "done": sum(l["done"] for l in lines), "total": len(lines), "lines": lines}
+    return FIRST.add(conn, job, {"state": state, "at": job.get("ready_at"), "done": sum(l["done"] for l in lines), "total": len(lines), "lines": lines},
+                     ticks.get(FIRST.KEY))
 
 
 def attach(conn, jobs):
-    """Adds {"done", "total"} to each listed job that still has to pass, for the lists."""
-    rows = {r["id"]: dict(r) for r in conn.execute("SELECT * FROM jobs WHERE ready_state='open' AND archived_at IS NULL")}
+    """Adds {"done", "total"} to each listed job that still has to pass, for the lists, and "first" when its item is new or changed."""
+    past = FIRST.Past(conn)
+    rows = {r["id"]: {**dict(r), "past": past} for r in conn.execute("SELECT * FROM jobs WHERE ready_state='open' AND archived_at IS NULL")}
     ticks = {}
     for r in conn.execute("SELECT r.* FROM job_ready r JOIN jobs j ON j.id=r.job_id WHERE j.ready_state='open'"):
         ticks.setdefault(r["job_id"], {})[r["line"]] = r
     for j in jobs:
         v = view(conn, rows[j["id"]], ticks=ticks.get(j["id"], {})) if j["id"] in rows else None
-        j["ready"] = {"done": v["done"], "total": v["total"]} if v else None
+        j["ready"] = {"done": v["done"], "total": v["total"], **({"first": v["first"]} if "first" in v else {})} if v else None
     return jobs
 
 
@@ -124,6 +127,10 @@ def open_titles(v):
 def tick(conn, job, line, answer, who, now, sample=None):
     """Close a line. Returns the words for the activity log. Raises ReadyError when the answer doesn't fit.
     sample(typed) checks a printed sample's EPC: the words to save, or a ReadyError."""
+    if line == FIRST.KEY:
+        if wrong := FIRST.problem(conn, job, answer, who, _ticks(conn, job["id"]).get("encoding")):
+            raise ReadyError(wrong)
+        return FIRST.save(conn, job, answer, now)
     if not isinstance(line, str) or line not in BY_KEY:
         raise ReadyError("Unknown checklist line")
     job = _with_proof(conn, job)
@@ -138,19 +145,29 @@ def tick(conn, job, line, answer, who, now, sample=None):
     answer = sample(answer) if line == "encoding" else answer if options else None
     if line == "proof":
         JPROOF.keep(conn, job)
+    if line == "encoding":
+        _forget_first(conn, job)
     conn.execute("INSERT OR REPLACE INTO job_ready (job_id, line, answer, done_by, done_at) VALUES (?,?,?,?,?)",
                  (job["id"], line, answer, who, f"{now:%Y-%m-%d %H:%M:%S}"))
     return f"{title} checked" + (f" ({answer})" if answer else "")
 
 
+def _forget_first(conn, job):
+    """Another sample is printed, so the label someone looked at is not the one that counts."""
+    return conn.execute("DELETE FROM job_ready WHERE job_id=? AND line=?", (job["id"], FIRST.KEY)).rowcount
+
+
 def untick(conn, job, line):
     """Open a line again. Returns the words for the activity log, '' when it was not ticked."""
+    if line == FIRST.KEY:
+        return f"{FIRST.TITLE} unchecked" if _forget_first(conn, job) else ""
     if not isinstance(line, str) or line not in BY_KEY:
         raise ReadyError("Unknown checklist line")
     n = conn.execute("DELETE FROM job_ready WHERE job_id=? AND line=?", (job["id"], line)).rowcount
     if line == "proof":
         JPROOF.unkeep(conn, job)
-    return f"{BY_KEY[line][1]} unchecked" if n else ""
+    first = _forget_first(conn, job) if line == "encoding" else 0
+    return f"{BY_KEY[line][1]}{' and ' + FIRST.TITLE if first else ''} unchecked" if n else ""
 
 
 def reopen(conn, job_id, lines):
@@ -166,6 +183,8 @@ def passed(conn, job, now):
     """The job starts: keep the checklist as it is now. Call only when every line is closed."""
     if job.get("ready_state") != "open":
         return
+    if not FIRST.need(conn, job):
+        _forget_first(conn, job)                # a tick nobody needed any more
     job = _with_proof(conn, job)
     ts = f"{now:%Y-%m-%d %H:%M:%S}"
     for key, *_, auto in LINES:

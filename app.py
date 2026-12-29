@@ -360,6 +360,7 @@ def get_settings() -> dict:
         "template_pictures_bartender": s.get("template_pictures_bartender", "0") == "1",  # off until someone has tried it on this host PC
         "template_pictures_make": s.get("template_pictures_make", "0") == "1",      # by itself; only when the one above is on
         "proof_files_look":      s.get("proof_files_look", "1") == "1",
+        "first_run_checks":      s.get("first_run_checks", "1") == "1",
         "default_overage_pct":   s.get("default_overage_pct", "0"),
         "backup_dir":            s.get("backup_dir", ""),
         "backup_interval_hours": _number_setting(s, "backup_interval_hours"),
@@ -4943,7 +4944,7 @@ def help_pdf():
 @app.route("/api/settings", methods=["POST"])
 def api_settings_save():
     data = json_body()
-    allowed = {"btw_template_dir", "template_pictures_dir", "template_pictures_bartender", "template_pictures_make", "default_overage_pct", "backup_dir",
+    allowed = {"first_run_checks", "btw_template_dir", "template_pictures_dir", "template_pictures_bartender", "template_pictures_make", "default_overage_pct", "backup_dir",
                "backup_interval_hours", "backup_auto", "backup_keep", "printers",
                "encoders", "auto_archive_hours", "auto_archive_cancelled", "proof_files_look"}
     for k, label in (("backup_interval_hours", "Hours between backups"), ("backup_keep", "Backups to keep")):
@@ -4965,7 +4966,7 @@ def api_settings_save():
         for k, v in data.items():
             if k in allowed:
                 v = "" if v is None else v
-                if k in ("backup_auto", "auto_archive_cancelled", "template_pictures_bartender", "template_pictures_make", "proof_files_look"):
+                if k in ("first_run_checks", "backup_auto", "auto_archive_cancelled", "template_pictures_bartender", "template_pictures_make", "proof_files_look"):
                     v = "1" if v in (True, "1", 1, "true") else "0"
                 if k == "printers":
                     v = clean_printers(v)

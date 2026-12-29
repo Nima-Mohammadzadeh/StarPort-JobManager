@@ -60,7 +60,7 @@ Rows that weren't created stay there to fix and try again.
 
 ### Ready to run checklist {#ready}
 
-A new job can't start until six checks are closed. Press **Ready to run** on the job to see them.
+A new job can't start until its checks are closed. Press **Ready to run** on the job to see them.
 
 | Check | How to close it |
 |---|---|
@@ -70,10 +70,23 @@ A new job can't start until six checks are closed. Press **Ready to run** on the
 | Layout | The app closes it once the job has a label size and inlay |
 | Encoding | Print a sample and type the last 5 of its EPC |
 | Template | The app closes it once a template is in the job |
+| First label | Only for a new or changed item. See below |
 
 Your name is saved with each check. **Undo** opens one again. If something is missing, press **Hold for this**.
 
 Job needs no proof or template? Press **Close by hand** on that line and pick why.
+
+### First run of an item {#first-run}
+
+The job says **First run** when the item was not found in Job Manager for that customer. It says **Changed since last time** when the size, inlay or proof is not what it was on the last job. Then Ready to run has one more check, **First label**:
+
+1. Print a sample and close **Encoding**.
+2. Ask someone else to look at that label next to the approved proof.
+3. Enter their name on **First label** and press **Looks right**. It can't be the person who closed Encoding.
+
+It asks again if the size, inlay or proof changes, or if Encoding is undone. Is the label wrong? Press **Hold for this**.
+
+Old jobs that were imported may lack details, so an item that ran long ago can still show as a first run. An Encoding Lead can turn this check off in **Settings**.
 
 ### Put a job on hold {#hold}
 
