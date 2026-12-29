@@ -17,9 +17,19 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - **Find ticket** at the top of every screen, or Ctrl+K: type or scan a ticket, then open the job, go to a roll, put it on hold, resume it or print its roll sheet. Typing `40133 4` goes to roll 4.
 - Check a tag, at the top of every screen: scan or paste an EPC to see its job, roll and label number, then go to the roll. It also says when a tag has the wrong filter value or was not made here.
 - One page per customer. Click a customer's name in the jobs list, Archive, Proofs, Roll tracking or an open job to see their open and past jobs, proofs, templates and data sheet together. Proofs to renew or still to be approved come first.
+- Proof builder: the label is drawn in the print color, on screen and on the proof. A color other than black is also named in the proof's details.
+- Proof builder: pick the print color by Pantone number from a list your team fills in, with its screen color and the ribbon to print it with. The label is drawn in that color and the proof names it.
+- Proof builder: print settings (font, print method, speed, darkness, rewind, human readable). They print on the proof when filled in, and show in the proof's details.
+- Proofs: a proof can replace another item's proof when an item number changes. The old one is superseded when the new one is approved, and undoing the approval brings it back. A replaced proof takes no new version until then.
+- Proofs: opening a proof warns when its PDF was changed after it was filed. The Proofs screen won't print a changed PDF.
+- Proofs: search by job number or ticket number. It finds that customer's proof.
+- Settings, Inlays has 273 more inlays with their antenna drawings, from Alien, Avery, BoingTech, BeonTag, Hana, Identiv, Laxcen, SML, Tageos and others, and a box to find one by name. Inlays already on the list keep their name, size and drawing.
+- The Inlay boxes on jobs, proofs and the stock list offer every inlay on that list. The ones already used on jobs or in the stock list come first.
 
 ### Changed
 - Jobs list grouped by customer: the name opens the customer's page. The arrow and the rest of the bar still fold the group.
+- Proofs are always one page. Passwords, print settings and notes print under the other details instead of on a second page.
+- The first start after this update upgrades the database to version 18 and saves a copy of it first. 4.1.0 and older can't open the upgraded database.
 
 ## [4.1.0] - 2026-12-29
 

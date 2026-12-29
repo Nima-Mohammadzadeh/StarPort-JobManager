@@ -165,7 +165,7 @@ If the list can't be loaded, press **Retry**.
 
 **Working on** lists drafts, proofs with the customer and jobs with no proof. **Archive** has every proof.
 
-- **Find a proof:** search by customer, UPC, item, size or proof number. Small typos are fine.
+- **Find a proof:** search by customer, UPC, item, size, proof number, or a whole job or ticket number. Small typos are fine.
 - **New request:** save a customer's email as a draft, with who asked and when it's needed.
 - **New proof:** make the label. See [Make a proof](#help/guide/proof-builder).
 - **Add PDF:** add a proof that was made somewhere else.
@@ -178,6 +178,7 @@ A proof is good for two years. **Renewal required** means don't encode from it y
 
 - **Follow-ups** lists the proofs to renew and the items with no proof. Click a line to set who is chasing it and when.
 - **New PDFs** lists proofs saved in the customer folders by hand. File each one, or hide it. A signed copy approves the proof it belongs to.
+- **Replaces another item:** when an item number changes, open the new proof and choose the old one. The old proof stays in use until the new one is approved. After that it takes no new version unless you undo that approval.
 
 A job with no UPC can't find its proof by itself. Open the job, press **Choose proof** and pick it. The next job for the same customer and item code is offered the same one.
 
@@ -189,7 +190,11 @@ A job with no UPC can't find its proof by itself. Open the job, press **Choose p
 4. **Review and proof:** enter the customer and fix anything listed.
 5. Press **Make PDF**, then send it to the customer.
 
-To change a text item's words, size, font, bold, italic or underline, double-click it, or click it and press **Aa**.
+To change a text item's words, size, font, bold, italic or underline, double-click it, or click it and press **Aa**. The label is drawn in the **Print color** you choose, here and on the proof.
+
+To use a Pantone color, choose **Add a Pantone color** under **Print color**. Type its number, the hex value from your Pantone guide or Pantone Connect, and the ribbon to print it with. Everyone can then pick it from the list. The label still prints in the ribbon's own color.
+
+Fill in **Print settings** to print them on the proof, under the other details.
 
 Don't have a detail yet? Tick **Waiting on customer** and press **Save draft**. The PDF can be made once everything is filled in.
 
@@ -240,6 +245,6 @@ Mostly for the Encoding Lead.
 | Appearance | Themes |
 | Encoder names | The names encoders pick in Roll tracking and New job |
 | Stock list | Item codes with their label size and inlay |
-| Inlays | Label size and antenna drawing for proofs |
+| Inlays | Every inlay with its antenna drawing for proofs, and the label size it fits. Find one by name |
 | Shared settings | Templates folder, default overage and when jobs archive |
 | Import old app | Bringing data over from the old app |

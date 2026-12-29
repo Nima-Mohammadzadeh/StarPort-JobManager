@@ -79,6 +79,11 @@ def proof_ribbon(print_color):
     v = re.sub(r"\s+", " ", str(print_color or "")).strip()
     if v.lower() in STANDARD_WORDS:
         return None
+    if v.upper().startswith("PANTONE "):          # names its ribbon at the end, "PANTONE 186 C (Red ribbon)". "Red" in its own name doesn't count
+        m = re.search(r"\((\w+) ribbon\)$", v)
+        if m and m[1].lower() in STANDARD_WORDS:
+            return None
+        return next((c for c in COLORED if m and c["color"].lower() == m[1].lower()), None) or {"name": None, "color": v}
     hit = colored_ribbon(v) or next((c for c in COLORED if c["color"].lower() == v.lower()), None)
     if not hit:
         hit = next((c for c in COLORED if re.search(rf"\b{c['color']}\b", v, re.I)), None)
