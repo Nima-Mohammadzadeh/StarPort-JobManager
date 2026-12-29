@@ -1141,6 +1141,13 @@ html[data-theme=dark] .job-pane .d-sec,html[data-theme=dark] .job-pane .jp-top,h
 .pl .t{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 .pl .w{color:var(--ink-2);overflow-wrap:anywhere}
 .pl .s{overflow-wrap:anywhere}
+/* jobs on the same PO (static/po-jobs.js) */
+#d-po{font-size:13px}#d-po p{margin:0}#d-po .po-head{font-weight:650;font-size:14px}#d-po .progress{margin:6px 0}#d-po>.sub{color:var(--muted);font-size:12.5px}#d-po>.btn{margin-top:8px}
+.po-list{margin-top:8px;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.po-row{display:flex;width:100%;gap:10px;align-items:flex-start;justify-content:space-between;padding:7px 10px;border:0;border-bottom:1px solid var(--row-line);background:none;color:inherit;font:inherit;text-align:left}
+.po-row:last-child{border-bottom:0}button.po-row{cursor:pointer}button.po-row:hover{background:var(--hover)}button.po-row:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}.po-row.own{background:var(--sunk)}
+.po-main{min-width:0;overflow-wrap:anywhere}.po-main .sub{color:var(--muted);font-size:12.5px}.po-main .po-facts,.po-main .hold-why{display:block}
+.po-end{flex:none;display:grid;gap:3px;justify-items:end}.po-due{font-size:12.5px}
 .pj{font-size:13px}.job-pane .pj{padding-bottom:10px}.pj p{margin:0;overflow-wrap:anywhere}.pj .ok{color:var(--green);font-weight:600}.pj .bad{color:var(--red);font-weight:600}.pj .wait{color:var(--amber);font-weight:600}.pj .sub{color:var(--muted)}
 .pj .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.pk-list{max-height:calc(46vh / var(--z,1));overflow:auto;border:1px solid var(--line);border-radius:var(--r)}
 .pk-list button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:8px 12px;font:inherit;color:inherit;cursor:pointer}.pk-list button:last-child{border-bottom:0}.pk-list button:hover,.pk-list button:focus-visible{background:var(--sunk)}.pk-list .sub{color:var(--muted);font-size:12.5px}
@@ -1559,6 +1566,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 <link rel="stylesheet" href="/static/customer.css">
 <script src="/static/proofs/label-engine.js"></script>
 <script src="/static/proofs/label-fonts.js"></script>
+<script src="/static/po-jobs.js"></script>
 </head>
 <body>
 <aside class="sidenav" id="sidenav" aria-label="Main">
@@ -3709,7 +3717,7 @@ async function proofImportRun(btn) {
 
 /* ───────────────────────── drawer ───────────────────────── */
 let OPEN_SEQ = 0, NAV_ID = null;
-const FOLD = {notes: true, info: true, files: false};   // which drawer sections are open (kept between jobs)
+const FOLD = {notes: true, info: true, files: false, po: true};   // which drawer sections are open (kept between jobs)
 async function openJob(id, keepRoll) {
   const seq = ++OPEN_SEQ;                              // quick J/K presses: only the last request renders
   NAV_ID = id;
@@ -3900,6 +3908,8 @@ function renderDrawer(keepRoll) {
   if (j.notes) h += `<div class="ticketnote"><b>Notes from the ticket</b>${esc(j.notes)}</div>`;
 
   if (CURRENT.proof) h += `<section class="d-sec"><h3 class="pp-h">Proof</h3>${jobProofHtml(CURRENT.proof)}</section>`;
+
+  if (j.po_jobs) h += fold('po', `Jobs on PO ${esc(j.po_jobs.po)}`, '', `<div id="d-po">${poHtml(j.po_jobs, j)}</div>`);
 
   h += fold('notes', `Notes <span class="cnt">${CURRENT.notes.length}</span>`, '', `${composerHtml('d', rolls)}<div id="d-notes">${notesHtml(CURRENT.notes)}</div>`);
 

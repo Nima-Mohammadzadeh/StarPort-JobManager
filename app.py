@@ -60,6 +60,7 @@ from jobmanager.output import rollprint as ROLLPRINT
 from jobmanager import holds as HOLDS
 from jobmanager import customer_page as CUSTPAGE
 from jobmanager import job_proof as JPROOF
+from jobmanager import po_jobs as POJOBS
 import host_stop
 from jobmanager import ready as READY
 from jobmanager import same_order as SAME
@@ -2233,6 +2234,7 @@ def api_job_detail(job_id):
         rolls = ensure_rolls(conn, job)
         notes = _notes(conn, job_id)
         additions = job_additions(conn, job_id)
+        job["po_jobs"] = POJOBS.view(conn, job, clean_po, lambda j: job_total_qty(conn, j))
         ranges = job_serial_ranges(conn, job)
         total = job_total_qty(conn, job) if job["quantity"] else None
         job["hold"] = HOLDS.view(conn, job)
