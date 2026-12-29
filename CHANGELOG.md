@@ -13,6 +13,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+## [4.2.0] - 2026-12-29
+
 ### Added
 - Templates: pictures also come from the Template Pictures folder. BarTender on the host PC can also make missing ones. That is off until you switch it on in Settings.
 - Proof builder: the label is drawn in the print color, on screen and on the proof. A color other than black is also named in the proof's details.
