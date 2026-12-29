@@ -96,6 +96,31 @@ def test_rename_keeps_the_template_and_its_older_versions(lib):
     assert c.post("/api/templates/sync").get_json()["added"] == 0
 
 
+def test_rename_is_saved_even_when_an_older_version_cannot_be_renamed(lib, jm, monkeypatch):
+    """The file has its new name by then. Before, the app kept the old one and the template looked missing."""
+    c, root, ids = lib
+    assert _send(c, f"/api/templates/{ids[A]}/replace", b"A-TWO").status_code == 200
+    rename = jm.app.os.rename
+
+    def locked(src, dst):
+        if "_Previous versions" in str(src):
+            raise OSError("open in BarTender")
+        return rename(src, dst)
+    monkeypatch.setattr(jm.app.os, "rename", locked)
+    r = c.post(f"/api/templates/{ids[A]}/rename", json={"name": "Acme - renamed"})
+    assert r.status_code == 200 and "1 previous version couldn't be renamed" in r.get_json()["warning"]
+    assert (root / "Acme" / "Acme - renamed.btw").read_bytes() == b"A-TWO"
+    t = c.get(f"/api/templates/{ids[A]}").get_json()
+    assert (t["name"], t["missing"]) == ("Acme - renamed", False)
+    assert [f for f in _files(root) if f.startswith(f"_Previous versions/{A} (replaced ")]       # still there, under the old name
+    assert c.post("/api/templates/sync").get_json()["added"] == 0
+
+
+def test_rename_with_nothing_left_behind_has_no_warning(lib):
+    c, root, ids = lib
+    assert c.post(f"/api/templates/{ids[A]}/rename", json={"name": "Acme - renamed"}).get_json() == {"success": True, "warning": None}
+
+
 def test_rename_to_the_same_name_does_nothing(lib):
     c, root, ids = lib
     assert c.post(f"/api/templates/{ids[A]}/rename", json={"name": A}).status_code == 200

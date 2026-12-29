@@ -3814,7 +3814,7 @@ function jpActions(job, rolls, hasProof) {
 }
 /* job-pane-actions:end */
 function renderDrawer(keepRoll) {
-  const {job: j, rolls, files, total_qty, end_serial, folder_exists} = CURRENT;
+  const {job: j, rolls, files, total_qty, folder_exists} = CURRENT;
   const adds = CURRENT.additions || [], ranges = CURRENT.serial_ranges || [];
   const addedQty = adds.reduce((a, x) => a + x.quantity, 0), baseQty = (total_qty || 0) - addedQty;
   const rangeHtml = ranges.map(r => `${ranges.length > 1 ? `<small>${esc(r.label)}</small> ` : ''}${fmt(r.start)} – ${fmt(r.end)}`).join('<br>');
@@ -5543,7 +5543,7 @@ async function tlRefresh(selectId) {
 async function tlRename() {
   const t = TL.cur; if (!await tlWho()) return;
   tlDialog({title: 'Rename template', sub: 'Jobs that already have a copy keep their old name. Keep the "Customer_UPC_LabelSize" pattern (NoUPC when there is none) so the customer list and matching still find it.', label: 'File name',
-    value: t.name, ok: 'Rename', submit: async v => { await api(`/api/templates/${t.id}/rename`, {method: 'POST', body: {name: v}}); toast('Renamed'); await tlRefresh(t.id); }});
+    value: t.name, ok: 'Rename', submit: async v => { const d = await api(`/api/templates/${t.id}/rename`, {method: 'POST', body: {name: v}}); toast(d.warning ? 'Renamed. ' + d.warning : 'Renamed', !!d.warning); await tlRefresh(t.id); }});
 }
 async function tlMove() {
   const t = TL.cur; if (!await tlWho()) return;
