@@ -13,6 +13,12 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- New job and Batch add ask before making a job when the same customer, PO and item are already on another ticket. The question shows the earlier job and opens it. No serials are taken until someone says it's a new order. Blank POs and cancelled jobs are never asked about.
+
+### Fixed
+- Batch add: a row that wasn't created keeps its red note saying why. The note disappeared right away for anything but a repeated ticket.
+
 ## [4.2.0] - 2026-12-29
 
 ### Added

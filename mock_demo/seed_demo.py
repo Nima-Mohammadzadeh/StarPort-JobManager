@@ -37,7 +37,8 @@ ids = []
 for cust, title, tk, upc, qty, lpr, size, inlay, due in JOBS:
     r = post("/api/jobs", {"customer": cust, "title": title, "job_ticket": tk, "upc": upc, "quantity": qty,
                            "lpr": lpr, "label_size": size, "inlay_type": inlay, "due_date": due,
-                           "notes": "Ship partials daily." if tk == "40133" else ""})
+                           "notes": "Ship partials daily." if tk == "40133" else "",
+                           "po_number": "88213" if tk == "40133" else "", "created_by": "Sam"})      # enter 40133 again to be asked about it
     ids.append((r.get("job") or {}).get("id") or r.get("id"))
     print("created", tk, r.get("job", r).get("job_number") if isinstance(r.get("job", r), dict) else r)
 
