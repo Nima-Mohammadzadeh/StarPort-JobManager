@@ -21,6 +21,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Printer line-up: a new screen with a column for each printer, showing what is running and which rolls come next. Drag a job, or one roll, to a printer or to a new place in line. Move does the same without dragging.
 - Roll tracking: a lined-up roll has its printer already picked, and finishing a roll says what is next on that printer.
 - Roll tracking: starting a roll asks for the ribbon and the first tag. Scan the tag, or type the last 5 of its EPC; a tag from another roll or job is refused. A check that can't be done is skipped with a reason. The job's history keeps what was checked.
+- Roll tracking: the data file is part of the same start window, between the ribbon and the first tag. It can't be skipped.
 - Settings, Printers: a switch to turn the roll start checks off.
 - Printer line-up: each printer's column counts the labels and label jams since it was cleaned, and says when cleaning is close or due. Cleaned records who did it; Undo takes it back the same day.
 - Settings, Printers: how many labels a printer runs between cleanings. It starts at 50,000, and 0 turns it off.

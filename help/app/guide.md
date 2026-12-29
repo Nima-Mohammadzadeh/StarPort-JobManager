@@ -93,7 +93,8 @@ If the job has more than one database file, rolls are listed under their file (*
 
 Those jobs also show a **Database** box above the rolls. It says which file each printer should have loaded and when the next change comes.
 
-- **Load DB2 on Printer 1** opens when you start, move or resume a roll and that printer had something else last. Load the file, then press **DB2 is loaded**.
+- When you start a roll and that printer had something else last, the [start checks](#help/guide/roll-start) ask for the file too.
+- **Load DB2 on Printer 1** opens when you move or resume a roll and that printer had something else last. Load the file, then press **DB2 is loaded**.
 - When a roll runs over into the next file, press **I switched to DB2** after you change it. You can't complete the roll until someone has.
 - **Check now** means nobody has said the right file is on that printer. Look at the printer first, then confirm it.
 - **Report a problem** starts an important note on the roll.
@@ -121,12 +122,13 @@ Lining up doesn't start a roll. In **Roll tracking**, a lined-up roll has its pr
 **Start** opens the checks for the roll. They pass in order:
 
 1. **Ribbon:** load the ribbon shown, then press **Loaded**.
-2. **First tag:** print the first label and scan it. No scanner? Type the last 5 of its EPC and press **Check**.
-3. Press **Start roll**.
+2. **Database:** load the file shown, then press **Loaded**. You only see this when the job has more than one file and that printer had something else last.
+3. **First tag:** print the first label and scan it. No scanner? Type the last 5 of its EPC and press **Check**.
+4. Press **Start roll**.
 
 The tag has to be from this roll. If it isn't, the window says which roll or job it's from. GO2 tags are only checked against the job.
 
-A job with no ribbon or no EPCs skips that check. **Can't do a check?** starts the roll without it once you pick why. The job's history keeps what was checked and what wasn't.
+A job with no ribbon or no EPCs skips that check. **Can't do a check?** starts the roll without it once you pick why. The database can't be skipped. The job's history keeps what was checked and what wasn't.
 
 **Resume** and **Reopen** don't ask again.
 

@@ -176,8 +176,8 @@ def test_a_case_label_job_checks_its_filter_value(jm, cl):
 
 
 @pytest.mark.parametrize("how", ["printer", "status"])
-def test_the_checks_come_before_the_data_file(jm, cl, how):
-    """A start on a printer that had another data file asks for both, one after the other (printer_loads.py)."""
+def test_the_data_file_is_one_of_the_checks(jm, cl, how):
+    """A start on a printer that had another data file asks for everything in one list (printer_loads.py)."""
     jid = _job(jm, qty_db=50)
     if how == "status":                                 # this way of starting knows the printer from the roll
         with jm.db.connect() as c:
@@ -186,10 +186,29 @@ def test_the_checks_come_before_the_data_file(jm, cl, how):
     if first.status_code == 409:                        # nothing is known about this printer yet
         assert _start(cl, jid, 1, SKIP, how, loaded=first.get_json()["load"]["file"]).status_code == 200
     r = _start(cl, jid, 2, None, how)
-    assert r.status_code == 409 and "start_checks" in r.get_json() and "load" not in r.get_json()
-    r = _start(cl, jid, 2, SKIP, how)
-    assert r.status_code == 409 and r.get_json()["load"]["label"] == "DB2" and "start_checks" not in r.get_json()
+    steps = r.get_json()["start_checks"]["steps"]
+    assert r.status_code == 409 and [s["key"] for s in steps] == ["ribbon", "file", "tag"] and "load" not in r.get_json()
+    assert steps[1]["detail"] == "DB2" and steps[1]["must"] and "ribbon and database and first tag" in r.get_json()["error"]
+    file, (one, two) = steps[1]["value"], _rolls(cl, jid)
+    wrong = _start(cl, jid, 2, {"ribbon": RIBBON, "tag": one["epc_start"]}, how, loaded=file).get_json()
+    assert "on roll 1" in wrong["error"] and [s["key"] for s in wrong["start_checks"]["steps"]] == ["ribbon", "file", "tag"]
+    for checks in (SKIP, {"ribbon": RIBBON, "tag": two["epc_start"]}, {"file": file, **SKIP}):    # no reason covers the file
+        for loaded in (None, "0:1"):
+            r = _start(cl, jid, 2, checks, how, loaded=loaded)
+            assert r.status_code == 409 and r.get_json()["load"]["label"] == "DB2"
     assert _rolls(cl, jid)[1]["status"] == "pending"
-    assert _start(cl, jid, 2, SKIP, how, loaded=r.get_json()["load"]["file"]).status_code == 200
+    assert _start(cl, jid, 2, {"ribbon": RIBBON, "tag": two["epc_start"]}, how, loaded=file).status_code == 200
     assert _rolls(cl, jid)[1]["status"] == "running"
-    assert "DB2 loaded" in _history(cl, jid)[0] and "No scanner here" in _history(cl, jid)[0]
+    line = _history(cl, jid)[0]
+    assert "DB2 loaded" in line and f"ribbon {RIBBON} loaded, first tag {two['epc_start'][-5:]} matches" in line
+
+
+def test_the_file_is_left_out_when_the_printer_has_it(jm, cl):
+    jid = _job(jm, qty_db=50)
+    ask = lambda n, **k: [s["key"] for s in _start(cl, jid, n, **k).get_json()["start_checks"]["steps"]]
+    assert ask(2) == ["ribbon", "file", "tag"]
+    assert _start(cl, jid, 2, SKIP, loaded="0:2").status_code == 200
+    assert cl.post(f"/api/jobs/{jid}/rolls/2", json={"status": "pending"}).status_code == 200
+    assert ask(2) == ["ribbon", "tag"] and ask(2, printer="P2") == ["ribbon", "file", "tag"]
+    jm.start_checks(False)                                                                        # checks off: only the file is asked
+    assert _start(cl, jid, 1).get_json()["load"]["label"] == "DB1"
