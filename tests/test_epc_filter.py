@@ -2,6 +2,7 @@
 import glob
 import io
 import os
+import sqlite3
 
 import pytest
 from openpyxl import load_workbook
@@ -107,6 +108,24 @@ def test_a_job_from_before_the_choice_is_a_1(jm, cl):
         conn.commit()
     assert rolls(cl, job["id"])[0]["epc_start"] == EPC[1]
     assert scan(cl, EPC[1], job["id"])["result"] == "found"
+
+
+def test_restore_does_not_call_an_old_job_changed_just_for_the_new_column(jm, cl, tmp_path):
+    job = make(cl)["job"]
+    with jm.app.DB.connect() as conn:
+        conn.execute("UPDATE jobs SET epc_filter=NULL")                    # as the update leaves an existing job
+        conn.commit()
+    live, old = sqlite3.connect(jm.config.DB_PATH), sqlite3.connect(tmp_path / "backup.db")
+    try:
+        live.backup(old)
+        old.execute("ALTER TABLE jobs DROP COLUMN epc_filter")             # a backup made before there was a filter
+        old.commit()
+        assert jm.restore().compare_jobs(live, old) == ([], [])
+        live.execute("UPDATE jobs SET notes='changed since'")
+        assert [j["job_number"] for j in jm.restore().compare_jobs(live, old)[1]] == [job["job_number"]]
+    finally:
+        live.close()
+        old.close()
 
 
 def test_a_scanned_tag_must_have_the_jobs_value(cl):
