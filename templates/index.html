@@ -2019,7 +2019,9 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     <div class="panel" data-sec="inlays">
       <h2>Inlays</h2>
       <p class="d">The antenna drawing shows behind the print on a proof. An inlay without one shows a dashed outline. Drawings are SVG or PNG, up to 500 KB.</p>
-      <div id="inl-list"></div>
+      <label class="f" style="max-width:320px;margin-bottom:10px">Find an inlay<input class="i" id="inl-q" placeholder="Name, e.g. EOS-430 or M830" autocomplete="off" oninput="inlaysFind()"></label>
+      <div class="sub" id="inl-count" role="status"></div>
+      <div id="inl-list" style="max-height:60vh;overflow:auto"></div>
       <div class="stk-tools" style="margin-top:12px">
         <label class="f" style="flex:0 1 220px">New inlay<input class="i" id="inl-name" maxlength="60" placeholder="e.g. EOS-300-M730" autocomplete="off"></label>
         <label class="f" style="flex:0 1 200px">Fits label size<select class="i" id="inl-size"></select></label>
@@ -2381,7 +2383,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <label class="f">Description<input class="i" id="pf-desc" maxlength="200" autocomplete="off"></label>
       <div class="grid2">
         <label class="f">Client item code<input class="i data" id="pf-code" maxlength="80" autocomplete="off"></label>
-        <label class="f">Inlay<input class="i" id="pf-inlay" list="dl-pr-inlays" maxlength="60" autocomplete="off"></label>
+        <label class="f">Inlay<input class="i" id="pf-inlay" list="dl-inlays" maxlength="60" autocomplete="off"></label>
       </div>
       <div class="grid2">
         <label class="f">Width (in)<input class="i data" id="pf-w" inputmode="decimal" autocomplete="off"></label>
@@ -2395,7 +2397,6 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
   <div class="m-foot"><span class="msg" id="pf-msg" role="alert"></span><button class="btn" onclick="closeOv('ov-pform')">Cancel</button><button class="btn primary" id="pf-ok" onclick="proofFormSave(this)">Add PDF</button></div>
 </div></div>
 <datalist id="dl-pr-customers"></datalist>
-<datalist id="dl-pr-inlays"><option value="EOS-241-M830"><option value="EOS-261-M830"><option value="EOS-261-M730"><option value="EOS-430"><option value="EOS-300-M730"><option value="EOS-450-M730"></datalist>
 <div class="ov" id="ov-preq"><div class="modal pform" role="dialog" aria-modal="true" aria-labelledby="rq-title">
   <div class="m-head"><h2 id="rq-title">New request</h2><button class="btn quiet x" onclick="closeOv('ov-preq')" aria-label="Close">✕</button></div>
   <div class="m-body stack">
@@ -2435,12 +2436,13 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <label class="f">Description<input class="i" id="nf-description" maxlength="200" autocomplete="off"></label>
       <div class="grid2">
         <label class="f">Client item code<input class="i data" id="nf-client_item_code" maxlength="80" autocomplete="off"></label>
-        <label class="f">Inlay<input class="i" id="nf-inlay" list="dl-pr-inlays" maxlength="60" autocomplete="off"></label>
+        <label class="f">Inlay<input class="i" id="nf-inlay" list="dl-inlays" maxlength="60" autocomplete="off"></label>
         <label class="f">Width (in)<input class="i data" id="nf-width" inputmode="decimal" autocomplete="off"></label>
         <label class="f">Height (in)<input class="i data" id="nf-height" inputmode="decimal" autocomplete="off"></label>
       </div>
+      <div class="nf-pick"><span id="nf-rep"></span><button type="button" class="btn sm" id="nf-repbtn" onclick="filesPick('replaces')">Choose</button></div>
     </div>
-    <div class="nf-pick" data-as-for="version"><span id="nf-proof"></span><button type="button" class="btn sm" onclick="filesPick()">Choose</button></div>
+    <div class="nf-pick" data-as-for="version"><span id="nf-proof"></span><button type="button" class="btn sm" onclick="filesPick('proof')">Choose</button></div>
     <div class="grid2">
       <label class="f">Artwork date<input class="i" id="nf-date" type="date"></label>
       <label class="f">Note<input class="i" id="nf-note" maxlength="300" autocomplete="off"></label>
@@ -2493,7 +2495,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 <div class="ov" id="ov-ppick"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="pk-title">
   <div class="m-head"><h2 id="pk-title">Choose the proof</h2><button class="btn quiet x" onclick="closeOv('ov-ppick')" aria-label="Close">✕</button></div>
   <div class="m-body stack"><p id="pk-hint" style="margin:0;color:var(--muted);font-size:13.5px"></p>
-    <label class="f">Search<input class="i" id="pk-q" placeholder="Customer, item, description or proof number" autocomplete="off"></label>
+    <label class="f">Search<input class="i" id="pk-q" placeholder="Customer, item, description, proof or job number" autocomplete="off"></label>
     <div class="pk-list" id="pk-list" aria-live="polite"></div></div>
   <div class="m-foot"><span class="msg" id="pk-msg" role="alert"></span><button class="btn" onclick="closeOv('ov-ppick')">Cancel</button></div>
 </div></div>
@@ -3021,7 +3023,7 @@ function proofApprovalLine(v, today) {
   const on = proofDay(v.approved_on, today);
   return 'Approved' + (on ? ' ' + on : '') + (v.approved_by ? ' by ' + v.approved_by : '') + (v.approval_ref ? ' · ' + v.approval_ref : '');
 }
-const PR_LOG = {created: 'Proof added', version: 'Version added', approved: 'Approved', unapproved: 'Approval undone',
+const PR_LOG = {replaced: "Took the place of another item's proof", created: 'Proof added', version: 'Version added', approved: 'Approved', unapproved: 'Approval undone',
   superseded: 'Superseded', saved: 'Draft saved', pdf: 'PDF made', edited: 'Details changed', request: 'Request changed', deleted: 'Draft deleted', imported: 'Imported from the old registry', documented: 'Approval recorded'};
 function proofLogText(l) { return ['file', 'followup'].includes(l.kind) ? (l.detail || '') : PR_LOG[l.kind] || l.kind; }
 function proofImportSummary(r) {
@@ -3335,7 +3337,7 @@ async function filesApprove(id) {
 }
 async function filesOpen(id) {
   if (!(await proofWho())) return;
-  const r = filesRow(id); NF_SEL = id; NF_PICK = {proof: r.proof};
+  const r = filesRow(id); NF_SEL = id; NF_PICK = {proof: r.proof, replaces: null};
   $('#nf-name').textContent = r.name;
   ['customer', 'item', 'description', 'client_item_code', 'inlay', 'width', 'height'].forEach(k => { $('#nf-' + k).value = r.fields[k] || ''; });
   $('#nf-date').value = r.date; $('#nf-note').value = ''; $('#nf-ok').checked = false; $('#nf-okbox').hidden = true;
@@ -3346,12 +3348,12 @@ function filesAs(as) {
   NF_AS = as; const say = p => p ? `${p.customer} ${p.item}` : 'none';
   document.querySelectorAll('#nf-as button').forEach(b => { b.classList.toggle('on', b.dataset.as === as); b.setAttribute('aria-pressed', b.dataset.as === as); });
   document.querySelectorAll('#ov-pfile [data-as-for]').forEach(e => { e.hidden = e.dataset.asFor !== as; });
-  $('#nf-proof').textContent = 'Proof: ' + say(NF_PICK.proof);
+  $('#nf-proof').textContent = 'Proof: ' + say(NF_PICK.proof); $('#nf-rep').textContent = "Replaces another item's proof: " + say(NF_PICK.replaces);
 }
 $('#nf-as').onclick = e => { if (e.target.dataset.as) filesAs(e.target.dataset.as); };
 $('#nf-ok').onchange = e => { $('#nf-okbox').hidden = !e.target.checked; };
-function filesPick() {
-  proofPick($('#nf-customer').value.trim(), 'This PDF becomes its next version.', p => { NF_PICK.proof = p; filesAs(NF_AS); });
+function filesPick(what) {
+  proofPick($('#nf-customer').value.trim(), what === 'proof' ? 'This PDF becomes its next version.' : 'Its item number changed. The old proof stays in use until this one is approved.', p => { NF_PICK[what] = p; filesAs(NF_AS); });
 }
 async function filesSave(btn) {
   const val = k => $('#nf-' + k).value.trim(), msg = $('#nf-msg'), ok = $('#nf-ok').checked, body = {as: NF_AS, date: val('date'), note: val('note'), approved: ok};
@@ -3360,6 +3362,7 @@ async function filesSave(btn) {
     ['customer', 'item', 'description', 'client_item_code', 'inlay', 'width', 'height'].forEach(k => { body[k] = val(k); });
     if (!body.customer || !body.item) { msg.textContent = 'Enter the customer and the UPC or item'; return; }
     if (proofSizeProblem(body.width, body.height)) { msg.textContent = proofSizeProblem(body.width, body.height); return; }
+    if (NF_PICK.replaces) body.replaces = NF_PICK.replaces.id;
   } else { if (!NF_PICK.proof) { msg.textContent = 'Choose the proof'; return; } body.proof_id = NF_PICK.proof.id; }
   if (ok) Object.assign(body, {on: val('on'), by: val('by'), reference: val('ref')});
   btn.disabled = true;
@@ -3482,7 +3485,7 @@ function closeProof(refocus = true) {
 function proofPrintRows(v) {
   if (!v || !v.spec) return [];
   try {
-    const spec = LabelEngine.cleanSpec(JSON.parse(v.spec)), two = LabelEngine.productionPage(spec);
+    const spec = LabelEngine.cleanSpec(JSON.parse(v.spec)), two = LabelEngine.productionDetails(spec, LabelEngine.render(spec));
     return [...(spec.fields.locking ? [['Locking status', spec.fields.locking]] : []), ...(two ? two.rows : [])];
   } catch (e) { return []; }
 }
@@ -3517,12 +3520,15 @@ function renderProof() {
   if (!(ok && frame && frame.getAttribute('src') === proofPdfUrl(v)))
     $('#pp-pdf').innerHTML = !v ? '<div class="sub">This proof has no versions.</div>' : draft ? '<div class="sub">Draft, no PDF yet.</div>' : ok ? `<iframe class="pp-pdf" title="Proof PDF" src="${proofPdfUrl(v)}"></iframe>`
       : `<div class="warnbox">This PDF can't be read right now.</div>${v.pdf_path ? `<div class="path copy" title="Click to copy" role="button" tabindex="0" onclick="proofCopyPath()" onkeydown="if(event.key==='Enter')proofCopyPath()">${esc(v.pdf_path)}</div>` : ''}`;
+  if (ok) proofCheckFile(v);
   const kv = (k, val, cls = '') => `<div><dt>${k}</dt><dd class="${cls}">${val ? esc(val) : '—'}</dd></div>`;
   const size = p.label_size || (p.width && p.height ? `${p.width} x ${p.height}` : '');
   $('#pp-details').innerHTML = `<h3 class="pp-h">Details<span class="r"><button class="btn sm" onclick="proofFormOpen('edit')">Edit</button></span></h3>
-    <dl class="kv">${kv('Description', p.description)}${kv('Client item code', p.client_item_code, 'data')}${kv('Size', size)}${kv('Inlay', p.inlay, 'data')}${kv('Type', PR_KIND[p.kind] || p.kind)}${n && n.due ? kv('Renew by', proofDay(n.due, today)) : ''}${proofPrintRows(v).map(([k, t]) => kv(esc(k), t)).join('')}</dl>
+    <dl class="kv">${kv('Description', p.description)}${kv('Client item code', p.client_item_code, 'data')}${kv('Size', size)}${kv('Inlay', p.inlay, 'data')}${kv('Type', PR_KIND[p.kind] || p.kind)}${n && n.due ? kv('Renew by', proofDay(n.due, today)) : ''}${PROOF.replaced_by ? kv('Replaced by', PROOF.replaced_by.customer + ' ' + PROOF.replaced_by.item) : ''}${proofPrintRows(v).map(([k, t]) => kv(esc(k), t)).join('')}</dl>
     <div class="pi-req"><b>Follow-up</b> <span class="sub">${esc(fu ? [fu.status, fu.owner, fu.next_date && 'next ' + proofDay(fu.next_date, today)].filter(Boolean).join(' · ') : 'None')}</span>
-      ${fu && fu.note ? `<p>${esc(fu.note)}</p>` : ''}<button class="btn sm" style="margin-top:8px" onclick="proofFollow()">${fu ? 'Change' : 'Add a follow-up'}</button></div>${v ? proofReqHtml(v) : ''}`;
+      ${fu && fu.note ? `<p>${esc(fu.note)}</p>` : ''}<button class="btn sm" style="margin-top:8px" onclick="proofFollow()">${fu ? 'Change' : 'Add a follow-up'}</button></div>${v ? proofReqHtml(v) : ''}
+    <div class="pi-req"><b>Replaces another item</b> <span class="sub">${esc(PROOF.replaces ? PROOF.replaces.customer + ' ' + PROOF.replaces.item : 'None')}</span>
+      <button class="btn sm" style="margin-top:8px" onclick="proofReplaces()">${PROOF.replaces ? 'Remove' : 'Choose'}</button></div>`;
   $('#pp-versions').innerHTML = `<h3 class="pp-h">Versions</h3>` + versions.map(x => {
     const appr = proofApprovalLine(x, today);
     return `<button class="pv ${x.id === PROOF_VID ? 'on' : ''}" aria-pressed="${x.id === PROOF_VID}" onclick="proofShow(${x.id})">${esc(proofVersionLine(x, today))}
@@ -3532,6 +3538,25 @@ function renderProof() {
   $('#pp-log').innerHTML = `<h3 class="pp-h">Log</h3>` + (log.length ? log.map(l => `<div class="pl"><span class="t">${esc(proofDay(l.ts, today))} ${esc((l.ts || '').slice(11, 16))}</span>
       <span class="w">${esc(l.actor || '—')}</span><span class="s">${esc(proofLogText(l))}${vn[l.version_id] ? ` <span class="sub">· v${vn[l.version_id]}</span>` : ''}</span></div>`).join('')
     : '<div class="sub">Nothing logged yet.</div>');
+}
+/* For an item whose number changed: this proof takes the other one's place when it is approved. */
+async function proofReplaces() {
+  const p = PROOF.proof, save = async (old) => {
+    try { await api(`/api/proofs/${p.id}/replaces`, {method: 'POST', body: {proof_id: old}}); } catch (e) { return toast(e.message, true); }
+    toast(old ? 'Saved' : 'Removed'); loadProofs(); if (PROOF && PROOF.proof.id === p.id) openProof(p.id, true);
+  };
+  if (!(await proofWho())) return;
+  if (PROOF.replaces) return save(null);
+  proofPick(p.customer, 'Choose the proof this one takes the place of.', o => {
+    if (o.id === p.id) return toast('That is this proof.', true);
+    if (confirm(`Replace the proof for a different item?\n\nOld: ${o.customer}, ${o.item}\nNew: ${p.customer}, ${p.item}\n\n${p.approved_n ? 'The old proof is superseded now.' : 'The old proof is superseded when this one is approved.'} Undoing the approval brings it back.`)) save(o.id);
+  });
+}
+/* The PDF on disk is compared with the one that was filed. Runs once for each version shown. */
+async function proofCheckFile(v) {
+  const seq = PROOF_SEQ; let d; try { d = await api(`/api/proofs/versions/${v.id}/check`); } catch (e) { return; }
+  if (seq !== PROOF_SEQ || !PROOF || !proofVersion() || proofVersion().id !== v.id || d.file !== 'changed' || $('#pp-changed')) return;
+  $('#pp-pdf').insertAdjacentHTML('afterbegin', `<div class="warnbox" id="pp-changed" role="alert"><b>This PDF is not the one that was filed.</b> The file was changed after it was saved here. Check it with your lead before using it. If the change is right, use Add PDF to file it as a new version.</div>`);
 }
 function proofFollow() {
   const {proof: p, versions, followup} = PROOF, ok = versions.find(v => v.state === 'approved');
@@ -6838,12 +6863,18 @@ const inlaySizes = cur => '<option value="">None</option>' + LabelEngine.SIZES.f
 async function loadInlays() {
   try { INLAYS = await api('/api/inlays'); } catch (e) { $('#inl-msg').textContent = e.message; return; }
   $('#inl-size').innerHTML = inlaySizes('');
-  $('#inl-list').innerHTML = INLAYS.map((n, i) => `<div class="inl-row">
-    <div class="inl-pic">${n.drawing ? `<img src="${esc(n.drawing)}" alt="Antenna drawing">` : 'No drawing'}</div><b class="data">${esc(n.name)}</b>
+  inlaysFind();
+}
+const inlayKey = s => s.toLowerCase().replace(/[\s_-]+/g, '');      // "eos 430" finds EOS-430
+function inlaysFind() {
+  const q = inlayKey($('#inl-q').value), show = INLAYS.map((n, i) => [n, i]).filter(([n]) => inlayKey(n.name).includes(q));
+  $('#inl-count').textContent = q ? `${show.length} of ${INLAYS.length} inlays` : `${INLAYS.length} inlays`;
+  $('#inl-list').innerHTML = show.map(([n, i]) => `<div class="inl-row">
+    <div class="inl-pic">${n.drawing ? `<img src="${esc(n.drawing)}" alt="Antenna drawing" loading="lazy">` : 'No drawing'}</div><b class="data">${esc(n.name)}</b>
     <select class="i" aria-label="Label size for ${esc(n.name)}" onchange="inlaySave(${i}, {size_key: this.value})">${inlaySizes(n.size_key)}</select>
     <div class="inl-acts"><label class="btn sm">${n.drawing ? 'Replace drawing' : 'Add drawing'}<input type="file" accept="image/svg+xml,image/png" hidden onchange="inlayDrawing(${i}, this)"></label>
       ${n.drawing ? `<button class="btn sm" onclick="inlaySave(${i}, {drawing: null})">Remove drawing</button>` : ''}<button class="btn sm danger" onclick="inlayRemove(${i})">Delete</button></div></div>`).join('')
-    || '<div class="sub">No inlays yet.</div>';
+    || `<div class="sub">${q ? 'No inlay has that name.' : 'No inlays yet.'}</div>`;
 }
 async function inlayPost(body) {
   $('#inl-msg').textContent = '';

@@ -464,6 +464,9 @@ def _restore_proofs(cur, new, kept=()):
     moved = {p["id"]: proof_ids.get(p["id"]) or next(
         (here[v["pf_number"]] for v in old["proof_versions"] if v["proof_id"] == p["id"] and v["pf_number"] in here), None)
         or joined.get(p["id"]) for p in old["proofs"]}
+    for p in old["proofs"]:                       # a proof only the backup has still names the one it replaces by the backup's id
+        if p["id"] in proof_ids and p["replaces_id"]:
+            new.execute("UPDATE proofs SET replaces_id=? WHERE id=?", (moved.get(p["replaces_id"]), proof_ids[p["id"]]))
     _restore_followups(cur, new, moved)
     for j in new.execute("SELECT id, job_number, proof_id FROM jobs WHERE proof_id IS NOT NULL").fetchall():
         if j["job_number"] not in kept:           # the backup's own jobs still name proofs by the backup's ids
@@ -500,6 +503,7 @@ def _restore_followups(cur, new, proof_ids):
 def _shipped_inlays():
     with closing(sqlite3.connect(":memory:")) as c:
         MIG._v7_inlays(c)
+        MIG._v18_inlay_library(c)
         return set(c.execute("SELECT name, size_key, drawing FROM inlays"))
 
 
@@ -586,7 +590,7 @@ def _restore_help(cur, new):
 
 def _renumber(entry, version_ids):
     """An approval's log line lists the versions it replaced by id, and undoing it reads them: point them at the new ids."""
-    if entry["kind"] != "approved":
+    if entry["kind"] not in ("approved", "replaced"):
         return entry["detail"]
     try:
         d = json.loads(entry["detail"])
