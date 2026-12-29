@@ -115,4 +115,23 @@ for j in jobs:
     mine = [t for t in rows if t["name"].startswith(j["customer"])]
     if mine:
         c.post(f"/api/jobs/{j['id']}/template", json={"template_id": mine[j["id"] % len(mine)]["id"]})
+
+# Templates replaced after they were copied: a job that can still swap, one whose copy was edited by hand, one that has started.
+conn = A.get_db()
+have = [dict(r) for r in conn.execute("SELECT id, status, template_path FROM jobs WHERE template_path IS NOT NULL AND archived_at IS NULL ORDER BY id")]
+conn.close()
+waiting, begun = [j for j in have if j["status"] == "Pending"][:2], [j for j in have if j["status"] == "In Progress"][:1]
+for j in waiting[1:]:
+    with open(j["template_path"], "ab") as fh:
+        fh.write(b"EDITED")
+    os.utime(j["template_path"], (time.time() + 10, time.time() + 10))
+for j in waiting + begun:
+    name = os.path.basename(j["template_path"]).split(" - ", 1)[1].lower()
+    t = next(t for t in rows if t["file_name"].lower() == name)
+    c.post(f"/api/templates/{t['id']}/replace", data={"file": (io.BytesIO(fake_btw(9000 + j["id"], 200)), "new.btw")},
+           content_type="multipart/form-data")
+for j in waiting[1:]:                                     # replaced after that edit
+    name = os.path.basename(j["template_path"]).split(" - ", 1)[1].lower()
+    path = next(t for t in rows if t["file_name"].lower() == name)["file_path"]
+    os.utime(path, (time.time() + 20, time.time() + 20))
 print("mock templates ready under", MASTER)
