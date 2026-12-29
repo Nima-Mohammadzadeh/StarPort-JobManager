@@ -1397,8 +1397,7 @@ def api_meta():
             "SELECT inlay_type FROM jobs WHERE inlay_type IS NOT NULL GROUP BY inlay_type ORDER BY COUNT(*) DESC")]
         parts = [r[0] for r in conn.execute("SELECT DISTINCT part_number FROM jobs")]
         ribbons = [r[0] for r in conn.execute("SELECT DISTINCT ribbon FROM jobs")]
-        stock = [(r[0], r[1] or "", r[2] or "") for r in conn.execute(
-            "SELECT part_number, label_size, inlay FROM stock_parts ORDER BY match_key")]
+        stock = STOCK.by_usage(conn)
         stock_inlays = [r[0] for r in conn.execute("SELECT DISTINCT inlay FROM stock_parts WHERE inlay IS NOT NULL")]
         listed_inlays = [r[0] for r in conn.execute("SELECT name FROM inlays")]
         stock_sizes = [r[0] for r in conn.execute("SELECT DISTINCT label_size FROM stock_parts WHERE label_size IS NOT NULL")]

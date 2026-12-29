@@ -15,6 +15,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ### Changed
 - New job and the Encoding database tool: the EPC filter value follows the number typed. A 12-digit UPC gets 1 (item sold at checkout) and a 14-digit case GTIN gets 2 (full case). A value you pick yourself stays, with a note if it is unusual for that number.
+- Item code list (New job, Edit job, Batch add): the codes used on the most jobs come first.
 - Batch add: a case GTIN with a blank EPC filter gets 2 (full case) instead of 1, and the row says so.
 
 ## [4.2.1] - 2026-12-29
