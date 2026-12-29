@@ -6,16 +6,12 @@ packed, and a roll that is reopened or reset comes out of its box. Boxes are num
 """
 import re
 
+from jobmanager.job_build import refuse
+
 BOX_MAX = 999
 DONE = ("complete", "verified")
 FIELDS = ("roll_number", "quantity", "serial_start", "serial_end", "epc_start", "epc_end", "status",
           "box", "packed_at", "packed_by", "packed_how")
-
-
-class PackError(ValueError):
-    def __init__(self, message, **extra):
-        super().__init__(message)
-        self.extra = extra
 
 
 def _whole(v):
@@ -28,14 +24,14 @@ def _whole(v):
 def box_number(v):
     n = _whole(v)
     if n is None or not 1 <= n <= BOX_MAX:
-        raise PackError(f"Enter a box number from 1 to {BOX_MAX}.")
+        raise refuse(f"Enter a box number from 1 to {BOX_MAX}.", 400)
     return n
 
 
 def roll_numbers(v):
     nums = [_whole(n) for n in v] if isinstance(v, list) else []
     if not nums or None in nums:
-        raise PackError("Pick at least one roll.")
+        raise refuse("Pick at least one roll.", 400)
     return sorted(set(nums))
 
 
@@ -49,12 +45,12 @@ def _list(nums):
 
 def typed(raw):
     """The rolls typed by hand, such as "6" or "1-5", or None when it is something else (a tag)."""
-    m = re.fullmatch(r"\s*([0-9]{1,4})\s*(?:[-\u2013]\s*([0-9]{1,4})\s*)?", raw, re.ASCII)
-    if not m:
+    ends = [t.strip() for t in raw.replace("\u2013", "-").split("-")]
+    if len(ends) > 2 or not all(re.fullmatch(r"[0-9]{1,4}", t) for t in ends):
         return None
-    a, b = int(m[1]), int(m[2] or m[1])
+    a, b = int(ends[0]), int(ends[-1])
     if a > b:
-        raise PackError(f"Type the lower roll number first, such as {b}-{a}.")
+        raise refuse(f"Type the lower roll number first, such as {b}-{a}.", 409)
     return list(range(a, b + 1))
 
 
@@ -69,11 +65,11 @@ def scanned(conn, job, epc, lookup):
         return hit["roll"]["roll_number"]
     if hit["result"] == "job":
         name = hit["job_ticket"] or hit["job_number"]
-        raise PackError("That shows the job but not the roll. Type the roll number instead." if hit["job_id"] == job["id"]
-                        else f"That is from a different job: {hit['customer']}, ticket {name}. Don't pack it here.")
+        raise refuse("That shows the job but not the roll. Type the roll number instead." if hit["job_id"] == job["id"]
+                        else f"That is from a different job: {hit['customer']}, ticket {name}. Don't pack it here.", 409)
     if re.fullmatch(r"[0-9]{12,14}", epc):
-        raise PackError("That is the label's barcode, which is the same on every roll. Scan the RFID tag, or type the roll number.")
-    raise PackError(hit["message"] or "That tag wasn't recognized. Type the roll number instead.")
+        raise refuse("That is the label's barcode, which is the same on every roll. Scan the RFID tag, or type the roll number.", 409)
+    raise refuse(hit["message"] or "That tag wasn't recognized. Type the roll number instead.", 409)
 
 
 def put(conn, job_id, nums, box, how, who, now, move=False):
@@ -81,20 +77,20 @@ def put(conn, job_id, nums, box, how, who, now, move=False):
     have = {r["roll_number"]: r for r in conn.execute("SELECT roll_number, status, box FROM job_rolls WHERE job_id=?", (job_id,))}
     missing = [n for n in nums if n not in have]
     if missing:
-        raise PackError(f"This job has no {rolls_word(missing)} {_list(missing)}.")
+        raise refuse(f"This job has no {rolls_word(missing)} {_list(missing)}.", 409)
     if box is None:
         changed = [n for n in nums if have[n]["box"] is not None]
         _set(conn, job_id, changed, None, None, None, None)
         return changed
     todo = [n for n in nums if have[n]["status"] not in DONE]
     if todo:
-        raise PackError(f"{rolls_word(todo).capitalize()} {_list(todo)} {'is' if len(todo) == 1 else 'are'} not done yet. "
-                        f"Complete {'it' if len(todo) == 1 else 'them'} in Roll tracking first.")
+        raise refuse(f"{rolls_word(todo).capitalize()} {_list(todo)} {'is' if len(todo) == 1 else 'are'} not done yet. "
+                        f"Complete {'it' if len(todo) == 1 else 'them'} in Roll tracking first.", 409)
     elsewhere = [n for n in nums if have[n]["box"] not in (None, box)]
     if elsewhere and not move:
         boxes = sorted({have[n]["box"] for n in elsewhere})
-        raise PackError(f"{rolls_word(elsewhere).capitalize()} {_list(elsewhere)} {'is' if len(elsewhere) == 1 else 'are'} already in "
-                        f"box {_list(boxes)}.", move=nums)
+        raise refuse(f"{rolls_word(elsewhere).capitalize()} {_list(elsewhere)} {'is' if len(elsewhere) == 1 else 'are'} already in "
+                        f"box {_list(boxes)}.", 409, move=nums)
     changed = [n for n in nums if have[n]["box"] != box]
     _set(conn, job_id, changed, box, now, who, how)
     return changed

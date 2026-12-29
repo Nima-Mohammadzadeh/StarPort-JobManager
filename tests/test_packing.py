@@ -79,6 +79,14 @@ def test_typed_numbers_and_ranges(jm, cl):
         assert code == 409 and words in d["error"]
 
 
+def test_text_that_only_looks_like_roll_numbers(jm, cl):
+    jid, _ = make(jm)
+    for raw in ("1 2", "1-2-3", "-1", "1-", "1" + " " * 5000 + "x"):
+        assert pack(cl, jid, raw=raw)[0] == 409
+    assert boxes(cl, jid) == {}
+    assert pack(cl, jid, raw="1 \u2013 2")[1]["changed"] == [1, 2]
+
+
 def test_only_done_rolls_and_all_or_none(jm, cl):
     jid, rolls = make(jm)
     code, d = pack(cl, jid, raw="3-4")

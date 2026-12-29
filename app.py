@@ -2955,8 +2955,8 @@ def api_packing_set(job_id):
     try:
         box = None if data.get("box") is None and not raw else PACK.box_number(data.get("box"))
         nums = None if raw else PACK.roll_numbers(data.get("roll_numbers"))
-    except PACK.PackError as e:
-        return err(str(e))
+    except Stop as stop:
+        return stop.answer
     with DB.connect() as conn:
         job = _load_job(conn, job_id)
         if not job:
@@ -2974,8 +2974,8 @@ def api_packing_set(job_id):
                 if nums is None:
                     nums, how = [PACK.scanned(conn, job, _clean_epc(raw), lambda: _lookup(conn, raw, job_id))], "scan"
             changed = PACK.put(conn, job_id, nums, box, how, who, now_str(), data.get("move") is True)
-        except PACK.PackError as e:
-            return err(str(e), 409, **e.extra)
+        except Stop as stop:
+            return stop.answer
         if changed:
             ts = now_str()
             conn.execute("UPDATE jobs SET updated_at=? WHERE id=?", (ts, job_id))
