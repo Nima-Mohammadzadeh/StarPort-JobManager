@@ -199,7 +199,9 @@ Don't have a detail yet? Tick **Waiting on customer** and press **Save draft**. 
 
 ### Templates {#templates}
 
-Search for a BarTender template by customer, UPC or name, or pick a customer on the left.
+Search for a BarTender template by customer, UPC or name, or pick a customer on the left. Templates show as pictures, newest first, each with the date it was last changed. **List** shows the same templates as rows.
+
+Name templates **Customer_UPC_LabelSize**, or **Customer_NoUPC_LabelSize** when there is no UPC (for example Shopify_NoUPC_1.764x0.719). The customer list is read from the part before the first underscore. Files whose name has no customer go under **Other**.
 
 **Older version** means a newer file exists for the same label. Open it to get a link to the newest.
 
@@ -210,6 +212,8 @@ In New job, **Preview label** shows the picture of the picked template.
 Open a template to see **Other files for the same label**, newest first.
 
 **Remove added picture** takes off a wrong picture. The template file isn't changed.
+
+BarTender can also make pictures. This is off until **Make template pictures with BarTender** is ticked in Settings. Then open a template with no picture and press **Make it with BarTender**. It works when the host PC has BarTender.
 
 To change one:
 

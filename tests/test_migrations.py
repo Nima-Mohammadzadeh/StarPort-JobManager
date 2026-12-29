@@ -199,4 +199,4 @@ def test_jobs_brought_in_by_the_import_tool_are_repaired(jm, tmp_path, monkeypat
     assert _version(jm) == jm.migrations.LATEST
     with jm.db.connect() as conn:
         tid = conn.execute("SELECT id FROM btw_templates WHERE name='Acme label'").fetchone()[0]
-    assert jm.app._thumb_for(tid)
+    assert tid in jm.app.PICS.added()
