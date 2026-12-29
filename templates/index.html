@@ -3776,6 +3776,7 @@ function jpActions(job, rolls, hasProof) {
     ['Pending', 'In Progress'].includes(job.status) && !archived ? 'hold' : null,
     job.status === 'Complete' && primary && primary.track ? 'reopen' : null,
     'roll_sheet',
+    rolls.length ? 'packing_list' : null,
     hasProof ? 'print_proof' : null,
     archived ? null : job.upc || job.data_sheet ? 'add_data' : 'add_sheet',
     archived ? null : job.priority_rank ? 'priority_remove' : 'priority_add',
@@ -3799,6 +3800,7 @@ function renderDrawer(keepRoll) {
     hold: `<button class="btn sm" onclick="setStatus('On Hold')">Put on hold</button>`,
     reopen: `<button class="btn sm" onclick="setStatus('In Progress')">Reopen job</button>`,
     roll_sheet: `<button class="btn sm" onclick="window.open('/jobs/${j.id}/roll-sheet?print=1','_blank')" ${rolls.length ? '' : 'disabled'}>Print roll sheet</button>`,
+    packing_list: `<button class="btn sm" onclick="packingList(CURRENT)">Print packing list</button>`,
     print_proof: `<button class="btn sm" onclick="jobProofPrint(this)">Print proof</button>`,
     add_data: `<button class="btn sm" onclick="openAddData()">Add data</button>`,
     add_sheet: `<button class="btn sm" onclick="openJobSheet()">Add data sheet…</button>`,
@@ -4179,6 +4181,32 @@ async function setStatus(s, btn, reason) {
   if (s === 'Complete') { who = await askName('Who is completing this job?', `${CURRENT.job.customer}, ticket ${CURRENT.job.job_ticket || CURRENT.job.job_number}`); if (!who) { openJob(CURRENT.job.id); return; } }
   try { if (!await patchStatus(CURRENT.job.id, s, who)) { openJob(CURRENT.job.id); return; } toast(`Status set to ${s}`); if (s === 'Complete') jmConfetti(at); openJob(CURRENT.job.id); refreshList(); }
   catch (e) { const sel = $('#jm-status'); if (sel) sel.value = CURRENT.job.status; if (!readyBlocked(e, CURRENT.job)) toast(e.message, true); }
+}
+/* packing-list:start */
+/* The rolls typed for a partial shipment ("1-5, 8") as a list. Throws what to tell the person. */
+function packRolls(text, have) {
+  const out = new Set();
+  for (const part of text.replace(/\u2013/g, '-').split(',')) {
+    const ends = part.split('-').map(t => t.trim());
+    if (ends.length > 2 || !ends.every(t => /^\d{1,5}$/.test(t)) || +ends[0] > +ends[ends.length - 1]) throw new Error('Type the rolls like 1-5, 8.');
+    for (let n = +ends[0]; n <= +ends[ends.length - 1]; n++) { if (!have.includes(n)) throw new Error(`This job has no roll ${n}.`); out.add(n); }
+  }
+  return [...out].sort((a, b) => a - b);
+}
+/* packing-list:end */
+/* Print the packing list: every roll, or only the ones in a partial shipment. The finished rolls are filled in for that. */
+async function packingList({job, rolls}) {
+  const have = rolls.map(r => r.roll_number), done = rolls.filter(isDone).map(r => r.roll_number);
+  let picked = have;
+  const html = `<div class="stack"><label><input type="radio" name="pl-what" value="all" checked> All ${have.length} rolls</label>
+    <label><input type="radio" name="pl-what" value="part"> Partial shipment</label>
+    <label class="f">Rolls in this shipment<input class="i" id="pl-rolls" autocomplete="off" placeholder="1-5, 8" value="${done.length < have.length ? esc(rangesText(done).replace(/\u2013/g, '-')) : ''}"></label></div>`;
+  const asked = ask({title: `Packing list for ${job.job_ticket || job.job_number}`, html, ok: 'Print', run: () => {
+    if (document.querySelector('[name=pl-what]:checked').value === 'part') picked = packRolls($('#pl-rolls').value, have);
+  }});
+  $('#pl-rolls').oninput = $('#pl-rolls').onfocus = () => { document.querySelector('[name=pl-what][value=part]').checked = true; };
+  if (!await asked) return;
+  window.open(`/jobs/${job.id}/packing-list?print=1${picked.length < have.length ? '&rolls=' + encodeURIComponent(rangesText(picked).replace(/\u2013/g, '-')) : ''}`, '_blank');
 }
 async function archiveJob(undo) {
   try {
@@ -6302,6 +6330,7 @@ function renderWork() {
         ${qtyTxt}${j.due_date ? `<span class="wh-qty">due ${dueHtml(j, localIso())}</span>` : ''}<span class="grow"></span>${j.ready && j.ready.state === 'open' ? readyBtn(j, 'w') : ''}${statusBtns}
         <button class="btn" onclick="openFolder(${j.id}, ${esc(JSON.stringify(j.folder_path || ''))})" ${j.folder_path ? '' : 'disabled'}>Open folder</button>
         <button class="btn" onclick="window.open('/jobs/${j.id}/roll-sheet?print=1','_blank')" ${rolls.length ? '' : 'disabled'}>Print roll sheet</button>
+        <button class="btn" onclick="packingList(WORK)" ${rolls.length ? '' : 'disabled'}>Print packing list</button>
         <button class="btn" onclick="openJob(${j.id})">Job details</button></div>
       ${holdBand(j, "workStatus('On Hold')")}${proofBand(j)}
       <div class="wh-l2">${importantNotesHtml()}</div>

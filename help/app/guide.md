@@ -31,7 +31,7 @@ Click a job to open it on the right.
 - The main button is the job's next step.
 - Completing a job with rolls not done? Pick **Mark rolls complete** or **Leave not complete**. **✕** goes back.
 - **Edit** changes the ticket details.
-- **⋯** has Put on hold, Print roll sheet, Add data, Add to priority, Archive and Set status.
+- **⋯** has Put on hold, Print roll sheet, Print packing list, Add data, Add to priority, Archive and Set status.
 - **Notes** are for the next person. Tick **Important** to show one at the top of Roll tracking.
 - **Files** has the job's files. Click a path to copy it for BarTender.
 
@@ -98,6 +98,12 @@ Click a roll number to see its serials, first and last EPC and notes.
 Stopping before a roll is done? Press **Stop** beside the roll and say where it stopped. Press **Resume** to carry on.
 
 **Reopen** (beside a finished roll) and **Reset** (in the details of a started one) undo a roll. Ask your Encoding Lead first.
+
+### Print a packing list {#packing}
+
+1. Open the job and choose **⋯ > Print packing list**, or press **Print packing list** in Roll tracking.
+2. Keep **All rolls**, or pick **Partial shipment** and type the rolls, such as **1-5, 8**. The finished rolls are filled in.
+3. Press **Print** and send the sheet along with the job.
 
 ### What the statuses mean {#statuses}
 

@@ -552,6 +552,55 @@ def qc_page_estimate(n_rolls: int, write_in: bool) -> int:
     return 1 + -(-(n_rolls - first) // later)
 
 
+def sheet_css(extra="", print_extra="") -> str:
+    """The look of the Quality Control sheet, shared with the packing list."""
+    return f"""* {{ margin: 0; padding: 0; box-sizing: border-box; }}
+body {{
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    font-size: 12pt; line-height: 1.4; color: #333; background: white;
+}}
+.qc-sheet {{ width: 100%; max-width: none; margin: 0 auto; padding: 0.3in; background: white; }}
+.header {{
+    text-align: center; margin-bottom: 0.1in;
+    border-bottom: 3px solid #333; padding-bottom: 0.1in;
+}}
+.header h1 {{ font-size: 24pt; font-weight: bold; color: #333; margin-bottom: 0.1in; }}
+.job-info-section, .roll-tracking-section {{ margin-bottom: 0.3in; }}
+h2 {{
+    font-size: 16pt; font-weight: bold; color: #333;
+    margin-bottom: 0.15in; border-bottom: 1px solid #ccc; padding-bottom: 0.05in;
+}}
+.info-grid {{
+    display: grid; grid-template-columns: 1fr 1fr 1fr;
+    gap: 0.1in; margin-bottom: 0.2in;
+}}
+.info-item {{ display: flex; padding: 0.05in 0; }}
+.label {{ font-weight: bold; width: 1.5in; flex-shrink: 0; }}
+.value {{ border-bottom: 1px dotted #999; flex-grow: 1; min-height: 1.2em; }}
+.roll-table {{
+    width: 100%; border-collapse: collapse;
+    font-size: 11pt; margin-bottom: 0.2in;
+}}
+.roll-table th, .roll-table td {{
+    border: 1px solid #333; padding: 0.08in;
+    text-align: center; vertical-align: middle;
+}}
+.roll-table th {{ background-color: #f5f5f5; font-weight: bold; font-size: 10pt; }}
+.roll-number {{ font-weight: bold; background-color: #fafafa; }}
+.serial-range {{ font-family: 'Courier New', monospace; font-size: 10pt; }}
+.epc {{ font-family: 'Courier New', monospace; font-size: 9pt; }}{extra}
+@page {{ size: letter; margin: 0.5in; }}
+@media print {{
+    body {{ font-size: 11pt; }}
+    .qc-sheet {{ max-width: none; margin: 0; padding: 0; }}
+    .header h1 {{ font-size: 20pt; }}
+    h2 {{ font-size: 14pt; }}
+    .roll-table {{ font-size: 10pt; }}
+    .roll-table th {{ font-size: 9pt; }}{print_extra}
+}}
+"""
+
+
 def qc_html(job: dict, rolls: list, auto_print: bool = False) -> tuple[str, bool]:
     """Returns (html, has_write_in_space)."""
     base  = int(job.get("quantity") or 0)
@@ -620,51 +669,7 @@ def qc_html(job: dict, rolls: list, auto_print: bool = False) -> tuple[str, bool
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Quality Control Sheet - {e(job.get('customer'))} - {e(job.get('job_ticket') or job.get('job_number'))}</title>
 <style>
-* {{ margin: 0; padding: 0; box-sizing: border-box; }}
-body {{
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-    font-size: 12pt; line-height: 1.4; color: #333; background: white;
-}}
-.qc-sheet {{ width: 100%; max-width: none; margin: 0 auto; padding: 0.3in; background: white; }}
-.header {{
-    text-align: center; margin-bottom: 0.1in;
-    border-bottom: 3px solid #333; padding-bottom: 0.1in;
-}}
-.header h1 {{ font-size: 24pt; font-weight: bold; color: #333; margin-bottom: 0.1in; }}
-.job-info-section, .roll-tracking-section {{ margin-bottom: 0.3in; }}
-h2 {{
-    font-size: 16pt; font-weight: bold; color: #333;
-    margin-bottom: 0.15in; border-bottom: 1px solid #ccc; padding-bottom: 0.05in;
-}}
-.info-grid {{
-    display: grid; grid-template-columns: 1fr 1fr 1fr;
-    gap: 0.1in; margin-bottom: 0.2in;
-}}
-.info-item {{ display: flex; padding: 0.05in 0; }}
-.label {{ font-weight: bold; width: 1.5in; flex-shrink: 0; }}
-.value {{ border-bottom: 1px dotted #999; flex-grow: 1; min-height: 1.2em; }}
-.roll-table {{
-    width: 100%; border-collapse: collapse;
-    font-size: 11pt; margin-bottom: 0.2in;
-}}
-.roll-table th, .roll-table td {{
-    border: 1px solid #333; padding: 0.08in;
-    text-align: center; vertical-align: middle;
-}}
-.roll-table th {{ background-color: #f5f5f5; font-weight: bold; font-size: 10pt; }}
-.roll-number {{ font-weight: bold; background-color: #fafafa; }}
-.serial-range {{ font-family: 'Courier New', monospace; font-size: 10pt; }}
-.epc {{ font-family: 'Courier New', monospace; font-size: 9pt; }}{extra_css}
-@page {{ size: letter; margin: 0.5in; }}
-@media print {{
-    body {{ font-size: 11pt; }}
-    .qc-sheet {{ max-width: none; margin: 0; padding: 0; }}
-    .header h1 {{ font-size: 20pt; }}
-    h2 {{ font-size: 14pt; }}
-    .roll-table {{ font-size: 10pt; }}
-    .roll-table th {{ font-size: 9pt; }}{section_avoid}
-}}
-</style>
+{sheet_css(extra_css, section_avoid)}</style>
 </head>
 <body>
 <div class="qc-sheet">

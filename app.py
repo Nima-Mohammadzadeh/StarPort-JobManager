@@ -62,6 +62,7 @@ from jobmanager import ready as READY
 from jobmanager import epc_sample as SAMPLE
 from jobmanager import attention as ATTN
 from jobmanager.output.checklist_generator import generate_checklist_html
+from jobmanager.output.packing_list import packing_list_html, pick_rolls
 from jobmanager.lists import CUSTOMERS, LABEL_SIZES, RIBBONS
 from jobmanager import stock_parts as STOCK
 from jobmanager import ribbon as RIBBON
@@ -2930,6 +2931,21 @@ def roll_sheet(job_id):
         rolls = ensure_rolls(conn, job)
     html, _ = qc_html(job, rolls, auto_print=request.args.get("print") == "1")
     return Response(html, mimetype="text/html")
+
+
+@app.route("/jobs/<int:job_id>/packing-list")
+def packing_list(job_id):
+    """A packing list for the customer. ?rolls=1-5,8 lists only those, as a partial shipment. ?print=1 opens the print dialog."""
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+        if not job:
+            abort(404)
+        rolls = ensure_rolls(conn, job)
+    try:
+        shown = pick_rolls(request.args.get("rolls", ""), rolls)
+    except ValueError:
+        return err("Those rolls aren't in this job. Type them like 1-5, 8.")
+    return Response(packing_list_html(job, rolls, shown, f"{datetime.now():%m/%d/%Y}", request.args.get("print") == "1"), mimetype="text/html")
 
 
 def regenerate_sheets(job_id) -> list:

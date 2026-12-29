@@ -15,6 +15,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ### Added
 - New job and Batch add ask before creating a job of more than 500,000 labels, overage included. Change the number in Settings, then Shared settings.
+- Print packing list, on the job and in Roll tracking: a sheet for the customer that goes with the job, listing its rolls with labels, first and last serial and EPC, and totals. It looks like the Quality Control sheet.
+- Packing list: choose Partial shipment to list only some rolls. The sheet says it is partial, and how many of the job's rolls it covers.
 
 ### Fixed
 - A UPC scanned into Quantity is refused in New job, Batch add, Add data and Tools, before any serials are taken. One job can have at most 9,999,999 labels.
