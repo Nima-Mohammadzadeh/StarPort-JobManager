@@ -28,6 +28,7 @@ from datetime import datetime
 
 from jobmanager import holds as HOLDS
 from jobmanager import job_proof as JPROOF
+from jobmanager import roll_stops as STOPS
 from jobmanager import ready as READY
 import serial_store as SS
 import sheet_serials as SHEETS_SEQ
