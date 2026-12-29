@@ -3712,8 +3712,11 @@ def copy_template(tid, job_dir, job_number, old=None):
         kept = JTPL.put(src, dest, old)
     except PermissionError:
         return {"error": "The job's template can't be written right now. If it is open in BarTender, close it and try again."}
-    except (OSError, ValueError) as e:
-        return {"error": str(e)}
+    except ValueError:
+        return {"error": "The copied template didn't match the original; nothing was kept. Try again."}
+    except OSError as e:
+        print(f"  [TPL] copying a template failed: {e}")
+        return {"error": "The template couldn't be copied. Check that the job folder and Master Templates can be reached and the drive isn't full."}
     return {"dest_path": dest, "source": src, "kept": kept}
 
 
