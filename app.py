@@ -356,7 +356,8 @@ def get_settings() -> dict:
     return {
         "btw_template_dir":      s.get("btw_template_dir") or DEFAULT_TEMPLATE_DIR,
         "template_pictures_dir": s.get("template_pictures_dir", ""),
-        "template_pictures_make": s.get("template_pictures_make", "0") == "1",      # off until someone has tried it on this host PC
+        "template_pictures_bartender": s.get("template_pictures_bartender", "0") == "1",  # off until someone has tried it on this host PC
+        "template_pictures_make": s.get("template_pictures_make", "0") == "1",      # by itself; only when the one above is on
         "proof_files_look":      s.get("proof_files_look", "1") == "1",
         "default_overage_pct":   s.get("default_overage_pct", "0"),
         "backup_dir":            s.get("backup_dir", ""),
@@ -4480,7 +4481,7 @@ def api_templates_sync():
 def _make_pictures():
     """Have BarTender make pictures for templates that have none, when that is switched on."""
     settings = get_settings()
-    if not (settings["template_pictures_make"] and PICS.can_make()):
+    if not (settings["template_pictures_make"] and _bartender_on(settings)):
         return
     with DB.connect() as conn:
         rows = [(r["id"], r["file_path"]) for r in conn.execute("SELECT id, file_path FROM btw_templates WHERE active=1 ORDER BY id DESC")]
@@ -4536,12 +4537,16 @@ def api_thumb_delete(tid):
     return jsonify({"success": True})
 
 
+def _bartender_on(settings):
+    return settings["template_pictures_bartender"] and PICS.can_make()
+
+
 def _picture(row):
     """What the pages say about a template's picture: {"id", "name", "has", "older", "making", "why", "can_make", "added"}."""
     settings, mine = get_settings(), PICS.added()
     p, (now, why) = PICS.find(settings, row["id"], row["file_path"], mine), PICS.state(row["file_path"])
     return {"id": row["id"], "name": row["name"], "has": bool(p), "older": bool(p) and PICS.older(p, row["file_path"]), "making": now == "making",
-            "why": why, "can_make": PICS.can_make(), "added": row["id"] in mine}
+            "why": why, "can_make": _bartender_on(settings), "added": row["id"] in mine}
 
 
 @app.route("/api/templates/<int:tid>/picture", methods=["GET", "POST"])
@@ -4552,11 +4557,18 @@ def api_template_picture(tid):
         return err("Template not found", 404)
     if request.method == "GET":
         return jsonify(_picture(row))
+    settings = get_settings()
+    if not settings["template_pictures_bartender"]:
+        return err("Making pictures with BarTender is switched off in Settings.")
     if not PICS.can_make():
         return err("BarTender pictures can only be made when Job Manager runs on a Windows PC with BarTender.")
     if not os.path.isfile(row["file_path"]):
         return err("The template file is no longer on disk", 404)
-    PICS.make_soon(get_settings(), row["file_path"], json_body().get("replace") is True)
+    replace = json_body().get("replace") is True
+    with DB.connect() as conn:
+        _tpl_log(conn, f"BarTender asked to {'replace' if replace else 'make'} the picture of template {row['name']}")
+        conn.commit()
+    PICS.make_soon(settings, row["file_path"], replace)
     return jsonify(_picture(row)), 202
 
 
@@ -4886,7 +4898,7 @@ def help_pdf():
 @app.route("/api/settings", methods=["POST"])
 def api_settings_save():
     data = json_body()
-    allowed = {"btw_template_dir", "template_pictures_dir", "template_pictures_make", "default_overage_pct", "backup_dir",
+    allowed = {"btw_template_dir", "template_pictures_dir", "template_pictures_bartender", "template_pictures_make", "default_overage_pct", "backup_dir",
                "backup_interval_hours", "backup_auto", "backup_keep", "printers",
                "encoders", "auto_archive_hours", "auto_archive_cancelled", "proof_files_look"}
     for k, label in (("backup_interval_hours", "Hours between backups"), ("backup_keep", "Backups to keep")):
@@ -4908,7 +4920,7 @@ def api_settings_save():
         for k, v in data.items():
             if k in allowed:
                 v = "" if v is None else v
-                if k in ("backup_auto", "auto_archive_cancelled", "template_pictures_make", "proof_files_look"):
+                if k in ("backup_auto", "auto_archive_cancelled", "template_pictures_bartender", "template_pictures_make", "proof_files_look"):
                     v = "1" if v in (True, "1", 1, "true") else "0"
                 if k == "printers":
                     v = clean_printers(v)

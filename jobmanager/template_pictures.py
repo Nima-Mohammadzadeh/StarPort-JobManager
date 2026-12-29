@@ -3,17 +3,19 @@ template_pictures.py: the picture of each BarTender template
 ============================================================
 In order: a picture added on the Templates page, then one in the team's Template Pictures folder, which has the same
 subfolders and names as Master Templates ("Acme/Tag.btw" -> "Acme/Tag.png"). When there is neither, BarTender on the host
-PC can make one and save it in that folder (bartender/template_picture.cs). A picture already there is only replaced when a
-person asks for it, and nothing here prints or changes a template.
+PC can make one and save it in that folder (bartender/template_picture.cs), when that is switched on in Settings. A picture
+already there is only replaced when a person asks for it (a copy is kept), and nothing here prints or changes a template.
 """
 import hashlib
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 import threading
 import time
 
+import db as DB
 from config import SYSTEM, THUMBNAIL_DIR
 from safe import PlainError, explain
 
@@ -54,7 +56,9 @@ def index(d):
             for f in files:
                 if f.lower().endswith(EXTS) and not f.startswith("."):
                     p = os.path.join(base, f)
-                    by_rel[_stem(os.path.relpath(p, d))] = p
+                    rel = _stem(os.path.relpath(p, d))
+                    if rel not in by_rel or (_mtime(p) or 0) > (_mtime(by_rel[rel]) or 0):     # .png and .jpg: the newer
+                        by_rel[rel] = p
                     by_name.setdefault(_stem(f), []).append(p)
         _index.update(at=time.time(), dir=d, by_rel=by_rel, by_name=by_name)
         return _index
@@ -66,14 +70,24 @@ def look_again():
 
 
 def in_folder(settings, path):
-    """The picture in Template Pictures for a template: the one in the same place, else the only one with its name."""
+    """The picture in Template Pictures for a template: the one in the same place, else the only one with its name,
+    when only one template has that name."""
     ix, root = index(folder(settings)), settings["btw_template_dir"]
     try:
         rel = os.path.relpath(path, root)
     except ValueError:                                       # another drive
         rel = ""
-    same = ix["by_name"].get(_stem(re.split(r"[\\/]", path)[-1]), [])
-    return ix["by_rel"].get(_stem(rel)) or (same[0] if len(same) == 1 else None)
+    name = re.split(r"[\\/]", path)[-1]
+    same = ix["by_name"].get(_stem(name), [])
+    return ix["by_rel"].get(_stem(rel)) or (same[0] if len(same) == 1 and not _shared_name(name) else None)
+
+
+def _shared_name(name):
+    """True when two or more templates have this file name."""
+    end = "/" + name.lower()
+    with DB.connect() as conn:
+        return conn.execute("SELECT COUNT(*) FROM btw_templates WHERE active=1 AND substr(lower(replace(file_path, ?, '/')), ?) = ?",
+                            ("\\", -len(end), end)).fetchone()[0] > 1
 
 
 def added():
@@ -161,14 +175,24 @@ def make(settings, paths, replace=False):
     BarTender can't be used at all."""
     if not can_make():
         raise PictureError("BarTender pictures can only be made when Job Manager runs on a Windows PC with BarTender.")
-    rows = [(p, _target(settings, p), replace) for p in paths]
+    if not os.path.isdir(folder(settings)):
+        raise PictureError(f"The Template Pictures folder can't be reached: {folder(settings)}")
+    rows, out = [], {}
+    for p in paths:                                          # one odd path must not stop the others
+        try:
+            rows.append((p, _target(settings, p), replace))
+        except (PictureError, ValueError):                   # ValueError: another drive
+            out[p] = "This template is not in the Master Templates folder."
+            _failed[p] = (_mtime(p), out[p])
     with _lock:
-        said = _run(rows)
+        if replace:
+            for _, dst, _ in rows:
+                _keep(settings, dst)
+        said = _run(rows) if rows else []
     stop = next((t for w, t in said if w == "STOP"), None)
     if stop:
         raise PictureError(stop)
     ends = [(w, t) for w, t in said if w in ("OK", "FAIL")] + [("FAIL", "BarTender took too long and was stopped.")] * len(rows)
-    out = {}
     for (src, dst, _), (word, text) in zip(rows, ends):
         out[src] = None if word == "OK" and os.path.isfile(dst) else text or "BarTender did not make a picture."
         if out[src]:
@@ -177,6 +201,20 @@ def make(settings, paths, replace=False):
             _failed.pop(src, None)
     look_again()
     return out
+
+
+def _keep(settings, picture):
+    """A copy of a picture before it is replaced. Folders starting "_" are not read for pictures."""
+    if not os.path.isfile(picture):
+        return
+    out = folder(settings)
+    stem, ext = os.path.splitext(os.path.relpath(picture, out))
+    old = os.path.join(out, "_Previous pictures", f"{stem} {time.strftime('%Y-%m-%d %H%M%S')}{ext}")
+    try:
+        os.makedirs(os.path.dirname(old), exist_ok=True)
+        shutil.copy2(picture, old)
+    except OSError as e:
+        raise PictureError(f"The old picture couldn't be kept, so it was not replaced: {explain(e)}") from e
 
 
 def _mtime(path):

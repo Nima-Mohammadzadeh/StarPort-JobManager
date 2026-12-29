@@ -185,3 +185,22 @@ def test_dates_are_saved_when_the_folder_is_reached_by_another_path(jm, tmp_path
     m = c.get("/api/templates/match?upc=012345678905&customer=Acme").json
     assert m["candidates"][0]["file_name"] == "Acme - 012345678905.btw" and m["auto_id"] == m["candidates"][0]["id"]
     assert c.get("/api/templates/customers").json["customers"][0]["older"] == 1
+
+
+@pytest.mark.parametrize("name, want", [
+    ("Target Test_NoUPC_2x1", "Target Test"),       # the part before "_" beats a shorter known name
+    ("acmeapparel_NoUPC_2x1", "Acme Apparel"),
+    ("Target 4x2_old", "Target"),                   # sizes before the "_": not a customer's name
+    ("Blank_NoUPC_2x1", "Other"),
+])
+def test_the_team_naming_beats_a_shorter_known_name(name, want):
+    assert G.Who(known=["Target", "Acme Apparel"])(name) == want
+
+
+def test_match_picks_the_newest_of_a_label_in_the_team_naming(lib):
+    c, root, _ = lib
+    _put(root, "Kroger_012345678905_2x1.btw", 30)
+    _put(root, "Kroger - 012345678905 2x1.btw", 2)
+    c.post("/api/templates/sync")
+    r = c.get("/api/templates/match?upc=012345678905&customer=Kroger").get_json()
+    assert r["candidates"][0]["name"] == "Kroger - 012345678905 2x1"

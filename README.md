@@ -74,7 +74,7 @@ a second, empty one. A database newer than the app is refused the same way.
   filing saves Job Manager's own copy.
   The registry is read-only. `auto_print = 0` copies without printing; `print_command` can name SumatraPDF.
 - **Template pictures**: read from the Template Pictures folder beside Master Templates (same subfolders and names, set in Settings).
-  With BarTender Automation or Enterprise on the host PC, Job Manager can make missing ones: 300 dpi, database use off, nothing
+  With BarTender Automation or Enterprise on the host PC, and switched on in Settings (off by default), Job Manager can make missing ones: 300 dpi, database use off, nothing
   printed, templates never saved. The first one builds `bartender/template_picture.cs` with the compiler that comes with Windows.
 - **Label fonts**: the proof builder offers Bogle, Bogle Bold and Bogle Black, each with its italic. The files come with the app in
   `static/fonts`. A file with the same name in a `label_fonts` folder next to `app.py` on the host PC is used instead.

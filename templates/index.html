@@ -1990,8 +1990,10 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <div class="stack">
         <label class="f">Master Templates folder<input class="i" id="s-btw" placeholder="Z:\3 Encoding and Printing Files\Master Templates"></label>
         <label class="f">Template Pictures folder<input class="i" id="s-pics" placeholder="Template Pictures, beside Master Templates"><span class="hint">Pictures with the same folders and names as the templates.</span></label>
-        <div><label class="pb-wait" style="margin:0"><input type="checkbox" id="s-picmake"> Make a picture with BarTender when a template has none</label>
-          <p class="d" style="margin:4px 0 0">Needs BarTender on the host PC. Try one first: open a template on the Templates page and press Make it with BarTender. Up to 10 are made each time the folder is checked.</p></div>
+        <div><label class="pb-wait" style="margin:0"><input type="checkbox" id="s-picbt" onchange="picSwitch()"> Make template pictures with BarTender</label>
+          <p class="d" style="margin:4px 0 0">Off until you switch it on. Needs BarTender (Automation or Enterprise) on the host PC, and the Template Pictures folder must exist. Adds Make it with BarTender to the Templates page.</p>
+          <label class="pb-wait" style="margin:8px 0 0 22px"><input type="checkbox" id="s-picmake"> Also make them by itself when a template has none</label>
+          <p class="d" style="margin:4px 0 0 22px">Try one by hand first. Up to 10 are made each time the folder is checked.</p></div>
         <label class="pb-wait" style="margin:0"><input type="checkbox" id="s-prooflook"> Look for new proof PDFs in the customer folders every 30 minutes</label>
         <div class="grid3"><label class="f">Default overage %<input class="i" id="s-ovg" type="number" min="0" max="100" step="0.5"></label>
           <label class="f">Archive completed jobs after (hours)<input class="i" id="s-autoarch" type="number" min="0" max="8760" step="1"><span class="hint">0 turns it off. Jobs marked Complete move to the Archive by themselves.</span></label>
@@ -5484,7 +5486,9 @@ async function tlWaitPicture(id, tries = 0) {
   let p; try { p = await api(`/api/templates/${id}/picture`); } catch (_) { return; }
   if (TL.sel !== id) return;
   if (p.making && tries < 60) { if (!tries) await tlSelect(id); setTimeout(() => tlWaitPicture(id, tries + 1), 3000); return; }
-  TL.v = Date.now(); toast(p.why ? 'No picture: ' + p.why : 'Picture made', !!p.why); await tlRefresh(id);
+  TL.v = Date.now();
+  toast(p.making ? 'BarTender is still working. Open the template again in a few minutes.' : p.why ? 'No picture: ' + p.why : 'Picture made', !!p.why && !p.making);
+  await tlRefresh(id);
 }
 function tlCopyPath() { return copyAndSay(TL.cur.file_path, 'Path copied'); }
 
@@ -5625,7 +5629,7 @@ async function syncTemplates(btn) {
 /* ───────────────────────── settings ───────────────────────── */
 async function loadSettings() {
   await loadMeta(); const s = META.settings;
-  $('#s-operator').value = operator(); $('#s-btw').value = s.btw_template_dir; $('#s-pics').value = s.template_pictures_dir; $('#s-picmake').checked = s.template_pictures_make; $('#s-prooflook').checked = s.proof_files_look; $('#s-ovg').value = s.default_overage_pct; $('#s-autoarch').value = s.auto_archive_hours; $('#s-autoarch-cx').checked = s.auto_archive_cancelled;
+  $('#s-operator').value = operator(); $('#s-btw').value = s.btw_template_dir; $('#s-pics').value = s.template_pictures_dir; $('#s-picbt').checked = s.template_pictures_bartender; $('#s-picmake').checked = s.template_pictures_make; picSwitch(); $('#s-prooflook').checked = s.proof_files_look; $('#s-ovg').value = s.default_overage_pct; $('#s-autoarch').value = s.auto_archive_hours; $('#s-autoarch-cx').checked = s.auto_archive_cancelled;
   $('#s-bdir').value = s.backup_dir; $('#s-bint').value = s.backup_interval_hours; $('#s-bkeep').value = s.backup_keep; $('#s-bauto').value = s.backup_auto ? '1' : '0';
   $('#s-printers').value = s.printers || ''; $('#s-encoders').value = s.encoders || '';
   loadDataPanel(); loadBackups(); showHelperState(); showPrintState();
@@ -5663,9 +5667,10 @@ function setSettingsSection(k) {
   if (k === 'stock') stockSearch();
   if (k === 'inlays') loadInlays();
 }
+const picSwitch = () => { $('#s-picmake').disabled = !$('#s-picbt').checked; };
 async function saveShared(btn) {
   btn.disabled = true;
-  try { await api('/api/settings', {method: 'POST', body: {btw_template_dir: $('#s-btw').value.trim(), template_pictures_dir: $('#s-pics').value.trim(), template_pictures_make: $('#s-picmake').checked, proof_files_look: $('#s-prooflook').checked, default_overage_pct: $('#s-ovg').value || 0, auto_archive_hours: $('#s-autoarch').value === '' ? 32 : $('#s-autoarch').value, auto_archive_cancelled: $('#s-autoarch-cx').checked}}); await loadMeta(); toast('Shared settings saved'); }
+  try { await api('/api/settings', {method: 'POST', body: {btw_template_dir: $('#s-btw').value.trim(), template_pictures_dir: $('#s-pics').value.trim(), template_pictures_bartender: $('#s-picbt').checked, template_pictures_make: $('#s-picmake').checked, proof_files_look: $('#s-prooflook').checked, default_overage_pct: $('#s-ovg').value || 0, auto_archive_hours: $('#s-autoarch').value === '' ? 32 : $('#s-autoarch').value, auto_archive_cancelled: $('#s-autoarch-cx').checked}}); await loadMeta(); toast('Shared settings saved'); }
   catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
 }
 async function saveEncoders() {
