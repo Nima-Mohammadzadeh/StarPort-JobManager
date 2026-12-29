@@ -21,6 +21,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Printer line-up: a new screen with a column for each printer, showing what is running and which rolls come next. Drag a job, or one roll, to a printer or to a new place in line. Move does the same without dragging.
 - Roll tracking: a lined-up roll has its printer already picked, and finishing a roll says what is next on that printer.
 - Roll tracking: starting a roll asks for the ribbon and the first tag. Scan the tag, or type the last 5 of its EPC; a tag from another roll or job is refused. A check that can't be done is skipped with a reason. The job's history keeps what was checked.
+- Roll tracking: the data file is part of the same start window, between the ribbon and the first tag. It can't be skipped.
 - Settings, Printers: a switch to turn the roll start checks off.
 - Proof builder: the label is drawn in the print color, on screen and on the proof. A color other than black is also named in the proof's details.
 - Proof builder: pick the print color by Pantone number from a list your team fills in, with its screen color and the ribbon to print it with. The label is drawn in that color and the proof names it.

@@ -168,7 +168,7 @@ table.jobs{width:100%;border-collapse:collapse}
 .rdy-m{width:20px;height:20px;border-radius:50%;border:2px solid var(--line-strong);display:grid;place-items:center;font-size:12px;font-weight:700;line-height:1}.rdy-l:not(.open) .rdy-m{background:var(--green);border-color:var(--green);color:var(--surface)}
 .rdy-a{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;max-width:300px}.rdy-hand{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;color:var(--muted);font-size:12.5px}
 @media (max-width:560px){.rdy-a{grid-column:2/-1;justify-content:flex-start;max-width:none}}
-.rs-scan{grid-column:2/-1;display:flex;gap:8px}.rs-scan .i{flex:1;min-width:0;min-height:44px;font-size:16px}.rs-scan .btn{min-height:44px;min-width:96px;justify-content:center}.rs-later{opacity:.6}.rdy-l .rs-big{font-size:16px;font-weight:600;color:var(--ink)}#ov-rstart .rdy-l{padding:12px 0}#ov-rstart .rdy-l:first-child{border-top:0}
+.rs-scan{grid-column:2/-1;display:flex;gap:8px}.rs-scan .i{flex:1;min-width:0;min-height:44px;font-size:16px}.rs-scan .btn{min-height:44px;min-width:96px;justify-content:center}.rs-later{opacity:.6}.rs-note{display:block;margin-top:2px}#ov-rstart li:focus{outline:none}.rdy-l .rs-big{font-size:16px;font-weight:600;color:var(--ink)}#ov-rstart .rdy-l{padding:12px 0}#ov-rstart .rdy-l:first-child{border-top:0}
 .hold-rs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.hold-rs .btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-fill)}
 .attn-w{font-size:13.5px;min-width:0}.attn-w small{display:block;color:var(--muted);font-size:12.5px}
 .attn-tk{background:none;border:0;padding:0;font:inherit;font-weight:700;font-family:var(--data);color:var(--ink);cursor:pointer;text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:2px}
@@ -4200,7 +4200,7 @@ async function startRollApi(j, n, url, body) {
       if (start_checks) {
         const checks = await askStartChecks(j, n, start_checks, body);
         if (!checks) return false;
-        body = {...body, checks};
+        body = {...body, checks, loaded: checks.file || body.loaded};
       } else if (load && body.loaded !== load.file) {
         if (!await askLoaded(load)) return false;
         body = {...body, loaded: load.file};
@@ -4221,26 +4221,31 @@ function askLoaded(d) {
   $('#ask-cancel').focus();
   return p;
 }
-/* The checks before a roll starts (jobmanager/roll_start.py): the ribbon, then the first tag, in that order.
-   RS: {j, n, steps, reasons, done: {key: answer}, said: {key: words}, bad, typed, busy, skip, resolve} while the window is open. */
+/* The checks before a roll starts (jobmanager/roll_start.py): the ribbon, the data file if the printer needs another one, then
+   the first tag, in that order. A step with must (the data file) can't be skipped.
+   RS: {j, n, steps, reasons, done: {key: answer}, said: {key: words}, bad, typed, busy, skip, why, resolve} while the window is open.
+   why: the reason picked for the checks that can't be done. */
 let RS = null;
 /* roll-start-logic:start */
-const rsNext = rs => rs.steps.find(s => !rs.done[s.key]) || null;
+const rsSkipped = (rs, s) => !!rs.why && !s.must && !rs.done[s.key];
+const rsNext = rs => rs.steps.find(s => !rs.done[s.key] && !rsSkipped(rs, s)) || null;
+const rsCanSkip = rs => rs.steps.some(s => !s.must && !rs.done[s.key]);
 function rsStepHtml(rs, s, i) {
-  const ok = !!rs.done[s.key], now = rsNext(rs) === s;
-  const btn = s.scan ? '' : `<button type="button" class="btn sm ${now ? 'primary' : ''}" data-rs="${ok ? 'undo' : 'tick'}" data-k="${s.key}">${ok ? 'Undo' : 'Loaded'}</button>`;
+  const ok = !!rs.done[s.key], now = rsNext(rs) === s, skipped = rsSkipped(rs, s), note = skipped ? `Not checked: ${rs.why}` : s.note || '';
+  const btn = s.scan ? '' : `<button type="button" class="btn sm ${now ? 'primary' : ''}" data-rs="${ok ? 'undo' : 'tick'}" data-k="${s.key}" aria-label="${esc(s.title)}: ${ok ? 'undo' : 'loaded'}">${ok ? 'Undo' : 'Loaded'}</button>`;
   const scan = s.scan && now ? `<form class="rs-scan" id="rs-form"><input class="i data" id="rs-tag" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="120" aria-label="First tag of roll ${rs.n}" placeholder="Scan or type" value="${esc(rs.typed || '')}">
       <button class="btn primary" ${rs.busy ? 'disabled' : ''}>${rs.busy ? 'Checking\u2026' : 'Check'}</button></form><div class="rdy-bad" role="alert">${esc(rs.bad || '')}</div>` : '';
-  return `<li class="rdy-l ${ok ? '' : 'open'} ${ok || now ? '' : 'rs-later'}" ${now ? 'aria-current="step"' : ''}><span class="rdy-m" aria-hidden="true">${ok ? '\u2713' : i + 1}</span>
-    <span><b>${esc(s.title)}</b><small class="${s.scan ? '' : 'rs-big'}">${esc(rs.said[s.key] || s.detail)}</small></span><span class="rdy-a">${btn}</span>${scan}</li>`;
+  return `<li class="rdy-l ${ok ? '' : 'open'} ${ok || now ? '' : 'rs-later'}" ${now ? 'aria-current="step"' : ''} ${s.must ? 'tabindex="-1"' : ''}><span class="rdy-m" aria-hidden="true">${ok ? '\u2713' : skipped ? '\u2013' : i + 1}</span>
+    <span><b>${esc(s.title)}</b><small class="${s.scan ? '' : 'rs-big'}">${esc(rs.said[s.key] || s.detail)}</small>${note ? `<small class="rs-note">${esc(note)}</small>` : ''}</span><span class="rdy-a">${btn}</span>${scan}</li>`;
 }
+const rsAnswer = rs => ({...rs.done, ...(rs.why ? {skip: rs.why} : {})});
 /* roll-start-logic:end */
 function askStartChecks(j, n, asked, body) {
   const was = body.checks || {};
   return new Promise(resolve => {
-    RS = {j, n, steps: asked.steps, reasons: asked.skip_reasons, done: {}, said: {}, bad: '', typed: '', busy: false, skip: false, resolve};
-    /* Sent back: the ribbon stays ticked if it is still the same one, and the tag is scanned again. */
-    asked.steps.forEach(s => { if (!s.scan && was[s.key] === s.value) RS.done[s.key] = s.value; });
+    RS = {j, n, steps: asked.steps, reasons: asked.skip_reasons, done: {}, said: {}, bad: '', typed: '', busy: false, skip: false, why: '', resolve};
+    /* Sent back: the ribbon and data file stay ticked if they are still the same ones, and the tag is scanned again. */
+    asked.steps.forEach(s => { if (s.load) s.note = rtLoadAsk(s.load, loadName(s.value)).text; if (!s.scan && was[s.key] === s.value) RS.done[s.key] = s.value; });
     $('#rs-title').textContent = `Start roll ${n}`;
     $('#rs-sub').textContent = [j.customer, j.job_ticket || j.job_number, body.printer].filter(Boolean).join(' \u00b7 ');
     rsDraw(); openOv('ov-rstart'); setTimeout(rsFocus, 30);
@@ -4250,11 +4255,15 @@ function rsDraw() {
   $('#rs-steps').innerHTML = RS.steps.map((s, i) => rsStepHtml(RS, s, i)).join('');
   const left = !!rsNext(RS);
   $('#rs-go').disabled = left; $('#rs-go').textContent = `Start roll ${RS.n}`;
-  $('#rs-cant').hidden = !left || RS.skip; $('#rs-skip').hidden = !left || !RS.skip;
-  $('#rs-reasons').innerHTML = RS.reasons.map(r => `<button type="button" class="btn sm" data-r="${esc(r)}">${esc(r)}</button>`).join('');
+  const can = rsCanSkip(RS), must = RS.steps.some(s => s.must && !RS.done[s.key]);
+  $('#rs-cant').hidden = !can || RS.skip; $('#rs-skip').hidden = !can || !RS.skip;
+  $('#rs-skip-l').textContent = must ? 'Start without the other checks. Why? The database still has to be loaded.' : 'Start without the checks that are left. Why?';
+  $('#rs-reasons').innerHTML = RS.reasons.map(r => `<button type="button" class="btn sm" data-r="${esc(r)}" aria-pressed="${r === RS.why}">${esc(r)}</button>`).join('');
 }
+/* The data file's line gets the focus, not its button, so a stray Enter or a scanner doesn't confirm it. */
 function rsFocus() {
-  const f = $('#rs-tag') || document.querySelector('#rs-steps [data-rs="tick"]') || $('#rs-go'); if (f) f.focus();
+  const now = rsNext(RS);
+  const f = !now ? $('#rs-go') : now.must ? document.querySelector('#rs-steps [aria-current="step"]') : $('#rs-tag') || document.querySelector('#rs-steps [data-rs="tick"]') || $('#rs-go'); if (f) f.focus();
 }
 function rsDone(checks) { if (!RS) return; const r = RS.resolve; RS = null; closeOv('ov-rstart'); r(checks); }
 async function rsCheck() {
@@ -4273,12 +4282,18 @@ $('#rs-steps').addEventListener('submit', e => { e.preventDefault(); rsCheck(); 
 $('#rs-steps').addEventListener('click', e => {
   const b = e.target.closest('[data-rs]'); if (!b || !RS || RS.busy) return;
   const s = RS.steps.find(x => x.key === b.dataset.k);
-  if (b.dataset.rs === 'tick') RS.done[s.key] = s.value; else delete RS.done[s.key];
+  if (b.dataset.rs === 'tick') RS.done[s.key] = s.value; else { delete RS.done[s.key]; RS.why = ''; }
   rsDraw(); rsFocus();
 });
-$('#rs-reasons').onclick = e => { const b = e.target.closest('button'); if (b && RS && !RS.busy) rsDone({...RS.done, skip: b.dataset.r}); };
+/* A reason starts the roll, unless the data file is still to be loaded: then it is kept until that is done. */
+$('#rs-reasons').onclick = e => {
+  const b = e.target.closest('button'); if (!b || !RS || RS.busy) return;
+  RS.why = RS.why === b.dataset.r ? '' : b.dataset.r;
+  if (RS.why && !rsNext(RS)) return rsDone(rsAnswer(RS));
+  RS.bad = ''; rsDraw(); rsFocus();
+};
 $('#rs-cant').onclick = () => { RS.skip = true; rsDraw(); $('#rs-reasons button').focus(); };
-$('#rs-go').onclick = () => { if (RS && !rsNext(RS)) rsDone({...RS.done}); };
+$('#rs-go').onclick = () => { if (RS && !rsNext(RS)) rsDone(rsAnswer(RS)); };
 $('#rs-back').onclick = () => rsDone(null);
 function hsDone(go) { closeOv('ov-hstart'); const r = HS_RESOLVE; HS_RESOLVE = null; if (r) r(go); }
 $('#hs-go').onclick = () => hsDone(true);

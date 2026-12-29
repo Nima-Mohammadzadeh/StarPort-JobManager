@@ -2405,10 +2405,10 @@ def api_roll_printer(job_id, roll_number):
         if row["status"] in ("complete", "verified"):
             return err("This roll is done. Reopen it before changing its printer.", 400)
         starting = bool(printer) and row["status"] == "pending"
-        if starting and (asks := _not_ready(conn, job) or _hold_asks(conn, job, data) or checked["stop"]):
-            return asks
         rolls, adds = ensure_rolls(conn, job), job_additions(conn, job_id)
         need = LOADS.need_start(conn, job, rolls, adds, roll_number, printer)
+        if starting and (asks := _not_ready(conn, job) or _hold_asks(conn, job, data) or _asks_checks(checked, need, data.get("loaded"))):
+            return asks
         if need and data.get("loaded") != need["file"]:
             return _asks_file(need)
         ts = now_str()
@@ -2581,6 +2581,16 @@ def _asks_file(need):
     return err(LOADS.need_words(need), 409, load=need)
 
 
+def _asks_checks(checked, need, loaded):
+    """The answer that asks for the checks before a roll starts, or None to go on. need: the data file to confirm with them."""
+    if not checked["ask"]:
+        return None
+    steps = RSTART.with_file(checked["steps"], need)
+    left = [s["title"].lower() for s in steps if s["key"] in checked["left"] or (s["key"] == "file" and s["value"] != loaded)]
+    return err(checked["bad"] or f"Check the {' and '.join(left)} before starting. Refresh the page if you don't see the checks.",
+               409, start_checks={"steps": steps, "skip_reasons": RSTART.SKIP_REASONS})
+
+
 def _reopen_if_rolls_unfinished(conn, job, who, why="reopened"):
     """A Complete job with a roll that is no longer done goes back to In Progress, so it shows up on the
     floor lists again and auto-archive leaves it alone. (Setting Complete stays the user's job.)"""
@@ -2651,8 +2661,6 @@ def _set_rolls(job_id, nums, status, who, note="", hold_ok=False, ask_file=False
             row = conn.execute("SELECT status FROM job_rolls WHERE job_id=? AND roll_number=?", (job_id, nums[0])).fetchone()
             if not row or row["status"] != "pending":
                 checked = None                                  # resuming or reopening: only a start is checked
-            elif checked["stop"]:
-                return checked["stop"]
         ts, changed, words = now_str(), [], []
         need = None
         if ask_file and status in ("running", "complete"):
@@ -2662,10 +2670,12 @@ def _set_rolls(job_id, nums, status, who, note="", hold_ok=False, ask_file=False
                 need = LOADS.need_start(*args)
             elif r and status == "complete" and r["status"] in ("running", "paused"):
                 need = LOADS.need_complete(*args)
-            if need and loaded != need["file"]:
+        if checked and (asks := _asks_checks(checked, need, loaded)):
+            return asks
+        if need:
+            if loaded != need["file"]:
                 return _asks_file(need)
-            if need:
-                LOADS.record(conn, ts, need["printer"], job_id, nums[0], need["file"], who)
+            LOADS.record(conn, ts, need["printer"], job_id, nums[0], need["file"], who)
         for n in nums:
             row = conn.execute("SELECT status, roll_number, quantity, printer FROM job_rolls WHERE job_id=? AND roll_number=?", (job_id, n)).fetchone()
             if not row or row["status"] == status:
@@ -2785,21 +2795,19 @@ def _start_steps(job, roll):
 
 
 def _roll_checks(conn, job, roll_number, data):
-    """The checks sent with a roll start: {"stop": the answer that asks for them, or None, "words": for the job's history}."""
+    """The checks sent with a roll start. ask: they still have to be asked, see _asks_checks(). words: for the job's history."""
     roll = _roll_to_start(conn, job["id"], roll_number)
     todo = _start_steps(job, roll) if roll and roll["status"] == "pending" and get_settings()["roll_start_checks"] else []
     if not todo:
-        return {"stop": None, "words": ""}
+        return {"ask": False, "words": ""}
     checks = data.get("checks") if isinstance(data.get("checks"), dict) else {}
     missing, reason, tag, bad = RSTART.left(todo, checks), RSTART.skip_reason(checks), "", ""
     if any(s["key"] == "tag" for s in todo) and not any(s["key"] == "tag" for s in missing):
         ok, tag = _first_tag(conn, job, roll, checks["tag"])
         bad = "" if ok else tag
     if bad or (missing and not reason):
-        names = " and ".join(s["title"].lower() for s in missing)
-        return {"words": "", "stop": err(bad or f"Check the {names} before starting roll {roll_number}. Refresh the page if you don't see the checks.",
-                                         409, start_checks={"steps": todo, "skip_reasons": RSTART.SKIP_REASONS})}
-    return {"stop": None, "words": "".join(RSTART.words(todo, missing, reason, tag))}
+        return {"ask": True, "bad": bad, "steps": todo, "left": [s["key"] for s in missing], "words": ""}
+    return {"ask": False, "words": "".join(RSTART.words(todo, missing, reason, tag))}
 
 
 @app.route("/api/jobs/<int:job_id>/rolls/<int:roll_number>/first-tag", methods=["POST"])
