@@ -4,6 +4,7 @@ New job and Batch add ask about it before any serials are taken. It is never ref
 normal. A blank PO is never matched, and neither is a cancelled job."""
 import re
 
+from jobmanager import customer_names as NAMES
 from jobmanager.proofs.proof_library import upc_key
 
 SHOWN = ("id", "job_number", "job_ticket", "title", "po_number", "quantity", "status", "created_at", "created_by")
@@ -38,9 +39,9 @@ def find(conn, new, junk=()):
     rows = conn.execute("SELECT * FROM jobs WHERE TRIM(COALESCE(po_number,''))!='' AND status!='Cancelled' AND "
                         + ("upc LIKE ?" if new["upc"] else "COALESCE(upc,'')=?") + " ORDER BY id DESC",
                         ("%" + upc_key(new["upc"]) if new["upc"] else "",))
-    who = text_key(new["customer"])
+    who = text_key(NAMES.current(new["customer"]))         # an older job may have a name that was joined to this one
     return [{k: r[k] for k in SHOWN} for r in rows
-            if po_key(r["po_number"], junk) == po and text_key(r["customer"]) == who and same_item(new, r)]
+            if po_key(r["po_number"], junk) == po and text_key(NAMES.current(r["customer"])) == who and same_item(new, r)]
 
 
 def confirmed_ids(value):

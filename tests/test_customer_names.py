@@ -178,3 +178,15 @@ def test_templates_named_after_the_old_name_are_still_found(jm, cl):
     assert [c["name"] for c in cl.get("/api/templates/customers").get_json()["customers"]] == ["Bluebird"]
     rows = cl.get("/api/templates", query_string={"customer": "Bluebird", "per": 10}).get_json()["templates"]
     assert [(r["name"], r["customer"]) for r in rows] == [("Northwnd_NoUPC_2x1", "Bluebird")]
+
+
+def test_joined_names_are_one_customer_for_a_po_and_for_the_same_order(jm, cl):
+    order = {"customer": "Northwnd", "title": "Hang tag", "job_ticket": "1", "po_number": "88213", "upc": jm.upc(1), "quantity": 100, "lpr": 50}
+    old = jm.app.create_job(order)[0]["job"]["id"]
+    new = {**order, "customer": "Northwind", "job_ticket": "2"}
+    other = jm.app.create_job({**new, "upc": jm.upc(2)})[0]["job"]["id"]
+    assert cl.get(f"/api/jobs/{old}").get_json()["job"]["po_jobs"] is None
+    join(cl, "Northwnd", "Northwind")
+    res, code = jm.app.create_job(new)
+    assert code == 409 and [j["id"] for j in res["same_order"]] == [old]
+    assert {j["id"] for j in cl.get(f"/api/jobs/{other}").get_json()["job"]["po_jobs"]["jobs"]} == {old, other}
