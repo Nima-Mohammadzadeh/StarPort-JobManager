@@ -5,7 +5,7 @@ never be given back, and the files for billions of labels would keep the host PC
 import re
 
 MOST_LABELS = 9_999_999          # one job. Anything longer is refused, never asked about
-ASK_ABOVE = 100_000              # labels in one job, overage included. Settings > Shared settings changes it
+ASK_ABOVE = 500_000              # labels in one job, overage included. Settings > Shared settings changes it
 
 
 def looks_like_barcode(value, number: int) -> bool:

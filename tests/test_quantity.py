@@ -73,11 +73,11 @@ def test_the_limit_itself_is_not_asked_about_and_overage_counts(jm, c):
 
 def test_the_setting(jm, c):
     limit = lambda: c.get("/api/meta").get_json()["settings"]["ask_above_labels"]
-    assert limit() == QTY.ASK_ABOVE == 100_000
+    assert limit() == QTY.ASK_ABOVE == 500_000
     assert c.post("/api/settings", json={"ask_above_labels": "250000"}).status_code == 200 and limit() == 250_000
     for bad in ("abc", 0, True):
         assert c.post("/api/settings", json={"ask_above_labels": bad}).status_code == 400 and limit() == 250_000
-    assert c.post("/api/settings", json={"ask_above_labels": ""}).status_code == 200 and limit() == 100_000
+    assert c.post("/api/settings", json={"ask_above_labels": ""}).status_code == 200 and limit() == 500_000
 
 
 def test_batch_rows_are_checked_one_by_one(jm, c):

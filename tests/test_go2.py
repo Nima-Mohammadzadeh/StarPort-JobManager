@@ -29,7 +29,7 @@ def _go2(jm, n, sheet, qty, **kw):
 
 def test_random_sheet_prefix_never_drifts(jm):
     """The old sheet counted E2004, E2005... after row 100,000. Go well past that."""
-    res, code = _go2(jm, 1, "go2_rand", 100_050, confirm_quantity=100_050)
+    res, code = _go2(jm, 1, "go2_rand", 100_050)
     assert code == 201, res
     (path,) = _data_files(res)
     rows = _rows(path)

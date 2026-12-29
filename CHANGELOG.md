@@ -14,7 +14,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ## [Unreleased]
 
 ### Added
-- New job and Batch add ask before creating a job of more than 100,000 labels, overage included. Change the number in Settings, then Shared settings.
+- New job and Batch add ask before creating a job of more than 500,000 labels, overage included. Change the number in Settings, then Shared settings.
 
 ### Fixed
 - A UPC scanned into Quantity is refused in New job, Batch add, Add data and Tools, before any serials are taken. One job can have at most 9,999,999 labels.

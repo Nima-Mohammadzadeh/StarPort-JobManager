@@ -44,7 +44,7 @@ Click a job to open it on the right.
 5. Check the BarTender template it picked.
 6. Pick your name and press **Create job**.
 
-A UPC scanned into **Quantity** is refused. A job of more than 100,000 labels asks you to check the quantity first. The number is in Settings, under Shared settings.
+A UPC scanned into **Quantity** is refused. A job of more than 500,000 labels asks you to check the quantity first. The number is in Settings, under Shared settings.
 
 The filter value can't be changed after the job is made, because the data file already has it. Cancel the job and make a new one.
 
