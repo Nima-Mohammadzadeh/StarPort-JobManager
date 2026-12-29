@@ -30,11 +30,15 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Roll tracking: a lined-up roll has its printer already picked, and finishing a roll says what is next on that printer.
 - Roll tracking: starting a roll asks for the ribbon and the first tag. Scan the tag, or type the last 5 of its EPC; a tag from another roll or job is refused. A check that can't be done is skipped with a reason. The job's history keeps what was checked.
 - Settings, Printers: a switch to turn the roll start checks off.
+- **Find ticket** at the top of every screen, or Ctrl+K: type or scan a ticket, then open the job, go to a roll, put it on hold, resume it or print its roll sheet. Typing `40133 4` goes to roll 4.
+- Check a tag, at the top of every screen: scan or paste an EPC to see its job, roll and label number, then go to the roll. It also says when a tag has the wrong filter value or was not made here.
+- One page per customer. Click a customer's name in the jobs list, Archive, Proofs, Roll tracking or an open job to see their open and past jobs, proofs, templates and data sheet together. Proofs to renew or still to be approved come first.
 
 ### Changed
 - Pages and lists are sent compressed, so they load faster on other PCs. The Jobs page goes from about 620 KB to 170 KB.
 - Proofs are always one page. Passwords, print settings and notes print under the other details instead of on a second page.
 - The first start after this update upgrades the database to version 17 and saves a copy of it first. 4.1.0 and older can't open the upgraded database.
+- Jobs list grouped by customer: the name opens the customer's page. The arrow and the rest of the bar still fold the group.
 
 ### Fixed
 - Priority list: deleting a job that is on the list closes the gap it left, so the numbers no longer skip.

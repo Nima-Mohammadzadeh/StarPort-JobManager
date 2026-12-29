@@ -35,6 +35,25 @@ Click a job to open it on the right.
 - **Notes** are for the next person. Tick **Important** to show one at the top of Roll tracking.
 - **Files** has the job's files. Click a path to copy it for BarTender.
 
+### Find a ticket from any screen {#find-ticket}
+
+1. Press **Ctrl+K**, or **Find ticket** at the top.
+2. Type or scan the ticket. A customer, UPC or PO works too.
+3. Press **Enter** to open the job, or use the arrow keys to pick something else: its rolls, **Put on hold**, **Resume job** or **Print roll sheet**.
+
+Type a roll number after the ticket, like `40133 4`, to go straight to that roll. Archived jobs are found too. **Esc** closes the box.
+
+### Customer page {#customer}
+
+Click a customer's name to see everything for them on one page: open and past jobs, proofs, templates and their data sheet. The name works in the jobs list, Archive, Proofs, Roll tracking and an open job.
+
+- Click a job, proof or template to open it.
+- A proof that needs renewing or approval comes first.
+- A template is listed when its file name starts with the customer's name, or when one of their jobs used it.
+- In the jobs list grouped by customer, click the arrow or the bar beside the name to fold a customer's jobs away.
+
+The button at the top left goes back to the screen you came from.
+
 ### Create a job {#new-job}
 
 1. Press **New job**.
@@ -127,6 +146,19 @@ The tag has to be from this roll. If it isn't, the window says which roll or job
 A job with no ribbon or no EPCs skips that check. **Can't do a check?** starts the roll without it once you pick why. The job's history keeps what was checked and what wasn't.
 
 **Resume** and **Reopen** don't ask again.
+
+### Check a tag {#tag}
+
+Found a loose label, or not sure which roll one came from? Press **Check a tag** at the top of any screen, then scan the tag or paste its EPC. You see its job, roll and label number. Nothing is changed.
+
+- **Go to roll** opens the roll in Roll tracking. **Open job** opens the job, archived ones too.
+- **Wrong filter value:** the serial is on that roll, but the tag was encoded with another filter. Check that BarTender has this job's data file.
+- **Not made here:** no job has that serial.
+- **Not an EPC:** the reader sent the chip's own number (TID). Set it to send the EPC.
+
+A GO2 tag shows its job but not its roll, because its numbers are random. If a job's data came from the customer's own file, a tag is found when that roll's numbers count up by one, or when it is the roll's first or last.
+
+You can also type a job ticket.
 
 ### What the statuses mean {#statuses}
 

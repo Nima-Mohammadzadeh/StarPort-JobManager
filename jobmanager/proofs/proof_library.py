@@ -144,14 +144,17 @@ def inlays_fit(a, b):
 _COMPANY = {"inc", "llc", "ltd", "co", "corp", "corporation", "company", "incorporated", "limited"}
 
 
+def customer_key(name):
+    """A customer name as it is compared: capitals, punctuation and Inc. / LLC at the end don't matter."""
+    w = re.findall(r"[^\W_]+", str(name or "").lower())
+    while len(w) > 1 and w[-1] in _COMPANY:
+        w.pop()
+    return "".join(w)
+
+
 def customers_fit(a, b):
-    """The same customer, whatever the capitals, punctuation or Inc. / LLC at the end."""
-    def name(x):
-        w = re.findall(r"[^\W_]+", str(x or "").lower())
-        while len(w) > 1 and w[-1] in _COMPANY:
-            w.pop()
-        return "".join(w)
-    a, b = name(a), name(b)
+    """The same customer, or one of them is blank."""
+    a, b = customer_key(a), customer_key(b)
     return not (a and b) or a == b
 
 
@@ -832,11 +835,23 @@ def search(conn, q="", state="", customer="", label_size="", kind="", sort="cust
     distinct = lambda col: [r[0] for r in conn.execute(
         f"SELECT MIN({col}) FROM proofs WHERE {col} IS NOT NULL AND {col} != '' "
         f"GROUP BY lower({col}) ORDER BY lower({col})")]
-    renewals = RENEW.by_proof(conn, now, [r["id"] for r in rows])
-    return {"proofs": [{**dict(r), "label_size": shown_size(r["label_size"]), "renewal": renewals.get(r["id"])} for r in rows],
+    return {"proofs": _listed(conn, rows, now),
             "total": total, "page": page, "pages": pages, "per": per, "customers": distinct("customer"),
             "sizes": sorted({shown_size(s) for s in distinct("label_size")}, key=str.lower),
             "close": close and total > 0}
+
+
+def listed(conn, ids, now):
+    """These proofs as search() lists them, the last changed first."""
+    ids = list(ids)
+    found = conn.execute(f"SELECT * FROM ({_BASE}) p WHERE p.id IN (SELECT value FROM json_each(?)) ORDER BY p.updated_at DESC, p.id DESC",
+                         (json.dumps(ids),)).fetchall()
+    return _listed(conn, found, now)
+
+
+def _listed(conn, found, now):
+    renewals = RENEW.by_proof(conn, now, [r["id"] for r in found])
+    return [{**dict(r), "label_size": shown_size(r["label_size"]), "renewal": renewals.get(r["id"])} for r in found]
 
 
 def upc_key(upc):
