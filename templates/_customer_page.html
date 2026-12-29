@@ -1,0 +1,11 @@
+  <!-- Customer page: static/customer.js fills it in. Opened by clicking a customer's name, so it has no menu button. -->
+  <section class="view" id="v-customer">
+    <div class="bar">
+      <button type="button" class="btn sm" id="cp-back" onclick="customerBack()"></button>
+      <h2 id="cp-name"></h2><a class="help-q" href="#help/guide/customer" title="Help for this screen" aria-label="Help for this screen">?</a>
+      <span class="sub" id="cp-also"></span>
+    </div>
+    <div class="loaderr" id="cp-err" role="alert" hidden></div>
+    <div id="cp-body" aria-live="off"></div>
+  </section>
+

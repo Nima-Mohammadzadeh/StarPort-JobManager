@@ -43,6 +43,17 @@ Click a job to open it on the right.
 
 Type a roll number after the ticket, like `40133 4`, to go straight to that roll. Archived jobs are found too. **Esc** closes the box.
 
+### Customer page {#customer}
+
+Click a customer's name to see everything for them on one page: open and past jobs, proofs, templates and their data sheet. The name works in the jobs list, Archive, Proofs, Roll tracking and an open job.
+
+- Click a job, proof or template to open it.
+- A proof that needs renewing or approval comes first.
+- A template is listed when its file name starts with the customer's name, or when one of their jobs used it.
+- In the jobs list grouped by customer, click the arrow or the bar beside the name to fold a customer's jobs away.
+
+The button at the top left goes back to the screen you came from.
+
 ### Create a job {#new-job}
 
 1. Press **New job**.

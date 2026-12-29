@@ -56,6 +56,7 @@ from jobmanager.proofs import proof_files as PFILES
 from safe import inside
 from jobmanager.output import rollprint as ROLLPRINT
 from jobmanager import holds as HOLDS
+from jobmanager import customer_page as CUSTPAGE
 from jobmanager import job_proof as JPROOF
 import host_stop
 from jobmanager import ready as READY
@@ -2017,6 +2018,49 @@ def api_archive_export():
     name = f"JobManager-archive-{datetime.now():%Y-%m-%d}.csv"
     return Response("\ufeff" + buf.getvalue(), mimetype="text/csv",
                     headers={"Content-Disposition": f"attachment; filename={name}"})
+
+
+def _customer_sheets(conn, spelled):
+    """The customer's data sheets, the one New job uses first: columns with what the next label gets."""
+    out = []
+    for k, c in list(DATA_SHEETS.items()):
+        if any(CUSTPAGE.same(c["customer"], s) for s in spelled):
+            nxt = SHEETS_SEQ.next_start(k) if k in SEQ_SHEET_KEYS and not c.get("retired") else None
+            out.append({"key": k, "label": c["label"].partition(":")[2].strip(), "custom": bool(c.get("custom")), "retired": bool(c.get("retired")),
+                        "sequential": c["sequential"], "next_serial": nxt,
+                        "columns": sheet_columns(k, nxt, SHEETS_SEQ.SEQ_SHEETS[k]["max"]) if nxt else []})
+    unread = [r[0] for r in conn.execute("SELECT customer, sheet_key FROM custom_sheets") if r[1] not in DATA_SHEETS
+              and any(CUSTPAGE.same(r[0], s) for s in spelled)]
+    return sorted(out, key=lambda s: s["retired"]) + [{"key": None, "label": n, "broken": True, "retired": False, "columns": []} for n in unread]
+
+
+@app.route("/api/customer")
+def api_customer():
+    """The Customer page: one customer's jobs, proofs, templates and data sheets. `past` is how many past jobs to list."""
+    name = " ".join(request.args.get("name", "").split())
+    if not name:
+        return err("Which customer?")
+    past_limit = max(1, min(1000, request.args.get("past", 10, type=int)))
+    with DB.connect() as conn:
+        every = CUSTPAGE.names(conn)
+        spelled = sorted((n for n in every if CUSTPAGE.same(n, name)), key=lambda n: (-every[n], n))
+        active, past, past_total, last = CUSTPAGE.jobs(conn, spelled, past_limit)
+        rows = {r["id"]: dict(r) for r in conn.execute(
+            f"SELECT j.*, {ROLL_SUMMARY} FROM jobs j WHERE j.id IN (SELECT value FROM json_each(?))", (json.dumps(active + past),))}
+        rows = {r["id"]: r for r in READY.attach(conn, HOLDS.attach(conn, list(rows.values())))}
+        used = CUSTPAGE.job_templates(conn, spelled)
+        mine = spelled or [name]
+        proofs = PLIB.listed(conn, CUSTPAGE.proof_ids(conn, mine), datetime.now())
+        for p in proofs:
+            p["filed_under"] = None if any(CUSTPAGE.same(p["customer"], s) for s in mine) else p["customer"]
+        templates = CUSTPAGE.templates(_tpl_index(conn), mine, used, every)
+        sheets = _customer_sheets(conn, mine)
+    thumbs = _thumb_ids()
+    for t in templates:
+        t["has_thumb"] = str(t["id"]) in thumbs
+    return jsonify({"name": spelled[0] if spelled else name, "also": spelled[1:], "open": [rows[i] for i in active],
+                    "past": [rows[i] for i in past], "past_total": past_total, "last": last,
+                    "proofs": proofs, "templates": templates, "sheets": sheets})
 
 
 @app.route("/api/archive/restore", methods=["POST"])

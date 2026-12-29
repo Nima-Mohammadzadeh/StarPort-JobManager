@@ -1,0 +1,25 @@
+/* The Customer page (static/customer.js) and the customer names that open it. Colors come from the theme. */
+.cust-link{font:inherit;letter-spacing:inherit;color:inherit;background:none;border:0;padding:0;margin:0;text-align:left;cursor:pointer;
+  text-decoration:underline dotted;text-decoration-color:var(--line-strong);text-underline-offset:3px;overflow-wrap:anywhere}
+td.cust .cust-link{text-decoration-color:transparent}tr:hover td.cust .cust-link{text-decoration-color:var(--line-strong)}
+.cust-link:hover,tr:hover td.cust .cust-link:hover{color:var(--accent);text-decoration:underline;text-decoration-color:currentColor}
+.grp-row{display:flex;align-items:center;gap:0}
+.grp-row .grp-btn{flex:1;padding-left:10px}.grp-row .grp-fold{flex:none;width:auto;padding-right:10px}.grp-row .grp-fold+.cust-link+.grp-btn{box-shadow:none}
+.grp-row .cust-link{flex:none;max-width:45%;font-weight:700;font-size:13.5px}
+
+#cp-name{margin:0;font-size:20px;font-weight:650;letter-spacing:-.01em;min-width:0;overflow-wrap:anywhere}#cp-also{color:var(--muted);font-size:13px}
+.cp-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--sh-1);overflow:hidden;margin:0 0 16px}
+.cp-tiles .tile{background:none;border:0;border-left:1px solid var(--line);border-radius:0;box-shadow:none;padding:10px 16px 12px}
+.cp-tiles .tile:first-child{border-left:0}.cp-tiles .tile dd{font-size:22px}.cp-tiles .tile dd small{min-height:1.4em}
+.cp-tiles small.bad{color:var(--red)}
+.cp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,540px),1fr));gap:0 20px;align-items:start}
+.cp-sec{margin:0 0 20px;min-width:0}.cp-sec>h2{margin:0 0 8px;font-size:15px;font-weight:650}
+.cp-sec h2 .n{color:var(--muted);font-weight:500}
+.cp-sec .tablewrap .empty,.cp-none{padding:18px 16px;text-align:left;color:var(--muted)}
+.cp-sec .jobs .item{max-width:none;white-space:normal}
+.cp-more{margin-top:8px}
+.cp-tpl{display:flex;width:100%;gap:12px;align-items:center;padding:8px 12px;border:0;border-bottom:1px solid var(--row-line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.cp-tpl:last-child{border-bottom:0}.cp-tpl:hover{background:var(--hover)}
+.cp-tpl .thumb{flex:none}.cp-tpl b{display:block;font-weight:600;overflow-wrap:anywhere}.cp-tpl .sub{color:var(--muted);font-size:12.5px}
+.cp-sheet{padding:12px 16px}.cp-sheet+.cp-sheet{border-top:1px solid var(--row-line)}.cp-sheet p{margin:0 0 6px}.cp-sheet .sub{color:var(--muted)}
+@media (max-width:900px){.cp-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.cp-tiles .tile:nth-child(odd){border-left:0}.cp-tiles .tile:nth-child(n+3){border-top:1px solid var(--line)}}
