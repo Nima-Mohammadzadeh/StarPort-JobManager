@@ -187,6 +187,6 @@ def test_joined_names_are_one_customer_for_a_po_and_for_the_same_order(jm, cl):
     other = jm.app.create_job({**new, "upc": jm.upc(2)})[0]["job"]["id"]
     assert cl.get(f"/api/jobs/{old}").get_json()["job"]["po_jobs"] is None
     join(cl, "Northwnd", "Northwind")
-    res, code = jm.app.create_job(new)
+    res, code = jm.app.create_job({**new, "job_ticket": "3"})
     assert code == 409 and [j["id"] for j in res["same_order"]] == [old]
     assert {j["id"] for j in cl.get(f"/api/jobs/{other}").get_json()["job"]["po_jobs"]["jobs"]} == {old, other}
