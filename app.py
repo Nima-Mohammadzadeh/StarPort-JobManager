@@ -1384,14 +1384,17 @@ def api_meta():
             "SELECT part_number, label_size, inlay FROM stock_parts ORDER BY match_key")]
         stock_inlays = [r[0] for r in conn.execute("SELECT DISTINCT inlay FROM stock_parts WHERE inlay IS NOT NULL")]
         listed_inlays = [r[0] for r in conn.execute("SELECT name FROM inlays")]
+        offered = _inlays_offered(conn)
         stock_sizes = [r[0] for r in conn.execute("SELECT DISTINCT label_size FROM stock_parts WHERE label_size IS NOT NULL")]
     seq_next = {k: SHEETS_SEQ.next_start(k) for k in list(SEQ_SHEET_KEYS) if not DATA_SHEETS[k].get("retired")}
     # Each inlay once, however a job spelled it: the stock list's spelling wins, then the Inlays list's. What we run comes first.
+    # Only the ones on the stock list or switched on in Settings are offered; any other can still be typed.
     spelled = {}
     for i in stock_inlays + listed_inlays + inlays:
         spelled.setdefault(_inlay_key(i), i)
     used = _dedupe([spelled[_inlay_key(i)] for i in inlays + stock_inlays])
     inlays = used + [i for i in _dedupe(list(spelled.values())) if i not in used]
+    inlays = [i for i in inlays if _inlay_key(i) in offered] if offered else inlays
     return jsonify({
         "version": APP_VERSION, "system": SYSTEM,
         "epc_filters": [[k, filter_text(k)] for k in EPC_FILTERS], "epc_filter_default": DEFAULT_FILTER,
@@ -1845,6 +1848,32 @@ def _inlay_key(name):
     return re.sub(r"[\s_-]+", "", name or "").lower()
 
 
+INLAYS_SHOWN = "inlays_shown"          # app_settings: the inlays offered without being on the stock list
+
+
+def _inlays_shown(conn):
+    row = conn.execute("SELECT value FROM app_settings WHERE key=?", (INLAYS_SHOWN,)).fetchone()
+    try:
+        return {str(k) for k in json.loads(row[0])} if row else set()
+    except (TypeError, ValueError):
+        return set()
+
+
+def _show_inlay(conn, name, on):
+    keys = _inlays_shown(conn)
+    (keys.add if on else keys.discard)(_inlay_key(name))
+    conn.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)", (INLAYS_SHOWN, json.dumps(sorted(keys))))
+
+
+def _stock_inlays(conn):
+    return {_inlay_key(r[0]) for r in conn.execute("SELECT DISTINCT inlay FROM stock_parts WHERE inlay IS NOT NULL")} - {""}
+
+
+def _inlays_offered(conn):
+    """The inlays people pick from. Empty when nothing is marked: then the whole list is offered."""
+    return _stock_inlays(conn) | _inlays_shown(conn)
+
+
 def _inlay_drawing_problem(url):
     m = re.fullmatch(r"data:image/(png|svg\+xml);base64,([A-Za-z0-9+/]+=*)", url) if isinstance(url, str) else None
     try:
@@ -1860,7 +1889,10 @@ def _inlay_drawing_problem(url):
 @app.route("/api/inlays")
 def api_inlays():
     with DB.connect() as conn:
-        r = jsonify([dict(r) for r in conn.execute("SELECT name, size_key, drawing FROM inlays ORDER BY name COLLATE NOCASE")])
+        stock, shown = _stock_inlays(conn), _inlays_shown(conn)
+        r = jsonify([{**dict(r), "on_stock": _inlay_key(r["name"]) in stock,
+                      "shown": not (stock or shown) or _inlay_key(r["name"]) in stock | shown}
+                     for r in conn.execute("SELECT name, size_key, drawing FROM inlays ORDER BY name COLLATE NOCASE")])
     r.headers["Cache-Control"] = "no-cache"       # over 1 MB of drawings: a browser that has them asks if they changed
     r.add_etag()
     return r.make_conditional(request)
@@ -1884,6 +1916,11 @@ def api_inlay_save():
             return err(f"That inlay is already on the list as {same}.")
         conn.execute("INSERT INTO inlays (name, size_key, drawing) VALUES (?,?,?) ON CONFLICT(name) DO UPDATE SET "
                      "size_key=excluded.size_key, drawing=excluded.drawing", (name, size, drawing))
+        if _inlay_key(name) not in _stock_inlays(conn):
+            if name not in names:                 # one just added is one about to be used
+                _show_inlay(conn, name, True)
+            elif isinstance(d.get("show"), bool):
+                _show_inlay(conn, name, d["show"])
         conn.commit()
     return jsonify({"success": True})
 
@@ -1892,6 +1929,8 @@ def api_inlay_save():
 def api_inlay_remove(name):
     with DB.connect() as conn:
         gone = conn.execute("DELETE FROM inlays WHERE name=?", (name,)).rowcount
+        if gone:
+            _show_inlay(conn, name, False)
         conn.commit()
     return jsonify({"success": True}) if gone else err("That inlay is no longer on the list.", 404)
 

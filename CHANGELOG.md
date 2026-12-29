@@ -20,6 +20,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ### Changed
 - Proof builder: the rewind box under Print settings is now a list under Encoding. A rewind already typed as words, such as "Out, top first", is kept. Anything else, such as a position number, has to be picked again.
+- The Inlay boxes offer the inlays on the stock list. Every other inlay stays saved: type its name, pick **Show all inlays** in the proof builder, or press **Show in lists** in Settings, Inlays to offer it to everyone. Jobs and proofs that use one keep it.
 - Settings, Inlays: adding an inlay that is already listed under another spelling says so.
 - The first start after this update upgrades the database to version 19 and saves a copy of it first. 4.2.0 and older can't open the upgraded database.
 
