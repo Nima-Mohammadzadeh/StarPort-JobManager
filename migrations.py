@@ -231,6 +231,13 @@ def _v16_epc_filter(conn):
     _add_col(conn, "jobs", "epc_filter", "epc_filter INTEGER")
 
 
+def _v17_packing(conn):
+    """Which box each roll was packed in (packing.py). It sits on the roll, so it goes when the roll does."""
+    _add_col(conn, "job_rolls", "box", "box INTEGER")
+    for col in ("packed_at", "packed_by", "packed_how"):
+        _add_col(conn, "job_rolls", col, f"{col} TEXT")
+
+
 # restore_backup.py runs every step on a backup's database, and the app may then run it again: a step must be safe to run twice.
 # (version, what it does, function). Add new steps at the end; never change one that has shipped.
 MIGRATIONS = [
@@ -250,6 +257,7 @@ MIGRATIONS = [
     (14, "the proof chosen for a job", _v14_chosen_proof),
     (15, "new proof PDFs found in the folder", _v15_proof_files),
     (16, "the EPC filter value of each job", _v16_epc_filter),
+    (17, "the box each roll was packed in", _v17_packing),
 ]
 LATEST = MIGRATIONS[-1][0]
 

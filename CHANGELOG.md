@@ -13,6 +13,13 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Pack rolls: check each finished roll into its box by scanning a tag, typing its number or ticking it. A tag from another job, a roll that isn't done and a roll already in another box are refused. It is on the job, and in Roll tracking once every roll is done.
+- Packing list: print the boxes with each roll's labels and serial numbers, for the whole job or one box.
+
+### Changed
+- Reopening or resetting a packed roll takes it out of its box.
+
 ## [4.1.0] - 2026-12-29
 
 ### Added

@@ -57,6 +57,8 @@ from safe import inside
 from jobmanager.output import rollprint as ROLLPRINT
 from jobmanager import holds as HOLDS
 from jobmanager import job_proof as JPROOF
+from jobmanager import packing as PACK
+from jobmanager.output.packing_list import packing_list_html
 import host_stop
 from jobmanager import ready as READY
 from jobmanager import epc_sample as SAMPLE
@@ -2519,6 +2521,7 @@ def _set_rolls(job_id, nums, status, who, note="", hold_ok=False):
                 words.append("reset to not started")
             changed.append(n)
         if changed:
+            unpacked = PACK.take_out_open(conn, job_id)
             if status != "pending":
                 READY.passed(conn, job, datetime.now())
             if status in ("running", "paused", "complete") and job["status"] == "Pending":
@@ -2534,6 +2537,7 @@ def _set_rolls(job_id, nums, status, who, note="", hold_ok=False):
             kind = {"complete": "roll", "running": "roll_start", "paused": "roll_pause", "pending": "roll_undo"}[status]
             log_activity(conn, kind, job_id, f"{job_label(job)}: {label} {_ranges(changed)} {word}"
                          + (", started while on hold" if status == "running" and job["status"] == "On Hold" else "")
+                         + (f", {_ranges(unpacked)} taken out of the box" if unpacked else "")
                          + (f" — {note[:80]}" if note else "") + _roll_progress(conn, job_id), who)
         conn.commit()
     return jsonify({"success": True, "changed": changed})
@@ -2911,6 +2915,95 @@ def roll_sheet(job_id):
         rolls = ensure_rolls(conn, job)
     html, _ = qc_html(job, rolls, auto_print=request.args.get("print") == "1")
     return Response(html, mimetype="text/html")
+
+
+# ── Packing: which box each finished roll went in ─────────────────────────────
+def _pack_blocked(conn, job):
+    """Why nothing can be packed for this job now, or None."""
+    name = job["job_ticket"] or job["job_number"]
+    if job.get("archived_at"):
+        return f"{name} is archived. Move it back to jobs before packing it."
+    if job["status"] == "Cancelled":
+        return f"{name} is cancelled. Reopen it before packing it."
+    if job["status"] == "On Hold":
+        return f"{name} is on hold: {HOLDS.summary(HOLDS.view(conn, job))}. Resume it before packing it."
+    return None
+
+
+def _packing(conn, job, rolls, **more):
+    """What the packing window draws."""
+    return {"job": {k: job[k] for k in ("id", "job_number", "job_ticket", "customer", "title", "status")},
+            "rolls": [{k: r[k] for k in PACK.FIELDS} for r in rolls], "blocked": _pack_blocked(conn, job), **more}
+
+
+@app.route("/api/jobs/<int:job_id>/packing")
+def api_packing(job_id):
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+        if not job:
+            return err("Job not found", 404)
+        return jsonify(_packing(conn, job, ensure_rolls(conn, job)))
+
+
+@app.route("/api/jobs/<int:job_id>/packing", methods=["POST"])
+def api_packing_set(job_id):
+    """Put rolls in a box (box: its number) or take them out (box: null). The rolls are named by roll_numbers, or by
+    raw: a scanned tag, or a typed roll number or range. A roll in another box is only moved with move: true."""
+    data = json_body()
+    who = text_of(data, "operator")[:40] or actor()
+    raw = text_of(data, "raw")
+    try:
+        box = None if data.get("box") is None and not raw else PACK.box_number(data.get("box"))
+        nums = None if raw else PACK.roll_numbers(data.get("roll_numbers"))
+    except PACK.PackError as e:
+        return err(str(e))
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+        if not job:
+            return err("Job not found", 404)
+        ensure_rolls(conn, job)
+        job = _lock_job(conn, job_id)
+        if not job:
+            return err("Job not found", 404)
+        if (why := _pack_blocked(conn, job)):
+            return err(why, 409)
+        try:
+            how = "hand"
+            if raw:
+                nums = PACK.typed(raw)
+                if nums is None:
+                    nums, how = [PACK.scanned(conn, job, _clean_epc(raw), lambda: _lookup(conn, raw, job_id))], "scan"
+            changed = PACK.put(conn, job_id, nums, box, how, who, now_str(), data.get("move") is True)
+        except PACK.PackError as e:
+            return err(str(e), 409, **e.extra)
+        if changed:
+            ts = now_str()
+            conn.execute("UPDATE jobs SET updated_at=? WHERE id=?", (ts, job_id))
+            if box is None:
+                log_activity(conn, "pack", job_id, f"{job_label(job)}: {PACK.rolls_word(changed)} {_ranges(changed)} taken out of the box", who)
+            else:
+                start = f"{job_label(job)}: box {box} has "
+                text = start + PACK.box_words(conn, job_id, box, _ranges)
+                last = conn.execute("SELECT id, kind, actor, message FROM activity WHERE job_id=? ORDER BY id DESC LIMIT 1", (job_id,)).fetchone()
+                if last and last["kind"] == "pack" and last["actor"] == who and last["message"].startswith(start):
+                    conn.execute("UPDATE activity SET ts=?, message=? WHERE id=?", (ts, text, last["id"]))    # one line per box, not per roll
+                else:
+                    log_activity(conn, "pack", job_id, text, who)
+        conn.commit()
+        return jsonify(_packing(conn, job, ensure_rolls(conn, job), changed=changed, roll_numbers=nums))
+
+
+@app.route("/jobs/<int:job_id>/packing-list")
+def packing_list(job_id):
+    """The packing list to print: every box, or one with ?box=N. ?print=1 opens the print dialog."""
+    box = request.args.get("box", "")
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+        if not job:
+            abort(404)
+        rolls = ensure_rolls(conn, job)
+    return Response(packing_list_html(job, rolls, int(box) if re.fullmatch(r"[0-9]{1,3}", box) else None,
+                                      f"{datetime.now():%m/%d/%Y}", request.args.get("print") == "1"), mimetype="text/html")
 
 
 def regenerate_sheets(job_id) -> list:

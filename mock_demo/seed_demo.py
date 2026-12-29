@@ -120,6 +120,7 @@ note(ids[2], "Waiting on new artwork approval.", "Dana", imp=True)
 status(ids[3], "In Progress")
 for n in (1, 2, 3):
     roll(ids[3], n, "complete", "Priya")
+post(f"/api/jobs/{ids[3]}/packing", {"box": 1, "roll_numbers": [1], "operator": "Dana"})      # packing has begun
 # Big jobs for Roll tracking's nested groups: 240 rolls over two database files (roll 121 crosses them), and 230 in one file.
 for title, tk, upc, qty, qdb, done in (("Shelf label, two files", "40190", "070847811169", 48000, 24100, 112),
                                        ("Carton label, one file", "40191", "078742013459", 46000, None, 34)):

@@ -31,7 +31,7 @@ Click a job to open it on the right.
 - The main button is the job's next step.
 - Completing a job with rolls not done? Pick **Mark rolls complete** or **Leave not complete**. **✕** goes back.
 - **Edit** changes the ticket details.
-- **⋯** has Put on hold, Print roll sheet, Add data, Add to priority, Archive and Set status.
+- **⋯** has Put on hold, Print roll sheet, Pack rolls, Add data, Add to priority, Archive and Set status.
 - **Notes** are for the next person. Tick **Important** to show one at the top of Roll tracking.
 - **Files** has the job's files. Click a path to copy it for BarTender.
 
@@ -96,6 +96,20 @@ Click a roll number to see its serials, first and last EPC and notes.
 Stopping before a roll is done? Press **Stop** beside the roll and say where it stopped. Press **Resume** to carry on.
 
 **Reopen** (beside a finished roll) and **Reset** (in the details of a started one) undo a roll. Ask your Encoding Lead first.
+
+### Pack rolls for shipping {#packing}
+
+1. Open the job and press **Pack rolls**. While rolls are still running, it is under **⋯**.
+2. Check the box number and your name.
+3. Scan a tag on each roll as it goes in the box. You can also type the roll number (**6** or **1-5**), or tick the roll.
+4. Box full? Press **Next box**.
+5. Press **Print packing list**. **Print** beside a box prints only that box.
+
+A red line means the roll was not packed, and says why: the tag is from another job, the roll isn't done, or it is already in another box.
+
+Untick a roll to take it out. Reopening or resetting a roll takes it out too.
+
+GO2 tags don't show which roll they are on, so type the roll number.
 
 ### What the statuses mean {#statuses}
 
