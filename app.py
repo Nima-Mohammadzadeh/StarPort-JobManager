@@ -64,6 +64,7 @@ from jobmanager import ready as READY
 from jobmanager import epc_sample as SAMPLE
 from jobmanager import attention as ATTN
 from jobmanager.output.checklist_generator import generate_checklist_html
+from jobmanager.output import certificate as CERT
 from jobmanager.lists import CUSTOMERS, LABEL_SIZES, RIBBONS
 from jobmanager import stock_parts as STOCK
 from jobmanager import ribbon as RIBBON
@@ -3004,6 +3005,40 @@ def api_regenerate(job_id):
             return err(f"Encoding database not rebuilt: {e}", 500)
     errors = regenerate_sheets(job_id)
     return err("; ".join(errors), 500) if errors else jsonify({"success": True, "rebuilt_database": rebuilt})
+
+
+def _certificate(job_id):
+    """(job, what its encoding certificate can say). Raises CertificateError when it can't have one."""
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+        if not job:
+            abort(404)
+        tick = conn.execute("SELECT * FROM job_ready WHERE job_id=? AND line='encoding'", (job_id,)).fetchone()
+        return job, CERT.facts(job, ensure_rolls(conn, job), dict(tick) if tick else None)
+
+
+@app.route("/api/jobs/<int:job_id>/certificate")
+def api_certificate(job_id):
+    """What the certificate will say, for the person to look over before making it."""
+    try:
+        job, facts = _certificate(job_id)
+    except CERT.CertificateError as e:
+        return err(str(e))
+    return jsonify({**facts, "file_name": CERT.file_name(job)})
+
+
+@app.route("/jobs/<int:job_id>/certificate.pdf")
+def certificate_pdf(job_id):
+    """The encoding certificate for the customer. ?chip= is the chip as the person making it left it; blank leaves it out."""
+    try:
+        job, facts = _certificate(job_id)
+    except CERT.CertificateError as e:
+        return err(str(e))
+    chip = request.args.get("chip", facts["chip"]).strip()[:60]
+    pdf, problem = PROOF_PDF.make(CERT.page_html(job, facts, chip, f"{datetime.now():%m/%d/%Y}"), what="certificate")
+    if problem:
+        return err(problem, 500)
+    return send_file(io.BytesIO(pdf), mimetype="application/pdf", as_attachment=True, download_name=CERT.file_name(job), max_age=0)
 
 
 def _check_sample(conn, job, typed):

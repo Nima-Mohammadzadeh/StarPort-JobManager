@@ -72,3 +72,11 @@ test('add data needs a UPC or a data sheet', () => {
   assert.ok(!jpActions({status: 'Pending', data_sheet: 'go2'}, []).menu.includes('add_sheet'));
   assert.ok(!jpActions({status: 'Pending', archived_at: '2026-12-01'}, []).menu.includes('add_sheet'));
 });
+
+test('Encoding certificate is offered once a roll with EPCs is complete, archived or not', () => {
+  const E = (...st) => R(...st).map(r => ({...r, epc_start: '30'})), has = (job, rolls) => jpActions(job, rolls).menu.includes('certificate');
+  assert.ok(has({status: 'In Progress'}, E('complete', 'pending')));
+  assert.ok(has({status: 'Complete', archived_at: '2026-12-01'}, E('verified')));
+  assert.ok(has({status: 'Complete', data_sheet: 'go2_rand'}, R('complete')));
+  assert.ok(!has({status: 'In Progress'}, E('running')) && !has({status: 'Complete'}, R('complete')) && !has({status: 'Cancelled'}, E('complete')));
+});
