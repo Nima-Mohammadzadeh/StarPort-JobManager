@@ -86,6 +86,8 @@ The job says **First run** when the item was not found in Job Manager for that c
 2. Ask someone else to look at that label next to the approved proof.
 3. Enter their name on **First label** and press **Looks right**. It can't be the person who closed Encoding.
 
+Working alone? Have QA look at the label, then press **QA checked it**. The job shows that QA checked it.
+
 It asks again if the size, inlay or proof changes, or if Encoding is undone. Is the label wrong? Press **Hold for this**.
 
 Old jobs that were imported may lack details, so an item that ran long ago can still show as a first run. An Encoding Lead can turn this check off in **Settings**.

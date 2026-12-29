@@ -84,6 +84,16 @@ def test_who_may_look(jm, cl):
     assert _tick(cl, jid, "first", "Kim", who="Kim").status_code == 200        # the second person on their own PC
 
 
+def test_qa_checks_for_someone_working_alone(jm, cl):
+    jid = _new(jm)
+    _close_six(cl, jid)
+    assert "or QA looks" in _line(cl, jid)["detail"]
+    assert _tick(cl, jid, "first", "QA").status_code == 200
+    assert _line(cl, jid)["by"] == "QA"
+    c = jm.app.get_db()
+    assert "First label checked by QA" in c.execute("SELECT message FROM activity ORDER BY id DESC").fetchone()[0]; c.close()
+
+
 def test_a_job_with_no_serials_needs_someone_other_than_you(jm, cl):
     jid = _new(jm, upc="", job_type="special")
     assert "other than you" in _tick(cl, jid, "first", "SAM").get_json()["error"]

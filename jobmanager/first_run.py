@@ -6,7 +6,7 @@ what it was last time. Both are worked out from past jobs each time and never st
 a blank never counts as different.
 
 Such a job gets one more line at the end of Ready to run (ready.py). Its tick is a row in job_ready like any other: done_by
-is the person who looked, and the answer names the size, inlay and proof they saw, so changing one of those asks again.
+is the person who looked, or QA for someone working alone, and the answer names the size, inlay and proof they saw, so changing one of those asks again.
 """
 import re
 
@@ -108,7 +108,7 @@ def add(conn, job, v, tick):
     done = bool(tick and (not is_open or tick["answer"] == _seen(job)))
     v["lines"].append({
         "key": KEY, "title": TITLE, "done": done, "app": False, "by_app": False, "options": None, "input": False, "second": True, "hold_reason": HOLD_REASON,
-        "detail": f"{why['title']}. {why['text']}. A second person looks at the printed sample" if why else "",
+        "detail": f"{why['title']}. {why['text']}. A second person or QA looks at the printed sample" if why else "",
         "answer": tick["answer"] if done else None, "by": tick["done_by"] if done else None, "at": tick["done_at"] if done else None})
     if why:
         v["first"] = {**why, "done": done}
