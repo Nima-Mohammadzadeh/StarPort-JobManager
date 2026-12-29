@@ -334,5 +334,11 @@ post("/api/jobs", {"customer": "Northline Labs", "title": "Sample kit label", "j
 post("/api/jobs", {"customer": "Northline Labs", "title": "Reagent label", "job_ticket": "40193", "job_type": "special",
                    "quantity": 1000, "lpr": 300, "label_size": "2 x 1", "created_by": "Dana"})
 
+# Tools > Customer names: a typo and a longer name to join, and one pair joined already.
+for cust, tk in (("Northwnd Retail", "40195"), ("Fabrikam Goods Inc", "40196"), ("Fabrikam", "40197"), ("Tailspin Outdoors", "40198")):
+    post("/api/jobs", {"customer": cust, "title": "Swing tag", "job_ticket": tk, "job_type": "special", "quantity": 500, "lpr": 250,
+                       "label_size": "2 x 1", "created_by": "Dana"})
+post("/api/customer-names", {"name": "Tailspin Outdoors", "goes_by": "Tailspin Outdoor", "operator": "Dana"})
+
 if failed:
     sys.exit(f"{len(failed)} seed call(s) FAILED: {', '.join(failed)}")

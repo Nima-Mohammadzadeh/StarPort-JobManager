@@ -187,13 +187,13 @@ def newer(row, groups, exists=lambda path: True, who=None):
     return None
 
 
-def customers(rows, who=None):
+def customers(rows, who=None, goes_by=lambda name: name):
     """The customer list: name as most files spell it, how many templates, last change, how many are older versions,
-    and the folder most of them are in."""
+    and the folder most of them are in. goes_by: the name to list a customer under (customer_names.current)."""
     pick = who or customer
     groups, by = by_label(rows, who), {}
     for r in rows:
-        name = pick(r["name"], r["folder"])
+        name = goes_by(pick(r["name"], r["folder"]))
         c = by.setdefault(key(name), {"names": {}, "folders": {}, "count": 0, "older": 0, "latest": None})
         c["names"][name] = c["names"].get(name, 0) + 1
         c["folders"][r["folder"]] = c["folders"].get(r["folder"], 0) + 1

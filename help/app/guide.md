@@ -237,6 +237,22 @@ Nothing here creates a job.
 
 The first serial is the last number the customer ever used, plus 1. Check their last sheet or proof first.
 
+### Customer names {#customer-names}
+
+When a customer has been typed in more than one way, join the names in **Tools > Customer names**.
+
+1. Look through **Are these the same customer?** Click a name to see its jobs and proofs.
+2. Press **Use this name** beside the right one and enter your name. Press **They're different** if they are two customers.
+3. For names that don't look alike, such as an old company name, use **Join two names yourself**.
+
+From then on:
+
+- New job changes the old name to the one you picked. It also picks the proofs and templates filed under either name.
+- Searching for one name finds the jobs and proofs of both. They share one customer page and one group in the jobs list.
+- Older jobs, proofs, files and folders keep the name they had. New jobs go in the folder of the name you picked.
+
+**Undo** is under **Chosen before**. Jobs made in the meantime keep the name they got. A customer with a data sheet keeps that name, so its numbers stay together.
+
 ### Settings {#settings}
 
 Mostly for the Encoding Lead.
