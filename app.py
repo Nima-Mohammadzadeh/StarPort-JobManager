@@ -342,7 +342,7 @@ def clean_encoders(raw) -> str:
 # Number settings: lowest, highest, and what a blank or unreadable one counts as.
 NUMBER_SETTINGS = {"backup_interval_hours": (1, 8760, 6), "backup_keep": (1, 100000, 60),
                    "auto_archive_hours": (0, 8760, 32),
-                   "clean_every": (0, 100000000, 50000)}        # labels a printer runs between cleanings; 0 is off
+                   "clean_every": (0, 100000000, 250000)}        # labels a printer runs between cleanings; 0 is off
 
 
 def _number_setting(s, key):
