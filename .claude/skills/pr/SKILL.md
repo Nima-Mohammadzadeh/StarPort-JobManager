@@ -33,6 +33,8 @@ give the name in the reply.
 
 ## 3. Find where it stands
 
+Set `R` again in any new command: shell variables from step 1 don't carry over.
+
 `merged: false` on a closed PR does not mean the work was dropped. PRs here are often folded into another one.
 
 - Read the comments for "Included in #M", then check that PR: `gh api $R/pulls/M --jq .merged_at`.
