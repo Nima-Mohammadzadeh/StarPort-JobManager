@@ -559,15 +559,15 @@ function drawnSize(href){const m=/^data:image\/svg\+xml;base64,([A-Za-z0-9+/=]+)
   let tag="";try{tag=(/<svg\b[^>]*>/.exec(atob(m[1]))||[""])[0]}catch(_){return null}
   const mm=k=>+((new RegExp(`\\s${k}="([\\d.]+)mm"`).exec(tag)||[])[1]||0)/25.4*100,w=mm("width"),h=mm("height");
   return w&&h?{w,h}:null}
-/* Inlay orientation: "1" is the normal way, as the inlay is drawn. "2" is flipped: mirrored left to right, as when it is turned face down. */
+/* Inlay orientation: "1" is the normal way, as the inlay is drawn. "2" is flipped: upside down, a half turn. */
 const isFlipped=spec=>spec.fields.orient==="2";
 const placementLine=spec=>"TAG PLACEMENT AS SEEN THROUGH THE FACE OF THE LABEL."+(isFlipped(spec)?"":" TAG ORIENTATION MAY VARY.");
 /* the antenna, centred: at its real size when the drawing gives one that fits the label, else fitted. An inlay with no
    drawing yet is a plain dashed outline */
 function antenna(W,H,href,onGray,flip){const m=Math.min(6,H*0.08),real=drawnSize(href),fits=real&&real.w<=W&&real.h<=H,w=fits?real.w:W-2*m,h=fits?real.h:H-2*m;
-  const box=`x="${((W-w)/2).toFixed(2)}" y="${((H-h)/2).toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}"`,turn=flip?` transform="matrix(-1 0 0 1 ${W} 0)"`:"";
+  const box=`x="${((W-w)/2).toFixed(2)}" y="${((H-h)/2).toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}"`,turn=flip?` transform="matrix(-1 0 0 -1 ${W} ${H})"`:"";
   return href&&/^data:image\/(png|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(href)
-    ?`<image class="antenna" href="${href}" ${box} opacity="${onGray?0.5:0.2}" preserveAspectRatio="xMidYMid meet" pointer-events="none"${turn}/>`
+    ?`<image class="antenna" href="${href}" ${box} opacity="${onGray?0.45:0.15}" preserveAspectRatio="xMidYMid meet" pointer-events="none"${turn}/>`
     :`<rect class="antenna" ${box} rx="3" fill="none" stroke="#9aa3ad" stroke-width="0.8" stroke-dasharray="4 3" pointer-events="none"${turn}/>`}
 /* the label's content with the antenna between its white background and the print */
 function artInner(r,href){const cut=r.inner.indexOf("/>")+2;return r.inner.slice(0,cut)+antenna(r.W,r.H,href,r.onGray,r.flip)+r.inner.slice(cut)}

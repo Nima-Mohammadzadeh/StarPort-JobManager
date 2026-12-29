@@ -171,8 +171,8 @@ test('the label is drawn in its print color, and black again after it', () => {
   assert.deepStrictEqual(E.productionDetails(red, r).rows, [['Print Color', 'Red']]);
   const white = E.render(specFor('L', 1, {printcolor: 'White'}));
   assert.match(white.inner, /^<rect [^>]*fill="#4b5563"/);
-  assert.match(E.artInner(white, 'data:image/png;base64,AAAA'), /class="antenna"[^>]*opacity="0.5"/);
-  assert.match(E.artInner(r, 'data:image/png;base64,AAAA'), /class="antenna"[^>]*opacity="0.2"/);
+  assert.match(E.artInner(white, 'data:image/png;base64,AAAA'), /class="antenna"[^>]*opacity="0.45"/);
+  assert.match(E.artInner(r, 'data:image/png;base64,AAAA'), /class="antenna"[^>]*opacity="0.15"/);
 });
 test('a color that may not scan, or is not listed, is a warning', () => {
   const warned = (v, printcolor) => E.render(specFor('L', v, {printcolor})).issues.filter(i => i.field === 'printcolor').map(i => i.lv + ' ' + i.text.split(' ')[0]);
@@ -203,15 +203,15 @@ test('the antenna is behind the print; without a drawing it is an outline', () =
   const r = E.render(specFor('W', 1)), href = 'data:image/png;base64,AAAA';
   const art = E.proofArt(r, href);
   assert.ok(art.indexOf(href) > art.indexOf('fill="#fff" stroke="#333"') && art.indexOf(href) < art.indexOf('data-obj'));
-  assert.match(art, /class="antenna"[^>]* opacity="0\.2"/);
+  assert.match(art, /class="antenna"[^>]* opacity="0\.15"/);
   assert.ok(!art.includes('stroke-dasharray') && E.proofArt(r, null).includes('stroke-dasharray'));
   assert.ok(!E.proofArt(r, 'https://example.com/x.png').includes('example.com'));
 });
-test('a flipped inlay is mirrored left to right behind the print, and the proof says so', () => {
+test('a flipped inlay is upside down behind the print, and the proof says so', () => {
   const href = 'data:image/png;base64,AAAA', of = orient => { const s = E.cleanSpec(specFor('W', 1, {orient})), r = E.render(s); return {art: E.proofArt(r, href), outline: E.proofArt(r, null), rows: E.productionDetails(s, r), line: E.placementLine(s)}; };
-  const one = of('1'), two = of('2'), W = E.render(specFor('W', 1)).W, turn = ` transform="matrix(-1 0 0 1 ${W} 0)"`;
+  const one = of('1'), two = of('2'), turn = ' transform="matrix(-1 0 0 -1 300 100)"';
   assert.ok(!one.art.includes('matrix(-1') && one.rows === null && one.line.endsWith('TAG ORIENTATION MAY VARY.'));
-  assert.match(two.art, /class="antenna"[^>]* transform="matrix\(-1 0 0 1 300 0\)"/);
+  assert.match(two.art, /class="antenna"[^>]* transform="matrix\(-1 0 0 -1 300 100\)"/);
   assert.strictEqual(two.art.replace(turn, ''), one.art);                       // nothing else on the label moves
   assert.strictEqual(two.outline.replace(turn, ''), one.outline);
   assert.deepStrictEqual(two.rows, {rows: [['Inlay Orientation', '2 (flipped)']], notes: ''});
