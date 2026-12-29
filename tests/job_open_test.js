@@ -19,6 +19,7 @@ test('one line that reads as a sentence, the one editing first', () => {
 test('a PC with no name set, and my own name on another PC', () => {
   assert.strictEqual(whoText([p('', 'editing')], ''), 'Another PC is editing this job now.');
   assert.strictEqual(whoText([p(''), p('')], ''), '2 other PCs have this job open.');
+  assert.strictEqual(whoText([p('Sam'), p('Sam')], ''), 'Sam has this job open.');      // one person on two PCs
   assert.strictEqual(whoText([p('Brett')], 'Brett'), 'Brett (another PC) has this job open.');
 });
 test('only a box changed on both sides is left for the person to choose', () => {

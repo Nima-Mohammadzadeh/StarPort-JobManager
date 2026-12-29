@@ -9,7 +9,7 @@ function whoText(others, me) {
   const said = {editing: ' editing this job now.', rolls: ' in Roll tracking on this job.', open: ' this job open.'};
   return Object.keys(said).map(doing => {
     const here = others.filter(o => o.doing === doing), unnamed = here.filter(o => !o.name).length;
-    const names = here.filter(o => o.name).map(o => o.name === me ? `${o.name} (another PC)` : o.name);
+    const names = [...new Set(here.filter(o => o.name).map(o => o.name === me ? `${o.name} (another PC)` : o.name))];
     if (unnamed) names.push(unnamed > 1 ? `${unnamed} other PCs` : 'another PC');
     if (!names.length) return '';
     const many = names.length > 1 || unnamed > 1, t = whoList(names) + (doing === 'open' ? (many ? ' have' : ' has') : many ? ' are' : ' is') + said[doing];
