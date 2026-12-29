@@ -1548,6 +1548,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 <link rel="stylesheet" href="/static/proofs/builder.css">
 <script src="/static/proofs/label-engine.js"></script>
 <script src="/static/proofs/label-fonts.js"></script>
+<link rel="stylesheet" href="/static/run-together.css">
 </head>
 <body>
 <aside class="sidenav" id="sidenav" aria-label="Main">
@@ -1622,6 +1623,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
         <div class="pc-head">
           <input class="i pc-add" id="pc-add" list="dl-openjobs" placeholder="Add a ticket…" autocomplete="off"
             onkeydown="if(event.key==='Enter'){event.preventDefault();priorityAddFromInput()}" onchange="priorityAddFromInput()"></div>
+        <div class="rt" id="rt" hidden></div>
         <ol class="pc-list" id="pc-list"></ol>
       </section>
       <aside class="feed" id="sp-activity" role="tabpanel" aria-labelledby="st-activity">
@@ -6716,7 +6718,7 @@ async function loadOpenJobs() { OPEN_JOBS = (await api('/api/jobs?view=active'))
 async function loadPriority() {
   try { PRIORITY = (await api('/api/priority')).jobs; } catch (_) { return; }
   if ($('#q-jobs').value.trim()) await loadOpenJobs().catch(() => {});
-  renderPriority();
+  renderPriority(); loadTogether();
 }
 function renderPriority() {
   $('#pc-count').textContent = PRIORITY.length ? `${PRIORITY.length}` : '';
@@ -6754,12 +6756,12 @@ function priorityMove(id, d) {
   [order[i], order[k]] = [order[k], order[i]]; prioritySave(order, id);
 }
 async function prioritySave(order, moved) {
-  try { PRIORITY = (await api('/api/priority', {method: 'POST', body: {action: 'order', ids: order, moved_id: moved}})).jobs; renderPriority(); loadJobs(); }
+  try { PRIORITY = (await api('/api/priority', {method: 'POST', body: {action: 'order', ids: order, moved_id: moved}})).jobs; renderPriority(); loadTogether(); loadJobs(); }
   catch (e) { toast(e.message, true); }
 }
 async function priorityChange(action, id) {
   try {
-    PRIORITY = (await api('/api/priority', {method: 'POST', body: {action, job_id: id}})).jobs; renderPriority();
+    PRIORITY = (await api('/api/priority', {method: 'POST', body: {action, job_id: id}})).jobs; renderPriority(); loadTogether();
     toast(action === 'add' ? 'Added to priority' : 'Removed from priority');
     loadJobs(); if (CURRENT && CURRENT.job.id === id) openJob(id);
   } catch (e) { toast(e.message, true); }
@@ -7662,6 +7664,7 @@ async function poll() {
 })();
 </script>
 <script src="/static/proofs/label-editor.js"></script>
+<script src="/static/run-together.js"></script>
 <script src="/static/proofs/builder.js"></script>
 </body>
 </html>

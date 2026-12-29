@@ -24,6 +24,17 @@ The list on **Jobs** shows what is stuck: rolls left running overnight, finished
 
 **Hidden** brings a line back early.
 
+### Run similar jobs together {#run-together}
+
+**Run together**, at the top of **Priority**, opens a list of open jobs that use the same ribbon, label size and inlay. It only shows when there is something to put together.
+
+1. Check the jobs and the places they would move to. **✕** leaves a job out.
+2. Press **Put together**. The jobs go next to each other in Priority. Jobs that weren't on the list are added.
+
+- Nothing moves until you press the button. To change the order afterwards, drag a job or press **✕**.
+- A job never goes behind one that is due later, and nothing goes in front of a job that is due today or late.
+- A job is missing? Fill in its material or ribbon, its label size and its inlay. Jobs on hold and finished jobs are left out.
+
 ### Job details {#job-details}
 
 Click a job to open it on the right.
