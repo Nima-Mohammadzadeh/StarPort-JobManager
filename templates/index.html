@@ -2249,6 +2249,8 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     <span class="msg" id="b-msg" role="status"></span><button class="btn" onclick="closeOv('ov-batch')">Close</button><button class="btn primary" id="b-go" onclick="submitBatch()">Create jobs</button></div>
 </div></div>
 
+{% include '_proof_many.html' %}
+
 <!-- Template picker for existing job -->
 <div class="ov" id="ov-tpick"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="tpk-title">
   <div class="m-head"><h2 id="tpk-title">Copy template into job</h2><button class="btn quiet x" onclick="closeOv('ov-tpick')" aria-label="Close">✕</button></div>
@@ -3184,7 +3186,7 @@ async function proofInboxOne(r) {
   }
   if (r.kind === 'awaiting') {
     $('#pi-one').innerHTML = `${head}<div class="pi-acts"><button class="btn primary" onclick="proofApproveOpen(${r.version_id}, ${esc(JSON.stringify(`${r.customer} ${r.item} · v${r.n}`))})">Mark approved</button>
-      <a class="btn" target="_blank" href="/api/proofs/versions/${r.version_id}/pdf">Open PDF</a><button class="btn" onclick="proofRevise(${r.id})">Revise</button>${job}${more}</div>
+      <a class="btn" target="_blank" href="/api/proofs/versions/${r.version_id}/pdf">Open PDF</a><button class="btn" onclick="proofRevise(${r.id})">Revise</button>${r.has_label ? `<button class="btn" onclick="proofMany(${r.id})">Many from this design</button>` : ''}${job}${more}</div>
       ${proofReqHtml(r, edit)}<iframe class="pi-pdf" title="Proof PDF" src="/api/proofs/versions/${r.version_id}/pdf#toolbar=0&navpanes=0&view=FitH"></iframe>`;
     return;
   }
@@ -3505,6 +3507,7 @@ function renderProof() {
       <button class="btn" onclick="proofPrint(this)" ${ok ? '' : 'disabled'}>Print</button>
       <button class="btn" onclick="proofOpenFolder()" ${v.pdf_path ? '' : 'disabled'}>Open folder</button>`}
       <button class="btn ${draft ? 'primary' : ''}" onclick="proofRevise()">${versions.some(x => x.state === 'draft') ? 'Continue draft' : 'Revise'}</button>
+      ${versions.some(x => x.spec) ? '<button class="btn" onclick="proofMany()">Many from this design</button>' : ''}
       ${draft ? `<button class="btn danger" onclick="proofDeleteDraft({...PROOF.proof, since: PROOF.proof.updated_at, version_id: ${v.id}, n: ${v.n}, only: ${versions.length === 1}})">Delete draft</button>` : ''}
       <button class="btn" onclick="proofFormOpen('version')">Add PDF</button>
       ${v.state === 'awaiting' ? '<button class="btn primary" onclick="proofApproveOpen()">Mark approved</button>' : ''}
@@ -3567,7 +3570,9 @@ async function proofRevise(id = PROOF.proof.id, pictureJob = null) {
   let d; try { d = await api('/api/proofs/' + id); } catch (e) { return toast(e.message, true); }   // the draft may have changed since the pane opened
   let s; try { s = BuilderLogic.startFrom(d); } catch (e) { return toast("This proof's saved label can't be read.", true); }
   builderOpen({...s, title: `${d.proof.customer} ${d.proof.item}`, request: d.versions.find(v => v.id === s.versionId), pictureJob});
+  return true;
 }
+async function proofMany(id = PROOF.proof.id) { if (await proofRevise(id)) manyOpen(); }
 async function proofPrint(btn) {
   btn.disabled = true;
   try { await api(`/api/proofs/versions/${PROOF_VID}/print`, {method: 'POST'}); toast('Sent to the printer'); }
@@ -4360,20 +4365,20 @@ function closeOv(id) {
 /* Leave a window without answering it: Esc, or a Help link in it. */
 function dismissOv(id) {
   if (id === 'ov-name') nmDone(false); else if (id === 'ov-hold') hdDone(false); else if (id === 'ov-hstart') hsDone(false);
-  else if (id === 'ov-ready') rbClose(); else if (id === 'ov-ask') askDone(false); else if (id === 'ov-finish') frDone(null); else closeOv(id);
+  else if (id === 'ov-ready') rbClose(); else if (id === 'ov-ask') askDone(false); else if (id === 'ov-finish') frDone(null); else if (id === 'ov-many') manyClose(); else closeOv(id);
 }
 /* The app's own question box, instead of the browser's pop-ups. Resolves true for OK, false for Cancel or Esc.
    text: what will happen. html: a small form instead. danger: a red button, and Cancel has the focus.
-   run: called on OK; what it throws shows in the box, and what was typed stays. */
+   look: only something to look at, so there is no Cancel. run: called on OK; what it throws shows in the box, and what was typed stays. */
 let ASK = null;
-function ask({title, text = '', html = '', ok = 'OK', danger = false, run = null}) {
+function ask({title, text = '', html = '', ok = 'OK', danger = false, run = null, look = false}) {
   askDone(false);
   return new Promise(resolve => {
     ASK = {resolve, run, from: document.activeElement};
     $('#ask-title').textContent = title; $('#ask-msg').textContent = '';
     $('#ask-body').innerHTML = html || `<p>${esc(text)}</p>`; $('#ask-body').hidden = !(html || text);
     const yes = $('#ask-ok'); yes.textContent = ok; yes.className = 'btn ' + (danger ? 'danger' : 'primary');
-    openOv('ov-ask');
+    $('#ask-cancel').hidden = look; openOv('ov-ask');
     (html && $('#ask-body').querySelector('input,textarea,select') || (danger ? $('#ask-cancel') : yes)).focus();
   });
 }
@@ -5065,14 +5070,14 @@ function batchSplit(text) {   // Excel's tab-separated text: rows of cells; quot
   return rows.map(r => r.map(v => v.replace(/\s*\n\s*/g, ' ').trim())).filter(r => r.some(v => v));   // a cell's line breaks become spaces: each box is one line
 }
 /* The column for each cell of a pasted header row (null for a name that isn't a column, or a second one for the same column).
-   null when the row isn't a header: it needs two or more column names and nothing that looks like a UPC. */
-function batchHeader(cells) {
+   null when the row isn't a header: it needs two (least) or more column names and nothing that looks like a UPC. */
+function batchHeader(cells, names = BNAMES, least = 2) {
   const used = new Set();
   const keys = cells.map(v => {
-    const name = v.toLowerCase().replace(/\s+/g, ' ').replace(/:$/, ''), k = Object.keys(BNAMES).find(x => BNAMES[x].includes(name));
+    const name = v.toLowerCase().replace(/\s+/g, ' ').replace(/:$/, ''), k = Object.keys(names).find(x => names[x].includes(name));
     if (!k || used.has(k)) return null; used.add(k); return k;
   });
-  return used.size >= 2 && !cells.some(v => /^(\d{12}|\d{14})$/.test(v)) ? keys : null;
+  return used.size >= least && !cells.some(v => /^(\d{12}|\d{14})$/.test(v)) ? keys : null;
 }
 function batchDate(v) {   // '' -> '', 2026-12-31, 12/31/2026, 12/31/26, 12-31-2026 -> '2026-12-31', anything else -> null
   const s = String(v || '').trim(); if (!s) return '';
@@ -7639,5 +7644,6 @@ async function poll() {
 </script>
 <script src="/static/proofs/label-editor.js"></script>
 <script src="/static/proofs/builder.js"></script>
+<script src="/static/proofs/many.js"></script>
 </body>
 </html>

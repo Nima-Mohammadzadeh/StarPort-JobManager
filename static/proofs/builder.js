@@ -15,6 +15,17 @@
     if (!(w > 0 && h > 0) || (Math.abs(now.w - w) < 0.011 && Math.abs(now.h - h) < 0.011)) return;
     spec.size = std ? std.k : 'C'; f.cw = std ? '' : String(w); f.ch = std ? '' : String(h); f.offs = '';
   }
+  /* A picked size brings its inlay and EPC mark, keeps the layout number (v), and puts moved items back. */
+  function pickSize(spec, k, v, inlay) {
+    const s = E.SIZES.find(x => x.k === k), f = spec.fields;
+    spec.size = k; f.offs = ''; f.epcmark = s.epc; f.inlay = inlay || s.inlay;
+    if (!s.custom) { f.cw = ''; f.ch = ''; }
+    if (v) Object.assign(spec.checks, E.showChecks(E.PRESETS(k, v)));
+  }
+  /* What the server makes the PDF from. */
+  function pdfBody(spec, r, base, drawing, css) {
+    return {base, art: E.proofArt(r, drawing, css), rows: E.pdfRows(spec, r), page2: E.productionDetails(spec, r), roll: E.rollArt(spec, r, css)};
+  }
   /* A copied label with the proof's details as they are now: they may have been corrected since the label was saved. */
   function withDetails(spec, p) {
     const f = spec.fields, code = E.parseCode(f.upc), item = code.ok && !spec.checks.nsUpc ? code.shown : f.item.trim() || f.desc.trim();
@@ -94,7 +105,7 @@
     if (p.has) return {text: p.older ? 'The template was changed after this picture was made.' : '', make: false};
     return {text: p.why ? 'No picture: ' + p.why : p.can_make ? 'There is no picture of this template yet.' : '', make: p.can_make};
   }
-  return {hexOf, blank, specFromProof, startFrom, readSpecFile, pdfBlock, withFont, history, pictureText};
+  return {hexOf, stdSize, pickSize, pdfBody, blank, specFromProof, startFrom, readSpecFile, pdfBlock, withFont, history, pictureText};
 });
 
 /* ---------------------------------------------------------------- the screen ---------------------------------------------------------------- */
@@ -193,7 +204,7 @@ if (typeof document !== 'undefined') (function () {
     lock(true); say('Making the PDF…', false);
     try {
       const d = await api(`/api/proofs/versions/${b.versionId}/make-pdf`, {method: 'POST',
-        body: {base: b.base, art: E.proofArt(r, inlayRow().drawing, fontCss(spec)), rows: E.pdfRows(spec, r), page2: E.productionDetails(spec, r), roll: E.rollArt(spec, r, fontCss(spec))}});
+        body: L.pdfBody(spec, r, b.base, inlayRow().drawing, fontCss(spec))});
       toast(`Proof ${d.pf_number} made`);
       if (B === b) showView('proofs');
     } catch (e) { if (B === b) { lock(false); say(e.message); } else toast(e.message, true); }
@@ -285,12 +296,9 @@ if (typeof document !== 'undefined') (function () {
   }
   function setShow(p) { Object.assign(B.spec.checks, E.showChecks(p)); }
   function moved() { return Object.keys(R.off).length ? ' Items you moved by hand were put back; press Undo to keep them.' : ''; }
-  /* A size brings its inlay and EPC mark, keeps the layout number, and puts moved items back. */
   function setSize(k, v, inlay) {
-    const s = E.SIZES.find(x => x.k === k);
-    B.spec.size = k; F().offs = ''; F().epcmark = s.epc; F().inlay = inlay || s.inlay;
-    if (!s.custom) { F().cw = ''; F().ch = ''; el('cw').value = ''; el('ch').value = ''; }
-    if (v) setShow(E.PRESETS(k, v));
+    L.pickSize(B.spec, k, v, inlay);
+    if (k !== 'C') { el('cw').value = ''; el('ch').value = ''; }
     fillInlays();
   }
   function sizeMsg(t) { el('sizemsg').textContent = t; el('sizemsg').hidden = !t; }
@@ -494,5 +502,8 @@ if (typeof document !== 'undefined') (function () {
   const editor = window.LabelEditor({stage: el('stage'), toolbar: el('toolbar'), hint: el('armhint'), file: el('imgfile'), live: el('live'),
     spec: () => B && B.spec, result: () => R, draw, fill: fillForm, active: () => !!B && B.step === 1 && !B.busy, fonts: () => [...HOST_FONTS, ...E.TEXT_FONTS]});
 
-  Object.assign(window, {builderOpen, builderLeave, builderSpec, builderSave, builderMakePdf, builderOpenFile: openFile, builderDirty: dirty});
+  /* The open label for "Many from this design" (many.js). key is the same for as long as this label stays open. */
+  const builderDesign = () => B && !B.busy && {key: B, spec: E.cleanSpec(B.spec), inlays: INLAYS};
+
+  Object.assign(window, {builderDesign, builderOpen, builderLeave, builderSpec, builderSave, builderMakePdf, builderOpenFile: openFile, builderDirty: dirty});
 })();

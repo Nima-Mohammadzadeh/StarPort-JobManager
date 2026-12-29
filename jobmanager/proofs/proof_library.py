@@ -167,6 +167,18 @@ def _taken(conn, customer, item, except_id=None):
     return r["id"] if r else None
 
 
+def taken(conn, customer, items):
+    """{item: {"id", "pf_number", "state"}} for the items this customer already has a proof for. A UPC also matches when it
+    was saved with or without its leading zeros."""
+    own = {}
+    for p in conn.execute("""SELECT p.id, p.item, v.pf_number, v.state FROM proofs p LEFT JOIN proof_versions v ON v.proof_id=p.id
+                              WHERE lower(p.customer)=lower(?) ORDER BY p.id, v.n""", (str(customer or "").strip(),)):
+        for k in {str(p["item"] or "").lower(), upc_key(p["item"])} - {""}:
+            own[k] = {"id": p["id"], "pf_number": p["pf_number"], "state": STATE_LABEL.get(p["state"], "")}      # the newest version is last
+    hits = {i: own.get(i.strip().lower()) or own.get(upc_key(i)) for i in items}
+    return {i: h for i, h in hits.items() if h}
+
+
 def _customer_folder(conn, customer, name):
     r = conn.execute("""SELECT v.pdf_path FROM proof_versions v JOIN proofs p ON p.id = v.proof_id
                         WHERE lower(p.customer)=lower(?) AND v.state != 'superseded' AND v.pdf_path IS NOT NULL

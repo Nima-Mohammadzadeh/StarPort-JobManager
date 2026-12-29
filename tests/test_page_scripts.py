@@ -274,7 +274,7 @@ def test_the_main_screen_is_read_whole(jm, tmp_path):
     page = served(jm, "/", tmp_path)
     inline = max((t for n, t in page.scripts if "inline" in n), key=len)
     assert inline.count("\n") > 4000, "the main screen's own script was not found whole"
-    assert {"/static/proofs/label-engine.js", "/static/proofs/builder.js"} <= {n for n, _ in page.scripts}
+    assert {"/static/proofs/label-engine.js", "/static/proofs/builder.js", "/static/proofs/many.js"} <= {n for n, _ in page.scripts}
     assert len(page.handler_names()) >= 200, sorted(page.handler_names())
     assert {"openJob", "showView", "toggleTheme", "builderSave", "builderOpenFile", "LabelEditor", "LabelEngine"} <= page.globals()
 

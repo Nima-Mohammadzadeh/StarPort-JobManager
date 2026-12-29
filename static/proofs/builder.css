@@ -123,3 +123,11 @@ button.pb-iss{cursor:pointer;text-decoration:underline;text-underline-offset:2px
   body.pb-sheeting .app{margin:0}body.pb-sheeting main{padding:0}
   body.pb-sheeting #pb-sheet *{color:#000}
 }
+
+/* many proofs from one design: Batch add's grid with a picture of each label */
+.mp-design{font-size:13px;margin:0 0 10px;overflow-wrap:anywhere}
+.mp-shared{margin:0 0 10px;padding:8px 12px;border:1px solid var(--red);border-radius:var(--r);background:var(--red-soft);font-size:13px}.mp-shared ul{margin:4px 0 0;padding-left:18px}
+.mp-pic button{display:block;width:128px;padding:2px;border:0;background:none;cursor:zoom-in}.mp-pic svg{display:block;width:100%;max-height:72px}
+.bgrid .mp-pic{vertical-align:middle}
+#mp-table input::placeholder{color:var(--muted);opacity:.8}
+.mp-big{background:#fff;padding:8px;border-radius:var(--r)}.mp-big svg{display:block;width:100%;height:auto}
