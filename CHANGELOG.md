@@ -25,7 +25,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ### Changed
 - Proofs are always one page. Passwords, print settings and notes print under the other details instead of on a second page.
-- The first start after this update upgrades the database to version 17 and saves a copy of it first. 4.1.0 and older can't open the upgraded database.
+- The first start after this update upgrades the database to version 18 and saves a copy of it first. 4.1.0 and older can't open the upgraded database.
 
 ## [4.1.0] - 2026-12-29
 
