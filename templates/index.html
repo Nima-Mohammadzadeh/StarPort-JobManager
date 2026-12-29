@@ -7667,6 +7667,12 @@ function showDown() {
   if (h === DOWN_HTML) return;               // unchanged: a screen reader isn't told again, and focus stays
   DOWN_HTML = h; const el = $('#down-alert'); el.innerHTML = h; el.hidden = !h;
 }
+/* After every poll. An error page (it has a status) is still an answer. */
+function downPolled(copy, e) {
+  if (e) { if (!e.status) MISSED++; showDown(); return; }
+  if (MISSED > 1) toast('Job Manager is back. If you marked rolls on the copy of the job list, open it and press Send to Job Manager.', false, true);
+  MISSED = 0; DOWN_COPY = copy; showDown(); showDownState();
+}
 function showDownState() {
   const c = DOWN_COPY; if (!c) return;
   const h = (c.at ? `<div>Last saved ${esc(c.at)}</div><div class="data" style="margin:6px 0;overflow-wrap:anywhere">${esc(c.path)}</div>${downCopyButtons(c.path, localStorage.getItem('jm_helper') === '1', esc)}`
@@ -7677,8 +7683,7 @@ function showDownState() {
 async function poll() {
   try {
     const {stamp, serials, backup, proofs_open, version, update, can_update, copy} = await api('/api/stamp');
-    if (MISSED > 1) toast('Job Manager is back. If you marked rolls on the copy of the job list, open it and press Send to Job Manager.', false, true);
-    MISSED = 0; DOWN_COPY = copy; showDown(); showDownState();
+    downPolled(copy);
     showUpdateAlert(version, update, can_update);
     showSerialStatus(serials); showBackupStatus(backup); proofsOpenCount(proofs_open || 0);
     let held = false;                                // something on screen could not be updated yet
@@ -7701,8 +7706,7 @@ async function poll() {
     if ($('#conn').textContent === 'Server not responding') loadMeta();
   } catch (e) {
     const c = $('#conn'); c.textContent = 'Server not responding'; c.className = 'conn bad';
-    if (e.message === noAnswer(false).message) MISSED++;      // an error page is still an answer
-    showDown();
+    downPolled(null, e);
   }
 }
 
