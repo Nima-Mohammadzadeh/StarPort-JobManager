@@ -45,7 +45,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Backup zips can't be downloaded through Job Manager, and the backup folder can't be set inside the job folders.
 - Proofs are always one page. Passwords, print settings and notes print under the other details instead of on a second page.
 - The first start after this update upgrades the database to version 16 and saves a copy of it first. 3.21.0 and older can't open the upgraded database.
-- The first start after this update upgrades the database to version 17 and saves a copy of it first. 4.0.0 and older can't open the upgraded database.
+- The first start after this update upgrades the database to version 17 and saves a copy of it first. 4.1.0 and older can't open the upgraded database.
 - Pages and lists are sent compressed, so they load faster on other PCs. The Jobs page goes from about 620 KB to 170 KB.
 
 ### Fixed
