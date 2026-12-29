@@ -7,8 +7,8 @@ const path = require('node:path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'templates', 'index.html'), 'utf8');
 const m = html.match(/\/\* roll-tracker-logic:start \*\/([\s\S]*?)\/\* roll-tracker-logic:end \*\//);
 assert.ok(m, 'roll-tracker-logic markers not found in templates/index.html');
-const {rtRowAction, rtNeedText, rtEpcTail, rtNextOpen, rtDefaultName, rtPick, rtGroups, rtGroupPath, rtGroupOpen} =
-  new Function(m[1] + '; return {rtRowAction, rtNeedText, rtEpcTail, rtNextOpen, rtDefaultName, rtPick, rtGroups, rtGroupPath, rtGroupOpen};')();
+const {rtRowAction, rtNeedText, rtEpcTail, rtNextOpen, rtDefaultName, rtPick, rtGroups, rtGroupPath, rtGroupOpen, rtLoadAsk, rtLoadLines, rtStopText, rtMinutes} =
+  new Function(m[1] + '; return {rtRowAction, rtNeedText, rtEpcTail, rtNextOpen, rtDefaultName, rtPick, rtGroups, rtGroupPath, rtGroupOpen, rtLoadAsk, rtLoadLines, rtStopText, rtMinutes};')();
 
 test('pending with nothing picked needs printer and name', () => {
   assert.deepStrictEqual(rtRowAction('pending', {}, true), {kind: 'start', ready: false, missing: {printer: true, name: true}});
@@ -27,6 +27,12 @@ test('running needs only a name', () => {
 test('done has no action', () => {
   const a = rtRowAction('done', {}, true);
   assert.strictEqual(a.kind, null); assert.strictEqual(a.ready, false);
+});
+test('a lined-up roll starts with its printer picked, until someone picks another or none', () => {
+  assert.strictEqual(rtPick(undefined, 'Sam', 'P2').printer, 'P2');
+  assert.strictEqual(rtPick({printer: 'P1'}, 'Sam', 'P2').printer, 'P1');
+  assert.strictEqual(rtPick({printer: ''}, 'Sam', 'P2').printer, '');
+  assert.strictEqual(rtPick({}, 'Sam', null).printer, undefined);
 });
 test('rtNeedText wording', () => {
   assert.strictEqual(rtNeedText(9, {printer: true, name: true}), 'Roll 9: pick a printer and your name first.');
@@ -112,4 +118,26 @@ test('rtGroupOpen: big jobs open only what is running or selected', () => {
   assert.strictEqual(rtGroupOpen(ten, r => r.roll_number === 3 ? 'running' : 'done', 50, true), true);
   assert.strictEqual(rtGroupOpen(ten, st('pending'), 50, false), true);
   assert.strictEqual(rtGroupOpen(ten, st('done'), 50, false), false);
+});
+
+test('rtLoadAsk words the question for a start and for a switch', () => {
+  const a = rtLoadAsk({kind: 'start', label: 'DB2', printer: 'P1', roll_number: 5, from: 1, to: 1500, had: 'DB1'}, '123_DB2.xlsx');
+  assert.strictEqual(a.title, 'Load DB2 on P1'); assert.strictEqual(a.ok, 'DB2 is loaded');
+  assert.strictEqual(a.text, 'Roll 5 prints records 1\u20131,500 of DB2 (123_DB2.xlsx). P1 last had DB1.');
+  const b = rtLoadAsk({kind: 'switch', label: 'DB2', roll_number: 4, from: 1, to: 100, at: 201, had: 'DB1'});
+  assert.strictEqual(b.ok, 'Yes, I switched to DB2');
+  assert.strictEqual(b.text, 'Roll 4 starts in DB1 and ends in DB2. From label 201 on, it should be records 1\u2013100 of DB2.');
+});
+test('rtLoadLines puts what needs doing first', () => {
+  const l = [['ok', 1], ['switch', 2], ['soon', 3], ['check', 4], ['check', 3]].map(([state, roll_number]) => ({state, roll_number}));
+  assert.deepStrictEqual(rtLoadLines(l).map(x => x.state + x.roll_number), ['check3', 'check4', 'switch2', 'soon3', 'ok1']);
+});
+
+test('rtStopText: reason and damaged labels, either one or neither', () => {
+  assert.strictEqual(rtStopText({reason: 'Label jam', damaged: 1200}), 'Label jam \u00b7 1,200 damaged');
+  assert.strictEqual(rtStopText({reason: 'End of day', damaged: 0}), 'End of day');
+  assert.strictEqual(rtStopText({reason: null, damaged: null}), '');
+});
+test('rtMinutes', () => {
+  assert.deepStrictEqual([0, 59, 60, 135].map(rtMinutes), ['0 min', '59 min', '1 h', '2 h 15 min']);
 });

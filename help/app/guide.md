@@ -86,16 +86,47 @@ Everyone sees the reason. **Change** updates it. **Resume job** ends the hold.
 ### Track rolls {#rolls}
 
 1. Open **Roll tracking** and pick the job.
-2. Pick the printer and your name beside the roll, then press **Start** when it goes on the printer.
+2. Pick the printer and your name beside the roll, then press **Start** when it goes on the printer. The [start checks](#help/guide/roll-start) open.
 3. Press **Complete** when it's done and checked. The next roll is filled in with the same printer, so check it before you press Start.
 
 If the job has more than one database file, rolls are listed under their file (**DB1**, **DB2**). Record numbers start again at 1 in each file, so load the file shown on the roll. Jobs with over 100 rolls fold into groups; press a group to open it.
 
+Those jobs also show a **Database** box above the rolls. It says which file each printer should have loaded and when the next change comes.
+
+- **Load DB2 on Printer 1** opens when you start, move or resume a roll and that printer had something else last. Load the file, then press **DB2 is loaded**.
+- When a roll runs over into the next file, press **I switched to DB2** after you change it. You can't complete the roll until someone has.
+- **Check now** means nobody has said the right file is on that printer. Look at the printer first, then confirm it.
+- **Report a problem** starts an important note on the roll.
+
 Click a roll number to see its serials, first and last EPC and notes.
 
-Stopping before a roll is done? Press **Stop** beside the roll and say where it stopped. Press **Resume** to carry on.
+Stopping before a roll is done? Press **Stop** beside the roll and pick why. You can also say where it stopped and how many labels were damaged. Press **Resume** to carry on.
 
 **Reopen** (beside a finished roll) and **Reset** (in the details of a started one) undo a roll. Ask your Encoding Lead first.
+
+### Line up rolls for each printer {#lineup}
+
+**Printer line-up** has a column for each printer: what it is running, then the rolls that come next.
+
+1. Drag a job from **Not lined up** to a printer. Drop it on the top or bottom half of another card to go before or after it.
+2. To move one roll, drag its number. On a tablet, or for part of a long job, press **Move**.
+3. To take rolls out, drag them back to **Not lined up**.
+
+Lining up doesn't start a roll. In **Roll tracking**, a lined-up roll has its printer already picked. When it starts, it leaves the line. **Reset** puts it back.
+
+### Start a roll {#roll-start}
+
+**Start** opens the checks for the roll. They pass in order:
+
+1. **Ribbon:** load the ribbon shown, then press **Loaded**.
+2. **First tag:** print the first label and scan it. No scanner? Type the last 5 of its EPC and press **Check**.
+3. Press **Start roll**.
+
+The tag has to be from this roll. If it isn't, the window says which roll or job it's from. GO2 tags are only checked against the job.
+
+A job with no ribbon or no EPCs skips that check. **Can't do a check?** starts the roll without it once you pick why. The job's history keeps what was checked and what wasn't.
+
+**Resume** and **Reopen** don't ask again.
 
 ### What the statuses mean {#statuses}
 
@@ -195,6 +226,7 @@ Nothing here creates a job.
 - **Print roll sheet:** a roll tracker or checklist from details you type in.
 - **Encoding database:** Serial, UPC and EPC files. A new range is recorded, so it's never used again. Pick the **EPC filter value** here too.
 - **Roll tracker from data file:** cuts a job's data file into rolls. Check the preview before you replace the tracker.
+- **Why rolls stopped:** each month's stops by reason, with the time and damaged labels.
 - **Serial numbers:** look up every range used for a UPC. Only the Encoding Lead reserves or records serials.
 
 **Customer data sheets** is for a customer whose labels carry their own numbers instead of a UPC. Set the columns and the first serial once. New job then picks the sheet when you type that customer. It shows the saved prefix and the next label's numbers, so nothing is made up or typed again.
@@ -208,7 +240,7 @@ Mostly for the Encoding Lead.
 | Section | What's there |
 |---|---|
 | Backups | Back up now, check the latest backup, and the schedule |
-| Printers | Printer names for Roll tracking |
+| Printers | Printer names for Roll tracking, and the checks before a roll starts |
 | This PC | Your name, roll sheet printing and Open folder setup |
 | Appearance | Themes |
 | Encoder names | The names encoders pick in Roll tracking and New job |
