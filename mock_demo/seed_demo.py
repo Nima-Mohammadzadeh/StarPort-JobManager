@@ -109,6 +109,12 @@ def printer(j, n, name, who, loaded=None):
     post(f"/api/jobs/{j}/rolls/{n}/printer", {"printer": name, "operator": who, "loaded": loaded, "checks": CHECKED})
 
 
+# Questions on jobs: two open, one answered.
+post(f"/api/jobs/{b}/questions", {"to": "Sam", "body": "Is the gold ribbon right for this one?", "who": "Dana"})
+post(f"/api/jobs/{a}/questions", {"to": "Dana", "body": "Which lot number goes on the box for roll 4?", "who": "Priya", "roll_number": 4})
+post(f"/api/jobs/{ids[2]}/questions", {"to": "Sam", "body": "Is the chip 128 bit?", "who": "Dana"})
+post(f"/api/questions/{c.get(f'/api/jobs/{ids[2]}').get_json()['questions'][0]['id']}/answer", {"answer": "Yes, 128 bit.", "who": "Sam"})
+
 # The names and printers Roll tracking offers.
 post("/api/settings", {"encoders": "Sam\nPriya\nDana", "printers": "P1\nP2\nP3\nP4\nP5"})
 
@@ -371,6 +377,13 @@ if up1:
     post(f"/api/proofs/versions/{up3['version_id']}/approve",
          {"on": f"{datetime.now():%Y-%m-%d}", "by": "Kim Alvarez", "reference": "Email from Kim, new price line"}, headers={"X-Operator": "Dana"})
 print("proofs seeded")
+
+# Job history: details changed by two people, one of them twice.
+edited = post("/api/jobs", {"job_type": "special", "customer": "Acme Apparel", "title": "Hem sticker", "job_ticket": "40196", "quantity": 1000, "lpr": 500,
+                            "label_size": "2 x 1", "inlay_type": "Monza R6", "due_date": "2027-01-08", "created_by": "Sam"})
+if edited:
+    for who, change in (("Dana", {"po_number": "88213", "inlay_type": "EOS-241"}), ("Sam", {"due_date": "2027-01-12"}), ("Sam", {"due_date": "2027-01-15"})):
+        c.patch(f"/api/jobs/{edited['job']['id']}", json=change, headers={"X-Operator": who})
 
 # Tools > Customer data sheets: one that a job uses.
 key = post("/api/custom-sheets", {"customer": "Northline Labs", "first_serial": 1201, "epc_column": "EPC", "operator": "Dana", "columns": [

@@ -9,7 +9,7 @@ PNG = b"\x89PNG\r\n\x1a\n" + b"photo"
 NEW_COLUMNS = ("ribbon", "material", "ribbon_color", "proof_status", "proof_facts", "proof_pf", "proof_at", "proof_kept", "ready_state", "ready_at", "proof_id", "epc_filter")
 NEW_TABLES = ("data_files", "stock_parts", "attention_hidden", "proof_log", "proof_versions", "proofs", "inlays", "job_holds", "job_ready", "roll_stops",
               "custom_sheets", "help_tips", "help_tip_history", "help_images", "help_feedback",
-              "proof_tracked", "proof_followups", "proof_followup_log", "proof_files", "printer_loads", "roll_lineup", "printer_cleanings")
+              "proof_tracked", "proof_followups", "proof_followup_log", "proof_files", "printer_loads", "roll_lineup", "printer_cleanings", "job_questions")
 REBUILT = {"btw_templates": "refilled from the template folders", "_meta": "only says when the database was made"}
 
 
@@ -105,6 +105,8 @@ def work(jm, cl, n):
     sql(jm, "INSERT INTO job_ready (job_id, line, done_at) VALUES (?, 'material', '2026-01-01 00:00:00')", job)
     sql(jm, "INSERT INTO printer_loads (ts, printer, job_id, roll_number, file) VALUES ('2026-01-01 00:00:00', 'P1', ?, 1, '0:1')", job)
     sql(jm, "INSERT INTO roll_stops (job_id, roll_number, reason, stopped_at) VALUES (?, 1, 'Label jam', '2026-01-01 00:00:00')", job)
+    sql(jm, "INSERT INTO job_questions (job_id, roll_number, asked_to, asked_by, body, asked_at, answer, answered_by, answered_at, seen_at)"
+            " VALUES (?, 1, 'Sam', 'Dana', 'x', '2026-01-01 00:00:00', 'y', 'Sam', '2026-01-01 00:00:01', '2026-01-01 00:00:02')", job)
     item = ("Acme", f"Item {n}")
     sql(jm, "INSERT INTO proof_tracked (id, customer, item, added_at) VALUES (?, ?, ?, '2026-01-01 00:00:00')", n, *item)
     sql(jm, "INSERT INTO proof_followups (tracked_id, status, note, updated_at) VALUES (?, 'open', 'x', '2026-01-01 00:00:00')", n)
@@ -143,7 +145,7 @@ def test_a_new_table_needs_a_decision_in_restore(jm, cl):
     known = {"_meta", "app_settings", "jobs", "job_rolls", "job_notes", "job_additions", "job_holds", "job_ready", "roll_stops", "activity", "btw_templates",
              "serial_allocations", "sheet_serials", "custom_sheets", "stock_parts", "attention_hidden", "proofs", "proof_versions", "proof_log",
              "data_files", "inlays", "help_tips", "help_tip_history", "help_images", "help_feedback",
-             "proof_tracked", "proof_followups", "proof_followup_log", "proof_files", "printer_loads", "roll_lineup", "printer_cleanings"}
+             "proof_tracked", "proof_followups", "proof_followup_log", "proof_files", "printer_loads", "roll_lineup", "printer_cleanings", "job_questions"}
     assert set(tables(jm)) == known
 
 

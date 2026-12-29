@@ -50,6 +50,12 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Ready to run: those jobs get one more check, **First label**. Someone other than the person who printed the sample looks at it, and their name is saved. It asks again when the size, inlay or proof changes. New jobs that haven't started yet get it too. Settings has a switch to turn it off.
 - Needs attention lists open jobs whose template was replaced after it was copied into the job. **Use new one** swaps in the new template and keeps the old copy in the job, under Files. The job and the template's own page show it too.
 - A job that has started is only warned, never swapped. If someone edited the job's copy by hand, the app says so and asks first. **Keep this copy** hides the warning until the template changes again.
+- Jobs: when nobody has used a PC for an hour or more, the screen shows what others changed since then: new jobs, holds, moved due dates and finished jobs. Click a ticket to open it, or **Clear all**. Each PC keeps its own list.
+- Jobs: a job has a History section, also in Roll tracking. An edit shows the old and new value of each detail with the name and time, and **Put back** returns the old value. It goes through the same checks as Edit. Quantity and labels per roll are only shown. Edits made before this update don't have their old values.
+- Activity: an edit says what changed, such as "Due date Jan 8 to Jan 15".
+- Job details and Roll tracking say who else has the job open or is editing it, by the name set on their PC. It is only a warning: nobody is locked out. It goes away when they close the job, or within 2 minutes if their PC drops off.
+- Edit job: if someone else saves the job while you are typing, the window shows what they changed before you can save. Boxes you didn't touch take their change. For a box you both changed, you choose.
+- Jobs: ask one person a question about a job or a roll. Type it where notes go, press Ask someone and pick a name. It stays in Needs attention until it is answered, on top for that person. The answer goes back to whoever asked and stays on the job.
 
 ### Changed
 - Proof builder: the rewind box under Print settings is now a list under Encoding. A rewind already typed as words, such as "Out, top first", is kept. Anything else, such as a position number, has to be picked again.

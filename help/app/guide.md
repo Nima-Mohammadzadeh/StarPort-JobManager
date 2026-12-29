@@ -27,12 +27,33 @@ search or status unticks the jobs it hides.
 
 ### Needs attention {#attention}
 
-The list on **Jobs** shows what is stuck: rolls left running overnight, finished jobs not marked complete, holds, jobs due soon, missing proofs, old templates and late jobs.
+The list on **Jobs** shows what is stuck: rolls left running overnight, finished jobs not marked complete, holds, jobs due soon, missing proofs, questions, old templates and late jobs.
 
 1. Press the button on a line to deal with it.
 2. Not now? Press **Later**. That hides the line for everyone, so pick how long.
 
 **Hidden** brings a line back early.
+
+A question has no **Later**. It stays until someone answers it.
+
+### Ask someone about a job {#ask}
+
+1. Open the job, or the roll in **Roll tracking**. Type the question where you would type a note.
+2. Press **Ask someone…**, pick who should answer and press **Ask**.
+
+- The question sits in **Needs attention**. On a PC set to that person's name it says **For you** and goes on top.
+- Anyone who knows the answer can press **Answer**.
+- The answer shows in your **Needs attention** until you press **Got it**. It stays on the job, under **Notes**.
+
+The app knows whose PC it is by the name last used on it. Change it in **Settings**, **This PC**.
+
+### What changed while you were away {#away}
+
+When a PC hasn't been used for an hour or more, **Jobs** shows what others changed since then: new jobs, holds, moved due dates and finished jobs.
+
+- Click a ticket to open the job.
+- **Clear all** empties the list on this PC only. A list nobody clears goes after a week.
+- Changes made under this PC's own name are left out. So is anything that is no longer true, like a hold that has ended.
 
 ### Due date calendar {#calendar}
 
@@ -51,8 +72,11 @@ Click a job to open it on the right.
 - The main button is the job's next step.
 - Completing a job with rolls not done? Pick **Mark rolls complete** or **Leave not complete**. **✕** goes back.
 - **Edit** changes the ticket details.
+- A line at the top says who else has the job open or is editing it. You can still work on it, but talk to them first. The line goes away by itself, within 2 minutes if their PC was switched off.
+- If someone else saves the job while you are editing it, the Edit window shows what they changed before you can save. Press **Use theirs** to drop your change to a box.
 - **⋯** has Put on hold, Print roll sheet, Print packing list, Add data, Add to priority, Archive and Set status.
 - **Notes** are for the next person. Tick **Important** to show one at the top of Roll tracking.
+- **History** lists what happened to the job, with the old and new value of each changed detail. **Put back** returns the old value. Quantity and labels per roll are only shown, because the serials and data files go with them.
 - **Files** has the job's files. Click a path to copy it for BarTender.
 
 ### Find a ticket from any screen {#find-ticket}

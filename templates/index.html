@@ -175,10 +175,20 @@ table.jobs{width:100%;border-collapse:collapse}
 @media (max-width:560px){.rdy-a{grid-column:2/-1;justify-content:flex-start;max-width:none}}
 .rs-scan{grid-column:2/-1;display:flex;gap:8px}.rs-scan .i{flex:1;min-width:0;min-height:44px;font-size:16px}.rs-scan .btn{min-height:44px;min-width:96px;justify-content:center}.rs-later{opacity:.6}.rs-note{display:block;margin-top:2px}#ov-rstart li:focus{outline:none}.rdy-l .rs-big{font-size:16px;font-weight:600;color:var(--ink)}#ov-rstart .rdy-l{padding:12px 0}#ov-rstart .rdy-l:first-child{border-top:0}
 .hold-rs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.hold-rs .btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-fill)}
+.attn-kind.k-question{background:var(--blue-soft);color:var(--blue)}
+.attn-row.mine{box-shadow:inset 3px 0 0 var(--blue)}
 .attn-w{font-size:13.5px;min-width:0}.attn-w small{display:block;color:var(--muted);font-size:12.5px}
 .attn-tk{background:none;border:0;padding:0;font:inherit;font-weight:700;font-family:var(--data);color:var(--ink);cursor:pointer;text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:2px}
 .attn-tk:hover{color:var(--accent)}
 .attn-more{padding:6px 14px}
+/* what others changed while nobody was at this PC (static/changes.js) */
+.news{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);margin:0 0 12px;padding:8px 14px}
+.news[hidden]{display:none}
+.news-hd{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin-bottom:4px}
+.news-hd .sub{flex:1;margin:0}
+.news-row{display:grid;grid-template-columns:84px minmax(0,1fr);gap:10px;align-items:center;padding:4px 0}
+.news-row .attn-tk{padding:2px 0;margin-right:4px}
+.news .attn-link{padding-left:0}
 .attn-hid{background:var(--sunk)}
 .attn-hid .attn-row{grid-template-columns:104px minmax(0,1fr) auto}
 .attn-later{position:relative}
@@ -211,6 +221,9 @@ table.jobs{width:100%;border-collapse:collapse}
 .kv div{min-width:0}
 .kv dd{margin:1px 0 0;word-break:break-word}
 .path{font-family:var(--data);border:1px solid var(--line);border-radius:var(--r);word-break:break-all;color:var(--muted)}
+.who-open{background:var(--blue-soft);color:var(--blue);border-radius:var(--r);padding:6px 12px;font-size:13px;font-weight:600;margin:8px 0;overflow-wrap:anywhere}
+.who-open[hidden]{display:none}.who-open.edit{background:var(--amber-soft);color:var(--amber-ink)}#jp-who{margin:8px 14px}
+.e-saved ul{margin:4px 0 0;padding-left:18px}.e-saved li{margin:4px 0;white-space:pre-line;overflow-wrap:anywhere}
 .warnbox{background:var(--amber-soft);color:var(--amber-ink);border-radius:var(--r);padding:8px 12px;font-size:13px;margin:8px 0}
 
 .progress{height:6px;border-radius:var(--r-xs);overflow:hidden;margin-bottom:12px}
@@ -483,8 +496,12 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 .feed{background:var(--surface);border:1px solid var(--line);position:sticky;top:72px;max-height:calc(calc(100vh / var(--z,1)) - 92px);display:flex;flex-direction:column}
 .seg.sm button{padding:3px 9px;font-size:12px}
 .feed-list{overflow:auto;padding:4px 0}
-.fi{display:block;width:100%;text-align:left;background:none;border:0;border-left:3px solid var(--line);cursor:pointer;line-height:1.35}
-.fi:hover{background:var(--sunk)}
+.fi{display:block;width:100%;text-align:left;background:none;border:0;border-left:3px solid var(--line);line-height:1.35}
+.chg{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:2px 8px;align-items:center;padding:2px 0;min-height:28px}
+.chg .cf{color:var(--muted)}
+.chg .cv{overflow-wrap:anywhere}
+.chg .cv span{display:-webkit-inline-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;vertical-align:bottom}
+.feed-list.hist{max-height:340px;border:1px solid var(--line);border-radius:var(--r)}
 .fi .meta{display:block;color:var(--muted);margin-top:2px}
 .fi.k-created,.fi.k-upload,.fi.k-template{border-left-color:var(--accent)}
 .fi.k-roll{border-left-color:var(--green)}
@@ -504,7 +521,7 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 .af .when{text-align:right;font-size:11.5px;color:var(--muted);line-height:1.5;white-space:nowrap}
 .af .when .op{display:block;max-width:90px;overflow:hidden;text-overflow:ellipsis;color:var(--ink);opacity:.75}
 .af .l2{display:block;color:var(--muted);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.af.k-note .l2,.af.k-note_important .l2{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.af.k-note .l2,.af.k-note_important .l2,.af.k-note_question .l2,.af.k-note_answer .l2{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .af .dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px;vertical-align:1px;flex:none}
 .af.k-note_important .dot{background:var(--amber)}
 .af.k-deleted .dot,.af.k-print_failed .dot,.af.k-serial_conflict .dot{background:var(--red)}
@@ -527,7 +544,7 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 .composer .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:1px solid #EEF1F1}
 .composer select{width:auto;padding:4px 8px}
 .composer label.ck{display:flex;gap:5px;align-items:center;font-size:13px}
-.composer .btn{margin-left:auto}
+.composer .btn{margin-left:auto}.composer .btn+.btn{margin-left:0}
 .note{border-bottom:1px solid #EEF1F1;padding:8px 0;font-size:13.5px}
 .note:last-child{border-bottom:0}
 .note .m{font-size:12px;color:var(--muted);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -536,6 +553,12 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 .note .m .acts button{background:none;border:0;color:var(--muted);cursor:pointer;font-size:12px;padding:2px 5px;border-radius:var(--r-sm)}
 .note .m .acts button:hover{background:var(--sunk);color:var(--ink)}
 .note p{margin:3px 0 0;white-space:pre-wrap;word-break:break-word}
+.note.asked{background:var(--blue-soft);margin:0 -8px;padding:8px;border-left:3px solid var(--blue)}
+.note.asked .m,.note.asked .m .acts button{color:var(--ink-2,var(--ink))}
+.note .ans{margin:6px 0 0;padding-left:10px;border-left:3px solid var(--green)}
+.note .ans p{margin:0}
+.note.asked>p{color:var(--ink)}.note.asked>.btn{margin-top:6px}
+.qw-q{margin:0;padding:8px 10px;background:var(--sunk);border-radius:var(--r);white-space:pre-wrap;overflow-wrap:anywhere;max-height:30vh;overflow:auto}
 .note.important{background:#FBF3E2;margin:0 -8px;padding:8px;border-left:3px solid var(--amber);border-bottom-color:#F3E3C0}
 .helper-state{font-size:13.5px}
 .uprow{display:flex;gap:6px;align-items:center;margin-top:10px;flex-wrap:wrap}
@@ -1593,6 +1616,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 <link rel="stylesheet" href="/static/customer.css">
 <script src="/static/proofs/label-engine.js"></script>
 <script src="/static/proofs/label-fonts.js"></script>
+<script src="/static/changes.js"></script>
 </head>
 <body>
 <aside class="sidenav" id="sidenav" aria-label="Main">
@@ -1659,6 +1683,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     </div>
     <div class="stabs views" id="views" role="group" aria-label="Saved views" hidden></div>
     <div class="loaderr" id="jobs-err" role="alert" hidden></div>
+    <section class="news" id="news" aria-label="What others changed since this PC was last used" hidden></section>
     <div class="with-feed">
       <div class="attn" id="attn" hidden></div>
       <div class="tablewrap jobs-wrap"><table class="jobs" id="jobs-table">
@@ -2151,6 +2176,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 <aside class="job-pane" id="job-pane" aria-labelledby="jm-title" tabindex="-1">
   <div class="jp-resize" id="jp-resize" role="separator" aria-orientation="vertical" aria-label="Resize job details" title="Drag to resize, double-click to reset"></div>
   <div class="jp-top" id="d-top"></div>
+  <div class="who-open" id="jp-who" role="status" hidden></div>
   <div class="d-head" id="d-head"></div>
   <div class="jm-body" id="d-body"></div>
 </aside>
@@ -2266,6 +2292,8 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 <div class="ov" id="ov-edit"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="e-title">
   <div class="m-head"><h2 id="e-title">Edit job</h2><a class="help-q" href="#help/jm/wrong-details" title="Help for this screen" aria-label="Help for this screen">?</a><button class="btn quiet x" onclick="closeOv('ov-edit')" aria-label="Close">✕</button></div>
   <div class="m-body">
+    <div class="who-open" id="e-who" role="status" hidden></div>
+    <div class="warnbox e-saved" id="e-saved" role="alert" hidden></div>
     <div class="warnbox">Changing customer, label size, PO or ticket updates the record only. The folder on Z: keeps its name. UPC and quantities can't change after creation because the serials are already allocated.</div>
     <div class="grid3" style="margin-top:12px">
       <label class="f">Job ticket #<input class="i" id="e-job_ticket"></label>
@@ -2293,6 +2321,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 <div class="ov" id="ov-add"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="ad-title">
   <div class="m-head"><h2 id="ad-title">Add data</h2><a class="help-q" href="#help/guide/add-data" title="Help for this screen" aria-label="Help for this screen">?</a><button class="btn quiet x" onclick="closeOv('ov-add')" aria-label="Close">✕</button></div>
   <div class="m-body">
+    <div class="who-open" id="ad-who" role="status" hidden></div>
     <p class="sub" style="margin:0 0 12px" id="ad-intro"></p>
     <div class="grid3">
       <label class="f">Labels to add<span class="hint">Exactly how many more to encode</span><input class="i data" id="ad-qty" inputmode="numeric" autocomplete="off"></label>
@@ -2395,6 +2424,18 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     <label class="f">Name<input class="i" id="nm-input" list="dl-names" maxlength="40" autocomplete="off"></label></div>
   <div class="m-foot"><span class="msg" id="nm-msg"></span><button class="btn" id="nm-cancel">Cancel</button><button class="btn primary" id="nm-ok">OK</button></div>
 </div></div>
+
+<!-- Ask someone a question on a job, or answer one -->
+<div class="ov" id="ov-question"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="qw-title">
+  <div class="m-head"><h2 id="qw-title"></h2><a class="help-q" href="#help/guide/ask" title="Help for this screen" aria-label="Help for this screen">?</a></div>
+  <div class="m-body stack">
+    <div id="qw-about"><p class="qw-q" id="qw-body"></p></div>
+    <label class="f" id="qw-to-f">Who should answer<input class="i" id="qw-to" list="dl-ask" maxlength="40" autocomplete="off" placeholder="Pick a name or type one"></label>
+    <label class="f"><span id="qw-text-l"></span><textarea class="i" id="qw-text" rows="4" maxlength="1000"></textarea></label>
+    <label class="f">Your name<input class="i" id="qw-name" list="dl-names" maxlength="40" autocomplete="off"></label></div>
+  <div class="m-foot"><span class="msg" id="qw-msg" role="alert"></span><button class="btn" id="qw-cancel">Cancel</button><button class="btn primary" id="qw-ok"></button></div>
+</div></div>
+<datalist id="dl-ask"></datalist>
 
 <!-- Why is this job on hold? -->
 <div class="ov" id="ov-hold"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="hd-title">
@@ -2667,6 +2708,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 <div id="toasts" role="status" aria-live="polite"></div>
 <div id="notices" role="status" aria-live="polite"></div>
 
+<script src="/static/job-open.js"></script>
 <script>
 /* ───────────────────────── helpers ───────────────────────── */
 const $ = s => document.querySelector(s);
@@ -3960,7 +4002,7 @@ async function proofImportRun(btn) {
 
 /* ───────────────────────── drawer ───────────────────────── */
 let OPEN_SEQ = 0, NAV_ID = null;
-const FOLD = {notes: true, info: true, files: false};   // which drawer sections are open (kept between jobs)
+const FOLD = {notes: true, history: false, info: true, files: false};   // which drawer sections are open (kept between jobs)
 async function openJob(id, keepRoll) {
   const seq = ++OPEN_SEQ;                              // quick J/K presses: only the last request renders
   NAV_ID = id;
@@ -3976,7 +4018,7 @@ async function openJob(id, keepRoll) {
   if (!wasOpen) JOB_OPENER = document.activeElement;
   renderDrawer(keepRoll);
   pane.classList.add('on'); document.body.classList.add('pane-open'); syncPaneMode();
-  placeResizer();
+  placeResizer(); whoTick();
   pane.scrollTop = top;
   const row = document.querySelector(`#jobs-body tr[data-id="${id}"]`);
   if (row) row.scrollIntoView({block: 'nearest'});
@@ -4147,14 +4189,15 @@ function renderDrawer(keepRoll) {
     </div>`;
 
   const kv = (k, v, cls = '') => `<div><dt>${k}</dt><dd class="${cls}">${v === '' || v == null ? '—' : v}</dd></div>`;
-  const fold = (key, title, right, body) => `<details class="d-sec d-fold" ${FOLD[key] ? 'open' : ''} ontoggle="FOLD.${key}=this.open"><summary><span>${title}</span>${right ? `<span class="r">${right}</span>` : ''}</summary><div class="d-fold-body">${body}</div></details>`;
+  const fold = (key, title, right, body) => `<details class="d-sec d-fold" ${FOLD[key] ? 'open' : ''} ontoggle="FOLD.${key}=this.open;if(this.open&&'${key}'==='history')loadPaneHistory()"><summary><span>${title}</span>${right ? `<span class="r">${right}</span>` : ''}</summary><div class="d-fold-body">${body}</div></details>`;
   let h = '<div class="jm-col">' + jobWarnHtml(j.id);
   if (j.folder_path && !folder_exists) h += `<div class="warnbox">The job folder can't be reached from the server right now.</div>`;
   if (j.notes) h += `<div class="ticketnote"><b>Notes from the ticket</b>${esc(j.notes)}</div>`;
 
   if (CURRENT.proof) h += `<section class="d-sec"><h3 class="pp-h">Proof</h3>${jobProofHtml(CURRENT.proof)}</section>`;
 
-  h += fold('notes', `Notes <span class="cnt">${CURRENT.notes.length}</span>`, '', `${composerHtml('d', rolls)}<div id="d-notes">${notesHtml(CURRENT.notes)}</div>`);
+  h += fold('notes', `Notes <span class="cnt">${CURRENT.notes.length + CURRENT.questions.length}</span>`, '', `${composerHtml('d', rolls)}<div id="d-notes">${notesHtml(CURRENT.notes, CURRENT.questions)}</div>`);
+  h += fold('history', 'History', '', `<div class="feed-list hist" id="d-history">${HISTORY.job === j.id ? HISTORY.html : ''}</div>`);
 
   const info = j.job_type === 'special' ? [
     kv('Quantity', fmt(j.quantity), 'num'), kv('Overage', j.overage_pct ? '+' + j.overage_pct + '%' : 'None'), kv('Labels per roll', fmt(j.lpr), 'num'),
@@ -4767,16 +4810,20 @@ function openEdit() {
   EDIT_FIELDS.forEach(f => $('#e-' + f).value = (f === 'ribbon' ? j.ribbon_text : j[f]) || ''); $('#e-title_').value = j.title || ''; $('#e-msg').textContent = '';
   $('#e-due_date').value = E_DUE = dueIso(j.due_date || '') || '';   // the box is blank unless it gets YYYY-MM-DD
   setRibbonFields('e', j.material, j.ribbon_color);
-  openOv('ov-edit');
+  openOv('ov-edit'); editStart(j);
 }
 async function saveEdit(btn) {
   const body = {title: $('#e-title_').value}; EDIT_FIELDS.forEach(f => body[f] = $('#e-' + f).value);
   if (body.due_date === E_DUE) delete body.due_date;
   body.material = $('#e-material').value; body.ribbon_color = $('#e-colored').checked ? $('#e-rcolor').value.trim() : '';
   if ($('#e-colored').checked && !body.ribbon_color) return $('#e-msg').textContent = 'Pick the colored ribbon, or untick Colored ribbon';
-  btn.disabled = true;
+  body.was = EDITING.was;   // so the server can tell when someone else saved in between
+  btn.disabled = true; EDITING.saving = true;
   try { await api('/api/jobs/' + CURRENT.job.id, {method: 'PATCH', body}); closeOv('ov-edit'); toast('Changes saved'); openJob(CURRENT.job.id); refreshList(); }
-  catch (e) { $('#e-msg').textContent = e.message; } finally { btn.disabled = false; }
+  catch (e) {
+    $('#e-msg').textContent = e.message;
+    if (e.data && e.data.saved) { editNews(e.data.saved); $('#e-msg').textContent = 'Not saved yet. Read what changed at the top, then press Save changes again.'; }
+  } finally { btn.disabled = false; EDITING.saving = false; }
 }
 
 /* ───────────────────────── add data to an existing job ───────────────────────── */
@@ -6445,10 +6492,12 @@ function composerHtml(ctx, rolls, sel = '') {
         <option value="">Whole job</option>${(rolls || []).map(r => `<option value="${r.roll_number}" ${String(sel) === String(r.roll_number) ? 'selected' : ''}>Roll ${r.roll_number}</option>`).join('')}
       </select>
       <label class="ck"><input type="checkbox" id="${ctx}-note-imp"> Important</label>
+      <button class="btn sm" onclick="askSomeone('${ctx}')" title="Give this to one person. It stays in Needs attention until it is answered.">Ask someone…</button>
       <button class="btn sm primary" onclick="addNote('${ctx}')">Add note</button>
     </div></div>`;
 }
-function notesHtml(notes) {
+function notesHtml(notes, questions = []) {
+  if (questions.length) return questionsHtml(questions) + (notes.length ? notesHtml(notes) : '');
   if (!notes || !notes.length) return '<div style="color:var(--muted);font-size:13px">No notes yet.</div>';
   return notes.map(n => `<div class="note ${n.important ? 'important' : ''}">
     <div class="m"><b style="color:var(--ink)">${esc(n.author || 'Someone')}</b><span>${ago(n.created_at)}</span>
@@ -6459,7 +6508,7 @@ function notesHtml(notes) {
 }
 function noteJobId(ctx) { return ctx === 'd' ? CURRENT.job.id : WORK.job.id; }
 async function addNote(ctx) {
-  const btn = $(`#${ctx}-note-body`).closest('.composer').querySelector('.btn');
+  const btn = $(`#${ctx}-note-body`).closest('.composer').querySelector('.btn.primary');
   if (btn.getAttribute('aria-busy')) return;
   const body = $(`#${ctx}-note-body`).value.trim();
   if (!body) return $(`#${ctx}-note-body`).focus();
@@ -6489,6 +6538,96 @@ function afterNoteChange() {
   if ($('#v-rolls').classList.contains('on') && WORK) { openWork(WORK.job.id); loadFloor(true); }
   if (CURRENT && jobOpen()) openJob(CURRENT.job.id);
   if ($('#v-jobs').classList.contains('on')) loadFeed();
+}
+
+/* ───────────────────────── questions on a job (questions.py) ───────────────────────── */
+/* questions-logic:start (tests/questions_test.js) */
+const qSame = (a, b) => { const k = s => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase(); return !!k(a) && k(a) === k(b); };
+/* Needs attention as this PC shows it: an answer only for the person who asked, and what is for me on top.
+   A PC with no name can't tell, so there every open question goes on top. */
+function qAttention(items, me) {
+  const out = items.filter(it => !it.question || !it.question.answered_at || qSame(it.question.asked_by, me))
+    .map(it => it.question ? {...it, mine: qSame(it.question.answered_at ? it.question.asked_by : it.question.asked_to, me)} : it);
+  const top = it => it.mine || (it.question && !String(me || '').trim());
+  return [...out.filter(top), ...out.filter(it => !top(it))];
+}
+/* Who can be asked: the encoder names, then names used lately, each once and without my own. */
+function qNames(encoders, recent, me) {
+  const out = [];
+  [...encoders, ...recent].forEach(n => { n = String(n || '').trim(); if (n && !qSame(n, me) && !out.some(x => qSame(x, n))) out.push(n); });
+  return out;
+}
+/* questions-logic:end */
+function questionsHtml(qs) {
+  return qs.map(q => `<div class="note ${q.answered_at ? '' : 'asked'}">
+    <div class="m"><b style="color:var(--ink)">${esc(q.asked_by)} asked ${esc(q.asked_to)}</b><span>${ago(q.asked_at)}</span>
+      ${q.roll_number ? `<span class="tag">Roll ${q.roll_number}</span>` : ''}
+      <span class="acts"><button onclick="questionRemove(${q.id}, ${!!q.answered_at})">Remove</button></span></div>
+    <p>${esc(q.body)}</p>${q.answered_at ? `<div class="ans"><div class="m"><b style="color:var(--ink)">${esc(q.answered_by)} answered</b><span>${ago(q.answered_at)}</span></div><p>${esc(q.answer)}</p></div>`
+      : `<button class="btn sm" onclick="questionAnswer(${q.id})">Answer</button>`}</div>`).join('');
+}
+/* Open questions at the top of Roll tracking, where the encoder is. */
+function openQuestionsHtml() {
+  return (WORK.questions || []).filter(q => !q.answered_at).map(q => `<div class="note asked" style="margin:6px 0"><div class="m"><b style="color:var(--ink)">${esc(q.asked_by)} asks ${esc(q.asked_to)}</b><span>${ago(q.asked_at)}</span>${q.roll_number ? `<span class="tag">Roll ${q.roll_number}</span>` : ''}</div>
+    <p>${esc(q.body)}</p><button class="btn sm" onclick="questionAnswer(${q.id})">Answer</button></div>`).join('');
+}
+let QW = null;      // what the question window was last opened for
+function qwOpen(o) {
+  QW = o;
+  $('#qw-title').textContent = o.title; $('#qw-about').hidden = !o.about; $('#qw-body').textContent = o.about || '';
+  $('#qw-to-f').hidden = !o.asking; $('#qw-to').value = ''; $('#qw-text-l').textContent = o.asking ? 'Question' : 'Answer';
+  $('#qw-text').value = o.text || ''; $('#qw-name').value = operator(); $('#qw-msg').textContent = '';
+  $('#qw-ok').textContent = o.asking ? 'Ask' : 'Save answer';
+  $('#dl-ask').innerHTML = qNames((META.settings.encoders || '').split('\n'), META.names || [], operator()).map(n => `<option value="${esc(n)}">`).join('');
+  openOv('ov-question');
+  setTimeout(() => $(o.asking ? '#qw-to' : '#qw-text').focus(), 30);
+}
+const qwOn = o => QW === o && $('#ov-question').classList.contains('on');
+async function qwSave() {
+  const o = QW, btn = $('#qw-ok'), msg = $('#qw-msg'); if (!o || btn.getAttribute('aria-busy')) return;
+  const to = $('#qw-to').value.trim(), text = $('#qw-text').value.trim(), who = $('#qw-name').value.trim();
+  const need = o.asking && !to ? ['#qw-to', 'Pick who should answer'] : !text ? ['#qw-text', `Write the ${o.asking ? 'question' : 'answer'}`] : !who ? ['#qw-name', 'Enter your name'] : null;
+  if (need) { msg.textContent = need[1]; $(need[0]).focus(); return; }
+  const saved = working(btn); msg.textContent = '';
+  try {
+    await api(o.url, {method: 'POST', body: o.asking ? {to, body: text, who, roll_number: o.roll} : {answer: text, who}});
+    localStorage.setItem('jm_operator', who);
+    if (o.clear) o.clear();
+    if (qwOn(o)) closeOv('ov-question');
+    toast(o.asking ? `Asked ${to}. It is in Needs attention until it is answered.` : 'Answer saved on the job');
+  } catch (e) { if (qwOn(o)) msg.textContent = e.message; else toast(e.message, true); }
+  finally { saved(); }
+  afterNoteChange(); loadAttention();
+}
+$('#qw-ok').onclick = qwSave;
+$('#qw-cancel').onclick = () => closeOv('ov-question');
+$('#ov-question').addEventListener('input', () => { $('#qw-msg').textContent = ''; });
+$('#ov-question').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); qwSave(); } });
+const qJobName = j => `${j.customer || ''} ${j.job_ticket || j.job_number || ''}`.trim();
+/* What is typed in the note box becomes the question. It is cleared only once the question is saved. */
+function askSomeone(ctx) {
+  const job = ctx === 'd' ? CURRENT.job : WORK.job, box = $(`#${ctx}-note-body`), typed = box.value;
+  qwOpen({asking: true, title: `Ask someone about ${qJobName(job)}`, text: typed.trim(), roll: +$(`#${ctx}-note-roll`).value || null, url: `/api/jobs/${job.id}/questions`,
+    clear: () => {
+      if (ctx === 'd' ? !(CURRENT && CURRENT.job.id === job.id) : !(WORK && WORK.job.id === job.id)) { if (ctx === 'd') delete NOTE_DRAFTS[job.id]; return; }
+      const b = $(`#${ctx}-note-body`); if (b && b.value === typed) { b.value = ''; if (ctx !== 'd') delete DRAFTS[ctx.slice(1)]; }
+    }});
+}
+function questionAnswer(id) {
+  const from = [CURRENT, WORK].find(d => d && (d.questions || []).some(q => q.id === id));
+  if (from) answerOpen(from.questions.find(q => q.id === id), qJobName(from.job));
+}
+function answerOpen(q, job) {
+  qwOpen({title: `${q.asked_by} asks ${q.asked_to}`, about: `${job}${q.roll_number ? ', roll ' + q.roll_number : ''}\n${q.body}`, url: `/api/questions/${q.id}/answer`});
+}
+async function questionRemove(id, answered) {
+  if (!await ask({title: 'Remove this question?', text: answered ? 'Its answer is removed too.' : 'It has not been answered yet.', ok: 'Remove', danger: true})) return;
+  try { await api('/api/questions/' + id, {method: 'DELETE', body: {answered}}); } catch (e) { toast(e.message, true); }
+  afterNoteChange(); loadAttention();
+}
+async function questionSeen(id) {
+  try { await api(`/api/questions/${id}/seen`, {method: 'POST'}); } catch (e) { toast(e.message, true); }
+  loadAttention();
 }
 
 /* ───────────────────────── uploads ───────────────────────── */
@@ -6626,7 +6765,7 @@ async function loadFloor(keepWork, live) {
   renderFloor();
   if (WORK && !keepWork) openWork(WORK.job.id, true, live);
   else if (!WORK && !WORK_WANT && $('#v-rolls').classList.contains('on') && innerWidth > 1100) {   // a desktop with nothing picked yet: open the job at the top
-    const first = document.querySelector('#floor-cards .fc'); if (first) first.click();
+    const first = document.querySelector('#floor-cards .fc'); if (first) { first.click(); WHO.auto = WORK_WANT && WORK_WANT.id; }
   }
 }
 function renderFloor() {
@@ -7075,23 +7214,25 @@ function renderWork() {
         <button class="btn" onclick="packingList(WORK)" ${rolls.length ? '' : 'disabled'}>Print packing list</button>
         <button class="btn" onclick="openJob(${j.id})">Job details</button></div>
       ${holdBand(j, "workStatus('On Hold')")}${proofBand(j)}${templateBand(j)}
-      <div class="wh-l2">${importantNotesHtml()}</div>
+      <div class="who-open" id="w-who" hidden></div>
+      <div class="wh-l2">${importantNotesHtml()}${openQuestionsHtml()}</div>
     </div>
     <div class="w-body2">
       <div class="w-rolls">${listHtml}</div>${rolls.length ? '' : rollPanelBox(null)}
     </div>`;
   if (keepTop && $('.rlist')) $('.rlist').scrollTop = keepTop;
   if (document.querySelector('#work .w-hist')) loadJobHistory(j.id);
-  playFx($('#work'));
+  playFx($('#work')); whoTick();
 }
 
 /* Notes/history tabs of one roll's details, or of the whole job when it has no rolls. */
 function notesBlockHtml(r) {
-  const {rolls, notes} = WORK, n = r ? r.roll_number : 0, was = panelOf(n).tab, tab = !r && was === 'roll' ? 'job' : was;
+  const {rolls, notes, questions = []} = WORK, n = r ? r.roll_number : 0, was = panelOf(n).tab, tab = !r && was === 'roll' ? 'job' : was;
   const rn = r ? notes.filter(n => n.roll_number === r.roll_number) : [];
-  const tabs = [...(r ? [['roll', `Roll ${r.roll_number} notes`, rn.length]] : []), ['job', 'Job notes', notes.length], ['hist', 'History']];
+  const rq = r ? questions.filter(q => q.roll_number === r.roll_number) : [];
+  const tabs = [...(r ? [['roll', `Roll ${r.roll_number} notes`, rn.length + rq.length]] : []), ['job', 'Job notes', notes.length + questions.length], ['hist', 'History']];
   const body = tab === 'hist' ? '<div class="feed-list w-hist"></div>'
-    : `${composerHtml('w' + n, rolls, tab === 'roll' && r ? r.roll_number : '')}<div class="rp-list">${tab === 'roll' && !rn.length ? `<div style="color:var(--muted);font-size:13px">No notes on roll ${r.roll_number} yet.</div>` : notesHtml(tab === 'roll' ? rn : notes)}</div>`;
+    : `${composerHtml('w' + n, rolls, tab === 'roll' && r ? r.roll_number : '')}<div class="rp-list">${tab === 'roll' && !rn.length && !rq.length ? `<div style="color:var(--muted);font-size:13px">No notes on roll ${r.roll_number} yet.</div>` : notesHtml(tab === 'roll' ? rn : notes, tab === 'roll' ? rq : questions)}</div>`;
   return `<div class="rtabs" role="tablist" aria-label="Notes and history">${tabs.map(([k, l, c]) =>
     `<button role="tab" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}" onclick="setNoteTab(${n}, '${k}')">${l}${c !== undefined ? ` (${c})` : ''}</button>`).join('')}</div>${body}`;
 }
@@ -7231,14 +7372,33 @@ async function workStatus(s, btn, reason) {
     await openWork(WORK.job.id); loadFloor(true); }
   catch (e) { if (!readyBlocked(e, WORK.job)) toast(e.message, true); }
 }
+/* A job's history: every activity line in full, and for a changed detail what it was before, with Put back. */
+async function fetchHistory(j) {
+  const d = await api('/api/activity?limit=30&job_id=' + j.id);
+  return historyHtml(d.items, j, localIso()) || '<div class="fi day">Nothing yet.</div>';
+}
 async function loadJobHistory(id) {
   try {
-    const d = await api('/api/activity?limit=30&job_id=' + id); const els = document.querySelectorAll('#work .w-hist'); if (!els.length) return;
-    const j = WORK.job, label = `${j.customer} ${j.job_ticket || j.job_number}`;
-    d.items.forEach(it => { it.message = it.message.replace(label + ': ', '').replace(label + ' ', ''); it.message = it.message.charAt(0).toUpperCase() + it.message.slice(1); });
-    els.forEach(el => { el.innerHTML = feedHtml(d.items, false) || '<div class="fi day">Nothing yet.</div>'; });
-  }
-  catch (_) {}
+    const html = await fetchHistory(WORK.job);
+    if (WORK && WORK.job.id === id) document.querySelectorAll('#work .w-hist').forEach(el => { el.innerHTML = html; });
+  } catch (_) {}
+}
+let HISTORY = {job: null, html: ''};      // the last one shown in the job pane, so a redraw doesn't blank it
+async function loadPaneHistory() {
+  const j = CURRENT && CURRENT.job; if (!j) return;
+  let html; try { html = await fetchHistory(j); } catch (e) { html = `<div class="fi day">${esc(e.message)}</div>`; }
+  if (!CURRENT || CURRENT.job.id !== j.id) return;
+  HISTORY = {job: j.id, html};
+  if ($('#d-history')) $('#d-history').innerHTML = html;
+}
+async function putBack(btn, job, activity_id, field) {
+  const who = operator() || await askName('Who is putting this back?', 'Kept in the job\'s history.'); if (!who) return;
+  btn.disabled = true;
+  try { await api(`/api/jobs/${job}/put-back`, {method: 'POST', body: {activity_id, field, operator: who}}); toast(`${btn.dataset.label} put back`); }
+  catch (e) { toast(e.message, true); }
+  if (CURRENT && jobOpen() && CURRENT.job.id === job) await openJob(job, true);
+  if (WORK && WORK.job.id === job && $('#v-rolls').classList.contains('on')) { await openWork(job); loadFloor(true); }
+  refreshList();
 }
 
 /* ───────────────────────── activity feed ───────────────────────── */
@@ -7246,21 +7406,36 @@ let FEED_FILTER = 'main';
 document.querySelectorAll('#feed-seg button').forEach(b => b.onclick = () => {
   FEED_FILTER = b.dataset.f; FEED_SHOW = FEED_PAGE; document.querySelectorAll('#feed-seg button').forEach(x => x.classList.toggle('on', x === b)); loadFeed();
 });
-function feedHtml(items, withDays = true) {
-  let h = '', lastDay = null;
-  const today = localIso();
-  items.forEach(it => {
-    const d = it.ts.slice(0, 10);
-    if (withDays && d !== lastDay) { h += `<div class="fi day">${d === today ? 'Today' : d}</div>`; lastDay = d; }
-    h += `<button class="fi k-${esc(it.kind)}" ${it.job_id && withDays ? `onclick="openJob(${it.job_id})"` : 'style="cursor:default"'}>
-      ${esc(it.message)}<span class="meta">${esc(it.actor || '')}${it.actor ? ', ' : ''}${ago(it.ts)}</span></button>`;
-  });
-  return h;
+/* change-logic:start */
+function changeValue(field, v, today) {
+  if (v === null || v === undefined || v === '') return 'empty';
+  if (typeof v === 'number') return v.toLocaleString('en-US');
+  const iso = field === 'due_date' ? dueIso(v) : null; if (!iso) return String(v);
+  const d = new Date(iso + 'T12:00'); if (isNaN(d)) return String(v);
+  return d.toLocaleDateString('en-US', {month: 'short', day: 'numeric', ...(Math.abs(d - new Date(today + 'T12:00')) < 180 * 864e5 ? {} : {year: 'numeric'})});
+}
+const changeText = (c, today) => `${c.label} ${changeValue(c.field, c.old, today)} to ${changeValue(c.field, c.new, today)}`;
+/* The line without the job's name in front. An edit's list of field names is left out: its changes name them. */
+function historyLine(it, label) {
+  let m = it.message; if (label && m.startsWith(label)) m = m.slice(label.length).replace(/^[:\s]+/, '');
+  if (it.kind === 'edited' && (it.changes || []).length && m.startsWith('changed ')) m = m.split('; ').slice(1).join('; ');
+  return m.charAt(0).toUpperCase() + m.slice(1);
+}
+/* change-logic:end */
+function changeRow(it, c, today) {
+  const v = x => `<span title="${esc(x ?? '')}">${esc(changeValue(c.field, x, today))}</span>`;
+  return `<div class="chg"><span class="cf">${esc(c.label)}</span><span class="cv">${v(c.old)} to <b>${v(c.new)}</b></span>${c.put_back
+    ? `<button type="button" class="btn sm" data-label="${esc(c.label)}" aria-label="Put back ${esc(c.label)}: ${esc(changeValue(c.field, c.old, today))}" onclick="putBack(this, ${+it.job_id}, ${+it.id}, '${esc(c.field)}')">Put back</button>` : ''}</div>`;
+}
+function historyHtml(items, job, today) {
+  const label = `${job.customer} ${job.job_ticket || job.job_number}`;
+  return items.map(it => `<div class="fi k-${esc(it.kind)}">${esc(historyLine(it, label))}${(it.changes || []).map(c => changeRow(it, c, today)).join('')}
+      <span class="meta">${esc(it.actor || '')}${it.actor ? ', ' : ''}${ago(it.ts)}</span></div>`).join('');
 }
 /* The sidebar keeps each entry to two short lines: the job, then what happened. Runs of
    updates to one job's rolls fold into one entry, and routine items (template copies,
    priority moves, edits) only show under All. Hover an entry for the full wording; the
-   job's own history (feedHtml above) still lists every entry in full. */
+   job's own history (historyHtml above) still lists every entry in full. */
 const FEED_ROUTINE = new Set(['template', 'priority', 'edited', 'proof', 'print', 'upload', 'import', 'data_added', 'serials', 'lineup', 'cleaned']);
 const FEED_PAGE = 10;
 let FEED_SHOW = FEED_PAGE;
@@ -7271,6 +7446,7 @@ function feedWhat(it) {
     const n = /—\s*([\d,]+ labels(?: in \d+ rolls?)?)/.exec(m);
     return 'New job' + (n ? ', ' + n[1] : '');
   }
+  if (it.kind === 'edited' && (it.changes || []).length) return it.changes.map(c => changeText(c, localIso())).join(', ');
   if (label && m.startsWith(label)) m = m.slice(label.length).replace(/^[:\s]+/, '');
   if (it.kind === 'template' && it.job_id) return 'Template copied into Print';
   if (!it.kind.startsWith('note')) m = m.split(' — ')[0].split('; ')[0];
@@ -7317,9 +7493,9 @@ function feedAgo(ts) {
 function feedRow(b) {
   const g = b.groups[0], top = g.items[0], job = feedJob(top);
   const all = b.groups.flatMap(x => x.items);
-  const full = all.map(i => (i.actor ? i.actor + ': ' : '') + i.message).join('\n');
+  const full = all.map(i => (i.actor ? i.actor + ': ' : '') + i.message + (i.changes || []).map(c => '\n  ' + changeText(c, localIso())).join('')).join('\n');
   const what = job ? feedLine(g) : '';
-  return `<button class="af k-${esc(top.kind)}" title="${esc(full)}" ${top.job_id ? `onclick="openJob(${top.job_id})"` : 'style="cursor:default"'}>
+  return `<button class="af k-${esc(top.kind)}" title="${esc(full)}" ${top.job_id ? `onclick="${(top.changes || []).length ? 'FOLD.history=true;' : ''}openJob(${top.job_id})"` : 'style="cursor:default"'}>
     <span class="l1"><b>${/^(note_important|deleted|print_failed|serial_conflict)$/.test(top.kind) ? '<span class="dot"></span>' : ''}${esc(job || feedWhat(top))}</b>${what ? `<span class="l2">${what}</span>` : ''}</span>
     <span class="when"><time>${esc(feedAgo(top.ts))}</time>${top.actor ? `<span class="op">${esc(top.actor)}</span>` : ''}</span></button>`;
 }
@@ -7947,8 +8123,8 @@ async function serialChange(kind) {
 /* ───────────────────────── needs attention ───────────────────────── */
 /* Lines worked out by the server (attention.py); each has one button that deals with it, and Later. */
 let ATTN = {items: [], hidden: []}, ATTN_ALL = false, ATTN_HID = false;
-const ATTN_KIND = {running: 'Left running', complete: 'All rolls done', hold: 'On hold', due: 'Due soon', proof: 'No proof', template: 'Old template', late: 'Late'};
-const ATTN_ACT = {roll: 'Open roll', complete: 'Mark complete', hold: 'Update', hold_add: 'Add reason', priority: 'Add to Priority', open: 'Open job', folder: 'Open folder', getproof: 'Get approved proof', newtemplate: 'Use new one', late: 'Show them'};
+const ATTN_KIND = {running: 'Left running', complete: 'All rolls done', hold: 'On hold', due: 'Due soon', proof: 'No proof', question: 'Question', template: 'Old template', late: 'Late'};
+const ATTN_ACT = {roll: 'Open roll', complete: 'Mark complete', hold: 'Update', hold_add: 'Add reason', priority: 'Add to Priority', open: 'Open job', folder: 'Open folder', getproof: 'Get approved proof', newtemplate: 'Use new one', answer: 'Answer', seen: 'Got it', late: 'Show them'};
 async function loadAttention() {
   try { ATTN = await api('/api/attention'); } catch (_) { return; }
   renderAttention();
@@ -7959,11 +8135,11 @@ function attnUntil(u) {
   return 'until ' + d.toLocaleDateString([], {weekday: 'short', month: 'numeric', day: 'numeric'}) + ' ' + d.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
 }
 function attnLine(it) {
-  return `<span class="attn-kind k-${it.kind}">${ATTN_KIND[it.kind] || ''}</span>
+  return `<span class="attn-kind k-${it.kind}">${it.question && it.mine ? (it.question.answered_at ? 'Answered' : 'For you') : ATTN_KIND[it.kind] || ''}</span>
     <div class="attn-w">${it.job_id ? `<button class="attn-tk" onclick="openJob(${it.job_id})">${esc(it.ticket)}</button> ` : ''}${esc(it.text)}<small>${esc(it.detail || '')}</small></div>`;
 }
 function renderAttention() {
-  const box = $('#attn'), {items, hidden} = ATTN, n = items.length;
+  const box = $('#attn'), {hidden} = ATTN, items = qAttention(ATTN.items, operator()), n = items.length;
   const badge = $('#attn-count'); badge.textContent = n; badge.hidden = !n;
   badge.title = n ? `${n} thing${n > 1 ? 's' : ''} need${n > 1 ? '' : 's'} attention` : '';
   box.hidden = !n && !hidden.length;
@@ -7971,13 +8147,13 @@ function renderAttention() {
   const folded = pref('attn_folded', '0') === '1';
   box.classList.toggle('folded', folded);
   const {shown, more} = jsAttnVisible(items, ATTN_ALL);
-  const rows = shown.map(it => `<div class="attn-row" data-key="${esc(it.key)}">${attnLine(it)}
+  const rows = shown.map(it => `<div class="attn-row${it.mine ? ' mine' : ''}" data-key="${esc(it.key)}">${attnLine(it)}
       <button class="btn sm primary" onclick="attnAct(this.closest('.attn-row').dataset.key, this)">${ATTN_ACT[it.action.type] || 'Open'}</button>
-      <details class="attn-later"><summary class="btn sm" aria-label="Hide this line for a while">Later ▾</summary><div class="menu" role="menu">
+      ${it.question ? '' : `<details class="attn-later"><summary class="btn sm" aria-label="Hide this line for a while">Later ▾</summary><div class="menu" role="menu">
         <button class="btn sm" role="menuitem" onclick="attnLater(this.closest('.attn-row').dataset.key, 'tomorrow')">Until tomorrow</button>
         <button class="btn sm" role="menuitem" onclick="attnLater(this.closest('.attn-row').dataset.key, '3days')">For 3 days</button>
         <button class="btn sm" role="menuitem" onclick="attnLater(this.closest('.attn-row').dataset.key, 'change')">Until something changes</button>
-        <p>The line comes back if the job changes again.</p></div></details></div>`).join('');
+        <p>The line comes back if the job changes again.</p></div></details>`}</div>`).join('');
   const hid = ATTN_HID && hidden.length ? `<div class="attn-hid">${hidden.map(it => `<div class="attn-row" data-key="${esc(it.key)}" title="${esc(`Hidden by ${it.hidden_by || 'someone'} ${attnUntil(it.until)}`)}">${attnLine(it)}
       <button class="btn sm" onclick="attnShowAgain(this.closest('.attn-row').dataset.key)">Show again</button></div>`).join('')}</div>` : '';
   box.innerHTML = `<div class="attn-hd"><button class="attn-fold" aria-expanded="${!folded}" onclick="attnFold()"><span aria-hidden="true">${folded ? '▸' : '▾'}</span>Needs attention ${n ? `<span class="attn-ct">${n}</span>` : ''}</button><a class="help-q" href="#help/guide/attention" title="Help for this screen" aria-label="Help for this screen">?</a><span class="sp"></span>
@@ -8002,6 +8178,8 @@ async function attnAct(key, btn) {
     refreshList(); loadAttention();
   }
   else if (a.type === 'newtemplate') await templateNewest(id, a.edited, btn);
+  else if (a.type === 'answer') answerOpen(it.question, `${it.customer || ''} ${it.ticket}`.trim());
+  else if (a.type === 'seen') { btn.disabled = true; questionSeen(it.question.id); }
   else if (a.type === 'late') { STATUS_FILTER = 'late'; renderJobs(); $('#jobs-table').scrollIntoView({block: 'nearest'}); }
 }
 async function attnLater(key, mode) {
@@ -8360,6 +8538,7 @@ let NOTED = null;
 async function poll() {
   try {
     const {stamp, serials, backup, proofs_open, version, update, can_update} = await api('/api/stamp');
+    newsCheck(stamp);
     showUpdateAlert(version, update, can_update);
     showSerialStatus(serials); showBackupStatus(backup); proofsOpenCount(proofs_open || 0);
     let held = false;                                // something on screen could not be updated yet
@@ -8390,6 +8569,7 @@ async function poll() {
   setInterval(() => document.querySelectorAll('[data-ago]').forEach(e => { e.textContent = ago(e.dataset.ago); }), 30000);
   setInterval(loadAttention, 300000);   // the clock alone can add lines (overnight, due soon)
 })();
+whoStart();
 </script>
 <script src="/static/customer.js"></script>
 <script src="/static/calendar.js"></script>

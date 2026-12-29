@@ -61,7 +61,9 @@ from jobmanager.output import rollprint as ROLLPRINT
 from jobmanager import holds as HOLDS
 from jobmanager import printer_loads as LOADS
 from jobmanager import customer_page as CUSTPAGE
+from jobmanager import job_changes as CHANGES
 from jobmanager import job_proof as JPROOF
+from jobmanager import job_open as JOPEN
 import host_stop
 from jobmanager import ready as READY
 from jobmanager import overage as OVERAGE
@@ -69,6 +71,8 @@ from jobmanager import roll_stops as STOPS
 from jobmanager import epc_sample as SAMPLE
 from jobmanager import attention as ATTN
 from jobmanager import job_template as JTPL
+from jobmanager import changes as AWAY
+from jobmanager import questions as ASK
 from jobmanager.output.checklist_generator import generate_checklist_html
 from jobmanager.output.packing_list import packing_list_html, pick_rolls
 from jobmanager.lists import CUSTOMERS, LABEL_SIZES, RIBBONS
@@ -243,9 +247,10 @@ def client_id():
         return None
 
 
-def log_activity(conn, kind, job_id, message, who=None):
-    cur = conn.execute("INSERT INTO activity (ts, job_id, kind, actor, message) VALUES (?,?,?,?,?)",
-                       (now_str(), job_id, kind, who or actor(), message))
+def log_activity(conn, kind, job_id, message, who=None, changes=None):
+    """changes: the old and new value of each job field this line changed (see job_changes.between)."""
+    cur = conn.execute("INSERT INTO activity (ts, job_id, kind, actor, message, changes) VALUES (?,?,?,?,?,?)",
+                       (now_str(), job_id, kind, who or actor(), message, json.dumps(changes) if changes else None))
     _ACTIVITY_CLIENT[cur.lastrowid] = client_id()
     if len(_ACTIVITY_CLIENT) > 1000:
         _ACTIVITY_CLIENT.popitem(last=False)
@@ -284,6 +289,8 @@ def init_db(create=False):
         MIG.run(conn, DB_PATH, after={1: repair_data})
         DFILES.init_schema(conn); conn.commit()   # each data file as it was made
         v = MIG.version(conn)
+        CHANGES.init_schema(conn)
+        ASK.init_schema(conn)                # questions on jobs
         CUSTOM.load_all(conn)                # customer data sheets set up in Tools
         LOADS.init_schema(conn)              # what each printer was last given
         CARE.init_schema(conn); CARE.begin(conn, now_str()); conn.commit()   # and when it was last cleaned
@@ -1157,13 +1164,15 @@ def _save_addition(build, a):
                 conn.execute("UPDATE jobs SET status='In Progress', completed_at=NULL WHERE id=?", (job_id,))
             conn.execute("UPDATE jobs SET updated_at=? WHERE id=?", (ts, job_id))
             recount = READY.reopen(conn, job_id, ["material"])
+            total = job_total_qty(conn, job)
             log_activity(conn, "data_added", job_id,
                          f"{job_label(job)}: added {qty:,} labels"
                          + (f", serials {start:,}–{end:,}" if start else "")
                          + (f", rolls {rolls[0]['roll_number']}–{rolls[-1]['roll_number']}" if rolls else "")
                          + (" (job reopened)" if reopened else "")
                          + ("; Material counted has to be checked again" if recount else "")
-                         + (f" — {a.reason}" if a.reason else ""), a.who)
+                         + (f" — {a.reason}" if a.reason else ""), a.who,
+                         CHANGES.between({"total": total - qty}, {"total": total}) if total > qty else None)
             conn.commit()
             a.addition = dict(conn.execute("SELECT * FROM job_additions WHERE id=?", (add_id,)).fetchone())
             a.saved = _load_job(conn, job_id)
@@ -1354,7 +1363,8 @@ def _save_job_sheet(build, s):
                          f"{job_label(job)}: {DATA_SHEETS[s.kind]['customer']} data sheet added, {s.total:,} labels in {len(s.rolls)} rolls"
                          + (f", serials {s.start:,}–{s.start + s.total - 1:,}" if s.start else "")
                          + (f"; replaced the {s.old_rolls} roll(s) it had" if s.old_rolls else "")
-                         + ("; Material counted has to be checked again" if recount else ""), s.who)
+                         + ("; Material counted has to be checked again" if recount else ""), s.who,
+                         CHANGES.between({"total": job_total_qty(conn, job), "lpr": job["lpr"]}, {"total": s.total, "lpr": s.lpr}))
             conn.commit()
         except Stop:
             raise
@@ -1526,6 +1536,8 @@ def api_attention_hide():
         item = next((i for i in ATTN.items(conn, now) if i["key"] == data.get("key")), None)
         if not item:
             return err("That line has already cleared.", 404)
+        if item["kind"] in ATTN.NO_LATER:
+            return err("A question stays here until it is answered.")
         ATTN.hide(conn, item, data["mode"], who, now)
         conn.commit()
     return jsonify({"success": True})
@@ -2392,8 +2404,9 @@ def api_job_detail(job_id):
         proof = PJOBS.for_pane(conn, job, datetime.now())
         files = _list_files(job["folder_path"])
         load = LOADS.view(conn, job, rolls, additions, [f["name"] for f in files if f["folder"] == "Data"])
+        questions = ASK.of_job(conn, job_id)
     RIBBON.with_ribbon(job)
-    return jsonify({"job": job, "proof": proof, "rolls": rolls, "notes": notes, "files": files, "load": load,
+    return jsonify({"job": job, "proof": proof, "rolls": rolls, "notes": notes, "questions": questions, "files": files, "load": load,
                     "total_qty": total, "additions": additions, "serial_ranges": ranges,
                     "end_serial": ranges[-1]["end"] if ranges else None,
                     "folder_exists": bool(job["folder_path"] and os.path.isdir(job["folder_path"]))})
@@ -2416,9 +2429,52 @@ def api_job_data_sheet(job_id):
     return jsonify(body), code
 
 
+EDIT_BOXES = [f for f in EDITABLE if f != "status"]      # what the Edit window holds
+
+
+@app.route("/api/job-open", methods=["POST"])
+def api_job_open():
+    """A page says which job it shows and hears who else has it open. While its Edit window is open it also sends
+    `was`, the values it started from, and hears what someone else saved since."""
+    data = json_body()
+    page, job_id, doing = client_id(), data.get("job"), data.get("doing")
+    if not page:
+        return err("This page has no id")
+    job_id = job_id if isinstance(job_id, int) and not isinstance(job_id, bool) else None
+    others = JOPEN.seen(page, text_of(data, "pc")[:40] or page, text_of(data, "name")[:40], job_id,
+                        doing if isinstance(doing, str) else None)
+    saved = None
+    if job_id and isinstance(data.get("was"), dict):
+        with DB.connect() as conn:
+            job = _load_job(conn, job_id)
+            saved = JOPEN.saved_since(conn, job, data["was"], EDIT_BOXES) if job else None
+    return jsonify({"others": others, "saved": saved})
+
+
 @app.route("/api/jobs/<int:job_id>", methods=["PATCH"])
 def api_job_edit(job_id):
-    data = json_body()
+    return _edit_job(job_id, json_body())
+
+
+@app.route("/api/jobs/<int:job_id>/put-back", methods=["POST"])
+def api_job_put_back(job_id):
+    """Give one detail of a job the value it had before an activity line changed it. It is saved as an edit, with the same checks."""
+    body = json_body()
+    try:
+        activity_id = _int(body.get("activity_id"), "activity_id")
+    except ValueError as e:
+        return err(str(e))
+    with DB.connect() as conn:
+        change = CHANGES.find(conn, job_id, activity_id, text_of(body, "field"))
+    if not change:
+        return err("That change wasn't found", 404)
+    if change["field"] not in CHANGES.LABELS:
+        return err(f"{change['label']} can't be put back: serials and data files were made for it.")
+    return _edit_job(job_id, {change["field"]: change["old"] or "", "operator": text_of(body, "operator")}, (activity_id, change))
+
+
+def _edit_job(job_id, data, put_back=None):
+    """Save changed details of a job. put_back: (activity id, change) when an old value is being put back."""
     if "status" in data and data["status"] not in STATUSES:
         return err("Unknown status")
     hold = None
@@ -2448,7 +2504,12 @@ def api_job_edit(job_id):
         return err("Nothing to update")
     sets.append("updated_at=?"); vals += [now_str(), job_id]
     with DB.connect() as conn:
-        before = _lock_job(conn, job_id) if "status" in data else _load_job(conn, job_id)
+        was = data["was"] if isinstance(data.get("was"), dict) else None
+        before = _lock_job(conn, job_id)             # locked, so the old values kept below are the ones replaced
+        if before and put_back and not CHANGES.can_put_back(conn, before, *put_back):
+            return err(f"{put_back[1]['label']} was changed again after this, so it wasn't put back.", 409)
+        if before and was and (since := JOPEN.saved_since(conn, before, was, EDIT_BOXES)):
+            return err("Not saved. Someone else saved this job while you had it open.", 409, saved=since)
         who = text_of(data, "operator")[:40] or actor()
         if before:
             new_ticket = (saved["job_ticket"] if "job_ticket" in data else before.get("job_ticket")) or ""
@@ -2485,11 +2546,13 @@ def api_job_edit(job_id):
                                  + HOLDS.end(conn, job_id, who, datetime.now()), who)
                 conn.execute("UPDATE jobs SET completed_at=? WHERE id=?",
                              (now_str() if data["status"] == "Complete" else None, job_id))
-            changed = [f.replace("_", " ") for f in saved if f != "status" and saved[f] != (before.get(f) or None)]
+            changes = CHANGES.between(before, saved)
+            changed = [c["field"].replace("_", " ") for c in changes]
             if changed:
                 again = READY.reopen(conn, job_id, ["material", "location"]) if {"material", "label size", "inlay type", "part number"} & set(changed) else []
-                log_activity(conn, "edited", job_id, f"{job_label(before)}: changed {', '.join(changed)}"
-                             + (f"; {' and '.join(again)} {'have' if len(again) > 1 else 'has'} to be checked again" if again else ""))
+                log_activity(conn, "edited", job_id, f"{job_label(before)}: {'put back' if put_back else 'changed'} {', '.join(changed)}"
+                             + (f"; {' and '.join(again)} {'have' if len(again) > 1 else 'has'} to be checked again" if again else ""),
+                             who, changes)
         conn.commit()
         job = RIBBON.with_ribbon(_load_job(conn, job_id))
     if not cur.rowcount:
@@ -3238,6 +3301,68 @@ def api_note_change(note_id):
     return jsonify({"success": True, "notes": notes})
 
 
+# ── Questions on a job (questions.py) ─────────────────────────────────────────
+def _question_write(fn):
+    """Run fn(conn), which returns (activity kind, job id, words, name) or None for nothing to log, and commit."""
+    try:
+        with DB.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            log = fn(conn)
+            if log:
+                kind, job_id, words, who = log
+                log_activity(conn, kind, job_id, f"{job_label(_load_job(conn, job_id))}{words}", who)
+                conn.execute("UPDATE jobs SET updated_at=? WHERE id=?", (now_str(), job_id))
+            conn.commit()
+    except ASK.QuestionError as e:
+        return err(str(e), e.status)
+    return jsonify({"success": True})
+
+
+def _on_roll(q):
+    return f" roll {q['roll_number']}" if q["roll_number"] else ""
+
+
+@app.route("/api/jobs/<int:job_id>/questions", methods=["POST"])
+def api_question_ask(job_id):
+    data = json_body()
+    roll = data.get("roll_number") or None
+    if roll is not None and (isinstance(roll, bool) or not isinstance(roll, int) or not 0 < roll < 10**9):
+        return err("Enter a roll number")
+
+    def save(conn):
+        if not _load_job(conn, job_id):
+            raise ASK.QuestionError("Job not found", 404)
+        q = ASK.ask(conn, job_id, text_of(data, "to"), text_of(data, "body"), text_of(data, "who") or actor() or "", now_str(), roll)
+        return "note_question", job_id, f"{_on_roll(q)}: question for {q['asked_to']}: {ATTN.short(q['body'], 90)}", q["asked_by"]
+    return _question_write(save)
+
+
+@app.route("/api/questions/<int:qid>/answer", methods=["POST"])
+def api_question_answer(qid):
+    data = json_body()
+
+    def save(conn):
+        q = ASK.answer(conn, qid, text_of(data, "answer"), text_of(data, "who") or actor() or "", now_str())
+        return "note_answer", q["job_id"], f"{_on_roll(q)}: answer for {q['asked_by']}: {ATTN.short(q['answer'], 90)}", q["answered_by"]
+    return _question_write(save)
+
+
+@app.route("/api/questions/<int:qid>/seen", methods=["POST"])
+def api_question_seen(qid):
+    """Got it: the person who asked has read the answer. It stays on the job."""
+    return _question_write(lambda conn: ASK.seen(conn, qid, now_str()))
+
+
+@app.route("/api/questions/<int:qid>", methods=["DELETE"])
+def api_question_remove(qid):
+    answered = json_body().get("answered") is True
+
+    def save(conn):
+        q = ASK.remove(conn, qid, answered)
+        return "note_question", q["job_id"], f"{_on_roll(q)}: question for {q['asked_to']} removed: {ATTN.short(q['body'], 90)}", None
+    return _question_write(save)
+
+
 # ── Roll tracking page + activity feed ────────────────────────────────────────
 @app.route("/api/floor")
 def api_floor():
@@ -3284,10 +3409,30 @@ def api_activity():
     sql += " ORDER BY a.id DESC LIMIT ?"; params.append(limit)
     with DB.connect() as conn:
         rows = [dict(r) for r in conn.execute(sql, params)]
+        for r in rows:
+            r["changes"] = CHANGES.read(r["changes"])
+        if job_id and (job := _load_job(conn, job_id)):
+            CHANGES.mark(conn, job, rows)
     me = client_id()
     for r in rows:
         r["mine"] = bool(me) and _ACTIVITY_CLIENT.get(r["id"]) == me
     return jsonify({"items": rows})
+
+
+@app.route("/api/changes")
+def api_changes():
+    """What others did while a PC was not in use (changes.py). ?between=12-40,60-77 are activity ids: after, up to."""
+    try:
+        between = AWAY.spans(request.args.get("between"))
+    except ValueError as e:
+        return err(str(e))
+    me, name = client_id(), (actor() or "").lower()
+
+    def own(row):
+        return (bool(name) and (row["actor"] or "").strip().lower() == name) \
+            or (bool(me) and _ACTIVITY_CLIENT.get(row["activity_id"]) == me)
+    with DB.connect() as conn:
+        return jsonify({"items": AWAY.lines(conn, between, own)})
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -5612,7 +5757,8 @@ def api_rolls_from_data(job_id):
                 conn.execute("UPDATE jobs SET lpr=?, updated_at=? WHERE id=?", (lpr, now_str(), job_id))
                 log_activity(conn, "rolls", job_id, f"{job_label(job)}: roll tracker built from the data file "
                              f"({', '.join(names)}): {len(p['rolls'])} rolls, {p['rows']:,} labels"
-                             + (f". {' '.join(warnings)}" if warnings else ""), who)
+                             + (f". {' '.join(warnings)}" if warnings else ""), who,
+                             CHANGES.between(job, {"lpr": lpr}))
                 conn.commit()
             except Exception:
                 conn.rollback()

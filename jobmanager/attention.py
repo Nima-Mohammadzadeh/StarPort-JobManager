@@ -6,7 +6,7 @@ job_template.py, which reads the files every few minutes. Each rule is a functio
 that returns the lines it finds; items() puts them in order. Later (hiding a line for a while) is stored in
 the attention_hidden table and applied by split().
 
-Only open jobs count: Pending, In Progress or On Hold, and not archived. "Today" is the host PC's local date.
+Only open jobs count: Pending, In Progress or On Hold, and not archived. A question counts on any job. "Today" is the host PC's local date.
 """
 import json
 import re
@@ -15,10 +15,12 @@ from datetime import datetime, timedelta
 from jobmanager import holds as HOLDS
 from jobmanager import job_proof as JPROOF
 from jobmanager import job_template as JTPL
+from jobmanager import questions as ASK
 from jobmanager.proofs import proof_library as PLIB
 from jobmanager.holds import next_working_day
 
-KINDS = ["template", "running", "complete", "hold", "due", "proof", "late"]          # an old template first: it can print wrong labels
+KINDS = ["template", "running", "complete", "hold", "due", "proof", "question", "late"]          # an old template first: it can print wrong labels
+NO_LATER = ("question",)                 # stays in sight until it is dealt with
 OPEN = "j.status IN ('Pending','In Progress','On Hold') AND j.archived_at IS NULL"
 DONE = ("complete", "verified")
 
@@ -239,7 +241,26 @@ def _late(jobs, rolls, conn, now):
              "action": {"type": "late"}, "facts": _facts([n, oldest["id"]]), "due": oldest_due, "folder_path": None}]
 
 
-RULES = [_template, _running, _complete, _hold, _due, _proof, _late]
+def _question(jobs, rolls, conn, now):
+    """Questions on a job (questions.py). The page puts the ones for this PC's name on top, and shows an answer only to who asked."""
+    out = []
+    for q in ASK.waiting(conn):
+        done, roll = bool(q["answered_at"]), q["roll_number"] and f"roll {q['roll_number']}"
+        text = f"{q['answered_by']} answered: {short(q['answer'])}" if done else f"{q['asked_by']} asks {q['asked_to']}: {short(q['body'])}"
+        detail = (_join(q["customer"], roll, f"you asked: {short(q['body'])}") if done else
+                  _join(q["customer"], roll, f"asked {_when(q['asked_at'], now)}"))
+        i = _item("question", {**q, "id": q["job_id"]}, text, detail, {"type": "seen" if done else "answer"}, [])
+        out.append({**i, "key": f"question:{q['id']}", "question": {k: q[k] for k in (
+            "id", "body", "asked_to", "asked_by", "asked_at", "roll_number", "answered_at")}})
+    return out
+
+
+def short(s, n=140):
+    s = " ".join(s.split())
+    return s if len(s) <= n else s[:n - 1].rstrip() + "…"
+
+
+RULES = [_template, _running, _complete, _hold, _due, _proof, _question, _late]
 
 
 def items(conn, now):
