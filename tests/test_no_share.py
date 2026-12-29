@@ -59,6 +59,13 @@ def test_using_the_share_is_stopped_and_noted(call, tmp_path):
     no_share.TRIED.clear()                                 # this test tried on purpose
 
 
+def test_pathlib_is_stopped_by_the_block_too():
+    """On Python 3.10 pathlib asked the server itself, and failed whenever Windows answered "network name no longer available"."""
+    with pytest.raises(FileNotFoundError, match="Tests can't use the share"):
+        pathlib.Path(FAKE).stat()
+    assert not pathlib.Path(FAKE).exists() and not pathlib.Path(FAKE).is_dir() and not pathlib.Path(FAKE, "x.txt").is_file()
+
+
 def test_the_share_looks_unplugged(monkeypatch):
     asked, real = [], no_share._real_stat
 
