@@ -83,7 +83,8 @@ const SCHEMES={
   "PFX":{fam:"pfx",bits:96,label:"Customer prefix + serial"}
 };
 const FILTERS={
-  sgtin:[[1,"1 - item sold at checkout"],[0,"0 - all others"],[2,"2 - full case"],[4,"4 - inner pack"]],
+  sgtin:[[1,"1 - item sold at checkout"],[0,"0 - all others"],[2,"2 - full case"],[3,"3 - reserved by GS1"],
+    [4,"4 - inner pack"],[5,"5 - reserved by GS1"],[6,"6 - unit load (pallet)"],[7,"7 - part inside an item"]],
   sscc:[[0,"0 - all others"],[2,"2 - full case for transport"],[6,"6 - unit load (pallet)"]],
   grai:[[0,"0 - all others"]],
   giai:[[0,"0 - all others"],[1,"1 - rail vehicle"]]
@@ -382,13 +383,15 @@ const LOCKING=["Permalock","Locked","Not locked","Permanently unlocked"];
 const cleanPassword=t=>{const p=String(t||"").replace(/[\s-]/g,"").replace(/^0x/i,"").toUpperCase();return!p||/^[0-9A-F]{8}$/.test(p)?p:null};
 const showChecks=p=>({sd:!!p.d,sn:!!p.n,su:!!p.u,sb:!!p.b});
 function newSpec(size){const s=SIZES.find(x=>x.k===size)||SIZES[0],checks={};CHECK_KEYS.forEach(k=>checks[k]=false);
-  return{v:1,size:s.k,fields:{...FIELD_DEFAULTS,inlay:s.inlay,epcmark:s.epc},checks:Object.assign(checks,showChecks(PRESETS(s.k,1)))}}
+  return{v:2,size:s.k,fields:{...FIELD_DEFAULTS,inlay:s.inlay,epcmark:s.epc},checks:Object.assign(checks,showChecks(PRESETS(s.k,1)))}}
 /* a saved or opened spec with every field present and nothing unknown in it. Throws when it isn't a spec at all. */
 function cleanSpec(s){
   if(!s||typeof s!=="object"||!s.fields||typeof s.fields!=="object")throw new Error("Not a label spec");
   const out=newSpec(s.size);
   Object.keys(FIELD_DEFAULTS).forEach(k=>{if(s.fields[k]!=null)out.fields[k]=String(s.fields[k])});
   CHECK_KEYS.forEach(k=>{if(s.checks&&k in s.checks)out.checks[k]=!!s.checks[k]});
+  /* Before v2, UPC labels always used filter 1, whatever was left in the field. */
+  if(!(s.v>=2)&&(SCHEMES[out.fields.scheme]||SCHEMES["SGTIN-96"]).fam==="sgtin")out.fields.filter="";
   if(!EPC_VEC[out.fields.epcmark]&&out.fields.epcmark!=="none")out.fields.epcmark=SIZES.find(x=>x.k===out.size).epc;
   if(out.fields.locking&&!LOCKING.includes(out.fields.locking))out.fields.locking="";
   if(!LABEL_FONTS.includes(out.fields.font))out.fields.font="";
@@ -428,8 +431,8 @@ function readInputs(spec){
   return{f,shownotes:!!k.shownotes,s,W,H,sch,S,fam,show,v,lcode:`${s.k}${v||"-C"}`,off:readOffs(f.offs),xtra:readXtra(f.xtra),epcmark:EPC_VEC[f.epcmark]||f.epcmark==="none"?f.epcmark:s.epc,
     un:{desc:!!k.nsDesc,item:!!k.nsItem,upc:!!k.nsUpc,plen:!!k.nsPlen,pfx:!!k.nsPfx},
     bct,bcs:src.some(o=>o[0]===f.bcsrc)?f.bcsrc:(src[0]||[""])[0],twoD:bct==="qr"||bct==="dm",
-    /* SGTIN stays on filter 1 (item at checkout) without asking; the others choose */
-    filter:fam==="sgtin"?1:fl.some(o=>String(o[0])===f.filter)?+f.filter:fl[0][0],
+    /* the first in the list unless one was picked: for SGTIN that is 1 (item at checkout) */
+    filter:fl.some(o=>String(o[0])===f.filter)?+f.filter:fl[0][0],
     desc:f.desc.trim(),item:f.item.trim(),code:parseCode(k.nsUpc?"":f.upc)}}
 /* company prefix, EPC plan, first and last tag, barcode content */
 /* roughly how many lines the notes take on the proof's second page, and how many fit */

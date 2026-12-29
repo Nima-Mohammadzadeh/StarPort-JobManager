@@ -64,6 +64,12 @@ def _thread_lock_for(upc: str) -> threading.Lock:
 
 
 # ── File paths ────────────────────────────────────────────────────────────────
+def _check_number(upc: str) -> None:
+    """A 12-digit UPC or a 14-digit GTIN. Never a UPC written with 00 in front: it would get a second serial series."""
+    if not (upc.isascii() and upc.isdigit()) or not (len(upc) == 12 or len(upc) == 14 and not upc.startswith("00")):
+        raise ValueError(f"UPC must be exactly 12 digits, or a 14-digit GTIN, got: {upc!r}")
+
+
 def _registry_path(upc: str) -> str:
     return inside(REGISTRY_DIR, f"{upc}.txt")     # a UPC can never name a file elsewhere
 
@@ -207,8 +213,7 @@ def allocate_serials(upc: str, job_number: str, adjusted_qty: int,
             RuntimeError on I/O errors.
     """
     upc = upc.strip()
-    if not upc or not upc.isdigit() or len(upc) != 12:
-        raise ValueError(f"UPC must be exactly 12 digits, got: {upc!r}")
+    _check_number(upc)
     if adjusted_qty <= 0:
         raise ValueError(f"Quantity must be positive, got: {adjusted_qty}")
 
@@ -273,8 +278,7 @@ def allocate_range(upc: str, job_number: str, start: int, adjusted_qty: int,
     Raises SerialOverlap if any serial in the range is already in this UPC's registry file.
     """
     upc = upc.strip()
-    if not upc or not upc.isdigit() or len(upc) != 12:
-        raise ValueError(f"UPC must be exactly 12 digits, got: {upc!r}")
+    _check_number(upc)
     if adjusted_qty <= 0:
         raise ValueError(f"Quantity must be positive, got: {adjusted_qty}")
     if start < 1:
@@ -304,8 +308,7 @@ def seed_last_used(upc: str, last_used: int, note: str = "ran before this app") 
     """Record that serials up to `last_used` were already used before the registry
     existed. Forward-only: does nothing unless it moves the next serial forward."""
     upc = upc.strip()
-    if not upc.isdigit() or len(upc) != 12:
-        raise ValueError(f"UPC must be exactly 12 digits, got: {upc!r}")
+    _check_number(upc)
     with _thread_lock_for(upc):
         lock_path = _acquire_file_lock(upc)
         try:
