@@ -2593,6 +2593,8 @@ function upcProblem(u) {
 }
 /* What to offer instead of a full-length number that is wrong. */
 const upcFix = u => { const f = u.slice(0, -1) + checkDigit(u.slice(0, -1)); return f.length === 14 && f.startsWith('00') ? f.slice(2) : f; };
+/* The EPC filter value a number usually takes: 2 (full case) for a case GTIN, else 1 (item). Same rule as usual_filter in generators.py. */
+const usualFilter = u => /^[1-9]\d{13}$/.test(u || '') ? 2 : 1;
 /* upc-logic:end */
 function prodQty(q, ov) { q = +q || 0; ov = +ov || 0; return ov > 0 ? Math.round(q * (1 + ov / 100)) : q; }
 function dbSplit(total, per) { per = +per || 0; if (!per || per >= total) return [total]; const a = []; for (let i = 0; i * per < total; i++) a.push(Math.min(per, total - i * per)); return a; }
@@ -4789,13 +4791,20 @@ function openNewJob() {
   updateSummary(); openOv('ov-new'); setTimeout(() => N('ticket').focus(), 30);
   api('/api/meta').then(m => { META.cdo_next = m.cdo_next; META.seq_next = m.seq_next; META.data_sheets = m.data_sheets; sheetsReload(); }).catch(() => {});   // the CDO series moves as jobs are made
 }
-/* What the tag is on. Every job starts on the usual value; the hint says when this UPC's last job used another one. */
-const fillFilters = el => { el.innerHTML = META.epc_filters.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join(''); el.value = META.epc_filter_default; };
+/* What the tag is on. The list follows the UPC until someone picks a value; the hint says when the pick is unusual or this UPC's last job used another one. */
+const fillFilters = el => { el.innerHTML = META.epc_filters.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join(''); el.value = META.epc_filter_default; delete el.dataset.picked; };
+const filterText = v => META.epc_filters.find(f => f[0] === v)[1];
+function autoFilter(p) { const el = $(`#${p}-filter`); if (!el.dataset.picked) el.value = usualFilter($(`#${p}-upc`).value.trim()); }
 function filterHint() {
   const l = N_UPC_INFO && N_UPC_INFO.last_job, was = l ? l.epc_filter ?? META.epc_filter_default : null, differs = l && String(was) !== N('filter').value;
-  $('#n-filter-hint').textContent = differs ? `The last job for this UPC used ${META.epc_filters.find(f => f[0] === was)[1]}.` : '';
+  const u = N('upc').value.trim(), usual = usualFilter(u), odd = u && !upcProblem(u) && String(usual) !== N('filter').value;
+  $('#n-filter-hint').textContent = [odd ? `${usual === 2 ? 'A case GTIN' : 'This number'} is usually ${filterText(usual)}.` : '',
+    differs ? `The last job for this UPC used ${filterText(was)}.` : ''].filter(Boolean).join(' ');
 }
-N('filter').addEventListener('change', filterHint);
+['n', 'db'].forEach(p => {
+  $(`#${p}-filter`).addEventListener('change', e => { e.target.dataset.picked = '1'; if (p === 'n') filterHint(); });
+  $(`#${p}-upc`).addEventListener('input', () => { autoFilter(p); if (p === 'n') filterHint(); });
+});
 function updateSummary() {   // the only total still shown is the warning about a nearly empty last DB file
   const qty = +N('qty').value || 0, per = +N('qtydb').value || 0, sd = N_TYPE === 'special' ? sheetDef(N('sheet').value) : null;
   const files = qty && ((N_TYPE === 'standard' && N('upc').value.trim()) || sd) ? dbSplit(prodQty(qty, +N('ov').value || 0), per) : null;
@@ -4806,7 +4815,7 @@ function updateSummary() {   // the only total still shown is the warning about 
 ['qty', 'ov', 'qtydb'].forEach(k => N(k).addEventListener('input', () => { updateSummary(); if (!$('#n-start-row').hidden) { startHint(); checkRange(); } }));
 N('upc').addEventListener('input', debounce(checkNewUpc, 250));
 async function checkNewUpc() {
-  const u = N('upc').value.trim(), msg = $('#n-upc-msg'); N_UPC_INFO = null; filterHint(); N('upc').classList.remove('bad');
+  const u = N('upc').value.trim(), msg = $('#n-upc-msg'); N_UPC_INFO = null; autoFilter('n'); filterHint(); N('upc').classList.remove('bad');
   if (u !== N_START_UPC) { N_START_UPC = u; setSerialMode(''); N_PROOF = null; proofRibbonCheck(); }   // a serial choice belongs to one UPC: ask again
   if (!u) { msg.textContent = ''; msg.className = 'fieldmsg'; updateSummary(); return; }
   const p = upcProblem(u);
@@ -5110,8 +5119,9 @@ function batchCheck(rows, ctx) {
       if (c.pct) { const p = batchNum(v); if (!/^\d+(\.\d+)?$/.test(p) || +p > 100) E(c.k, 'Over % must be between 0 and 100'); }
       if (c.date && batchDate(v) === null) E(c.k, `Due date "${v}" isn't a date (use 12/31/2026)`);
     });
-    if (o.epc_filter && !/^[0-7]$/.test(o.epc_filter)) E('epc_filter', 'EPC filter must be a number from 0 to 7 (blank is 1)');
+    if (o.epc_filter && !/^[0-7]$/.test(o.epc_filter)) E('epc_filter', 'EPC filter must be a number from 0 to 7 (blank picks it from the UPC)');
     else if (o.epc_filter && !o.upc) W('epc_filter', 'The EPC filter is only used with a UPC');
+    else if (!o.epc_filter && !up && ctx.usualFilter && ctx.usualFilter(o.upc) === 2) W('epc_filter', 'Case GTIN: this job gets EPC filter 2 - full case');
     const t = (o.job_ticket || '').toLowerCase();
     if (t) {
       if (seen[t] !== undefined) E('job_ticket', `Ticket ${o.job_ticket} is also on row ${seen[t] + 1}`); else seen[t] = n;
@@ -5214,7 +5224,7 @@ function batchRows() {   // every row in screen order; blank and already created
 }
 function batchNote(tb, html) { const n = tb.querySelector('tr.note'); n.hidden = !html; n.querySelector('.nt').innerHTML = html || ''; }
 function validateBatch(quiet) {
-  const rows = batchRows(), res = batchCheck(rows.map(r => r.o), {upcProblem, existing: BT.tickets, stock: (META && META.stock) || [], sheets: sheetDefs()});
+  const rows = batchRows(), res = batchCheck(rows.map(r => r.o), {upcProblem, usualFilter, existing: BT.tickets, stock: (META && META.stock) || [], sheets: sheetDefs()});
   let ready = 0, bad = 0;
   rows.forEach(({tb, done}, i) => {
     if (done) return;
@@ -7058,7 +7068,7 @@ async function toolDatabase(btn) {
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
     msg.className = 'fieldmsg ok';
     msg.textContent = `Downloaded ${name}` + (range ? `, serials ${range.split('-').map(Number).map(fmt).join(' – ')}` : '') + (DB_MODE === 'new' ? '. Recorded in the serial registry.' : '');
-    if (DB_MODE === 'new') { $('#db-note').value = ''; fillFilters($('#db-filter')); }
+    if (DB_MODE === 'new') { $('#db-note').value = ''; fillFilters($('#db-filter')); autoFilter('db'); }
   } catch (e) { msg.className = 'fieldmsg bad'; msg.textContent = e.message; }
   finally { btn.disabled = false; }
 }

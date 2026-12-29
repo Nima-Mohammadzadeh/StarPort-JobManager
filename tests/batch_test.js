@@ -46,6 +46,9 @@ test('the EPC filter is 0 to 7, blank for the usual one, and only for a UPC', ()
   for (const f of ['8', '-', 'x']) assert.deepStrictEqual(one({epc_filter: f}).errors.map(e => e.k), ['epc_filter']);
   assert.deepStrictEqual(one({epc_filter: '2', upc: ''}).warns.map(e => e.k), ['epc_filter']);
   assert.strictEqual(L.batchValues({epc_filter: '0'}).epc_filter, '0');
+  const usualFilter = u => u === '012345678905' ? 2 : 1, told = o => check([row({upc: '012345678905', quantity: '10', ...o})], {usualFilter})[0].warns;
+  assert.match(told({})[0].msg, /2 - full case/);
+  assert.deepStrictEqual([told({epc_filter: '1'}), told({upc: '719195001340'})], [[], []], 'nothing to say about a typed value or an item');
 });
 test('due dates from Excel become ISO; nonsense is refused', () => {
   assert.strictEqual(L.batchDate(''), '');

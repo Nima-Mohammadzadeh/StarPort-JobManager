@@ -46,6 +46,18 @@ def epc_filter(value) -> int:
     return int(t)
 
 
+def usual_filter(upc) -> int:
+    """The filter value a number usually takes: 2 (full case) for a case GTIN, else 1. A 14-digit number that starts
+    with 0 is a single item. templates/index.html has the same rule (usualFilter)."""
+    return 2 if len(upc or "") == 14 and upc[0] != "0" else DEFAULT_FILTER
+
+
+def new_filter(value, upc) -> int:
+    """The filter value for new serials: the one chosen, else the usual one for this number. Only for new work: a job
+    saved with none was encoded with 1 (epc_filter)."""
+    return usual_filter(upc) if value is None or value == "" else epc_filter(value)
+
+
 def filter_text(value) -> str:
     n = epc_filter(value)
     return f"{n} - {EPC_FILTERS[n]}"

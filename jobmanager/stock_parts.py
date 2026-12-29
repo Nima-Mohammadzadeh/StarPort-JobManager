@@ -150,6 +150,26 @@ def search(conn, q="", status=None, limit=500):
     return [_row(r) for r in conn.execute(sql, args)]
 
 
+# The team's own order for its most used codes. It only settles ties, such as a new install with no jobs yet.
+USUAL_FIRST = ("106-STK052E", "106-STK051E", "106-STK018CWRE", "106-STK018")
+
+
+def by_usage(conn):
+    """[(part number, size, inlay)] for the item code list: the codes on the most jobs first. Cancelled jobs don't count."""
+    used = {}
+    for part, n in conn.execute("""SELECT part_number, COUNT(*) FROM jobs
+            WHERE part_number IS NOT NULL AND status!='Cancelled' GROUP BY part_number"""):
+        key = _short_key(match_key(part))
+        used[key] = used.get(key, 0) + n
+    usual = [_short_key(match_key(p)) for p in USUAL_FIRST]
+
+    def order(row):
+        key = _short_key(row[0])
+        return -used.get(key, 0), usual.index(key) if key in usual else len(usual), row[0]
+    rows = conn.execute("SELECT match_key, part_number, label_size, inlay FROM stock_parts")
+    return [(part, size or "", inlay or "") for _, part, size, inlay in sorted(map(tuple, rows), key=order)]
+
+
 def counts(conn):
     c = dict(conn.execute("SELECT status, COUNT(*) FROM stock_parts GROUP BY status").fetchall())
     return {"registered": c.get(REGISTERED, 0), "pending": c.get(PENDING, 0)}

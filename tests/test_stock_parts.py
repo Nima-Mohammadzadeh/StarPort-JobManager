@@ -136,3 +136,27 @@ def test_white_wet_runs_as_paper_and_clear_wet_as_clear_wet(jm):
     cl = _client(jm)
     look = lambda p: cl.get("/api/stock/lookup", query_string={"part": p}).get_json()["part"]["ribbon_material"]
     assert look("106-STK051WWRE") == "Paper" and look("106-STK037CWE") == "Clear Wet" and look("106-STK006E") is None
+
+
+def test_the_item_code_list_puts_the_most_used_codes_first(jm):
+    cl = _client(jm)
+    for part in ("106-STK018CWRE", "106-STK018"):
+        assert cl.post("/api/stock", json={"part_number": part}, headers={"X-Operator": "Dana"}).status_code == 201
+    listed = lambda: [s["part"] for s in cl.get("/api/meta").get_json()["stock"]]
+    usual = ["106-STK052E", "106-STK051E", "106-STK018CWRE", "106-STK018"]
+    start = listed()
+    assert start[:4] == usual and start[4:] == sorted(start[4:]) and len(start) == 25      # no jobs yet: the team's order
+
+    def job(n, part):
+        r = cl.post("/api/jobs", json={"customer": "Acme", "title": f"Tag {n}", "job_ticket": f"U{n}", "job_type": "special",
+                                       "quantity": 10, "part_number": part, "created_by": "Dana"})
+        assert r.status_code == 201, r.get_json()
+        return r.get_json()["job"]["id"]
+    job(1, "106-STK006E"), job(2, "stk006e"), job(3, "106-STK057E")                       # written two ways, one code
+    for n in (4, 5, 6):
+        jid = job(n, "106-STK012E")
+        with jm.app.DB.connect() as conn:
+            conn.execute("UPDATE jobs SET status='Cancelled' WHERE id=?", (jid,))
+            conn.commit()
+    assert listed()[:6] == ["106-STK006E", "106-STK057E", *usual]
+    assert sorted(listed()) == sorted(start)

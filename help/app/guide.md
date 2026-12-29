@@ -40,7 +40,7 @@ Click a job to open it on the right.
 1. Press **New job**.
 2. Fill in the ticket details. A stock item code fills in the label size and inlay. **Ribbon** is automatic from the material and label size. Pick a colored ribbon or **Other** only when the job needs it.
 3. Type the UPC and leave serials on **Automatic: next free**. For a case label, type the 14-digit GTIN instead. No UPC? Pick **Special: no UPC**.
-4. Leave **EPC filter value** on **1 - item sold at checkout**, unless the customer asks for another. A case label is usually **2 - full case**.
+4. **EPC filter value** follows the number: **1 - item sold at checkout** for a UPC, **2 - full case** for a case GTIN. Change it only if the customer asks for another.
 5. Check the BarTender template it picked.
 6. Pick your name and press **Create job**.
 

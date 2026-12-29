@@ -195,6 +195,22 @@ def test_a_case_number_matches_the_gs1_example(jm):
     assert decode_epc(CASE_EPC) == {"upc": CASE, "serial": CASE_SERIAL, "filter": 2}
 
 
+@pytest.mark.parametrize("blank", [{}, {"epc_filter": ""}, {"epc_filter": None}])
+def test_a_case_number_gets_2_unless_told(cl, blank):
+    job = make(cl, upc=CASE, **blank)["job"]
+    assert job["epc_filter"] == 2 and filters(epcs(data_files(job)[0])) == {"3054"}
+    told = make(cl, 2, upc=CASE, epc_filter="1")["job"]
+    assert told["epc_filter"] == 1 and filters(epcs(data_files(told)[0])) == {"3034"}
+    r = cl.post("/api/tools/database", json={"upc": CASE, "quantity": 5, "operator": "Dana", "note": "x", **blank})
+    assert r.status_code == 200 and filters(epcs(io.BytesIO(r.data))) == {"3054"}
+
+
+def test_a_14_digit_item_number_is_not_a_case(jm):
+    from jobmanager.output.generators import usual_filter, validate_upc
+    assert validate_upc("04006381333931")["valid"]
+    assert [usual_filter(u) for u in ("04006381333931", UPC, "", None, CASE)] == [1, 1, 1, 1, 2]
+
+
 def test_a_case_job_from_start_to_scan(cl):
     job = case_job(cl)
     (path,) = data_files(job)
