@@ -32,7 +32,8 @@ def clean_to(text):
         raise ValueError("The reminder addresses must be text")
     found = [a for a in re.split(r"[\s,;]+", text or "") if a]
     for a in found:
-        if not re.fullmatch(r"[^@<>()\"'&?=%#]+@[^@<>()\"'&?=%#.]+(\.[^@<>()\"'&?=%#.]+)+", a):
+        name, _, site = a.partition("@")
+        if len(a) > 254 or not name or set(a) & set("<>()\"'&?=%#") or "@" in site or "." not in site or "" in site.split("."):
             raise ValueError(f"{a[:80]} is not an email address")
     if len(found) > 20:
         raise ValueError("Up to 20 reminder addresses can be saved")

@@ -9,11 +9,12 @@ from email.message import EmailMessage
 from email.utils import formatdate, make_msgid
 
 import config
+from safe import PlainError
 
 TIMEOUT = 20
 
 
-class MailError(Exception):
+class MailError(PlainError):
     """The email did not go out. Its text is for the person."""
 
 

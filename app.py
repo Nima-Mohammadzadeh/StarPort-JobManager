@@ -55,7 +55,7 @@ from jobmanager.proofs import proof_reminders as REMIND
 from jobmanager import mailer as MAIL
 from jobmanager.proofs import proof_jobs as PJOBS
 from jobmanager.proofs import proof_files as PFILES
-from safe import inside
+from safe import explain, inside
 from jobmanager.output import rollprint as ROLLPRINT
 from jobmanager import holds as HOLDS
 from jobmanager import job_proof as JPROOF
@@ -1484,7 +1484,7 @@ def _proof_write(fn):
             out = fn(conn, datetime.now(), actor())
             conn.commit()
     except PLIB.ProofError as e:
-        return err(str(e), e.code, **e.extra)
+        return err(explain(e), e.code, **e.extra)
     except sqlite3.IntegrityError:          # e.g. two PCs adding a version to one proof at once
         return err("Someone else changed this proof just now. Reload it and try again.", 409)
     return out
@@ -1631,7 +1631,7 @@ def api_proof_reminder():
             out = REMIND.write(conn, a.get("proof_id", type=int), a.get("tracked_id", type=int), datetime.now())
         return jsonify({**out, "to": get_settings()["reminder_to"], "from": MAIL.address()})
     except PLIB.ProofError as e:
-        return err(str(e), e.code)
+        return err(explain(e), e.code)
 
 
 @app.route("/api/proofs/reminder", methods=["POST"])
@@ -1648,9 +1648,9 @@ def api_proof_reminder_sent():
                 return err("Job Manager only sends to the addresses in Settings. Use Open in my mail for anyone else.")
             REMIND.send(DB.connect, *ids, d, to, actor(), datetime.now())
         except PLIB.ProofError as e:
-            return err(str(e), e.code)
+            return err(explain(e), e.code)
         except (MAIL.MailError, ValueError) as e:
-            return err(str(e))
+            return err(explain(e))
         return jsonify({"success": True})
     out = _proof_write(lambda c, now, who: REMIND.sent(c, *ids, d, who, now))
     return out if isinstance(out, tuple) else jsonify({"success": True})
@@ -1668,7 +1668,7 @@ def api_email_test():
     try:
         refused = MAIL.send(to, "Test email from Job Manager", "This is a test. Proof reminders from Job Manager will reach you at this address.")
     except MAIL.MailError as e:
-        return err(str(e))
+        return err(explain(e))
     if refused:
         return err("The test email went out, but not to " + ", ".join(refused))
     _reminders["error"] = None
@@ -1705,7 +1705,7 @@ def start_reminders():
                 if n:
                     print(f"  [REMIND] {n} proof reminder(s) sent")
             except Exception as e:
-                _reminders["error"] = str(e) if isinstance(e, MAIL.MailError) else "Something went wrong. The Job Manager window on the host PC says what."
+                _reminders["error"] = explain(e) if isinstance(e, MAIL.MailError) else "Something went wrong. The Job Manager window on the host PC says what."
                 print(f"  [REMIND] automatic reminders stopped: {e}")
                 time.sleep(3000)                 # an hour between tries, so a wrong password can't lock the account
     threading.Thread(target=run, daemon=True, name="proof-reminders").start()
@@ -1863,7 +1863,7 @@ def api_proof_make_pdf(vid):
         with DB.connect() as conn:
             v = PLIB.draft(conn, vid, base)
     except PLIB.ProofError as e:
-        return err(str(e), e.code)
+        return err(explain(e), e.code)
     spec = json.loads(v["spec"])
     problem = PLIB.pdf_blocker(spec) or PROOF_PDF.problem(art, rows, two)
     if problem:
@@ -4931,7 +4931,7 @@ def api_settings_save():
         if "reminder_to" in data:
             data["reminder_to"] = REMIND.clean_to(data["reminder_to"])
     except ValueError as e:
-        return err(str(e))
+        return err(explain(e))
     for k in ("btw_template_dir", "backup_dir"):
         if not isinstance(data.get(k, ""), (str, type(None))):
             return err("Folders must be text")

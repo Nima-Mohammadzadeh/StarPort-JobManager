@@ -101,7 +101,7 @@ def test_the_usual_addresses_come_from_settings(jm, api):
     assert save(" sam@example.com, kim@example.com\nsam@example.com").get_json()["settings"]["reminder_to"] == "sam@example.com; kim@example.com"
     pid, _ = proof(jm, "wait", ago(9), state="awaiting")
     assert write(api, proof_id=pid)["to"] == "sam@example.com; kim@example.com"
-    for bad in ("sam", "sam@x", "a@b.com?bcc=c@d.com", 5):
+    for bad in ("sam", "sam@x", "sam@x..com", "@x.com", "a@b@c.com", "a@" + "!." * 5000, "a@b.com?bcc=c@d.com", 5):
         assert save(bad).status_code == 400
     api.post("/api/settings", json={"auto_archive_hours": 10})                   # another screen's save leaves it alone
     assert write(api, proof_id=pid)["to"] and save("").get_json()["settings"]["reminder_to"] == ""
