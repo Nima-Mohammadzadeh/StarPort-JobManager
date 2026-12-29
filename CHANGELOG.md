@@ -23,6 +23,14 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ### Changed
 - Jobs list grouped by customer: the name opens the customer's page. The arrow and the rest of the bar still fold the group.
+- Pages and lists are sent compressed, so they load faster on other PCs. The Jobs page goes from about 620 KB to 170 KB.
+
+### Fixed
+- Priority list: deleting a job that is on the list closes the gap it left, so the numbers no longer skip.
+- Priority list: a new order that can't be read is refused, and jobs left out of one keep their place in line.
+- Templates: a rename is saved even when an older version in `_Previous versions` can't be renamed, and the app says how many stayed under the old name. Before, the file was renamed but the app lost track of it until the next rescan.
+- New job: a template or number the app can't read is refused before the job number, folder and serials are taken.
+- Edit job, Priority list, Batch add and Tools: a value of the wrong kind gets a plain message instead of "Server error".
 
 ### Fixed
 - Batch add: a row that wasn't created keeps its red note saying why. The note disappeared right away for anything but a repeated ticket.
