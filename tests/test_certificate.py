@@ -145,8 +145,9 @@ def test_text_is_escaped_blanks_are_left_out_and_the_chip_can_be_changed(jm, cl,
     assert "Chip" not in page(jid, chip=" ")
 
 
-def test_a_browser_problem_is_said(jm, cl):
-    r = cl.get(f"/jobs/{make(jm, cl)}/certificate.pdf")                  # tests have no Edge or Chrome
+def test_a_browser_problem_is_said(jm, cl, monkeypatch):
+    monkeypatch.setattr(jm.app.ROLLPRINT, "find_browser", lambda: None)
+    r = cl.get(f"/jobs/{make(jm, cl)}/certificate.pdf")
     assert r.status_code == 500 and "so the certificate could not be turned into a PDF" in r.get_json()["error"]
 
 
