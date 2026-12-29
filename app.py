@@ -38,7 +38,7 @@ from config import (update_password, DB_PATH, Z_DRIVE_BASE, Z_IS_DEFAULT, SERIAL
                     HOST, PORT, SYSTEM, PROOF_AUTO_PRINT, READY_NEW_JOBS, UPDATE_CHECK, validate_and_prepare)
 from jobmanager.output.generators import (decode_epc, validate_upc, production_qty, roll_plan, roll_plan_plain, db_file_split,
                         generate_db_files, generate_go2_files, generate_cdo_files, generate_seq_files, DATA_SHEETS, GO2_SHEET, CDO_SHEET, SEQ_SHEET_KEYS, SEQ_FORMATS,
-                        sheet_customer, qc_file_name, roll_plan_seq, read_go2_epcs, GO2_PREFIX, VENTURE_SHEET, VENTURE_PREFIX, CDO_EPC_LEN, go2_file_names, sheet_size_error, EPC_FILTERS, DEFAULT_FILTER, epc_filter, filter_text, generate_qc_sheet, qc_html, _safe_name, safe_folder_name, sheet_for_customer, sheet_columns)
+                        sheet_customer, qc_file_name, roll_plan_seq, read_go2_epcs, GO2_PREFIX, VENTURE_SHEET, VENTURE_PREFIX, CDO_EPC_LEN, go2_file_names, sheet_size_error, EPC_FILTERS, DEFAULT_FILTER, epc_filter, new_filter, filter_text, generate_qc_sheet, qc_html, _safe_name, safe_folder_name, sheet_for_customer, sheet_columns)
 import db as DB
 from jobmanager.job_build import Build, Stop, refuse
 import migrations as MIG
@@ -569,7 +569,7 @@ def _read_new_job(data) -> SimpleNamespace:
         s.start_override = _int(data.get("start_serial"), "Start serial") if upc else None
         s.offline_start  = _int(data.get("offline_start"), "Start serial") if (upc and data.get("offline_confirm")) else None
         s.overage  = _overage(data.get("overage_pct"))
-        s.epc_filter = epc_filter(data.get("epc_filter")) if upc else None
+        s.epc_filter = new_filter(data.get("epc_filter"), upc) if upc else None
     except ValueError as e:
         raise refuse(str(e), 400)
     if upc:
@@ -5598,7 +5598,7 @@ def tool_database():
                 qty = _int(data.get("quantity"), "Quantity", required=True)
                 qty_db = _int(data.get("qty_db"), "Qty per DB file")
                 overage = _overage(data.get("overage_pct"))
-                filt = epc_filter(data.get("epc_filter"))
+                filt = new_filter(data.get("epc_filter"), upc)
             except ValueError as e:
                 return err(str(e))
             who = text_of(data, "operator")[:40] or actor()
