@@ -28,6 +28,13 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - **Find ticket** at the top of every screen, or Ctrl+K: type or scan a ticket, then open the job, go to a roll, put it on hold, resume it or print its roll sheet. Typing `40133 4` goes to roll 4.
 - Check a tag, at the top of every screen: scan or paste an EPC to see its job, roll and label number, then go to the roll. It also says when a tag has the wrong filter value or was not made here.
 - One page per customer. Click a customer's name in the jobs list, Archive, Proofs, Roll tracking or an open job to see their open and past jobs, proofs, templates and data sheet together. Proofs to renew or still to be approved come first.
+- New job and Batch add ask before creating a job of more than 500,000 labels, overage included. Change the number in Settings, then Shared settings.
+- Print packing list, on the job and in Roll tracking: a sheet for the customer that goes with the job, listing its rolls with labels, first and last serial and EPC, and totals. It looks like the Quality Control sheet.
+- Packing list: choose Partial shipment to list only some rolls. The sheet says it is partial, and how many of the job's rolls it covers.
+- Calendar: a new screen with the week's jobs on the day they are due, and how many labels fall on each day. Drag a job to another day to change its due date, or press Move. Undo puts it back. Late jobs and jobs with no due date are on the left.
+- Jobs: saved views. Save view keeps a search, status and grouping as a tab over the jobs list, on that PC.
+- Jobs: tick several jobs, then print their roll sheets, add them to priority, put them on hold or change their due date together.
+- Jobs: a Due this week choice under Status, for open jobs due in the next 7 days.
 
 ### Changed
 - Proof builder: the rewind box under Print settings is now a list under Encoding. A rewind already typed as words, such as "Out, top first", is kept. Anything else, such as a position number, has to be picked again.
@@ -47,6 +54,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - New job: a template or number the app can't read is refused before the job number, folder and serials are taken.
 - Edit job, Priority list, Batch add and Tools: a value of the wrong kind gets a plain message instead of "Server error".
 - Roll tracking: opening a job during a background refresh could switch back to the job before it.
+- A UPC scanned into Quantity is refused in New job, Batch add, Add data and Tools, before any serials are taken. One job can have at most 9,999,999 labels.
+- Batch add: the reason a row was not created stays on the row.
 
 ## [4.2.0] - 2026-12-29
 

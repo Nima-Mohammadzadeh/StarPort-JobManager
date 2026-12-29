@@ -13,7 +13,17 @@ The job's main button is the next step: **Start job**, **Roll tracking**, then *
   customer, the customers with a job in progress are at the top.
 - **Rolls** shows the labels encoded out of the total (finished rolls only), how many rolls are done, and which
   rolls are running or were left in progress.
+- **Save view** shows once you search or pick a status. It keeps that search, status and grouping as a tab over the
+  list, on this PC. Open the tab and press **✕** to remove it.
 - **Priority** on the right is what runs next. Type a ticket there to add it, and drag to change the order.
+
+### Change several jobs at once {#several-jobs}
+
+1. Tick the jobs on **Jobs**. The box on a group's line ticks the whole group, also when it is folded.
+2. In the bar under the list, choose **Print roll sheets**, **Add to priority**, **Put on hold** or **Change due date**.
+
+A hold gives every ticked job the same reason. Finished jobs, and jobs already on hold, are left as they are. A new
+search or status unticks the jobs it hides.
 
 ### Needs attention {#attention}
 
@@ -24,6 +34,16 @@ The list on **Jobs** shows what is stuck: rolls left running overnight, finished
 
 **Hidden** brings a line back early.
 
+### Due date calendar {#calendar}
+
+**Calendar** shows the week's jobs on the day they are due. Each day says how many labels its open jobs need. The bar compares the days, and its green part is already encoded.
+
+1. To change a due date, drag the job to another day. **Undo** at the top puts it back.
+2. For another week, hold the job over **‹** or **›** until the week changes, then drop it on a day.
+3. On a tablet, or to type a date, press **Move**.
+
+Late jobs from other weeks and jobs with no due date are on the left. Saturday and Sunday only show when a job is due then. Click a job's ticket to open it.
+
 ### Job details {#job-details}
 
 Click a job to open it on the right.
@@ -31,7 +51,7 @@ Click a job to open it on the right.
 - The main button is the job's next step.
 - Completing a job with rolls not done? Pick **Mark rolls complete** or **Leave not complete**. **✕** goes back.
 - **Edit** changes the ticket details.
-- **⋯** has Put on hold, Print roll sheet, Add data, Add to priority, Archive and Set status.
+- **⋯** has Put on hold, Print roll sheet, Print packing list, Add data, Add to priority, Archive and Set status.
 - **Notes** are for the next person. Tick **Important** to show one at the top of Roll tracking.
 - **Files** has the job's files. Click a path to copy it for BarTender.
 
@@ -62,6 +82,8 @@ The button at the top left goes back to the screen you came from.
 4. Leave **EPC filter value** on **1 - item sold at checkout**, unless the customer asks for another. A case label is usually **2 - full case**.
 5. Check the BarTender template it picked.
 6. Pick your name and press **Create job**.
+
+A UPC scanned into **Quantity** is refused. A job of more than 500,000 labels asks you to check the quantity first. The number is in Settings, under Shared settings.
 
 The filter value can't be changed after the job is made, because the data file already has it. Cancel the job and make a new one.
 
@@ -159,6 +181,12 @@ Found a loose label, or not sure which roll one came from? Press **Check a tag**
 A GO2 tag shows its job but not its roll, because its numbers are random. If a job's data came from the customer's own file, a tag is found when that roll's numbers count up by one, or when it is the roll's first or last.
 
 You can also type a job ticket.
+
+### Print a packing list {#packing}
+
+1. Open the job and choose **⋯ > Print packing list**, or press **Print packing list** in Roll tracking.
+2. Keep **All rolls**, or pick **Partial shipment** and type the rolls, such as **1-5, 8**. The finished rolls are filled in.
+3. Press **Print** and send the sheet along with the job.
 
 ### What the statuses mean {#statuses}
 
@@ -289,5 +317,5 @@ Mostly for the Encoding Lead.
 | Encoder names | The names encoders pick in Roll tracking and New job |
 | Stock list | Item codes with their label size and inlay |
 | Inlays | Every inlay with its antenna drawing for proofs, and the label size it fits. Find one by name. The Inlay boxes offer the ones on the stock list; **Show in lists** offers another one too |
-| Shared settings | Templates folder, default overage and when jobs archive |
+| Shared settings | Templates folder, default overage, when jobs archive and how large a job is before New job asks |
 | Import old app | Bringing data over from the old app |
