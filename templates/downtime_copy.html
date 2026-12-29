@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-{#- The copy of the open jobs that downtime.py puts on the share. It opens from a file with the app stopped, so everything
-    it needs is in here: nothing from the server, no links to it. -#}
+{#- The page that shows this PC's copy of the open jobs when the app is down. The browser keeps this page itself (see /downtime in app.py)
+    and the app keeps the list in the browser's storage, so everything it needs is in here. -#}
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Job list copy, {{ saved.strftime('%m/%d %H:%M') }}</title>
+<title>Job list copy</title>
 <style>
 :root{--r-lg:8px;--r:6px}
 *{box-sizing:border-box}
@@ -10,6 +10,7 @@ body{margin:0;font:15px/1.45 "Segoe UI",system-ui,Arial,sans-serif;color:#1B2A2F
 main{max-width:1180px;margin:0 auto;padding:16px 20px 60px}
 h1{font-size:22px;margin:0}h2{font-size:17px;margin:26px 0 8px}h3{font-size:17px;margin:0}
 .top{position:sticky;top:0;z-index:2;background:#FCEFD2;border-bottom:2px solid #9A5B00;color:#5A3705;padding:12px 20px}
+.top.up{background:#E3F2E4;border-color:#2A7430;color:#1F5A37}
 .top.old{background:#F9E2E0;border-color:#B3322B;color:#7A2626}
 .top>div{max-width:1140px;margin:0 auto;display:flex;gap:6px 18px;align-items:center;flex-wrap:wrap}
 .top p{margin:0;flex:1 1 420px}.when{font-size:17px;font-weight:700}
@@ -46,54 +47,15 @@ a{color:#0B5A54}
 </style></head>
 <body>
 <div class="top" id="top"><div>
-  <p><span class="when">Copy saved {{ saved.strftime('%a %m/%d/%Y at %H:%M') }}<span id="age"></span></span><br>
-    <span id="say">For when Job Manager is down. Mark the rolls you finish, and send them in when it is back.</span></p>
+  <p><span class="when"><span id="saved">Job list for when Job Manager is down</span><span id="age"></span></span><br>
+    <span id="say"></span></p>
   <button type="button" onclick="printAs('only-list')">Print the list</button>
   <button type="button" onclick="printAs('')">Print everything</button>
 </div></div>
 <main>
 <div class="bad" id="cant" hidden>This browser can't keep your marks. Write the rolls you finish on paper, and enter them when Job Manager is back.</div>
 <div class="marks" id="marks" hidden></div>
-<datalist id="names">{% for n in names %}<option value="{{ n }}">{% endfor %}</datalist>
-<section id="list">
-  <h1>Open jobs ({{ jobs|length }})</h1>
-  <p>Work done since the copy was saved isn't here. Ask the others before you start a roll. Under its job, press
-    <b>Mark done</b> on each roll you finish. It is kept on this PC, and the others don't see it. When Job Manager is back, press <b>Send to Job Manager</b>. Don't make up serial numbers.</p>
-  {% if jobs %}<table>
-    <thead><tr><th>Priority</th><th>Ticket</th><th>Customer and item</th><th>Status</th><th>Due</th><th>Rolls done</th><th>Running now</th></tr></thead>
-    <tbody>{% for j in jobs %}
-    <tr><td>{{ j.priority_rank or '' }}</td><td><a href="#job-{{ j.id }}"><b>{{ j.ticket }}</b></a></td><td><b>{{ j.customer }}</b><br>{{ j.title }}</td>
-      <td class="st">{{ j.status }}{% if j.stop and j.status != 'On Hold' %}<br><span class="late">Check first</span>{% endif %}</td>
-      <td>{{ j.due }}{% if j.late %} <span class="late">Late</span>{% endif %}</td>
-      <td>{% if j.roll_total %}{{ j.roll_done }} of {{ j.roll_total }}{% endif %}</td><td>{% if j.running %}Roll {{ j.running }}{% endif %}</td></tr>
-    {%- endfor %}</tbody></table>
-  {% else %}<p class="none">There were no open jobs.</p>{% endif %}
-</section>
-<section id="details">
-  {% if jobs %}<h2>Each job</h2>{% endif %}
-  {% for j in jobs %}
-  <article class="job" id="job-{{ j.id }}">
-    <div class="head"><h3>{{ j.ticket }} · {{ j.customer }}</h3><span>{{ j.title }}</span>
-      <span class="st">{{ j.status }}</span>{% if j.priority_rank %}<span>Priority {{ j.priority_rank }}</span>{% endif %}
-      {% if j.due %}<span>Due {{ j.due }}{% if j.late %} <span class="late">Late</span>{% endif %}</span>{% endif %}
-      <button type="button" onclick="printAs('only-job', this)">Print this job</button></div>
-    {% for s in j.stop %}<div class="stop">{{ s }}</div>{% endfor %}
-    {% for n in j.important %}<div class="imp"><b>Important:</b> {{ n }}</div>{% endfor %}
-    <div class="facts"><span><b>Job</b> {{ j.job_number }}</span>{% for k, v in j.facts %}<span><b>{{ k }}</b> {{ v }}</span>{% endfor %}</div>
-    {% if j.notes %}<div class="imp"><b>Ticket notes:</b> {{ j.notes }}</div>{% endif %}
-    {% for k, p in (('Folder', j.folder_path), ('Template', j.template_path)) if p %}
-    <div class="path"><b>{{ k }}</b><code>{{ p }}</code><button type="button" onclick="copyPath(this)">Copy path</button></div>
-    {% endfor %}
-    {% if j.roll_total %}<p><b>{{ j.roll_done }} of {{ j.roll_total }} rolls done</b>{% if j.done %} (roll {{ j.done }}){% endif %}, {{ '{:,}'.format(j.labels_done) }} of {{ '{:,}'.format(j.labels) }} labels.</p>
-    {% else %}<p>This job has no rolls listed. Use its printed roll sheet.</p>{% endif %}
-    {% if j.rolls %}<table>
-      <thead><tr><th>Roll</th><th>State</th><th>Labels</th><th>Records</th><th>Serials</th><th>Note</th><th class="sign">Done by, time</th></tr></thead>
-      <tbody>{% for r in j.rolls %}<tr class="{{ r.state }}" id="roll-{{ j.id }}-{{ r.n }}" data-m="{{ {'job': j.id, 'number': j.job_number, 'ticket': j.ticket, 'roll': r.n, 'quantity': r.quantity, 'first': r.first}|tojson|forceescape }}"><td><b>{{ r.n }}</b></td><td>{{ r.words }}</td><td class="num">{{ '{:,}'.format(r.quantity) }}</td>
-        <td class="num">{{ r.records }}</td><td class="num">{{ r.serials }}</td><td>{{ r.note }}</td><td class="sign"><button type="button" onclick="markAsk(this)" aria-label="Mark roll {{ r.n }} done">Mark done</button></td></tr>
-      {% endfor %}</tbody></table>{% endif %}
-  </article>
-  {% endfor %}
-</section>
+<div id="copy"><p class="none">There is no copy on this PC yet. Open Job Manager here once while it works.</p></div>
 </main>
 <script>
 /* age-logic:start */
@@ -105,28 +67,41 @@ function copyAge(savedMs, nowMs, oldAfter) {
   return {text: m < 1 ? 'less than a minute old' : m < 60 ? n(m, 'minute') + ' old' : h < 48 ? n(h, 'hour') + ' old' : n(d, 'day') + ' old', old: m >= oldAfter};
 }
 /* age-logic:end */
+const COPY = 'jm_down_copy';
+let D = null, UP = false;           // D: the copy, {html, saved, saved_ms}. UP: Job Manager answered just now
 function showAge() {
-  const a = copyAge({{ saved_ms }}, Date.now(), {{ old_after }});
+  const a = D ? copyAge(D.saved_ms, Date.now(), {{ old_after }}) : {text: '', old: false}, say = document.getElementById('say');
   document.getElementById('age').textContent = a.text ? ', ' + a.text : '';
-  document.getElementById('top').className = 'top' + (a.old ? ' old' : '');
-  if (a.old) document.getElementById('say').textContent = 'This is an old list. If Job Manager works, use that. If not, open this file again for a newer copy, and ask the others what has changed.';
+  document.getElementById('top').className = 'top' + (UP ? ' up' : a.old ? ' old' : '');
+  say.replaceChildren(...(UP ? [el('b', 'Job Manager is working. '), el('a', 'Open it', {href: '/'}), ' and use that instead of this copy.']
+    : [a.old ? 'This is an old list. Ask the others what has changed since.' : 'Job Manager is not answering. Mark the rolls you finish, and save them when it is back.']));
 }
-showAge(); setInterval(showAge, 15000);
+function showCopy(d) {
+  D = d; document.getElementById('copy').innerHTML = d.html;
+  document.getElementById('saved').textContent = 'Copy saved ' + d.saved; document.title = 'Job list copy, ' + d.saved;
+  if (location.hash) { const at = document.getElementById(location.hash.slice(1)); if (at) at.scrollIntoView(); }
+}
+/* A newer list when Job Manager answers. An answer that fails or is cut off leaves the kept one alone. */
+async function lookAgain() {
+  let d = null; try { const r = await fetch('/api/downtime', {cache: 'no-store'}); if (r.ok) d = await r.json(); } catch (_) { /* still down */ }
+  UP = !!d;
+  if (d && (!D || d.saved_ms !== D.saved_ms) && !document.querySelector('.sign input')) {
+    try { localStorage.setItem(COPY, JSON.stringify(d)); } catch (_) { /* shown all the same */ }
+    showCopy(d); showMarks();
+  }
+  showAge();
+}
 /* Paper doesn't count minutes, so it gets the time it was printed. */
 addEventListener('beforeprint', () => { showAge(); document.getElementById('age').textContent = ', printed ' + new Date().toLocaleString([], {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false}); });
 /* marks-logic:start */
-/* Rolls marked done here, kept by this browser on this PC until a newer copy shows them done in Job Manager.
+/* Rolls marked done here, kept by this browser on this PC until Job Manager has them. The app reads the same list (marksRead).
    {"12:4": {job, number, ticket, roll, quantity, first, who, note, at}}; at is this PC's time, like 2026-12-29 14:05:00. */
 const markKey = m => m.job + ':' + m.roll;
 const localTime = d => new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 19).replace('T', ' ');
-/* done: {job id: [rolls]} as of this copy. */
-function marksLeft(marks, done) {
-  return Object.fromEntries(Object.entries(marks).filter(([, m]) => !(done[m.job] || []).includes(m.roll)));
-}
-const marksLink = (address, marks) => address + '/#downtime=' + encodeURIComponent(JSON.stringify(Object.values(marks)));
 /* marks-logic:end */
-const KEEP = 'jm_down_marks', NAME = 'jm_down_name', DONE_ROLLS = {{ done|tojson }}, ADDRESS = {{ address|tojson }};
-let MARKS = {}, CAME_IN = 0;
+const KEEP = 'jm_down_marks', NAME = 'jm_down_name';
+let MARKS = {};
+const rollOf = tr => { const j = tr.closest('.job').dataset; return {job: +j.job, number: j.number, ticket: j.ticket, roll: +tr.dataset.r, quantity: +tr.dataset.q, first: +tr.dataset.f}; };
 const el = (tag, text, more = {}) => Object.assign(document.createElement(tag), {textContent: text}, more);
 function readMarks() { try { return JSON.parse(localStorage.getItem(KEEP)) || {}; } catch (_) { return {}; } }
 /* Read, change, write and read back, so marks made in another tab stay and a full or blocked store is noticed. */
@@ -145,7 +120,7 @@ function markAsk(btn) {
   const save = () => {
     const name = who.value.trim(); if (!name) { who.focus(); return; }
     try { localStorage.setItem(NAME, name); } catch (_) { /* asked again next time */ }
-    const m = {...JSON.parse(cell.closest('tr').dataset.m), who: name, note: note.value.trim(), at: localTime(new Date())};
+    const m = {...rollOf(cell.closest('tr')), who: name, note: note.value.trim(), at: localTime(new Date())};
     changeMarks(all => { all[markKey(m)] = m; });
   };
   const keys = e => { if (e.key === 'Enter') save(); if (e.key === 'Escape') showCell(cell.closest('tr')); };
@@ -155,27 +130,26 @@ function markAsk(btn) {
 }
 const unmark = m => changeMarks(all => { delete all[markKey(m)]; });
 function showCell(tr) {
-  const cell = tr.querySelector('.sign'), at = JSON.parse(tr.dataset.m), m = MARKS[markKey(at)];
+  const cell = tr.querySelector('.sign'), at = rollOf(tr), m = MARKS[markKey(at)];
   tr.classList.toggle('marked', !!m);
   if (m) cell.replaceChildren(el('b', 'Done '), `${m.who}, ${m.at.slice(5, 16).replace('-', '/')} `, el('button', 'Undo', {type: 'button', onclick: () => unmark(m)}));
   else { const b = el('button', 'Mark done', {type: 'button', onclick: e => markAsk(e.target)}); b.setAttribute('aria-label', `Mark roll ${at.roll} done`); cell.replaceChildren(b); }
 }
 function showMarks() {
-  document.querySelectorAll('tr[data-m]').forEach(tr => { if (!tr.querySelector('.sign input') || MARKS[markKey(JSON.parse(tr.dataset.m))]) showCell(tr); });
-  const list = Object.values(MARKS), box = document.getElementById('marks'); box.hidden = !list.length && !CAME_IN; box.replaceChildren();
-  if (CAME_IN) box.append(el('p', `${CAME_IN} roll${CAME_IN > 1 ? 's' : ''} you marked ${CAME_IN > 1 ? 'are' : 'is'} done in Job Manager now.`, {style: 'margin:0'}));
+  document.querySelectorAll('tr[data-r]').forEach(tr => { if (!tr.querySelector('.sign input') || MARKS[markKey(rollOf(tr))]) showCell(tr); });
+  const list = Object.values(MARKS), box = document.getElementById('marks'); box.hidden = !list.length; box.replaceChildren();
   if (!list.length) return;
   const ul = el('ul', '');
   list.forEach(m => { const li = el('li', `${m.ticket}, roll ${m.roll}: ${m.who}, ${m.at.slice(5, 16).replace('-', '/')}${m.note ? '. ' + m.note : ''}`);
     li.append(el('button', 'Remove', {type: 'button', onclick: () => unmark(m)})); ul.append(li); });
   box.append(el('b', `${list.length} roll${list.length > 1 ? 's' : ''} marked done on this PC, not in Job Manager yet`), ul,
-    el('button', 'Send to Job Manager', {type: 'button', className: 'go', onclick: () => open(marksLink(ADDRESS, MARKS), '_blank')}),
-    el('div', 'Press it when Job Manager is back. You can check the rolls there before they are saved. If the page doesn\'t open, they stay here and you can try again.', {style: 'margin-top:6px'}));
+    el('div', 'When Job Manager is back, open it on this PC. It shows them for a check, then saves them.'));
 }
-(function startMarks() {
-  const before = readMarks(), left = marksLeft(before, DONE_ROLLS); CAME_IN = Object.keys(before).length - Object.keys(left).length;
-  changeMarks(all => { for (const k in all) if (!left[k]) delete all[k]; });
+(function start() {
+  try { const d = JSON.parse(localStorage.getItem(COPY)); if (d) showCopy(d); } catch (_) { /* no copy yet, as the page says */ }
+  changeMarks(() => {}); showAge();
   addEventListener('storage', e => { if (e.key === KEEP) { MARKS = readMarks(); showMarks(); } });
+  lookAgain(); setInterval(lookAgain, 30000); setInterval(showAge, 15000);
 })();
 function printAs(what, btn) {
   document.querySelectorAll('.pick').forEach(e => e.classList.remove('pick'));

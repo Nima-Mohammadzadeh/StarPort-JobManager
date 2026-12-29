@@ -15,6 +15,7 @@ import os
 import re
 import sys
 import json
+import hashlib
 import hmac
 import time
 import shutil
@@ -1582,8 +1583,6 @@ def api_attention_unhide():
 @app.route("/api/stamp")
 def api_stamp():
     """Cheap change marker the browser polls to know when to refresh."""
-    if request.remote_addr not in ("127.0.0.1", "::1"):
-        _seen_address["host"] = request.host.rsplit(":", 1)[0]       # only used when it is this PC's own address
     with DB.connect() as conn:
         r = conn.execute("""SELECT (SELECT COUNT(*) FROM jobs) c, (SELECT MAX(updated_at) FROM jobs) m,
                                (SELECT MAX(id) FROM activity) a,
@@ -1596,7 +1595,7 @@ def api_stamp():
                     "proofs_open": proofs_open, "version": APP_VERSION, "update": UPDATES.available(),
                     "can_update": can_update(),
                     "serials_ok": h["registry_ok"] and not h["conflicts"], "serials": h,
-                    "backup": backup_health(), "copy": DOWN.state()})
+                    "backup": backup_health()})
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -6497,20 +6496,37 @@ def auto_archive_completed():
     return len(jobs)
 
 
-_seen_address = {"host": None}         # the network address other PCs open the app at, noted when one of them asks
+_downtime = {"at": 0.0, "data": None}
+_downtime_lock = threading.Lock()
+DOWNTIME_FRESH = 30             # seconds one list is shared by all the PCs that ask
 
 
-def _app_address():
-    """Where the copy of the job list sends its rolls. Only ever one of this PC's own addresses."""
-    if HOST not in ("0.0.0.0", ""):
-        return f"http://{HOST}:{PORT}"
-    ips = _lan_ips()
-    return f"http://{_seen_address['host'] if _seen_address['host'] in ips else (ips or ['localhost'])[0]}:{PORT}"
+def _downtime_shell():
+    """The page that shows the copy, and a mark that changes when the page does."""
+    html = render_template("downtime_copy.html", old_after=DOWN.OLD_AFTER)
+    return html, hashlib.sha256(html.encode()).hexdigest()[:16]
 
 
-def _downtime_page(**data):
-    names = [n for n in get_settings()["encoders"].split("\n") if n.strip()]
-    return app.jinja_env.get_template("downtime_copy.html").render(address=_app_address(), names=names, **data)
+@app.route("/downtime")
+def downtime_page():
+    """Kept by the browser for a year, so it opens while this PC is off. The app fetches it again when its mark changes."""
+    html, mark = _downtime_shell()
+    return Response(f"{html}<!-- {mark} -->", mimetype="text/html", headers={"Cache-Control": "private, max-age=31536000"})
+
+
+@app.route("/api/downtime")
+def api_downtime():
+    """The open jobs as one piece of HTML. Every PC with the app open keeps the latest one."""
+    with _downtime_lock:
+        if not _downtime["data"] or time.monotonic() - _downtime["at"] > DOWNTIME_FRESH:
+            now = datetime.now()
+            with DB.connect() as conn:
+                found = DOWN.jobs(conn, now)
+            names = [n for n in get_settings()["encoders"].split("\n") if n.strip()]
+            _downtime.update(at=time.monotonic(), data={"html": render_template("downtime_jobs.html", jobs=found, names=names),
+                                                        "saved": f"{now:%a %m/%d/%Y at %H:%M}", "saved_ms": int(now.timestamp() * 1000)})
+        data = _downtime["data"]
+    return Response(json.dumps({**data, "page": _downtime_shell()[1]}), mimetype="application/json", headers={"Cache-Control": "no-store"})
 
 
 def _marks_blocked(conn, job):
@@ -6538,12 +6554,6 @@ def api_downtime_rolls():
             line = {**line, "state": "saved", "text": "Saved"} if code == 200 else {**line, "state": "no", "text": r.get_json()["error"]}
         out.append(line)
     return jsonify({"rolls": out})
-
-
-def start_downtime_copy():
-    """Keep the copy of the open jobs for when the app is down. Only on a share: on this PC's own disk it would go down with it."""
-    if not Z_IS_DEFAULT:
-        DOWN.start(DB.connect, _downtime_page, Z_DRIVE_BASE, explain)
 
 
 def start_auto_archive():
@@ -6819,7 +6829,6 @@ if __name__ == "__main__":
     start_job_template_look()
     start_serial_keeper()
     start_auto_archive()
-    start_downtime_copy()
     start_proof_files()
     if UPDATE_CHECK:
         UPDATES.start(APP_VERSION)

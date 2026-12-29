@@ -1,20 +1,17 @@
 """
-downtime.py — a copy of the open jobs for when the app is down
-==============================================================
-Every two minutes the host PC writes one web page with the open jobs to the top of the job folders. It opens from any PC that
-has the share, with the app stopped or the host PC off. Browsers can't keep a page for later from a plain http address, which
-is why it is a file on the share and not something each browser saves.
+downtime.py — a copy of the open jobs on every PC, for when the app is down
+============================================================================
+While Job Manager is open on a PC, the page fetches the list of open jobs every two minutes and keeps it in that browser's storage.
+/downtime shows it. The browser keeps that page as well, so it opens with the app stopped, the host PC off and the browser restarted.
+(A service worker would be the usual way, but browsers only allow one over https or on the host PC itself.)
 
-Rolls finished meanwhile are marked done on the page. The browser keeps them on that PC, and once the app is back the page opens
-the app with them, where a person looks them over before they are saved. A mark leaves the page when a newer copy has that roll done.
+Two things are kept apart on purpose. The page is only fetched again when it changed, because a browser throws a kept page away when
+fetching it again fails halfway. The list is only replaced by a whole new one.
 
-It only reads the database. The page is written under another name and then swapped in, so nobody opens half a page. It runs in
-its own thread, which nothing waits for: a slow or missing share only makes the copy older, and the page always says how old it is.
+Rolls finished meanwhile are marked done on the page and stay in the browser. When the app answers again it shows them, and a person
+looks them over before they are saved. This module only reads the database.
 """
-import os
-import threading
-import time
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from jobmanager import attention as ATTN
 from jobmanager import holds as HOLDS
@@ -22,19 +19,10 @@ from jobmanager import job_proof as JPROOF
 from jobmanager import ready as READY
 from jobmanager import ribbon as RIBBON
 
-FILE_NAME = "Job list for when the app is down.html"
-EVERY = 120                     # seconds between copies
 OLD_AFTER = 10                  # minutes until the page warns that it is no longer kept up to date
 DONE = ("complete", "verified")
-DONE_DAYS = 30                  # how far back the page knows which rolls are done, to drop the marks that made it in
 MARKS_MAX = 500                 # rolls sent in one go
 ORDER = {"In Progress": 0, "On Hold": 1, "Pending": 2}
-_state = {"path": None, "at": None, "error": None}
-
-
-def state():
-    """Where the copy is, when it was last saved, and why the latest try failed (None when it didn't). Reads no files."""
-    return _state
 
 
 # ---------------------------------------------------------------- what is in it
@@ -132,20 +120,11 @@ def jobs(conn, now):
     return [_job(conn, j, f"{now:%Y-%m-%d}") for j in rows]
 
 
-def finished(conn, now):
-    """{job id: numbers of its rolls done in the last DONE_DAYS}, closed jobs too."""
-    out = {}
-    for r in conn.execute("SELECT job_id, roll_number FROM job_rolls WHERE status IN ('complete','verified') AND completed_at >= ?",
-                          (f"{now - timedelta(days=DONE_DAYS):%Y-%m-%d}",)):
-        out.setdefault(r["job_id"], []).append(r["roll_number"])
-    return out
-
-
 # ---------------------------------------------------------------- rolls marked done on the page
 def read_marks(rows):
     """The marks as sent, cleaned. Raises ValueError when they can't be read."""
     if not isinstance(rows, list) or not rows or len(rows) > MARKS_MAX or not all(isinstance(m, dict) for m in rows):
-        raise ValueError("No rolls came with that link. Open the copy of the job list again and press Send to Job Manager.")
+        raise ValueError("The marked rolls can't be read. Enter them in Roll tracking by hand.")
     text = lambda m, k, n: " ".join(m[k].split())[:n] if isinstance(m.get(k), str) else ""
     out = {}
     for m in rows:
@@ -179,48 +158,3 @@ def look_at(conn, m, blocked):
 def mark_note(m):
     """Goes on the roll, because Job Manager's own time is when it was sent in."""
     return f"Done {_when(m['at'])} while Job Manager was down." + (f" {m['note']}" if m["note"] else "")
-
-
-# ---------------------------------------------------------------- saving it
-def write(folder, html):
-    """Swap the new page in. The folder is never made here: when it isn't there, the share isn't either."""
-    path = os.path.join(folder, FILE_NAME)
-    tmp = path + ".tmp"                      # always the same name, so one left by a crash is used again
-    try:
-        with open(tmp, "w", encoding="utf-8") as fh:
-            fh.write(html)
-            fh.flush()
-            os.fsync(fh.fileno())
-        os.replace(tmp, path)
-    except OSError:
-        try:
-            os.remove(tmp)
-        except OSError:
-            pass
-        raise
-    return path
-
-
-def save(connect, render, folder, explain, now=None):
-    """One copy. Never raises: the result goes in state(), and a failure leaves the last good copy where it is."""
-    global _state
-    now = now or datetime.now()
-    try:
-        with connect() as conn:
-            found, done = jobs(conn, now), finished(conn, now)
-        path = write(folder, render(jobs=found, done=done, saved=now, saved_ms=int(now.timestamp() * 1000), old_after=OLD_AFTER))
-    except Exception as e:
-        _state = {**_state, "error": explain(e)}
-        return False
-    _state = {"path": path, "at": f"{now:%Y-%m-%d %H:%M:%S}", "error": None}
-    return True
-
-
-def start(*args):
-    def run():
-        while True:
-            before = _state["error"]
-            if not save(*args) and not before:
-                print(f"  [COPY] the job list for downtime couldn't be saved: {_state['error']}")
-            time.sleep(EVERY)
-    threading.Thread(target=run, daemon=True, name="downtime-copy").start()
