@@ -104,6 +104,16 @@ Stopping before a roll is done? Press **Stop** beside the roll and pick why. You
 
 **Reopen** (beside a finished roll) and **Reset** (in the details of a started one) undo a roll. Ask your Encoding Lead first.
 
+### Line up rolls for each printer {#lineup}
+
+**Printer line-up** has a column for each printer: what it is running, then the rolls that come next.
+
+1. Drag a job from **Not lined up** to a printer. Drop it on the top or bottom half of another card to go before or after it.
+2. To move one roll, drag its number. On a tablet, or for part of a long job, press **Move**.
+3. To take rolls out, drag them back to **Not lined up**.
+
+Lining up doesn't start a roll. In **Roll tracking**, a lined-up roll has its printer already picked. When it starts, it leaves the line. **Reset** puts it back.
+
 ### What the statuses mean {#statuses}
 
 | Job | Means |

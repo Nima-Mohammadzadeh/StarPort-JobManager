@@ -18,6 +18,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Starting, moving or resuming a roll asks for the right data file when that printer had something else last. A roll that runs over into the next file asks before it can be completed.
 - Roll tracking: Stop asks why the roll stopped (ribbon, jam, bad tags, wrong data, end of day or other), with an optional count of damaged labels. Both show in the stopped roll's details and history.
 - Tools: Why rolls stopped adds up each month's stops by reason, with the time lost and labels damaged.
+- Printer line-up: a new screen with a column for each printer, showing what is running and which rolls come next. Drag a job, or one roll, to a printer or to a new place in line. Move does the same without dragging.
+- Roll tracking: a lined-up roll has its printer already picked, and finishing a roll says what is next on that printer.
 
 ### Fixed
 - Roll tracking: opening a job during a background refresh could switch back to the job before it.

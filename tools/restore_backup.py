@@ -63,6 +63,7 @@ from jobmanager import printer_loads as LOADS                       # noqa: E402
 from jobmanager import stock_parts as STOCK                          # noqa: E402
 import migrations as MIG                       # noqa: E402
 from jobmanager.help import help_store as HELP_STORE                # noqa: E402
+from jobmanager import lineup as LINEUP          # noqa: E402
 import backup                                  # noqa: E402
 from tools.import_old import merge_registry          # noqa: E402
 
@@ -612,6 +613,7 @@ def _build_db(tmp, keep, plan):
         CUSTOM.init_schema(new)                   # the customer data sheets set up in Tools and the Help tips are made
         LOADS.init_schema(new)                    # (and what each printer was last given)
         HELP_STORE._ensure(new)                   # when first used, not by a migration
+        LINEUP.init_schema(new)                   # and so is the printer line-up
         if plan["current_readable"]:
             cur = sqlite3.connect(config.DB_PATH); cur.row_factory = sqlite3.Row
         kept = []
@@ -641,6 +643,7 @@ def _build_db(tmp, keep, plan):
             id_map = {r["id"]: by_number.get(r["job_number"]) for r in cur.execute("SELECT id, job_number FROM jobs")}
             _restore_activity(cur, new, id_map, keep or not plan["conflict"])
             _restore_reminders(cur, new, id_map)
+            LINEUP.restore(cur, new, id_map)
             _restore_stock(cur, new)
             _restore_help(cur, new)
             proofs_added = _restore_proofs(cur, new, kept)

@@ -141,6 +141,9 @@ two = (r.get("job") or {}).get("id") or r.get("id")
 status(two, "In Progress")
 post(f"/api/jobs/{two}/rolls/done-through", {"roll_number": 2, "operator": "Sam"})
 printer(two, 3, "P5", "Sam", "0:1")
+# Printer line-up: what comes next on three of the printers.
+for j, rolls, name in ((a, (5, 6), "P1"), (big, (40, 41, 42), "P1"), (b, (11, 12), "P2"), (ids[4], (1,), "P2"), (a, (7,), "P3")):
+    post("/api/lineup", {"rolls": [{"job_id": j, "roll_number": n} for n in rolls], "printer": name})
 # Bulk jobs so grouping, folding and scrolling can be judged with a realistic pile.
 import datetime
 import random

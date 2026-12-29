@@ -15,8 +15,7 @@ Next, in the suggested order:
 3. **Saved views and acting on several jobs** (like Shopify orders). Tabs over the jobs list, plus a bar for ticked
    jobs: print roll sheets, add to Priority, hold, change due date, complete. Nothing that takes serials or touches
    files. Medium. Samples page, second section.
-4. **Rolls lined up per printer** (like Odoo Shop Floor). A column per printer with the running roll and its queue.
-   Drag a roll to another printer to move it. Needs a new record of which printer each queued roll goes to. Large.
+4. **Rolls lined up per printer** (like Odoo Shop Floor). Built 12/28: the Printer line-up screen.
 5. **Guided roll start** (like Tulip). Checks before Start on the handheld: ribbon, first tag scanned and matched,
    then any others. Goes in the Android app (7). First find out what
    encoders check today. Medium. Samples page, third section.
