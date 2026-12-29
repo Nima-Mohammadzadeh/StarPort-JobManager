@@ -15,11 +15,10 @@ Next, in the suggested order:
 3. **Saved views and acting on several jobs** (like Shopify orders). Tabs over the jobs list, plus a bar for ticked
    jobs: print roll sheets, add to Priority, hold, change due date, complete. Nothing that takes serials or touches
    files. Medium. Samples page, second section.
-4. **Rolls lined up per printer** (like Odoo Shop Floor). A column per printer with the running roll and its queue.
-   Drag a roll to another printer to move it. Needs a new record of which printer each queued roll goes to. Large.
-5. **Guided roll start** (like Tulip). Checks before Start on the handheld: ribbon, first tag scanned and matched,
-   then any others. Goes in the Android app (7). First find out what
-   encoders check today. Medium. Samples page, third section.
+4. **Rolls lined up per printer** (like Odoo Shop Floor). Built 12/28: the Printer line-up screen.
+5. **Guided roll start, the rest** (like Tulip). Starting a roll in Roll tracking checks the ribbon and the first tag
+   (`jobmanager/roll_start.py`). Left: the same checks in the Android app (7), and anything else
+   encoders check today. Small.
 6. **Proof required at job setup.** Builds on the proof result that Needs attention starts recording
    (`jobs.proof_status`).
 7. **One Android app for rewinders and encoders.** Rewinders check labels and mark bad ones for reprint. Encoders scan a tag

@@ -17,6 +17,14 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Proof builder: pick the rewind orientation (print on the outside or inside of the roll, and which edge comes off first). The proof shows a picture of the customer's own label coming off the roll.
 - Proof builder: set the size of the numbers under a barcode. Click the barcode and press **Aa**. The bars keep their width.
 - Jobs: **Change proof** in a job swaps its proof for another one, and moves the old PDF to Replaced in the job's Proof folder so it isn't used by mistake. **Revise proof** opens the job's proof in the builder to change what is on it.
+- Roll tracking: jobs with more than one data file show a Database box. It says which file each printer should have loaded, when the next change comes, and has a Report a problem button.
+- Starting, moving or resuming a roll asks for the right data file when that printer had something else last. A roll that runs over into the next file asks before it can be completed.
+- Roll tracking: Stop asks why the roll stopped (ribbon, jam, bad tags, wrong data, end of day or other), with an optional count of damaged labels. Both show in the stopped roll's details and history.
+- Tools: Why rolls stopped adds up each month's stops by reason, with the time lost and labels damaged.
+- Printer line-up: a new screen with a column for each printer, showing what is running and which rolls come next. Drag a job, or one roll, to a printer or to a new place in line. Move does the same without dragging.
+- Roll tracking: a lined-up roll has its printer already picked, and finishing a roll says what is next on that printer.
+- Roll tracking: starting a roll asks for the ribbon and the first tag. Scan the tag, or type the last 5 of its EPC; a tag from another roll or job is refused. A check that can't be done is skipped with a reason. The job's history keeps what was checked.
+- Settings, Printers: a switch to turn the roll start checks off.
 
 ### Changed
 - Proof builder: the rewind box under Print settings is now a list under Encoding. A rewind already typed as words, such as "Out, top first", is kept. Anything else, such as a position number, has to be picked again.
@@ -34,6 +42,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Templates: a rename is saved even when an older version in `_Previous versions` can't be renamed, and the app says how many stayed under the old name. Before, the file was renamed but the app lost track of it until the next rescan.
 - New job: a template or number the app can't read is refused before the job number, folder and serials are taken.
 - Edit job, Priority list, Batch add and Tools: a value of the wrong kind gets a plain message instead of "Server error".
+- Roll tracking: opening a job during a background refresh could switch back to the job before it.
 
 ## [4.2.0] - 2026-12-29
 

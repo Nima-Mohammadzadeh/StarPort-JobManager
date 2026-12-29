@@ -7,9 +7,9 @@ import pytest
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"photo"
 NEW_COLUMNS = ("ribbon", "material", "ribbon_color", "proof_status", "proof_facts", "proof_pf", "proof_at", "proof_kept", "ready_state", "ready_at", "proof_id", "epc_filter")
-NEW_TABLES = ("stock_parts", "attention_hidden", "proof_log", "proof_versions", "proofs", "inlays", "job_holds", "job_ready",
+NEW_TABLES = ("stock_parts", "attention_hidden", "proof_log", "proof_versions", "proofs", "inlays", "job_holds", "job_ready", "roll_stops",
               "custom_sheets", "help_tips", "help_tip_history", "help_images", "help_feedback",
-              "proof_tracked", "proof_followups", "proof_followup_log", "proof_files")
+              "proof_tracked", "proof_followups", "proof_followup_log", "proof_files", "printer_loads", "roll_lineup")
 REBUILT = {"btw_templates": "refilled from the template folders", "_meta": "only says when the database was made"}
 
 
@@ -103,11 +103,14 @@ def work(jm, cl, n):
     sql(jm, "INSERT INTO job_notes (job_id, body, created_at) VALUES (?, 'x', '2026-01-01 00:00:00')", job)
     sql(jm, "INSERT INTO job_holds (job_id, reason, waiting_on, held_at) VALUES (?, 'Other', 'Sam', '2026-01-01 00:00:00')", job)
     sql(jm, "INSERT INTO job_ready (job_id, line, done_at) VALUES (?, 'material', '2026-01-01 00:00:00')", job)
+    sql(jm, "INSERT INTO printer_loads (ts, printer, job_id, roll_number, file) VALUES ('2026-01-01 00:00:00', 'P1', ?, 1, '0:1')", job)
+    sql(jm, "INSERT INTO roll_stops (job_id, roll_number, reason, stopped_at) VALUES (?, 1, 'Label jam', '2026-01-01 00:00:00')", job)
     item = ("Acme", f"Item {n}")
     sql(jm, "INSERT INTO proof_tracked (id, customer, item, added_at) VALUES (?, ?, ?, '2026-01-01 00:00:00')", n, *item)
     sql(jm, "INSERT INTO proof_followups (tracked_id, status, note, updated_at) VALUES (?, 'open', 'x', '2026-01-01 00:00:00')", n)
     sql(jm, "INSERT INTO proof_followup_log (ts, event, customer, item) VALUES ('2026-01-01 00:00:00', 'Follow-up', ?, ?)", *item)
     sql(jm, "INSERT INTO proof_files (path, found_at, hidden_by) VALUES (?, '2026-01-01 00:00:00', 'Sam')", f"Acme/{n}.pdf")
+    assert cl.post("/api/lineup", json={"rolls": [{"job_id": job, "roll_number": 1}], "printer": "Printer 1"}).status_code == 200
     return job
 
 
@@ -136,10 +139,10 @@ def test_keeping_new_work_keeps_every_row_and_column(jm, RB, cl, tmp_path, age):
 def test_a_new_table_needs_a_decision_in_restore(jm, cl):
     """A new table fails this until restore carries it over (add it to work() above) or it is listed in REBUILT with the reason."""
     work(jm, cl, 1)
-    known = {"_meta", "app_settings", "jobs", "job_rolls", "job_notes", "job_additions", "job_holds", "job_ready", "activity", "btw_templates",
+    known = {"_meta", "app_settings", "jobs", "job_rolls", "job_notes", "job_additions", "job_holds", "job_ready", "roll_stops", "activity", "btw_templates",
              "serial_allocations", "sheet_serials", "custom_sheets", "stock_parts", "attention_hidden", "proofs", "proof_versions", "proof_log",
              "inlays", "help_tips", "help_tip_history", "help_images", "help_feedback",
-             "proof_tracked", "proof_followups", "proof_followup_log", "proof_files"}
+             "proof_tracked", "proof_followups", "proof_followup_log", "proof_files", "printer_loads", "roll_lineup"}
     assert set(tables(jm)) == known
 
 
