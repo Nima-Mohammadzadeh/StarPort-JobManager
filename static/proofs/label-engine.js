@@ -384,13 +384,15 @@ const LOCKING=["Permalock","Locked","Not locked","Permanently unlocked"];
 const cleanPassword=t=>{const p=String(t||"").replace(/[\s-]/g,"").replace(/^0x/i,"").toUpperCase();return!p||/^[0-9A-F]{8}$/.test(p)?p:null};
 const showChecks=p=>({sd:!!p.d,sn:!!p.n,su:!!p.u,sb:!!p.b});
 function newSpec(size){const s=SIZES.find(x=>x.k===size)||SIZES[0],checks={};CHECK_KEYS.forEach(k=>checks[k]=false);
-  return{v:1,size:s.k,fields:{...FIELD_DEFAULTS,inlay:s.inlay,epcmark:s.epc},checks:Object.assign(checks,showChecks(PRESETS(s.k,1)))}}
+  return{v:2,size:s.k,fields:{...FIELD_DEFAULTS,inlay:s.inlay,epcmark:s.epc},checks:Object.assign(checks,showChecks(PRESETS(s.k,1)))}}
 /* a saved or opened spec with every field present and nothing unknown in it. Throws when it isn't a spec at all. */
 function cleanSpec(s){
   if(!s||typeof s!=="object"||!s.fields||typeof s.fields!=="object")throw new Error("Not a label spec");
   const out=newSpec(s.size);
   Object.keys(FIELD_DEFAULTS).forEach(k=>{if(s.fields[k]!=null)out.fields[k]=String(s.fields[k])});
   CHECK_KEYS.forEach(k=>{if(s.checks&&k in s.checks)out.checks[k]=!!s.checks[k]});
+  /* Before v2, UPC labels always used filter 1, whatever was left in the field. */
+  if(!(s.v>=2)&&(SCHEMES[out.fields.scheme]||SCHEMES["SGTIN-96"]).fam==="sgtin")out.fields.filter="";
   if(!EPC_VEC[out.fields.epcmark]&&out.fields.epcmark!=="none")out.fields.epcmark=SIZES.find(x=>x.k===out.size).epc;
   if(out.fields.locking&&!LOCKING.includes(out.fields.locking))out.fields.locking="";
   if(!LABEL_FONTS.includes(out.fields.font))out.fields.font="";
