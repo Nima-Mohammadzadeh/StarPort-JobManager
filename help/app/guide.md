@@ -39,9 +39,12 @@ Click a job to open it on the right.
 
 1. Press **New job**.
 2. Fill in the ticket details. A stock item code fills in the label size and inlay. **Ribbon** is automatic from the material and label size. Pick a colored ribbon or **Other** only when the job needs it.
-3. Type the UPC and leave serials on **Automatic: next free**. No UPC? Pick **Special: no UPC**.
-4. Check the BarTender template it picked.
-5. Pick your name and press **Create job**.
+3. Type the UPC and leave serials on **Automatic: next free**. For a case label, type the 14-digit GTIN instead. No UPC? Pick **Special: no UPC**.
+4. Leave **EPC filter value** on **1 - item sold at checkout**, unless the customer asks for another. A case label is usually **2 - full case**.
+5. Check the BarTender template it picked.
+6. Pick your name and press **Create job**.
+
+The filter value can't be changed after the job is made, because the data file already has it. Cancel the job and make a new one.
 
 GO2, CDO, Venture Research and Excelta jobs get their customer data sheet by themselves.
 
@@ -192,7 +195,7 @@ To change one:
 Nothing here creates a job.
 
 - **Print roll sheet:** a roll tracker or checklist from details you type in.
-- **Encoding database:** Serial, UPC and EPC files. A new range is recorded, so it's never used again.
+- **Encoding database:** Serial, UPC and EPC files. A new range is recorded, so it's never used again. Pick the **EPC filter value** here too.
 - **Roll tracker from data file:** cuts a job's data file into rolls. Check the preview before you replace the tracker.
 - **Serial numbers:** look up every range used for a UPC. Only the Encoding Lead reserves or records serials.
 

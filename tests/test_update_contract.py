@@ -180,7 +180,7 @@ def old_layout(root):
     return names
 
 
-TOOLS = ("restore_backup", "import_old", "seed_serials")                    # run by hand, from their .bat files
+TOOLS = ("restore_backup", "import_old")                    # run by hand, from their .bat files
 
 
 def test_no_file_is_loaded_under_two_names(U, jm):

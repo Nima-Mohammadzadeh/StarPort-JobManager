@@ -1,4 +1,4 @@
-# Job Manager 3.21.0 — encoding team edition
+# Job Manager 4.1.0 — encoding team edition
 
 One host PC runs the app. Everyone else uses it in a browser at `http://<host-ip>:5050`.
 The full guide (how it works, where everything is stored, how it compares with the old
@@ -127,7 +127,7 @@ is flagged as a conflict.
 | `jobmanager/output/` | EPC encoding and UPC checks, databases, roll plans, QC sheet, checklist, printing the roll sheet |
 | `jobmanager/help/`, `help/` | Help pages, What's new, team tips and page feedback |
 | `restore_backup.bat` | Emergency restore (see RESTORE.md) |
-| `tools/` | Run by hand with the app closed: the restore script, `import_old.bat` (bring data over from the old app), `seed_serials.bat` (reserve serials used before the app) |
+| `tools/` | Run by hand with the app closed: the restore script, `import_old.bat` (bring data over from the old app) |
 | `templates/index.html` | The desktop interface |
 | `run.bat`, `run.sh` | Start the app |
 | `update_check.py` | Looks for a newer release, for the alert on the main screen |
