@@ -208,8 +208,7 @@ def main(base, versions):
         zips = [os.path.join(d, f) for d, _s, fs in os.walk(os.path.join(root, "backups")) for f in fs if f.startswith("backup_") and f.endswith(".zip")]
         old_app = os.path.join(os.path.abspath(base), "old app")
         shutil.copytree(root, old_app, ignore=shutil.ignore_patterns("backups"))
-        for name, arg, keys, says in (("restore_backup.bat", max(zips), "N", "Restore preview"), ("tools/import_old.bat", old_app, "3N", "Preview"),
-                                      ("tools/seed_serials.bat", customers, "N", "Preview")):
+        for name, arg, keys, says in (("restore_backup.bat", max(zips), "N", "Restore preview"), ("tools/import_old.bat", old_app, "3N", "Preview")):
             code, text = bat(root, name, arg, keys=keys)
             check(f"{name} finds its script and shows its preview", code == 0 and says in text and "Traceback" not in text
                   and "can't open file" not in text, code)
