@@ -364,7 +364,7 @@ def test_the_library_leaves_the_teams_own_inlays_alone(jm):
     jm.migrations._v7_inlays(conn)
     conn.executemany("INSERT INTO inlays VALUES (?,?,?)", [("eos 500 m830", "W", "mine"), ("Tx7010-U9", "L", None)])
     for _ in range(2):                # safe to run twice
-        jm.migrations._v16_inlay_library(conn)
+        jm.migrations._v17_inlay_library(conn)
     got = {n: (k, d) for n, k, d in conn.execute("SELECT name, size_key, drawing FROM inlays")}
     assert got["eos 500 m830"] == ("W", "mine") and "EOS-500-M830" not in got
     assert got["Tx7010-U9"][0] == "L" and got["Tx7010-U9"][1].startswith("data:image/png") and "TX 7010 U9" not in got

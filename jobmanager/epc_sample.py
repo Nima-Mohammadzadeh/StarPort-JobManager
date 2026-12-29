@@ -28,7 +28,7 @@ def find(job, ranges, typed):
     if not t:
         return None
     sheet = None if job.get("upc") else job.get("data_sheet")
-    epc = SEQ_FORMATS[sheet]["epc"] if sheet in SEQ_FORMATS else lambda s: generate_epc(job["upc"], s)
+    epc = SEQ_FORMATS[sheet]["epc"] if sheet in SEQ_FORMATS else lambda s: generate_epc(job["upc"], s, job.get("epc_filter"))
     # The end of an EPC is the end of its serial: in hex, except on the sheets that write the serial in decimal.
     # Sheets set up in Tools say how their EPC ends (custom_sheets.py).
     base, digits = SEQ_FORMATS.get(sheet, {}).get("tail") or (16 if sheet in (None, CDO_SHEET) else 10, MIN)

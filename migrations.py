@@ -228,7 +228,12 @@ def _v15_proof_files(conn):
         found_at TEXT NOT NULL, hidden_by TEXT, hidden_at TEXT)""")
 
 
-def _v16_inlay_library(conn):
+def _v16_epc_filter(conn):
+    """The EPC filter value a job's tags are encoded with. Empty on older jobs, which all used 1."""
+    _add_col(conn, "jobs", "epc_filter", "epc_filter INTEGER")
+
+
+def _v17_inlay_library(conn):
     """The inlay library (static/proofs/inlays/library): antenna pictures of the inlays the team has used, by maker's name.
     An inlay already on the list keeps its name, size and drawing; one without a drawing gets it."""
     folder = os.path.join(INLAY_ART, "library")
@@ -272,7 +277,8 @@ MIGRATIONS = [
     (13, "proof follow-ups, tracked items and their history", _v13_followups),
     (14, "the proof chosen for a job", _v14_chosen_proof),
     (15, "new proof PDFs found in the folder", _v15_proof_files),
-    (16, "inlay library: names and antenna drawings", _v16_inlay_library),
+    (16, "the EPC filter value of each job", _v16_epc_filter),
+    (17, "inlay library: names and antenna drawings", _v17_inlay_library),
 ]
 LATEST = MIGRATIONS[-1][0]
 
