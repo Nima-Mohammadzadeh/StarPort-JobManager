@@ -14,9 +14,6 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ## [Unreleased]
 
 ### Added
-- New job, Batch add and the Encoding database tool: choose the EPC filter value, 0 to 7. It stays on 1 (item sold at checkout) unless changed. Use 2 for a full case. Added data, rebuilt files, the sample check, the roll sheet and the checklist follow the job's value.
-- UPC boxes also take a 14-digit GTIN, the number on a case label. Its data file, rolls and serial numbers work like a UPC's, with a serial series of its own.
-- Proof builder: choose the filter value for UPC labels. A proof started from a job uses the job's value.
 - Proof builder: the label is drawn in the print color, on screen and on the proof. A color other than black is also named in the proof's details.
 - Proof builder: pick the print color by Pantone number from a list your team fills in, with its screen color and the ribbon to print it with. The label is drawn in that color and the proof names it.
 - Proof builder: print settings (font, print method, speed, darkness, rewind, human readable). They print on the proof when filled in, and show in the proof's details.
@@ -26,7 +23,14 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ### Changed
 - Proofs are always one page. Passwords, print settings and notes print under the other details instead of on a second page.
-- The first start after this update upgrades the database to version 17 and saves a copy of it first. 4.0.0 and older can't open the upgraded database.
+- The first start after this update upgrades the database to version 17 and saves a copy of it first. 4.1.0 and older can't open the upgraded database.
+
+## [4.1.0] - 2026-12-29
+
+### Added
+- New job, Batch add and the Encoding database tool: choose the EPC filter value, 0 to 7. It stays on 1 (item sold at checkout) unless changed. Use 2 for a full case. Added data, rebuilt files, the sample check, the roll sheet and the checklist follow the job's value.
+- UPC boxes also take a 14-digit GTIN, the number on a case label. Its data file, rolls and serial numbers work like a UPC's, with a serial series of its own.
+- Proof builder: choose the filter value for UPC labels. A proof started from a job uses the job's value.
 
 ### Removed
 - The `seed_serials` tool in the `tools` folder, which recorded serials used before Job Manager. To record them now, use Tools, then Serial numbers.
