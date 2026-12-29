@@ -131,3 +131,13 @@ def test_the_name_is_who_saved_that_box(api):
     with api.jm.db.connect() as conn:                               # changed some other way: no name is guessed
         conn.execute("UPDATE jobs SET inlay_type='X' WHERE id=?", (api.one,)); conn.commit()
     assert api.beat("Dana", api.one, "editing", was=mid)["saved"] == {"now": {"inlay_type": "X"}, "by": None, "at": None}
+
+
+@pytest.mark.parametrize("words", ["changed label size, notes; material has to be checked again", "put back notes"])
+def test_the_name_is_read_from_both_kinds_of_edit_line(api, words):
+    was = api.was(api.one)
+    with api.jm.db.connect() as conn:
+        conn.execute("UPDATE jobs SET notes='X' WHERE id=?", (api.one,))
+        api.jm.app.log_activity(conn, "edited", api.one, f"T1: {words}", "Lee")
+        conn.commit()
+    assert api.beat("Dana", api.one, "editing", was=was)["saved"]["by"] == "Lee"

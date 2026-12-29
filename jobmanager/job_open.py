@@ -4,6 +4,7 @@ job_open.py — who has a job open, and what was saved while someone was editing
 Each open page says every few seconds which job it shows. That is kept in memory only: nothing goes in the
 database or the activity log, and a page that goes quiet drops off by itself. It warns; it never locks a job.
 """
+import re
 import threading
 import time
 
@@ -47,7 +48,7 @@ def saved_since(conn, job, was, fields):
         return None
     names = [f.replace("_", " ") for f in now]
     for r in conn.execute("SELECT ts, actor, message FROM activity WHERE job_id=? AND kind='edited' ORDER BY id DESC LIMIT 20", (job["id"],)):
-        said = r["message"].rpartition(": changed ")[2].split(";")[0].split(", ")
-        if any(n in said for n in names):
+        said = re.search(r": (?:changed|put back) ([^;]*)", r["message"])
+        if said and set(names) & set(said[1].split(", ")):
             return {"now": now, "by": r["actor"], "at": r["ts"]}
     return {"now": now, "by": None, "at": None}
