@@ -99,7 +99,7 @@ def _chosen(proof_id):
         return {"proof": _hit(p), "others": 0, "note": note, "status": "revising" if p["waiting"] else "found"}
     return {"proof": None, "others": 0, "status": "unapproved" if live else "missing",
             "note": "The proof chosen for this job is not approved yet." if live
-                    else f"The proof chosen for this job was {'superseded' if there else 'deleted'}. Choose another."}
+                    else f"The proof chosen for this job was {'replaced' if there else 'deleted'}. Choose another."}
 
 
 def find(upc, customer=None, proof_id=None):

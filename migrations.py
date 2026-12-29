@@ -20,7 +20,9 @@ Adding a change to the database
     has shipped: a database that already ran it will not run it again.
 """
 import base64
+import json
 import os
+import re
 import sqlite3
 from datetime import datetime
 
@@ -232,7 +234,38 @@ def _v16_epc_filter(conn):
     _add_col(conn, "jobs", "epc_filter", "epc_filter INTEGER")
 
 
-def _v17_roll_stops(conn):
+def _v17_replaces(conn):
+    """The other item's proof that a proof takes the place of (proof_library.set_replaces)."""
+    _add_col(conn, "proofs", "replaces_id", "replaces_id INTEGER")
+
+
+def _v18_inlay_library(conn):
+    """The inlay library (static/proofs/inlays/library): antenna pictures of the inlays the team has used, by maker's name.
+    An inlay already on the list keeps its name, size and drawing; one without a drawing gets it."""
+    folder = os.path.join(INLAY_ART, "library")
+    try:
+        with open(os.path.join(folder, "library.json"), encoding="utf-8") as fh:
+            library = json.load(fh)
+    except OSError:
+        return
+    plain = lambda n: re.sub(r"[\s_-]+", "", n).lower()
+    have = {plain(n): (n, d) for n, d in conn.execute("SELECT name, drawing FROM inlays")}
+    for i in library:
+        name, drawing = have.get(plain(i["name"]), (None, None))
+        if drawing:
+            continue
+        try:
+            with open(os.path.join(folder, i["file"]), "rb") as fh:
+                art = "data:image/png;base64," + base64.b64encode(fh.read()).decode()
+        except OSError:
+            art = None
+        if name:
+            conn.execute("UPDATE inlays SET drawing=? WHERE name=?", (art, name))
+        else:
+            conn.execute("INSERT INTO inlays (name, size_key, drawing) VALUES (?, ?, ?)", (i["name"], i["size"], art))
+
+
+def _v19_roll_stops(conn):
     """Why each roll was stopped partway, for how long, and how many labels were damaged (roll_stops.py)."""
     STOPS.init_schema(conn)
 
@@ -256,7 +289,9 @@ MIGRATIONS = [
     (14, "the proof chosen for a job", _v14_chosen_proof),
     (15, "new proof PDFs found in the folder", _v15_proof_files),
     (16, "the EPC filter value of each job", _v16_epc_filter),
-    (17, "why rolls were stopped", _v17_roll_stops),
+    (17, "proofs that replace another item's proof", _v17_replaces),
+    (18, "inlay library: names and antenna drawings", _v18_inlay_library),
+    (19, "why rolls were stopped", _v19_roll_stops),
 ]
 LATEST = MIGRATIONS[-1][0]
 
