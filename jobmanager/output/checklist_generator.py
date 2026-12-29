@@ -6,7 +6,7 @@ from html import escape as _esc
 from datetime import datetime
 
 from jobmanager import ribbon as RIBBON
-from jobmanager.output.generators import safe_folder_name
+from jobmanager.output.generators import DEFAULT_FILTER, epc_filter, filter_text, safe_folder_name
 from safe import explain, inside
 
 
@@ -48,6 +48,8 @@ def generate_checklist_html(job_dir, job_data):
             f'<div class="serial-cell"><div class="serial-lbl">Added #{int(a["seq"])} ({int(a["quantity"]):,})</div>'
             f'<div class="serial-val">' + (f'{int(a["serial_start"]):,} – {int(a["serial_end"]):,}' if a.get("serial_start") else "—")
             + '</div></div>' for a in added)
+        filt = epc_filter(job_data.get("epc_filter"))      # shown only when it isn't the usual one
+        filter_html = f'<div class="upc-label">EPC filter {_esc(filter_text(filt))}</div>' if upc and filt != DEFAULT_FILTER else ""
         date_str    = datetime.now().strftime("%B %d, %Y")
 
         # ── helpers ────────────────────────────────────────────────────────────
@@ -306,6 +308,7 @@ header{{
   <div class="upc-row">
     <div class="upc-label">UPC</div>
     <div class="upc-val">{upc if upc else "—"}</div>
+    {filter_html}
   </div>
 
   <!-- Serials -->

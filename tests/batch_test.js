@@ -15,7 +15,7 @@ const check = (rows, ctx = {}) => L.batchCheck(rows, {upcProblem, ...ctx});
 test('columns keep the order spreadsheets are laid out in; new ones are last', () => {
   assert.deepStrictEqual(L.BCOLS.map(c => c.k).slice(0, 13), ['job_ticket', 'customer', 'title', 'label_size', 'inlay_type', 'part_number',
     'po_number', 'upc', 'quantity', 'lpr', 'qty_db', 'overage_pct', 'ribbon']);
-  assert.deepStrictEqual(L.BCOLS.map(c => c.k).slice(13), ['due_date', 'notes']);
+  assert.deepStrictEqual(L.BCOLS.map(c => c.k).slice(13), ['due_date', 'notes', 'epc_filter']);
 });
 test('paste: tabs, Windows line ends, blank lines and quoted cells', () => {
   assert.deepStrictEqual(L.batchSplit('a\tb\r\n\r\nc\t d \r\n'), [['a', 'b'], ['c', 'd']]);
@@ -39,6 +39,13 @@ test('a customer with its own data sheet is told it gets one, and needs a quanti
   assert.match(one({customer: 'go2', quantity: '10'}).warns[0].msg, /GO2 data sheet/);
   assert.deepStrictEqual(one({customer: 'GO2', quantity: '10', upc: '012345678905'}).warns, []);
   assert.deepStrictEqual(one({}).warns, []);
+});
+test('the EPC filter is 0 to 7, blank for the usual one, and only for a UPC', () => {
+  const one = o => check([row({upc: '012345678905', quantity: '10', ...o})])[0];
+  for (const f of ['', '0', '2', '7']) assert.deepStrictEqual([one({epc_filter: f}).errors, one({epc_filter: f}).warns], [[], []]);
+  for (const f of ['8', '-', 'x']) assert.deepStrictEqual(one({epc_filter: f}).errors.map(e => e.k), ['epc_filter']);
+  assert.deepStrictEqual(one({epc_filter: '2', upc: ''}).warns.map(e => e.k), ['epc_filter']);
+  assert.strictEqual(L.batchValues({epc_filter: '0'}).epc_filter, '0');
 });
 test('due dates from Excel become ISO; nonsense is refused', () => {
   assert.strictEqual(L.batchDate(''), '');

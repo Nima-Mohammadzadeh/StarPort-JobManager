@@ -22,11 +22,42 @@ except ImportError:          # pragma: no cover
 
 
 # ── EPC ───────────────────────────────────────────────────────────────────────
-def generate_epc(upc: str, serial: int) -> str:
-    """12-digit UPC + serial → 24-char hex SGTIN-96 (filter 1, partition 5)."""
-    company = int("0" + upc[:6])
-    item    = int(upc[6:11])
-    bits = ("00110000" + "001" + "101"
+# The filter value says what the tag is on (GS1 Tag Data Standard, SGTIN). It is 3 bits, so 0 to 7 is all of them.
+EPC_FILTERS = {
+    0: "all others",
+    1: "item sold at checkout",
+    2: "full case",
+    3: "reserved by GS1",
+    4: "inner pack",
+    5: "reserved by GS1",
+    6: "unit load (pallet)",
+    7: "part inside an item",
+}
+DEFAULT_FILTER = 1
+
+
+def epc_filter(value) -> int:
+    """The filter value as a number, 1 when blank (every job made before there was a choice). ValueError if it isn't 0 to 7."""
+    t = "" if value is None else str(value).strip()
+    if not t:
+        return DEFAULT_FILTER
+    if t not in {str(k) for k in EPC_FILTERS}:
+        raise ValueError("EPC filter value must be a number from 0 to 7")
+    return int(t)
+
+
+def filter_text(value) -> str:
+    n = epc_filter(value)
+    return f"{n} - {EPC_FILTERS[n]}"
+
+
+def generate_epc(upc: str, serial: int, filter_value: int | None = None) -> str:
+    """12-digit UPC or 14-digit GTIN + serial → 24-char hex SGTIN-96 (7-digit company prefix, partition 5).
+    Filter 1 unless another is given. A GTIN's first digit goes in front of the item number."""
+    gtin    = upc.zfill(14)
+    company = int(gtin[1:8])
+    item    = int(gtin[0] + gtin[8:13])
+    bits = ("00110000" + format(epc_filter(filter_value), "03b") + "101"
             + format(company, "024b")
             + format(item,    "020b")
             + format(int(serial), "038b"))
@@ -36,30 +67,36 @@ def generate_epc(upc: str, serial: int) -> str:
 def decode_epc(epc_hex: str) -> dict:
     bits = format(int(epc_hex, 16), "096b")
     company = str(int(bits[14:38], 2)).zfill(7)
-    item    = str(int(bits[38:58], 2)).zfill(5)
-    upc11   = company[1:] + item
-    return {"upc": upc11 + str(upc_check_digit(upc11)), "serial": int(bits[58:], 2)}
+    item    = str(int(bits[38:58], 2)).zfill(6)
+    body    = item[0] + company + item[1:]
+    body    = body[2:] if body.startswith("00") else body          # a plain 12-digit UPC
+    return {"upc": body + str(upc_check_digit(body)), "serial": int(bits[58:], 2), "filter": int(bits[8:11], 2)}
 
 
-def upc_check_digit(first11: str) -> int:
-    d = [int(c) for c in first11]
+def upc_check_digit(body: str) -> int:
+    """The check digit for a UPC's first 11 digits or a GTIN-14's first 13. It counts from the right."""
+    d = [int(c) for c in reversed(body)]
     return (10 - ((sum(d[0::2]) * 3 + sum(d[1::2])) % 10)) % 10
 
 
 def validate_upc(upc: str) -> dict:
-    """{valid, error, corrected_upc?}. Includes an encode→decode round trip."""
+    """{valid, error, corrected_upc?} for a 12-digit UPC or a 14-digit GTIN (case number). Includes an encode→decode
+    round trip. A GTIN that is only a UPC with 00 in front is refused: one product must have one serial series."""
     upc = (upc or "").strip()
     if not upc:
         return {"valid": False, "error": "Enter a UPC"}
     if not (upc.isascii() and upc.isdigit()):
         return {"valid": False, "error": "UPC can only contain digits"}
-    if len(upc) != 12:
-        return {"valid": False, "error": f"UPC needs 12 digits ({len(upc)} entered)"}
-    expected = upc_check_digit(upc[:11])
-    if expected != int(upc[11]):
-        fixed = upc[:11] + str(expected)
+    if len(upc) not in (12, 14):
+        return {"valid": False, "error": f"UPC needs 12 digits, or 14 for a case GTIN ({len(upc)} entered)"}
+    expected = upc_check_digit(upc[:-1])
+    if expected != int(upc[-1]):
+        fixed = upc[:-1] + str(expected)
         return {"valid": False, "corrected_upc": fixed,
                 "error": f"Check digit should be {expected}. Did you mean {fixed}?"}
+    if len(upc) == 14 and upc.startswith("00"):
+        return {"valid": False, "corrected_upc": upc[2:],
+                "error": f"This is UPC {upc[2:]} with 00 in front. Enter the 12 digits."}
     if decode_epc(generate_epc(upc, 1))["upc"] != upc:
         return {"valid": False, "error": "This UPC does not survive EPC encoding"}
     return {"valid": True, "error": None}
@@ -72,7 +109,8 @@ def production_qty(quantity: int, overage_pct: float) -> int:
     return int(quantity)
 
 
-def roll_plan(upc: str, start_serial: int, total_qty: int, lpr: int, first_roll: int = 1) -> list:
+def roll_plan(upc: str, start_serial: int, total_qty: int, lpr: int, first_roll: int = 1,
+              filter_value: int | None = None) -> list:
     """Split total_qty into rolls of lpr. Returns list of dicts. first_roll: number of the first roll
     (data added to a job continues the job's numbering)."""
     if not (upc and start_serial and total_qty and lpr and lpr > 0):
@@ -85,8 +123,8 @@ def roll_plan(upc: str, start_serial: int, total_qty: int, lpr: int, first_roll:
             "quantity":     q,
             "serial_start": cur,
             "serial_end":   cur + q - 1,
-            "epc_start":    generate_epc(upc, cur),
-            "epc_end":      generate_epc(upc, cur + q - 1),
+            "epc_start":    generate_epc(upc, cur, filter_value),
+            "epc_end":      generate_epc(upc, cur + q - 1, filter_value),
         })
         cur += q; left -= q; n += 1
     return rolls
@@ -114,7 +152,8 @@ def db_file_split(total_qty: int, qty_db: int | None) -> list:
 
 # ── Encoding database files ───────────────────────────────────────────────────
 def generate_db_files(job_dir: str, upc: str, start_serial: int,
-                      total_qty: int, qty_db: int | None, tag: str = "") -> dict:
+                      total_qty: int, qty_db: int | None, tag: str = "",
+                      filter_value: int | None = None) -> dict:
     data_dir = os.path.join(job_dir, "Data")
     os.makedirs(data_dir, exist_ok=True)
     split   = db_file_split(total_qty, qty_db)
@@ -123,7 +162,7 @@ def generate_db_files(job_dir: str, upc: str, start_serial: int,
     for idx, rows in enumerate(split, start=1):
         records = []
         for _ in range(rows):
-            records.append((serial, upc, generate_epc(upc, serial)))
+            records.append((serial, upc, generate_epc(upc, serial, filter_value)))
             serial += 1
         suffix = tag + (f"_DB{idx}" if len(split) > 1 else "")
         if XLSX_AVAILABLE:
@@ -536,6 +575,8 @@ def qc_html(job: dict, rolls: list, auto_print: bool = False) -> tuple[str, bool
         ("Total Quantity:",  f"{total:,}" + (f" (incl. {added_qty:,} added)" if added_qty else "")),
         ("Labels Per Roll:", f"{int(job.get('lpr') or 0):,}"),
     ]
+    if job.get("upc") and epc_filter(job.get("epc_filter")) != DEFAULT_FILTER:
+        info_items.append(("EPC Filter:", filter_text(job["epc_filter"])))
     info_html = "".join(
         f'<div class="info-item"><span class="label">{e(k)}</span> <span class="value">{e(v)}</span></div>\n'
         for k, v in info_items)
