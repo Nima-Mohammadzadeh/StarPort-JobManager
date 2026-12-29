@@ -13,6 +13,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Jobs: ask one person a question about a job or a roll. Type it where notes go, press Ask someone and pick a name. It stays in Needs attention until it is answered, on top for that person. The answer goes back to whoever asked and stays on the job.
+
 ## [4.2.0] - 2026-12-29
 
 ### Added
