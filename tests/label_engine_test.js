@@ -130,6 +130,26 @@ test('PDF rows for an SGTIN', () => {
   assert.deepStrictEqual(E.pdfRows(spec, E.render(spec)).map(r => r[1]),
     ['Central', '719195001340', 'N/A', 'SGTIN-96', '0719195', '000134', '26000000001', '30342BE56C0021860DB88401', 'Permalock', '1']);
 });
+test('every SGTIN filter value can be picked; 1 is used until one is', () => {
+  assert.deepStrictEqual(E.FILTERS.sgtin.map(f => f[0]).sort(), [0, 1, 2, 3, 4, 5, 6, 7]);
+  const of = filter => { const s = specFor('L', 1, {filter}); return [row(s, 'Filter Value'), row(s, 'EPC Hex Value')]; };
+  assert.deepStrictEqual(of(''), ['1', '30342BE56C0021860DB88401']);
+  assert.deepStrictEqual(of('0'), ['0', '30142BE56C0021860DB88401']);
+  assert.deepStrictEqual(of('2'), ['2', '30542BE56C0021860DB88401']);
+  assert.deepStrictEqual(of('7'), ['7', '30F42BE56C0021860DB88401']);
+});
+test('a UPC label saved before the filter could be picked stays on 1', () => {
+  const saved = (v, fields) => E.cleanSpec({...specFor('L', 1, fields), v});
+  const filter = s => E.render(s).filter;
+  assert.strictEqual(filter(saved(1, {filter: '2'})), 1);                               // left over, and never shown
+  assert.strictEqual(filter(saved(1, {filter: '2', scheme: 'SSCC-96'})), 2);            // those kinds always used it
+  const now = E.cleanSpec(specFor('L', 1, {filter: '2'}));
+  assert.strictEqual(filter(E.cleanSpec(JSON.parse(JSON.stringify(now)))), 2);          // picked since: kept on reopening
+});
+test('a case number and filter 2 give the EPC of the GS1 example', () => {
+  const s = specFor('L', 1, {upc: '10073286654790', gcp: '0073286', filter: '2', serial: '408958'});
+  assert.strictEqual(row(s, 'EPC Hex Value'), '3054047918A199C000063D7E');
+});
 test('a label with no UPC has an Item row and its own scheme parts', () => {
   const spec = specFor('L', 1, {upc: '', scheme: 'GIAI-96', gcp: '0614141', serial: '7'}, {su: false});
   assert.strictEqual(labels(spec)[1], 'Item');

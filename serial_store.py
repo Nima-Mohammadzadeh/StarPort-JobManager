@@ -404,7 +404,7 @@ def registry_gaps():
 # ── keeping the records in step ───────────────────────────────────────────────
 def backfill_from_registry():
     """Copy registry lines the database doesn't have yet (first start, or ranges made
-    by seed_serials / import_old). Returns number of lines added."""
+    by import_old). Returns number of lines added."""
     if not registry_ok(force=True)[0]:
         return 0
     conn = DB.open()

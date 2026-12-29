@@ -226,7 +226,12 @@ def _v15_proof_files(conn):
         found_at TEXT NOT NULL, hidden_by TEXT, hidden_at TEXT)""")
 
 
-def _v16_replaces(conn):
+def _v16_epc_filter(conn):
+    """The EPC filter value a job's tags are encoded with. Empty on older jobs, which all used 1."""
+    _add_col(conn, "jobs", "epc_filter", "epc_filter INTEGER")
+
+
+def _v17_replaces(conn):
     """The other item's proof that a proof takes the place of (proof_library.set_replaces)."""
     _add_col(conn, "proofs", "replaces_id", "replaces_id INTEGER")
 
@@ -249,7 +254,8 @@ MIGRATIONS = [
     (13, "proof follow-ups, tracked items and their history", _v13_followups),
     (14, "the proof chosen for a job", _v14_chosen_proof),
     (15, "new proof PDFs found in the folder", _v15_proof_files),
-    (16, "proofs that replace another item's proof", _v16_replaces),
+    (16, "the EPC filter value of each job", _v16_epc_filter),
+    (17, "proofs that replace another item's proof", _v17_replaces),
 ]
 LATEST = MIGRATIONS[-1][0]
 

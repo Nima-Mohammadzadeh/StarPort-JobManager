@@ -13,6 +13,10 @@ test('a new label is filled from a proof that has none', () => {
   assert.deepStrictEqual([s.fields.customer, s.fields.upc, s.fields.item, s.fields.desc, s.fields.clientcode, s.fields.inlay],
     ['Central', '719195001340', '', 'FINCH', '134-A', 'EOS-241-M830']);
 });
+test("a label started from a job has the job's EPC filter value, else the usual 1", () => {
+  const of = epc_filter => E.render(B.specFromProof({kind: 'upc', item: '719195001340', epc_filter})).filter;
+  assert.deepStrictEqual([of(2), of(0), of(null), of(undefined)], [2, 0, 1, 1]);
+});
 test('an old registry inlay name finds its full name, and an unknown one is kept', () => {
   assert.strictEqual(B.specFromProof({kind: 'item', item: 'x', inlay: 'EOS-430'}).fields.inlay, 'EOS-430');
   assert.strictEqual(B.specFromProof({kind: 'item', item: 'x', inlay: 'EOS-241'}).fields.inlay, 'EOS-241-M830');
