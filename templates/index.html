@@ -477,8 +477,12 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 .feed{background:var(--surface);border:1px solid var(--line);position:sticky;top:72px;max-height:calc(calc(100vh / var(--z,1)) - 92px);display:flex;flex-direction:column}
 .seg.sm button{padding:3px 9px;font-size:12px}
 .feed-list{overflow:auto;padding:4px 0}
-.fi{display:block;width:100%;text-align:left;background:none;border:0;border-left:3px solid var(--line);cursor:pointer;line-height:1.35}
-.fi:hover{background:var(--sunk)}
+.fi{display:block;width:100%;text-align:left;background:none;border:0;border-left:3px solid var(--line);line-height:1.35}
+.chg{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:2px 8px;align-items:center;padding:2px 0;min-height:28px}
+.chg .cf{color:var(--muted)}
+.chg .cv{overflow-wrap:anywhere}
+.chg .cv span{display:-webkit-inline-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;vertical-align:bottom}
+.feed-list.hist{max-height:340px;border:1px solid var(--line);border-radius:var(--r)}
 .fi .meta{display:block;color:var(--muted);margin-top:2px}
 .fi.k-created,.fi.k-upload,.fi.k-template{border-left-color:var(--accent)}
 .fi.k-roll{border-left-color:var(--green)}
@@ -3682,7 +3686,7 @@ async function proofImportRun(btn) {
 
 /* ───────────────────────── drawer ───────────────────────── */
 let OPEN_SEQ = 0, NAV_ID = null;
-const FOLD = {notes: true, info: true, files: false};   // which drawer sections are open (kept between jobs)
+const FOLD = {notes: true, history: false, info: true, files: false};   // which drawer sections are open (kept between jobs)
 async function openJob(id, keepRoll) {
   const seq = ++OPEN_SEQ;                              // quick J/K presses: only the last request renders
   NAV_ID = id;
@@ -3867,7 +3871,7 @@ function renderDrawer(keepRoll) {
     </div>`;
 
   const kv = (k, v, cls = '') => `<div><dt>${k}</dt><dd class="${cls}">${v === '' || v == null ? '—' : v}</dd></div>`;
-  const fold = (key, title, right, body) => `<details class="d-sec d-fold" ${FOLD[key] ? 'open' : ''} ontoggle="FOLD.${key}=this.open"><summary><span>${title}</span>${right ? `<span class="r">${right}</span>` : ''}</summary><div class="d-fold-body">${body}</div></details>`;
+  const fold = (key, title, right, body) => `<details class="d-sec d-fold" ${FOLD[key] ? 'open' : ''} ontoggle="FOLD.${key}=this.open;if(this.open&&'${key}'==='history')loadPaneHistory()"><summary><span>${title}</span>${right ? `<span class="r">${right}</span>` : ''}</summary><div class="d-fold-body">${body}</div></details>`;
   let h = '<div class="jm-col">' + jobWarnHtml(j.id);
   if (j.folder_path && !folder_exists) h += `<div class="warnbox">The job folder can't be reached from the server right now.</div>`;
   if (j.notes) h += `<div class="ticketnote"><b>Notes from the ticket</b>${esc(j.notes)}</div>`;
@@ -3875,6 +3879,7 @@ function renderDrawer(keepRoll) {
   if (CURRENT.proof) h += `<section class="d-sec"><h3 class="pp-h">Proof</h3>${jobProofHtml(CURRENT.proof)}</section>`;
 
   h += fold('notes', `Notes <span class="cnt">${CURRENT.notes.length}</span>`, '', `${composerHtml('d', rolls)}<div id="d-notes">${notesHtml(CURRENT.notes)}</div>`);
+  h += fold('history', 'History', '', `<div class="feed-list hist" id="d-history">${HISTORY.job === j.id ? HISTORY.html : ''}</div>`);
 
   const info = j.job_type === 'special' ? [
     kv('Quantity', fmt(j.quantity), 'num'), kv('Overage', j.overage_pct ? '+' + j.overage_pct + '%' : 'None'), kv('Labels per roll', fmt(j.lpr), 'num'),
@@ -6496,14 +6501,33 @@ async function workStatus(s, btn, reason) {
     await openWork(WORK.job.id); loadFloor(true); }
   catch (e) { if (!readyBlocked(e, WORK.job)) toast(e.message, true); }
 }
+/* A job's history: every activity line in full, and for a changed detail what it was before, with Put back. */
+async function fetchHistory(j) {
+  const d = await api('/api/activity?limit=30&job_id=' + j.id);
+  return historyHtml(d.items, j, localIso()) || '<div class="fi day">Nothing yet.</div>';
+}
 async function loadJobHistory(id) {
   try {
-    const d = await api('/api/activity?limit=30&job_id=' + id); const els = document.querySelectorAll('#work .w-hist'); if (!els.length) return;
-    const j = WORK.job, label = `${j.customer} ${j.job_ticket || j.job_number}`;
-    d.items.forEach(it => { it.message = it.message.replace(label + ': ', '').replace(label + ' ', ''); it.message = it.message.charAt(0).toUpperCase() + it.message.slice(1); });
-    els.forEach(el => { el.innerHTML = feedHtml(d.items, false) || '<div class="fi day">Nothing yet.</div>'; });
-  }
-  catch (_) {}
+    const html = await fetchHistory(WORK.job);
+    if (WORK && WORK.job.id === id) document.querySelectorAll('#work .w-hist').forEach(el => { el.innerHTML = html; });
+  } catch (_) {}
+}
+let HISTORY = {job: null, html: ''};      // the last one shown in the job pane, so a redraw doesn't blank it
+async function loadPaneHistory() {
+  const j = CURRENT && CURRENT.job; if (!j) return;
+  let html; try { html = await fetchHistory(j); } catch (e) { html = `<div class="fi day">${esc(e.message)}</div>`; }
+  if (!CURRENT || CURRENT.job.id !== j.id) return;
+  HISTORY = {job: j.id, html};
+  if ($('#d-history')) $('#d-history').innerHTML = html;
+}
+async function putBack(btn, job, activity_id, field) {
+  const who = operator() || await askName('Who is putting this back?', 'Kept in the job\'s history.'); if (!who) return;
+  btn.disabled = true;
+  try { await api(`/api/jobs/${job}/put-back`, {method: 'POST', body: {activity_id, field, operator: who}}); toast(`${btn.dataset.label} put back`); }
+  catch (e) { toast(e.message, true); }
+  if (CURRENT && jobOpen() && CURRENT.job.id === job) await openJob(job, true);
+  if (WORK && WORK.job.id === job && $('#v-rolls').classList.contains('on')) { await openWork(job); loadFloor(true); }
+  refreshList();
 }
 
 /* ───────────────────────── activity feed ───────────────────────── */
@@ -6511,21 +6535,36 @@ let FEED_FILTER = 'main';
 document.querySelectorAll('#feed-seg button').forEach(b => b.onclick = () => {
   FEED_FILTER = b.dataset.f; FEED_SHOW = FEED_PAGE; document.querySelectorAll('#feed-seg button').forEach(x => x.classList.toggle('on', x === b)); loadFeed();
 });
-function feedHtml(items, withDays = true) {
-  let h = '', lastDay = null;
-  const today = localIso();
-  items.forEach(it => {
-    const d = it.ts.slice(0, 10);
-    if (withDays && d !== lastDay) { h += `<div class="fi day">${d === today ? 'Today' : d}</div>`; lastDay = d; }
-    h += `<button class="fi k-${esc(it.kind)}" ${it.job_id && withDays ? `onclick="openJob(${it.job_id})"` : 'style="cursor:default"'}>
-      ${esc(it.message)}<span class="meta">${esc(it.actor || '')}${it.actor ? ', ' : ''}${ago(it.ts)}</span></button>`;
-  });
-  return h;
+/* change-logic:start */
+function changeValue(field, v, today) {
+  if (v === null || v === undefined || v === '') return 'empty';
+  if (typeof v === 'number') return v.toLocaleString('en-US');
+  const iso = field === 'due_date' ? dueIso(v) : null; if (!iso) return String(v);
+  const d = new Date(iso + 'T12:00'); if (isNaN(d)) return String(v);
+  return d.toLocaleDateString('en-US', {month: 'short', day: 'numeric', ...(Math.abs(d - new Date(today + 'T12:00')) < 180 * 864e5 ? {} : {year: 'numeric'})});
+}
+const changeText = (c, today) => `${c.label} ${changeValue(c.field, c.old, today)} to ${changeValue(c.field, c.new, today)}`;
+/* The line without the job's name in front. An edit's list of field names is left out: its changes name them. */
+function historyLine(it, label) {
+  let m = it.message; if (label && m.startsWith(label)) m = m.slice(label.length).replace(/^[:\s]+/, '');
+  if (it.kind === 'edited' && (it.changes || []).length && m.startsWith('changed ')) m = m.split('; ').slice(1).join('; ');
+  return m.charAt(0).toUpperCase() + m.slice(1);
+}
+/* change-logic:end */
+function changeRow(it, c, today) {
+  const v = x => `<span title="${esc(x ?? '')}">${esc(changeValue(c.field, x, today))}</span>`;
+  return `<div class="chg"><span class="cf">${esc(c.label)}</span><span class="cv">${v(c.old)} to <b>${v(c.new)}</b></span>${c.put_back
+    ? `<button type="button" class="btn sm" data-label="${esc(c.label)}" aria-label="Put back ${esc(c.label)}: ${esc(changeValue(c.field, c.old, today))}" onclick="putBack(this, ${+it.job_id}, ${+it.id}, '${esc(c.field)}')">Put back</button>` : ''}</div>`;
+}
+function historyHtml(items, job, today) {
+  const label = `${job.customer} ${job.job_ticket || job.job_number}`;
+  return items.map(it => `<div class="fi k-${esc(it.kind)}">${esc(historyLine(it, label))}${(it.changes || []).map(c => changeRow(it, c, today)).join('')}
+      <span class="meta">${esc(it.actor || '')}${it.actor ? ', ' : ''}${ago(it.ts)}</span></div>`).join('');
 }
 /* The sidebar keeps each entry to two short lines: the job, then what happened. Runs of
    updates to one job's rolls fold into one entry, and routine items (template copies,
    priority moves, edits) only show under All. Hover an entry for the full wording; the
-   job's own history (feedHtml above) still lists every entry in full. */
+   job's own history (historyHtml above) still lists every entry in full. */
 const FEED_ROUTINE = new Set(['template', 'priority', 'edited', 'proof', 'print', 'upload', 'import', 'data_added', 'serials']);
 const FEED_PAGE = 10;
 let FEED_SHOW = FEED_PAGE;
@@ -6536,6 +6575,7 @@ function feedWhat(it) {
     const n = /—\s*([\d,]+ labels(?: in \d+ rolls?)?)/.exec(m);
     return 'New job' + (n ? ', ' + n[1] : '');
   }
+  if (it.kind === 'edited' && (it.changes || []).length) return it.changes.map(c => changeText(c, localIso())).join(', ');
   if (label && m.startsWith(label)) m = m.slice(label.length).replace(/^[:\s]+/, '');
   if (it.kind === 'template' && it.job_id) return 'Template copied into Print';
   if (!it.kind.startsWith('note')) m = m.split(' — ')[0].split('; ')[0];
@@ -6582,9 +6622,9 @@ function feedAgo(ts) {
 function feedRow(b) {
   const g = b.groups[0], top = g.items[0], job = feedJob(top);
   const all = b.groups.flatMap(x => x.items);
-  const full = all.map(i => (i.actor ? i.actor + ': ' : '') + i.message).join('\n');
+  const full = all.map(i => (i.actor ? i.actor + ': ' : '') + i.message + (i.changes || []).map(c => '\n  ' + changeText(c, localIso())).join('')).join('\n');
   const what = job ? feedLine(g) : '';
-  return `<button class="af k-${esc(top.kind)}" title="${esc(full)}" ${top.job_id ? `onclick="openJob(${top.job_id})"` : 'style="cursor:default"'}>
+  return `<button class="af k-${esc(top.kind)}" title="${esc(full)}" ${top.job_id ? `onclick="${(top.changes || []).length ? 'FOLD.history=true;' : ''}openJob(${top.job_id})"` : 'style="cursor:default"'}>
     <span class="l1"><b>${/^(note_important|deleted|print_failed|serial_conflict)$/.test(top.kind) ? '<span class="dot"></span>' : ''}${esc(job || feedWhat(top))}</b>${what ? `<span class="l2">${what}</span>` : ''}</span>
     <span class="when"><time>${esc(feedAgo(top.ts))}</time>${top.actor ? `<span class="op">${esc(top.actor)}</span>` : ''}</span></button>`;
 }

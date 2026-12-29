@@ -59,6 +59,7 @@ import serial_store as SS                      # noqa: E402
 import sheet_serials as SHEETS                 # noqa: E402
 import custom_sheets as CUSTOM                 # noqa: E402
 from jobmanager.output.generators import DATA_SHEETS             # noqa: E402
+from jobmanager import job_changes as CHANGES                        # noqa: E402
 from jobmanager import stock_parts as STOCK                          # noqa: E402
 import migrations as MIG                       # noqa: E402
 from jobmanager.help import help_store as HELP_STORE                # noqa: E402
@@ -511,12 +512,14 @@ def _restore_activity(cur, new, id_map, jobs_too):
     """Add the activity lines the backup lacks, pointed at the right job. A dropped job's own lines are dropped with it."""
     line = lambda a, job_id: (a["ts"], job_id, a["kind"], a["actor"], a["message"])
     have = {line(a, a["job_id"]) for a in new.execute("SELECT * FROM activity")}
+    has_changes = "changes" in _cols(cur, "activity")
     for a in cur.execute("SELECT * FROM activity ORDER BY id"):
         if a["job_id"] is not None and not jobs_too:
             continue
         row = line(a, id_map.get(a["job_id"]))
         if row not in have:
-            new.execute("INSERT INTO activity (ts, job_id, kind, actor, message) VALUES (?,?,?,?,?)", row)
+            new.execute("INSERT INTO activity (ts, job_id, kind, actor, message, changes) VALUES (?,?,?,?,?,?)",
+                        row + (a["changes"] if has_changes else None,))
 
 
 def _restore_reminders(cur, new, id_map):
@@ -607,6 +610,7 @@ def _build_db(tmp, keep, plan):
     try:
         for _v, _what, step in MIG.MIGRATIONS:    # an older backup gets every table and column this app has: a field it has
             step(new)                             # no place for would be left out below. Each is safe to run again at the next start
+        CHANGES.init_schema(new)
         CUSTOM.init_schema(new)                   # the customer data sheets set up in Tools and the Help tips are made
         HELP_STORE._ensure(new)                   # when first used, not by a migration
         if plan["current_readable"]:

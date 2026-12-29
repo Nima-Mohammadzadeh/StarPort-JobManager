@@ -324,6 +324,13 @@ if up1:
          {"on": f"{datetime.now():%Y-%m-%d}", "by": "Kim Alvarez", "reference": "Email from Kim, new price line"}, headers={"X-Operator": "Dana"})
 print("proofs seeded")
 
+# Job history: details changed by two people, one of them twice.
+edited = post("/api/jobs", {"job_type": "special", "customer": "Acme Apparel", "title": "Hem sticker", "job_ticket": "40196", "quantity": 1000, "lpr": 500,
+                            "label_size": "2 x 1", "inlay_type": "Monza R6", "due_date": "2027-01-08", "created_by": "Sam"})
+if edited:
+    for who, change in (("Dana", {"po_number": "88213", "inlay_type": "EOS-241"}), ("Sam", {"due_date": "2027-01-12"}), ("Sam", {"due_date": "2027-01-15"})):
+        c.patch(f"/api/jobs/{edited['job']['id']}", json=change, headers={"X-Operator": who})
+
 # Tools > Customer data sheets: one that a job uses.
 key = post("/api/custom-sheets", {"customer": "Northline Labs", "first_serial": 1201, "epc_column": "EPC", "operator": "Dana", "columns": [
     {"header": "Prefix", "type": "text", "value": "4E4C5200000000"}, {"header": "Serial", "type": "serial", "digits": 10, "base": "dec"},

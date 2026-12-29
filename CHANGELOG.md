@@ -13,6 +13,10 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Jobs: a job has a History section, also in Roll tracking. An edit shows the old and new value of each detail with the name and time, and **Put back** returns the old value. It goes through the same checks as Edit. Quantity and labels per roll are only shown. Edits made before this update don't have their old values.
+- Activity: an edit says what changed, such as "Due date Jan 8 to Jan 15".
+
 ## [4.2.0] - 2026-12-29
 
 ### Added
