@@ -106,6 +106,12 @@ def printer(j, n, name, who):
     post(f"/api/jobs/{j}/rolls/{n}/printer", {"printer": name, "operator": who})
 
 
+# Questions on jobs: two open, one answered.
+post(f"/api/jobs/{b}/questions", {"to": "Sam", "body": "Is the gold ribbon right for this one?", "who": "Dana"})
+post(f"/api/jobs/{a}/questions", {"to": "Dana", "body": "Which lot number goes on the box for roll 4?", "who": "Priya", "roll_number": 4})
+post(f"/api/jobs/{ids[2]}/questions", {"to": "Sam", "body": "Is the chip 128 bit?", "who": "Dana"})
+post(f"/api/questions/{c.get(f'/api/jobs/{ids[2]}').get_json()['questions'][0]['id']}/answer", {"answer": "Yes, 128 bit.", "who": "Sam"})
+
 # The names and printers Roll tracking offers.
 post("/api/settings", {"encoders": "Sam\nPriya\nDana", "printers": "P1\nP2\nP3\nP4"})
 

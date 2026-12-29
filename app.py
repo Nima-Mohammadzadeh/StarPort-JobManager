@@ -65,7 +65,8 @@ import host_stop
 from jobmanager import ready as READY
 from jobmanager import epc_sample as SAMPLE
 from jobmanager import attention as ATTN
-from jobmanager import changes as CHANGES
+from jobmanager import changes as AWAY
+from jobmanager import questions as ASK
 from jobmanager.output.checklist_generator import generate_checklist_html
 from jobmanager.lists import CUSTOMERS, LABEL_SIZES, RIBBONS
 from jobmanager import stock_parts as STOCK
@@ -274,6 +275,7 @@ def init_db(create=False):
         MIG.run(conn, DB_PATH, after={1: repair_data})
         v = MIG.version(conn)
         CHANGES.init_schema(conn)
+        ASK.init_schema(conn)                # questions on jobs
         CUSTOM.load_all(conn)                # customer data sheets set up in Tools
     print(f"  [DB]   ready (version {v}) → {DB_PATH}")
 
@@ -1453,6 +1455,8 @@ def api_attention_hide():
         item = next((i for i in ATTN.items(conn, now) if i["key"] == data.get("key")), None)
         if not item:
             return err("That line has already cleared.", 404)
+        if item["kind"] in ATTN.NO_LATER:
+            return err("A question stays here until it is answered.")
         ATTN.hide(conn, item, data["mode"], who, now)
         conn.commit()
     return jsonify({"success": True})
@@ -2193,9 +2197,10 @@ def api_job_detail(job_id):
         job["proof"] = JPROOF.view(conn, job)
         job["ready"] = _ready_view(conn, job)
         proof = PJOBS.for_pane(conn, job, datetime.now())
+        questions = ASK.of_job(conn, job_id)
     RIBBON.with_ribbon(job)
     return jsonify({"job": job, "proof": proof, "rolls": rolls, "notes": notes, "files": _list_files(job["folder_path"]),
-                    "total_qty": total, "additions": additions, "serial_ranges": ranges,
+                    "questions": questions, "total_qty": total, "additions": additions, "serial_ranges": ranges,
                     "end_serial": ranges[-1]["end"] if ranges else None,
                     "folder_exists": bool(job["folder_path"] and os.path.isdir(job["folder_path"]))})
 
@@ -2738,6 +2743,68 @@ def api_note_change(note_id):
     return jsonify({"success": True, "notes": notes})
 
 
+# ── Questions on a job (questions.py) ─────────────────────────────────────────
+def _question_write(fn):
+    """Run fn(conn), which returns (activity kind, job id, words, name) or None for nothing to log, and commit."""
+    try:
+        with DB.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            log = fn(conn)
+            if log:
+                kind, job_id, words, who = log
+                log_activity(conn, kind, job_id, f"{job_label(_load_job(conn, job_id))}{words}", who)
+                conn.execute("UPDATE jobs SET updated_at=? WHERE id=?", (now_str(), job_id))
+            conn.commit()
+    except ASK.QuestionError as e:
+        return err(str(e), e.status)
+    return jsonify({"success": True})
+
+
+def _on_roll(q):
+    return f" roll {q['roll_number']}" if q["roll_number"] else ""
+
+
+@app.route("/api/jobs/<int:job_id>/questions", methods=["POST"])
+def api_question_ask(job_id):
+    data = json_body()
+    roll = data.get("roll_number") or None
+    if roll is not None and (isinstance(roll, bool) or not isinstance(roll, int) or not 0 < roll < 10**9):
+        return err("Enter a roll number")
+
+    def save(conn):
+        if not _load_job(conn, job_id):
+            raise ASK.QuestionError("Job not found", 404)
+        q = ASK.ask(conn, job_id, text_of(data, "to"), text_of(data, "body"), text_of(data, "who") or actor() or "", now_str(), roll)
+        return "note_question", job_id, f"{_on_roll(q)}: question for {q['asked_to']}: {ATTN.short(q['body'], 90)}", q["asked_by"]
+    return _question_write(save)
+
+
+@app.route("/api/questions/<int:qid>/answer", methods=["POST"])
+def api_question_answer(qid):
+    data = json_body()
+
+    def save(conn):
+        q = ASK.answer(conn, qid, text_of(data, "answer"), text_of(data, "who") or actor() or "", now_str())
+        return "note_answer", q["job_id"], f"{_on_roll(q)}: answer for {q['asked_by']}: {ATTN.short(q['answer'], 90)}", q["answered_by"]
+    return _question_write(save)
+
+
+@app.route("/api/questions/<int:qid>/seen", methods=["POST"])
+def api_question_seen(qid):
+    """Got it: the person who asked has read the answer. It stays on the job."""
+    return _question_write(lambda conn: ASK.seen(conn, qid, now_str()))
+
+
+@app.route("/api/questions/<int:qid>", methods=["DELETE"])
+def api_question_remove(qid):
+    answered = json_body().get("answered") is True
+
+    def save(conn):
+        q = ASK.remove(conn, qid, answered)
+        return "note_question", q["job_id"], f"{_on_roll(q)}: question for {q['asked_to']} removed: {ATTN.short(q['body'], 90)}", None
+    return _question_write(save)
+
+
 # ── Roll tracking page + activity feed ────────────────────────────────────────
 @app.route("/api/floor")
 def api_floor():
@@ -2798,7 +2865,7 @@ def api_activity():
 def api_changes():
     """What others did while a PC was not in use (changes.py). ?between=12-40,60-77 are activity ids: after, up to."""
     try:
-        between = CHANGES.spans(request.args.get("between"))
+        between = AWAY.spans(request.args.get("between"))
     except ValueError as e:
         return err(str(e))
     me, name = client_id(), (actor() or "").lower()
@@ -2807,7 +2874,7 @@ def api_changes():
         return (bool(name) and (row["actor"] or "").strip().lower() == name) \
             or (bool(me) and _ACTIVITY_CLIENT.get(row["activity_id"]) == me)
     with DB.connect() as conn:
-        return jsonify({"items": CHANGES.lines(conn, between, own)})
+        return jsonify({"items": AWAY.lines(conn, between, own)})
 
 
 # ══════════════════════════════════════════════════════════════════════════════

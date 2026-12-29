@@ -19,6 +19,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Activity: an edit says what changed, such as "Due date Jan 8 to Jan 15".
 - Job details and Roll tracking say who else has the job open or is editing it, by the name set on their PC. It is only a warning: nobody is locked out. It goes away when they close the job, or within 2 minutes if their PC drops off.
 - Edit job: if someone else saves the job while you are typing, the window shows what they changed before you can save. Boxes you didn't touch take their change. For a box you both changed, you choose.
+- Jobs: ask one person a question about a job or a roll. Type it where notes go, press Ask someone and pick a name. It stays in Needs attention until it is answered, on top for that person. The answer goes back to whoever asked and stays on the job.
 
 ## [4.2.0] - 2026-12-29
 

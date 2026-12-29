@@ -17,12 +17,25 @@ The job's main button is the next step: **Start job**, **Roll tracking**, then *
 
 ### Needs attention {#attention}
 
-The list on **Jobs** shows what is stuck: rolls left running overnight, finished jobs not marked complete, holds, jobs due soon, missing proofs and late jobs.
+The list on **Jobs** shows what is stuck: rolls left running overnight, finished jobs not marked complete, holds, jobs due soon, missing proofs, questions and late jobs.
 
 1. Press the button on a line to deal with it.
 2. Not now? Press **Later**. That hides the line for everyone, so pick how long.
 
 **Hidden** brings a line back early.
+
+A question has no **Later**. It stays until someone answers it.
+
+### Ask someone about a job {#ask}
+
+1. Open the job, or the roll in **Roll tracking**. Type the question where you would type a note.
+2. Press **Ask someone…**, pick who should answer and press **Ask**.
+
+- The question sits in **Needs attention**. On a PC set to that person's name it says **For you** and goes on top.
+- Anyone who knows the answer can press **Answer**.
+- The answer shows in your **Needs attention** until you press **Got it**. It stays on the job, under **Notes**.
+
+The app knows whose PC it is by the name last used on it. Change it in **Settings**, **This PC**.
 
 ### What changed while you were away {#away}
 
