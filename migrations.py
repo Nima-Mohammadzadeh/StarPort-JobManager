@@ -236,6 +236,11 @@ def _v17_replaces(conn):
     _add_col(conn, "proofs", "replaces_id", "replaces_id INTEGER")
 
 
+def _v18_roll_stops(conn):
+    """Why each roll was stopped partway, for how long, and how many labels were damaged (roll_stops.py)."""
+    STOPS.init_schema(conn)
+
+
 # restore_backup.py runs every step on a backup's database, and the app may then run it again: a step must be safe to run twice.
 # (version, what it does, function). Add new steps at the end; never change one that has shipped.
 MIGRATIONS = [
@@ -256,6 +261,7 @@ MIGRATIONS = [
     (15, "new proof PDFs found in the folder", _v15_proof_files),
     (16, "the EPC filter value of each job", _v16_epc_filter),
     (17, "proofs that replace another item's proof", _v17_replaces),
+    (18, "why rolls were stopped", _v18_roll_stops),
 ]
 LATEST = MIGRATIONS[-1][0]
 
