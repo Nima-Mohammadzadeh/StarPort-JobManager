@@ -88,7 +88,13 @@
   }
   /* "c8102e" -> "#c8102e", or '' when it isn't a color */
   const hexOf = t => { const m = /^\s*#?([0-9a-f]{6})\s*$/i.exec(t); return m ? '#' + m[1].toLowerCase() : ''; };
-  return {hexOf, blank, specFromProof, startFrom, readSpecFile, pdfBlock, withFont, history};
+  /* What to say under a template's picture, and whether to offer making one. p comes from /api/templates/<id>/picture. */
+  function pictureText(p) {
+    if (p.making) return {text: 'BarTender is making the picture. This can take a minute.', make: false};
+    if (p.has) return {text: p.older ? 'The template was changed after this picture was made.' : '', make: false};
+    return {text: p.why ? 'No picture: ' + p.why : p.can_make ? 'There is no picture of this template yet.' : '', make: p.can_make};
+  }
+  return {hexOf, blank, specFromProof, startFrom, readSpecFile, pdfBlock, withFont, history, pictureText};
 });
 
 /* ---------------------------------------------------------------- the screen ---------------------------------------------------------------- */
@@ -123,12 +129,19 @@ if (typeof document !== 'undefined') (function () {
     const html = r && window.proofReqHtml ? window.proofReqHtml(r) : '';
     el('req').hidden = !html; el('req').innerHTML = html;
   }
-  /* What the job's template prints, to copy from, when the template has a picture. */
-  async function showPicture(b, job) {
+  /* What the job's template prints, to copy from. BarTender may still be making the picture, so look again for a while. */
+  async function showPicture(b, job, tries = 0) {
     let p; try { p = await api(`/api/jobs/${job}/label-picture`); } catch (e) { return; }
-    if (B !== b || !p.id || !p.has) return;
-    el('pic').hidden = false;
-    el('picin').innerHTML = `<img src="/api/templates/${p.id}/thumbnail?v=${Date.now()}" alt="Print preview of ${esc(p.name)}"><p>${esc(p.name)}</p>`;
+    if (B !== b || !p.id) return;
+    const t = L.pictureText(p);
+    el('pic').hidden = !p.has && !t.text && !t.make;
+    el('picin').innerHTML = (p.has ? `<img src="/api/templates/${p.id}/thumbnail?v=${Date.now()}" alt="Print preview of ${esc(p.name)}">` : '') + `<p>${esc(p.name)}${t.text ? '. ' + esc(t.text) : ''}</p>`
+      + (t.make ? '<button type="button" class="btn sm">Make a picture with BarTender</button>' : '');
+    if (t.make) el('picin').querySelector('button').onclick = async e => {
+      e.stopPropagation(); e.target.disabled = true;
+      try { await api(`/api/templates/${p.id}/picture`, {method: 'POST', body: {}}); showPicture(b, job); } catch (x) { toast(x.message, true); e.target.disabled = false; }
+    };
+    if (p.making && tries < 40) setTimeout(() => { if (B === b) showPicture(b, job, tries + 1); }, 4000);
   }
   /* Called by showView before it leaves the builder. With unsaved changes it asks and returns false; leaving anyway drops them and calls go. */
   function builderLeave(go) {
