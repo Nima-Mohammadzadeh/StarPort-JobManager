@@ -38,7 +38,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Jobs: tick several jobs, then print their roll sheets, add them to priority, put them on hold or change their due date together.
 - Jobs: a Due this week choice under Status, for open jobs due in the next 7 days.
 - Printer line-up: each printer's column counts the labels and label jams since it was cleaned, and says when cleaning is close or due. Cleaned records who did it; Undo takes it back the same day.
-- Settings, Printers: how many labels a printer runs between cleanings. It starts at 50,000, and 0 turns it off.
+- Settings, Printers: how many labels a printer runs between cleanings. It starts at 250,000, and 0 turns it off.
 - New job: once five finished jobs of the same material and label size have every stop's damaged labels counted, a line under Overage % says what they lost and suggests an overage. You still choose the number.
 - Roll tracking: Start and Resume check that the roll's data file is still the one Job Manager made. If someone changed it, for example by saving it in Excel, the roll doesn't start and a window shows what is different.
 - Make it again brings the file back with the same serials. No new serials are taken, and the changed file is kept in Changed data in the job folder.
