@@ -705,6 +705,20 @@ def qc_html(job: dict, rolls: list, auto_print: bool = False) -> tuple[str, bool
     return html, write_in
 
 
+def qc_html_many(sheets: list, auto_print: bool = False) -> str:
+    """The sheets of several jobs as one page to print, each starting on a new sheet of paper.
+    sheets is [(job, rolls), ...] with at least one job."""
+    pages = [qc_html(job, rolls) for job, rolls in sheets]
+    # A sheet with write-in space has every style the others have, plus its own.
+    head = next((html for html, write_in in pages if write_in), pages[0][0]).partition("<body>")[0]
+    before, _, rest = head.partition("<title>")
+    head = f"{before}<title>Quality Control Sheets - {len(pages)} jobs</title>{rest.partition('</title>')[2]}"
+    head = head.replace("</style>", ".qc-sheet + .qc-sheet { break-before: page; page-break-before: always; }\n</style>", 1)
+    bodies = "".join(html.partition("<body>")[2].rpartition("</body>")[0] for html, _ in pages)
+    printer = ("<script>window.addEventListener('load',()=>setTimeout(()=>window.print(),300));</script>\n" if auto_print else "")
+    return f"{head}<body>{bodies}{printer}</body>\n</html>"
+
+
 def qc_file_name(job: dict) -> str:
     parts = [job.get("customer"), job.get("part_number") or job.get("job_ticket"),
              job.get("po_clean") or job.get("job_number")]

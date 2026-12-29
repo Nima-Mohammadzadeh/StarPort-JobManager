@@ -614,7 +614,23 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 .grp-btn .gbar{width:90px;height:5px;border-radius:var(--r-xs);overflow:hidden}
 .grp-btn .gbar i{display:block;height:100%;background:var(--green)}
 .jobs.g-customer .c-cust,.jobs.g-status .c-stat{display:none}
-.jobs.g-customer .c-tk{padding-left:22px}
+/* tick boxes, and the bar for the ticked jobs: it sits at the bottom of the table, so ticking never moves a row */
+#jobs-table tr .c-sel{width:34px;padding:0}
+#jobs-table .c-sel label{display:flex;align-items:center;justify-content:center;min-height:30px;padding-left:4px;cursor:pointer}
+#jobs-table .c-sel input{width:17px;height:17px;margin:0;cursor:pointer;accent-color:var(--accent)}
+#jobs-table tr.grp .c-sel{box-shadow:inset 3px 0 0 var(--sc)}
+#jobs-table .grp-btn{box-shadow:none;padding-left:4px}
+.jobs tbody tr.picked{background:var(--accent-soft)}
+.pickbar{position:sticky;bottom:0;left:0;z-index:3;display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 12px;background:var(--surface);border-top:1px solid var(--line-strong);box-shadow:0 -4px 12px rgba(14,31,36,.12)}
+.pickbar[hidden]{display:none}
+.pickbar b{margin-right:4px;font-size:13.5px}
+/* saved views */
+.views[hidden]{display:none}
+.views .vw{display:inline-flex;align-items:stretch}
+.views .vw .vw-x{padding:7px 8px 7px 0;font-size:12px;border-bottom-color:transparent}
+.views .vw .vw-x.on{border-bottom-color:var(--accent);color:var(--muted)}
+.views .vw .vw-x:hover{color:var(--red)}
+.with-views .jobs-wrap{max-height:calc(calc(100vh / var(--z,1)) - 192px)}
 .jobs.d-compact td{padding:4px 9px}
 .jobs.d-compact .tk{font-size:14px}
 .jobs.d-compact td.cust{font-size:13.5px}
@@ -887,7 +903,6 @@ label.f span.hint{color:var(--muted)}
 }
 @container app (min-width:1651px){
   #jobs-table :is(th,td:not([colspan])){padding-left:14px;padding-right:14px}
-  #jobs-table.g-customer .c-tk{padding-left:22px}
   #jobs-table .rcol{width:240px}
   #jobs-table .c-stat .hold-why{width:max-content;max-width:280px}
 }
@@ -1587,6 +1602,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
         <input class="i" id="q-jobs" placeholder="Ticket, customer, UPC, PO, item code…" autocomplete="off">
       </div>
       <label class="inline-sel">Status <select class="i" id="status-sel" onchange="setStatusFilter(this.value)"></select></label>
+      <button class="btn sm" id="view-save" onclick="viewSave()" title="Keep this search, status and grouping as a tab on this PC" hidden>Save view</button>
       <div class="bar-right">
         <label class="inline-sel">Group by
           <select class="i" id="group-by" onchange="setGroupBy(this.value)">
@@ -1602,13 +1618,22 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
         <a class="help-q" href="#help/guide/jobs" title="Help for this screen" aria-label="Help for this screen">?</a>
       </div>
     </div>
+    <div class="stabs views" id="views" role="group" aria-label="Saved views" hidden></div>
     <div class="loaderr" id="jobs-err" role="alert" hidden></div>
     <div class="with-feed">
       <div class="attn" id="attn" hidden></div>
       <div class="tablewrap jobs-wrap"><table class="jobs" id="jobs-table">
-        <thead><tr><th class="c-tk">Ticket</th><th class="c-cust">Customer</th><th>Item</th><th class="hide-md">Label size</th><th class="num hide-md">Qty</th><th>Due</th><th class="c-rolls">Rolls</th><th class="c-stat">Status</th><th class="hide-lg">Created</th></tr></thead>
-        <tbody id="jobs-body"><tr><td colspan="9"><div class="empty">Loading jobs…</div></td></tr></tbody>
-      </table></div>
+        <thead><tr><th class="c-sel"><label><input type="checkbox" id="pick-all" aria-label="Tick every job in the list" onchange="pickAll(this.checked)"></label></th><th class="c-tk">Ticket</th><th class="c-cust">Customer</th><th>Item</th><th class="hide-md">Label size</th><th class="num hide-md">Qty</th><th>Due</th><th class="c-rolls">Rolls</th><th class="c-stat">Status</th><th class="hide-lg">Created</th></tr></thead>
+        <tbody id="jobs-body"><tr><td colspan="10"><div class="empty">Loading jobs…</div></td></tr></tbody>
+      </table>
+      <div class="pickbar" id="pickbar" role="group" aria-label="Change the ticked jobs" hidden>
+        <b id="pick-n" role="status"></b>
+        <button class="btn sm" id="pick-print" onclick="pickPrint()">Print roll sheets</button>
+        <button class="btn sm" onclick="pickPriority()">Add to priority</button>
+        <button class="btn sm" onclick="pickHold()">Put on hold</button>
+        <button class="btn sm" onclick="pickDue()">Change due date</button>
+        <button class="btn sm quiet" onclick="pickAll(false)">Clear</button>
+      </div></div>
       <div class="side">
       <div class="side-tabs stabs" id="side-tabs" role="tablist" aria-label="Side panel">
         <button role="tab" id="st-priority" data-tab="priority" aria-controls="sp-priority" onclick="setSideTab('priority')">Priority <span class="pc-count" id="pc-count"></span></button><button role="tab" id="st-activity" data-tab="activity" aria-controls="sp-activity" onclick="setSideTab('activity')">Activity</button>
@@ -2297,6 +2322,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 <div class="ov" id="ov-hold"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="hd-title">
   <div class="m-head"><h2 id="hd-title"></h2><a class="help-q" href="#help/guide/hold" title="Help for this screen" aria-label="Help for this screen">?</a></div>
   <div class="m-body stack">
+    <p class="sub" id="hd-jobs" style="margin:0" hidden></p>
     <div role="group" aria-labelledby="hd-rl"><span class="f" id="hd-rl">Reason</span><div class="hold-rs" id="hd-reasons"></div></div>
     <label class="f">Waiting on<input class="i" id="hd-who" maxlength="60" autocomplete="off" placeholder="A person or team"></label>
     <label class="f">What is missing (optional)<textarea class="i" id="hd-note" rows="2" maxlength="500"></textarea></label>
@@ -2666,7 +2692,7 @@ function showView(v) {
 function localIso(d = new Date()) {
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
-const FILTERS = [['all', 'All'], ['open', 'Open', j => j.status !== 'Complete' && j.status !== 'Cancelled'], ['late', 'Late', j => jsIsLate(j, localIso())], ['Pending', 'Pending'], ['In Progress', 'In progress'], ['On Hold', 'On hold'], ['Complete', 'Complete']];
+const FILTERS = [['all', 'All'], ['open', 'Open', j => j.status !== 'Complete' && j.status !== 'Cancelled'], ['late', 'Late', j => jsIsLate(j, localIso())], ['week', 'Due this week', j => jsDueWeek(j, localIso())], ['Pending', 'Pending'], ['In Progress', 'In progress'], ['On Hold', 'On hold'], ['Complete', 'Complete']];
 /* A list that could not be loaded says so above itself, with a Retry button; the rows underneath may be out of date. */
 function loadErr(id, what, e, retry) {
   const el = $('#' + id); if (!el) return;
@@ -2683,7 +2709,7 @@ async function loadJobs(live) {
   catch (e) {
     if (req !== JOBS_REQ) return;
     loadErr('jobs-err', 'jobs', e, loadJobs);
-    if (!JOBS.length) $('#jobs-body').innerHTML = '<tr><td colspan="9"><div class="empty">Jobs could not be loaded.</div></td></tr>';
+    if (!JOBS.length) $('#jobs-body').innerHTML = '<tr><td colspan="10"><div class="empty">Jobs could not be loaded.</div></td></tr>';
     return;
   }
   if (req !== JOBS_REQ) return;                    // a newer search or refresh is already on its way
@@ -2735,8 +2761,10 @@ function filterFn(key) { const f = FILTERS.find(x => x[0] === key); return f[2] 
 function renderJobs() {
   $('#status-sel').innerHTML = FILTERS.map(([k, label]) =>
     `<option value="${k}" ${k === STATUS_FILTER ? 'selected' : ''}>${label} (${JOBS.filter(filterFn(k)).length})</option>`).join('');
-  const rows = JOBS.filter(filterFn(STATUS_FILTER));
-  const today = localIso();
+  const rows = JOB_ROWS = JOBS.filter(filterFn(STATUS_FILTER));
+  const today = localIso(), listed = new Set(rows.map(j => j.id));
+  [...JOB_SEL].forEach(id => { if (!listed.has(id)) JOB_SEL.delete(id); });   // only jobs in the list can be ticked
+  drawViews();
   const tbl = $('#jobs-table');
   tbl.className = `jobs g-${GROUP_BY} d-${DENSITY}`;
   $('#group-by').value = GROUP_BY;
@@ -2744,6 +2772,7 @@ function renderJobs() {
   $('#grp-toggle-all').hidden = GROUP_BY === 'none';
   const rowHtml = j => `
     <tr data-id="${j.id}" data-fx="j${j.id}" style="--sc:${STATUS_COLOR[j.status] || 'var(--line-strong)'}" class="${CURRENT && CURRENT.job.id === j.id ? 'sel' : ''}" tabindex="0" onclick="openJob(${j.id})" onkeydown="if(event.key==='Enter'&&event.target===this)openJob(${j.id})">
+      <td class="c-sel" onclick="event.stopPropagation()"><label><input type="checkbox" class="pick" value="${j.id}" aria-label="Tick ${esc(j.job_ticket || j.job_number)}" onchange="pickMany([${j.id}], this.checked)"></label></td>
       <td class="c-tk"><div class="tk">${esc(j.job_ticket || '—')}${j.priority_rank ? `<span class="rank" title="Priority">#${j.priority_rank}</span>` : ''}</div><div class="sub data">${esc(j.job_number)}</div></td>
       <td class="cust c-cust">${esc(j.customer)}</td>
       <td><div class="item" title="${esc(j.title)}">${esc(j.title)}</div>${j.upc ? `<div class="sub data">${esc(j.upc)}</div>` : `<span class="chip-special">Special</span>`}${j.hold ? `<div class="hold-why hold-alt">${esc(holdText(j.hold))}</div>` : ''}</td>
@@ -2755,11 +2784,11 @@ function renderJobs() {
       <td class="hide-lg sub nw">${day(j.created_at)}</td>
     </tr>`;
   if (!rows.length) {
-    $('#jobs-body').innerHTML = `<tr><td colspan="9"><div class="empty">${jsEmptyText($('#q-jobs').value.trim(), STATUS_FILTER)}<br>
+    $('#jobs-body').innerHTML = `<tr><td colspan="10"><div class="empty">${jsEmptyText($('#q-jobs').value.trim(), STATUS_FILTER)}<br>
        ${$('#q-jobs').value.trim() || STATUS_FILTER !== 'all' ? '<button class="btn" onclick="showAllJobs()">Show all jobs</button>' : '<button class="btn primary" onclick="openNewJob()">Create a job</button>'}</div></td></tr>`;
-    return;
+    pickUi(); return;
   }
-  if (GROUP_BY === 'none') { $('#jobs-body').innerHTML = [...rows].sort(jsByStatus).map(rowHtml).join(''); playFx($('#jobs-body')); return; }
+  if (GROUP_BY === 'none') { $('#jobs-body').innerHTML = [...rows].sort(jsByStatus).map(rowHtml).join(''); pickUi(); playFx($('#jobs-body')); return; }
   const groups = groupJobs(rows, today);
   const allShut = groups.every(g => COLLAPSED.has(GROUP_BY + ':' + g.key)), tg = $('#grp-toggle-all');
   tg.title = tg.ariaLabel = allShut ? 'Expand all groups' : 'Collapse all groups';
@@ -2767,13 +2796,13 @@ function renderJobs() {
   $('#jobs-body').innerHTML = groups.map(g => {
     const closed = COLLAPSED.has(GROUP_BY + ':' + g.key);
     const tot = g.rows.reduce((a, j) => (a.d += j.roll_done || 0, a.t += j.roll_total || 0, a.q += j.quantity || 0, a), {d: 0, t: 0, q: 0});
-    return `<tr class="grp" style="--sc:${g.color}"><td colspan="9"><button class="grp-btn" aria-expanded="${!closed}" data-key="${esc(g.key)}" onclick="toggleGroup(this.dataset.key)">
+    return `<tr class="grp" style="--sc:${g.color}"><td class="c-sel"><label><input type="checkbox" class="pick-grp" data-ids="${g.rows.map(j => j.id)}" aria-label="Tick every job in ${esc(g.label)}" onchange="pickMany(this.dataset.ids.split(',').map(Number), this.checked)"></label></td><td colspan="9"><button class="grp-btn" aria-expanded="${!closed}" data-key="${esc(g.key)}" onclick="toggleGroup(this.dataset.key)">
         <span class="caret" aria-hidden="true">${closed ? '▸' : '▾'}</span><span class="gname">${esc(g.label)}</span>
         <span class="gcount">${g.rows.length} job${g.rows.length > 1 ? 's' : ''}</span>
         ${tot.q ? `<span class="gmeta">${fmt(tot.q)} labels</span>` : ''}${tot.t ? `<span class="gmeta">${tot.d} of ${tot.t} rolls done</span>
         <span class="gbar" data-bar="g:${esc([GROUP_BY, g.key, STATUS_FILTER, $('#q-jobs').value].join(':'))}"><i style="width:${tot.d / tot.t * 100}%"></i></span>` : ''}</button></td></tr>${closed ? '' : g.rows.map(rowHtml).join('')}`;
   }).join('');
-  playFx($('#jobs-body'));
+  pickUi(); playFx($('#jobs-body'));
 }
 /* Grouping: rows cascade under a header that can be folded away, so long lists stay scannable. */
 const STATUS_COLOR = {'In Progress': 'var(--blue)', 'On Hold': 'var(--violet)', 'Pending': 'var(--amber)', 'Complete': 'var(--green)', 'Cancelled': 'var(--st-cancel, var(--red))'};
@@ -2782,13 +2811,93 @@ function setPref(k, v) { try { localStorage.setItem('jm_' + k, v); } catch (_) {
 /* Only a filter somebody picks is remembered on this PC, not the ones the app sets itself (a new job, "jobs are late"). */
 const savedFilter = (key, list, dflt) => { const v = pref(key, dflt); return list.some(f => f[0] === v) ? v : dflt; };
 STATUS_FILTER = savedFilter('status', FILTERS, 'all');
-function setStatusFilter(k) { STATUS_FILTER = k; setPref('status', k); renderJobs(); }
-function showAllJobs() { $('#q-jobs').value = ''; setStatusFilter('all'); loadJobs(); }
+function setStatusFilter(k) { STATUS_FILTER = k; setPref('status', k); leaveView(); renderJobs(); }
+function showAllJobs() { $('#q-jobs').value = ''; GROUP_BY = pref('group', 'customer'); setStatusFilter('all'); loadJobs(); }
 let GROUP_BY = pref('group', 'customer'), DENSITY = pref('density', 'compact');
 let COLLAPSED = new Set(JSON.parse(pref('collapsed', '[]')));
 function saveCollapsed() { setPref('collapsed', JSON.stringify([...COLLAPSED])); }
-function setGroupBy(v) { GROUP_BY = v; setPref('group', v); renderJobs(); }
+function setGroupBy(v) { GROUP_BY = v; setPref('group', v); if (pref('view', '')) setPref('status', STATUS_FILTER); leaveView(); renderJobs(); }
 function setDensity(v) { DENSITY = v; setPref('density', v); renderJobs(); }
+/* Saved views: a search, status and grouping kept as a tab on this PC. The one in use opens again next time. */
+let VIEWS = jsViews(pref('views', ''), FILTERS.map(f => f[0]));
+function leaveView() { setPref('view', ''); }
+function useView(v) { $('#q-jobs').value = v.q; STATUS_FILTER = v.status; GROUP_BY = v.group; setPref('view', v.name); }
+function openView(i) { useView(VIEWS[i]); renderJobs(); loadJobs(); }
+function drawViews() {
+  const q = $('#q-jobs').value, now = {q, status: STATUS_FILTER, group: GROUP_BY}, on = VIEWS.findIndex(v => jsSameView(v, now));
+  const all = !q.trim() && STATUS_FILTER === 'all', tab = (label, sel, go) => `<button type="button" class="${sel ? 'on' : ''}" aria-pressed="${sel}" onclick="${go}">${esc(label)}</button>`;
+  $('#views').hidden = !VIEWS.length; $('#v-jobs').classList.toggle('with-views', !!VIEWS.length);
+  $('#view-save').hidden = all || on >= 0;
+  const html = tab('All jobs', all && on < 0, 'showAllJobs()') + VIEWS.map((v, i) => `<span class="vw">${tab(v.name, i === on, `openView(${i})`)}${i === on
+    ? `<button type="button" class="vw-x on" onclick="viewRemove(${i})" title="Remove this view" aria-label="Remove the view ${esc(v.name)}">✕</button>` : ''}</span>`).join('');
+  if ($('#views').dataset.html !== html) { $('#views').innerHTML = html; $('#views').dataset.html = html; }   // a refresh leaves the focus alone
+}
+async function viewSave() {
+  const q = $('#q-jobs').value.trim(), label = FILTERS.find(f => f[0] === STATUS_FILTER)[1];
+  let next;
+  if (!await ask({title: 'Save this view', ok: 'Save view', html: `<label class="f">Name<input class="i" id="view-name" maxlength="30" autocomplete="off" value="${esc((q || label).slice(0, 30))}"></label>
+      <p class="sub">Keeps the search, status and grouping as a tab on this PC. A name you already use is replaced.</p>`,
+    run: () => { next = jsAddView(VIEWS, {name: $('#view-name').value, q, status: STATUS_FILTER, group: GROUP_BY}); }})) return;
+  VIEWS = next; setPref('views', JSON.stringify(VIEWS));
+  useView(VIEWS.find(v => jsSameView(v, {q, status: STATUS_FILTER, group: GROUP_BY}))); drawViews();
+}
+async function viewRemove(i) {
+  const v = VIEWS[i];
+  if (!await ask({title: `Remove the view ${v.name}?`, text: 'Only the tab goes. The jobs stay as they are.', ok: 'Remove view', danger: true})) return;
+  VIEWS = VIEWS.filter(x => x !== v); setPref('views', JSON.stringify(VIEWS)); showAllJobs();
+}
+
+/* Ticked jobs: the bar under the list acts on all of them at once. */
+const JOB_SEL = new Set(); let JOB_ROWS = [];          // ticked job ids; the jobs in the list, folded groups included
+function pickMany(ids, on) { ids.forEach(id => on ? JOB_SEL.add(id) : JOB_SEL.delete(id)); pickUi(); }
+function pickAll(on) { pickMany(JOB_ROWS.map(j => j.id), on); }
+function pickUi() {
+  const n = JOB_SEL.size, box = (el, ids) => { const k = ids.filter(id => JOB_SEL.has(id)).length; el.checked = !!k && k === ids.length; el.indeterminate = !!k && k < ids.length; };
+  document.querySelectorAll('#jobs-body .pick').forEach(c => { c.checked = JOB_SEL.has(+c.value); c.closest('tr').classList.toggle('picked', c.checked); });
+  document.querySelectorAll('#jobs-body .pick-grp').forEach(c => box(c, c.dataset.ids.split(',').map(Number)));
+  box($('#pick-all'), JOB_ROWS.map(j => j.id)); $('#pick-all').disabled = !JOB_ROWS.length;
+  $('#pickbar').hidden = !n; $('#pick-n').textContent = n ? `${n} job${n > 1 ? 's' : ''} ticked` : '';
+  $('#pick-print').disabled = !picked().some(j => j.roll_total);
+}
+/* The ticked jobs, in the order the list shows them. */
+function picked() {
+  const rows = GROUP_BY === 'none' ? [...JOB_ROWS].sort(jsByStatus) : groupJobs(JOB_ROWS, localIso()).flatMap(g => g.rows);
+  return rows.filter(j => JOB_SEL.has(j.id));
+}
+/* Saves the change, says what happened and unticks what was changed. body: what the server needs besides the ids. */
+async function pickSave(action, body = {}) {
+  const ids = picked().map(j => j.id);
+  try {
+    const d = await api('/api/jobs/bulk', {method: 'POST', body: {ids, action, ...body}});
+    d.changed.forEach(id => JOB_SEL.delete(id));
+    toast(jsBulkText(action, d.changed.length, d.skipped), !d.changed.length);
+    if (CURRENT && d.changed.includes(CURRENT.job.id)) openJob(CURRENT.job.id);
+  } catch (e) { toast(e.message, true); }
+  refreshList();
+}
+async function pickPriority() {
+  const n = JOB_SEL.size;
+  if (n > 10 && !await ask({title: `Add ${n} jobs to priority?`, text: 'They go to the end of the priority list, in the order shown here.', ok: 'Add to priority'})) return;
+  await pickSave('priority');
+}
+async function pickHold() {
+  const open = picked().filter(j => ['Pending', 'In Progress'].includes(j.status));
+  if (!open.length) return toast('The ticked jobs are already on hold or finished.', true);
+  const a = await askHold(open[0], '', open);
+  if (a) await pickSave('hold', {hold: a.hold, operator: a.who});
+}
+async function pickDue() {
+  const jobs = picked(), n = jobs.length; let due = '';
+  if (await ask({title: `Change the due date of ${n} job${n > 1 ? 's' : ''}`, ok: 'Change due date',
+    html: `<label class="f">New due date<input class="i" id="pick-due" type="date"></label><p class="sub">${esc(jsTickets(jobs))}</p>`,
+    run: () => { due = $('#pick-due').value; if (!due) throw new Error('Pick a due date'); }})) await pickSave('due', {due_date: due});
+}
+async function pickPrint() {
+  const jobs = picked(), ready = jobs.filter(j => j.roll_total), none = jobs.length - ready.length;
+  if (ready.length > 10 && !await ask({title: `Print ${ready.length} roll sheets?`, text: 'They open as one page to print.', ok: 'Print'})) return;
+  window.open(`/jobs/roll-sheets?ids=${ready.map(j => j.id)}&print=1`, '_blank');
+  if (none) toast(`${none} ticked job${none > 1 ? 's have' : ' has'} no rolls, so no sheet`);
+}
 /* jobs-screen-logic:start */
 /* Which side tab (Priority or Activity) to show from the saved choice (tests/jobs_screen_test.js). */
 function jsSideTab(saved) { return saved === 'activity' ? 'activity' : 'priority'; }
@@ -2803,6 +2912,40 @@ function jsIsLate(j, today) {
   if (!['Pending', 'In Progress', 'On Hold'].includes(j.status)) return false;
   const iso = j.due_date ? dueIso(j.due_date) : null; return !!iso && iso < today;
 }
+/* Due this week: an open job due today or in the next 7 days, the same days as that group under Group by. */
+function jsDueWeek(j, today) {
+  if (!['Pending', 'In Progress', 'On Hold'].includes(j.status)) return false;
+  const iso = j.due_date ? dueIso(j.due_date) : null, days = iso ? Math.round((new Date(iso) - new Date(today)) / 864e5) : -1;
+  return days >= 0 && days <= 7;
+}
+/* The saved views read back from this PC. Anything damaged, or with a status that no longer exists, is left out. */
+function jsViews(raw, statuses) {
+  let list; try { list = JSON.parse(raw); } catch (_) { return []; }
+  return (Array.isArray(list) ? list : []).filter(v => v && typeof v.name === 'string' && v.name && typeof v.q === 'string'
+    && statuses.includes(v.status) && ['status', 'customer', 'due', 'none'].includes(v.group));
+}
+function jsSameView(a, b) { return a.q.trim().toLowerCase() === b.q.trim().toLowerCase() && a.status === b.status && a.group === b.group; }
+/* The list with view v added, or put in place of the one with that name. Throws what to tell the person. */
+function jsAddView(views, v, max = 12) {
+  const name = v.name.trim(), same = x => x.name.toLowerCase() === name.toLowerCase(), at = views.findIndex(same);
+  if (!name) throw new Error('Enter a name');
+  if (name.toLowerCase() === 'all jobs') throw new Error('All jobs is already a tab. Pick another name.');
+  if (at < 0 && views.length >= max) throw new Error(`There is room for ${max} views. Remove one first.`);
+  const view = {...v, name}; return at < 0 ? [...views, view] : views.map(x => same(x) ? view : x);
+}
+/* What a change to several jobs did. skipped: [{why: same | finished | gone}]. */
+function jsBulkText(action, n, skipped) {
+  const jobs = k => `${k} job${k === 1 ? '' : 's'}`, count = w => skipped.filter(s => s.why === w).length;
+  const same = {hold: 'already on hold', due: 'already due that day', priority: 'already on the list'}[action];
+  const left = [[count('same'), same], [count('finished'), 'finished'], [count('gone'), 'no longer in the list']].filter(x => x[0]).map(x => `${x[0]} ${x[1]}`).join(', ');
+  const did = n ? {hold: `${jobs(n)} put on hold`, due: `Due date changed on ${jobs(n)}`, priority: `${jobs(n)} added to priority`}[action] : 'No jobs changed';
+  return did + (left ? `. Left as they were: ${left}.` : '');
+}
+/* The tickets a change is about to touch. */
+function jsTickets(jobs, cap = 12) {
+  const t = jobs.slice(0, cap).map(j => j.job_ticket || j.job_number).join(', ');
+  return jobs.length > cap ? `${t} and ${jobs.length - cap} more` : t;
+}
 /* Needs attention: the first `cap` lines, and how many more sit behind "Show all". */
 function jsAttnVisible(items, showAll, cap = 3) {
   const shown = showAll ? items : items.slice(0, cap); return {shown, more: items.length - shown.length};
@@ -2810,7 +2953,7 @@ function jsAttnVisible(items, showAll, cap = 3) {
 /* Why the job table is empty. */
 function jsEmptyText(q, filter) {
   if (q) return filter === 'all' ? 'No jobs match that search.' : 'No jobs match that search with this status.';
-  return filter === 'all' ? 'No jobs yet.' : filter === 'late' ? 'No jobs are late.' : 'No jobs with this status.';
+  return filter === 'all' ? 'No jobs yet.' : filter === 'late' ? 'No jobs are late.' : filter === 'week' ? 'No jobs are due in the next 7 days.' : 'No jobs with this status.';
 }
 /* Jobs list order: running first, then pending, then the rest. Jobs with the same status keep their order. */
 const JS_STATUS_ORDER = ['In Progress', 'Pending', 'On Hold', 'Complete', 'Cancelled'];
@@ -4119,12 +4262,13 @@ function holdBand(j, onclick) {
   return `<div class="hold-band"><div><b>${h.reason ? `${esc(h.reason)}: waiting on ${esc(h.waiting_on)}` : 'On hold, no reason yet'}</b>${h.note ? esc(h.note) + '<br>' : ''}${esc(holdWhen(h))}</div>
     ${onclick ? `<button class="btn sm" onclick="${onclick}">${h.reason ? 'Change' : 'Add reason'}</button>` : ''}</div>`;
 }
-/* The hold window. Resolves to {who, hold}, or null when it is cancelled. */
-function askHold(j, reason) {
+/* The hold window. Resolves to {who, hold}, or null when it is cancelled. jobs: hold these at once, with one reason. */
+function askHold(j, reason, jobs) {
   const h = j.hold || {}, changing = j.status === 'On Hold';
   return new Promise(resolve => {
     HD = {resolve, reason: h.reason || reason || ''};
-    $('#hd-title').textContent = `Why is ${j.job_ticket || j.job_number} on hold?`;
+    $('#hd-title').textContent = jobs && jobs.length > 1 ? `Why are these ${jobs.length} jobs on hold?` : `Why is ${j.job_ticket || j.job_number} on hold?`;
+    $('#hd-jobs').hidden = !(jobs && jobs.length > 1); $('#hd-jobs').textContent = jobs ? jsTickets(jobs) : '';
     $('#hd-reasons').innerHTML = META.hold_reasons.map(r => `<button type="button" class="btn sm" data-r="${esc(r)}">${esc(r)}</button>`).join('');
     $('#hd-who').value = h.waiting_on || ''; $('#hd-note').value = h.note || ''; $('#hd-name').value = operator();
     $('#hd-ok').textContent = changing ? 'Save' : 'Put on hold';
@@ -7639,7 +7783,7 @@ async function poll() {
 
 (async function start() {
   helpFromHash();
-  try { await loadMeta(); await loadJobs(); loadFeed(); loadPriority(); loadAttention(); } catch (e) { toast('Could not reach the server: ' + e.message, true); }
+  try { await loadMeta(); VIEWS.filter(v => v.name === pref('view', '')).forEach(useView); await loadJobs(); loadFeed(); loadPriority(); loadAttention(); } catch (e) { toast('Could not reach the server: ' + e.message, true); }
   setInterval(poll, 15000); poll();
   setInterval(() => document.querySelectorAll('[data-ago]').forEach(e => { e.textContent = ago(e.dataset.ago); }), 30000);
   setInterval(loadAttention, 300000);   // the clock alone can add lines (overnight, due soon)

@@ -18,6 +18,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Print packing list, on the job and in Roll tracking: a sheet for the customer that goes with the job, listing its rolls with labels, first and last serial and EPC, and totals. It looks like the Quality Control sheet.
 - Packing list: choose Partial shipment to list only some rolls. The sheet says it is partial, and how many of the job's rolls it covers.
 - Calendar: a new screen with the week's jobs on the day they are due, and how many labels fall on each day. Drag a job to another day to change its due date, or press Move. Undo puts it back. Late jobs and jobs with no due date are on the left.
+- Jobs: saved views. Save view keeps a search, status and grouping as a tab over the jobs list, on that PC.
+- Jobs: tick several jobs, then print their roll sheets, add them to priority, put them on hold or change their due date together.
+- Jobs: a Due this week choice under Status, for open jobs due in the next 7 days.
 
 ### Fixed
 - A UPC scanned into Quantity is refused in New job, Batch add, Add data and Tools, before any serials are taken. One job can have at most 9,999,999 labels.

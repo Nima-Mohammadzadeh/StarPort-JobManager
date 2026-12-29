@@ -13,7 +13,17 @@ The job's main button is the next step: **Start job**, **Roll tracking**, then *
   customer, the customers with a job in progress are at the top.
 - **Rolls** shows the labels encoded out of the total (finished rolls only), how many rolls are done, and which
   rolls are running or were left in progress.
+- **Save view** shows once you search or pick a status. It keeps that search, status and grouping as a tab over the
+  list, on this PC. Open the tab and press **✕** to remove it.
 - **Priority** on the right is what runs next. Type a ticket there to add it, and drag to change the order.
+
+### Change several jobs at once {#several-jobs}
+
+1. Tick the jobs on **Jobs**. The box on a group's line ticks the whole group, also when it is folded.
+2. In the bar under the list, choose **Print roll sheets**, **Add to priority**, **Put on hold** or **Change due date**.
+
+A hold gives every ticked job the same reason. Finished jobs, and jobs already on hold, are left as they are. A new
+search or status unticks the jobs it hides.
 
 ### Needs attention {#attention}
 
