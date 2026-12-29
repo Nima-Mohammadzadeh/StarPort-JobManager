@@ -28,15 +28,27 @@ def _get(section, key, fallback=""):
     return _cfg.get(section, key, fallback=fallback).strip()
 
 
-def update_password():
-    """[updates] password, which lets another PC start an update. Read when asked, so no restart is needed, and as
-    typed: % and # are part of it."""
+def _now(section, key, fallback=""):
+    """A setting read when asked, so no restart is needed, and as typed: % and # are part of it."""
     cfg = configparser.ConfigParser(interpolation=None)
     try:
         cfg.read(CONFIG_INI, encoding="utf-8-sig")
     except (OSError, ValueError, configparser.Error):
-        return ""
-    return cfg.get("updates", "password", fallback="").strip()
+        return fallback
+    return cfg.get(section, key, fallback=fallback).strip()
+
+
+def update_password():
+    """[updates] password, which lets another PC start an update."""
+    return _now("updates", "password")
+
+
+def email_account():
+    """[email]: the account proof reminders are sent from. A Gmail app password is shown with spaces, which aren't part of it."""
+    host, port = _now("email", "host") or "smtp.gmail.com", _now("email", "port")
+    password = _now("email", "password")
+    return {"address": _now("email", "address"), "password": password.replace(" ", "") if host == "smtp.gmail.com" else password,
+            "host": host, "port": int(port) if port.isdigit() else 587}
 
 
 def _norm(p):

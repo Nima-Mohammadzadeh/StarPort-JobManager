@@ -145,6 +145,7 @@ If the list can't be loaded, press **Retry**.
 A proof is good for two years. **Renewal required** means don't encode from it yet: ask your lead.
 
 - **Follow-ups** lists the proofs to renew and the items with no proof. Click a line to set who is chasing it and when.
+- **Write reminder** writes the email to the customer. Press **Open in my mail** or copy it, send it, then press **Mark as sent**. If the host PC has an email account set up, press **Send now** instead. The follow-up moves to the day you picked. It is also on proofs that are with the customer.
 - **New PDFs** lists proofs saved in the customer folders by hand. File each one, or hide it. A signed copy approves the proof it belongs to.
 
 A job with no UPC can't find its proof by itself. Open the job, press **Choose proof** and pick it. The next job for the same customer and item code is offered the same one.
@@ -209,5 +210,5 @@ Mostly for the Encoding Lead.
 | Encoder names | The names encoders pick in Roll tracking and New job |
 | Stock list | Item codes with their label size and inlay |
 | Inlays | Label size and antenna drawing for proofs |
-| Shared settings | Templates folder, default overage and when jobs archive |
+| Shared settings | Templates folder, who proof reminders go to, default overage and when jobs archive |
 | Import old app | Bringing data over from the old app |

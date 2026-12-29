@@ -7,8 +7,8 @@ const path = require('node:path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'templates', 'index.html'), 'utf8');
 const m = html.match(/\/\* proofs-logic:start \*\/([\s\S]*?)\/\* proofs-logic:end \*\//);
 assert.ok(m, 'proofs-logic markers not found in templates/index.html');
-const {proofStateText, proofStateClass, proofDay, proofPickVersion, proofVersionLine, proofApprovalLine, proofLogText, proofImportSummary, proofUndoText, proofSizeProblem, proofInbox, renewalText, renewalTone, followRow, jobProofText, newFile, filesState} =
-  new Function(m[1] + '; return {proofStateText, proofStateClass, proofDay, proofPickVersion, proofVersionLine, proofApprovalLine, proofLogText, proofImportSummary, proofUndoText, proofSizeProblem, proofInbox, renewalText, renewalTone, followRow, jobProofText, newFile, filesState};')();
+const {proofStateText, proofStateClass, proofDay, proofPickVersion, proofVersionLine, proofApprovalLine, proofLogText, proofImportSummary, proofUndoText, proofSizeProblem, proofInbox, renewalText, renewalTone, followRow, jobProofText, newFile, filesState, mailLink} =
+  new Function(m[1] + '; return {proofStateText, proofStateClass, proofDay, proofPickVersion, proofVersionLine, proofApprovalLine, proofLogText, proofImportSummary, proofUndoText, proofSizeProblem, proofInbox, renewalText, renewalTone, followRow, jobProofText, newFile, filesState, mailLink};')();
 
 const p = (approved_n, pending_n, pending_state, versions) => ({approved_n, pending_n, pending_state, versions});
 
@@ -164,4 +164,10 @@ test('what the New PDFs tab says about looking', () => {
 test('a job whose proof was replaced says so', () => {
   assert.strictEqual(jobProofText({status: 'missing', proof_id: 4, note: 'The proof chosen for this job was replaced. Choose another.', chosen: true}, '2026-12-22').text,
     'The proof chosen for this job was replaced. Choose another.');
+});
+
+test('mailLink puts every address, the subject and the lines of the message in the link', () => {
+  const u = mailLink('a@x.com, b@x.com;', 'Proof for A&B?', 'Hi,\n\n50% off');
+  assert.strictEqual(u, 'mailto:a@x.com;b@x.com?subject=Proof%20for%20A%26B%3F&body=Hi%2C%0D%0A%0D%0A50%25%20off');
+  assert.ok(mailLink('', 's', 'b').startsWith('mailto:?subject=s'));
 });

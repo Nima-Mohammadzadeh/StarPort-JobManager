@@ -1128,7 +1128,7 @@ html[data-theme=dark] .job-pane .d-sec,html[data-theme=dark] .job-pane .jp-top,h
 .pj .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.pk-list{max-height:calc(46vh / var(--z,1));overflow:auto;border:1px solid var(--line);border-radius:var(--r)}
 .pk-list button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:8px 12px;font:inherit;color:inherit;cursor:pointer}.pk-list button:last-child{border-bottom:0}.pk-list button:hover,.pk-list button:focus-visible{background:var(--sunk)}.pk-list .sub{color:var(--muted);font-size:12.5px}
 .pp-renew{margin:10px 0 0}.pp-renew b{font-weight:650}.pp-renew .btn{display:block;margin-top:6px}.warnbox.bad{background:var(--red-soft);color:var(--red)}
-.fu-links{display:flex;gap:8px;flex-wrap:wrap}.renew{display:block;margin-top:2px;font-size:12px;color:var(--amber)}.renew.bad{color:var(--red)}.renew.ok{color:var(--green)}
+.fu-links{display:flex;gap:8px;flex-wrap:wrap}.fu-links a.btn{color:inherit;text-decoration:none}.renew{display:block;margin-top:2px;font-size:12px;color:var(--amber)}.renew.bad{color:var(--red)}.renew.ok{color:var(--green)}
 #follow-table td .renew{margin-top:0;font-size:13px}#pr-reports .menu a.btn{color:inherit}
 #proof-pane a.btn{color:inherit;text-decoration:none}
 .path.copy{cursor:pointer}
@@ -1725,7 +1725,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     </table></div>
     <div class="pager" id="proofs-pager" data-arch role="navigation" aria-label="Proof pages"></div>
     <div class="tablewrap archive-wrap" id="follow-wrap" data-follow><table class="jobs" id="follow-table">
-      <thead><tr><th>Customer</th><th>Item / UPC</th><th>Size</th><th>Proof</th><th>Follow-up</th><th>Owner</th><th>Next</th><th class="hide-sm">Note</th></tr></thead>
+      <thead><tr><th>Customer</th><th>Item / UPC</th><th>Size</th><th>Proof</th><th>Follow-up</th><th>Owner</th><th>Next</th><th class="hide-sm">Note</th><th><span class="sr">Reminder</span></th></tr></thead>
       <tbody id="follow-body"></tbody>
     </table></div>
     <div class="pager" id="follow-pager" data-follow role="navigation" aria-label="Follow-up pages"></div>
@@ -1983,6 +1983,9 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <div class="stack">
         <label class="f">Master Templates folder<input class="i" id="s-btw" placeholder="Z:\3 Encoding and Printing Files\Master Templates"></label>
         <label class="pb-wait" style="margin:0"><input type="checkbox" id="s-prooflook"> Look for new proof PDFs in the customer folders every 30 minutes</label>
+        <label class="f">Proof reminder emails go to<input class="i" id="s-remind" autocomplete="off" placeholder="name@company.com; name@company.com"><span class="hint">Filled in on every reminder. Leave it empty to type the address each time.</span></label>
+        <label class="pb-wait" style="margin:0"><input type="checkbox" id="s-remauto"> Send proof reminders automatically on weekday mornings</label>
+        <div><p class="d" id="s-mailstate" role="status" style="margin:0 0 6px"></p><button class="btn sm" id="s-mailtest" onclick="mailTest(this)">Send a test email</button></div>
         <div class="grid3"><label class="f">Default overage %<input class="i" id="s-ovg" type="number" min="0" max="100" step="0.5"></label>
           <label class="f">Archive completed jobs after (hours)<input class="i" id="s-autoarch" type="number" min="0" max="8760" step="1"><span class="hint">0 turns it off. Jobs marked Complete move to the Archive by themselves.</span></label>
           <label class="f"><span><input type="checkbox" id="s-autoarch-cx"> Archive cancelled jobs too</span><span class="hint">Cancelled jobs move to the Archive after the same number of hours without a change.</span></label></div>
@@ -2454,9 +2457,20 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     </div>
     <label class="f">Owner<input class="i" id="fu-owner" maxlength="100" autocomplete="off"></label>
     <label class="f">Note<input class="i" id="fu-note" maxlength="500" autocomplete="off"></label>
-    <div class="fu-links"><button class="btn sm" id="fu-open">Open proof</button><button class="btn sm" id="fu-rec">Record approval</button><button class="btn sm danger" id="fu-stop">Stop tracking</button></div>
+    <div class="fu-links"><button class="btn sm" id="fu-open">Open proof</button><button class="btn sm" id="fu-remind">Write reminder</button><button class="btn sm" id="fu-rec">Record approval</button><button class="btn sm danger" id="fu-stop">Stop tracking</button></div>
   </div>
   <div class="m-foot"><span class="msg" id="fu-msg" role="alert"></span><button class="btn" onclick="closeOv('ov-pfollow')">Cancel</button><button class="btn primary" id="fu-ok" onclick="followSave(this)">Save</button></div>
+</div></div>
+<div class="ov" id="ov-premind"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="rm-title">
+  <div class="m-head"><h2 id="rm-title">Reminder email</h2><button class="btn quiet x" onclick="closeOv('ov-premind')" aria-label="Close">✕</button></div>
+  <div class="m-body stack"><p id="rm-sub" style="margin:0;color:var(--muted);font-size:13.5px"></p>
+    <label class="f">To<input class="i" id="rm-to" autocomplete="off" placeholder="Set the usual addresses in Settings, Shared settings"></label>
+    <label class="f">Subject<input class="i" id="rm-subject" autocomplete="off"></label>
+    <label class="f">Message<textarea class="i" id="rm-body" rows="14"></textarea></label>
+    <div class="fu-links"><a class="btn sm" id="rm-mail" href="mailto:">Open in my mail</a><button class="btn sm" onclick="remindCopy('#rm-subject', 'Subject')">Copy subject</button><button class="btn sm" onclick="remindCopy('#rm-body', 'Message')">Copy message</button>
+      <a class="btn sm" id="rm-pdf" target="_blank" rel="noopener">Open PDF to attach</a></div>
+    <label class="f">Ask again on<span class="hint"><span id="rm-how"></span></span><input class="i" id="rm-next" type="date" style="width:180px"></label></div>
+  <div class="m-foot"><span class="msg" id="rm-msg" role="alert"></span><button class="btn" onclick="closeOv('ov-premind')">Cancel</button><button class="btn primary" id="rm-ok" onclick="remindSent(this)">Mark as sent</button><button class="btn primary" id="rm-send" onclick="remindSent(this, true)">Send now</button></div>
 </div></div>
 <div class="ov" id="ov-prec"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="ra-title">
   <div class="m-head"><h2 id="ra-title">Record approval</h2><button class="btn quiet x" onclick="closeOv('ov-prec')" aria-label="Close">✕</button></div>
@@ -3082,6 +3096,11 @@ function followRow(r, today) {
   return {key: r.proof_id ? 'p' + r.proof_id : 't' + r.tracked_id, proof: renewalText(r.renewal, today) || 'Current', tone: renewalTone(r.renewal),
     status: f.status || 'To do', owner: f.owner || '', next: proofDay(f.next_date, today), late: !!r.overdue, note: f.note || ''};
 }
+/* A link that opens a new email in this PC's own mail program. */
+function mailLink(to, subject, body) {
+  const list = to.split(/[\s,;]+/).filter(Boolean).map(a => encodeURIComponent(a).replace(/%40/g, '@')).join(';');
+  return `mailto:${list}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body.replace(/\r?\n/g, '\r\n'))}`;
+}
 /* proofs-logic:end */
 const PR_PILL = {ok: 'st-complete', wait: 'st-pending', draft: 'st-on-hold'};
 const PR_COLS = [['customer', 'Customer', ''], ['item', 'Item / UPC', ''], [null, 'Description', 'hide-sm'], ['size', 'Size', ''],
@@ -3169,7 +3188,7 @@ async function proofInboxOne(r) {
     return;
   }
   if (r.kind === 'awaiting') {
-    $('#pi-one').innerHTML = `${head}<div class="pi-acts"><button class="btn primary" onclick="proofApproveOpen(${r.version_id}, ${esc(JSON.stringify(`${r.customer} ${r.item} · v${r.n}`))})">Mark approved</button>
+    $('#pi-one').innerHTML = `${head}<div class="pi-acts"><button class="btn primary" onclick="proofApproveOpen(${r.version_id}, ${esc(JSON.stringify(`${r.customer} ${r.item} · v${r.n}`))})">Mark approved</button><button class="btn" onclick="remindOpen({proof_id: ${r.id}})">Write reminder</button>
       <a class="btn" target="_blank" href="/api/proofs/versions/${r.version_id}/pdf">Open PDF</a><button class="btn" onclick="proofRevise(${r.id})">Revise</button>${job}${more}</div>
       ${proofReqHtml(r, edit)}<iframe class="pi-pdf" title="Proof PDF" src="/api/proofs/versions/${r.version_id}/pdf#toolbar=0&navpanes=0&view=FitH"></iframe>`;
     return;
@@ -3370,8 +3389,9 @@ async function loadFollow() {
     <tr data-key="${x.key}" tabindex="0" onclick="followOpen(FU[${i}])" onkeydown="if(event.key==='Enter')followOpen(FU[${i}])">
       <td class="cust">${esc(r.customer)}${r.tracked_id ? '<div class="sub">Tracked</div>' : ''}</td><td><div class="item data">${esc(r.item || '')}</div>${r.description ? `<div class="sub">${esc(r.description)}</div>` : ''}</td>
       <td class="nw">${esc(r.label_size || '')}</td><td><span class="renew ${x.tone}">${esc(x.proof)}</span></td><td>${esc(x.status)}</td><td>${esc(x.owner)}</td>
-      <td class="nw">${x.late ? `<span class="pi-chip bad">${esc(x.next)}</span>` : esc(x.next)}</td><td class="hide-sm"><div class="item" title="${esc(x.note)}">${esc(x.note)}</div></td></tr>`; }).join('')
-    : `<tr><td colspan="8"><div class="empty">${q ? 'Nothing matches this search.' : 'Nothing to follow up here.'}</div></td></tr>`;
+      <td class="nw">${x.late ? `<span class="pi-chip bad">${esc(x.next)}</span>` : esc(x.next)}</td><td class="hide-sm"><div class="item" title="${esc(x.note)}">${esc(x.note)}</div></td>
+      <td class="nw">${r.remind ? `<button class="btn sm" onclick="event.stopPropagation();remindOpen(FU[${i}])" onkeydown="event.stopPropagation()">Write reminder</button>` : ''}</td></tr>`; }).join('')
+    : `<tr><td colspan="9"><div class="empty">${q ? 'Nothing matches this search.' : 'Nothing to follow up here.'}</div></td></tr>`;
   proofsPager(d, '#follow-pager', 'item', 'followGo');
 }
 async function followOpen(r) {
@@ -3384,6 +3404,7 @@ async function followOpen(r) {
   $('#fu-status').value = f.status || 'To do'; $('#fu-owner').value = f.owner || ''; $('#fu-next').value = f.next_date || ''; $('#fu-note').value = f.note || '';
   on('#fu-open', r.proof_id && !proofOpen(), () => { closeOv('ov-pfollow'); openProof(r.proof_id); });
   on('#fu-rec', n && n.status === 'undocumented', () => { closeOv('ov-pfollow'); recordApprovalOpen(r.version_id, `${r.customer} ${r.item}`); });
+  on('#fu-remind', r.remind, () => { closeOv('ov-pfollow'); remindOpen(r); });
   on('#fu-stop', r.tracked_id, () => followStop(r));
   $('#fu-msg').textContent = ''; $('#fu-ok').disabled = false;
   openOv('ov-pfollow'); setTimeout(() => $('#fu-status').focus(), 30);
@@ -3395,6 +3416,31 @@ async function followSave(btn) {
       status: $('#fu-status').value, owner: $('#fu-owner').value.trim(), next_date: $('#fu-next').value, note: $('#fu-note').value.trim()}});
   } catch (e) { $('#fu-msg').textContent = e.message; btn.disabled = false; return; }
   btn.disabled = false; closeOv('ov-pfollow'); toast('Follow-up saved');
+  loadProofs(); if (PROOF) openProof(PROOF.proof.id, true);
+}
+/* The reminder email. Job Manager writes it, a person sends it from their own mail and then marks it as sent. */
+let RM = null;
+async function remindOpen(r) {
+  if (!(await proofWho())) return;
+  const p = new URLSearchParams(r.proof_id ? {proof_id: r.proof_id} : {tracked_id: r.tracked_id});
+  try { RM = await api('/api/proofs/reminder?' + p); } catch (e) { toast(e.message, true); loadProofs(); return; }
+  $('#rm-sub').textContent = `${RM.customer}, ${RM.item}. ` + (RM.last ? `Last reminder ${proofDay(RM.last.ts, localIso())}${RM.last.actor ? ' by ' + RM.last.actor : ''}.` : 'No reminder sent yet.');
+  $('#rm-to').value = RM.to; $('#rm-subject').value = RM.subject; $('#rm-body').value = RM.body; $('#rm-next').value = RM.next_date;
+  $('#rm-pdf').hidden = !RM.version_id; if (RM.version_id) $('#rm-pdf').href = proofPdfUrl({id: RM.version_id});
+  $('#rm-send').hidden = !RM.from; $('#rm-ok').classList.toggle('primary', !RM.from); $('#rm-ok').title = RM.from ? 'You sent it from your own mail' : '';
+  $('#rm-how').textContent = RM.from ? `Send now emails it from ${RM.from}${RM.version_id ? ' with the PDF attached' : ''}.` : 'Send the email from your own mail, then press Mark as sent.';
+  $('#rm-msg').textContent = ''; $('#rm-ok').disabled = $('#rm-send').disabled = false;
+  openOv('ov-premind'); setTimeout(() => $('#rm-body').focus(), 30);
+}
+$('#rm-mail').onclick = e => { e.currentTarget.href = mailLink($('#rm-to').value, $('#rm-subject').value, $('#rm-body').value); };
+function remindCopy(id, what) { return copyAndSay($(id).value, what + ' copied', what.toLowerCase()); }
+async function remindSent(btn, send = false) {
+  const both = [$('#rm-ok'), $('#rm-send')], mail = send ? {send, to: $('#rm-to').value, subject: $('#rm-subject').value, body: $('#rm-body').value} : {};
+  both.forEach(b => { b.disabled = true; }); $('#rm-msg').textContent = send ? 'Sending…' : '';
+  const next = $('#rm-next').value, {proof_id, tracked_id, kind, version_id, rev} = RM;
+  try { await api('/api/proofs/reminder', {method: 'POST', body: {proof_id, tracked_id, kind, version_id, rev, next_date: next, ...mail}}); }
+  catch (e) { $('#rm-msg').textContent = e.message; both.forEach(b => { b.disabled = false; }); return; }
+  closeOv('ov-premind'); toast(`${send ? 'Reminder sent. ' : ''}Follow-up set for ${proofDay(next, localIso())}`);
   loadProofs(); if (PROOF) openProof(PROOF.proof.id, true);
 }
 async function followStop(r) {
@@ -3492,7 +3538,7 @@ function renderProof() {
       <button class="btn ${draft ? 'primary' : ''}" onclick="proofRevise()">${versions.some(x => x.state === 'draft') ? 'Continue draft' : 'Revise'}</button>
       ${draft ? `<button class="btn danger" onclick="proofDeleteDraft({...PROOF.proof, since: PROOF.proof.updated_at, version_id: ${v.id}, n: ${v.n}, only: ${versions.length === 1}})">Delete draft</button>` : ''}
       <button class="btn" onclick="proofFormOpen('version')">Add PDF</button>
-      ${v.state === 'awaiting' ? '<button class="btn primary" onclick="proofApproveOpen()">Mark approved</button>' : ''}
+      ${v.state === 'awaiting' ? '<button class="btn" onclick="remindOpen({proof_id: PROOF.proof.id})">Write reminder</button><button class="btn primary" onclick="proofApproveOpen()">Mark approved</button>' : ''}
       ${v.state === 'approved' ? '<button class="btn" onclick="proofUnapproveOpen()">Undo approval</button>' : ''}
     </div>`;
   const n = v && v.renewal, fu = PROOF.followup;
@@ -3523,7 +3569,7 @@ function renderProof() {
 }
 function proofFollow() {
   const {proof: p, versions, followup} = PROOF, ok = versions.find(v => v.state === 'approved');
-  followOpen({proof_id: p.id, tracked_id: null, version_id: ok && ok.id, customer: p.customer, item: p.item, label_size: p.label_size, renewal: ok && ok.renewal, followup});
+  followOpen({proof_id: p.id, tracked_id: null, version_id: ok && ok.id, customer: p.customer, item: p.item, label_size: p.label_size, renewal: ok && ok.renewal, followup, remind: PROOF.remind});
 }
 /* Open the builder on this proof: its draft if it has one, else a copy of its newest label. */
 async function proofRevise(id = PROOF.proof.id, pictureJob = null) {
@@ -5575,9 +5621,21 @@ async function syncTemplates(btn) {
 }
 
 /* ───────────────────────── settings ───────────────────────── */
+async function mailState() {
+  let d; try { d = await api('/api/email'); } catch (e) { return; }
+  $('#s-mailtest').disabled = !d.from;
+  $('#s-mailstate').textContent = !d.from ? 'Automatic reminders need an email account. Add it to config.ini on the host PC, under [email].'
+    : `Emails go out from ${d.from}. Automatic ones are for follow-ups whose date has come and proofs the customer has had for over 5 days.` + (d.error ? ` The last try failed. ${d.error}` : '');
+}
+async function mailTest(btn) {
+  btn.disabled = true;
+  try { const r = await api('/api/email/test', {method: 'POST'}); toast('Test email sent to ' + r.to); }
+  catch (e) { toast(e.message, true); }
+  mailState();
+}
 async function loadSettings() {
   await loadMeta(); const s = META.settings;
-  $('#s-operator').value = operator(); $('#s-btw').value = s.btw_template_dir; $('#s-prooflook').checked = s.proof_files_look; $('#s-ovg').value = s.default_overage_pct; $('#s-autoarch').value = s.auto_archive_hours; $('#s-autoarch-cx').checked = s.auto_archive_cancelled;
+  $('#s-operator').value = operator(); $('#s-btw').value = s.btw_template_dir; $('#s-prooflook').checked = s.proof_files_look; $('#s-remind').value = s.reminder_to; $('#s-remauto').checked = s.reminder_auto; mailState(); $('#s-ovg').value = s.default_overage_pct; $('#s-autoarch').value = s.auto_archive_hours; $('#s-autoarch-cx').checked = s.auto_archive_cancelled;
   $('#s-bdir').value = s.backup_dir; $('#s-bint').value = s.backup_interval_hours; $('#s-bkeep').value = s.backup_keep; $('#s-bauto').value = s.backup_auto ? '1' : '0';
   $('#s-printers').value = s.printers || ''; $('#s-encoders').value = s.encoders || '';
   loadDataPanel(); loadBackups(); showHelperState(); showPrintState();
@@ -5617,7 +5675,7 @@ function setSettingsSection(k) {
 }
 async function saveShared(btn) {
   btn.disabled = true;
-  try { await api('/api/settings', {method: 'POST', body: {btw_template_dir: $('#s-btw').value.trim(), proof_files_look: $('#s-prooflook').checked, default_overage_pct: $('#s-ovg').value || 0, auto_archive_hours: $('#s-autoarch').value === '' ? 32 : $('#s-autoarch').value, auto_archive_cancelled: $('#s-autoarch-cx').checked}}); await loadMeta(); toast('Shared settings saved'); }
+  try { await api('/api/settings', {method: 'POST', body: {btw_template_dir: $('#s-btw').value.trim(), proof_files_look: $('#s-prooflook').checked, reminder_to: $('#s-remind').value, reminder_auto: $('#s-remauto').checked, default_overage_pct: $('#s-ovg').value || 0, auto_archive_hours: $('#s-autoarch').value === '' ? 32 : $('#s-autoarch').value, auto_archive_cancelled: $('#s-autoarch-cx').checked}}); await loadMeta(); toast('Shared settings saved'); }
   catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
 }
 async function saveEncoders() {

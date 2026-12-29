@@ -13,6 +13,11 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Proofs: **Write reminder** writes the email to a customer who owes an answer, with the item, proof number and how long it has waited. Open it in your own mail or copy it, send it, then press **Mark as sent** to move the follow-up date on. It is on Follow-ups and on proofs with the customer.
+- Proofs: with an email account in `config.ini`, **Send now** emails the reminder with the PDF attached. Turn on **Send proof reminders automatically** in Settings to send them on weekday mornings, when a follow-up date comes or a customer has had a proof for over 5 days.
+- Settings, Shared settings: the addresses that proof reminders go to, and a test email.
+
 ## [4.1.0] - 2026-12-29
 
 ### Added

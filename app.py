@@ -51,6 +51,8 @@ from jobmanager.proofs import proof_library as PLIB
 from jobmanager.proofs import proof_pdf as PROOF_PDF
 from jobmanager import proof_todo as PTODO
 from jobmanager.proofs import proof_followups as FOLLOW
+from jobmanager.proofs import proof_reminders as REMIND
+from jobmanager import mailer as MAIL
 from jobmanager.proofs import proof_jobs as PJOBS
 from jobmanager.proofs import proof_files as PFILES
 from safe import inside
@@ -355,6 +357,8 @@ def get_settings() -> dict:
     return {
         "btw_template_dir":      s.get("btw_template_dir") or DEFAULT_TEMPLATE_DIR,
         "proof_files_look":      s.get("proof_files_look", "1") == "1",
+        "reminder_to":           s.get("reminder_to", ""),
+        "reminder_auto":         s.get("reminder_auto", "0") == "1",
         "default_overage_pct":   s.get("default_overage_pct", "0"),
         "backup_dir":            s.get("backup_dir", ""),
         "backup_interval_hours": _number_setting(s, "backup_interval_hours"),
@@ -1536,7 +1540,8 @@ def api_proof(pid):
     with DB.connect() as conn:
         out = PLIB.get(conn, pid)
         if out:
-            out["followup"] = (FOLLOW.for_proof(conn, pid, datetime.now()) or {}).get("followup")
+            row = FOLLOW.for_proof(conn, pid, datetime.now()) or {}
+            out["followup"], out["remind"] = row.get("followup"), row.get("remind")
     return jsonify(out) if out else err("Proof not found", 404)
 
 
@@ -1615,6 +1620,95 @@ def api_proof_followup_save():
     ids = [d.get(k) if type(d.get(k)) is int else None for k in ("proof_id", "tracked_id")]
     out = _proof_write(lambda c, now, who: FOLLOW.save(c, *ids, d, who, now))
     return out if isinstance(out, tuple) else jsonify({"success": True})
+
+
+@app.route("/api/proofs/reminder")
+def api_proof_reminder():
+    """The reminder email to copy. Nothing is sent or saved."""
+    a = request.args
+    try:
+        with DB.connect() as conn:
+            out = REMIND.write(conn, a.get("proof_id", type=int), a.get("tracked_id", type=int), datetime.now())
+        return jsonify({**out, "to": get_settings()["reminder_to"], "from": MAIL.address()})
+    except PLIB.ProofError as e:
+        return err(str(e), e.code)
+
+
+@app.route("/api/proofs/reminder", methods=["POST"])
+def api_proof_reminder_sent():
+    """The person sent it, or (send: true) Job Manager is to send it now: move the follow-up on."""
+    d = json_body()
+    ids = [d.get(k) if type(d.get(k)) is int else None for k in ("proof_id", "tracked_id")]
+    if d.get("send") is True:
+        # Nobody signs in here, so Job Manager never emails an address that isn't in Settings.
+        usual = get_settings()["reminder_to"]
+        try:
+            to = REMIND.clean_to(d.get("to")) or usual
+            if set(to.split("; ")) - set(usual.split("; ")):
+                return err("Job Manager only sends to the addresses in Settings. Use Open in my mail for anyone else.")
+            REMIND.send(DB.connect, *ids, d, to, actor(), datetime.now())
+        except PLIB.ProofError as e:
+            return err(str(e), e.code)
+        except (MAIL.MailError, ValueError) as e:
+            return err(str(e))
+        return jsonify({"success": True})
+    out = _proof_write(lambda c, now, who: REMIND.sent(c, *ids, d, who, now))
+    return out if isinstance(out, tuple) else jsonify({"success": True})
+
+
+@app.route("/api/email")
+def api_email():
+    """Whether Job Manager can send email. The password is never part of this."""
+    return jsonify({"from": MAIL.address(), "error": _reminders["error"]})
+
+
+@app.route("/api/email/test", methods=["POST"])
+def api_email_test():
+    to = get_settings()["reminder_to"]
+    try:
+        refused = MAIL.send(to, "Test email from Job Manager", "This is a test. Proof reminders from Job Manager will reach you at this address.")
+    except MAIL.MailError as e:
+        return err(str(e))
+    if refused:
+        return err("The test email went out, but not to " + ", ".join(refused))
+    _reminders["error"] = None
+    return jsonify({"success": True, "to": to})
+
+
+_reminders = {"error": None}         # why the last automatic run stopped, for Settings
+
+
+def send_reminders(now):
+    """Today's automatic reminders, once a day on weekdays, when Settings says so. Returns how many went out."""
+    s, today = get_settings(), f"{now:%Y-%m-%d}"
+    if not (s["reminder_auto"] and s["reminder_to"] and MAIL.address()) or now.weekday() > 4 or now.hour < REMIND.AUTO_HOUR:
+        return 0
+    with DB.connect() as conn:
+        r = conn.execute("SELECT value FROM app_settings WHERE key='reminder_last_day'").fetchone()
+    if r and r["value"] == today:
+        return 0
+    n = REMIND.send_due(DB.connect, s["reminder_to"], now)
+    with DB.connect() as conn:
+        conn.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('reminder_last_day', ?)", (today,))
+        conn.commit()
+    _reminders["error"] = None
+    return n
+
+
+def start_reminders():
+    def run():
+        while True:
+            time.sleep(600)
+            try:
+                with host_stop.GATE.work() as ok:
+                    n = send_reminders(datetime.now()) if ok else 0
+                if n:
+                    print(f"  [REMIND] {n} proof reminder(s) sent")
+            except Exception as e:
+                _reminders["error"] = str(e) if isinstance(e, MAIL.MailError) else "Something went wrong. The Job Manager window on the host PC says what."
+                print(f"  [REMIND] automatic reminders stopped: {e}")
+                time.sleep(3000)                 # an hour between tries, so a wrong password can't lock the account
+    threading.Thread(target=run, daemon=True, name="proof-reminders").start()
 
 
 @app.route("/api/proofs/tracked", methods=["POST"])
@@ -4823,7 +4917,7 @@ def api_settings_save():
     data = json_body()
     allowed = {"btw_template_dir", "default_overage_pct", "backup_dir",
                "backup_interval_hours", "backup_auto", "backup_keep", "printers",
-               "encoders", "auto_archive_hours", "auto_archive_cancelled", "proof_files_look"}
+               "encoders", "auto_archive_hours", "auto_archive_cancelled", "proof_files_look", "reminder_to", "reminder_auto"}
     for k, label in (("backup_interval_hours", "Hours between backups"), ("backup_keep", "Backups to keep")):
         if data.get(k) not in (None, ""):
             try:
@@ -4834,6 +4928,8 @@ def api_settings_save():
                 return err(str(e))
     try:
         _overage(data.get("default_overage_pct"))
+        if "reminder_to" in data:
+            data["reminder_to"] = REMIND.clean_to(data["reminder_to"])
     except ValueError as e:
         return err(str(e))
     for k in ("btw_template_dir", "backup_dir"):
@@ -4843,7 +4939,7 @@ def api_settings_save():
         for k, v in data.items():
             if k in allowed:
                 v = "" if v is None else v
-                if k in ("backup_auto", "auto_archive_cancelled", "proof_files_look"):
+                if k in ("backup_auto", "auto_archive_cancelled", "proof_files_look", "reminder_auto"):
                     v = "1" if v in (True, "1", 1, "true") else "0"
                 if k == "printers":
                     v = clean_printers(v)
@@ -5536,6 +5632,7 @@ if __name__ == "__main__":
     start_serial_keeper()
     start_auto_archive()
     start_proof_files()
+    start_reminders()
     if UPDATE_CHECK:
         UPDATES.start(APP_VERSION)
     print(f"[APP] Job Manager {APP_VERSION} is running.")

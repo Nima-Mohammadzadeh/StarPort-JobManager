@@ -48,3 +48,12 @@ check = yes
 # Lets other PCs start an update from the alert. Blank = only the host PC can. Set it in config.ini on the host PC.
 # Don't use a password you use anywhere else: it crosses the office network unencrypted.
 password =
+
+[email]
+# The account proof reminders are sent from. Blank = Job Manager sends nothing; reminders are copied by hand.
+# Gmail: turn on 2-Step Verification for the account, make an app password at https://myaccount.google.com/apppasswords
+# and put that here, not the account's own password. Backups hold a copy of this file, so use an account just for this.
+address  =
+password =
+host     = smtp.gmail.com
+port     = 587

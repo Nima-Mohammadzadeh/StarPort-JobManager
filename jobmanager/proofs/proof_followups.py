@@ -51,6 +51,15 @@ def _note(conn, event, now, who, r, **f):
                                                   f.get("status"), f.get("owner"), f.get("next_date"), f.get("note"), who))
 
 
+def _chase(r, pending_state):
+    """What a reminder to the customer would ask for: "approval", "renewal", "confirm" (an approval with no date) or
+    "artwork". None when the next step is ours, like a draft."""
+    if pending_state == "awaiting":
+        return "approval"
+    return {"required": "renewal", "soon": "renewal", "undocumented": "confirm", "new": "artwork", "missing": "artwork",
+            "size": "artwork"}.get(r["renewal"]["status"])
+
+
 # --- the list -----------------------------------------------------------------------------------------------------
 
 def rows(conn, today):
@@ -68,6 +77,7 @@ def rows(conn, today):
         out[p["id"]] = {"proof_id": p["id"], "tracked_id": None, "version_id": p["approved_version_id"], "customer": p["customer"],
                         "item": p["item"], "description": p["description"], "label_size": PLIB.shown_size(p["label_size"]),
                         "pf_number": p["current_pf"], "renewal": r, "followup": for_proof.get(p["id"])}
+        out[p["id"]]["remind"] = _chase(out[p["id"]], p["pending_state"])
         by_item.setdefault((_name(p["customer"]), _item(p["item"])), []).append(out[p["id"]])
         customers.add(_name(p["customer"]))
     extra = []
@@ -83,6 +93,7 @@ def rows(conn, today):
                       "description": None, "label_size": PLIB.shown_size(t["label_size"]), "pf_number": None,
                       "renewal": {"status": why, "label": _NO_PROOF[why], "due": None, "days": None, "advice": ""},
                       "followup": for_item.get(t["id"])})
+        extra[-1]["remind"] = _chase(extra[-1], None)
     result = list(out.values()) + extra
     for r in result:
         f = r["followup"] = dict(r["followup"]) if r["followup"] else None
@@ -134,18 +145,24 @@ def for_proof(conn, proof_id, now):
 
 # --- changes ------------------------------------------------------------------------------------------------------
 
-def save(conn, proof_id, tracked_id, d, who, now):
-    """Set a follow-up. d: status, owner, next_date, note and rev (the revision this PC last saw, 0 for none)."""
+def find(conn, proof_id, tracked_id, now):
+    r = next((r for r in rows(conn, now.date()) if (proof_id and r["proof_id"] == proof_id)
+              or (not proof_id and tracked_id and r["tracked_id"] == tracked_id)), None)
+    if not r:
+        raise ProofError("That item is no longer on the list. Reload it.", 404)
+    return r
+
+
+def save(conn, proof_id, tracked_id, d, who, now, event="Follow-up saved"):
+    """Set a follow-up. d: status, owner, next_date, note and rev (the revision this PC last saw, 0 for none).
+    event: what the follow-up history calls it."""
     status = d.get("status")
     if status not in STATUSES:
         raise ProofError("Choose a follow-up status.")
     owner, note, when = _line(d.get("owner"), 100, "The owner"), _line(d.get("note"), 500, "The note"), _line(d.get("next_date"), 10, "The date")
     if when and (not RENEW.parse(when) or RENEW.parse(when).isoformat() != when):
         raise ProofError("Enter the next follow-up as a date.")
-    r = next((r for r in rows(conn, now.date()) if (proof_id and r["proof_id"] == proof_id)
-              or (not proof_id and tracked_id and r["tracked_id"] == tracked_id)), None)
-    if not r:
-        raise ProofError("That item is no longer on the list. Reload it.", 404)
+    r = find(conn, proof_id, tracked_id, now)
     old = r["followup"]
     if (old["rev"] if old else 0) != d.get("rev", 0):
         raise ProofError("Someone else changed this follow-up just now. Reload it and try again.", 409)
@@ -163,8 +180,8 @@ def save(conn, proof_id, tracked_id, d, who, now):
     else:
         conn.execute("INSERT INTO proof_followups (proof_id, tracked_id, status, owner, next_date, note, rev, updated_by, updated_at) "
                      "VALUES (?,?,?,?,?,?,?,?,?)", values)
-    _note(conn, "Follow-up saved", now, who, r, **f)
-    PLIB.log(conn, "followup", now, pid, None, who, "Follow-up: " + ", ".join(x for x in (status, owner, when and f"next {when}") if x))
+    _note(conn, event, now, who, r, **f)
+    PLIB.log(conn, "followup", now, pid, None, who, ("Follow-up" if event == "Follow-up saved" else event) + ": " + ", ".join(x for x in (status, owner, when and f"next {when}") if x))
 
 
 def track(conn, items, who, now):
