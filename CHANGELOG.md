@@ -13,6 +13,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Calendar: a new screen with the week's jobs on the day they are due, and how many labels fall on each day. Drag a job to another day to change its due date, or press Move. Undo puts it back. Late jobs and jobs with no due date are on the left.
+
 ## [4.1.0] - 2026-12-29
 
 ### Added
