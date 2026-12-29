@@ -1,0 +1,181 @@
+{# Ctrl+K on any screen: type or scan a ticket, then act on it. The actions are the app's own functions (templates/index.html). #}
+<style>
+.kf-btn{display:inline-flex;align-items:center;gap:7px}
+.kf-btn svg{width:15px;height:15px;flex:none}
+.kf-key{border:1px solid var(--line-strong);border-radius:var(--r-xs);padding:1px 5px;font-size:11px;font-weight:600;color:var(--muted);background:var(--sunk);white-space:nowrap}
+@media (max-width:1100px){.kf-btn .kf-lbl,.kf-btn .kf-key{display:none}}
+.kf{width:min(580px,100%);overflow:hidden}
+.kf-q{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.kf-q svg{width:18px;height:18px;flex:none;color:var(--muted)}
+.kf-q input.i{flex:1;min-width:0;font-size:17px}
+#kf-job{padding:10px 16px 2px;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+#kf-job:empty{display:none}
+#kf-job b{color:var(--ink)}
+#kf-list{padding:6px;max-height:calc(60vh / var(--z,1));overflow-y:auto}
+#kf-list:empty{display:none}
+#kf-list [role=option]{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 10px;border-radius:var(--r-sm);cursor:pointer;color:var(--ink);font-size:14px}
+#kf-list [role=option] b{font-weight:650;white-space:nowrap}
+#kf-list [role=option] .kf-what{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:13px}
+#kf-list [aria-selected=true]{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent)}
+#kf-list [aria-selected=true] .kf-what{color:var(--ink)}
+#kf-say{padding:10px 16px 12px;font-size:13px;color:var(--muted)}
+#kf-say:empty{display:none}
+#kf-say.bad{color:var(--red)}
+</style>
+<div class="ov" id="ov-find"><div class="modal kf" role="dialog" aria-modal="true" aria-label="Find a ticket">
+  <div class="kf-q">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input class="i data" id="kf-q" placeholder="Type or scan a ticket" autocomplete="off" spellcheck="false" maxlength="80"
+      role="combobox" aria-label="Ticket, customer, UPC or PO" aria-expanded="true" aria-controls="kf-list" aria-autocomplete="list">
+    <span class="kf-key">Esc</span>
+  </div>
+  <div id="kf-job"></div>
+  <div id="kf-list" role="listbox" aria-label="Jobs and actions"></div>
+  <div id="kf-say" role="status" aria-live="polite"></div>
+</div></div>
+<script>
+/* find-ticket-logic:start */
+/* "40133 4", "40133 r4" and "40133 roll 4" also name a roll. null when no roll is named. */
+function kfSplit(q) {
+  const m = q.trim().match(/^(\S+)\s+(?:r|roll)?\s*#?(\d{1,4})$/i);
+  return m && +m[2] > 0 ? {ticket: m[1], roll: +m[2]} : null;
+}
+/* The jobs whose ticket or job number is exactly this. A cancelled one counts only when there is no other. */
+function kfExact(jobs, ticket) {
+  const t = ticket.trim().toLowerCase(), same = v => String(v || '').trim().toLowerCase() === t;
+  const all = t ? jobs.filter(j => same(j.job_ticket) || same(j.job_number)) : [], live = all.filter(j => j.status !== 'Cancelled');
+  return live.length ? live : all;
+}
+/* Tickets that start with what was typed come first; the rest keep the server's order. */
+function kfSort(jobs, q) {
+  const t = q.trim().toLowerCase(), at = j => String(j.job_ticket || '').toLowerCase().startsWith(t) ? 0 : 1;
+  return [...jobs].sort((a, b) => at(a) - at(b));
+}
+/* What can be done with a job, first one first: that is the one Enter does. */
+function kfActions(j, roll) {
+  const n = +j.roll_total || 0, nos = s => String(s || '').split(',').filter(Boolean).map(Number).sort((a, b) => a - b);
+  const go = (r, what) => ({key: 'roll', roll: r, label: `Go to roll ${r}`, what}), out = [];
+  if (roll && n) out.push(go(roll, ''));
+  out.push({key: 'open', label: 'Open job', what: ''});
+  if (n) {
+    out.push({key: 'track', label: 'Roll tracking', what: `${+j.roll_done || 0} of ${n} rolls done`});
+    [...nos(j.roll_running_nos).map(r => go(r, 'Running')), ...nos(j.roll_paused_nos).map(r => go(r, 'Stopped partway'))]
+      .filter(a => a.roll !== roll).slice(0, 4).forEach(a => out.push(a));
+  }
+  if (!j.archived_at && ['Pending', 'In Progress'].includes(j.status)) out.push({key: 'hold', label: 'Put on hold', what: 'Asks why first'});
+  if (!j.archived_at && j.status === 'On Hold') out.push({key: 'resume', label: 'Resume job', what: ''});
+  if (n) out.push({key: 'sheet', label: 'Print roll sheet', what: ''});
+  return out;
+}
+/* find-ticket-logic:end */
+const KF_HINT = 'Add a roll number to go straight to it, like 40133 4.', KF_MAX = 8;
+/* q: what the rows on screen answer. enter: Enter was pressed before the answer came, as a scanner does. */
+let KF = null, KF_SEQ = 0, KF_TIMER = 0;
+const kfEl = id => document.getElementById('kf-' + id);
+
+function kfOpen() {
+  const up = document.querySelector('.ov.on');
+  if (up) { if (up.id === 'ov-find') kfEl('q').select(); else toast('Close this window first, then press Ctrl+K.'); return; }
+  KF = {q: '', rows: [], at: 0, enter: false, from: document.activeElement};
+  kfEl('q').value = ''; kfDraw([], '', KF_HINT);
+  openOv('ov-find'); kfEl('q').focus();
+}
+/* back: nothing was picked, so the focus returns to where it was. */
+function kfClose(back) {
+  const from = KF && KF.from; KF = null; KF_SEQ++; clearTimeout(KF_TIMER); closeOv('ov-find');
+  if (back && from && from.isConnected) from.focus({preventScroll: true});
+}
+/* rows: [{html, run}] */
+function kfDraw(rows, job, say, bad) {
+  KF.rows = rows; KF.at = 0;
+  kfEl('job').innerHTML = job; kfEl('say').textContent = say || ''; kfEl('say').classList.toggle('bad', !!bad);
+  kfEl('list').innerHTML = rows.map((r, i) => `<div role="option" id="kf-o${i}" data-i="${i}">${r.html}</div>`).join('');
+  kfMark(0);
+}
+function kfMark(i) {
+  KF.at = i;
+  kfEl('list').querySelectorAll('[role=option]').forEach((o, n) => { o.setAttribute('aria-selected', n === i); if (n === i) o.scrollIntoView({block: 'nearest'}); });
+  if (KF.rows.length) kfEl('q').setAttribute('aria-activedescendant', 'kf-o' + i); else kfEl('q').removeAttribute('aria-activedescendant');
+}
+const kfTicket = j => esc(j.job_ticket || j.job_number);
+const kfPill = j => j.archived_at ? '<span class="pill">Archived</span>' : `<span class="pill ${stc(j.status)}">${esc(j.status)}</span>`;
+function kfShowJob(j, roll) {
+  kfDraw(kfActions(j, roll).map(a => ({html: `<b>${a.label}</b><span class="kf-what">${a.what}</span>`, run: () => kfDo(j, a)})),
+    `<b>${kfTicket(j)}</b> ${esc([j.customer, j.title].filter(Boolean).join(', '))} ${kfPill(j)}`,
+    roll && !j.roll_total ? 'This job has no rolls yet.' : '');
+}
+function kfShowList(jobs, more) {
+  kfDraw(jobs.map(j => ({html: `<b>${kfTicket(j)}</b><span class="kf-what">${esc([j.customer, j.title].filter(Boolean).join(', '))}</span>${kfPill(j)}`,
+    run: () => { kfShowJob(j); kfEl('q').focus(); }})), '', more ? 'More jobs match. Type more of the ticket.' : '');
+}
+async function kfFetch(q) {
+  const s = encodeURIComponent(q), open = (await api('/api/jobs?view=active&q=' + s)).jobs;
+  if (kfExact(open, q).length || open.length > KF_MAX) return open;
+  return [...open, ...(await api('/api/archive?size=200&q=' + s)).jobs];
+}
+async function kfSearch() {
+  const seq = ++KF_SEQ, q = kfEl('q').value.trim();
+  if (!q) { KF.q = ''; KF.enter = false; return kfDraw([], '', KF_HINT); }
+  try {
+    let jobs = null, hit = [], roll = null; const part = kfSplit(q);
+    if (part) { jobs = await kfFetch(part.ticket); hit = kfExact(jobs, part.ticket); if (hit.length) roll = part.roll; }
+    if (seq !== KF_SEQ) return;
+    if (!hit.length) { jobs = await kfFetch(q); hit = kfExact(jobs, q); }
+    if (seq !== KF_SEQ) return;
+    KF.q = q; const enter = KF.enter; KF.enter = false;
+    const show = hit.length ? hit : kfSort(jobs, q);
+    if (!show.length) return kfDraw([], '', 'No job matches that.');
+    if (show.length > 1) return kfShowList(show.slice(0, KF_MAX), show.length > KF_MAX);
+    kfShowJob(show[0], roll);
+    if (enter && hit.length && !(roll && !hit[0].roll_total)) kfRun(0);   // only a ticket that matches exactly opens by itself
+  } catch (e) { if (seq === KF_SEQ) { KF.q = null; KF.enter = false; kfDraw([], '', e.message, true); } }
+}
+function kfRun(i) { const r = KF.rows[i]; if (r) r.run(); }
+
+async function kfDo(j, a) {
+  kfClose();
+  if (a.key === 'sheet') return void window.open(`/jobs/${j.id}/roll-sheet?print=1`, '_blank');
+  if (a.key === 'roll' || a.key === 'track') {
+    const go = () => kfRoll(j, a.roll);
+    if (document.getElementById('v-proofbuilder').classList.contains('on') && builderDirty()) return void builderLeave(go);   // asks first
+    return go();
+  }
+  await openJob(j.id);
+  if (a.key === 'open' || !CURRENT || CURRENT.job.id !== j.id) return;
+  const now = CURRENT.job.status;                        // it may have changed on another PC since the search
+  if (a.key === 'hold') return ['Pending', 'In Progress'].includes(now) ? setStatus('On Hold') : toast(`This job is ${now} now.`, true);
+  if (now !== 'On Hold') return toast(`This job is ${now} now.`, true);
+  return setStatus(jpNext(CURRENT.job, CURRENT.rolls).status);
+}
+async function kfRoll(j, n) {
+  if (n && WORK && WORK.job.id === j.id) ROLL_FILTER = 'all';   // a filter could hide the roll
+  closeDrawer(); showView('rolls'); await openWork(j.id);
+  if (!n || !WORK || WORK.job.id !== j.id) return;
+  if (!WORK.rolls.some(r => r.roll_number === n)) return toast(`Ticket ${j.job_ticket || j.job_number} has no roll ${n}.`, true);
+  openRoll(n);
+  const row = document.querySelector(`.rrow[data-n="${n}"]`); if (!row) return;
+  row.scrollIntoView({block: 'center'});
+  const b = row.querySelector('.rr-pick'); if (b) b.focus({preventScroll: true});
+}
+
+/* Before the page's own key handlers. Taken even when a window is open: Ctrl+K is the browser's address bar otherwise. */
+document.addEventListener('keydown', e => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'k') return;
+  e.preventDefault(); e.stopPropagation(); if (!e.repeat) kfOpen();
+}, true);
+kfEl('q').addEventListener('input', () => { if (!KF) return; KF.enter = false; KF_SEQ++; clearTimeout(KF_TIMER); KF_TIMER = setTimeout(kfSearch, 120); });
+document.getElementById('ov-find').addEventListener('keydown', e => {
+  if (!KF) return;
+  const n = KF.rows.length, step = e.key === 'Tab' ? (e.shiftKey ? -1 : 1) : {ArrowDown: 1, ArrowUp: -1}[e.key];
+  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); kfClose(true); }
+  else if (step) { e.preventDefault(); if (n) kfMark((KF.at + step + n) % n); }
+  else if (e.key === 'Enter' && !e.isComposing) {
+    e.preventDefault(); if (e.repeat) return;
+    if (kfEl('q').value.trim() === KF.q) kfRun(KF.at);
+    else { KF.enter = true; clearTimeout(KF_TIMER); kfSearch(); }
+  }
+});
+kfEl('list').addEventListener('mousemove', e => { const o = e.target.closest('[role=option]'); if (KF && o && +o.dataset.i !== KF.at) kfMark(+o.dataset.i); });
+kfEl('list').addEventListener('click', e => { const o = e.target.closest('[role=option]'); if (KF && o) kfRun(+o.dataset.i); });
+document.getElementById('ov-find').addEventListener('mousedown', e => { if (e.target.id === 'ov-find') { e.preventDefault(); kfClose(true); } });
+</script>
