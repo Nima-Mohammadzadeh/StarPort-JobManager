@@ -57,6 +57,7 @@ from jobmanager.proofs import proof_files as PFILES
 from jobmanager.proofs import pantone as PANTONE
 from safe import explain, inside
 from jobmanager.output import rollprint as ROLLPRINT
+from jobmanager.output import certificate as CERT
 from jobmanager import holds as HOLDS
 from jobmanager import job_proof as JPROOF
 import host_stop
@@ -64,7 +65,6 @@ from jobmanager import ready as READY
 from jobmanager import epc_sample as SAMPLE
 from jobmanager import attention as ATTN
 from jobmanager.output.checklist_generator import generate_checklist_html
-from jobmanager.output import certificate as CERT
 from jobmanager.lists import CUSTOMERS, LABEL_SIZES, RIBBONS
 from jobmanager import stock_parts as STOCK
 from jobmanager import ribbon as RIBBON

@@ -97,17 +97,6 @@ Stopping before a roll is done? Press **Stop** beside the roll and say where it 
 
 **Reopen** (beside a finished roll) and **Reset** (in the details of a started one) undo a roll. Ask your Encoding Lead first.
 
-### Make an encoding certificate {#certificate}
-
-A PDF the customer can file, with their PO, item, quantity, first and last EPC and chip. Our company name is not on it.
-
-1. Open the job and choose **⋯ > Encoding certificate**. It is there once a roll is complete.
-2. Read what it will say. It covers completed rolls only.
-3. Check the chip. It comes from the inlay's name. Leave it blank to leave it out.
-4. Press **Save PDF**. It goes to this PC's downloads.
-
-The sample comes from the **Encoding** check on the Ready to run checklist. If none was checked, the certificate doesn't mention one.
-
 ### What the statuses mean {#statuses}
 
 | Job | Means |
@@ -129,6 +118,17 @@ The sample comes from the **Encoding** check on the Ready to run checklist. If n
 Open the job, choose **⋯ > Add data**, type how many more labels and why, and check the preview.
 
 If the job has no UPC and no data yet, choose **⋯ > Add data sheet**. It writes the customer's data file and makes the roll tracker. This works until a roll has been started.
+
+### Make an encoding certificate {#certificate}
+
+A PDF the customer can file, with their PO, item, quantity, first and last EPC and chip. Our company name is not on it.
+
+1. Open the job and choose **⋯ > Encoding certificate**. It is there once a roll is complete.
+2. Read what it will say. It covers completed rolls only.
+3. Check the chip. It comes from the inlay's name. Leave it blank to leave it out.
+4. Press **Save PDF**. It goes to this PC's downloads.
+
+The sample comes from the **Encoding** check on the Ready to run checklist. If none was checked, the certificate doesn't mention one.
 
 ### Archive {#archive}
 
