@@ -18,7 +18,7 @@ test('each row is the design with its own item number, UPC and size', () => {
   const f = rows[0].spec.fields;
   assert.deepStrictEqual([f.item, f.upc, f.desc, f.locking, rows[0].spec.size], ['IT-1', UPC[1], 'FINCH', 'Permalock', 'L']);
   const g = rows[2].spec.fields;
-  assert.deepStrictEqual([rows[2].spec.size, g.inlay, g.epcmark, g.desc, g.clientcode], ['S', 'EOS-430', 'reg', 'WREN', 'C2']);
+  assert.deepStrictEqual([rows[2].spec.size, g.inlay, g.epcmark, g.desc, g.clientcode], ['S', 'EOS-430-M730', 'reg', 'WREN', 'C2']);
 });
 test('a row gives the same label as typing it in the builder', () => {
   const typed = design({item: 'IT-1', upc: UPC[1], desc: 'WREN'});
