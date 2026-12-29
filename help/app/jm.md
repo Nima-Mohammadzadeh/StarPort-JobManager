@@ -6,6 +6,21 @@ Never edit data files or serial numbers by hand. If you're not sure, stop and ca
 
 1. Press **Retry**, or reload the page (F5).
 2. If it's down for everyone, tell your Encoding Lead.
+3. Work from the [copy of the job list](#help/jm/down-copy) until it's back.
+
+### Working while the app is down {#down-copy}
+
+The host PC saves a copy of the open jobs to the job folders every two minutes. It has the priority, rolls, record ranges and file paths.
+
+1. Open **Job list for when the app is down** in the job folders on the shared drive.
+2. Read the top line first. It says when the copy was saved and how old it is.
+3. Ask the others what they started or finished since then.
+4. Write down each roll you start or finish, with your name and the time. **Print this job** has a column for it.
+5. Enter it all in **Roll tracking** when the app is back.
+
+Don't make new jobs or serial numbers by hand. Wait for the app.
+
+Put a shortcut to the file on each PC's desktop now, while the app works. **Settings > This PC** shows where the file is.
 
 ### Job folders not reachable {#job-folders}
 

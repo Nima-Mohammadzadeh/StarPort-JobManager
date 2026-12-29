@@ -63,6 +63,7 @@ import host_stop
 from jobmanager import ready as READY
 from jobmanager import epc_sample as SAMPLE
 from jobmanager import attention as ATTN
+from jobmanager import downtime as DOWN
 from jobmanager.output.checklist_generator import generate_checklist_html
 from jobmanager.lists import CUSTOMERS, LABEL_SIZES, RIBBONS
 from jobmanager import stock_parts as STOCK
@@ -1474,7 +1475,7 @@ def api_stamp():
                     "proofs_open": proofs_open, "version": APP_VERSION, "update": UPDATES.available(),
                     "can_update": can_update(),
                     "serials_ok": h["registry_ok"] and not h["conflicts"], "serials": h,
-                    "backup": backup_health()})
+                    "backup": backup_health(), "copy": DOWN.state()})
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -5385,6 +5386,16 @@ def auto_archive_completed():
     return len(jobs)
 
 
+def _downtime_page(**data):
+    return app.jinja_env.get_template("downtime_copy.html").render(**data)
+
+
+def start_downtime_copy():
+    """Keep the copy of the open jobs for when the app is down. Only on a share: on this PC's own disk it would go down with it."""
+    if not Z_IS_DEFAULT:
+        DOWN.start(DB.connect, _downtime_page, Z_DRIVE_BASE, explain)
+
+
 def start_auto_archive():
     def run():
         while True:
@@ -5657,6 +5668,7 @@ if __name__ == "__main__":
     start_template_sync()
     start_serial_keeper()
     start_auto_archive()
+    start_downtime_copy()
     start_proof_files()
     if UPDATE_CHECK:
         UPDATES.start(APP_VERSION)
