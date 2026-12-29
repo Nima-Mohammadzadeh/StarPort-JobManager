@@ -6837,7 +6837,8 @@ function inlayDrawing(i, input) {
 }
 async function inlayAdd() {
   const name = $('#inl-name').value.trim();
-  if (INLAYS.some(n => n.name.toLowerCase() === name.toLowerCase())) { $('#inl-msg').textContent = 'That inlay is already on the list.'; return; }
+  const same = INLAYS.find(n => inlayKey(n.name) === inlayKey(name));
+  if (same) { $('#inl-msg').textContent = `That inlay is already on the list as ${same.name}.`; return; }
   if (await inlayPost({name, size_key: $('#inl-size').value, drawing: null})) $('#inl-name').value = '';
 }
 async function inlayRemove(i) {

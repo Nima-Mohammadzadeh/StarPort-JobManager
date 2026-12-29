@@ -1382,8 +1382,12 @@ def api_meta():
         listed_inlays = [r[0] for r in conn.execute("SELECT name FROM inlays")]
         stock_sizes = [r[0] for r in conn.execute("SELECT DISTINCT label_size FROM stock_parts WHERE label_size IS NOT NULL")]
     seq_next = {k: SHEETS_SEQ.next_start(k) for k in list(SEQ_SHEET_KEYS) if not DATA_SHEETS[k].get("retired")}
-    inlays = _dedupe(inlays + stock_inlays)       # what we run comes first, then the rest of the Inlays list
-    known = {i.lower() for i in inlays}
+    # Each inlay once, however a job spelled it: the stock list's spelling wins, then the Inlays list's. What we run comes first.
+    spelled = {}
+    for i in stock_inlays + listed_inlays + inlays:
+        spelled.setdefault(_inlay_key(i), i)
+    used = _dedupe([spelled[_inlay_key(i)] for i in inlays + stock_inlays])
+    inlays = used + [i for i in _dedupe(list(spelled.values())) if i not in used]
     return jsonify({
         "version": APP_VERSION, "system": SYSTEM,
         "epc_filters": [[k, filter_text(k)] for k in EPC_FILTERS], "epc_filter_default": DEFAULT_FILTER,
@@ -1391,7 +1395,7 @@ def api_meta():
         "z_reachable": os.path.isdir(Z_DRIVE_BASE), "z_shared": not Z_IS_DEFAULT,
         "customers": _dedupe(CUSTOMERS + hist_c + _customer_folders()),
         "label_sizes": _dedupe(LABEL_SIZES + hist_s + stock_sizes),
-        "inlays": inlays + [i for i in _dedupe(listed_inlays) if i.lower() not in known], "statuses": STATUSES, "hold_reasons": HOLDS.REASONS,
+        "inlays": inlays, "statuses": STATUSES, "hold_reasons": HOLDS.REASONS,
         "stock": [{"part": p, "size": s, "inlay": i} for p, s, i in stock],
         "stock_parts": [p for p, _, _ in stock],
         "parts": _dedupe([p for p, _, _ in stock] + parts),
@@ -1832,6 +1836,11 @@ INLAY_SIZES = ("L", "Y", "S", "B", "W")
 INLAY_DRAWING_LIMIT = 500_000
 
 
+def _inlay_key(name):
+    """TX4216 M730, tx 4216-m730 and TX 4216 M730 are one inlay."""
+    return re.sub(r"[\s_-]+", "", name or "").lower()
+
+
 def _inlay_drawing_problem(url):
     m = re.fullmatch(r"data:image/(png|svg\+xml);base64,([A-Za-z0-9+/]+=*)", url) if isinstance(url, str) else None
     try:
@@ -1865,6 +1874,10 @@ def api_inlay_save():
     if drawing and _inlay_drawing_problem(drawing):
         return err(_inlay_drawing_problem(drawing))
     with DB.connect() as conn:
+        names = [r[0] for r in conn.execute("SELECT name FROM inlays")]
+        same = next((n for n in names if _inlay_key(n) == _inlay_key(name)), None)
+        if same and name not in names:
+            return err(f"That inlay is already on the list as {same}.")
         conn.execute("INSERT INTO inlays (name, size_key, drawing) VALUES (?,?,?) ON CONFLICT(name) DO UPDATE SET "
                      "size_key=excluded.size_key, drawing=excluded.drawing", (name, size, drawing))
         conn.commit()
