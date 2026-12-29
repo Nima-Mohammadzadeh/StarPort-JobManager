@@ -322,8 +322,11 @@ PNG = "data:image/png;base64," + base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"0" * 
 SVG = "data:image/svg+xml;base64," + base64.b64encode(b'<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"/>').decode()
 
 
+SIX = {"EOS-241-M830", "EOS-261-M830", "EOS-261-M730", "EOS-430", "EOS-300-M730", "EOS-450-M730"}
+
+
 def test_six_inlays_to_start_with(api):
-    rows = api.get("/api/inlays").get_json()
+    rows = [r for r in api.get("/api/inlays").get_json() if r["name"] in SIX]
     assert {r["name"]: r["size_key"] for r in rows} == {
         "EOS-241-M830": "L", "EOS-261-M830": "Y", "EOS-261-M730": "Y", "EOS-430": "S", "EOS-300-M730": "B", "EOS-450-M730": "W"}
     assert all(r["drawing"] for r in rows)
@@ -341,6 +344,47 @@ def test_a_missing_antenna_file_does_not_stop_the_update(jm, monkeypatch, tmp_pa
     assert conn.execute("SELECT COUNT(*), COUNT(drawing) FROM inlays").fetchone() == (6, 0)
 
 
+def test_the_inlay_library_is_on_the_list(jm, api):
+    import sqlite3
+    rows = {r["name"]: r for r in api.get("/api/inlays").get_json()}
+    assert len(rows) == 6 + 273 and len({n.lower() for n in rows}) == len(rows) and all(r["drawing"] for r in rows.values())
+    for r in rows.values():
+        assert r["drawing"].startswith("data:image/") and len(r["name"]) <= 60 and r["size_key"] in (None, "L", "Y", "S", "B", "W")
+    # what the stock list runs has a drawing under the same name. AD SONIC M830: no picture of it was supplied under that name.
+    with sqlite3.connect(jm.config.DB_PATH) as c:
+        stock = {r[0] for r in c.execute("SELECT DISTINCT inlay FROM stock_parts")}
+    assert stock - set(rows) == {"AD SONIC M830"}
+    assert {n: rows[n]["size_key"] for n in ("EOS-241-M730", "EOS-430-M830", "TX 7010 U9", "Nova M730")} == \
+        {"EOS-241-M730": "L", "EOS-430-M830": "S", "TX 7010 U9": "W", "Nova M730": None}
+
+
+def test_the_library_leaves_the_teams_own_inlays_alone(jm):
+    import sqlite3
+    conn = sqlite3.connect(":memory:")
+    jm.migrations._v7_inlays(conn)
+    conn.executemany("INSERT INTO inlays VALUES (?,?,?)", [("eos 500 m830", "W", "mine"), ("Tx7010-U9", "L", None)])
+    for _ in range(2):                # safe to run twice
+        jm.migrations._v17_inlay_library(conn)
+    got = {n: (k, d) for n, k, d in conn.execute("SELECT name, size_key, drawing FROM inlays")}
+    assert got["eos 500 m830"] == ("W", "mine") and "EOS-500-M830" not in got
+    assert got["Tx7010-U9"][0] == "L" and got["Tx7010-U9"][1].startswith("data:image/png") and "TX 7010 U9" not in got
+    assert got["EOS-241-M830"][1].startswith("data:image/svg") and len(got) == 6 + 273
+
+
+def test_unchanged_inlays_are_not_sent_again(api):
+    first = api.get("/api/inlays")
+    again = {"If-None-Match": first.headers["ETag"]}
+    assert api.get("/api/inlays", headers=again).status_code == 304
+    api.post("/api/inlays", json={"name": "X-1"}, headers=api.H)
+    assert api.get("/api/inlays", headers=again).status_code == 200
+
+
+def test_inlay_boxes_offer_the_whole_list_with_used_ones_first(api):
+    names = api.get("/api/meta").get_json()["inlays"]
+    assert "AD SONIC M830" in names and "Laxcen C40" in names and len(names) == len({n.lower() for n in names})
+    assert names.index("TX 7010 U9") < names.index("Accessory")
+
+
 def test_an_inlay_drawing_is_kept_and_can_be_taken_off(api):
     for pic in (PNG, SVG):
         assert api.post("/api/inlays", json={"name": "EOS-241-M830", "size_key": "L", "drawing": pic}, headers=api.H).status_code == 200
@@ -348,9 +392,9 @@ def test_an_inlay_drawing_is_kept_and_can_be_taken_off(api):
     api.post("/api/inlays", json={"name": "EOS-241-M830", "size_key": "L", "drawing": None}, headers=api.H)
     assert [r["drawing"] for r in api.get("/api/inlays").get_json() if r["name"] == "EOS-241-M830"] == [None]
     api.post("/api/inlays", json={"name": "New/One", "size_key": "", "drawing": None}, headers=api.H)
-    assert len(api.get("/api/inlays").get_json()) == 7
+    assert len(api.get("/api/inlays").get_json()) == 280
     assert api.delete("/api/inlays/New%2FOne", headers=api.H).status_code == 200
-    assert len(api.get("/api/inlays").get_json()) == 6 and api.delete("/api/inlays/New%2FOne").status_code == 404
+    assert len(api.get("/api/inlays").get_json()) == 279 and api.delete("/api/inlays/New%2FOne").status_code == 404
 
 
 def test_bad_inlays_are_refused(api):
@@ -361,7 +405,7 @@ def test_bad_inlays_are_refused(api):
         assert api.post("/api/inlays", json={"name": "X", "size_key": "L", "drawing": d}, headers=api.H).status_code == 400
     assert api.post("/api/inlays", json={"name": " ", "size_key": "L"}, headers=api.H).status_code == 400
     assert api.post("/api/inlays", json={"name": "X", "size_key": "Q"}, headers=api.H).status_code == 400
-    assert len(api.get("/api/inlays").get_json()) == 6
+    assert len(api.get("/api/inlays").get_json()) == 279
 
 
 # --- found in review ------------------------------------------------------------------------------------------------

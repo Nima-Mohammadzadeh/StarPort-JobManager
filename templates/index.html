@@ -2007,7 +2007,9 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     <div class="panel" data-sec="inlays">
       <h2>Inlays</h2>
       <p class="d">The antenna drawing shows behind the print on a proof. An inlay without one shows a dashed outline. Drawings are SVG or PNG, up to 500 KB.</p>
-      <div id="inl-list"></div>
+      <label class="f" style="max-width:320px;margin-bottom:10px">Find an inlay<input class="i" id="inl-q" placeholder="Name, e.g. EOS-430 or M830" autocomplete="off" oninput="inlaysFind()"></label>
+      <div class="sub" id="inl-count" role="status"></div>
+      <div id="inl-list" style="max-height:60vh;overflow:auto"></div>
       <div class="stk-tools" style="margin-top:12px">
         <label class="f" style="flex:0 1 220px">New inlay<input class="i" id="inl-name" maxlength="60" placeholder="e.g. EOS-300-M730" autocomplete="off"></label>
         <label class="f" style="flex:0 1 200px">Fits label size<select class="i" id="inl-size"></select></label>
@@ -2369,7 +2371,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <label class="f">Description<input class="i" id="pf-desc" maxlength="200" autocomplete="off"></label>
       <div class="grid2">
         <label class="f">Client item code<input class="i data" id="pf-code" maxlength="80" autocomplete="off"></label>
-        <label class="f">Inlay<input class="i" id="pf-inlay" list="dl-pr-inlays" maxlength="60" autocomplete="off"></label>
+        <label class="f">Inlay<input class="i" id="pf-inlay" list="dl-inlays" maxlength="60" autocomplete="off"></label>
       </div>
       <div class="grid2">
         <label class="f">Width (in)<input class="i data" id="pf-w" inputmode="decimal" autocomplete="off"></label>
@@ -2383,7 +2385,6 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
   <div class="m-foot"><span class="msg" id="pf-msg" role="alert"></span><button class="btn" onclick="closeOv('ov-pform')">Cancel</button><button class="btn primary" id="pf-ok" onclick="proofFormSave(this)">Add PDF</button></div>
 </div></div>
 <datalist id="dl-pr-customers"></datalist>
-<datalist id="dl-pr-inlays"><option value="EOS-241-M830"><option value="EOS-261-M830"><option value="EOS-261-M730"><option value="EOS-430"><option value="EOS-300-M730"><option value="EOS-450-M730"></datalist>
 <div class="ov" id="ov-preq"><div class="modal pform" role="dialog" aria-modal="true" aria-labelledby="rq-title">
   <div class="m-head"><h2 id="rq-title">New request</h2><button class="btn quiet x" onclick="closeOv('ov-preq')" aria-label="Close">✕</button></div>
   <div class="m-body stack">
@@ -2423,7 +2424,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <label class="f">Description<input class="i" id="nf-description" maxlength="200" autocomplete="off"></label>
       <div class="grid2">
         <label class="f">Client item code<input class="i data" id="nf-client_item_code" maxlength="80" autocomplete="off"></label>
-        <label class="f">Inlay<input class="i" id="nf-inlay" list="dl-pr-inlays" maxlength="60" autocomplete="off"></label>
+        <label class="f">Inlay<input class="i" id="nf-inlay" list="dl-inlays" maxlength="60" autocomplete="off"></label>
         <label class="f">Width (in)<input class="i data" id="nf-width" inputmode="decimal" autocomplete="off"></label>
         <label class="f">Height (in)<input class="i data" id="nf-height" inputmode="decimal" autocomplete="off"></label>
       </div>
@@ -6809,12 +6810,18 @@ const inlaySizes = cur => '<option value="">None</option>' + LabelEngine.SIZES.f
 async function loadInlays() {
   try { INLAYS = await api('/api/inlays'); } catch (e) { $('#inl-msg').textContent = e.message; return; }
   $('#inl-size').innerHTML = inlaySizes('');
-  $('#inl-list').innerHTML = INLAYS.map((n, i) => `<div class="inl-row">
-    <div class="inl-pic">${n.drawing ? `<img src="${esc(n.drawing)}" alt="Antenna drawing">` : 'No drawing'}</div><b class="data">${esc(n.name)}</b>
+  inlaysFind();
+}
+const inlayKey = s => s.toLowerCase().replace(/[\s_-]+/g, '');      // "eos 430" finds EOS-430
+function inlaysFind() {
+  const q = inlayKey($('#inl-q').value), show = INLAYS.map((n, i) => [n, i]).filter(([n]) => inlayKey(n.name).includes(q));
+  $('#inl-count').textContent = q ? `${show.length} of ${INLAYS.length} inlays` : `${INLAYS.length} inlays`;
+  $('#inl-list').innerHTML = show.map(([n, i]) => `<div class="inl-row">
+    <div class="inl-pic">${n.drawing ? `<img src="${esc(n.drawing)}" alt="Antenna drawing" loading="lazy">` : 'No drawing'}</div><b class="data">${esc(n.name)}</b>
     <select class="i" aria-label="Label size for ${esc(n.name)}" onchange="inlaySave(${i}, {size_key: this.value})">${inlaySizes(n.size_key)}</select>
     <div class="inl-acts"><label class="btn sm">${n.drawing ? 'Replace drawing' : 'Add drawing'}<input type="file" accept="image/svg+xml,image/png" hidden onchange="inlayDrawing(${i}, this)"></label>
       ${n.drawing ? `<button class="btn sm" onclick="inlaySave(${i}, {drawing: null})">Remove drawing</button>` : ''}<button class="btn sm danger" onclick="inlayRemove(${i})">Delete</button></div></div>`).join('')
-    || '<div class="sub">No inlays yet.</div>';
+    || `<div class="sub">${q ? 'No inlay has that name.' : 'No inlays yet.'}</div>`;
 }
 async function inlayPost(body) {
   $('#inl-msg').textContent = '';

@@ -213,6 +213,6 @@ Mostly for the Encoding Lead.
 | Appearance | Themes |
 | Encoder names | The names encoders pick in Roll tracking and New job |
 | Stock list | Item codes with their label size and inlay |
-| Inlays | Label size and antenna drawing for proofs |
+| Inlays | Every inlay with its antenna drawing for proofs, and the label size it fits. Find one by name |
 | Shared settings | Templates folder, default overage and when jobs archive |
 | Import old app | Bringing data over from the old app |

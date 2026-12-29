@@ -1379,8 +1379,11 @@ def api_meta():
         stock = [(r[0], r[1] or "", r[2] or "") for r in conn.execute(
             "SELECT part_number, label_size, inlay FROM stock_parts ORDER BY match_key")]
         stock_inlays = [r[0] for r in conn.execute("SELECT DISTINCT inlay FROM stock_parts WHERE inlay IS NOT NULL")]
+        listed_inlays = [r[0] for r in conn.execute("SELECT name FROM inlays")]
         stock_sizes = [r[0] for r in conn.execute("SELECT DISTINCT label_size FROM stock_parts WHERE label_size IS NOT NULL")]
     seq_next = {k: SHEETS_SEQ.next_start(k) for k in list(SEQ_SHEET_KEYS) if not DATA_SHEETS[k].get("retired")}
+    inlays = _dedupe(inlays + stock_inlays)       # what we run comes first, then the rest of the Inlays list
+    known = {i.lower() for i in inlays}
     return jsonify({
         "version": APP_VERSION, "system": SYSTEM,
         "epc_filters": [[k, filter_text(k)] for k in EPC_FILTERS], "epc_filter_default": DEFAULT_FILTER,
@@ -1388,7 +1391,7 @@ def api_meta():
         "z_reachable": os.path.isdir(Z_DRIVE_BASE), "z_shared": not Z_IS_DEFAULT,
         "customers": _dedupe(CUSTOMERS + hist_c + _customer_folders()),
         "label_sizes": _dedupe(LABEL_SIZES + hist_s + stock_sizes),
-        "inlays": _dedupe(inlays + stock_inlays), "statuses": STATUSES, "hold_reasons": HOLDS.REASONS,
+        "inlays": inlays + [i for i in _dedupe(listed_inlays) if i.lower() not in known], "statuses": STATUSES, "hold_reasons": HOLDS.REASONS,
         "stock": [{"part": p, "size": s, "inlay": i} for p, s, i in stock],
         "stock_parts": [p for p, _, _ in stock],
         "parts": _dedupe([p for p, _, _ in stock] + parts),
@@ -1844,7 +1847,10 @@ def _inlay_drawing_problem(url):
 @app.route("/api/inlays")
 def api_inlays():
     with DB.connect() as conn:
-        return jsonify([dict(r) for r in conn.execute("SELECT name, size_key, drawing FROM inlays ORDER BY name COLLATE NOCASE")])
+        r = jsonify([dict(r) for r in conn.execute("SELECT name, size_key, drawing FROM inlays ORDER BY name COLLATE NOCASE")])
+    r.headers["Cache-Control"] = "no-cache"       # over 1 MB of drawings: a browser that has them asks if they changed
+    r.add_etag()
+    return r.make_conditional(request)
 
 
 @app.route("/api/inlays", methods=["POST"])

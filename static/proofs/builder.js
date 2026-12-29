@@ -199,7 +199,10 @@ if (typeof document !== 'undefined') (function () {
     const names = INLAYS.length ? INLAYS.map(i => i.name) : E.INLAYS.filter(i => i !== 'Custom');
     if (!names.includes('Custom')) names.push('Custom');
     if (F().inlay && !names.includes(F().inlay)) names.push(F().inlay);
-    el('inlay').innerHTML = options(names.map(n => [n, n]), F().inlay);
+    // the list is long: the ones that go with a standard label size come first
+    const std = new Set(INLAYS.filter(i => i.size_key).map(i => i.name)), opts = l => options(l.map(n => [n, n]), F().inlay);
+    const first = names.filter(n => std.has(n)), rest = names.filter(n => !std.has(n));
+    el('inlay').innerHTML = first.length && rest.length > 1 ? `<optgroup label="Standard sizes">${opts(first)}</optgroup><optgroup label="All other inlays">${opts(rest)}</optgroup>` : opts(names);
   }
   /* Fonts the host PC has, and the label's own even when it hasn't. */
   function fillFonts() {
