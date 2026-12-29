@@ -62,7 +62,7 @@ def ready(j, skip=()):
         c.patch(f"/api/jobs/{j}", json={"inlay_type": "Dogbone", "ribbon": "R110"})
     for l in lines:
         if not l["done"] and l["key"] != "layout" and l["key"] not in skip:
-            post(f"/api/jobs/{j}/ready", {"line": l["key"], "answer": d["rolls"][0]["epc_start"][-5:] if l["input"] else (l["options"] or [None])[-1], "done": True, "operator": "Dana"})
+            post(f"/api/jobs/{j}/ready", {"line": l["key"], "answer": "Priya" if l.get("second") else d["rolls"][0]["epc_start"][-5:] if l["input"] else (l["options"] or [None])[-1], "done": True, "operator": "Dana"})
 
 
 CHECKED = {"skip": "Already checked"}        # what a person sends when the ribbon and first tag were not checked in the app

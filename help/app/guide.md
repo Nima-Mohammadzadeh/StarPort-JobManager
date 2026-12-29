@@ -27,7 +27,7 @@ search or status unticks the jobs it hides.
 
 ### Needs attention {#attention}
 
-The list on **Jobs** shows what is stuck: rolls left running overnight, finished jobs not marked complete, holds, jobs due soon, missing proofs and late jobs.
+The list on **Jobs** shows what is stuck: rolls left running overnight, finished jobs not marked complete, holds, jobs due soon, missing proofs, old templates and late jobs.
 
 1. Press the button on a line to deal with it.
 2. Not now? Press **Later**. That hides the line for everyone, so pick how long.
@@ -103,7 +103,7 @@ Rows that weren't created stay there to fix and try again.
 
 ### Ready to run checklist {#ready}
 
-A new job can't start until six checks are closed. Press **Ready to run** on the job to see them.
+A new job can't start until its checks are closed. Press **Ready to run** on the job to see them.
 
 | Check | How to close it |
 |---|---|
@@ -112,11 +112,26 @@ A new job can't start until six checks are closed. Press **Ready to run** on the
 | Approved proof | The app finds it. Press **Find proof** if it was approved later |
 | Layout | The app closes it once the job has a label size and inlay |
 | Encoding | Print a sample and type the last 5 of its EPC |
-| Template | The app closes it once a template is in the job |
+| Template | Press **Compare**, look at the template next to the approved proof, then press **They match** |
+| First label | Only for a new or changed item. See below |
 
 Your name is saved with each check. **Undo** opens one again. If something is missing, press **Hold for this**.
 
+Is the template wrong or old? Press **Pick another template** in the Compare window. The app closes the Template check by itself when the template has no picture or the job needs no proof. It asks again when the template or the proof changes.
+
 Job needs no proof or template? Press **Close by hand** on that line and pick why.
+
+### First run of an item {#first-run}
+
+The job says **First run** when the item was not found in Job Manager for that customer. It says **Changed since last time** when the size, inlay or proof is not what it was on the last job. Then Ready to run has one more check, **First label**:
+
+1. Print a sample and close **Encoding**.
+2. Ask someone else to look at that label next to the approved proof.
+3. Enter their name on **First label** and press **Looks right**. It can't be the person who closed Encoding.
+
+It asks again if the size, inlay or proof changes, or if Encoding is undone. Is the label wrong? Press **Hold for this**.
+
+Old jobs that were imported may lack details, so an item that ran long ago can still show as a first run. An Encoding Lead can turn this check off in **Settings**.
 
 ### Put a job on hold {#hold}
 
@@ -304,6 +319,15 @@ To add a picture, open the template, copy the picture and press Ctrl+V. **Import
 In New job, **Preview label** shows the picture of the picked template.
 
 Open a template to see **Other files for the same label**, newest first.
+
+#### When a template is replaced
+
+Each job prints from its own copy, so replacing a template doesn't change jobs that already have it. The app looks every two minutes and lists open jobs with an older copy under Needs attention, on the job, and on the template's page.
+
+- **Use new one** swaps in the new template. The old copy stays in the job under Files, in _Previous versions.
+- A job that has started is only warned. Check the label before you print more.
+- If the job's copy was edited by hand, the app says so and asks first. The new template doesn't have those edits.
+- **Keep this copy** hides the warning until the template changes again.
 
 **Remove added picture** takes off a wrong picture. The template file isn't changed.
 

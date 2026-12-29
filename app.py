@@ -51,6 +51,7 @@ from jobmanager.proofs import proof_library as PLIB
 from jobmanager.proofs import proof_pdf as PROOF_PDF
 from jobmanager import proof_todo as PTODO
 from jobmanager import template_pictures as PICS
+from jobmanager import template_check as TCHECK
 from jobmanager.proofs import proof_followups as FOLLOW
 from jobmanager.proofs import proof_jobs as PJOBS
 from jobmanager.proofs import proof_files as PFILES
@@ -67,6 +68,7 @@ from jobmanager import overage as OVERAGE
 from jobmanager import roll_stops as STOPS
 from jobmanager import epc_sample as SAMPLE
 from jobmanager import attention as ATTN
+from jobmanager import job_template as JTPL
 from jobmanager.output.checklist_generator import generate_checklist_html
 from jobmanager.output.packing_list import packing_list_html, pick_rolls
 from jobmanager.lists import CUSTOMERS, LABEL_SIZES, RIBBONS
@@ -376,6 +378,7 @@ def get_settings() -> dict:
         "template_pictures_bartender": s.get("template_pictures_bartender", "0") == "1",  # off until someone has tried it on this host PC
         "template_pictures_make": s.get("template_pictures_make", "0") == "1",      # by itself; only when the one above is on
         "proof_files_look":      s.get("proof_files_look", "1") == "1",
+        "first_run_checks":      s.get("first_run_checks", "1") == "1",
         "default_overage_pct":   s.get("default_overage_pct", "0"),
         "backup_dir":            s.get("backup_dir", ""),
         "backup_interval_hours": _number_setting(s, "backup_interval_hours"),
@@ -389,6 +392,9 @@ def get_settings() -> dict:
         "roll_start_checks":     s.get("roll_start_checks", "1") == "1",
         "clean_every":           _number_setting(s, "clean_every"),
     }
+
+
+TCHECK.get_settings = get_settings          # the folders the pictures are looked for in
 
 
 def next_job_number(cur):
@@ -1545,7 +1551,7 @@ def api_stamp():
                                (SELECT IFNULL(MAX(id), 0) FROM proof_log) pl""").fetchone()
         proofs_open = PTODO.todo(conn, datetime.now())["total"]
     h = {**SS.health(), "registry_gaps": _registry_gap_count["n"]}
-    return jsonify({"stamp": f"{r['c']}|{r['m']}|{r['a']}|{r['p']}|{r['h']}|{r['pl']}",
+    return jsonify({"stamp": f"{r['c']}|{r['m']}|{r['a']}|{r['p']}|{r['h']}|{r['pl']}|{JTPL.version()}",
                     "proofs_open": proofs_open, "version": APP_VERSION, "update": UPDATES.available(),
                     "can_update": can_update(),
                     "serials_ok": h["registry_ok"] and not h["conflicts"], "serials": h,
@@ -2347,7 +2353,7 @@ def _list_files(folder):
     out = []
     if not folder or not os.path.isdir(folder):
         return out
-    for sub in ("", "Data", "Print", "Proof"):
+    for sub in ("", "Data", "Print", f"Print/{JTPL.KEPT}", "Proof"):
         d = os.path.join(folder, sub)
         try:
             for e in sorted(os.scandir(d), key=lambda e: e.name.lower()):
@@ -2382,6 +2388,7 @@ def api_job_detail(job_id):
             conn.commit()
         job["proof"] = JPROOF.view(conn, job)
         job["ready"] = _ready_view(conn, job)
+        job["old_template"] = JTPL.view(conn, job, JTPL.look_at(conn, _tpl_root(), job))
         proof = PJOBS.for_pane(conn, job, datetime.now())
         files = _list_files(job["folder_path"])
         load = LOADS.view(conn, job, rolls, additions, [f["name"] for f in files if f["folder"] == "Data"])
@@ -3862,9 +3869,39 @@ def api_job_template(job_id):
     with DB.connect() as conn:
         conn.execute("UPDATE jobs SET template_path=?, updated_at=? WHERE id=?",
                      (res["dest_path"], now_str(), job_id))
+        READY.reopen(conn, job_id, ["template"])                # even the same template: its file may be a newer one
         log_activity(conn, "template", job_id, f"{job_label(job)}: template {os.path.basename(res['dest_path'])} copied into Print")
         conn.commit()
+        JTPL.look_at(conn, _tpl_root(), _load_job(conn, job_id))
     return jsonify({"success": True, "dest_path": res["dest_path"]})
+
+
+@app.route("/api/jobs/<int:job_id>/template/newest", methods=["POST"])
+def api_job_template_newest(job_id):
+    """Swap the job's older copy of its template for the one in Master Templates now. The old copy is kept in the job.
+    Only before the job starts. A copy that was edited by hand needs edited_ok, so nobody loses those edits unawares."""
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+        if not job:
+            return err("Job not found", 404)
+        t = JTPL.look_at(conn, _tpl_root(), job)
+        if not t:
+            return err("This job's template is already the newest, or it can't be compared right now. Reload the job.", 409)
+        if JTPL.started(conn, job):
+            return err("This job has started with the template it has, so the app won't swap it. To change it anyway, use Add template under Files.", 409)
+    if t["edited"] and json_body().get("edited_ok") is not True:
+        return err("The job's copy was edited by hand. The new template doesn't have those edits.", 409, edited=True)
+    res = copy_template(t["template_id"], job["folder_path"], job["job_number"], old=job["template_path"])
+    if res.get("error"):
+        return err(res["error"])
+    with DB.connect() as conn:
+        conn.execute("UPDATE jobs SET template_path=?, updated_at=? WHERE id=?", (res["dest_path"], now_str(), job_id))
+        READY.reopen(conn, job_id, ["template"])
+        log_activity(conn, "template", job_id, f"{job_label(job)}: swapped in the new {t['name']} template. "
+                     f"The old copy{', which was edited by hand,' if t['edited'] else ''} is kept in Print/{JTPL.KEPT}")
+        conn.commit()
+        JTPL.look_at(conn, _tpl_root(), _load_job(conn, job_id))
+    return jsonify({"success": True, "kept": res["kept"]})
 
 
 @app.route("/api/jobs/<int:job_id>/file/<path:rel>")
@@ -4308,10 +4345,11 @@ def _find_in_master(file_name):
     return None
 
 
-def copy_template(tid, job_dir, job_number):
+def copy_template(tid, job_dir, job_number, old=None):
     """Copy a Master Template into the job's Print folder as '<JOB-####> - <name>.btw'.
     If the indexed path is stale, the file is looked up again in Master Templates.
-    The copy is checked against the original before it counts."""
+    The copy is checked against the original before it counts. A different file it would overwrite, and old (the copy it
+    takes the place of), are kept in Print/_Previous versions."""
     with DB.connect() as conn:
         row = conn.execute("SELECT file_path FROM btw_templates WHERE id=?", (tid,)).fetchone()
     if not row:
@@ -4328,14 +4366,12 @@ def copy_template(tid, job_dir, job_number):
         src = found
     dest = os.path.join(job_dir, "Print", f"{job_number} - {os.path.basename(src)}")
     try:
-        os.makedirs(os.path.dirname(dest), exist_ok=True)
-        shutil.copy2(src, dest)
-        if os.path.getsize(dest) != os.path.getsize(src):
-            os.remove(dest)
-            return {"error": "The copied template didn't match the original; nothing was kept. Try again."}
-    except OSError as e:
+        kept = JTPL.put(src, dest, old)
+    except PermissionError:
+        return {"error": "The job's template can't be written right now. If it is open in BarTender, close it and try again."}
+    except (OSError, ValueError) as e:
         return {"error": str(e)}
-    return {"dest_path": dest, "source": src}
+    return {"dest_path": dest, "source": src, "kept": kept}
 
 
 # ── Template matching ─────────────────────────────────────────────────────────
@@ -4795,10 +4831,19 @@ def api_template_detail(tid):
     pic = PICS.find(get_settings(), tid, row["file_path"])
     t["picture_date"] = datetime.fromtimestamp(os.path.getmtime(pic)).strftime("%Y-%m-%d %H:%M") if pic else None
     t["jobs"] = jobs
+    t["old_jobs"] = _tpl_old_jobs(tid)
     t["versions"] = _tpl_versions(root, os.path.splitext(base)[0])
     t["added_picture"] = bool(_added_pictures(tid))
     t["same_label"] = _tpl_same_label(root, tid)
     return jsonify(t)
+
+
+def _tpl_old_jobs(tid):
+    """The open jobs that still have an older copy of this template."""
+    with DB.connect() as conn:
+        rows = [(_load_job(conn, i), t) for i, t in sorted(JTPL.found().items()) if t["template_id"] == tid]
+        return [{"id": j["id"], "ticket": j["job_ticket"] or j["job_number"], "customer": j["customer"], "started": JTPL.started(conn, j),
+                 "edited": t["edited"]} for j, t in rows if j and JTPL.for_job(j)]
 
 
 def _tpl_same_label(root, tid):
@@ -5000,7 +5045,8 @@ def api_template_replace(tid):
         _tpl_stat_update(conn, path)
         _tpl_log(conn, f'Template "{os.path.basename(path)}" replaced with a new file (the old one is kept in _Previous versions)')
         conn.commit()
-    return jsonify({"success": True})
+        JTPL.look(conn, root)
+    return jsonify({"success": True, "old_jobs": sum(t["template_id"] == tid for t in JTPL.found().values())})
 
 
 @app.route("/api/templates/<int:tid>/remove", methods=["POST"])
@@ -5194,6 +5240,20 @@ def _make_pictures():
         print(f"  [TPL] pictures: {sum(1 for w in out.values() if not w)} made, {sum(1 for w in out.values() if w)} not")
 
 
+def start_job_template_look(every=120):
+    """Compare the open jobs' templates with Master Templates half a minute after the start, then every two minutes."""
+    def run():
+        time.sleep(30)
+        while True:
+            try:
+                with DB.connect() as conn:
+                    JTPL.look(conn, _tpl_root())
+            except Exception as e:
+                print(f"  [TPL] comparing job templates failed: {e}")
+            time.sleep(every)
+    threading.Thread(target=run, daemon=True, name="job-templates").start()
+
+
 def start_template_sync():
     def run():
         while True:
@@ -5292,6 +5352,33 @@ def api_job_label_picture(job_id):
         PICS.make_soon(get_settings(), row["file_path"])
         p["making"] = True
     return jsonify(p)
+
+
+@app.route("/api/jobs/<int:job_id>/template-check")
+def api_job_template_check(job_id):
+    """The job's template and proof side by side: the picture, the PDF, and anything to know before saying they match."""
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+        if not job:
+            return err("Job not found", 404)
+        library = TCHECK.Library(conn)
+        ready = _ready_view(conn, job)
+        row, why = library.template(job) if job["template_path"] else (None, "No template in the job yet")
+        proof = JPROOF.view(conn, job) if job["proof_status"] in TCHECK.HAS_PROOF else None
+    line = next((l for l in (ready or {}).get("lines", []) if l["key"] == "template"), None)
+    t = {"id": None, "name": os.path.splitext(TCHECK.base_name(job))[0], "has": False, "why": why, "notes": TCHECK.name_notes(job)}
+    if row:
+        item = {"id": row["id"], "name": row["name"], "file_path": row["file_path"], "size": row["file_size"], "modified": row["file_mtime"],
+                "folder": _tpl_rel_dir(_tpl_root(), row["file_path"]), "file_name": os.path.basename(row["file_path"])}
+        newer = _tpl_with_versions([item])[0].get("newer")
+        t.update({k: v for k, v in _picture(row).items() if k in ("id", "has", "making", "why")})
+        t["notes"] += [n for n in (TCHECK.copy_note(job, row),
+                                   f"There is a newer file for this label: {newer['name']}." if newer else "",
+                                   "This picture is older than the template, so it may not show the last change." if t["has"] and PICS.older(library.picture(row), row["file_path"]) else "") if n]
+    pdf = TCHECK.proof_file(job) if job["proof_status"] in TCHECK.HAS_PROOF else None
+    return jsonify({"template": t, "proof": {"file": os.path.basename(pdf) if pdf else None, "text": (proof or {}).get("text") or "",
+                                              "stale": bool((proof or {}).get("stale"))},
+                    "open": bool(ready and ready["state"] == "open"), "line": line})
 
 
 @app.route("/api/templates/<int:tid>/thumbnail", methods=["POST"])
@@ -5646,7 +5733,7 @@ def help_pdf():
 @app.route("/api/settings", methods=["POST"])
 def api_settings_save():
     data = json_body()
-    allowed = {"btw_template_dir", "template_pictures_dir", "template_pictures_bartender", "template_pictures_make", "default_overage_pct", "backup_dir",
+    allowed = {"first_run_checks", "btw_template_dir", "template_pictures_dir", "template_pictures_bartender", "template_pictures_make", "default_overage_pct", "backup_dir",
                "backup_interval_hours", "backup_auto", "backup_keep", "printers",
                "encoders", "auto_archive_hours", "auto_archive_cancelled", "proof_files_look", "roll_start_checks", "clean_every", "ask_above_labels"}
     for k, label, low in (("backup_interval_hours", "Hours between backups", 1), ("backup_keep", "Backups to keep", 1),
@@ -5670,7 +5757,7 @@ def api_settings_save():
         for k, v in data.items():
             if k in allowed:
                 v = "" if v is None else v
-                if k in ("backup_auto", "auto_archive_cancelled", "template_pictures_bartender", "template_pictures_make", "proof_files_look", "roll_start_checks"):
+                if k in ("first_run_checks", "backup_auto", "auto_archive_cancelled", "template_pictures_bartender", "template_pictures_make", "proof_files_look", "roll_start_checks"):
                     v = "1" if v in (True, "1", 1, "true") else "0"
                 if k == "printers":
                     v = clean_printers(v)
@@ -6360,6 +6447,7 @@ if __name__ == "__main__":
     init_backup_state()
     start_backup_scheduler()
     start_template_sync()
+    start_job_template_look()
     start_serial_keeper()
     start_auto_archive()
     start_proof_files()

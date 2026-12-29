@@ -44,6 +44,12 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Make it again brings the file back with the same serials. No new serials are taken, and the changed file is kept in Changed data in the job folder.
 - A customer's file is checked the same way once the roll tracker is made from it. You can put the old file back or use the changed one.
 - Each new job keeps a copy of its data files in Original data in the job folder. Jobs made before this update have no copy and start as before.
+- Ready to run: **Compare** shows the job's template next to its approved proof, and **They match** closes the Template check. A job that has a proof and a template with a picture can't start until someone has compared them. It asks again when the template or the proof changes.
+- The same window warns when the template was changed after it was copied into the job, when there is a newer file for the label, or when the template's name has another UPC or size than the job.
+- Jobs say **First run** when the item was not found in Job Manager for that customer, and **Changed since last time** when its size, inlay or proof is not what it was on the last job.
+- Ready to run: those jobs get one more check, **First label**. Someone other than the person who printed the sample looks at it, and their name is saved. It asks again when the size, inlay or proof changes. New jobs that haven't started yet get it too. Settings has a switch to turn it off.
+- Needs attention lists open jobs whose template was replaced after it was copied into the job. **Use new one** swaps in the new template and keeps the old copy in the job, under Files. The job and the template's own page show it too.
+- A job that has started is only warned, never swapped. If someone edited the job's copy by hand, the app says so and asks first. **Keep this copy** hides the warning until the template changes again.
 
 ### Changed
 - Proof builder: the rewind box under Print settings is now a list under Encoding. A rewind already typed as words, such as "Out, top first", is kept. Anything else, such as a position number, has to be picked again.
@@ -53,6 +59,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - The first start after this update upgrades the database to version 19 and saves a copy of it first. 4.2.0 and older can't open the upgraded database.
 - Pages and lists are sent compressed, so they load faster on other PCs. The Jobs page goes from about 620 KB to 170 KB.
 - Jobs list grouped by customer: the name opens the customer's page. The arrow and the rest of the bar still fold the group.
+- Adding a template to a job no longer overwrites a different file with the same name. The old one is kept in the Print folder, under _Previous versions.
 
 ### Fixed
 - Settings, Inlays: the inlays that 4.2.0 listed twice, turned the other way or under a second name, are listed once. One that a job, a proof or the stock list uses stays, and so does one you changed. AD SONIC M830 has its drawing.
