@@ -31,7 +31,7 @@ def test_a_job_with_no_proof_needs_one(todo):
     r = d["need"][0]
     assert (r["ticket"], r["due"], r["late"], r["customer"]) == (t, "2026-12-30", False, "Acme")
     assert r["proof"] == {"customer": "Acme", "kind": "upc", "item": UPC2, "description": "Hang tag", "client_item_code": "P-7",
-                          "width": 2.0, "height": 3.0, "inlay": "EOS-430", "serial": "26000005001"}
+                          "width": 2.0, "height": 3.0, "inlay": "EOS-430", "serial": "26000005001", "epc_filter": None}
 
 
 def test_only_open_jobs_with_a_upc_count(todo):

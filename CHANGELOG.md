@@ -14,14 +14,24 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ## [Unreleased]
 
 ### Added
+- New job, Batch add and the Encoding database tool: choose the EPC filter value, 0 to 7. It stays on 1 (item sold at checkout) unless changed. Use 2 for a full case. Added data, rebuilt files, the sample check, the roll sheet and the checklist follow the job's value.
+- UPC boxes also take a 14-digit GTIN, the number on a case label. Its data file, rolls and serial numbers work like a UPC's, with a serial series of its own.
+- Proof builder: choose the filter value for UPC labels. A proof started from a job uses the job's value.
 - Templates: pictures also come from the Template Pictures folder. When a template has none, Make it with BarTender makes one on the host PC. Settings can do this by itself for new templates; it is off until you switch it on.
 
 ### Changed
-- Settings: Tablets and handhelds is now Encoder names. The names are kept.
 - Templates: the page opens on pictures, newest first, and each card says when the file was last changed. The list view has a Last modified column. Customers on the left have initials and when they were last updated. The Folders switch only shows when templates are kept in folders.
 
 ### Fixed
 - Templates: the customer list reads the team's naming, Customer_UPC_LabelSize and Customer_NoUPC_LabelSize. Before, almost every template was listed under Other, and a job's saved copy (JOB-0104 - ...) showed as its own customer. Names that follow no pattern go by a known customer name at the start, or by the jobs that used the file or its UPC.
+
+### Removed
+- The `seed_serials` tool in the `tools` folder, which recorded serials used before Job Manager. To record them now, use Tools, then Serial numbers.
+
+## [4.0.0] - 2026-12-29
+
+### Changed
+- Settings: Tablets and handhelds is now Encoder names. The names are kept.
 
 ### Removed
 - The rewind page for tablets and the floor page for Zebra handhelds, with their QR signs, settings and Help. Start, pause and complete rolls in Roll tracking.
