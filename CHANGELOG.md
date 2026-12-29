@@ -14,7 +14,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ## [Unreleased]
 
 ### Added
-- Print packing list, on the job and in Roll tracking: a sheet that goes with the job, listing its rolls with labels, serial range and first and last EPC. It looks like the Quality Control sheet.
+- Print packing list, on the job and in Roll tracking: a sheet for the customer that goes with the job, listing its rolls with labels, first and last serial and EPC, and totals. It looks like the Quality Control sheet.
 - Packing list: choose Partial shipment to list only some rolls. The sheet says it is partial, and how many of the job's rolls it covers.
 
 ## [4.1.0] - 2026-12-29
