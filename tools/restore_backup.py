@@ -61,11 +61,12 @@ import custom_sheets as CUSTOM                 # noqa: E402
 from jobmanager.output.generators import DATA_SHEETS             # noqa: E402
 from jobmanager import stock_parts as STOCK                          # noqa: E402
 import migrations as MIG                       # noqa: E402
+from jobmanager import data_files as DFILES                        # noqa: E402
 from jobmanager.help import help_store as HELP_STORE                # noqa: E402
 import backup                                  # noqa: E402
 from tools.import_old import merge_registry          # noqa: E402
 
-JOB_TABLES = ("job_additions", "job_rolls", "job_notes", "job_holds", "job_ready")      # job_additions first: rolls point at it
+JOB_TABLES = ("job_additions", "job_rolls", "job_notes", "job_holds", "job_ready", "data_files")      # job_additions first: rolls point at it
 
 
 class RestoreError(Exception):
@@ -607,6 +608,7 @@ def _build_db(tmp, keep, plan):
     try:
         for _v, _what, step in MIG.MIGRATIONS:    # an older backup gets every table and column this app has: a field it has
             step(new)                             # no place for would be left out below. Each is safe to run again at the next start
+        DFILES.init_schema(new)                   # made at every start, not by a migration
         CUSTOM.init_schema(new)                   # the customer data sheets set up in Tools and the Help tips are made
         HELP_STORE._ensure(new)                   # when first used, not by a migration
         if plan["current_readable"]:

@@ -129,6 +129,19 @@ for title, tk, upc, qty, qdb, done in (("Shelf label, two files", "40190", "0708
     status(big, "In Progress")
     post(f"/api/jobs/{big}/rolls/done-through", {"roll_number": done, "operator": "Sam"})
     printer(big, done + 1, "P4" if qdb else "P1", "Priya")
+# Two data files, and DB2 was opened and saved in Excel: starting roll 4 asks about it.
+r = post("/api/jobs", {"customer": "Northwind Retail", "title": "Shelf strip, changed file", "job_ticket": "40198", "upc": "036000291452", "quantity": 6000,
+                       "lpr": 1000, "qty_db": 3000, "label_size": '2" x 1"', "inlay_type": "Dogbone"})
+strip = r["job"]["id"]
+status(strip, "In Progress")
+for n in (1, 2, 3):
+    roll(strip, n, "complete", "Sam")
+from openpyxl import load_workbook  # noqa: E402
+path = os.path.join(r["folder_path"], "Data", "036000291452_DB2.xlsx")
+wb = load_workbook(path)
+for row in range(2, 214):
+    wb.active.cell(row=row, column=2, value=36000291452)
+wb.save(path)
 # Bulk jobs so grouping, folding and scrolling can be judged with a realistic pile.
 import datetime
 import random

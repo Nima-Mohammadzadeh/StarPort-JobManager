@@ -7,7 +7,7 @@ import pytest
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"photo"
 NEW_COLUMNS = ("ribbon", "material", "ribbon_color", "proof_status", "proof_facts", "proof_pf", "proof_at", "proof_kept", "ready_state", "ready_at", "proof_id", "epc_filter")
-NEW_TABLES = ("stock_parts", "attention_hidden", "proof_log", "proof_versions", "proofs", "inlays", "job_holds", "job_ready",
+NEW_TABLES = ("data_files", "stock_parts", "attention_hidden", "proof_log", "proof_versions", "proofs", "inlays", "job_holds", "job_ready",
               "custom_sheets", "help_tips", "help_tip_history", "help_images", "help_feedback",
               "proof_tracked", "proof_followups", "proof_followup_log", "proof_files")
 REBUILT = {"btw_templates": "refilled from the template folders", "_meta": "only says when the database was made"}
@@ -138,7 +138,7 @@ def test_a_new_table_needs_a_decision_in_restore(jm, cl):
     work(jm, cl, 1)
     known = {"_meta", "app_settings", "jobs", "job_rolls", "job_notes", "job_additions", "job_holds", "job_ready", "activity", "btw_templates",
              "serial_allocations", "sheet_serials", "custom_sheets", "stock_parts", "attention_hidden", "proofs", "proof_versions", "proof_log",
-             "inlays", "help_tips", "help_tip_history", "help_images", "help_feedback",
+             "data_files", "inlays", "help_tips", "help_tip_history", "help_images", "help_feedback",
              "proof_tracked", "proof_followups", "proof_followup_log", "proof_files"}
     assert set(tables(jm)) == known
 
