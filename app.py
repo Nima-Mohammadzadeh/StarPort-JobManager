@@ -53,7 +53,8 @@ from jobmanager import proof_todo as PTODO
 from jobmanager.proofs import proof_followups as FOLLOW
 from jobmanager.proofs import proof_jobs as PJOBS
 from jobmanager.proofs import proof_files as PFILES
-from safe import inside
+from jobmanager.proofs import pantone as PANTONE
+from safe import explain, inside
 from jobmanager.output import rollprint as ROLLPRINT
 from jobmanager import holds as HOLDS
 from jobmanager import job_proof as JPROOF
@@ -1395,8 +1396,11 @@ def api_meta():
         stock = [(r[0], r[1] or "", r[2] or "") for r in conn.execute(
             "SELECT part_number, label_size, inlay FROM stock_parts ORDER BY match_key")]
         stock_inlays = [r[0] for r in conn.execute("SELECT DISTINCT inlay FROM stock_parts WHERE inlay IS NOT NULL")]
+        listed_inlays = [r[0] for r in conn.execute("SELECT name FROM inlays")]
         stock_sizes = [r[0] for r in conn.execute("SELECT DISTINCT label_size FROM stock_parts WHERE label_size IS NOT NULL")]
     seq_next = {k: SHEETS_SEQ.next_start(k) for k in list(SEQ_SHEET_KEYS) if not DATA_SHEETS[k].get("retired")}
+    inlays = _dedupe(inlays + stock_inlays)       # what we run comes first, then the rest of the Inlays list
+    known = {i.lower() for i in inlays}
     return jsonify({
         "version": APP_VERSION, "system": SYSTEM,
         "epc_filters": [[k, filter_text(k)] for k in EPC_FILTERS], "epc_filter_default": DEFAULT_FILTER,
@@ -1404,7 +1408,7 @@ def api_meta():
         "z_reachable": os.path.isdir(Z_DRIVE_BASE), "z_shared": not Z_IS_DEFAULT,
         "customers": _dedupe(CUSTOMERS + hist_c + _customer_folders()),
         "label_sizes": _dedupe(LABEL_SIZES + hist_s + stock_sizes),
-        "inlays": _dedupe(inlays + stock_inlays), "statuses": STATUSES, "hold_reasons": HOLDS.REASONS,
+        "inlays": inlays + [i for i in _dedupe(listed_inlays) if i.lower() not in known], "statuses": STATUSES, "hold_reasons": HOLDS.REASONS,
         "stock": [{"part": p, "size": s, "inlay": i} for p, s, i in stock],
         "stock_parts": [p for p, _, _ in stock],
         "parts": _dedupe([p for p, _, _ in stock] + parts),
@@ -1497,7 +1501,7 @@ def _proof_write(fn):
             out = fn(conn, datetime.now(), actor())
             conn.commit()
     except PLIB.ProofError as e:
-        return err(str(e), e.code, **e.extra)
+        return err(explain(e), e.code, **e.extra)
     except sqlite3.IntegrityError:          # e.g. two PCs adding a version to one proof at once
         return err("Someone else changed this proof just now. Reload it and try again.", 409)
     return out
@@ -1547,6 +1551,25 @@ def api_proofs_todo():
         out["followups"] = FOLLOW.overdue_count(conn, datetime.now())
         out["files"] = PFILES.count(conn)
     return jsonify(out)
+
+
+@app.route("/api/proofs/pantone")
+def api_pantone_colors():
+    with DB.connect() as conn:
+        return jsonify({"colors": PANTONE.colors(conn), "ribbons": PANTONE.RIBBON_COLORS})
+
+
+@app.route("/api/proofs/pantone", methods=["POST"])
+def api_pantone_save():
+    d = json_body()
+    out = _proof_write(lambda c, now, who: PANTONE.save(c, d.get("name"), d.get("hex"), d.get("ribbon")))
+    return jsonify({"color": out[0], "colors": out[1]}) if isinstance(out[0], dict) else out
+
+
+@app.route("/api/proofs/pantone", methods=["DELETE"])
+def api_pantone_remove():
+    name = json_body().get("name")
+    return jsonify({"colors": _proof_write(lambda c, now, who: PANTONE.remove(c, name))})
 
 
 @app.route("/api/proofs/for-job")
@@ -1660,6 +1683,16 @@ def api_proof_untrack(tid):
     return out if isinstance(out, tuple) else jsonify({"success": True})
 
 
+@app.route("/api/proofs/<int:pid>/replaces", methods=["POST"])
+def api_proof_replaces(pid):
+    """Which other item's proof this one replaces ({"proof_id": null} for none)."""
+    old = json_body().get("proof_id")
+    if type(old) not in (int, type(None)):
+        return err("Choose a proof")
+    out = _proof_write(lambda c, now, who: PLIB.set_replaces(c, pid, old, who, now))
+    return out if isinstance(out, tuple) else jsonify({"success": True})
+
+
 # New PDFs: files in the proofs folder that are not on the Proofs screen yet.
 @app.route("/api/proofs/files")
 def api_proof_files():
@@ -1744,6 +1777,13 @@ def api_proof_pdf(vid):
     return send_file(path, mimetype="application/pdf", max_age=0)
 
 
+@app.route("/api/proofs/versions/<int:vid>/check")
+def api_proof_check(vid):
+    """Whether the PDF on disk is still the one that was filed."""
+    v = _proof_version(vid)
+    return jsonify({"file": PLIB.check_file(v)}) if v else err("Proof version not found", 404)
+
+
 @app.route("/api/proofs/versions/<int:vid>/print", methods=["POST"])
 def api_proof_print(vid):
     v = _proof_version(vid)
@@ -1751,6 +1791,8 @@ def api_proof_print(vid):
         return err("Proof version not found", 404)
     if not v["pdf_path"] or not os.path.isfile(v["pdf_path"]):
         return err("This PDF can't be read right now.", 404, path=v["pdf_path"])
+    if PLIB.check_file(v) == "changed":
+        return err("This PDF was changed after it was filed, so it was not printed. Open it and check it first.", 409)
     msg = PROOFS.print_pdf(v["pdf_path"])
     # print_pdf's messages are worded for job creation (a copied proof, a job folder), so they aren't shown here.
     return err("This proof could not be printed. Open the PDF and print it from there.", detail=msg) if msg \
@@ -1792,7 +1834,7 @@ def api_proof_make_pdf(vid):
         with DB.connect() as conn:
             v = PLIB.draft(conn, vid, base)
     except PLIB.ProofError as e:
-        return err(str(e), e.code)
+        return err(explain(e), e.code)
     spec = json.loads(v["spec"])
     problem = PLIB.pdf_blocker(spec) or PROOF_PDF.problem(art, rows, two)
     if problem:
@@ -1828,7 +1870,10 @@ def _inlay_drawing_problem(url):
 @app.route("/api/inlays")
 def api_inlays():
     with DB.connect() as conn:
-        return jsonify([dict(r) for r in conn.execute("SELECT name, size_key, drawing FROM inlays ORDER BY name COLLATE NOCASE")])
+        r = jsonify([dict(r) for r in conn.execute("SELECT name, size_key, drawing FROM inlays ORDER BY name COLLATE NOCASE")])
+    r.headers["Cache-Control"] = "no-cache"       # over 1 MB of drawings: a browser that has them asks if they changed
+    r.add_etag()
+    return r.make_conditional(request)
 
 
 @app.route("/api/inlays", methods=["POST"])
