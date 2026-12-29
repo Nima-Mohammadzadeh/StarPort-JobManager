@@ -409,11 +409,11 @@ post("/api/jobs", {"customer": "Northline Labs", "title": "Reagent label", "job_
 
 # One PO with several jobs (one done, one on hold, one running), and another customer who uses the same number.
 po = {}
-for cust, title, tk, qty, number, due in (
-        ("Wingtip Toys", "Puzzle box label", "40201", 1000, "88213", "2027-01-05"), ("Wingtip Toys", "Robot kit label", "40202", 2000, "PO 88213", "2027-01-12"),
-        ("Wingtip Toys Inc.", "Kite tag", "40203", 1500, "88213", "2027-01-08"), ("Wingtip Toys", "Yo-yo card", "40204", 500, "88213", ""),
-        ("Contoso Footwear", "Sandal tag", "40205", 700, "88213", "2027-02-01")):
-    po[tk] = post("/api/jobs", {"customer": cust, "title": title, "job_ticket": tk, "upc": "012345678905", "quantity": qty, "lpr": 500,
+for cust, title, tk, upc, qty, number, due in (
+        ("Wingtip Toys", "Puzzle box label", "40201", "012345678905", 1000, "88213", "2027-01-05"), ("Wingtip Toys", "Robot kit label", "40202", "036000291452", 2000, "PO 88213", "2027-01-12"),
+        ("Wingtip Toys Inc.", "Kite tag", "40203", "042100005264", 1500, "88213", "2027-01-08"), ("Wingtip Toys", "Yo-yo card", "40204", "049000028911", 500, "88213", ""),
+        ("Contoso Footwear", "Sandal tag", "40205", "012345678905", 700, "88213", "2027-02-01")):
+    po[tk] = post("/api/jobs", {"customer": cust, "title": title, "job_ticket": tk, "upc": upc, "quantity": qty, "lpr": 500,
                                 "label_size": "2 x 1", "inlay_type": "Dogbone", "po_number": number, "due_date": due})["job"]["id"]
 status(po["40201"], "In Progress")
 for n in (1, 2):
