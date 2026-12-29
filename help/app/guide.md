@@ -235,7 +235,7 @@ Mostly for the Encoding Lead.
 |---|---|
 | Backups | Back up now, check the latest backup, and the schedule |
 | Printers | Printer names for Roll tracking |
-| This PC | Your name, roll sheet printing and Open folder setup |
+| This PC | Your name, roll sheet printing, Open folder setup and the job list for when the app is down |
 | Appearance | Themes |
 | Encoder names | The names encoders pick in Roll tracking and New job |
 | Stock list | Item codes with their label size and inlay |

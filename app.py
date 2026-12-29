@@ -65,6 +65,7 @@ from jobmanager import ready as READY
 from jobmanager import epc_sample as SAMPLE
 from jobmanager import attention as ATTN
 from jobmanager import run_together as TOGETHER
+from jobmanager import downtime as DOWN
 from jobmanager.output.checklist_generator import generate_checklist_html
 from jobmanager.lists import CUSTOMERS, LABEL_SIZES, RIBBONS
 from jobmanager import stock_parts as STOCK
@@ -1464,6 +1465,8 @@ def api_attention_unhide():
 @app.route("/api/stamp")
 def api_stamp():
     """Cheap change marker the browser polls to know when to refresh."""
+    if request.remote_addr not in ("127.0.0.1", "::1"):
+        _seen_address["host"] = request.host.rsplit(":", 1)[0]       # only used when it is this PC's own address
     with DB.connect() as conn:
         r = conn.execute("""SELECT (SELECT COUNT(*) FROM jobs) c, (SELECT MAX(updated_at) FROM jobs) m,
                                (SELECT MAX(id) FROM activity) a,
@@ -1476,7 +1479,7 @@ def api_stamp():
                     "proofs_open": proofs_open, "version": APP_VERSION, "update": UPDATES.available(),
                     "can_update": can_update(),
                     "serials_ok": h["registry_ok"] and not h["conflicts"], "serials": h,
-                    "backup": backup_health()})
+                    "backup": backup_health(), "copy": DOWN.state()})
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -5453,6 +5456,55 @@ def auto_archive_completed():
     return len(jobs)
 
 
+_seen_address = {"host": None}         # the network address other PCs open the app at, noted when one of them asks
+
+
+def _app_address():
+    """Where the copy of the job list sends its rolls. Only ever one of this PC's own addresses."""
+    if HOST not in ("0.0.0.0", ""):
+        return f"http://{HOST}:{PORT}"
+    ips = _lan_ips()
+    return f"http://{_seen_address['host'] if _seen_address['host'] in ips else (ips or ['localhost'])[0]}:{PORT}"
+
+
+def _downtime_page(**data):
+    names = [n for n in get_settings()["encoders"].split("\n") if n.strip()]
+    return app.jinja_env.get_template("downtime_copy.html").render(address=_app_address(), names=names, **data)
+
+
+def _marks_blocked(conn, job):
+    if (stop := _roll_edit_blocked(job) or _not_ready(conn, job)):
+        return stop[0].get_json()["error"]
+    return ""
+
+
+@app.route("/api/downtime/rolls", methods=["POST"])
+def api_downtime_rolls():
+    """Rolls marked done on the copy of the job list while the app was down. Without save=true it only says what would happen.
+    Each one is completed the way Roll tracking does it, so sending the same rolls twice changes nothing."""
+    data = json_body()
+    try:
+        marks = DOWN.read_marks(data.get("rolls"))
+    except ValueError as e:
+        return err(str(e))
+    out = []
+    for m in marks:
+        with DB.connect() as conn:
+            line = DOWN.look_at(conn, m, _marks_blocked)
+        if line["state"] == "new" and data.get("save") is True:
+            r = _set_rolls(m["job"], [m["roll"]], "complete", m["who"], DOWN.mark_note(m))
+            r, code = r if isinstance(r, tuple) else (r, 200)
+            line = {**line, "state": "saved", "text": "Saved"} if code == 200 else {**line, "state": "no", "text": r.get_json()["error"]}
+        out.append(line)
+    return jsonify({"rolls": out})
+
+
+def start_downtime_copy():
+    """Keep the copy of the open jobs for when the app is down. Only on a share: on this PC's own disk it would go down with it."""
+    if not Z_IS_DEFAULT:
+        DOWN.start(DB.connect, _downtime_page, Z_DRIVE_BASE, explain)
+
+
 def start_auto_archive():
     def run():
         while True:
@@ -5725,6 +5777,7 @@ if __name__ == "__main__":
     start_template_sync()
     start_serial_keeper()
     start_auto_archive()
+    start_downtime_copy()
     start_proof_files()
     if UPDATE_CHECK:
         UPDATES.start(APP_VERSION)
