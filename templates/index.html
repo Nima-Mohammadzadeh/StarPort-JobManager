@@ -6153,7 +6153,7 @@ function setSettingsSection(k) {
 const picSwitch = () => { $('#s-picmake').disabled = !$('#s-picbt').checked; };
 async function saveShared(btn) {
   btn.disabled = true;
-  try { await api('/api/settings', {method: 'POST', body: {btw_template_dir: $('#s-btw').value.trim(), template_pictures_dir: $('#s-pics').value.trim(), template_pictures_bartender: $('#s-picbt').checked, template_pictures_make: $('#s-picmake').checked, proof_files_look: $('#s-prooflook').checked, default_overage_pct: $('#s-ovg').value || 0, auto_archive_hours: $('#s-autoarch').value === '' ? 32 : $('#s-autoarch').value, auto_archive_cancelled: $('#s-autoarch-cx').checked}}); await loadMeta(); toast('Shared settings saved'); } $('#s-askqty').value = s.ask_above_labels; $('#s-rstart').checked = s.roll_start_checks;
+  try { await api('/api/settings', {method: 'POST', body: {btw_template_dir: $('#s-btw').value.trim(), template_pictures_dir: $('#s-pics').value.trim(), template_pictures_bartender: $('#s-picbt').checked, template_pictures_make: $('#s-picmake').checked, proof_files_look: $('#s-prooflook').checked, default_overage_pct: $('#s-ovg').value || 0, auto_archive_hours: $('#s-autoarch').value === '' ? 32 : $('#s-autoarch').value, auto_archive_cancelled: $('#s-autoarch-cx').checked, ask_above_labels: $('#s-askqty').value}}); await loadMeta(); toast('Shared settings saved'); }
   catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
 }
 async function saveEncoders() {
