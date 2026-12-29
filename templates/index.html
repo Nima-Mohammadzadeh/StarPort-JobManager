@@ -173,6 +173,14 @@ table.jobs{width:100%;border-collapse:collapse}
 .attn-tk{background:none;border:0;padding:0;font:inherit;font-weight:700;font-family:var(--data);color:var(--ink);cursor:pointer;text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:2px}
 .attn-tk:hover{color:var(--accent)}
 .attn-more{padding:6px 14px}
+/* what others changed while nobody was at this PC (static/changes.js) */
+.news{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);margin:0 0 12px;padding:8px 14px}
+.news[hidden]{display:none}
+.news-hd{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin-bottom:4px}
+.news-hd .sub{flex:1;margin:0}
+.news-row{display:grid;grid-template-columns:84px minmax(0,1fr);gap:10px;align-items:center;padding:4px 0}
+.news-row .attn-tk{padding:2px 0;margin-right:4px}
+.news .attn-link{padding-left:0}
 .attn-hid{background:var(--sunk)}
 .attn-hid .attn-row{grid-template-columns:104px minmax(0,1fr) auto}
 .attn-later{position:relative}
@@ -1548,6 +1556,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 <link rel="stylesheet" href="/static/proofs/builder.css">
 <script src="/static/proofs/label-engine.js"></script>
 <script src="/static/proofs/label-fonts.js"></script>
+<script src="/static/changes.js"></script>
 </head>
 <body>
 <aside class="sidenav" id="sidenav" aria-label="Main">
@@ -1608,6 +1617,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       </div>
     </div>
     <div class="loaderr" id="jobs-err" role="alert" hidden></div>
+    <section class="news" id="news" aria-label="What others changed since this PC was last used" hidden></section>
     <div class="with-feed">
       <div class="attn" id="attn" hidden></div>
       <div class="tablewrap jobs-wrap"><table class="jobs" id="jobs-table">
@@ -7605,6 +7615,7 @@ let NOTED = null;
 async function poll() {
   try {
     const {stamp, serials, backup, proofs_open, version, update, can_update} = await api('/api/stamp');
+    newsCheck(stamp);
     showUpdateAlert(version, update, can_update);
     showSerialStatus(serials); showBackupStatus(backup); proofsOpenCount(proofs_open || 0);
     let held = false;                                // something on screen could not be updated yet

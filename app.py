@@ -63,6 +63,7 @@ import host_stop
 from jobmanager import ready as READY
 from jobmanager import epc_sample as SAMPLE
 from jobmanager import attention as ATTN
+from jobmanager import changes as CHANGES
 from jobmanager.output.checklist_generator import generate_checklist_html
 from jobmanager.lists import CUSTOMERS, LABEL_SIZES, RIBBONS
 from jobmanager import stock_parts as STOCK
@@ -2730,6 +2731,22 @@ def api_activity():
     for r in rows:
         r["mine"] = bool(me) and _ACTIVITY_CLIENT.get(r["id"]) == me
     return jsonify({"items": rows})
+
+
+@app.route("/api/changes")
+def api_changes():
+    """What others did while a PC was not in use (changes.py). ?between=12-40,60-77 are activity ids: after, up to."""
+    try:
+        between = CHANGES.spans(request.args.get("between"))
+    except ValueError as e:
+        return err(str(e))
+    me, name = client_id(), (actor() or "").lower()
+
+    def own(row):
+        return (bool(name) and (row["actor"] or "").strip().lower() == name) \
+            or (bool(me) and _ACTIVITY_CLIENT.get(row["activity_id"]) == me)
+    with DB.connect() as conn:
+        return jsonify({"items": CHANGES.lines(conn, between, own)})
 
 
 # ══════════════════════════════════════════════════════════════════════════════

@@ -13,6 +13,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Jobs: when nobody has used a PC for an hour or more, the screen shows what others changed since then: new jobs, holds, moved due dates and finished jobs. Click a ticket to open it, or **Clear all**. Each PC keeps its own list.
+
 ## [4.2.0] - 2026-12-29
 
 ### Added

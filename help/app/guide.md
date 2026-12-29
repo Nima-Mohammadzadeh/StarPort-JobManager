@@ -24,6 +24,14 @@ The list on **Jobs** shows what is stuck: rolls left running overnight, finished
 
 **Hidden** brings a line back early.
 
+### What changed while you were away {#away}
+
+When a PC hasn't been used for an hour or more, **Jobs** shows what others changed since then: new jobs, holds, moved due dates and finished jobs.
+
+- Click a ticket to open the job.
+- **Clear all** empties the list on this PC only. A list nobody clears goes after a week.
+- Changes made under this PC's own name are left out. So is anything that is no longer true, like a hold that has ended.
+
 ### Job details {#job-details}
 
 Click a job to open it on the right.
