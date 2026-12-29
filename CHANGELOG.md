@@ -13,6 +13,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+## [4.1.0] - 2026-12-29
+
 ### Added
 - Roll tracking: Stop asks why the roll stopped (ribbon, jam, bad tags, wrong data, end of day or other), with an optional count of damaged labels. Both show in the stopped roll's details and history.
 - Tools: Why rolls stopped adds up each month's stops by reason, with the time lost and labels damaged.
