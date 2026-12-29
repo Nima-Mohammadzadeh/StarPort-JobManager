@@ -77,6 +77,7 @@ from jobmanager import template_zip as TZIP
 from jobmanager.help import help_pages as HELP
 from jobmanager.help import help_store as HELP_STORE
 import update_check as UPDATES
+from jobmanager import compress as COMPRESS
 
 APP_VERSION = "4.2.0"
 DEFAULT_TEMPLATE_DIR = r"Z:\3 Encoding and Printing Files\Master Templates"
@@ -87,6 +88,7 @@ EDITABLE    = ["title", "job_ticket", "customer", "status", "due_date", "notes",
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 250 * 1024 * 1024   # uploads into job folders
+COMPRESS.install(app)                                   # pages and lists go out gzip-compressed
 
 STOP_WAIT_SECONDS = 60          # how long the updater's stop waits for saves and backups to finish
 
@@ -310,24 +312,24 @@ def repair_data(conn):
 DEFAULT_PRINTERS = "Printer 1\nPrinter 2\nPrinter 3\nPrinter 4"
 
 
-def clean_printers(raw) -> str:
-    """One printer name per line (commas also split), trimmed, no repeats, at most 24 names."""
+def _clean_names(raw, length, most) -> str:
+    """One name per line (commas also split), trimmed, no repeats."""
     seen, out = set(), []
     for part in re.split(r"[\n,;]+", str(raw or "")):
-        name = " ".join(part.split())[:30]
+        name = " ".join(part.split())[:length]
         if name and name.lower() not in seen:
             seen.add(name.lower()); out.append(name)
-    return "\n".join(out[:24])
+    return "\n".join(out[:most])
+
+
+def clean_printers(raw) -> str:
+    """At most 24 printer names of 30 characters."""
+    return _clean_names(raw, 30, 24)
 
 
 def clean_encoders(raw) -> str:
-    """One encoder name per line (commas also split), trimmed, no repeats, at most 40 names of 40 characters."""
-    seen, out = set(), []
-    for part in re.split(r"[\n,;]+", str(raw or "")):
-        name = " ".join(part.split())[:40]
-        if name and name.lower() not in seen:
-            seen.add(name.lower()); out.append(name)
-    return "\n".join(out[:40])
+    """At most 40 encoder names of 40 characters."""
+    return _clean_names(raw, 40, 40)
 
 
 # Number settings: lowest, highest, and what a blank or unreadable one counts as.
@@ -413,6 +415,9 @@ def job_folder_parts(customer, label_size, ticket, job_number):
 # ══════════════════════════════════════════════════════════════════════════════
 # Job creation
 # ══════════════════════════════════════════════════════════════════════════════
+MAX_WHOLE = 2 ** 63 - 1                 # the largest whole number the database holds
+
+
 def _int(v, field, required=False, minimum=1):
     if v in (None, ""):
         if required:
@@ -424,7 +429,16 @@ def _int(v, field, required=False, minimum=1):
         raise ValueError(f"{field} must be a whole number")
     if n < minimum:
         raise ValueError(f"{field} must be at least {minimum}")
+    if n > MAX_WHOLE:
+        raise ValueError(f"{field} is too large")
     return n
+
+
+def row_id(v):
+    """A row's id as the browser sent it: a number, or digits as text. None for anything else."""
+    if isinstance(v, str) and v.strip().isascii() and v.strip().isdigit():
+        v = int(v)
+    return v if type(v) is int and 0 < v <= MAX_WHOLE else None
 
 
 def _same_ticket(conn, ticket, exclude_id=None):
@@ -581,9 +595,12 @@ def _read_new_job(data) -> SimpleNamespace:
         too_big = sheet_size_error(s.total_qty, s.qty_db)
         if too_big:
             raise refuse(too_big, 400)
-    s.template_id = data.get("template_id")
+    try:
+        s.template_id = _int(data.get("template_id"), "Template") if data.get("template_id") else None
+    except ValueError:
+        raise refuse("Choose a template from the list.", 400)
     s.proof_id = data.get("proof_id")                   # chosen by a person, for a job whose UPC doesn't lead to its proof
-    if s.proof_id is not None and type(s.proof_id) is not int:
+    if s.proof_id is not None and (type(s.proof_id) is not int or abs(s.proof_id) > MAX_WHOLE):
         raise refuse("Choose a proof from the list.", 400)
     with DB.connect() as conn:
         if s.proof_id and not PJOBS.exists(conn, s.proof_id):
@@ -787,7 +804,7 @@ def _write_new_job_files(build, s):
 def _copy_job_template(build, s):
     s.template_path = None
     if s.template_id:
-        res = copy_template(int(s.template_id), s.job_dir, s.job_number)
+        res = copy_template(s.template_id, s.job_dir, s.job_number)
         if res.get("error"):
             build.warn(f"Template not copied: {res['error']}")
         s.template_path = res.get("dest_path")
@@ -1504,6 +1521,17 @@ def _proof_upload():
     return f.read() if f else b""
 
 
+def _open_folder(folder):
+    """Show a folder in the host PC's file window (the caller has checked the request came from the host PC)."""
+    if not folder or not os.path.isdir(folder):
+        return err("Folder not found")
+    try:
+        subprocess.Popen({"Windows": ["explorer", folder], "Darwin": ["open", folder]}.get(SYSTEM, ["xdg-open", folder]))
+    except OSError:
+        return err("The folder couldn't be opened on the host PC. Open it by hand: " + folder, 500)
+    return jsonify({"success": True})
+
+
 def _proof_version(vid):
     with DB.connect() as conn:
         return conn.execute("SELECT * FROM proof_versions WHERE id=?", (vid,)).fetchone()
@@ -1785,12 +1813,7 @@ def api_proof_open_folder(vid):
     if request.remote_addr not in ("127.0.0.1", "::1"):
         return err("Open folder only works on the host PC", 403)
     v = _proof_version(vid)
-    folder = os.path.dirname(v["pdf_path"]) if v and v["pdf_path"] else ""
-    if not folder or not os.path.isdir(folder):
-        return err("Folder not found")
-    cmd = {"Windows": ["explorer", folder], "Darwin": ["open", folder]}.get(SYSTEM, ["xdg-open", folder])
-    subprocess.Popen(cmd)
-    return jsonify({"success": True})
+    return _open_folder(os.path.dirname(v["pdf_path"]) if v and v["pdf_path"] else "")
 
 
 @app.route("/api/proofs/drafts", methods=["POST"])
@@ -1954,17 +1977,24 @@ ROLL_SUMMARY = """(SELECT COUNT(*) FROM job_rolls r WHERE r.job_id=j.id) AS roll
                   (SELECT COALESCE(SUM(r.quantity),0) FROM job_rolls r WHERE r.job_id=j.id AND r.status='paused') AS roll_paused_qty"""
 
 
+JOB_SEARCH_COLUMNS = ("job_number", "customer", "title", "job_ticket", "po_number", "upc", "part_number", "inlay_type")
+
+
+def _job_search(q):
+    """(WHERE clauses, their parameters) for a search typed on Jobs or Archive: every word must be in one of the columns."""
+    words = q.split()
+    clause = "(" + " OR ".join(f"j.{c} LIKE ?" for c in JOB_SEARCH_COLUMNS) + ")"
+    return [clause] * len(words), [f"%{w}%" for w in words for _ in JOB_SEARCH_COLUMNS]
+
+
 @app.route("/api/jobs")
 def api_jobs():
     view = request.args.get("view", "active")
     q    = request.args.get("q", "").strip()
     sql  = f"SELECT j.*, {ROLL_SUMMARY} FROM jobs j WHERE "
     sql += "j.archived_at IS NULL" if view == "active" else "j.archived_at IS NOT NULL"
-    params = []
-    for word in q.split():
-        sql += (" AND (j.job_number LIKE ? OR j.customer LIKE ? OR j.title LIKE ? OR j.job_ticket LIKE ?"
-                " OR j.po_number LIKE ? OR j.upc LIKE ? OR j.part_number LIKE ? OR j.inlay_type LIKE ?)")
-        params += [f"%{word}%"] * 8
+    words, params = _job_search(q)
+    sql += "".join(f" AND {w}" for w in words)
     sql += " ORDER BY j.created_at DESC"
     if view != "active":
         sql += " LIMIT 500"
@@ -1988,11 +2018,8 @@ ARCHIVE_SORTS = {
 
 def _archive_query(a):
     """WHERE clause, its parameters and ORDER BY for the Archive filters in request args a."""
-    where, params = ["j.archived_at IS NOT NULL"], []
-    for word in a.get("q", "").split():
-        where.append("(j.job_number LIKE ? OR j.customer LIKE ? OR j.title LIKE ? OR j.job_ticket LIKE ?"
-                     " OR j.po_number LIKE ? OR j.upc LIKE ? OR j.part_number LIKE ? OR j.inlay_type LIKE ?)")
-        params += [f"%{word}%"] * 8
+    words, params = _job_search(a.get("q", ""))
+    where = ["j.archived_at IS NOT NULL", *words]
     if a.get("customer"):
         where.append("j.customer = ? COLLATE NOCASE"); params.append(a["customer"])
     if a.get("status"):
@@ -2128,8 +2155,8 @@ def api_batch_create():
             row["data_sheet"] = sheet_for_customer(str(row.get("customer") or ""))
         picked = None
         if not row.get("template_id") and not row.get("no_template"):
-            m = match_templates_fresh(row.get("upc", ""), row.get("customer", ""),
-                                      row.get("label_size", ""), row.get("part_number", ""))
+            m = match_templates_fresh(text_of(row, "upc"), text_of(row, "customer"),
+                                      text_of(row, "label_size"), text_of(row, "part_number"))
             if m["auto_id"] and m["confidence"] in ("upc", "history"):
                 row["template_id"] = m["auto_id"]
                 picked = next(c["file_name"] for c in m["candidates"] if c["id"] == m["auto_id"])
@@ -2228,7 +2255,9 @@ def api_job_edit(job_id):
     sets, vals, saved = [], [], {}
     for f in EDITABLE:
         if f in data:
-            v = data[f].strip() if isinstance(data[f], str) else data[f]
+            if data[f] is not None and (isinstance(data[f], bool) or not isinstance(data[f], (str, int, float))):
+                return err(f"{f.replace('_', ' ').capitalize()} must be text")
+            v = text_of(data, f)
             if f in ("title", "customer") and not v:
                 return err(f"{f.title()} can't be empty")
             if f == "material":
@@ -2247,7 +2276,7 @@ def api_job_edit(job_id):
         before = _lock_job(conn, job_id) if "status" in data else _load_job(conn, job_id)
         who = text_of(data, "operator")[:40] or actor()
         if before:
-            new_ticket = (data["job_ticket"] if "job_ticket" in data else before.get("job_ticket")) or ""
+            new_ticket = (saved["job_ticket"] if "job_ticket" in data else before.get("job_ticket")) or ""
             new_status = data.get("status", before["status"])
             changed = ("job_ticket" in data and new_ticket.strip().lower() != (before.get("job_ticket") or "").strip().lower()) \
                       or (before["status"] == "Cancelled" and new_status != "Cancelled")
@@ -2328,6 +2357,8 @@ def api_job_delete(job_id):
             if t in tables:
                 conn.execute(f"DELETE FROM {t} WHERE job_id=?", (job_id,))
         conn.execute("DELETE FROM jobs WHERE id=?", (job_id,))
+        if job["priority_rank"] is not None:            # the jobs below it move up
+            _renumber_priority(conn); _bump_priority(conn)
         log_activity(conn, "deleted", None, f"Deleted the record for {job['job_number']} ({job_label(job)})")
         conn.commit()
     return jsonify({"success": True, "job_number": job["job_number"]})
@@ -2949,9 +2980,8 @@ def _lookup(conn, raw, job_id=None):
 @app.route("/api/rewind/lookup", methods=["POST"])
 def api_rewind_lookup():
     data = json_body()
-    jid = data.get("job_id")
     with DB.connect() as conn:
-        return jsonify(_lookup(conn, str(data.get("raw") or ""), int(jid) if str(jid or "").isdigit() else None))
+        return jsonify(_lookup(conn, str(data.get("raw") or ""), row_id(data.get("job_id"))))
 
 
 @app.route("/jobs/<int:job_id>/roll-sheet")
@@ -2990,7 +3020,7 @@ def api_regenerate(job_id):
         job = _load_job(conn, job_id)
         if not job:
             return err("Job not found", 404)
-        rolls = ensure_rolls(conn, job)
+        ensure_rolls(conn, job)
     folder = job["folder_path"]
     if not folder or not os.path.isdir(folder):
         return err("The job folder isn't reachable")
@@ -3483,12 +3513,7 @@ def api_open_folder(job_id):
         return err("Open folder only works on the host PC", 403)
     with DB.connect() as conn:
         job = _load_job(conn, job_id)
-    folder = job and job["folder_path"]
-    if not folder or not os.path.isdir(folder):
-        return err("Folder not found")
-    cmd = {"Windows": ["explorer", folder], "Darwin": ["open", folder]}.get(SYSTEM, ["xdg-open", folder])
-    subprocess.Popen(cmd)
-    return jsonify({"success": True})
+    return _open_folder(job and job["folder_path"])
 
 
 @app.route("/api/upc/<upc>/range")
@@ -3498,7 +3523,8 @@ def api_upc_range(upc):
     if not v["valid"]:
         return jsonify(v), 400
     try:
-        start, qty = _int(request.args.get("start"), "Start serial", required=True),                      _int(request.args.get("qty"), "Quantity", required=True)
+        start = _int(request.args.get("start"), "Start serial", required=True)
+        qty = _int(request.args.get("qty"), "Quantity", required=True)
     except ValueError as e:
         return jsonify({"error": str(e)}), 400
     return jsonify(SS.range_conflicts(upc, start, qty))
@@ -3640,7 +3666,7 @@ def api_priority_change():
     action, jid = data.get("action"), data.get("job_id")
     with DB.connect() as conn:
         if action in ("add", "remove"):
-            job = _load_job(conn, int(jid or 0))
+            job = _load_job(conn, row_id(jid) or 0)
             if not job:
                 return err("Job not found", 404)
             if action == "add":
@@ -3662,15 +3688,20 @@ def api_priority_change():
                 _renumber_priority(conn)
                 log_activity(conn, "priority", job["id"], f"{job_label(job)} removed from priority list")
         elif action == "order":
-            ids = [int(i) for i in data.get("ids") or []]
-            current = {r[0] for r in conn.execute("SELECT id FROM jobs WHERE priority_rank IS NOT NULL AND archived_at IS NULL")}
-            ids = [i for i in ids if i in current] + sorted(current - set(ids))
+            sent = data.get("ids")
+            ids = [row_id(i) for i in sent] if isinstance(sent, list) else [None]
+            if None in ids:
+                return err("The new order couldn't be read. Reload the page and try again.")
+            current = [r[0] for r in conn.execute(
+                "SELECT id FROM jobs WHERE priority_rank IS NOT NULL AND archived_at IS NULL ORDER BY priority_rank, id")]
+            ids = [i for i in dict.fromkeys(ids) if i in current]
+            ids += [i for i in current if i not in ids]          # jobs the page didn't send keep their order
             for rank, i in enumerate(ids, start=1):
                 conn.execute("UPDATE jobs SET priority_rank=? WHERE id=?", (rank, i))
-            moved = data.get("moved_id")
-            if moved and int(moved) in current:
-                job = _load_job(conn, int(moved))
-                log_activity(conn, "priority", job["id"], f"{job_label(job)} moved to #{ids.index(int(moved)) + 1} in priority")
+            moved = row_id(data.get("moved_id"))
+            if moved in current:
+                job = _load_job(conn, moved)
+                log_activity(conn, "priority", job["id"], f"{job_label(job)} moved to #{ids.index(moved) + 1} in priority")
         else:
             return err("Unknown action")
         _bump_priority(conn)
@@ -4311,21 +4342,25 @@ def api_template_rename(tid):
         return err("The file isn't on disk any more. Rescan Master Templates.")
     try:
         os.rename(old, new)
-        old_stem = os.path.splitext(os.path.basename(old))[0]
-        prev = os.path.join(root, "_Previous versions")
-        prev = os.path.realpath(prev)
-        for v in _tpl_versions(root, old_stem):           # keep the version history with the template
-            src = os.path.realpath(os.path.join(prev, v["file"]))
-            dst = os.path.realpath(os.path.join(prev, stem + v["file"][len(old_stem):]))
-            if src.startswith(prev + os.sep) and dst.startswith(prev + os.sep):
-                os.rename(src, dst)
     except OSError as e:
         return err(str(e))
+    old_stem = os.path.splitext(os.path.basename(old))[0]
+    prev = os.path.realpath(os.path.join(root, "_Previous versions"))
+    left = 0
+    for v in _tpl_versions(root, old_stem):               # keep the version history with the template
+        src = os.path.realpath(os.path.join(prev, v["file"]))
+        dst = os.path.realpath(os.path.join(prev, stem + v["file"][len(old_stem):]))
+        if src.startswith(prev + os.sep) and dst.startswith(prev + os.sep):
+            try:
+                os.rename(src, dst)
+            except OSError:                               # the template itself is renamed: that is saved either way
+                left += 1
     with DB.connect() as conn:
         conn.execute("UPDATE btw_templates SET name=?, file_path=?, updated_at=? WHERE id=?", (stem, new, now_str(), tid))
         _tpl_log(conn, f'Template renamed: "{os.path.basename(old)}" to "{stem}.btw"')
         conn.commit()
-    return jsonify({"success": True})
+    return jsonify({"success": True, "warning": f"{left} previous version{'s' if left > 1 else ''} couldn't be renamed, so "
+                    f"{'they stay' if left > 1 else 'it stays'} under the old name in _Previous versions." if left else None})
 
 
 @app.route("/api/templates/<int:tid>/move", methods=["POST"])
@@ -4808,8 +4843,7 @@ def api_job_data_files(job_id):
         job = _load_job(conn, job_id)
         if not job:
             return err("Job not found", 404)
-        started = conn.execute("""SELECT COUNT(*) FROM job_rolls WHERE job_id=? AND (status != 'pending'
-                                  OR started_at IS NOT NULL)""", (job_id,)).fetchone()[0]
+        started = _started_rolls(conn, job_id)
         n_rolls = conn.execute("SELECT COUNT(*) FROM job_rolls WHERE job_id=?", (job_id,)).fetchone()[0]
     if not job["folder_path"] or not os.path.isdir(job["folder_path"]):
         return err("The job folder isn't reachable", 503)
@@ -4849,7 +4883,7 @@ def api_rolls_from_data(job_id):
         serial_col = None if data.get("serial_column") in (None, "", -1, "-1") else int(data.get("serial_column"))
         if epc_col < 0 or (serial_col is not None and serial_col < 0):
             raise ValueError
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return err("Choose the EPC column.")
     apply = bool(data.get("apply"))
     who = ((str(data.get("operator") or "")).strip() or actor() or "")[:40] or None
@@ -4884,8 +4918,7 @@ def api_rolls_from_data(job_id):
         with DB.connect() as conn:
             try:
                 conn.execute("BEGIN IMMEDIATE")
-                started = conn.execute("""SELECT COUNT(*) FROM job_rolls WHERE job_id=? AND (status != 'pending'
-                                          OR started_at IS NOT NULL)""", (job_id,)).fetchone()[0]
+                started = _started_rolls(conn, job_id)
                 if started:
                     conn.rollback()
                     return err(f"{started} roll(s) of this job have been started, so the roll tracker can't be replaced.", 409)
@@ -4954,9 +4987,8 @@ def api_help_tip_history(tip_id):
 @app.route("/api/help/tips/<int:tip_id>/restore", methods=["POST"])
 def api_help_tip_restore(tip_id):
     d = json_body()
-    try:
-        hid = int(d.get("history_id"))
-    except (TypeError, ValueError, OverflowError):
+    hid = row_id(d.get("history_id"))
+    if hid is None:
         return err("Which version?")
     return _help_call(HELP_STORE.restore_version, tip_id, hid, d.get("name"))
 
@@ -5226,10 +5258,10 @@ def api_backups():
     s = get_settings(); bdir = backup_dir_effective(s)
     files = []
     reachable = _dir_ok(bdir)
-    for f in reversed(_list_backups(bdir)):
+    for f in _list_backups(bdir)[:-31:-1]:                 # the newest 30: the only ones shown, so the only ones read
         info = _file_info(os.path.join(bdir, f))
         files.append({"file": f, "size_kb": round(info.get("size", 0) / 1024, 1), "modified": info.get("modified")})
-    return jsonify({"dir": bdir, "explicit": bool(s["backup_dir"]), "reachable": reachable, "backups": files[:30]})
+    return jsonify({"dir": bdir, "explicit": bool(s["backup_dir"]), "reachable": reachable, "backups": files})
 
 
 @app.route("/api/backups", methods=["POST"])
@@ -5671,7 +5703,7 @@ def tool_database():
     try:
         if mode == "job":
             with DB.connect() as conn:
-                job = _load_job(conn, int(text_of(data, "job_id"))) if text_of(data, "job_id").isdecimal() else None
+                job = _load_job(conn, row_id(data.get("job_id")) or 0)
             if not job or not job["upc"] or not job["start_serial"]:
                 return err("That job has no serial range (special jobs have no encoding database)")
             upc, start = job["upc"], job["start_serial"]

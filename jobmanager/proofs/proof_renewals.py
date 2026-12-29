@@ -4,7 +4,7 @@ proof_renewals.py: is an approved proof still in date?
 A proof is good for two years from the date of its artwork, or from the customer's approval if that is earlier.
 A recent file is not proof of approval, so a proof with no approval date on record says so.
 """
-from datetime import date, datetime
+from datetime import datetime
 
 YEARS = 2
 SOON_DAYS = 90
