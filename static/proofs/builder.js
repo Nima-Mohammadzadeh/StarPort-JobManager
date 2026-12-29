@@ -115,7 +115,7 @@ if (typeof document !== 'undefined') (function () {
   const el = id => document.getElementById('pb-' + id), view = document.getElementById('v-proofbuilder');
   const STD_SERIAL = '26000000001', STEPS = ['', 'Label', 'Encoding', 'Review and proof'];
   /* B: the open label. saved is the label as last saved or opened (null: never), base the draft text the server has. */
-  let B = null, R = null, INLAYS = [], PANTONE = [], HOST_FONTS = [], HIST = null, qrAsked = false;
+  let B = null, R = null, INLAYS = [], PANTONE = [], HOST_FONTS = [], HIST = null, qrAsked = false, allInlays = false;
   const text = () => JSON.stringify(B.spec), dirty = () => !!B && text() !== B.saved;
   const fonts = window.LabelFonts, render = spec => L.withFont(E.render(spec), E.fontsUsed(spec), fonts.ready), fontCss = spec => E.fontsUsed(spec).map(fonts.css).join('');
   const F = () => B.spec.fields, inlayRow = () => INLAYS.find(i => i.name === F().inlay) || {};
@@ -126,7 +126,7 @@ if (typeof document !== 'undefined') (function () {
   async function builderOpen({proofId = null, versionId = null, spec = null, base = null, title = '', request = null, jobId = null, pictureJob = jobId} = {}) {
     const b = {proofId, versionId, base, title, jobId, spec: spec ? E.cleanSpec(spec) : L.blank(), step: 1, touched: new Set(), visited: new Set(), busy: false};
     b.saved = JSON.stringify(b.spec);
-    B = b; HIST = L.history(); editor.reset(); sizeMsg(''); say(''); lock(false); sheet(false);
+    B = b; allInlays = false; HIST = L.history(); editor.reset(); sizeMsg(''); say(''); lock(false); sheet(false);
     showView('proofbuilder'); fillForm(); showStep(1); showRequest(request); el('pic').hidden = true;
     if (pictureJob) showPicture(b, pictureJob);
     window.scrollTo(0, 0);
@@ -240,13 +240,15 @@ if (typeof document !== 'undefined') (function () {
 
   /* ---------- form ---------- */
   function fillInlays() {
-    const names = INLAYS.length ? INLAYS.map(i => i.name) : E.INLAYS.filter(i => i !== 'Custom');
+    const offer = INLAYS.filter(i => allInlays || i.shown !== false), more = INLAYS.length > offer.length;      // the stock list's; the rest are one pick away
+    const names = INLAYS.length ? offer.map(i => i.name) : E.INLAYS.filter(i => i !== 'Custom');
     if (!names.includes('Custom')) names.push('Custom');
     if (F().inlay && !names.includes(F().inlay)) names.push(F().inlay);
     // the list is long: the ones that go with a standard label size come first
     const std = new Set(INLAYS.filter(i => i.size_key).map(i => i.name)), opts = l => options(l.map(n => [n, n]), F().inlay);
     const first = names.filter(n => std.has(n)), rest = names.filter(n => !std.has(n));
-    el('inlay').innerHTML = first.length && rest.length > 1 ? `<optgroup label="Standard sizes">${opts(first)}</optgroup><optgroup label="All other inlays">${opts(rest)}</optgroup>` : opts(names);
+    el('inlay').innerHTML = first.length && rest.length > 1 ? `<optgroup label="Standard sizes">${opts(first)}</optgroup><optgroup label="Other inlays">${opts(rest)}</optgroup>` : opts(names);
+    if (more) el('inlay').insertAdjacentHTML('beforeend', '<option value="+">Show all inlays…</option>');
   }
   /* Fonts the host PC has, and the label's own even when it hasn't. */
   function fillFonts() {
@@ -326,11 +328,13 @@ if (typeof document !== 'undefined') (function () {
     const i = e.target, f = i.dataset.f;
     if (!B) return;
     if (f === 'printcolor') { if (i.value === '+') { fillColors(); pantoneForm({}); } else pickColor(i.value); return; }
+    if (f === 'inlay' && i.value === '+') { allInlays = true; fillInlays(); sizeMsg('Every saved inlay is in the list now. Open it again to pick one.'); return; }
     if (f) {
       if ((f === 'cw' || f === 'ch') && B.spec.size !== 'C') { sizeMsg('Switched to a custom size.' + moved()); setSize('C', R.v, F().inlay); }
       F()[f] = i.value;
       if (f === 'scheme' && (E.SCHEMES[i.value] || {}).fam !== R.fam) F().filter = '';     // each kind of tag has its own filter values
       if (f === 'inlay') {
+        sizeMsg('');
         const k = inlayRow().size_key;
         if (k && B.spec.size !== 'C' && k !== B.spec.size && E.SIZES.some(s => s.k === k)) {
           sizeMsg(`Inlay ${i.value} fits size ${k}, so the label size changed to ${k}.${moved()}`); setSize(k, R.v, i.value);

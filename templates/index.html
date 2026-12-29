@@ -2018,8 +2018,10 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     </div>
     <div class="panel" data-sec="inlays">
       <h2>Inlays</h2>
+      <p class="d">The Inlay boxes offer the inlays on the stock list. The others stay saved here: find one by name and press <b>Show in lists</b> to offer it too.</p>
       <p class="d">The antenna drawing shows behind the print on a proof. An inlay without one shows a dashed outline. Drawings are SVG or PNG, up to 500 KB.</p>
       <label class="f" style="max-width:320px;margin-bottom:10px">Find an inlay<input class="i" id="inl-q" placeholder="Name, e.g. EOS-430 or M830" autocomplete="off" oninput="inlaysFind()"></label>
+      <label class="ck" style="display:flex;gap:8px;font-size:13.5px;margin-bottom:8px"><input type="checkbox" id="inl-all" onchange="inlaysFind()"> Also list the inlays that aren't offered</label>
       <div class="sub" id="inl-count" role="status"></div>
       <div id="inl-list" style="max-height:60vh;overflow:auto"></div>
       <div class="stk-tools" style="margin-top:12px">
@@ -6872,20 +6874,23 @@ async function loadInlays() {
 }
 const inlayKey = s => s.toLowerCase().replace(/[\s_-]+/g, '');      // "eos 430" finds EOS-430
 function inlaysFind() {
-  const q = inlayKey($('#inl-q').value), show = INLAYS.map((n, i) => [n, i]).filter(([n]) => inlayKey(n.name).includes(q));
-  $('#inl-count').textContent = q ? `${show.length} of ${INLAYS.length} inlays` : `${INLAYS.length} inlays`;
+  const q = inlayKey($('#inl-q').value), offered = INLAYS.filter(n => n.shown).length;      // a search looks through all of them
+  const show = INLAYS.map((n, i) => [n, i]).filter(([n]) => q ? inlayKey(n.name).includes(q) : n.shown || $('#inl-all').checked);
+  $('#inl-count').textContent = q ? `${show.length} of ${INLAYS.length} inlays` : `${offered} offered, ${INLAYS.length - offered} more saved`;
   $('#inl-list').innerHTML = show.map(([n, i]) => `<div class="inl-row">
     <div class="inl-pic">${n.drawing ? `<img src="${esc(n.drawing)}" alt="Antenna drawing" loading="lazy">` : 'No drawing'}</div><b class="data">${esc(n.name)}</b>
     <select class="i" aria-label="Label size for ${esc(n.name)}" onchange="inlaySave(${i}, {size_key: this.value})">${inlaySizes(n.size_key)}</select>
-    <div class="inl-acts"><label class="btn sm">${n.drawing ? 'Replace drawing' : 'Add drawing'}<input type="file" accept="image/svg+xml,image/png" hidden onchange="inlayDrawing(${i}, this)"></label>
+    <div class="inl-acts">${n.on_stock ? '<span class="sub">On the stock list</span>' : `<button class="btn sm" onclick="inlayShow(${i})">${n.shown ? 'Hide from lists' : 'Show in lists'}</button>`}<label class="btn sm">${n.drawing ? 'Replace drawing' : 'Add drawing'}<input type="file" accept="image/svg+xml,image/png" hidden onchange="inlayDrawing(${i}, this)"></label>
       ${n.drawing ? `<button class="btn sm" onclick="inlaySave(${i}, {drawing: null})">Remove drawing</button>` : ''}<button class="btn sm danger" onclick="inlayRemove(${i})">Delete</button></div></div>`).join('')
     || `<div class="sub">${q ? 'No inlay has that name.' : 'No inlays yet.'}</div>`;
 }
 async function inlayPost(body) {
   $('#inl-msg').textContent = '';
   try { await api('/api/inlays', {method: 'POST', body}); } catch (e) { $('#inl-msg').textContent = e.message; return false; } finally { await loadInlays(); }
+  refreshStockMeta();                                 // the Inlay boxes offer it, or don't, straight away
   return true;
 }
+const inlayShow = i => inlayPost({...INLAYS[i], show: !INLAYS[i].shown});
 const inlaySave = (i, change) => inlayPost({...INLAYS[i], ...change});
 function inlayDrawing(i, input) {
   const file = input.files[0], rd = new FileReader(); if (!file) return;

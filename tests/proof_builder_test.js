@@ -85,11 +85,11 @@ test('a draft whose size was corrected with Edit details opens at that size', ()
 function screen(answers = {}) {
   const vm = require('node:vm'), fs = require('node:fs'), path = require('node:path');
   const node = () => ({value: '', dataset: {}, style: {}, on: {}, classList: {toggle() {}, add() {}, remove() {}, contains: () => false}, setAttribute() {}, getAttribute: () => null, removeAttribute() {},
-    hasAttribute: () => false, addEventListener(t, f) { this.on[t] = f; }, querySelectorAll: () => [], querySelector: () => null, closest: () => null, focus() {}, scrollIntoView() {}, appendChild() {}, insertAdjacentElement() {}});
+    hasAttribute: () => false, addEventListener(t, f) { this.on[t] = f; }, querySelectorAll: () => [], querySelector: () => null, closest: () => null, focus() {}, scrollIntoView() {}, appendChild() {}, insertAdjacentElement() {}, insertAdjacentHTML(_, h) { this.innerHTML += h; }});
   const nodes = {}, w = {calls: [], confirms: [], names: 0, LabelEngine: E, LabelFonts: {list: async () => [], load: async () => false, ready: n => !n, css: () => ''}, LabelEditor: () => ({reset() {}, drawn() {}, disarm() {}, remove() {}}), META: {}, setTimeout, console,
     addEventListener() {}, scrollTo() {}, toast() {}, showView() {}, openProof() {}, proofWho: async () => { w.names++; return true; }, ask: async q => { w.confirms.push(q.title); return answers.confirm !== false; },
     api: async (url, o) => {
-      if (url === '/api/inlays') return [{name: 'EOS-241-M830', size_key: 'L', drawing: 'data:image/png;base64,AAAA'}, {name: 'EOS-261-M830', size_key: 'Y'}];
+      if (url === '/api/inlays') return [{name: 'EOS-241-M830', size_key: 'L', drawing: 'data:image/png;base64,AAAA'}, {name: 'EOS-261-M830', size_key: 'Y'}, {name: 'BT359', shown: false}];
       if (o) w.calls.push([url, o.body]);
       const a = answers[url]; if (typeof a === 'function') return a(o && o.body);
       return a || {proof_id: 1, version_id: 2, spec: 'saved', pf_number: 'PF-1'};
@@ -119,6 +119,20 @@ test('a custom size keeps its inlay, and an inlay can be picked for it', async (
   assert.deepStrictEqual([w.builderSpec().size, w.builderSpec().fields.inlay], ['C', 'EOS-241-M830']);
   w.type('inlay', 'EOS-261-M830');
   assert.deepStrictEqual([w.builderSpec().size, w.builderSpec().fields.cw, w.builderSpec().fields.inlay], ['C', '2', 'EOS-261-M830']);
+});
+test('sizes S and W start with their M730 inlay', () => {
+  assert.deepStrictEqual(['S', 'W'].map(k => E.newSpec(k).fields.inlay), ['EOS-430-M730', 'EOS-450-M730']);
+});
+test('the inlay list offers the stock list, and the rest on request', async () => {
+  const w = screen(), list = () => w.node('inlay').innerHTML;
+  await w.builderOpen({spec: full()});
+  assert.ok(!list().includes('BT359') && list().includes('EOS-261-M830') && list().includes('Show all inlays'));
+  w.type('inlay', '+');
+  assert.ok(list().includes('BT359') && !list().includes('Show all inlays'));
+  assert.strictEqual(w.builderSpec().fields.inlay, 'EOS-241-M830');
+  const used = full(); used.fields.inlay = 'BT359';
+  await w.builderOpen({spec: used});                 // a label that uses one keeps it, picked
+  assert.ok(list().includes('<option value="BT359" selected>') && list().includes('Show all inlays'));
 });
 test('a new label for an item that has a proof can become its next version', async () => {
   const taken = b => { if (b.proof_id === null) throw Object.assign(new Error('taken'), {status: 409, data: {proof_id: 9}}); return {proof_id: 9, version_id: 4, spec: 'saved'}; };

@@ -437,10 +437,45 @@ def test_unchanged_inlays_are_not_sent_again(api):
     assert api.get("/api/inlays", headers=again).status_code == 200
 
 
-def test_inlay_boxes_offer_the_whole_list_with_used_ones_first(api):
-    names = api.get("/api/meta").get_json()["inlays"]
-    assert "AD SONIC M830" in names and "Laxcen C40" in names and len(names) == len({n.lower() for n in names})
-    assert names.index("TX 7010 U9") < names.index("Accessory")
+def _offered(api):
+    """What the Inlay boxes offer, and what the builder and Settings mark as offered."""
+    return set(api.get("/api/meta").get_json()["inlays"]), {r["name"] for r in api.get("/api/inlays").get_json() if r["shown"]}
+
+
+def test_inlay_boxes_offer_the_stock_lists_inlays(jm, api):
+    with jm.app.DB.connect() as conn:
+        stock = {r[0] for r in conn.execute("SELECT inlay FROM stock_parts")}
+        assert _offered(api) == (stock, stock) and len(stock) == 14
+        assert len(api.get("/api/inlays").get_json()) == 269           # the others are still there
+        # a job that runs another inlay keeps it, and doesn't put it in the list
+        jid = jm.job(1)["job"]["id"]
+        conn.execute("UPDATE jobs SET inlay_type='BT359' WHERE id=?", (jid,)); conn.commit()
+        assert _offered(api) == (stock, stock)
+        assert api.get(f"/api/jobs/{jid}").get_json()["job"]["inlay_type"] == "BT359"
+        # put on the stock list, however it is typed there, it is offered
+        conn.execute("UPDATE stock_parts SET inlay='dogbone x' WHERE part_number='106-STK043E'"); conn.commit()
+    assert _offered(api) == (stock - {"TX 7010 U9"} | {"dogbone x"}, stock - {"TX 7010 U9"} | {"Dogbone-X"})
+
+
+def test_an_inlay_off_the_stock_list_can_be_offered(api):
+    row = lambda n: next(r for r in api.get("/api/inlays").get_json() if r["name"] == n)
+    save = lambda r, **kw: api.post("/api/inlays", json={**r, **kw}, headers=api.H).status_code == 200
+    before = row("BT359")
+    assert not before["shown"] and save(before, show=True)
+    assert row("BT359") == {**before, "shown": True} and "BT359" in _offered(api)[0]
+    assert save(row("BT359"), size_key="W") and row("BT359")["shown"]          # changing its size leaves that alone
+    assert save(row("BT359"), show=False) and "BT359" not in _offered(api)[0] | _offered(api)[1]
+    assert save(row("Nova M730"), show=False) and row("Nova M730")["shown"]    # the stock list decides
+    assert save({"name": "Brand New"}) and "Brand New" in _offered(api)[0]     # one just added is about to be used
+    api.delete("/api/inlays/Brand New", headers=api.H)
+    assert "Brand New" not in _offered(api)[0]
+
+
+def test_with_no_stock_inlays_the_whole_list_is_offered(jm, api):
+    with jm.app.DB.connect() as conn:
+        conn.execute("UPDATE stock_parts SET inlay=NULL"); conn.commit()
+    boxes, marked = _offered(api)
+    assert len(boxes) == len(marked) == 269
 
 
 def test_an_inlay_drawing_is_kept_and_can_be_taken_off(api):

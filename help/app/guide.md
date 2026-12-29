@@ -156,6 +156,7 @@ A job with no UPC can't find its proof by itself. Open the job, press **Choose p
 
 1. On **Proofs**, press **New proof**, or **Make proof** on a job that has none.
 2. **Label:** type the item, UPC and inlay. Pick a size and layout. Drag items to move them.
+   The inlays on the stock list are offered. Pick **Show all inlays** for any other.
 3. **Encoding:** pick the scheme and fill in what it asks for.
 4. **Review and proof:** enter the customer and fix anything listed.
 5. Press **Make PDF**, then send it to the customer.
@@ -242,6 +243,6 @@ Mostly for the Encoding Lead.
 | Appearance | Themes |
 | Encoder names | The names encoders pick in Roll tracking and New job |
 | Stock list | Item codes with their label size and inlay |
-| Inlays | Every inlay with its antenna drawing for proofs, and the label size it fits. Find one by name |
+| Inlays | Every inlay with its antenna drawing for proofs, and the label size it fits. Find one by name. The Inlay boxes offer the ones on the stock list; **Show in lists** offers another one too |
 | Shared settings | Templates folder, default overage and when jobs archive |
 | Import old app | Bringing data over from the old app |
