@@ -13,6 +13,12 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- One page per customer. Click a customer's name in the jobs list, Archive, Proofs, Roll tracking or an open job to see their open and past jobs, proofs, templates and data sheet together. Proofs to renew or still to be approved come first.
+
+### Changed
+- Jobs list grouped by customer: the name opens the customer's page. The arrow and the rest of the bar still fold the group.
+
 ## [4.1.0] - 2026-12-29
 
 ### Added

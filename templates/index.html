@@ -1539,6 +1539,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 }
 </style>
 <link rel="stylesheet" href="/static/proofs/builder.css">
+<link rel="stylesheet" href="/static/customer.css">
 <script src="/static/proofs/label-engine.js"></script>
 <script src="/static/proofs/label-fonts.js"></script>
 </head>
@@ -1731,6 +1732,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     <div class="pager" id="follow-pager" data-follow role="navigation" aria-label="Follow-up pages"></div>
   </section>
 
+{% include '_customer_page.html' %}
 {% include '_proof_builder.html' %}
 
   <!-- Templates -->
@@ -2515,6 +2517,8 @@ const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = n => (n === null || n === undefined || n === '') ? '—' : Number(n).toLocaleString();
 const day = s => s ? s.slice(0, 10) : '';
+/* A customer's name that opens their page (static/customer.js). Inside a row it must not open the row too. */
+const custLink = name => name ? `<button type="button" class="cust-link" title="Everything for ${esc(name)}" data-cust="${esc(name)}" onclick="event.stopPropagation(); openCustomer(this.dataset.cust)">${esc(name)}</button>` : '';
 /* api:start */
 /* The browser's own text for a dropped connection is "Failed to fetch". Say it plainly, and warn when something may have been saved. */
 const noAnswer = (saves, check) => new Error('No answer from the server. ' + (!saves ? 'Check the network, then try again.'
@@ -2626,6 +2630,7 @@ function showView(v) {
   if (v === 'tools') loadTools();
   if (v === 'templates') loadTemplates();
   if (v === 'settings') loadSettings();
+  if (v === 'customer') loadCustomer();
   if (v === 'help') { if (HELP) helpRefresh(); else loadHelp(); }
   else if (location.hash.startsWith('#help')) history.replaceState(null, '', location.pathname + location.search);
 }
@@ -2714,7 +2719,7 @@ function renderJobs() {
   const rowHtml = j => `
     <tr data-id="${j.id}" data-fx="j${j.id}" style="--sc:${STATUS_COLOR[j.status] || 'var(--line-strong)'}" class="${CURRENT && CURRENT.job.id === j.id ? 'sel' : ''}" tabindex="0" onclick="openJob(${j.id})" onkeydown="if(event.key==='Enter'&&event.target===this)openJob(${j.id})">
       <td class="c-tk"><div class="tk">${esc(j.job_ticket || '—')}${j.priority_rank ? `<span class="rank" title="Priority">#${j.priority_rank}</span>` : ''}</div><div class="sub data">${esc(j.job_number)}</div></td>
-      <td class="cust c-cust">${esc(j.customer)}</td>
+      <td class="cust c-cust">${custLink(j.customer)}</td>
       <td><div class="item" title="${esc(j.title)}">${esc(j.title)}</div>${j.upc ? `<div class="sub data">${esc(j.upc)}</div>` : `<span class="chip-special">Special</span>`}${j.hold ? `<div class="hold-why hold-alt">${esc(holdText(j.hold))}</div>` : ''}</td>
       <td class="hide-md nw">${esc(j.label_size || '')}</td>
       <td class="num data hide-md">${fmt(j.quantity)}</td>
@@ -2734,13 +2739,13 @@ function renderJobs() {
   tg.title = tg.ariaLabel = allShut ? 'Expand all groups' : 'Collapse all groups';
   tg.querySelector('path').setAttribute('d', allShut ? 'm5 13 5-5 5 5' : 'm5 7 5 5 5-5');
   $('#jobs-body').innerHTML = groups.map(g => {
-    const closed = COLLAPSED.has(GROUP_BY + ':' + g.key);
+    const closed = COLLAPSED.has(GROUP_BY + ':' + g.key), named = GROUP_BY === 'customer' && g.key !== 'No customer';   // the name opens the customer's page
     const tot = g.rows.reduce((a, j) => (a.d += j.roll_done || 0, a.t += j.roll_total || 0, a.q += j.quantity || 0, a), {d: 0, t: 0, q: 0});
-    return `<tr class="grp" style="--sc:${g.color}"><td colspan="9"><button class="grp-btn" aria-expanded="${!closed}" data-key="${esc(g.key)}" onclick="toggleGroup(this.dataset.key)">
-        <span class="caret" aria-hidden="true">${closed ? '▸' : '▾'}</span><span class="gname">${esc(g.label)}</span>
+    return `<tr class="grp" style="--sc:${g.color}"><td colspan="9"><div class="grp-row"><button class="grp-btn${named ? ' grp-fold' : ''}" aria-expanded="${!closed}" ${named ? `aria-label="Jobs of ${esc(g.label)}"` : ''} data-key="${esc(g.key)}" onclick="toggleGroup(this.dataset.key)">
+        <span class="caret" aria-hidden="true">${closed ? '▸' : '▾'}</span>${named ? `</button>${custLink(g.key)}<button class="grp-btn" tabindex="-1" data-key="${esc(g.key)}" onclick="toggleGroup(this.dataset.key)">` : `<span class="gname">${esc(g.label)}</span>`}
         <span class="gcount">${g.rows.length} job${g.rows.length > 1 ? 's' : ''}</span>
         ${tot.q ? `<span class="gmeta">${fmt(tot.q)} labels</span>` : ''}${tot.t ? `<span class="gmeta">${tot.d} of ${tot.t} rolls done</span>
-        <span class="gbar" data-bar="g:${esc([GROUP_BY, g.key, STATUS_FILTER, $('#q-jobs').value].join(':'))}"><i style="width:${tot.d / tot.t * 100}%"></i></span>` : ''}</button></td></tr>${closed ? '' : g.rows.map(rowHtml).join('')}`;
+        <span class="gbar" data-bar="g:${esc([GROUP_BY, g.key, STATUS_FILTER, $('#q-jobs').value].join(':'))}"><i style="width:${tot.d / tot.t * 100}%"></i></span>` : ''}</button></div></td></tr>${closed ? '' : g.rows.map(rowHtml).join('')}`;
   }).join('');
   playFx($('#jobs-body'));
 }
@@ -2907,7 +2912,7 @@ async function loadArchive(refresh) {
     <tr tabindex="0" onclick="openJob(${j.id})" onkeydown="if(event.key==='Enter'&&event.target===this)openJob(${j.id})" style="--sc:${STATUS_COLOR[j.status] || 'var(--line-strong)'}">
       <td class="c-sel" onclick="event.stopPropagation()"><input type="checkbox" class="ar-pick" value="${j.id}" ${AR_SEL.has(j.id) ? 'checked' : ''} aria-label="Select ${esc(j.job_ticket || j.job_number)}" onchange="archivePick(${j.id}, this.checked)"></td>
       <td class="c-tk"><div class="tk">${esc(j.job_ticket || '—')}</div><div class="sub data">${esc(j.job_number)}</div></td>
-      <td class="cust">${esc(j.customer)}</td><td><div class="item" title="${esc(j.title)}">${esc(j.title)}</div></td>
+      <td class="cust">${custLink(j.customer)}</td><td><div class="item" title="${esc(j.title)}">${esc(j.title)}</div></td>
       <td class="hide-sm">${esc(j.label_size || '')}</td><td class="num data">${fmt(j.quantity)}</td>
       <td class="hide-sm data">${esc(j.upc || '')}</td>
       <td><span class="pill ${stc(j.status)}">${esc(j.status)}</span></td><td class="nw">${day(j.archived_at)}</td>
@@ -3248,8 +3253,8 @@ async function loadProofTable() {
   const today = localIso(), filtered = [...proofsParams().entries()].some(([k, v]) => ['q', 'state', 'customer', 'label_size', 'kind', 'renewal'].includes(k) && v);
   $('#pr-clear').hidden = !filtered;
   $('#proofs-body').innerHTML = d.proofs.length ? d.proofs.map(p => `
-    <tr data-id="${p.id}" class="${PROOF && proofOpen() && PROOF.proof.id === p.id ? 'sel' : ''}" tabindex="0" onclick="openProof(${p.id})" onkeydown="if(event.key==='Enter')openProof(${p.id})">
-      <td class="cust">${esc(p.customer)}</td>
+    <tr data-id="${p.id}" class="${PROOF && proofOpen() && PROOF.proof.id === p.id ? 'sel' : ''}" tabindex="0" onclick="openProof(${p.id})" onkeydown="if(event.key==='Enter'&&event.target===this)openProof(${p.id})">
+      <td class="cust">${custLink(p.customer)}</td>
       <td><div class="item data">${esc(p.item || '')}</div>${p.client_item_code ? `<div class="sub data">${esc(p.client_item_code)}</div>` : ''}</td>
       <td class="hide-sm"><div class="item" title="${esc(p.description || '')}">${esc(p.description || '')}</div></td>
       <td class="nw">${esc(p.label_size || '')}</td><td class="hide-sm data">${esc(p.inlay || '')}</td>
@@ -3367,8 +3372,8 @@ async function loadFollow() {
   $('#pr-rep-follow').href = '/api/proofs/reports/follow-ups?' + p;
   const today = localIso();
   $('#follow-body').innerHTML = d.rows.length ? d.rows.map((r, i) => { const x = followRow(r, today); return `
-    <tr data-key="${x.key}" tabindex="0" onclick="followOpen(FU[${i}])" onkeydown="if(event.key==='Enter')followOpen(FU[${i}])">
-      <td class="cust">${esc(r.customer)}${r.tracked_id ? '<div class="sub">Tracked</div>' : ''}</td><td><div class="item data">${esc(r.item || '')}</div>${r.description ? `<div class="sub">${esc(r.description)}</div>` : ''}</td>
+    <tr data-key="${x.key}" tabindex="0" onclick="followOpen(FU[${i}])" onkeydown="if(event.key==='Enter'&&event.target===this)followOpen(FU[${i}])">
+      <td class="cust">${custLink(r.customer)}${r.tracked_id ? '<div class="sub">Tracked</div>' : ''}</td><td><div class="item data">${esc(r.item || '')}</div>${r.description ? `<div class="sub">${esc(r.description)}</div>` : ''}</td>
       <td class="nw">${esc(r.label_size || '')}</td><td><span class="renew ${x.tone}">${esc(x.proof)}</span></td><td>${esc(x.status)}</td><td>${esc(x.owner)}</td>
       <td class="nw">${x.late ? `<span class="pi-chip bad">${esc(x.next)}</span>` : esc(x.next)}</td><td class="hide-sm"><div class="item" title="${esc(x.note)}">${esc(x.note)}</div></td></tr>`; }).join('')
     : `<tr><td colspan="8"><div class="empty">${q ? 'Nothing matches this search.' : 'Nothing to follow up here.'}</div></td></tr>`;
@@ -3479,7 +3484,7 @@ function renderProof() {
   const {proof: p, versions, log} = PROOF, v = proofVersion(), today = localIso();
   $('#pp-top').innerHTML = `
     <div class="d-title">
-      <div class="dt-main"><h2 id="pp-title">${esc(p.customer)} <span class="data">${esc(p.item)}</span></h2>
+      <div class="dt-main"><h2 id="pp-title">${custLink(p.customer)} <span class="data">${esc(p.item)}</span></h2>
         <div class="sub"><span class="pill ${PR_PILL[proofStateClass(p)]}">${esc(proofStateText(p))}</span> <span class="data nw">${esc(p.current_pf || '')}</span></div></div>
       <span class="jp-nav"><button class="btn quiet x" onclick="closeProof()" aria-label="Close proof" title="Close (Esc)">✕</button></span>
     </div>`;
@@ -3806,7 +3811,7 @@ function renderDrawer(keepRoll) {
   const running = rolls.filter(isRunning).length;
   $('#d-top').innerHTML = `
     <div class="d-title">
-      <div class="dt-main"><h2 id="jm-title"><span class="tk data">${esc(j.job_ticket || '—')}</span> ${esc(j.customer)}</h2>
+      <div class="dt-main"><h2 id="jm-title"><span class="tk data">${esc(j.job_ticket || '—')}</span> ${custLink(j.customer)}</h2>
       <div class="sub">${sub}</div>${j.ribbon ? `<div class="sub">Ribbon: ${ribbonHtml(j.ribbon)}</div>` : ''}</div>
       <span class="pill ${stc(j.status)}">${esc(j.status)}</span>
       <span class="jp-nav"><a class="help-q" href="#help/guide/job-details" title="Help for this screen" aria-label="Help for this screen">?</a>${(document.querySelector(`#jobs-body tr[data-id="${j.id}"]`) || {}).offsetParent ? `<button class="btn quiet" onclick="stepJob(-1)" title="Previous job (K)" aria-label="Previous job">‹</button><button class="btn quiet" onclick="stepJob(1)" title="Next job (J)" aria-label="Next job">›</button>` : ''}
@@ -4208,6 +4213,7 @@ function refreshList(live) {
   if ($('#v-jobs').classList.contains('on')) { loadJobs(live); loadFeed(); loadPriority(); loadAttention(); }
   else if ($('#v-archive').classList.contains('on')) { AR_META = null; loadArchive(true); }
   else if ($('#v-rolls').classList.contains('on')) loadFloor(false, live);
+  else if ($('#v-customer').classList.contains('on')) loadCustomer();
 }
 
 /* ───────────────────────── edit ───────────────────────── */
@@ -6255,7 +6261,7 @@ function renderWork() {
 
   $('#work').innerHTML = `
     <div class="w-head">
-      <div class="wh-l1"><h2>${esc(j.customer)}</h2><span class="pill ${stc(j.status)}">${esc(j.status)}</span>
+      <div class="wh-l1"><h2>${custLink(j.customer)}</h2><span class="pill ${stc(j.status)}">${esc(j.status)}</span>
         <span class="wh-tk">ticket <b>${esc(j.job_ticket || '\u2014')}</b> ${j.inlay_type ? ' \u00b7 ' + esc(j.inlay_type) : ''}${j.ribbon ? ' \u00b7 ribbon ' + ribbonHtml(j.ribbon) : ''}</span>
         ${qtyTxt}${j.due_date ? `<span class="wh-qty">due ${dueHtml(j, localIso())}</span>` : ''}<span class="grow"></span>${j.ready && j.ready.state === 'open' ? readyBtn(j, 'w') : ''}${statusBtns}
         <button class="btn" onclick="openFolder(${j.id}, ${esc(JSON.stringify(j.folder_path || ''))})" ${j.folder_path ? '' : 'disabled'}>Open folder</button>
@@ -7552,6 +7558,7 @@ async function poll() {
   setInterval(loadAttention, 300000);   // the clock alone can add lines (overnight, due soon)
 })();
 </script>
+<script src="/static/customer.js"></script>
 <script src="/static/proofs/label-editor.js"></script>
 <script src="/static/proofs/builder.js"></script>
 </body>
