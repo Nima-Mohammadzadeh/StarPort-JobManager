@@ -2,12 +2,13 @@
 customer_page.py: everything on record for one customer, for the Customer page
 ==============================================================================
 Reads only. A customer is a name typed on jobs and proofs, so names count as the same one whatever the capitals,
-punctuation or Inc. / LLC at the end (proof_library.customer_key). Templates have no customer on record: a template is
+punctuation or Inc. / LLC at the end (proof_library.customer_key), and so do names a person joined. Templates have no customer on record: a template is
 theirs when its file name starts with their name, when it is filed under them, or when one of their jobs copied it.
 """
 import json
 import re
 
+from jobmanager import customer_names as NAMES
 from jobmanager import template_groups as TGROUPS
 from jobmanager.proofs import proof_library as PLIB
 
@@ -21,6 +22,15 @@ def same(a, b):
     a, b = str(a or "").strip(), str(b or "").strip()
     ka, kb = PLIB.customer_key(a), PLIB.customer_key(b)
     return bool(ka and ka == kb) or bool(a) and a.casefold() == b.casefold()
+
+
+def family(name, every):
+    """Every name of this customer: the ones that are the same but for capitals and Inc. / LLC, and the ones a person
+    joined to any of them (customer_names.py)."""
+    found, pool = [name], list(dict.fromkeys([*every, *NAMES.lookup().values()]))
+    for w in found:                                      # grows while it runs
+        found += [n for n in dict.fromkeys([*NAMES.spellings(w), *(p for p in pool if same(p, w))]) if n not in found]
+    return found
 
 
 def names(conn):

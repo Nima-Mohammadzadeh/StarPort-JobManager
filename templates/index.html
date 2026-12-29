@@ -1825,6 +1825,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <button data-tool="rolls" onclick="setToolsSection('rolls')">Roll tracker from data file</button>
       <button data-tool="serial" onclick="setToolsSection('serial')">Serial numbers</button>
       <button data-tool="sheets" onclick="setToolsSection('sheets')">Customer data sheets</button>
+      <button data-tool="names" onclick="setToolsSection('names')">Customer names</button>
     </nav>
     <div class="tools">
       <div class="panel tool" data-tool="roll">
@@ -1885,6 +1886,21 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
         <p class="d">For a customer whose labels carry their own numbers instead of a UPC. Set up the columns once; New job then picks the sheet when that customer is typed, and no number is ever given out twice.</p>
         <div class="cs-list" id="cs-list" aria-live="polite"></div>
         <button class="btn primary" onclick="csOpen()">New data sheet…</button>
+      </div>
+      <div class="panel tool" data-tool="names">
+        <h2>Customer names</h2>
+        <p class="d">When one customer is typed in different ways, pick the name to use. New job, search and the customer lists use it from then on. Older jobs, files and folders keep their name.</p>
+        <h3 class="cn-h">Are these the same customer?</h3>
+        <div id="cn-list" aria-live="polite"></div>
+        <h3 class="cn-h">Join two names yourself</h3>
+        <div class="grid3">
+          <label class="f">Name to stop using<input class="i" id="cn-old" list="dl-customers" maxlength="120" autocomplete="off"></label>
+          <label class="f">Name to use<input class="i" id="cn-new" list="dl-customers" maxlength="120" autocomplete="off"></label>
+        </div>
+        <div class="fieldmsg" id="cn-msg" role="alert"></div>
+        <button type="button" class="btn" onclick="cnManual()">Join names…</button>
+        <h3 class="cn-h">Chosen before</h3>
+        <div class="cs-list" id="cn-chosen"></div>
       </div>
     </div>
     </div>
@@ -2109,6 +2125,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       </div>
       <div class="fieldmsg" id="n-ticket-msg" style="margin-top:-6px"></div>
       <label class="f">Customer<input class="i" id="n-customer" list="dl-customers" autocomplete="off"></label>
+      <div class="fieldmsg" id="n-customer-msg" role="status" style="margin-top:-6px" hidden></div>
       <label class="f">Item / description<input class="i" id="n-title" autocomplete="off"></label>
       <div class="grid3">
         <label class="f">Item code<input class="i data" id="n-part" list="dl-parts" autocomplete="off" placeholder="e.g. 106-STK006E"></label>
@@ -2634,6 +2651,8 @@ function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTi
 const operator = () => localStorage.getItem('jm_operator') || '';
 
 /* ───────────────────────── state ───────────────────────── */
+/* The name to use for a customer: the one somebody joined it to in Tools, Customer names, else the name itself. */
+const custNow = (name, joined = META && META.joined_names) => { const k = String(name || '').trim().replace(/\s+/g, ' ').toLowerCase(); return Object.hasOwn(joined || {}, k) ? joined[k] : name; };
 let META = null, JOBS = [], OPEN_JOBS = [], STATUS_FILTER = 'all', CURRENT = null, STAMP = null;
 
 async function loadMeta() {
@@ -2886,7 +2905,7 @@ function groupJobs(rows, today) {
   const rank = j => j.priority_rank || 9999;
   const inner = (a, b) => (GROUP_BY === 'due' ? 0 : jsByStatus(a, b)) || rank(a) - rank(b) || (dueIso(a.due_date || '') || '9').localeCompare(dueIso(b.due_date || '') || '9') || String(a.job_ticket).localeCompare(String(b.job_ticket));
   const by = {}; const keyOf = {
-    status: j => j.status, customer: j => j.customer || 'No customer',
+    status: j => j.status, customer: j => custNow(j.customer) || 'No customer',
     due: j => { const i = dueIso(j.due_date || ''); if (!i || ['Complete', 'Cancelled'].includes(j.status)) return i ? 'Later' : 'No due date';
       const d = Math.round((new Date(i) - new Date(today)) / 864e5); return d < 0 ? 'Overdue' : d <= 7 ? 'Due this week' : 'Later'; }}[GROUP_BY];
   rows.forEach(j => (by[keyOf(j)] = by[keyOf(j)] || []).push(j));
@@ -4626,6 +4645,14 @@ function sheetsReload() {   // the sheets or their next numbers changed, here or
   syncSheet();
 }
 N('sheet').addEventListener('change', sheetChanged);
+/* A joined name is swapped for the one in use, and the form says so. First, so everything below sees the new name. */
+N('customer').addEventListener('change', () => {
+  const typed = N('customer').value.trim(), use = custNow(typed), box = $('#n-customer-msg');
+  box.hidden = use.toLowerCase() === typed.toLowerCase();
+  if (use === typed) return;
+  N('customer').value = use; box.textContent = `${typed} is joined to ${use}, so this job uses ${use}.`;
+});
+N('customer').addEventListener('input', () => { $('#n-customer-msg').hidden = true; });
 N('customer').addEventListener('input', syncSheet);
 N('customer').addEventListener('change', syncSheet);
 document.querySelectorAll('#n-type button').forEach(b => b.onclick = () => { N_AUTO_SPECIAL = false; setJobType(b.dataset.t); });
@@ -5234,7 +5261,9 @@ function batchCheck(rows, ctx) {
     if (!o.title) E('title', 'Item is required');
     const up = ctx.upcProblem ? ctx.upcProblem(o.upc) : null; if (up) E('upc', 'UPC: ' + up);
     if (o.upc && !o.quantity) E('quantity', 'Qty is required when there is a UPC');
-    const sheet = !o.upc && o.customer && (ctx.sheets || []).find(x => x.customer.toLowerCase() === o.customer.toLowerCase());
+    const cust = o.customer && ctx.custNow ? ctx.custNow(o.customer) : o.customer;
+    if (cust && cust !== o.customer) W('customer', `Uses ${cust}: ${o.customer} is joined to it`);
+    const sheet = !o.upc && cust && (ctx.sheets || []).find(x => x.customer.toLowerCase() === cust.toLowerCase());
     if (sheet && !o.quantity) E('quantity', `Qty is required for the ${sheet.customer} data sheet`);
     else if (sheet) W('upc', `No UPC: this job gets the ${sheet.customer} data sheet`);
     BCOLS.forEach(c => {
@@ -5347,7 +5376,7 @@ function batchRows() {   // every row in screen order; blank and already created
 }
 function batchNote(tb, html) { const n = tb.querySelector('tr.note'); n.hidden = !html; n.querySelector('.nt').innerHTML = html || ''; }
 function validateBatch(quiet) {
-  const rows = batchRows(), res = batchCheck(rows.map(r => r.o), {upcProblem, existing: BT.tickets, stock: (META && META.stock) || [], sheets: sheetDefs()});
+  const rows = batchRows(), res = batchCheck(rows.map(r => r.o), {upcProblem, existing: BT.tickets, stock: (META && META.stock) || [], sheets: sheetDefs(), custNow: n => custNow(n)});
   let ready = 0, bad = 0;
   rows.forEach(({tb, done}, i) => {
     if (done) return;
@@ -5828,6 +5857,7 @@ function setToolsSection(k) {
   setPref('toolsec', k);
   document.querySelectorAll('#tool-nav button').forEach(b => { const on = b.dataset.tool === k; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
   document.querySelectorAll('#v-tools .panel[data-tool]').forEach(el => el.classList.toggle('show', el.dataset.tool === k));
+  if (k === 'names' && window.cnLoad) cnLoad();
 }
 setToolsSection(pref('toolsec', ''));
 function setSettingsSection(k) {
@@ -6111,7 +6141,7 @@ function renderFloor() {
     `<option value="${k}" ${k === FLOOR_FILTER ? 'selected' : ''}>${l} (${FLOOR.filter(f).length})</option>`).join('');
   const q = $('#q-floor').value.toLowerCase().trim();
   const f = FFILTERS.find(x => x[0] === FLOOR_FILTER)[2];
-  const rows = FLOOR.filter(f).filter(j => !q || [j.job_ticket, j.customer, j.title, j.upc, j.job_number].join(' ').toLowerCase().includes(q));
+  const rows = FLOOR.filter(f).filter(j => !q || [j.job_ticket, j.customer, custNow(j.customer), j.title, j.upc, j.job_number].join(' ').toLowerCase().includes(q));
   $('#floor-cards').innerHTML = rows.length ? rows.map(j => {
     const total = j.roll_total || 0, pct = total ? j.roll_done / total * 100 : 0;
     const runN = (j.running_rolls ? j.running_rolls.split(',').length : 0) + (j.paused_count || 0);
@@ -7750,9 +7780,10 @@ async function announceChanges(since) {
 let NOTED = null;
 async function poll() {
   try {
-    const {stamp, serials, backup, proofs_open, version, update, can_update} = await api('/api/stamp');
+    const {stamp, serials, backup, proofs_open, version, update, can_update, joined_names} = await api('/api/stamp');
     showUpdateAlert(version, update, can_update);
     showSerialStatus(serials); showBackupStatus(backup); proofsOpenCount(proofs_open || 0);
+    if (META && JSON.stringify(joined_names) !== JSON.stringify(META.joined_names)) loadMeta().then(renderJobs, () => {});   // joined on another PC
     let held = false;                                // something on screen could not be updated yet
     if (STAMP && stamp !== STAMP) {
       if (document.querySelector('.ov.on')) held = true;
@@ -7783,6 +7814,7 @@ async function poll() {
 })();
 </script>
 <script src="/static/customer.js"></script>
+<script src="/static/customer_names.js"></script>
 <script src="/static/proofs/label-editor.js"></script>
 <script src="/static/proofs/builder.js"></script>
 </body>
