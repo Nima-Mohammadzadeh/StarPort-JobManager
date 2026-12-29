@@ -13,12 +13,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
-## [4.1.0] - 2026-12-29
-
 ### Added
-- New job, Batch add and the Encoding database tool: choose the EPC filter value, 0 to 7. It stays on 1 (item sold at checkout) unless changed. Use 2 for a full case. Added data, rebuilt files, the sample check, the roll sheet and the checklist follow the job's value.
-- UPC boxes also take a 14-digit GTIN, the number on a case label. Its data file, rolls and serial numbers work like a UPC's, with a serial series of its own.
-- Proof builder: choose the filter value for UPC labels. A proof started from a job uses the job's value.
 - Templates: pictures also come from the Template Pictures folder. When a template has none, Make it with BarTender makes one on the host PC. Settings can do this by itself for new templates; it is off until you switch it on.
 - Inventory: a page under Roll tracking with two sections, **Ribbon** and **Inlays**, showing the rolls on hand and when to reorder. In, Out and typed counts are kept with the name set on that PC. **Export to Excel** saves the stock and history of both.
 - Settings > Suggestions box: anyone can send an idea or a problem, with or without a name. The suggestions hub lists the open ones. Complete saves who worked on it and when. Clear drops one, and it can be put back for 30 days.
@@ -61,6 +56,13 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - New job: a template or number the app can't read is refused before the job number, folder and serials are taken.
 - Edit job, Priority list, Batch add and Tools: a value of the wrong kind gets a plain message instead of "Server error".
 - Roll tracking: opening a job during a background refresh could switch back to the job before it.
+
+## [4.1.0] - 2026-12-29
+
+### Added
+- New job, Batch add and the Encoding database tool: choose the EPC filter value, 0 to 7. It stays on 1 (item sold at checkout) unless changed. Use 2 for a full case. Added data, rebuilt files, the sample check, the roll sheet and the checklist follow the job's value.
+- UPC boxes also take a 14-digit GTIN, the number on a case label. Its data file, rolls and serial numbers work like a UPC's, with a serial series of its own.
+- Proof builder: choose the filter value for UPC labels. A proof started from a job uses the job's value.
 
 ### Removed
 - The `seed_serials` tool in the `tools` folder, which recorded serials used before Job Manager. To record them now, use Tools, then Serial numbers.
