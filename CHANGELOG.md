@@ -23,6 +23,10 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ### Changed
 - Adding a template to a job no longer overwrites a different file with the same name. The old one is kept in the Print folder, under _Previous versions.
+
+## [4.2.1] - 2026-12-29
+
+### Changed
 - Pages and lists are sent compressed, so they load faster on other PCs. The Jobs page goes from about 620 KB to 170 KB.
 
 ### Fixed
