@@ -75,6 +75,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Pages and lists are sent compressed, so they load faster on other PCs. The Jobs page goes from about 620 KB to 170 KB.
 - Jobs list grouped by customer: the name opens the customer's page. The arrow and the rest of the bar still fold the group.
 - Adding a template to a job no longer overwrites a different file with the same name. The old one is kept in the Print folder, under _Previous versions.
+=======
 
 ### Fixed
 - Settings, Inlays: the inlays that 4.2.0 listed twice, turned the other way or under a second name, are listed once. One that a job, a proof or the stock list uses stays, and so does one you changed. AD SONIC M830 has its drawing.
