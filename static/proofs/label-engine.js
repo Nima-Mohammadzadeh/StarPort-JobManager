@@ -60,7 +60,6 @@ function barcode(cx,y,h,upc,ds,m=MOD,gp){
 }
 
 /* ---------- SGTIN-96 ---------- */
-const PART={12:0,11:1,10:2,9:3,8:4,7:5,6:6},PBITS=[40,37,34,30,27,24,20],IBITS=[4,7,10,14,17,20,24];
 /* company prefix check. Returns the prefix length to use, or why there isn't one. */
 function prefixCheck(raw,upc,chosen,waiting,chosenOk=true){
   const r={ok:false,plen:0,prefix:"",fromPrefix:false,hint:"",hintClass:"",issues:[]};

@@ -21,6 +21,16 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Edit job: if someone else saves the job while you are typing, the window shows what they changed before you can save. Boxes you didn't touch take their change. For a box you both changed, you choose.
 - Jobs: ask one person a question about a job or a roll. Type it where notes go, press Ask someone and pick a name. It stays in Needs attention until it is answered, on top for that person. The answer goes back to whoever asked and stays on the job.
 
+### Changed
+- Pages and lists are sent compressed, so they load faster on other PCs. The Jobs page goes from about 620 KB to 170 KB.
+
+### Fixed
+- Priority list: deleting a job that is on the list closes the gap it left, so the numbers no longer skip.
+- Priority list: a new order that can't be read is refused, and jobs left out of one keep their place in line.
+- Templates: a rename is saved even when an older version in `_Previous versions` can't be renamed, and the app says how many stayed under the old name. Before, the file was renamed but the app lost track of it until the next rescan.
+- New job: a template or number the app can't read is refused before the job number, folder and serials are taken.
+- Edit job, Priority list, Batch add and Tools: a value of the wrong kind gets a plain message instead of "Server error".
+
 ## [4.2.0] - 2026-12-29
 
 ### Added
