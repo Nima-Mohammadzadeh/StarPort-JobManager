@@ -165,3 +165,11 @@ def test_the_hold_is_asked_before_the_checks(jm, cl):
     assert "start_checks" in r and "hold" not in r
     assert _start(cl, jid, hold_ok=True, checks=SKIP).status_code == 200
     assert "started while on hold, ribbon and first tag not checked" in _history(cl, jid)[0]
+
+
+def test_a_case_label_job_checks_its_filter_value(jm, cl):
+    jid = _job(jm, epc_filter=2)
+    epc = _rolls(cl, jid)[0]["epc_start"]
+    assert epc.startswith("3054") and _tag(cl, jid, epc)["ok"] and _tag(cl, jid, epc[-5:])["ok"]
+    wrong = _tag(cl, jid, "3034" + epc[4:])                                                       # the same serial, as an item
+    assert not wrong["ok"] and "Wrong EPC filter value" in wrong["message"]

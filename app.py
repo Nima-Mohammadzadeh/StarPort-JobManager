@@ -38,7 +38,7 @@ from config import (update_password, DB_PATH, Z_DRIVE_BASE, Z_IS_DEFAULT, SERIAL
                     HOST, PORT, SYSTEM, PROOF_AUTO_PRINT, READY_NEW_JOBS, UPDATE_CHECK, validate_and_prepare)
 from jobmanager.output.generators import (decode_epc, validate_upc, production_qty, roll_plan, roll_plan_plain, db_file_split,
                         generate_db_files, generate_go2_files, generate_cdo_files, generate_seq_files, DATA_SHEETS, GO2_SHEET, CDO_SHEET, SEQ_SHEET_KEYS, SEQ_FORMATS,
-                        sheet_customer, qc_file_name, roll_plan_seq, read_go2_epcs, GO2_PREFIX, VENTURE_SHEET, VENTURE_PREFIX, CDO_EPC_LEN, go2_file_names, sheet_size_error, generate_qc_sheet, qc_html, _safe_name, safe_folder_name, sheet_for_customer, sheet_columns)
+                        sheet_customer, qc_file_name, roll_plan_seq, read_go2_epcs, GO2_PREFIX, VENTURE_SHEET, VENTURE_PREFIX, CDO_EPC_LEN, go2_file_names, sheet_size_error, EPC_FILTERS, DEFAULT_FILTER, epc_filter, filter_text, generate_qc_sheet, qc_html, _safe_name, safe_folder_name, sheet_for_customer, sheet_columns)
 import db as DB
 from jobmanager.job_build import Build, Stop, refuse
 import migrations as MIG
@@ -74,7 +74,7 @@ from jobmanager.help import help_pages as HELP
 from jobmanager.help import help_store as HELP_STORE
 import update_check as UPDATES
 
-APP_VERSION = "3.21.0"
+APP_VERSION = "4.1.0"
 DEFAULT_TEMPLATE_DIR = r"Z:\3 Encoding and Printing Files\Master Templates"
 STATUSES    = ["Pending", "In Progress", "On Hold", "Complete", "Cancelled"]
 JUNK_PO     = {"0", "00", "000", "na", "n/a", "none", "-", "--", "tbd", "x"}
@@ -295,7 +295,8 @@ def repair_data(conn):
         AND quantity > 0 AND NOT EXISTS (SELECT 1 FROM job_rolls r WHERE r.job_id = j.id)""")]
     for job in todo:
         plan = roll_plan(job["upc"], job["start_serial"],
-                         production_qty(job["quantity"] or 0, job["overage_pct"] or 0), job["lpr"] or 0)
+                         production_qty(job["quantity"] or 0, job["overage_pct"] or 0), job["lpr"] or 0,
+                         filter_value=job.get("epc_filter"))
         if plan:
             _insert_rolls(conn, job["id"], plan)
     if todo:
@@ -482,7 +483,7 @@ def create_job(data: dict) -> tuple[dict, int]:
         _reserve_job_number(build, s)
         _make_job_folder(build, s)              # BEFORE any serials are taken
         _take_new_job_numbers(build, s)
-        s.rolls = _roll_plan(s.kind, s.upc, s.start_serial, s.total_qty, s.lpr)
+        s.rolls = _roll_plan(s.kind, s.upc, s.start_serial, s.total_qty, s.lpr, filter_value=s.epc_filter)
         _write_new_job_files(build, s)
         _copy_job_template(build, s)
         _copy_proof(build, s)
@@ -551,6 +552,7 @@ def _read_new_job(data) -> SimpleNamespace:
         s.start_override = _int(data.get("start_serial"), "Start serial") if upc else None
         s.offline_start  = _int(data.get("offline_start"), "Start serial") if (upc and data.get("offline_confirm")) else None
         s.overage  = _overage(data.get("overage_pct"))
+        s.epc_filter = epc_filter(data.get("epc_filter")) if upc else None
     except ValueError as e:
         raise refuse(str(e), 400)
     if upc:
@@ -693,9 +695,9 @@ def _reserve_numbers(build, kind, upc, job_number, qty, note, who, **serial_opts
     return alloc
 
 
-def _roll_plan(kind, upc, start, qty, lpr, first_roll=1):
+def _roll_plan(kind, upc, start, qty, lpr, first_roll=1, filter_value=None):
     if kind == "standard":
-        return roll_plan(upc, start, qty, lpr, first_roll)
+        return roll_plan(upc, start, qty, lpr, first_roll, filter_value)
     if kind in SEQ_SHEET_KEYS:
         return roll_plan_seq(start, qty, lpr, first_roll, kind)
     return roll_plan_plain(qty, lpr, first_roll)
@@ -752,10 +754,11 @@ def _write_new_job_files(build, s):
            "part_number": s.part, "inlay_type": s.inlay, "ribbon": s.ribbon, "label_size": s.label_size,
            "due_date": s.due, "upc": s.upc, "quantity": s.quantity, "lpr": s.lpr,
            "qty_db": s.qty_db, "start_serial": s.start_serial, "overage_pct": s.overage,
-           "material": s.material, "ribbon_color": s.ribbon_color}
+           "material": s.material, "ribbon_color": s.ribbon_color, "epc_filter": s.epc_filter}
     if s.kind == "standard":
         try:
-            _generate_data_files("standard", s.job_dir, s.upc, None, s.start_serial, s.total_qty, s.qty_db)
+            _generate_data_files("standard", s.job_dir, s.upc, None, s.start_serial, s.total_qty, s.qty_db,
+                                 filter_value=s.epc_filter)
         except Exception as e:
             build.warn(f"Encoding database not written: {e}")
     elif s.kind:
@@ -862,10 +865,10 @@ def _save_new_job(build, s):
             conn.execute("""UPDATE jobs SET job_ticket=?, po_number=?, part_number=?, due_date=?,
                 notes=?, upc=?, quantity=?, lpr=?, qty_db=?, start_serial=?, overage_pct=?,
                 label_size=?, inlay_type=?, ribbon=?, folder_path=?, template_path=?, job_type=?, created_by=?,
-                material=?, ribbon_color=?, proof_status=?, proof_id=?, updated_at=? WHERE id=?""",
+                material=?, ribbon_color=?, proof_status=?, proof_id=?, epc_filter=?, updated_at=? WHERE id=?""",
                 (s.ticket, s.po, s.part, s.due, s.notes, s.upc, s.quantity, s.lpr, s.qty_db, s.start_serial, s.overage,
                  s.label_size, s.inlay, s.ribbon, s.job_dir, s.template_path, s.job_type, s.created_by,
-                 s.material, s.ribbon_color, _proof_status(s), s.proof_id or None, now_str(), s.job_id))
+                 s.material, s.ribbon_color, _proof_status(s), s.proof_id or None, s.epc_filter, now_str(), s.job_id))
             if getattr(s, "proof", None) and s.proof["file"]:
                 JPROOF.got(conn, s.job_id, s.proof, now_str())
             _insert_rolls(conn, s.job_id, s.rolls)
@@ -876,7 +879,8 @@ def _save_new_job(build, s):
                             else " (special, no serials)" if s.job_type == "special" else "")
                          + (f" — {s.total_qty:,} labels in {len(s.rolls)} rolls" if s.rolls else "")
                          + (f"; serials {s.alloc['start']:,}–{s.alloc['end']:,} ({'specified by user' if s.manual_start else 'automatic'})"
-                            if s.alloc else ""), s.created_by)
+                            if s.alloc else "")
+                         + (f"; EPC filter {filter_text(s.epc_filter)}" if s.epc_filter not in (None, DEFAULT_FILTER) else ""), s.created_by)
             if _proof_status(s) in ("missing", "unapproved"):
                 why = "; ".join(s.proof["warnings"]) or "the proof registry wasn't reachable"
                 log_activity(conn, "proof_missing", s.job_id, f"{s.ticket or s.job_number}: no proof found — {why}", s.created_by)
@@ -1043,9 +1047,9 @@ def _take_addition_numbers(build, a):
 def _write_addition_files(build, a):
     """New rolls that continue the numbering, and new _ADD<n> data files. Existing files are never changed."""
     job, start, end = a.job, a.start, a.end
-    a.rolls = _roll_plan(a.kind, job["upc"], start, a.qty, a.lpr, a.first_roll) if a.lpr else []
+    a.rolls = _roll_plan(a.kind, job["upc"], start, a.qty, a.lpr, a.first_roll, job.get("epc_filter")) if a.lpr else []
     try:
-        opts = ({"tag": a.tag} if a.kind == "standard"
+        opts = ({"tag": a.tag, "filter_value": job.get("epc_filter")} if a.kind == "standard"
                 else {"exclude": read_go2_epcs(a.folder)} if a.kind not in SEQ_SHEET_KEYS else {})
         gen = _generate_data_files(a.kind, a.folder, job["upc"], a.label, start, a.qty, a.qty_db, **opts)
     except Exception as e:
@@ -1318,7 +1322,7 @@ def ensure_rolls(conn, job: dict) -> list:
         return rows
     total = production_qty(job.get("quantity") or 0, job.get("overage_pct") or 0)
     if job.get("upc"):
-        plan = roll_plan(job["upc"], job.get("start_serial"), total, job.get("lpr") or 0)
+        plan = roll_plan(job["upc"], job.get("start_serial"), total, job.get("lpr") or 0, filter_value=job.get("epc_filter"))
     else:
         plan = roll_plan_plain(total, job.get("lpr") or 0)
     if not plan:
@@ -1380,6 +1384,7 @@ def api_meta():
     seq_next = {k: SHEETS_SEQ.next_start(k) for k in list(SEQ_SHEET_KEYS) if not DATA_SHEETS[k].get("retired")}
     return jsonify({
         "version": APP_VERSION, "system": SYSTEM,
+        "epc_filters": [[k, filter_text(k)] for k in EPC_FILTERS], "epc_filter_default": DEFAULT_FILTER,
         "db_path": DB_PATH, "registry_dir": SERIAL_REGISTRY_DIR, "z_drive_base": Z_DRIVE_BASE,
         "z_reachable": os.path.isdir(Z_DRIVE_BASE), "z_shared": not Z_IS_DEFAULT,
         "customers": _dedupe(CUSTOMERS + hist_c + _customer_folders()),
@@ -2957,14 +2962,22 @@ def _lookup(conn, raw, job_id=None):
     d = decode_epc(t)
     upc, serial = d["upc"], d["serial"]
     owners = [dict(o) for o in conn.execute(
-        """SELECT r.*, j.job_number, j.job_ticket, j.customer, j.title, j.upc, j.archived_at
+        """SELECT r.*, j.job_number, j.job_ticket, j.customer, j.title, j.upc, j.archived_at, j.epc_filter
            FROM job_rolls r JOIN jobs j ON j.id=r.job_id
            WHERE j.upc=? AND r.serial_start<=? AND r.serial_end>=?
            ORDER BY (j.archived_at IS NULL) DESC, j.id DESC""", (upc, serial, serial))]
+
+    def found(o):
+        """This serial is on roll o. The tag is only ours if it also has the job's filter value."""
+        want = epc_filter(o["epc_filter"])
+        if d["filter"] != want:
+            return res("wrong_filter", f"Wrong EPC filter value: this tag has {filter_text(d['filter'])}; "
+                                       f"this job is {filter_text(want)}. Check that BarTender has this job's data file.")
+        return res("found", "", roll=_roll_detail(conn, o, serial))
     if job_id:
         mine = [o for o in owners if o["job_id"] == job_id]
         if mine:
-            return res("found", "", roll=_roll_detail(conn, mine[0], serial))
+            return found(mine[0])
         if owners:
             o = owners[0]
             return res("other_job", f"This tag is from a different job: {o['customer']}, ticket "
@@ -2975,7 +2988,7 @@ def _lookup(conn, raw, job_id=None):
             return res("wrong_product", f"Wrong product: this tag is for UPC {upc}; this job is UPC {job['upc']}.")
     else:
         if len(owners) == 1:
-            return res("found", "", roll=_roll_detail(conn, owners[0], serial))
+            return found(owners[0])
         if len(owners) > 1:
             return res("ambiguous", "That serial is in more than one job. Open the job first, then scan.")
     hit = SS.check_range(upc, serial, serial)
@@ -3039,7 +3052,8 @@ def api_regenerate(job_id):
     if job["upc"] and job["start_serial"] and job["quantity"] and not has_db:
         try:     # same serials as recorded for this job; never allocates new ones
             generate_db_files(folder, job["upc"], job["start_serial"],
-                              production_qty(job["quantity"], job["overage_pct"] or 0), job["qty_db"])
+                              production_qty(job["quantity"], job["overage_pct"] or 0), job["qty_db"],
+                              filter_value=job.get("epc_filter"))
             rebuilt = True
         except Exception as e:
             return err(f"Encoding database not rebuilt: {e}", 500)
@@ -3515,7 +3529,7 @@ def api_upc(upc):
     rows = h["rows"]
     last = max(rows, key=lambda r: r["end"]) if rows else None
     with DB.connect() as conn:
-        prev = conn.execute("""SELECT customer, label_size, inlay_type, lpr, title, part_number, ribbon
+        prev = conn.execute("""SELECT customer, label_size, inlay_type, lpr, title, part_number, ribbon, epc_filter
         FROM jobs WHERE upc=? ORDER BY id DESC LIMIT 1""", (upc,)).fetchone()
     proof = None                     # what the approved proof says about the ribbon, for the New Job form
     try:
@@ -3771,7 +3785,9 @@ def _sizes(text):
 
 
 def _upc_forms(upc):
-    """12-digit UPC plus the forms it shows up as in file names."""
+    """12-digit UPC plus the forms it shows up as in file names. A 14-digit GTIN has only one."""
+    if len(upc) == 14:
+        return {"exact": [upc], "variant": []}
     return {"exact": [upc], "variant": list({upc.lstrip("0"), "0" + upc, "00" + upc} - {upc, ""})}
 
 
@@ -3790,7 +3806,7 @@ def match_templates(upc="", customer="", label_size="", part_number="", limit=8)
                 if customer and _norm(r["customer"]) == _norm(customer):
                     used_cust[base.lower()] = used_cust.get(base.lower(), 0) + 1
 
-    forms = _upc_forms(upc) if re.fullmatch(r"\d{12}", upc) else {"exact": [], "variant": []}
+    forms = _upc_forms(upc) if re.fullmatch(r"\d{12}|\d{14}", upc) else {"exact": [], "variant": []}
     c_norm, c_tok = _norm(customer), _tokens(customer)
     sizes = _sizes(label_size)
     out = []
@@ -3897,7 +3913,7 @@ def match_templates_fresh(upc="", customer="", label_size="", part_number=""):
     (at most once a minute) so a template saved there minutes ago is still found."""
     m = match_templates(upc, customer, label_size, part_number)
     upc_hit = any(r.startswith("UPC") for c in m["candidates"] for r in c["reasons"])
-    if re.fullmatch(r"\d{12}", upc or "") and not upc_hit and time.time() - _last_sync["t"] > 60:
+    if re.fullmatch(r"\d{12}|\d{14}", upc or "") and not upc_hit and time.time() - _last_sync["t"] > 60:
         _last_sync["t"] = time.time()
         try:
             r = sync_templates()
@@ -5522,7 +5538,7 @@ def tool_database():
                 return err("That job has no serial range (special jobs have no encoding database)")
             upc, start = job["upc"], job["start_serial"]
             total = production_qty(job["quantity"], job["overage_pct"] or 0)
-            qty_db, label = job["qty_db"], job["job_number"]
+            qty_db, label, filt = job["qty_db"], job["job_number"], job.get("epc_filter")
         else:
             upc = text_of(data, "upc")
             v = validate_upc(upc)
@@ -5532,6 +5548,7 @@ def tool_database():
                 qty = _int(data.get("quantity"), "Quantity", required=True)
                 qty_db = _int(data.get("qty_db"), "Qty per DB file")
                 overage = _overage(data.get("overage_pct"))
+                filt = epc_filter(data.get("epc_filter"))
             except ValueError as e:
                 return err(str(e))
             who = text_of(data, "operator")[:40] or actor()
@@ -5549,9 +5566,10 @@ def tool_database():
             start = a["start"]
             with DB.connect() as conn:
                 log_activity(conn, "serials", None, f"Tools: {total:,} serials {start:,}–{a['end']:,} for UPC {upc} "
-                                                     f"recorded as {label} — {reason}", who)
+                                                     f"recorded as {label} — {reason}"
+                             + (f"; EPC filter {filter_text(filt)}" if filt != DEFAULT_FILTER else ""), who)
                 conn.commit()
-        info = generate_db_files(tmp, upc, start, total, qty_db)
+        info = generate_db_files(tmp, upc, start, total, qty_db, filter_value=filt)
         files = info["files"]
         if len(files) == 1:
             made = [os.path.join(d, f) for d, _, fs in os.walk(tmp) for f in fs]   # the one database file just written
