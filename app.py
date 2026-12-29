@@ -58,6 +58,7 @@ from jobmanager.proofs import pantone as PANTONE
 from safe import explain, inside
 from jobmanager.output import rollprint as ROLLPRINT
 from jobmanager import holds as HOLDS
+from jobmanager import job_changes as CHANGES
 from jobmanager import job_proof as JPROOF
 import host_stop
 from jobmanager import ready as READY
@@ -230,9 +231,10 @@ def client_id():
         return None
 
 
-def log_activity(conn, kind, job_id, message, who=None):
-    cur = conn.execute("INSERT INTO activity (ts, job_id, kind, actor, message) VALUES (?,?,?,?,?)",
-                       (now_str(), job_id, kind, who or actor(), message))
+def log_activity(conn, kind, job_id, message, who=None, changes=None):
+    """changes: the old and new value of each job field this line changed (see job_changes.between)."""
+    cur = conn.execute("INSERT INTO activity (ts, job_id, kind, actor, message, changes) VALUES (?,?,?,?,?,?)",
+                       (now_str(), job_id, kind, who or actor(), message, json.dumps(changes) if changes else None))
     _ACTIVITY_CLIENT[cur.lastrowid] = client_id()
     if len(_ACTIVITY_CLIENT) > 1000:
         _ACTIVITY_CLIENT.popitem(last=False)
@@ -270,6 +272,7 @@ def init_db(create=False):
     with DB.connect() as conn:
         MIG.run(conn, DB_PATH, after={1: repair_data})
         v = MIG.version(conn)
+        CHANGES.init_schema(conn)
         CUSTOM.load_all(conn)                # customer data sheets set up in Tools
     print(f"  [DB]   ready (version {v}) → {DB_PATH}")
 
@@ -1087,13 +1090,15 @@ def _save_addition(build, a):
                 conn.execute("UPDATE jobs SET status='In Progress', completed_at=NULL WHERE id=?", (job_id,))
             conn.execute("UPDATE jobs SET updated_at=? WHERE id=?", (ts, job_id))
             recount = READY.reopen(conn, job_id, ["material"])
+            total = job_total_qty(conn, job)
             log_activity(conn, "data_added", job_id,
                          f"{job_label(job)}: added {qty:,} labels"
                          + (f", serials {start:,}–{end:,}" if start else "")
                          + (f", rolls {rolls[0]['roll_number']}–{rolls[-1]['roll_number']}" if rolls else "")
                          + (" (job reopened)" if reopened else "")
                          + ("; Material counted has to be checked again" if recount else "")
-                         + (f" — {a.reason}" if a.reason else ""), a.who)
+                         + (f" — {a.reason}" if a.reason else ""), a.who,
+                         CHANGES.between({"total": total - qty}, {"total": total}) if total > qty else None)
             conn.commit()
             a.addition = dict(conn.execute("SELECT * FROM job_additions WHERE id=?", (add_id,)).fetchone())
             a.saved = _load_job(conn, job_id)
@@ -1281,7 +1286,8 @@ def _save_job_sheet(build, s):
                          f"{job_label(job)}: {DATA_SHEETS[s.kind]['customer']} data sheet added, {s.total:,} labels in {len(s.rolls)} rolls"
                          + (f", serials {s.start:,}–{s.start + s.total - 1:,}" if s.start else "")
                          + (f"; replaced the {s.old_rolls} roll(s) it had" if s.old_rolls else "")
-                         + ("; Material counted has to be checked again" if recount else ""), s.who)
+                         + ("; Material counted has to be checked again" if recount else ""), s.who,
+                         CHANGES.between({"total": job_total_qty(conn, job), "lpr": job["lpr"]}, {"total": s.total, "lpr": s.lpr}))
             conn.commit()
         except Stop:
             raise
@@ -2212,7 +2218,28 @@ def api_job_data_sheet(job_id):
 
 @app.route("/api/jobs/<int:job_id>", methods=["PATCH"])
 def api_job_edit(job_id):
-    data = json_body()
+    return _edit_job(job_id, json_body())
+
+
+@app.route("/api/jobs/<int:job_id>/put-back", methods=["POST"])
+def api_job_put_back(job_id):
+    """Give one detail of a job the value it had before an activity line changed it. It is saved as an edit, with the same checks."""
+    body = json_body()
+    try:
+        activity_id = _int(body.get("activity_id"), "activity_id")
+    except ValueError as e:
+        return err(str(e))
+    with DB.connect() as conn:
+        change = CHANGES.find(conn, job_id, activity_id, text_of(body, "field"))
+    if not change:
+        return err("That change wasn't found", 404)
+    if change["field"] not in CHANGES.LABELS:
+        return err(f"{change['label']} can't be put back: serials and data files were made for it.")
+    return _edit_job(job_id, {change["field"]: change["old"] or "", "operator": text_of(body, "operator")}, (activity_id, change))
+
+
+def _edit_job(job_id, data, put_back=None):
+    """Save changed details of a job. put_back: (activity id, change) when an old value is being put back."""
     if "status" in data and data["status"] not in STATUSES:
         return err("Unknown status")
     hold = None
@@ -2240,7 +2267,9 @@ def api_job_edit(job_id):
         return err("Nothing to update")
     sets.append("updated_at=?"); vals += [now_str(), job_id]
     with DB.connect() as conn:
-        before = _lock_job(conn, job_id) if "status" in data else _load_job(conn, job_id)
+        before = _lock_job(conn, job_id)             # locked, so the old values kept below are the ones replaced
+        if before and put_back and not CHANGES.can_put_back(conn, before, *put_back):
+            return err(f"{put_back[1]['label']} was changed again after this, so it wasn't put back.", 409)
         who = text_of(data, "operator")[:40] or actor()
         if before:
             new_ticket = (data["job_ticket"] if "job_ticket" in data else before.get("job_ticket")) or ""
@@ -2277,11 +2306,13 @@ def api_job_edit(job_id):
                                  + HOLDS.end(conn, job_id, who, datetime.now()), who)
                 conn.execute("UPDATE jobs SET completed_at=? WHERE id=?",
                              (now_str() if data["status"] == "Complete" else None, job_id))
-            changed = [f.replace("_", " ") for f in saved if f != "status" and saved[f] != (before.get(f) or None)]
+            changes = CHANGES.between(before, saved)
+            changed = [c["field"].replace("_", " ") for c in changes]
             if changed:
                 again = READY.reopen(conn, job_id, ["material", "location"]) if {"material", "label size", "inlay type", "part number"} & set(changed) else []
-                log_activity(conn, "edited", job_id, f"{job_label(before)}: changed {', '.join(changed)}"
-                             + (f"; {' and '.join(again)} {'have' if len(again) > 1 else 'has'} to be checked again" if again else ""))
+                log_activity(conn, "edited", job_id, f"{job_label(before)}: {'put back' if put_back else 'changed'} {', '.join(changed)}"
+                             + (f"; {' and '.join(again)} {'have' if len(again) > 1 else 'has'} to be checked again" if again else ""),
+                             who, changes)
         conn.commit()
         job = RIBBON.with_ribbon(_load_job(conn, job_id))
     if not cur.rowcount:
@@ -2727,6 +2758,10 @@ def api_activity():
     sql += " ORDER BY a.id DESC LIMIT ?"; params.append(limit)
     with DB.connect() as conn:
         rows = [dict(r) for r in conn.execute(sql, params)]
+        for r in rows:
+            r["changes"] = CHANGES.read(r["changes"])
+        if job_id and (job := _load_job(conn, job_id)):
+            CHANGES.mark(conn, job, rows)
     me = client_id()
     for r in rows:
         r["mine"] = bool(me) and _ACTIVITY_CLIENT.get(r["id"]) == me
@@ -4840,7 +4875,8 @@ def api_rolls_from_data(job_id):
                 conn.execute("UPDATE jobs SET lpr=?, updated_at=? WHERE id=?", (lpr, now_str(), job_id))
                 log_activity(conn, "rolls", job_id, f"{job_label(job)}: roll tracker built from the data file "
                              f"({', '.join(names)}): {len(p['rolls'])} rolls, {p['rows']:,} labels"
-                             + (f". {' '.join(warnings)}" if warnings else ""), who)
+                             + (f". {' '.join(warnings)}" if warnings else ""), who,
+                             CHANGES.between(job, {"lpr": lpr}))
                 conn.commit()
             except Exception:
                 conn.rollback()

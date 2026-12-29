@@ -41,6 +41,7 @@ Click a job to open it on the right.
 - **Edit** changes the ticket details.
 - **⋯** has Put on hold, Print roll sheet, Add data, Add to priority, Archive and Set status.
 - **Notes** are for the next person. Tick **Important** to show one at the top of Roll tracking.
+- **History** lists what happened to the job, with the old and new value of each changed detail. **Put back** returns the old value. Quantity and labels per roll are only shown, because the serials and data files go with them.
 - **Files** has the job's files. Click a path to copy it for BarTender.
 
 ### Create a job {#new-job}

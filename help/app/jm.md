@@ -61,6 +61,8 @@ Read each yellow note. For a checklist, press **Rewrite checklist**. For anythin
 
 Open the job and press **Edit**. The job folder keeps its first name.
 
+Changed by mistake? Open the job's **History**. It shows what each detail was before, who changed it and when. **Put back** returns the old value. It is only there while nobody has changed that detail again.
+
 The UPC and quantities can't change, because the serials are already taken. If one is wrong, don't print. Call your Encoding Lead.
 
 ### Job made by mistake {#made-by-mistake}
