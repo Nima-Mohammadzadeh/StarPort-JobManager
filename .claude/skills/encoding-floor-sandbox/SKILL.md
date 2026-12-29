@@ -70,7 +70,7 @@ reset to `desktop` afterwards):
    Copy buttons work on serials and EPCs; notes tabs (Roll notes / Job notes / History) switch, keep a
    typed draft across roll switches, and a note added on the Roll tab is tagged with that roll.
 4b. **Printers and records**: the printer strip on Roll tracking shows each printer's loaded job and the
-   roll's record range; picking a printer on a not-started roll starts it; picking a busy printer asks
+   roll's record range; Start on a not-started roll opens the checks (ribbon, then first tag: right tag, another roll's tag, last 5 typed, "Can't do a check?"); picking a busy printer asks
    first; "Take off" clears it. Roll rows lead with the record range (what an encoder types in BarTender,
    e.g. 1,001-1,500), with numbering restarting per database file when the job's qty per DB file is set.
 5. **Complete a roll**: asks who, then moves to the next unfinished roll. After the last roll the

@@ -20,6 +20,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Tools: Why rolls stopped adds up each month's stops by reason, with the time lost and labels damaged.
 - Printer line-up: a new screen with a column for each printer, showing what is running and which rolls come next. Drag a job, or one roll, to a printer or to a new place in line. Move does the same without dragging.
 - Roll tracking: a lined-up roll has its printer already picked, and finishing a roll says what is next on that printer.
+- Roll tracking: starting a roll asks for the ribbon and the first tag. Scan the tag, or type the last 5 of its EPC; a tag from another roll or job is refused. A check that can't be done is skipped with a reason. The job's history keeps what was checked.
+- Settings, Printers: a switch to turn the roll start checks off.
 
 ### Fixed
 - Roll tracking: opening a job during a background refresh could switch back to the job before it.
