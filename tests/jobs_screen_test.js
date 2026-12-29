@@ -7,8 +7,8 @@ const path = require('node:path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'templates', 'index.html'), 'utf8');
 const m = html.match(/\/\* jobs-screen-logic:start \*\/([\s\S]*?)\/\* jobs-screen-logic:end \*\//);
 assert.ok(m, 'jobs-screen-logic markers not found in templates/index.html');
-const {jsSideTab, jsAttnVisible, jsIsLate, jsEmptyText, jsByStatus, jsCustomerOrder, jsRollProgress} =
-  new Function(m[1] + '; return {jsSideTab, jsAttnVisible, jsIsLate, jsEmptyText, jsByStatus, jsCustomerOrder, jsRollProgress};')();
+const {jsSideTab, jsAttnVisible, jsIsLate, jsEmptyText, jsByStatus, jsCustomerOrder, jsRollProgress, jsDueWeek, jsViews, jsSameView, jsAddView, jsBulkText, jsTickets} =
+  new Function(m[1] + '; return {jsSideTab, jsAttnVisible, jsIsLate, jsEmptyText, jsByStatus, jsCustomerOrder, jsRollProgress, jsDueWeek, jsViews, jsSameView, jsAddView, jsBulkText, jsTickets};')();
 
 test('a saved tab is kept', () => {
   assert.strictEqual(jsSideTab('activity'), 'activity');
@@ -73,4 +73,43 @@ test('rolls column: nothing to show without rolls; never says 100% early', () =>
   assert.strictEqual(jsRollProgress({roll_total: 0}), null);
   assert.strictEqual(jsRollProgress({roll_total: 1, roll_done: 0, roll_qty: 1, roll_done_qty: 0}).line, '0 of 1 roll');
   assert.strictEqual(jsRollProgress({roll_total: 2, roll_done: 1, roll_qty: 1000, roll_done_qty: 999}).pct, 99);
+});
+
+test('Due this week: open jobs due today to 7 days out, not late ones', () => {
+  const on = (due_date, status = 'Pending') => jsDueWeek({status, due_date}, '2026-12-28');
+  assert.deepStrictEqual(['2026-12-28', '1/4/27', '2027-01-05', '2026-12-27', '', 'soon'].map(d => on(d)), [true, true, false, false, false, false]);
+  assert.strictEqual(on('2026-12-29', 'Complete'), false);
+  assert.strictEqual(jsEmptyText('', 'week'), 'No jobs are due in the next 7 days.');
+});
+const VIEW = {name: 'Acme', q: 'acme', status: 'all', group: 'due'};
+test('saved views: damaged ones and unknown statuses are left out', () => {
+  assert.deepStrictEqual(jsViews(JSON.stringify([VIEW, null, 5, {...VIEW, status: 'gone'}, {...VIEW, q: 1}, {...VIEW, group: 'x'}]), ['all']), [VIEW]);
+  for (const raw of ['', 'x', 'null', '{}', '5']) assert.deepStrictEqual(jsViews(raw, ['all']), []);
+});
+test('saved views: a tab is lit when search, status and grouping all match', () => {
+  assert.ok(jsSameView(VIEW, {q: ' ACME ', status: 'all', group: 'due'}));
+  assert.ok(!jsSameView(VIEW, {q: 'acme', status: 'late', group: 'due'}));
+  assert.ok(!jsSameView(VIEW, {q: 'acme', status: 'all', group: 'none'}));
+});
+test('saved views: a used name is replaced in place, others go last', () => {
+  const two = jsAddView([VIEW], {...VIEW, name: ' Late ', status: 'late'});
+  assert.deepStrictEqual(two.map(v => v.name), ['Acme', 'Late']);
+  const again = jsAddView(two, {...VIEW, name: 'acme', q: 'acme co'});
+  assert.deepStrictEqual(again.map(v => v.q), ['acme co', 'acme']);
+  assert.throws(() => jsAddView([], {...VIEW, name: ' '}), /Enter a name/);
+  assert.throws(() => jsAddView([], {...VIEW, name: 'all jobs'}), /already a tab/);
+  assert.throws(() => jsAddView([VIEW], {...VIEW, name: 'New'}, 1), /room for 1/);
+  assert.strictEqual(jsAddView([VIEW], VIEW, 1).length, 1);
+});
+test('several jobs: the message says what changed and what was left', () => {
+  assert.strictEqual(jsBulkText('hold', 1, []), '1 job put on hold');
+  assert.strictEqual(jsBulkText('due', 3, []), 'Due date changed on 3 jobs');
+  assert.strictEqual(jsBulkText('priority', 2, [{why: 'same'}, {why: 'finished'}, {why: 'same'}]),
+    '2 jobs added to priority. Left as they were: 2 already on the list, 1 finished.');
+  assert.strictEqual(jsBulkText('hold', 0, [{why: 'gone'}]), 'No jobs changed. Left as they were: 1 no longer in the list.');
+});
+test('several jobs: tickets are listed, a long list is cut', () => {
+  const jobs = [1, 2, 3].map(n => ({job_ticket: '4000' + n}));
+  assert.strictEqual(jsTickets(jobs), '40001, 40002, 40003');
+  assert.strictEqual(jsTickets(jobs, 2), '40001, 40002 and 1 more');
 });
