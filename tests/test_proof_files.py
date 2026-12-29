@@ -211,7 +211,7 @@ def test_nothing_is_filed_when_part_of_it_is_wrong(lib):
     lib.put("Acme/a.pdf")
     r, = lib.rows()
     new = {"as": "new", "customer": "Acme", "item": "One"}
-    for bad in ({**new, "approved": True}, {**new, "date": "2999-01-01"}, {**new, "item": ""}, {"as": "version"}, {"as": "signed"}, {}):
+    for bad in ({**new, "approved": True}, {**new, "date": "2999-01-01"}, {**new, "item": ""}, {"as": "version"}, {"as": "signed"}, {}, {**new, "replaces": 99}):
         assert lib.file(r, **bad).status_code in (400, 404), bad
     assert lib.c.get("/api/proofs").get_json()["total"] == 0 and len(lib.rows()) == 1
 
@@ -233,3 +233,112 @@ def test_a_signed_copy_approves_its_version(lib):
     v, = lib.proof(p["proof_id"])["versions"]
     assert (v["state"], v["approved_on"], v["approved_by"], v["approval_ref"]) == ("approved", "2026-12-18", "Pat Lee", "Signed copy: " + path)
     assert lib.rows() == []
+
+
+# --- a proof that replaces another item's --------------------------------------------------------------------------
+
+def replaces(lib, new, old):
+    return lib.post(f"/api/proofs/{new}/replaces", {"proof_id": old})
+
+
+def states(lib, pid):
+    return [v["state"] for v in lib.proof(pid)["versions"]]
+
+
+def test_the_old_items_proof_is_used_until_the_new_one_is_approved(lib):
+    old, new = add(lib, "Acme", "OLD-1"), add(lib, "Acme", "NEW-1", approved=False)
+    assert replaces(lib, new["proof_id"], old["proof_id"]).status_code == 200
+    assert states(lib, old["proof_id"]) == ["approved"]
+    was = lib.proof(old["proof_id"])["versions"][0]["pdf_path"]
+    assert approve(lib, new["version_id"]).status_code == 200
+    d = lib.proof(old["proof_id"])
+    assert states(lib, old["proof_id"]) == ["superseded"] and d["replaced_by"]["item"] == "NEW-1"
+    assert "_Superseded_Proofs" in d["versions"][0]["pdf_path"] and os.path.isfile(d["versions"][0]["pdf_path"])
+    assert lib.proof(new["proof_id"])["replaces"]["item"] == "OLD-1"
+    lib.post(f"/api/proofs/versions/{new['version_id']}/unapprove", {})
+    assert states(lib, old["proof_id"]) == ["approved"] and lib.proof(old["proof_id"])["versions"][0]["pdf_path"] == was and os.path.isfile(was)
+
+
+def test_an_approved_proof_replaces_the_other_at_once_and_undo_brings_it_back(lib):
+    old, new = add(lib, "Acme", "OLD-1"), add(lib, "Acme", "NEW-1")
+    assert replaces(lib, new["proof_id"], old["proof_id"]).status_code == 200
+    assert states(lib, old["proof_id"]) == ["superseded"]
+    assert replaces(lib, new["proof_id"], None).status_code == 400            # its approval has to be undone first
+    lib.post(f"/api/proofs/versions/{new['version_id']}/unapprove", {})
+    assert states(lib, old["proof_id"]) == ["approved"]
+    assert replaces(lib, new["proof_id"], None).status_code == 200
+    approve(lib, new["version_id"])
+    assert states(lib, old["proof_id"]) == ["approved"]
+
+
+def test_proofs_cannot_replace_each_other(lib):
+    a, b, c = (add(lib, "Acme", x, approved=False)["proof_id"] for x in "abc")
+    assert replaces(lib, a, a).status_code == 400
+    assert replaces(lib, a, b).status_code == 200 and replaces(lib, b, a).status_code == 400
+    assert replaces(lib, c, b).status_code == 400                             # b is replaced by a already
+    assert replaces(lib, c, 999).status_code == 404 and replaces(lib, 999, a).status_code == 404
+
+
+def test_a_job_with_a_replaced_proof_is_told_to_choose_another(lib):
+    from jobmanager.proofs import proof_jobs
+    old, new = add(lib, "Acme", "OLD-1"), add(lib, "Acme", "NEW-1")
+    replaces(lib, new["proof_id"], old["proof_id"])
+    with lib.jm.db.connect() as conn:
+        s = proof_jobs.state(conn, NOW, "", "Acme", "", old["proof_id"])
+    assert (s["status"], s["note"]) == ("missing", "The proof chosen for this job was replaced. Choose another.")
+
+
+def test_filing_a_pdf_can_replace_another_items_proof(lib):
+    old = add(lib, "Acme", "OLD-1")
+    lib.put("Acme/new number.pdf")
+    r, = lib.rows()
+    out = lib.file(r, **{"as": "new", "customer": "Acme", "item": "NEW-1", "replaces": old["proof_id"], "approved": True, "on": "2026-12-10", "by": "Pat", "reference": "email"})
+    assert out.status_code == 201 and states(lib, old["proof_id"]) == ["superseded"]
+
+
+# --- is the filed PDF still the one that was filed? ----------------------------------------------------------------
+
+def test_a_changed_pdf_is_noticed_and_not_printed(lib, monkeypatch):
+    printed = []
+    monkeypatch.setattr(lib.jm.app.PROOFS, "print_pdf", lambda p: printed.append(p))
+    p = add(lib, "Acme", "One")
+    check = lambda: lib.c.get(f"/api/proofs/versions/{p['version_id']}/check").get_json()["file"]
+    print_it = lambda: lib.post(f"/api/proofs/versions/{p['version_id']}/print", {}).status_code
+    assert check() == "same" and print_it() == 200
+    path = lib.proof(p["proof_id"])["versions"][0]["pdf_path"]
+    with open(path, "ab") as f:
+        f.write(b"\n% edited")
+    assert check() == "changed" and print_it() == 409 and len(printed) == 1
+    with lib.jm.db.connect() as conn:
+        conn.execute("UPDATE proof_versions SET sha256=NULL")
+        conn.commit()
+    assert check() == "unknown"
+    os.remove(path)
+    assert check() == "missing" and lib.c.get("/api/proofs/versions/999/check").status_code == 404
+
+
+def new_version(lib, pid):
+    return lib.c.post(f"/api/proofs/{pid}/versions", data={"file": (io.BytesIO(pdf(["again"])), "a.pdf")}, headers=lib.H,
+                      content_type="multipart/form-data")
+
+
+def test_a_replaced_proof_takes_no_new_version_until_the_approval_is_undone(lib):
+    old, new = add(lib, "Acme", "OLD-1"), add(lib, "Acme", "NEW-1", approved=False)
+    replaces(lib, new["proof_id"], old["proof_id"])
+    early = new_version(lib, old["proof_id"])                    # the old item is still the one in use
+    assert early.status_code == 201
+    assert approve(lib, new["version_id"]).status_code == 200
+    r = new_version(lib, old["proof_id"])
+    assert r.status_code == 409 and "Acme / NEW-1" in r.get_json()["error"]
+    assert states(lib, old["proof_id"]) == ["superseded", "superseded"]
+    lib.post(f"/api/proofs/versions/{new['version_id']}/unapprove", {})
+    assert new_version(lib, old["proof_id"]).status_code == 201
+
+
+def test_a_proof_replaced_twice_over_stays_retired(lib):
+    a, b, c = (add(lib, "Acme", x, approved=False) for x in "abc")
+    approve(lib, a["version_id"])
+    replaces(lib, b["proof_id"], a["proof_id"]); approve(lib, b["version_id"])
+    replaces(lib, c["proof_id"], b["proof_id"]); approve(lib, c["version_id"])
+    r = new_version(lib, a["proof_id"])                          # b is retired too, but c took its place
+    assert r.status_code == 409 and "Acme / c" in r.get_json()["error"]

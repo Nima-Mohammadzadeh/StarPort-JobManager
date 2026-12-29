@@ -322,8 +322,11 @@ PNG = "data:image/png;base64," + base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"0" * 
 SVG = "data:image/svg+xml;base64," + base64.b64encode(b'<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"/>').decode()
 
 
+SIX = {"EOS-241-M830", "EOS-261-M830", "EOS-261-M730", "EOS-430", "EOS-300-M730", "EOS-450-M730"}
+
+
 def test_six_inlays_to_start_with(api):
-    rows = api.get("/api/inlays").get_json()
+    rows = [r for r in api.get("/api/inlays").get_json() if r["name"] in SIX]
     assert {r["name"]: r["size_key"] for r in rows} == {
         "EOS-241-M830": "L", "EOS-261-M830": "Y", "EOS-261-M730": "Y", "EOS-430": "S", "EOS-300-M730": "B", "EOS-450-M730": "W"}
     assert all(r["drawing"] for r in rows)
@@ -341,6 +344,47 @@ def test_a_missing_antenna_file_does_not_stop_the_update(jm, monkeypatch, tmp_pa
     assert conn.execute("SELECT COUNT(*), COUNT(drawing) FROM inlays").fetchone() == (6, 0)
 
 
+def test_the_inlay_library_is_on_the_list(jm, api):
+    import sqlite3
+    rows = {r["name"]: r for r in api.get("/api/inlays").get_json()}
+    assert len(rows) == 6 + 273 and len({n.lower() for n in rows}) == len(rows) and all(r["drawing"] for r in rows.values())
+    for r in rows.values():
+        assert r["drawing"].startswith("data:image/") and len(r["name"]) <= 60 and r["size_key"] in (None, "L", "Y", "S", "B", "W")
+    # what the stock list runs has a drawing under the same name. AD SONIC M830: no picture of it was supplied under that name.
+    with sqlite3.connect(jm.config.DB_PATH) as c:
+        stock = {r[0] for r in c.execute("SELECT DISTINCT inlay FROM stock_parts")}
+    assert stock - set(rows) == {"AD SONIC M830"}
+    assert {n: rows[n]["size_key"] for n in ("EOS-241-M730", "EOS-430-M830", "TX 7010 U9", "Nova M730")} == \
+        {"EOS-241-M730": "L", "EOS-430-M830": "S", "TX 7010 U9": "W", "Nova M730": None}
+
+
+def test_the_library_leaves_the_teams_own_inlays_alone(jm):
+    import sqlite3
+    conn = sqlite3.connect(":memory:")
+    jm.migrations._v7_inlays(conn)
+    conn.executemany("INSERT INTO inlays VALUES (?,?,?)", [("eos 500 m830", "W", "mine"), ("Tx7010-U9", "L", None)])
+    for _ in range(2):                # safe to run twice
+        jm.migrations._v17_inlay_library(conn)
+    got = {n: (k, d) for n, k, d in conn.execute("SELECT name, size_key, drawing FROM inlays")}
+    assert got["eos 500 m830"] == ("W", "mine") and "EOS-500-M830" not in got
+    assert got["Tx7010-U9"][0] == "L" and got["Tx7010-U9"][1].startswith("data:image/png") and "TX 7010 U9" not in got
+    assert got["EOS-241-M830"][1].startswith("data:image/svg") and len(got) == 6 + 273
+
+
+def test_unchanged_inlays_are_not_sent_again(api):
+    first = api.get("/api/inlays")
+    again = {"If-None-Match": first.headers["ETag"]}
+    assert api.get("/api/inlays", headers=again).status_code == 304
+    api.post("/api/inlays", json={"name": "X-1"}, headers=api.H)
+    assert api.get("/api/inlays", headers=again).status_code == 200
+
+
+def test_inlay_boxes_offer_the_whole_list_with_used_ones_first(api):
+    names = api.get("/api/meta").get_json()["inlays"]
+    assert "AD SONIC M830" in names and "Laxcen C40" in names and len(names) == len({n.lower() for n in names})
+    assert names.index("TX 7010 U9") < names.index("Accessory")
+
+
 def test_an_inlay_drawing_is_kept_and_can_be_taken_off(api):
     for pic in (PNG, SVG):
         assert api.post("/api/inlays", json={"name": "EOS-241-M830", "size_key": "L", "drawing": pic}, headers=api.H).status_code == 200
@@ -348,9 +392,9 @@ def test_an_inlay_drawing_is_kept_and_can_be_taken_off(api):
     api.post("/api/inlays", json={"name": "EOS-241-M830", "size_key": "L", "drawing": None}, headers=api.H)
     assert [r["drawing"] for r in api.get("/api/inlays").get_json() if r["name"] == "EOS-241-M830"] == [None]
     api.post("/api/inlays", json={"name": "New/One", "size_key": "", "drawing": None}, headers=api.H)
-    assert len(api.get("/api/inlays").get_json()) == 7
+    assert len(api.get("/api/inlays").get_json()) == 280
     assert api.delete("/api/inlays/New%2FOne", headers=api.H).status_code == 200
-    assert len(api.get("/api/inlays").get_json()) == 6 and api.delete("/api/inlays/New%2FOne").status_code == 404
+    assert len(api.get("/api/inlays").get_json()) == 279 and api.delete("/api/inlays/New%2FOne").status_code == 404
 
 
 def test_bad_inlays_are_refused(api):
@@ -361,7 +405,7 @@ def test_bad_inlays_are_refused(api):
         assert api.post("/api/inlays", json={"name": "X", "size_key": "L", "drawing": d}, headers=api.H).status_code == 400
     assert api.post("/api/inlays", json={"name": " ", "size_key": "L"}, headers=api.H).status_code == 400
     assert api.post("/api/inlays", json={"name": "X", "size_key": "Q"}, headers=api.H).status_code == 400
-    assert len(api.get("/api/inlays").get_json()) == 6
+    assert len(api.get("/api/inlays").get_json()) == 279
 
 
 # --- found in review ------------------------------------------------------------------------------------------------
@@ -401,27 +445,36 @@ def test_the_label_is_drawn_across_the_full_page_width(jm):
     assert "flex:0 1 5.50in" in proof_pdf.page_html("<svg></svg>", ROWS, "Custom", "PF-1", 1)
 
 
-# --- the second page: passwords, print settings, notes and the customer's signature --------------------------------
+# --- one page: passwords, print settings and notes go under the other rows -----------------------------------------
 
 TWO = {"rows": [["Kill Password", "1A2B3C4D"], ["Print", "<b>"]], "notes": "Line one\nLine two"}
 
 
-def test_second_page_only_when_there_is_something_on_it(jm):
+def test_passwords_and_notes_go_on_the_one_page(jm):
     from jobmanager.proofs import proof_pdf
     page = lambda two: proof_pdf.page_html(ART, ROWS, "Custom", "PF-1", 3, two)
-    assert page(None).count('<div class="page') == 1
+    assert "Notes" not in page(None)
     h = page(TWO)
-    assert h.count('<div class="page') == 2 and h.count("PF-1 · v3") == 2
-    assert "Production details" in h and "&lt;b&gt;" in h and "Line one\nLine two" in h
+    assert h.count('<div class="page') == h.count("<table>") == h.count("PF-1 · v3") == 1
+    assert "1A2B3C4D" in h and "&lt;b&gt;" in h and "Line one\nLine two" in h
 
 
-def test_make_pdf_puts_the_passwords_on_the_second_page(api):
+def test_the_rows_get_smaller_only_when_they_have_to(jm):
+    from jobmanager.proofs import proof_pdf
+    size = lambda n, notes="", art=2.8, value="x": proof_pdf._row_size([["k", value]] * n, notes, art)
+    assert size(10) == size(13) == 15
+    assert 10 <= size(22) < size(20) < 15
+    assert size(12, "x\n" * 12) < 15 and size(19, art=5.5) == size(19, art=3)
+    assert size(12, value="x" * 60) < 15 and size(40) == 10
+
+
+def test_make_pdf_puts_the_passwords_on_the_page(api):
     d = post_draft(api).get_json()
     assert make(api, d, page2=TWO).status_code == 200
-    assert "1A2B3C4D" in api.pages[0] and api.pages[0].count('<div class="page') == 2
+    assert "1A2B3C4D" in api.pages[0] and api.pages[0].count('<div class="page') == 1
 
 
-def test_a_bad_second_page_is_refused(api):
+def test_bad_passwords_and_notes_are_refused(api):
     d = post_draft(api).get_json()
     for two in ([], "x", {}, {**TWO, "rows": [["a"]]}, {**TWO, "notes": None}, {**TWO, "notes": "x" * 2001}):
         assert make(api, d, page2=two).status_code == 400, two
@@ -440,3 +493,15 @@ def test_the_lock_choices_match_the_builder(jm):
     from jobmanager.proofs import proof_library as L
     js = open(os.path.join(os.path.dirname(__file__), "..", "static", "proofs", "label-engine.js"), encoding="utf-8").read()
     assert json.loads(re.search(r"const LOCKING=(\[.*?\]);", js)[1]) == list(L.LOCKING)
+
+
+def test_a_replaced_proof_takes_no_new_draft(jm, api):
+    old = post_draft(api).get_json()
+    assert make(api, old).status_code == 200
+    with jm.db.connect() as c:
+        new = c.execute("INSERT INTO proofs (customer, kind, item, created_at, updated_at, replaces_id) VALUES ('Acme', 'item', 'NEW-1', 't', 't', ?)",
+                        (old["proof_id"],)).lastrowid
+        c.execute("INSERT INTO proof_versions (proof_id, n, pf_number, state, source, created_at) VALUES (?, 1, 'PF-NEW', 'approved', 'upload', 't')", (new,))
+        c.commit()
+    r = post_draft(api, pid=old["proof_id"])
+    assert r.status_code == 409 and "NEW-1" in r.get_json()["error"], r.get_json()

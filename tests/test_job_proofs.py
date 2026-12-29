@@ -190,3 +190,8 @@ def test_the_new_job_form_reads_the_print_color_from_the_label(jm, lib, api):  #
         c.execute("UPDATE proof_versions SET spec=? WHERE id=?", (json.dumps({"fields": {"printcolor": "Red"}}), p["version_id"])); c.commit()
     got = api.get(f"/api/upc/{jm.upc(1)}?customer=Acme").get_json()["proof"]
     assert got["id"] == p["pf_number"] and got["print_color"] == "Red"
+    with jm.db.connect() as c:
+        c.execute("UPDATE proof_versions SET spec=? WHERE id=?",
+                  (json.dumps({"fields": {"printcolor": "PANTONE 186 C", "printhex": "#c8102e", "printribbon": "Red"}}), p["version_id"])); c.commit()
+    got = api.get(f"/api/upc/{jm.upc(1)}?customer=Acme").get_json()["proof"]
+    assert (got["print_color"], got["ribbon_color"]) == ("PANTONE 186 C (Red ribbon)", "Red") and got["ribbon"]
