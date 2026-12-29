@@ -168,6 +168,8 @@ def _job_snapshot(conn, job_number):
     for k in ("ready_state", "ready_at"):
         if not j.get(k):
             j.pop(k, None)                      # no checklist: the same as a backup made before there was one
+    if j.get("epc_filter") is None:
+        j.pop("epc_filter", None)               # not set: the same as a backup made before there was a filter
     rolls = [tuple(dict(r).get(k) for k in ("roll_number", "status", "completed_at", "completed_by",
                                              "started_at", "paused_at"))
              for r in conn.execute("SELECT * FROM job_rolls WHERE job_id=? ORDER BY roll_number", (jid,))]

@@ -41,6 +41,11 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Roll tracking: jobs with more than one data file show a Database box. It says which file each printer should have loaded, when the next change comes, and has a Report a problem button.
 - Starting, moving or resuming a roll asks for the right data file when that printer had something else last. A roll that runs over into the next file asks before it can be completed.
 
+### Removed
+- The `seed_serials` tool in the `tools` folder, which recorded serials used before Job Manager. To record them now, use Tools, then Serial numbers.
+
+## [4.0.0] - 2026-12-29
+
 ### Changed
 - Settings: Tablets and handhelds is now Encoder names. The names are kept.
 - Templates: the page opens on pictures, newest first, and each card says when the file was last changed. The list view has a Last modified column. Customers on the left have initials and when they were last updated. The Folders switch only shows when templates are kept in folders.
