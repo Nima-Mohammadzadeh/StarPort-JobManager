@@ -88,9 +88,9 @@
   }
   /* Wording that runs off the label or into something else. boxes: [{key, kind, x, y, w, h}] as drawn, in label units.
      known: the same for the design, whose trouble was already seen there; it counts again only when it is worse here.
-     Returns {id: {msg, by}}, by is how far in label units. */
+     Returns {id: {msg, by}}, by is how far in label units. gap: how much room to ask for between two things. */
   const THING = {desc: 'description', item: 'item number', upc: 'UPC number', bc: 'barcode', epc: 'EPC mark'};
-  function fitProblems(boxes, W, H, known = {}) {
+  function fitProblems(boxes, W, H, known = {}, gap = 0) {
     const out = {}, name = b => b.key[0] === 'x' ? 'added ' + (b.kind === 'bc' ? 'barcode' : b.kind === 'epc' ? 'EPC mark' : 'text') : THING[b.key], slack = 0.75;
     const add = (id, msg, by) => { if (by > slack + (known[id] ? known[id].by : 0)) out[id] = {msg, by}; };
     const list = boxes.filter(b => b.kind !== 'img' && b.w > 0 && b.h > 0);      // a picture may be a background
@@ -98,10 +98,49 @@
       add(a.key, `The ${name(a)} runs off the label`, Math.max(-a.x, -a.y, a.x + a.w - W, a.y + a.h - H));
       list.slice(i + 1).forEach(b => {
         const dx = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), dy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
-        add(a.key + '+' + b.key, `The ${name(a)} runs into the ${name(b)}`, Math.min(dx, dy));
+        add(a.key + '+' + b.key, `The ${name(a)} runs into the ${name(b)}`, Math.min(dx, dy) + gap);
       });
     });
     return out;
+  }
+
+  /* Shrinks a row's text until it fits, and keeps it centered where the design has it. Text made bigger goes back towards its
+     standard size first, then towards its standard place, then down to 5 pt. Only text changes, never a barcode or the EPC mark.
+     boxes as for fitProblems, with natural: {x, y, w, h} before the hand move, s: its size against the standard one, and pt.
+     like: the design's boxes. Returns {offs, keys: [what was changed]}, or null when nothing has to change or nothing helps. */
+  function fitText(boxes, W, H, off, like = boxes, known = {}) {
+    const text = b => ['desc', 'item', 'upc'].includes(b.kind), keys = boxes.filter(text).map(b => b.key);
+    if (!Object.keys(fitProblems(boxes, W, H, known)).some(id => id.split('+').some(k => keys.includes(k)))) return null;
+    return shrink(boxes, W, H, off, like, known, 2) || shrink(boxes, W, H, off, like, known, 0);      // with some air around it if there is room
+  }
+  function shrink(boxes, W, H, off, like, known, gap) {
+    const mid = (b, n) => b.x + b.w / 2 - n.x - n.w / 2, items = {}, list = boxes.map(b => ({...b}));
+    list.forEach(b => {
+      if (!['desc', 'item', 'upc'].includes(b.kind)) return;
+      const n = b.natural, own = b.key[0] !== 'x', d = like.find(x => x.key === b.key) || b, dx = mid(d, d.natural), dy = d.y - d.natural.y, path = [];
+      const std = Math.min(b.s, 1), least = Math.min(std, 5 / b.pt), down = (from, to, t) => { for (let v = from - 0.05; v > to; v -= 0.05) path.push([v, t]); if (to < from) path.push([to, t]); };
+      down(b.s, std, 1);
+      if (own && (Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01)) [0.75, 0.5, 0.25, 0].forEach(t => path.push([std, t]));
+      down(std, least, own ? 0 : 1);
+      items[b.key] = {b, at: -1, s: b.s, path, put: ([s, t]) => { const w = n.w * s; Object.assign(b, {x: n.x + n.w / 2 + dx * t - w / 2, y: n.y + dy * t, w, h: n.h * s}); return [dx * t, dy * t, s, n.x + n.w / 2, n.y]; }};
+    });
+    const more = i => i && i.at + 1 < i.path.length;
+    for (;;) {
+      const ids = Object.keys(fitProblems(list, W, H, known, gap)).map(id => id.split('+').map(k => items[k]).filter(Boolean)).filter(p => p.length);
+      if (!ids.length) break;
+      const go = new Set();
+      ids.forEach(p => { const can = p.filter(more), top = Math.max(...can.map(i => i.s)); can.filter(i => i.s > top - 0.01).forEach(i => go.add(i)); });      // the bigger of two gives way
+      if (!go.size) return null;
+      go.forEach(i => { i.at++; i.s = i.path[i.at][0]; i.o = i.put(i.path[i.at]); });
+    }
+    const offs = {...off}, keys = Object.keys(items).filter(k => items[k].o), r3 = n => Math.round(n * 1000) / 1000;
+    keys.forEach(k => { const o = items[k].o.map(r3); if (o[2] !== 1) offs[k] = o; else if (o[0] || o[1]) offs[k] = o.slice(0, 2); else delete offs[k]; });
+    return keys.length ? {offs, keys} : null;
+  }
+
+  function fittedText(keys) {
+    const n = [...new Set(keys.map(k => THING[k] || 'added text'))], t = n.length > 1 ? n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1] : n[0];
+    return `The ${t} ${n.length > 1 ? 'were' : 'was'} changed to fit this label. Check the picture.`;
   }
 
   /* The design with one row's details: {spec, errors: [{k, msg}], warns: [{k, msg}]}. */
@@ -198,7 +237,7 @@
     });
     return {shared: [...shared], rows: out};
   }
-  return {COLS, NAMES, MAX_ROWS, sizeOf, upcTrouble, swap, rowSpec, sameOnAll, withLayout, boxesFrom, fitProblems, check};
+  return {COLS, NAMES, MAX_ROWS, sizeOf, upcTrouble, swap, rowSpec, sameOnAll, withLayout, boxesFrom, fitProblems, fitText, fittedText, check};
 });
 
 /* ---------------------------------------------------------------- the window ---------------------------------------------------------------- */
@@ -217,15 +256,32 @@ if (typeof document !== 'undefined') (function () {
     const at = el('measure'); at.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${r.W} ${r.H}" width="${r.W}" height="${r.H}" font-family="${E.FONT}">${r.inner}</svg>`;
     const kinds = Object.fromEntries(r.xtra.map(x => [x.id, x.k])), out = [...at.querySelectorAll('g[data-obj]')].map(g => {
       const key = g.dataset.obj, b = g.getBBox(), [dx = 0, dy = 0, s = 1, ox = 0, oy = 0] = r.off[key] || [];
-      return {key, kind: kinds[key] || key, x: ox + (b.x - ox) * s + dx, y: oy + (b.y - oy) * s + dy, w: b.width * s, h: b.height * s};
+      const t = g.querySelector('text');
+      return {key, kind: kinds[key] || key, natural: {x: b.x, y: b.y, w: b.width, h: b.height}, s, pt: t ? t.getAttribute('font-size') / E.PT : 0, x: ox + (b.x - ox) * s + dx, y: oy + (b.y - oy) * s + dy, w: b.width * s, h: b.height * s};
     });
     at.innerHTML = ''; return out;
   }
-  const trouble = (r, known) => X.fitProblems(boxes(r), r.W, r.H, known);
+  const lookOf = r => r.inner + r.W + 'x' + r.H;
+  /* Every row as it will be printed: checked, and its text shrunk where it doesn't fit. A layout someone edited is left as it is.
+     w.fitted: what was shrunk. */
+  function checked(taken) {
+    const res = X.check(M.design, readRows(), {inlays: M.inlays, render, taken});
+    bodies().forEach((tb, i) => {
+      const w = res.rows[i]; if (!w || tb.layout) return;
+      const look = lookOf(w.r);
+      if (!tb.fit || tb.fit.look !== look) {
+        const b = boxes(w.r), like = w.r.W === M.size.W && w.r.H === M.size.H ? M.boxes : b;
+        tb.fit = {look, to: X.fitText(b, w.r.W, w.r.H, w.r.off, like) || X.fitText(b, w.r.W, w.r.H, w.r.off, like, M.known)};
+      }
+      const to = tb.fit.to; if (!to) return;
+      w.spec.fields.offs = Object.keys(to.offs).length ? JSON.stringify(to.offs) : ''; w.r = render(w.spec); w.fitted = to.keys;
+    });
+    return res;
+  }
   /* What doesn't fit on a row's label. */
   function unfit(tb, w) {
-    const look = (tb.layout ? 'own ' : '') + w.r.inner + w.r.W + 'x' + w.r.H;
-    if (tb.look !== look) { tb.look = look; tb.trouble = trouble(w.r, tb.layout ? {} : M.known); }
+    const look = (tb.layout ? 'own ' : '') + lookOf(w.r);
+    if (tb.look !== look) { tb.look = look; tb.trouble = X.fitProblems(boxes(w.r), w.r.W, w.r.H, tb.layout ? {} : M.known); }
     return [...Object.values(tb.trouble).map(x => x.msg), ...w.small];
   }
 
@@ -235,7 +291,7 @@ if (typeof document !== 'undefined') (function () {
     if (!d.inlays.length) { try { d.inlays = await api('/api/inlays'); } catch (e) { return toast(e.message, true); } }
     await Promise.all(E.fontsUsed(d.spec).map(fonts.load));
     if (d.spec.fields.customer !== (M.design && M.design.fields.customer)) { M.taken = {}; M.asked = new Set(); }
-    M.design = d.spec; M.inlays = d.inlays; M.known = {}; bodies().forEach(tb => { tb.look = ''; });      // measured again, against the design as it is now
+    M.design = d.spec; M.inlays = d.inlays; M.known = {}; bodies().forEach(tb => { tb.look = ''; tb.fit = null; });      // measured again, against the design as it is now
     el('cols').innerHTML = '<col style="width:40px"><col style="width:134px">' + X.COLS.map(c => `<col style="width:${c.w + 6}px">`).join('') + '<col style="width:34px">';
     table.style.width = (40 + 134 + 34 + X.COLS.reduce((t, c) => t + c.w + 6, 0)) + 'px';
     el('head').innerHTML = '<th class="bn" scope="col">#</th><th scope="col">Label</th>' + X.COLS.map(c => `<th scope="col">${c.label}</th>`).join('') + '<th class="bx" aria-label="Remove row"></th>';
@@ -243,7 +299,7 @@ if (typeof document !== 'undefined') (function () {
     el('design').innerHTML = `<b>Design:</b> ${esc([f.customer.trim() || 'no customer yet', f.desc.trim(), `${z.size.w} x ${z.size.h} in`, f.inlay, z.scheme].filter(Boolean).join(' · '))}`
       + (same.length ? `<br><b>Same on every proof:</b> ${same.map(([k, t]) => `${esc(k)} "${esc(short(t))}"`).join(', ')}` : '');
     if (!bodies().length) addRows(6);
-    el('msg').textContent = ''; openOv('ov-many'); M.known = trouble(render(d.spec)); validate();
+    el('msg').textContent = ''; openOv('ov-many'); { const r = render(d.spec); M.boxes = boxes(r); M.size = {W: r.W, H: r.H}; M.known = X.fitProblems(M.boxes, r.W, r.H); } validate();
     const own = Object.values(M.known).map(x => x.msg);      // rows are only told when theirs is worse
     if (own.length) el('design').innerHTML += `<div class="mp-own"><b>On the design itself:</b> ${esc(own.join('. '))}. Every row starts from that.</div>`;
     const first = table.querySelector('tbody:not(.done) input'); if (first) first.focus();
@@ -282,7 +338,7 @@ if (typeof document !== 'undefined') (function () {
   /* w.held: the wording doesn't fit and nobody has said yet that it is right, so its PDF waits.
      quiet: leave the message at the bottom as it is */
   function validate(quiet) {
-    const all = bodies(), res = X.check(M.design, readRows(), {inlays: M.inlays, render, taken: M.taken});
+    const all = bodies(), res = checked(M.taken);
     let ready = 0, bad = 0, look = 0;
     el('shared').hidden = !res.shared.length;
     el('shared').innerHTML = res.shared.length ? `<b>Fix this on the design first.</b> Close this window to change it; your rows stay.<ul>${res.shared.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '';
@@ -303,6 +359,7 @@ if (typeof document !== 'undefined') (function () {
       if (w.held && !w.errors.length) bn.className = 'bn look';
       const lines = (list, c) => [...new Set(list.map(x => x.msg))].map(m => `<span class="${c}">${esc(m)}.</span>`).join('').replace(/\.\.<\/span>/g, '.</span>');
       note(tb, (tb.failed ? `<span class="e">Not made: ${esc(tb.failed)}</span>` : '') + lines(w.errors, 'e') + lines(fit.map(msg => ({msg})), 'w') + lines(w.warns, 'w')
+        + (w.fitted ? `<span class="k">${esc(X.fittedText(w.fitted))}</span>` : '')
         + (w.held ? '<span><button type="button" class="btn sm" data-do="edit">Edit layout</button><button type="button" class="btn sm" data-do="accept">Use it as it is</button></span>' : ''));
     });
     if (!quiet) el('msg').textContent = !ready && !bad && !look ? '' : `${ready} ready` + (look ? `, ${look} where the wording doesn't fit` : '') + (bad ? `, ${bad} with something to fix` : '');
@@ -329,7 +386,7 @@ if (typeof document !== 'undefined') (function () {
       if (spec) {
         tb.layout = spec;
         Object.entries(X.boxesFrom(w.spec, spec, M.inlays)).forEach(([k, v]) => { tb.querySelector(`[data-k="${k}"]`).value = v; });
-        const now = X.check(M.design, readRows(), {inlays: M.inlays, render}).rows[bodies().indexOf(tb)];
+        const now = checked().rows[bodies().indexOf(tb)];
         if (now) { unfit(tb, now); tb.accepted = tb.look; }
       }
       validate(); tb.scrollIntoView({block: 'nearest'}); const again = tb.querySelector('.mp-lay'); if (again) again.focus();
@@ -385,7 +442,7 @@ if (typeof document !== 'undefined') (function () {
   table.addEventListener('click', e => {
     const b = e.target.closest('button'), tb = b && b.closest('tbody'); if (!tb) return;
     if (b.closest('.bx')) { tb.remove(); if (!bodies().length) addRows(1); number(); validate(); return; }
-    const w = X.check(M.design, readRows(), {inlays: M.inlays, render}).rows[bodies().indexOf(tb)];
+    const w = checked().rows[bodies().indexOf(tb)];
     if (w && b.dataset.do === 'accept') { unfit(tb, w); tb.accepted = tb.look; validate(); }
     else if (w && b.dataset.do === 'edit') editRow(tb, w);
     else if (w && !done(tb)) ask({title: w.item || 'Label', html: `<div class="mp-big">${E.proofArt(w.r, drawing(w.spec))}</div>`, ok: 'Close', look: true});

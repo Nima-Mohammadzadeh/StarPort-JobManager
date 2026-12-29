@@ -125,3 +125,18 @@ test('text that had to get too small is reported apart from the other warnings',
   const w = one(row(1, {desc: 'A very long product name that can not be read any more at the size it needs to fit on two lines of this label'}));
   assert.strictEqual(errs(w), ''); assert.match(w.small.join(), /Text had to drop/); assert.deepStrictEqual(one(row(1)).small, []);
 });
+test('text that does not fit is shrunk, and stays centered', () => {
+  const W = 176, H = 72, box = (key, y, w, h, s = 1, move = 0) => ({key, kind: key, natural: {x: 88 - w / 2, y, w, h}, s, pt: 5, x: 88 + move - w * s / 2, y, w: w * s, h: h * s});
+  const epc = {key: 'epc', kind: 'epc', natural: {x: 140, y: 36, w: 26, h: 26}, s: 1, pt: 0, x: 140, y: 36, w: 26, h: 26};
+  const middle = o => o[3] + o[0], fit = (b, off, like, known) => M.fitText(b, W, H, off, like, known);
+  const design = [box('desc', 14, 30, 8, 2), box('item', 32, 20, 8), epc];
+  assert.strictEqual(fit([box('desc', 14, 30, 8, 2), box('item', 32, 20, 8), epc], {}, design), null, 'one that fits is left alone');
+  const long = fit([box('desc', 10, 90, 20, 2), box('item', 33, 20, 8), epc], {epc: [1, 1]}, design), d = long.offs.desc;
+  assert.deepStrictEqual([long.keys, middle(d), long.offs.epc], [['desc'], 88, [1, 1]]);
+  assert.ok(d[2] > 1 && d[2] < 1.25 && 10 + d[1] + 20 * d[2] <= 33.76, 'as big as fits above the item number');
+  const aside = [box('desc', 14, 30, 8, 2, 6), box('item', 32, 20, 8), epc];
+  assert.strictEqual(middle(fit([box('desc', 10, 90, 20, 2, 6), box('item', 33, 20, 8), epc], {}, aside).offs.desc), 94, 'where the design has it');
+  assert.strictEqual(fit([epc, {...epc, key: 'bc', kind: 'bc'}], {}), null, 'a barcode and the EPC mark are never changed');
+  assert.strictEqual(fit([{...box('x1', 40, 100, 8), kind: 'item'}, epc], {}), null, 'nothing goes under 5 pt');
+  assert.match(M.fittedText(['desc', 'item']), /^The description and item number were/);
+});

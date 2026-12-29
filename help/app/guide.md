@@ -188,7 +188,7 @@ Every row gets the same checks as a label you type. Rows with something in red a
 
 An empty size, description, inlay or first serial uses the design's, shown in gray. An empty item number or UPC stays empty, so the design's own is never printed on another item. Text on the label with the design's item number or UPC in it gets the row's. **Same on every proof** lists what doesn't change.
 
-A row is held when its text runs off the label, runs into something else or gets too small. Edit its layout, or press **Use it as it is** when it looks right. **Edit layout** changes that label only. To change every label, close the window and change the design; your rows stay.
+Text that is too big for a row's label is made smaller until it fits, and stays centered where the design has it. The row says so. A row is held only when that isn't enough. Edit its layout, or press **Use it as it is** when it looks right. **Edit layout** changes that label only. To change every label, close the window and change the design; your rows stay.
 
 If a PDF can't be made, the label is kept as a draft. Press **Make PDFs** again to retry.
 
