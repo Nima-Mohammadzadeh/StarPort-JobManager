@@ -72,7 +72,6 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Proof builder: size S starts with inlay EOS-430-M730, the one on the stock list, instead of EOS-430.
 - Settings, Inlays: adding an inlay that is already listed under another spelling says so.
 - The first start after this update upgrades the database to version 19 and saves a copy of it first. 4.2.0 and older can't open the upgraded database.
-- Pages and lists are sent compressed, so they load faster on other PCs. The Jobs page goes from about 620 KB to 170 KB.
 - Jobs list grouped by customer: the name opens the customer's page. The arrow and the rest of the bar still fold the group.
 - Adding a template to a job no longer overwrites a different file with the same name. The old one is kept in the Print folder, under _Previous versions.
 =======
@@ -80,15 +79,22 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ### Fixed
 - Settings, Inlays: the inlays that 4.2.0 listed twice, turned the other way or under a second name, are listed once. One that a job, a proof or the stock list uses stays, and so does one you changed. AD SONIC M830 has its drawing.
 - The Inlay boxes offer each inlay once, however it was typed on a job.
+- Roll tracking: opening a job during a background refresh could switch back to the job before it.
+- A UPC scanned into Quantity is refused in New job, Batch add, Add data and Tools, before any serials are taken. One job can have at most 9,999,999 labels.
+- Batch add: the reason a row was not created stays on the row.
+- Batch add: a row that wasn't created keeps its red note saying why. The note disappeared right away for anything but a repeated ticket.
+
+## [4.2.1] - 2026-12-29
+
+### Changed
+- Pages and lists are sent compressed, so they load faster on other PCs. The Jobs page goes from about 620 KB to 170 KB.
+
+### Fixed
 - Priority list: deleting a job that is on the list closes the gap it left, so the numbers no longer skip.
 - Priority list: a new order that can't be read is refused, and jobs left out of one keep their place in line.
 - Templates: a rename is saved even when an older version in `_Previous versions` can't be renamed, and the app says how many stayed under the old name. Before, the file was renamed but the app lost track of it until the next rescan.
 - New job: a template or number the app can't read is refused before the job number, folder and serials are taken.
 - Edit job, Priority list, Batch add and Tools: a value of the wrong kind gets a plain message instead of "Server error".
-- Roll tracking: opening a job during a background refresh could switch back to the job before it.
-- A UPC scanned into Quantity is refused in New job, Batch add, Add data and Tools, before any serials are taken. One job can have at most 9,999,999 labels.
-- Batch add: the reason a row was not created stays on the row.
-- Batch add: a row that wasn't created keeps its red note saying why. The note disappeared right away for anything but a repeated ticket.
 
 ## [4.2.0] - 2026-12-29
 
