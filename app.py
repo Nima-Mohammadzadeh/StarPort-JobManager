@@ -63,6 +63,7 @@ import host_stop
 from jobmanager import ready as READY
 from jobmanager import epc_sample as SAMPLE
 from jobmanager import attention as ATTN
+from jobmanager import run_together as TOGETHER
 from jobmanager.output.checklist_generator import generate_checklist_html
 from jobmanager.lists import CUSTOMERS, LABEL_SIZES, RIBBONS
 from jobmanager import stock_parts as STOCK
@@ -3634,6 +3635,38 @@ def api_priority_change():
                 log_activity(conn, "priority", job["id"], f"{job_label(job)} moved to #{ids.index(int(moved)) + 1} in priority")
         else:
             return err("Unknown action")
+        _bump_priority(conn)
+        conn.commit()
+    return api_priority()
+
+
+@app.route("/api/priority/together")
+def api_priority_together():
+    """Open jobs that use the same ribbon, label size and inlay and could sit next to each other in Priority.
+    ?skip=1,2 leaves those jobs out."""
+    skip = {int(i) for i in request.args.get("skip", "").split(",") if re.fullmatch(r"[0-9]{1,15}", i)}
+    with DB.connect() as conn:
+        found = TOGETHER.offers(conn, datetime.now(), skip)
+    return jsonify({"groups": [{k: v for k, v in o.items() if k != "order"} for o in found]})
+
+
+@app.route("/api/priority/together", methods=["POST"])
+def api_priority_put_together():
+    """{ids: [...], skip: [...]}: the jobs of one group from the list above, and the ones left out of it."""
+    data = json_body()
+    ids, skip = data.get("ids"), data.get("skip") or []
+    if not ids or not all(isinstance(v, list) and all(type(i) is int for i in v) for v in (ids, skip)):
+        return err("Choose which jobs to put together")
+    with DB.connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")                      # two PCs pressing at once: the second sees the first one's order
+        done = TOGETHER.put(conn, ids, datetime.now(), skip)
+        if not done:
+            return err("These jobs or the priority list changed just now, so nothing was moved. Look at the list again.", 409)
+        for j in done["jobs"]:
+            if j["rank"] != j["new_rank"]:
+                job = _load_job(conn, j["id"])
+                log_activity(conn, "priority", job["id"], f"{job_label(job)} put at #{j['new_rank']} in priority to run with the same "
+                                                          f"ribbon, label size and inlay")
         _bump_priority(conn)
         conn.commit()
     return api_priority()

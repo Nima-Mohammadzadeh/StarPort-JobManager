@@ -13,6 +13,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Jobs, Priority: **Run together** shows open jobs that use the same ribbon, label size and inlay. **Put together** places them next to each other in the list. A job never goes behind one that is due later.
+
 ## [4.2.0] - 2026-12-29
 
 ### Added

@@ -164,6 +164,17 @@ for i in range(50):
         for n in range(1, qty // lpr + 1):
             roll(jid, n, "complete", "Sam")
         status(jid, "Complete")
+# Priority > Run together: three jobs with the same ribbon, label size and inlay. Two are on the list with another job
+# between them, and 40202 isn't on it yet.
+for tk, cust, size, inlay, material, days, listed in (("40200", "Northwind Retail", "4 x 6", "Monza R6", "BOPP", 6, True),
+                                                      ("40203", "Hooli Home", "2 x 1", "Dogbone", "Paper", 9, True),
+                                                      ("40201", "Fabrikam Goods", "4 x 6", "Monza R6", "BOPP", 7, True),
+                                                      ("40202", "Acme Apparel", '4" x 6"', "Monza R6", "BOPP", 8, False)):
+    r = post("/api/jobs", {"customer": cust, "title": "Carton label", "job_ticket": tk, "upc": "012345678905", "quantity": 1500, "lpr": 500,
+                           "label_size": size, "inlay_type": inlay, "material": material,
+                           "due_date": (today + datetime.timedelta(days=days)).strftime("%m/%d/%y")})
+    if listed:
+        post("/api/priority", {"action": "add", "job_id": (r.get("job") or {}).get("id") or r.get("id")})
 print("seeded", ids)
 
 
