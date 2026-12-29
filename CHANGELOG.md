@@ -22,12 +22,16 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Jobs: tick several jobs, then print their roll sheets, add them to priority, put them on hold or change their due date together.
 - Jobs: a Due this week choice under Status, for open jobs due in the next 7 days.
 
+### Fixed
+- A UPC scanned into Quantity is refused in New job, Batch add, Add data and Tools, before any serials are taken. One job can have at most 9,999,999 labels.
+- Batch add: the reason a row was not created stays on the row.
+
+## [4.2.1] - 2026-12-29
+
 ### Changed
 - Pages and lists are sent compressed, so they load faster on other PCs. The Jobs page goes from about 620 KB to 170 KB.
 
 ### Fixed
-- A UPC scanned into Quantity is refused in New job, Batch add, Add data and Tools, before any serials are taken. One job can have at most 9,999,999 labels.
-- Batch add: the reason a row was not created stays on the row.
 - Priority list: deleting a job that is on the list closes the gap it left, so the numbers no longer skip.
 - Priority list: a new order that can't be read is refused, and jobs left out of one keep their place in line.
 - Templates: a rename is saved even when an older version in `_Previous versions` can't be renamed, and the app says how many stayed under the old name. Before, the file was renamed but the app lost track of it until the next rescan.
