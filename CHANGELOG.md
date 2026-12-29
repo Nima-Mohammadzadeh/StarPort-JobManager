@@ -17,6 +17,18 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Printer line-up: a new screen with a column for each printer, showing what is running and which rolls come next. Drag a job, or one roll, to a printer or to a new place in line. Move does the same without dragging.
 - Roll tracking: a lined-up roll has its printer already picked, and finishing a roll says what is next on that printer.
 
+## [4.1.0] - 2026-12-29
+
+### Added
+- New job, Batch add and the Encoding database tool: choose the EPC filter value, 0 to 7. It stays on 1 (item sold at checkout) unless changed. Use 2 for a full case. Added data, rebuilt files, the sample check, the roll sheet and the checklist follow the job's value.
+- UPC boxes also take a 14-digit GTIN, the number on a case label. Its data file, rolls and serial numbers work like a UPC's, with a serial series of its own.
+- Proof builder: choose the filter value for UPC labels. A proof started from a job uses the job's value.
+
+### Removed
+- The `seed_serials` tool in the `tools` folder, which recorded serials used before Job Manager. To record them now, use Tools, then Serial numbers.
+
+## [4.0.0] - 2026-12-29
+
 ### Changed
 - Settings: Tablets and handhelds is now Encoder names. The names are kept.
 
