@@ -4,6 +4,7 @@ local_defaults() points a test's copy of the app at its own folder. block() is t
 network paths look unplugged, and opening, listing or changing anything there is stopped and noted in TRIED (conftest.py fails the test)."""
 import glob
 import os
+import pathlib
 import re
 import shutil
 import sys
@@ -63,6 +64,9 @@ def block():
         if _real_stat in known:
             known.add(stat)
     os.stat = stat
+    accessor = getattr(pathlib, "_NormalAccessor", None)   # Python 3.10: pathlib kept its own copy of os.stat, so Path.exists()
+    if accessor is not None and accessor.stat is _real_stat:    # really asked the missing server, which now and then answers
+        accessor.stat = staticmethod(stat)                 # with an error pathlib doesn't take for "not there"
     _wrap(os, "lstat", refuse)
     _wrap(os, "access", lambda p: False)
     _wrap(shutil, "disk_usage", refuse)
