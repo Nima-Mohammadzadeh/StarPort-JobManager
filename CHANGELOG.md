@@ -14,6 +14,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ## [Unreleased]
 
 ### Added
+- Proofs: **Many from this design** makes a proof for each item from one label. Paste item numbers, UPCs and sizes from Excel. Every row gets the same checks as a label you type, and shows its own picture before the PDFs are made. A label whose wording doesn't fit waits until you edit its layout or say it is right.
 - Proof builder: pick the rewind orientation (print on the outside or inside of the roll, and which edge comes off first). The proof shows a picture of the customer's own label coming off the roll.
 - Proof builder: set the size of the numbers under a barcode. Click the barcode and press **Aa**. The bars keep their width.
 - Jobs: **Change proof** in a job swaps its proof for another one, and moves the old PDF to Replaced in the job's Proof folder so it isn't used by mistake. **Revise proof** opens the job's proof in the builder to change what is on it.

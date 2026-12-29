@@ -1862,6 +1862,17 @@ def api_proof_save_draft():
     return out if isinstance(out, tuple) else jsonify(out)
 
 
+@app.route("/api/proofs/taken", methods=["POST"])
+def api_proofs_taken():
+    """Which of these items the customer already has a proof for. Reads only; it is a POST because the list can be long."""
+    d = json_body()
+    items = d.get("items")
+    if not isinstance(items, list) or len(items) > 200 or not all(isinstance(i, str) for i in items):
+        return err("That is not a list of items.")
+    with DB.connect() as conn:
+        return jsonify({"taken": PLIB.taken(conn, d.get("customer"), items)})
+
+
 @app.route("/api/proofs/versions/<int:vid>/make-pdf", methods=["POST"])
 def api_proof_make_pdf(vid):
     d = request.get_json(silent=True)
