@@ -7,6 +7,7 @@ match. Finished and archived jobs count. Cancelled jobs are listed, but are in n
 import json
 import re
 
+from jobmanager import customer_names as NAMES
 from jobmanager import holds as HOLDS
 from jobmanager.attention import due_iso
 from jobmanager.proofs import proof_library as PLIB
@@ -26,7 +27,9 @@ def po_key(po):
 
 
 def same_customer(a, b):
-    """Both named and the same. customers_fit() also accepts a blank, which would join two customers' POs here."""
+    """Both named and the same, names a person joined included. customers_fit() also accepts a blank, which would join two
+    customers' POs here."""
+    a, b = NAMES.current(a), NAMES.current(b)
     ka, kb = PLIB.customer_key(a), PLIB.customer_key(b)
     return ka == kb if ka and kb else str(a or "").strip().casefold() == str(b or "").strip().casefold()
 
