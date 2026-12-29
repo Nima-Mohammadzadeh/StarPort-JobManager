@@ -18,6 +18,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - UPC boxes also take a 14-digit GTIN, the number on a case label. Its data file, rolls and serial numbers work like a UPC's, with a serial series of its own.
 - Proof builder: choose the filter value for UPC labels. A proof started from a job uses the job's value.
 
+## [4.0.0] - 2026-12-29
+
 ### Changed
 - Settings: Tablets and handhelds is now Encoder names. The names are kept.
 
