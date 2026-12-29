@@ -24,6 +24,16 @@ The list on **Jobs** shows what is stuck: rolls left running overnight, finished
 
 **Hidden** brings a line back early.
 
+### Due date calendar {#calendar}
+
+**Calendar** shows the week's jobs on the day they are due. Each day says how many labels its open jobs need. The bar compares the days, and its green part is already encoded.
+
+1. To change a due date, drag the job to another day. **Undo** at the top puts it back.
+2. For another week, hold the job over **‹** or **›** until the week changes, then drop it on a day.
+3. On a tablet, or to type a date, press **Move**.
+
+Late jobs from other weeks and jobs with no due date are on the left. Saturday and Sunday only show when a job is due then. Click a job's ticket to open it.
+
 ### Job details {#job-details}
 
 Click a job to open it on the right.
