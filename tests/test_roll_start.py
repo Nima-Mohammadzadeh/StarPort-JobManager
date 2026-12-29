@@ -173,3 +173,23 @@ def test_a_case_label_job_checks_its_filter_value(jm, cl):
     assert epc.startswith("3054") and _tag(cl, jid, epc)["ok"] and _tag(cl, jid, epc[-5:])["ok"]
     wrong = _tag(cl, jid, "3034" + epc[4:])                                                       # the same serial, as an item
     assert not wrong["ok"] and "Wrong EPC filter value" in wrong["message"]
+
+
+@pytest.mark.parametrize("how", ["printer", "status"])
+def test_the_checks_come_before_the_data_file(jm, cl, how):
+    """A start on a printer that had another data file asks for both, one after the other (printer_loads.py)."""
+    jid = _job(jm, qty_db=50)
+    if how == "status":                                 # this way of starting knows the printer from the roll
+        with jm.db.connect() as c:
+            c.execute("UPDATE job_rolls SET printer='P1' WHERE job_id=?", (jid,)); c.commit()
+    first = _start(cl, jid, 1, SKIP, how)
+    if first.status_code == 409:                        # nothing is known about this printer yet
+        assert _start(cl, jid, 1, SKIP, how, loaded=first.get_json()["load"]["file"]).status_code == 200
+    r = _start(cl, jid, 2, None, how)
+    assert r.status_code == 409 and "start_checks" in r.get_json() and "load" not in r.get_json()
+    r = _start(cl, jid, 2, SKIP, how)
+    assert r.status_code == 409 and r.get_json()["load"]["label"] == "DB2" and "start_checks" not in r.get_json()
+    assert _rolls(cl, jid)[1]["status"] == "pending"
+    assert _start(cl, jid, 2, SKIP, how, loaded=r.get_json()["load"]["file"]).status_code == 200
+    assert _rolls(cl, jid)[1]["status"] == "running"
+    assert "DB2 loaded" in _history(cl, jid)[0] and "No scanner here" in _history(cl, jid)[0]
