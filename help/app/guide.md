@@ -46,6 +46,8 @@ Click a job to open it on the right.
 
 The filter value can't be changed after the job is made, because the data file already has it. Cancel the job and make a new one.
 
+**Overage %** may show what earlier jobs of the same material and label size lost, and suggest a number. Press **Use** to take it, or keep your own. It needs five finished jobs where every stop has a **Damaged labels** count, so type 0 when none were damaged.
+
 GO2, CDO, Venture Research and Excelta jobs get their customer data sheet by themselves.
 
 Then close the [Ready to run](#help/guide/ready) checks.

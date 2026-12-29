@@ -2179,6 +2179,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
         <label class="f">Labels per roll<input class="i" id="n-lpr" type="number" min="1"></label>
         <label class="f" id="n-qtydb-wrap">Qty per DB file<input class="i" id="n-qtydb" type="number" min="1" placeholder="One file"></label>
       </div>
+      <div class="ribbon-call" id="n-ov-msg" aria-live="polite"></div>
       <div id="n-attach-row" hidden><label class="f">Attach files<input class="i" type="file" id="n-files" multiple>
         <span class="hint">Optional: customer data, art or instructions, saved in the job's Data folder.</span></label></div>
       <div class="tpl-box"><div class="tpl-head"><p class="nj-sec">Proof</p></div><div class="pj" id="n-proof" aria-live="polite"></div></div>
@@ -4898,7 +4899,7 @@ function useProofRibbon() {
 }
 function ribbonPreview(p) {
   const size = p === 'n' ? N('size').value : $('#e-label_size').value;
-  if (p === 'n') { proofRibbonCheck(); syncRibbonPick(); }
+  if (p === 'n') { proofRibbonCheck(); syncRibbonPick(); overageLook(); }
   let r = ribbonFor($('#' + p + '-material').value, size, $('#' + p + '-colored').checked ? $('#' + p + '-rcolor').value : '');
   const typed = $('#' + p + '-ribbon').value.trim();
   if (p === 'e') $('#e-ribbon').placeholder = r ? 'Automatic: ' + r.code : 'Automatic';
@@ -4909,6 +4910,35 @@ function ribbonPreview(p) {
   }
   $('#' + p + '-rcall').innerHTML = r ? 'Ribbon for this job: ' + ribbonHtml(r) : '<span class="rb-miss">Pick the material to see which ribbon this job needs.</span>';
 }
+/* overage-suggest:start */
+/* The line under Overage % in New job: what jobs of this material and size lost, and the overage that covers most of them. */
+function overageSay(s, label, now) {
+  const set = +now || 0;
+  return {text: `The last ${s.jobs} ${label} jobs with every stop's damaged labels counted lost ${s.average}% on average, ${s.most}% at most.`,
+    use: set === s.overage ? null : s.overage, tail: set === s.overage ? `${s.overage}% covers most of them.` : ''};
+}
+/* overage-suggest:end */
+let N_OVER = null, N_OVER_FOR = '';   // the suggestion shown, and the material and size it is for
+function overageDraw() {
+  const out = $('#n-ov-msg');
+  if (!N_OVER) { out.innerHTML = ''; return; }
+  const say = overageSay(N_OVER, `${N('material').value} ${N('size').value.trim()}`, N('ov').value);
+  out.innerHTML = esc(say.text) + (say.use === null ? ' ' + esc(say.tail) : ` <a href="#" onclick="overageUse();return false">Use ${say.use}%</a>`);
+}
+function overageUse() { N('ov').value = N_OVER.overage; N('ov').dispatchEvent(new Event('input')); N('ov').focus(); }
+const overageLoad = debounce(async key => {
+  let d;
+  try { d = await api('/api/overage?' + key); } catch (_) { return; }          // only a hint: New job works without it
+  if (key === N_OVER_FOR) { N_OVER = d.suggestion; overageDraw(); }
+}, 250);
+function overageLook() {
+  const material = N('material').value, size = N('size').value.trim(), key = material && size ? new URLSearchParams({material, label_size: size}).toString() : '';
+  if (key === N_OVER_FOR) return;
+  N_OVER_FOR = key; N_OVER = null; overageDraw();
+  if (key) overageLoad(key);
+}
+N('ov').addEventListener('input', overageDraw);
+
 function setRibbonFields(p, material, color) {
   $('#' + p + '-material').value = material || ''; $('#' + p + '-colored').checked = !!color;
   const sel = $('#' + p + '-rcolor');
@@ -4923,6 +4953,7 @@ function setRibbonFields(p, material, color) {
 function openNewJob() {
   ['ticket', 'due', 'customer', 'title', 'size', 'inlay', 'part', 'ribbon', 'po', 'notes', 'upc', 'qty', 'lpr', 'qtydb', 'tq', 'start'].forEach(k => N(k).value = '');
   N_RIB_OTHER = false; N_STOCK = null; N_STOCK_FILLED = {size: '', inlay: ''}; $('#n-part-msg').textContent = ''; $('#n-part-msg').className = 'fieldmsg stockmsg';
+  N_OVER = null; N_OVER_FOR = ''; overageDraw();
   N_PROOF = null; N_JP = N_JPICK = null; N_JNONE = false; njProofDraw(); setRibbonFields('n', '', ''); setRibbonKind('n', false, true);
   fillSheetOptions(); N('sheet').value = ''; N_SHEET_AUTO = ''; N_AUTO_SPECIAL = false;
   N('ov').value = META.settings.default_overage_pct && +META.settings.default_overage_pct ? META.settings.default_overage_pct : '';

@@ -25,6 +25,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Settings, Printers: a switch to turn the roll start checks off.
 - Printer line-up: each printer's column counts the labels and label jams since it was cleaned, and says when cleaning is close or due. Cleaned records who did it; Undo takes it back the same day.
 - Settings, Printers: how many labels a printer runs between cleanings. It starts at 50,000, and 0 turns it off.
+- New job: once five finished jobs of the same material and label size have every stop's damaged labels counted, a line under Overage % says what they lost and suggests an overage. You still choose the number.
 
 ### Changed
 - The first start after this update upgrades the database to version 19 and saves a copy of it first. 4.2.0 and older can't open the upgraded database.
