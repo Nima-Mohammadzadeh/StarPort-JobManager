@@ -3901,7 +3901,7 @@ function jobProofHtml(s) {
   return `<div class="pj"><p class="${t.tone}">${esc(t.text)}</p>${t.who ? `<p>${esc(t.who)}</p>` : ''}${s.suggested ? '<p class="sub">Used for this customer and item before. Choose it to use it here.</p>' : ''}
     ${ok && !['found', 'revising', 'added'].includes(s.job_status) ? '<p class="sub">It is not in this job\'s Proof folder yet.</p>' : ''}
     <div class="acts">${s.proof_id ? b('Open proof', `openProof(${s.proof_id})`) : ''}${s.suggested ? b('Use this proof', `jobProofSet(${s.proof_id})`) : ''}
-      ${s.proof_id || archived ? '' : b('Build a proof', 'jobProofBuild()')}${archived ? '' : b(s.chosen ? 'Change proof' : 'Choose proof', 'jobProofChoose()')}
+      ${s.proof_id || archived ? '' : b('Build a proof', 'jobProofBuild()')}${archived ? '' : b(s.chosen || s.proof_id && !s.suggested ? 'Change proof' : 'Choose proof', 'jobProofChoose()')}${s.proof_id && !s.suggested && !archived ? b('Revise proof', `proofRevise(${s.proof_id}, ${CURRENT.job.id})`) : ''}
       ${s.chosen && !archived ? b("Don't use this proof", 'jobProofSet(null)') : ''}
       ${ok && !archived && !s.suggested && !['found', 'added'].includes(s.job_status) ? b('Get approved proof', 'jobProofGet(this)') : ''}</div></div>`;
 }

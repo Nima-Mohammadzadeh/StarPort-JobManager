@@ -35,6 +35,8 @@ window.LabelEditor = function (host) {
   function announce(t) { host.live.textContent = ''; setTimeout(() => { host.live.textContent = t; }, 30); }
   function note(t) { hint.textContent = t; hint.hidden = false; clearTimeout(noteT); noteT = setTimeout(() => { if (!ARM) hint.hidden = true; }, 6000); }
 
+  /* a barcode with numbers under it: {pt, max}, the size they are drawn at and the biggest that fits, before the barcode's own scale */
+  const digitsOf = key => (host.result().digits || {})[key];
   const isText = key => { const x = getXtra().find(y => y.id === key); return ['desc', 'item', 'upc'].includes(x ? x.k : key); };
 
   /* ---------- after each drawing: the frame, handle and corner buttons of every item ---------- */
@@ -52,17 +54,17 @@ window.LabelEditor = function (host) {
       if (!b.width && !b.height) return;
       const key = g.dataset.obj, x = xs.find(y => y.id === key), o = off[key], sc = (o && o[2]) || 1, hs = 9 * k / sc;
       g.setAttribute('tabindex', '0'); g.setAttribute('role', 'button');
-      g.setAttribute('aria-label', `${x ? 'Added ' + EXTRA[x.k] : ITEM[key]} on the label. Arrow keys move it, plus and minus resize, Delete removes.${isText(key) ? ' Enter edits the text.' : ''}`);
+      g.setAttribute('aria-label', `${x ? 'Added ' + EXTRA[x.k] : ITEM[key]} on the label. Arrow keys move it, plus and minus resize, Delete removes.${isText(key) ? ' Enter edits the text.' : digitsOf(key) ? ' Enter sets the size of its numbers.' : ''}`);
       g.insertBefore(make('rect', {x: b.x - p, y: b.y - p, width: b.width + 2 * p, height: b.height + 2 * p}, 'hit'), g.firstChild);
       const right = b.x + b.width + p, low = b.y + b.height + p;
       g.appendChild(make('circle', {cx: right, cy: low, r: hs}, 'rh rhhit'));
       g.appendChild(make('rect', {x: right - hs / 2, y: low - hs / 2, width: hs, height: hs}, 'rh'));
       const corner = (cls, cx, cy) => {
         const n = make('g', {transform: `translate(${cx} ${cy}) scale(${6.4 * k / sc / 8})`}, cls);
-        n.innerHTML = `<title>${BTN[cls][0]}</title><circle class="wide" r="20"/><circle r="8"/>${BTN[cls][1]}`; g.appendChild(n);
+        n.innerHTML = `<title>${cls === 'fz' && digitsOf(key) ? 'Size of the numbers' : BTN[cls][0]}</title><circle class="wide" r="20"/><circle r="8"/>${BTN[cls][1]}`; g.appendChild(n);
       };
       if (o) corner('rb', right, b.y - p);
-      if (isText(key) && g.querySelector(':scope>text')) corner('fz', b.x - p, b.y - p);
+      if (isText(key) ? g.querySelector(':scope>text') : digitsOf(key)) corner('fz', b.x - p, b.y - p);
       corner('tr', b.x - p, low);
     });
     markSel(); markAct(!KFOCUS); focusItem();
@@ -197,7 +199,7 @@ window.LabelEditor = function (host) {
     if (b.classList.contains('rb')) { put(key, null); host.draw(); } else if (b.classList.contains('tr')) remove(key); else editText(b, key);
   });
   stage.addEventListener('dblclick', e => {
-    const g = ACT && host.active() && !ARM && isText(ACT) && itemEl(ACT), b = g && boxOf(g, getOffs()); if (!b) return;
+    const g = ACT && host.active() && !ARM && (isText(ACT) || digitsOf(ACT)) && itemEl(ACT), b = g && boxOf(g, getOffs()); if (!b) return;
     const [x, y] = point(svgOf(), e); if (x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) editText(g, ACT);
   });
   /* The active item's buttons stay put while the pointer moves toward them. */
@@ -237,20 +239,39 @@ window.LabelEditor = function (host) {
     if (!pop) return; const p = pop; pop = null; p.el.remove();
     if (revert && JSON.stringify(f()) !== JSON.stringify(p.was)) { Object.assign(f(), p.was); host.fill(); host.draw(); }
   }
-  function editText(btn, key) {
+  /* The numbers under a barcode: only their size changes, never the bars' width. An empty box puts the standard size back. */
+  function editDigits(btn, key) {
+    const scale = () => (getOffs()[key] || [])[2] || 1, shown = n => (n * scale()).toFixed(1);
+    const d = openPop(btn, 'Size of the barcode numbers', `<label>Number size <input class="i" type="number" min="2" max="40" step="0.5" value="${shown(digitsOf(key).pt)}"> pt</label>
+      <span class="pb-hint" role="status"></span>`), i = d.querySelector('input'), hint = d.querySelector('.pb-hint');
+    const tell = () => { const big = Math.floor(digitsOf(key).max * scale() * 10) / 10; hint.textContent = parseFloat(i.value) > big ? `${big} pt is the biggest that fits. Make the barcode bigger for more.` : `Up to ${big} pt fits. Empty the box for the standard size.`; };
+    tell(); i.focus(); i.select();
+    i.addEventListener('input', () => { const n = parseFloat(i.value); if (!i.value || (n >= 2 && n <= 40)) setStyle(key, {s: i.value ? Math.round(n / scale() * 100) / 100 : 0}); tell(); });
+    popKeys(d, key, [i]);
+  }
+  function openPop(btn, name, html) {
     closePop(false);
-    const r = btn.getBoundingClientRect(), d = document.createElement('div'), st = styleOf(key); d.className = 'pb-pop';
-    d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Edit text');
-    const fonts = host.fonts().concat(st.f && !host.fonts().includes(st.f) ? [st.f] : []);
-    const pt = () => (basePt(key) * ((getOffs()[key] || [])[2] || 1) / E.PT).toFixed(1), waiting = host.spec().checks[{desc: 'nsDesc', item: 'nsItem', upc: 'nsUpc'}[key]];
-    d.innerHTML = `<label class="words">Text <input class="i" autocomplete="off"${key === 'upc' ? ' inputmode="numeric" maxlength="14"' : ''}${waiting ? ' disabled title="Waiting on customer"' : ''}></label>
-      <label>Size <input class="i" type="number" min="2" max="40" step="0.5" value="${pt()}"> pt</label>
-      <span class="seg sm">${[['b', 'Bold', 'B'], ['i', 'Italic', 'I'], ['u', 'Underline', 'U']].map(([k, n, t]) => `<button type="button" data-st="${k}" aria-label="${n}" title="${n}" class="${st[k] ? 'on' : ''}" aria-pressed="${!!st[k]}"><${k}>${t}</${k}></button>`).join('')}</span>
-      <label>Font <select class="i"><option value="">Same as the label</option>${fonts.map(n => `<option${n === st.f ? ' selected' : ''}>${E.esc(n)}</option>`).join('')}</select></label>`;
-    document.body.appendChild(d);
+    const r = btn.getBoundingClientRect(), d = document.createElement('div'); d.className = 'pb-pop';
+    d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', name); d.innerHTML = html; document.body.appendChild(d);
     const z = +getComputedStyle(document.documentElement).getPropertyValue('--z') || 1;      // the page is scaled up on big screens
     d.style.left = Math.max(8, Math.min(r.left / z, innerWidth / z - d.offsetWidth - 8)) + 'px'; d.style.top = r.bottom / z + 6 + 'px';
-    pop = {el: d, was: {...f()}}; const [w, i] = d.querySelectorAll('input'), start = w.disabled ? i : w; w.value = wordsOf(key); start.focus(); start.select();
+    pop = {el: d, was: {...f()}}; return d;
+  }
+  function popKeys(d, key, boxes) {
+    d.addEventListener('keydown', e => {
+      if (e.key !== 'Escape' && !(e.key === 'Enter' && boxes.includes(e.target))) return;
+      e.preventDefault(); e.stopPropagation(); KFOCUS = key; closePop(e.key === 'Escape'); focusItem();
+    });
+  }
+  function editText(btn, key) {
+    if (digitsOf(key)) { editDigits(btn, key); return; }
+    const st = styleOf(key), fonts = host.fonts().concat(st.f && !host.fonts().includes(st.f) ? [st.f] : []);
+    const pt = () => (basePt(key) * ((getOffs()[key] || [])[2] || 1) / E.PT).toFixed(1), waiting = host.spec().checks[{desc: 'nsDesc', item: 'nsItem', upc: 'nsUpc'}[key]];
+    const d = openPop(btn, 'Edit text', `<label class="words">Text <input class="i" autocomplete="off"${key === 'upc' ? ' inputmode="numeric" maxlength="14"' : ''}${waiting ? ' disabled title="Waiting on customer"' : ''}></label>
+      <label>Size <input class="i" type="number" min="2" max="40" step="0.5" value="${pt()}"> pt</label>
+      <span class="seg sm">${[['b', 'Bold', 'B'], ['i', 'Italic', 'I'], ['u', 'Underline', 'U']].map(([k, n, t]) => `<button type="button" data-st="${k}" aria-label="${n}" title="${n}" class="${st[k] ? 'on' : ''}" aria-pressed="${!!st[k]}"><${k}>${t}</${k}></button>`).join('')}</span>
+      <label>Font <select class="i"><option value="">Same as the label</option>${fonts.map(n => `<option${n === st.f ? ' selected' : ''}>${E.esc(n)}</option>`).join('')}</select></label>`);
+    const [w, i] = d.querySelectorAll('input'), start = w.disabled ? i : w; w.value = wordsOf(key); start.focus(); start.select();
     w.addEventListener('input', () => { setWords(key, w.value); i.value = pt(); });      // long text may be fitted to a smaller size
     i.addEventListener('input', () => setPt(key, parseFloat(i.value)));
     d.querySelector('select').addEventListener('change', e => setStyle(key, {f: e.target.value}));
@@ -258,10 +279,7 @@ window.LabelEditor = function (host) {
       const b = e.target.closest('[data-st]'); if (!b) return;
       const on = !styleOf(key)[b.dataset.st]; setStyle(key, {[b.dataset.st]: on ? 1 : 0}); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
     });
-    d.addEventListener('keydown', e => {
-      if (e.key !== 'Escape' && !(e.key === 'Enter' && (e.target === i || e.target === w))) return;
-      e.preventDefault(); e.stopPropagation(); KFOCUS = key; closePop(e.key === 'Escape'); focusItem();
-    });
+    popKeys(d, key, [w, i]);
   }
   document.addEventListener('pointerdown', e => { if (pop && !pop.el.contains(e.target)) closePop(false); }, true);
   document.addEventListener('focusin', e => { if (pop && !pop.el.contains(e.target)) closePop(false); });
@@ -280,7 +298,7 @@ window.LabelEditor = function (host) {
     } else if (['+', '=', '-', '_'].includes(e.key)) {
       e.preventDefault(); const sc = Math.round(limit(b.sc + (e.key === '+' || e.key === '=' ? 0.05 : -0.05), b, W, H, o[0], o[1]) * 1000) / 1000;
       put(key, offset(o[0], o[1], sc, b.ox, b.oy)); KFOCUS = key; host.draw(); announce(Math.round(sc * 100) + '%');
-    } else if (e.key === 'Enter' && isText(key)) { e.preventDefault(); editText(g, key); }
+    } else if (e.key === 'Enter' && (isText(key) || digitsOf(key))) { e.preventDefault(); editText(g, key); }
     else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); remove(key); announce(`${ITEM[key] || 'Item'} removed. Press Ctrl+Z to undo.`); }
   });
 

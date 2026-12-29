@@ -44,7 +44,7 @@ const LC=["0001101","0011001","0010011","0111101","0100011","0110001","0101111",
 const RC=LC.map(s=>s.replace(/[01]/g,c=>c==="0"?"1":"0"));
 function upcModules(u){let b="101";for(let i=0;i<6;i++)b+=LC[+u[i]];b+="01010";for(let i=6;i<12;i++)b+=RC[+u[i]];return b+"101"}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function barcode(cx,y,h,upc,ds,m=MOD,gp){
+function barcode(cx,y,h,upc,ds,m=MOD,gp,even){
   /* printed UPC-A look: normal bars stop above the digits, the three guard bars run down to the digit baseline,
      big digits sit between the guards, outer digits sit outside the bars (proportions measured from an approved proof) */
   const x=cx-95*m/2,bits=upcModules(upc),cap=0.72*ds,gap=gp??3.4*m;let o="",i=0;
@@ -55,7 +55,9 @@ function barcode(cx,y,h,upc,ds,m=MOD,gp){
   const by=(y+h+gap+cap).toFixed(2);
   const t=(px,s)=>`<text x="${px.toFixed(2)}" y="${by}" font-size="${ds}" text-anchor="middle" fill="${INK}">${s}</text>`;
   let d=t(x-6.9*m,upc[0])+t(x+101.3*m,upc[11]);
-  for(let k=0;k<5;k++){d+=t(x+(13.4+7.2*k)*m,upc[1+k])+t(x+(52.8+7.3*k)*m,upc[6+k])}
+  /* even: a picked size can be bigger, so each digit gets an equal seventh of a symbol and stays clear of the guard bars */
+  const [a,b,p,q]=even?[13.5,53.5,7,7]:[13.4,52.8,7.2,7.3];
+  for(let k=0;k<5;k++){d+=t(x+(a+p*k)*m,upc[1+k])+t(x+(b+q*k)*m,upc[6+k])}
   return o+d;
 }
 
@@ -281,6 +283,7 @@ const matchV=(L,sh)=>{for(const v of [1,2,3]){const p=PRESETS(L,v);if(!!sh.d===!
 function makeArt(L,show,W,H,f,notes){
   let minRatio=1;const o=[];const off=f.off||{};
   const G=(k,s)=>s?`<g data-obj="${k}"${off[k]?` transform="${offTf(off[k])}"`:""}>${s}</g>`:"";
+  const digits=(ds,m)=>f.code?f.code.size(ds,m,H):ds;
   const bc=(cx,y,h,ds,m,gp)=>f.code?f.code(cx,y,h,ds,m,gp):barcode(cx,y,h,f.upc,ds,m,gp);
   const EPC=(x,y,sz0)=>{const sz=sz0-PT,d=PT/2;x+=d;y+=d;return f.epc==="none"?"":`<svg x="${x}" y="${y}" width="${sz}" height="${sz}" viewBox="${EPC_VEC[f.epc].vb.join(" ")}">${epcMark(f.epc)}</svg>`};
   const D=show.d?f.desc:"",N=show.n?f.item:"",U=show.u?f.upc:"",hasBC=!!show.b;
@@ -306,13 +309,13 @@ function makeArt(L,show,W,H,f,notes){
     C:{cx:W/2,mw:W-72,fs:Math.max(5,Math.min(9,H/9)),mn:4,ds:8.2,bcs:[30,26],bdx:-17,epc:EPC(W-36,H-36,26)}}[L];
   if(L==="S"&&hasBC&&items.length){
     /* barcode left, text block right, both centered top to bottom */
-    const mS=W*0.40/95,h0S=21,dsS=Math.max(Math.min(0.25*h0S/0.72,9.4*mS),7),gpS=0.125*h0S,FSs=8+PT*0.5,MINs=5*PT,ds=dsS,h=Math.min(h0S,H-12-gpS-0.72*dsS),bcT=h+gpS+0.72*ds;
+    const mS=W*0.40/95,h0S=21,dsS=digits(Math.max(Math.min(0.25*h0S/0.72,9.4*mS),7),mS),gpS=0.125*h0S,FSs=8+PT*0.5,MINs=5*PT,ds=dsS,h=Math.min(h0S,H-12-gpS-0.72*dsS),bcT=h+gpS+0.72*ds;
     const bwS=2*((47.5+7.2)*mS+4),bl=fit(FSs,MINs,(W-46)-bwS-12,H-10,()=>0);
     const tw=Math.max(...bl.flatMap((b,i)=>styled(items[i][2],()=>b.lines.map(ln=>meas(ln,b.fs))))),bw=bwS,gap=12,gw=bw+gap+tw,x0=6+((W-46)-gw)/2;
     o.push(G("bc",bc(x0+bw/2,(H-bcT)/2,h,ds,mS,gpS)));
     text(x0+bw+gap+tw/2,(H-stackH(bl))/2,bl);note(bl,FSs);o.push(G("epc",C.epc))
   }else{
-    const mB=W*0.40/95,h0=21,ds=Math.max(Math.min(0.25*h0/0.72,9.4*mB),7),gp=0.125*h0,FS=(C.fs-1)*PT,MIN=(C.mn-1)*PT;
+    const mB=W*0.40/95,h0=21,ds=digits(Math.max(Math.min(0.25*h0/0.72,9.4*mB),7),mB),gp=0.125*h0,FS=(C.fs-1)*PT,MIN=(C.mn-1)*PT;
     /* with a barcode, text and barcode share one center line: the middle of the space the EPC box leaves free */
     const FREE={L:[8,W-40],Y:[8,W-40],C:[8,W-40]}[L];
     const cx=(hasBC&&FREE)?(FREE[0]+FREE[1])/2:C.cx,mw=(hasBC&&FREE)?FREE[1]-FREE[0]:C.mw;
@@ -344,8 +347,9 @@ function extraArt(list,off,W,H,c){
     const tf=off[x.id]?` transform="${offTf(off[x.id])}"`:"";let body="";
     if(x.k==="bc"){
       const ty=x.ty||"c128",spec=barcodeSpec(ty,"text",{...c,text:x.t||""});
-      const m=W*0.3/95,h0=18,ds=Math.max(Math.min(0.25*h0/0.72,9.4*m),7),gp=0.125*h0,tot=h0+gp+0.72*ds;
-      body=codeDrawer(spec,{})(W/2,(H-tot)/2,h0,ds,m,gp)}
+      const n={},draw=codeDrawer(spec,n,x.id),m=W*0.3/95,h0=18,ds=draw.size(Math.max(Math.min(0.25*h0/0.72,9.4*m),7),m,H),gp=0.125*h0,tot=h0+gp+0.72*ds;
+      if(n.digits)c.digits[x.id]=n.digits;
+      body=draw(W/2,(H-tot)/2,h0,ds,m,gp)}
     else if(x.k==="img"){const ar=x.ar>0?x.ar:1;let ih=H*0.7,iw=ih*ar;if(iw>W*0.6){iw=W*0.6;ih=iw/ar}
       body=`<image href="${esc(x.src||"")}" x="${(W/2-iw/2).toFixed(2)}" y="${(H/2-ih/2).toFixed(2)}" width="${iw.toFixed(2)}" height="${ih.toFixed(2)}" preserveAspectRatio="xMidYMid meet"/>`}
     else if(x.k==="epc"){const mk=c.epcmark==="none"?"tm":c.epcmark,sz=26-PT;
@@ -370,18 +374,29 @@ function barcodeSpec(type,src,c){
     if(src==="link")data=`https://id.gs1.org/01/${g}/21/${encodeURIComponent(ser)}`;else{data=`01${g}21${ser}`;gs1=true}}
   if(type==="c128"&&!code128Modules(data)){err="Code 128 can only hold plain keyboard characters";errField=src==="text"?"bctext":"bcsrc";data="?"}
   return{kind:type,data,gs1,err,errField,per,ph}}
-function codeDrawer(spec,notes){
-  return(cx,y,h,ds,m,gp)=>{
+/* The numbers under a barcode can have a size of their own (`key` is the item on the label). draw.size gives the text size to
+   lay out with: the picked one, or `ds`, and never so big that the digits touch or the text is wider than the bars. */
+function codeDrawer(spec,notes,key){
+  const picked=((key&&_styles[key])||{}).s*PT||0;
+  const c128=m=>{const bits=code128Modules(spec.data)||"",mm=Math.min(109*m/bits.length,1.2*m);return{bits,mm,bw:bits.length*mm}};
+  const draw=(cx,y,h,ds,m,gp)=>{
     const g=gp??3.4*m,tot=h+g+0.72*ds;
-    if(spec.kind==="upca"){notes.xdim=m;return barcode(cx,y,h,spec.data,ds,m,gp)}
+    if(spec.kind==="upca"){notes.xdim=m;return barcode(cx,y,h,spec.data,ds,m,gp,!!picked)}
     if(spec.kind==="ean13"){notes.xdim=m;return barcodeEAN(cx,y,h,spec.data,ds,m,gp)}
-    if(spec.kind==="c128"){const bits=code128Modules(spec.data)||"",mm=Math.min(109*m/bits.length,1.2*m),bw=bits.length*mm,x=cx-bw/2;notes.xdim=mm;
+    if(spec.kind==="c128"){const {bits,mm,bw}=c128(m),x=cx-bw/2;notes.xdim=mm;
       let fs=0.8*ds;const tw=meas(spec.data,fs,FONT);if(tw>bw)fs=Math.max(3,fs*bw/tw);
       return barsSvg(x,y,bits,mm,h+g*0.5)+`<text x="${cx.toFixed(2)}" y="${(y+tot).toFixed(2)}" font-size="${fs.toFixed(2)}" text-anchor="middle" fill="${INK}">${esc(spec.data)}</text>`}
     const G=spec.kind==="qr"?qrMatrix(spec.data):dataMatrix(spec.data,spec.gs1);
     if(!G){notes.tooLong=true;return""}
     const q=spec.kind==="qr"?2:1;notes.xdim=tot/(G.length+2*q);notes.cells=G.length;
-    return matrixSvg(G,cx-tot/2,y,tot,q)}}
+    return matrixSvg(G,cx-tot/2,y,tot,q)};
+  draw.size=(ds,m,H)=>{
+    if(spec.kind==="qr"||spec.kind==="dm")return ds;            // nothing readable is printed with these
+    const part=spec.kind==="c128"?0.8:1,most=part===1?12*m:Math.min(c128(m).bw/meas(spec.data,1,FONT),0.35*H);
+    const fs=picked?Math.min(picked,most):part===1?ds:Math.min(part*ds,Math.max(3,most));
+    notes.digits={pt:fs/PT,max:most/PT};
+    return picked?fs/part:ds};
+  return draw}
 
 /* ---------- the spec: the prototype's own format, plus the fields Job Manager adds ---------- */
 const parseJ=(s,def)=>{try{const v=JSON.parse(s||"null");return v??def}catch(e){return def}};
@@ -392,6 +407,10 @@ const FIELD_DEFAULTS={customer:"",ref:"",qty:"",desc:"",item:"",upc:"",bctype:"u
 const CHECK_KEYS=["sd","sn","su","sb","nsDesc","nsItem","nsUpc","nsPlen","nsPfx","shownotes"];
 /* locked or not, and whether that can still be changed. */
 const LOCKING=["Permalock","Locked","Not locked","Permanently unlocked"];
+/* how the labels come off the roll: the print on the outside or the inside of it, and the edge that leads. Words, not the
+   position numbers (1 to 8), because shops number them differently */
+const REWIND=["out","in"].flatMap(w=>["top","bottom","right","left"].map(e=>`Wound ${w}, ${e} edge first`));
+const rewindOf=t=>{const w=/\b(out|in)/i.exec(t),e=/\b(top|bottom|right|left)\b/i.exec(t);return w&&e?`Wound ${w[1].toLowerCase()}, ${e[1].toLowerCase()} edge first`:""};
 /* a kill or access password as it is written to the tag: 8 hex digits, "" when there is none, null when it can't be one */
 const cleanPassword=t=>{const p=String(t||"").replace(/[\s-]/g,"").replace(/^0x/i,"").toUpperCase();return!p||/^[0-9A-F]{8}$/.test(p)?p:null};
 const showChecks=p=>({sd:!!p.d,sn:!!p.n,su:!!p.u,sb:!!p.b});
@@ -407,6 +426,7 @@ function cleanSpec(s){
   if(!(s.v>=2)&&(SCHEMES[out.fields.scheme]||SCHEMES["SGTIN-96"]).fam==="sgtin")out.fields.filter="";
   if(!EPC_VEC[out.fields.epcmark]&&out.fields.epcmark!=="none")out.fields.epcmark=SIZES.find(x=>x.k===out.size).epc;
   if(out.fields.locking&&!LOCKING.includes(out.fields.locking))out.fields.locking="";
+  out.fields.rewind=rewindOf(out.fields.rewind);
   if(!isPantone(out.fields.printcolor))out.fields.printhex=out.fields.printribbon="";
   if(!LABEL_FONTS.includes(out.fields.font))out.fields.font="";
   const sty=readStyles(out.fields.sty);out.fields.sty=Object.keys(sty).length?JSON.stringify(sty):"";
@@ -416,10 +436,11 @@ const isOff=o=>Array.isArray(o)&&(o.length===2||o.length===5)&&o.every(n=>n!==""
 function readOffs(text){const o=parseJ(text,{}),out={};
   if(o&&typeof o==="object"&&!Array.isArray(o))for(const k of Object.keys(o))if(/^(desc|item|upc|bc|epc|x\d+)$/.test(k)&&isOff(o[k]))out[k]=o[k].map(Number);
   return out}
-/* {item: {b, i, u, f}}, only for items that differ from the label's own text */
+/* {item: {b, i, u, f}}, only for items that differ from the label's own text. For a barcode, {s}: the size of its numbers in points */
 function readStyles(text){const o=parseJ(text,{}),out={};
-  if(o&&typeof o==="object"&&!Array.isArray(o))for(const k of Object.keys(o)){const v=o[k];if(!/^(desc|item|upc|x\d+)$/.test(k)||!v||typeof v!=="object")continue;
-    const y={};["b","i","u"].forEach(n=>{if(v[n])y[n]=1});if(LABEL_FONTS.includes(v.f)||TEXT_FONTS.includes(v.f))y.f=v.f;
+  if(o&&typeof o==="object"&&!Array.isArray(o))for(const k of Object.keys(o)){const v=o[k];if(!/^(desc|item|upc|bc|x\d+)$/.test(k)||!v||typeof v!=="object")continue;
+    const y={};if(/^(bc|x\d+)$/.test(k)&&+v.s>=0.5&&+v.s<=60)y.s=+v.s;
+    if(k!=="bc")["b","i","u"].forEach(n=>{if(v[n])y[n]=1});if(k!=="bc"&&(LABEL_FONTS.includes(v.f)||TEXT_FONTS.includes(v.f)))y.f=v.f;
     if(Object.keys(y).length)out[k]=y}
   return out}
 /* the licensed fonts a label needs from the host PC */
@@ -451,7 +472,7 @@ function readInputs(spec){
 /* company prefix, EPC plan, first and last tag, barcode content */
 /* roughly how many lines the notes take on the proof, and how many fit under its other rows at their smallest size
    (proof_pdf.py, _row_size) with room left for the drawing */
-const noteRoom=rows=>Math.max(0,Math.min(20,Math.floor((6.05-0.195*rows.reduce((n,x)=>n+Math.max(1,Math.ceil(x[1].length/50)),0))/0.178)));
+const noteRoom=(rows,roll)=>Math.max(0,Math.min(20,Math.floor((6.05-roll-0.195*rows.reduce((n,x)=>n+Math.max(1,Math.ceil(x[1].length/50)),0))/0.178)));
 const noteLines=t=>t.trim()?t.trim().split("\n").reduce((n,l)=>n+Math.max(1,Math.ceil(l.length/85)),0):0;
 function workOutEncoding(c,issues,open){
   const {f,fam,un,code,show,bct}=c,hints=c.hints={};
@@ -473,6 +494,7 @@ function workOutEncoding(c,issues,open){
   if(!show.n&&c.item)issues.push(iss("ok","Item number is not printed on this label.",1));
   if(!LOCKING.includes(f.locking))issues.push(iss("bad","Choose the locking status",2,"locking"));
   [["killpw","kill"],["accesspw","access"]].forEach(([k,n])=>{if(cleanPassword(f[k])===null)issues.push(iss("bad",`The ${n} password must be 8 hex digits (0-9, A-F)`,2,k))});
+  if(!f.rewind)issues.push(iss("warn","No rewind orientation picked, so the proof won't show how the labels come off the roll",2,"rewind"));
   if(f.locking==="Locked"&&/^0*$/.test(cleanPassword(f.accesspw)??"x"))issues.push(iss("warn","Locked with no access password: any reader can unlock the tag",2,"accesspw"));
 
   const qty=BigInt(Math.min(1e12,Math.max(1,Math.floor(+f.qty||1)))),serRaw=f.serial.trim(),serialOk=/^\d+$/.test(serRaw),serial=serialOk?BigInt(serRaw):0n;
@@ -506,14 +528,14 @@ function workOutEncoding(c,issues,open){
 function drawLabel(c,issues){
   const {s,W,H,show,off,code,bspec,bct}=c,notes={};
   if(Object.keys(off).length)issues.push(iss("ok","Some items were moved or resized by hand on this label.",1));
-  const f={off,desc:c.desc||"Item description",item:c.item||"Item number",upc:code.ok?code.shown:"000000000000",epc:c.epcmark,code:bspec?codeDrawer(bspec,notes):null};
-  const xc={code,item:c.item||"Item number",itemReal:!!c.item,first:c.first,firstSerial:c.firstSerial,fam:c.fam,epcmark:c.epcmark};
+  const f={off,desc:c.desc||"Item description",item:c.item||"Item number",upc:code.ok?code.shown:"000000000000",epc:c.epcmark,code:bspec?codeDrawer(bspec,notes,"bc"):null};
+  const xc={code,item:c.item||"Item number",itemReal:!!c.item,first:c.first,firstSerial:c.firstSerial,fam:c.fam,epcmark:c.epcmark,digits:{}};
   const xbc=c.xtra.filter(x=>x.k==="bc").map(x=>barcodeSpec(x.ty||"c128","text",{...xc,text:x.t}));
   /* anything printed from a placeholder (no real value yet) is listed, and Make PDF refuses until it is filled in */
   c.ph=[show.d&&!c.desc&&"description",show.n&&!c.item&&"item number",show.u&&!code.ok&&"UPC",((bspec&&bspec.ph)||xbc.some(b=>b.ph))&&"barcode",
     c.xtra.some(x=>["desc","item","upc"].includes(x.k)&&!x.t.trim())&&"added text"].filter(Boolean);
   const inner=makeArt(s.k,show,W,H,f,notes)+extraArt(c.xtra,off,W,H,xc);
-  c.inner=inner;
+  c.inner=inner;c.digits=notes.digits?{bc:notes.digits,...xc.digits}:xc.digits;
   const qrWait=!qrLib()&&(c.bct==="qr"&&show.b||c.xtra.some(x=>x.k==="bc"&&x.ty==="qr"));
   if(qrWait)issues.push(iss("bad","The QR code part of the builder has not loaded. Reload the page.",1,"bctype"));
   if(!notes.L&&notes.shrink<1){issues.push(iss(notes.shrink<0.7?"warn":"ok",`Long text is reduced to ${Math.round(notes.shrink*100)}% of the standard size${notes.shrink<0.7?", which may be hard to read. Shorten it or choose a larger label.":"."}`,1,notes.shrink<0.7?"desc":null))}
@@ -547,8 +569,8 @@ function render(spec){
   try{drawLabel(c,issues)}finally{_face=FONT;_styles={};setPrint()}
   const r={inner:c.inner,W:c.W,H:c.H,lcode:c.lcode,encoding:c.first?{first:c.first,last:c.last,plan:c.plan}:null,issues,open,placeholders:c.ph,
     onGray:printOf(spec.fields).light,v:c.v,show:c.show,size:c.s,fam:c.fam,scheme:c.sch,filter:c.filter,bcsrc:c.bcs,plen:c.pf.plen,fromPrefix:c.pf.fromPrefix,prefix:c.pf.prefix,
-    code:c.code,opts:c.o,serial:c.serialOk?c.serial.toString():null,firstSerial:c.firstSerial,off:c.off,xtra:c.xtra,hints:c.hints};
-  if(c.shownotes){const fit=noteRoom([...pdfRows(spec,r),...(productionDetails(spec,r)||{rows:[]}).rows]);
+    code:c.code,opts:c.o,serial:c.serialOk?c.serial.toString():null,firstSerial:c.firstSerial,off:c.off,xtra:c.xtra,digits:c.digits,hints:c.hints};
+  if(c.shownotes){const fit=noteRoom([...pdfRows(spec,r),...(productionDetails(spec,r)||{rows:[]}).rows],rollSize(spec,r).VH/100+0.1);
     if(noteLines(spec.fields.notes)>fit)issues.push(iss("bad",`The notes are too long to fit on the proof. About ${fit} lines fit. Shorten them or untick the box.`,2,"notes"))}
   return r}
 const usesQr=spec=>(!!spec.checks.sb&&spec.fields.bctype==="qr")||readXtra(spec.fields.xtra).some(x=>x.k==="bc"&&x.ty==="qr");
@@ -580,6 +602,32 @@ function proofArt(r,href,fontCss){
     +line(L,ay,x2,ay)+tip(x2,ay,1,0)+tip(L,ay,-1,0)+text(L+W/2,ay-5,`${num(r.size.w)} in (${mm(r.size.w)} mm)`,"middle")
     +line(ax,T,ax,y2)+tip(ax,y2,0,1)+tip(ax,T,0,-1)+text(ax+5,my-1,`${num(r.size.h)} in`,"start")+text(ax+5,my+9,`(${mm(r.size.h)} mm)`,"start")
     +`<svg x="${L}" y="${T}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${artInner(r,href)}</svg></svg>`}
+/* The roll picture under the label: the roll stands on its edge on the left and its labels run off to the right with the print
+   facing you. Wound out, the strip leaves the front of the roll; wound in, it comes from behind and the roll shows the backing.
+   The label on the curve of a wound-out roll is left blank. Sizes are in 1/100 inch at the proof's full width. */
+const ROLL={VW:770,R:44,RY:9,GAP:6,TOP:20};
+function rollSize(spec,r){
+  if(!spec.fields.rewind)return{VH:0};
+  const side=/top|bottom/.test(spec.fields.rewind),a0=side?r.H:r.W,c0=side?r.W:r.H,s=Math.min(78/c0,190/a0);
+  return{s,a:a0*s,c:c0*s,w:c0*s+8,VH:ROLL.TOP+4*ROLL.RY+c0*s+8+4}}
+function rollArt(spec,r,fontCss,id="roll-label"){
+  const t=spec.fields.rewind;if(!t)return"";
+  const {VW,R,RY,GAP,TOP}=ROLL,{s,a,c,w,VH}=rollSize(spec,r),out=/ out,/.test(t),edge=/(top|bottom|right|left) edge/.exec(t)[1];
+  const turn={top:90,bottom:-90,right:0,left:180}[edge],pitch=a+GAP,n=Math.max(2,Math.min(5,Math.floor(330/pitch)));
+  const LINER="#e6dcc3",LINE="#555",x0=(VW-(2*R+n*pitch+190))/2,cx=x0+R,end=cx+R+n*pitch,y=TOP+RY,sy=out?y+RY:y-RY,p=v=>v.toFixed(2);
+  let labels="";
+  for(let x=end-pitch+GAP/2;x>(out?cx-1:cx);x-=pitch)labels+=`<use href="#${id}" transform="translate(${p(x+a/2)} ${p(sy+w/2)}) rotate(${turn}) scale(${s.toFixed(4)}) translate(${-r.W/2} ${-r.H/2})"/>`;
+  const strip=`<path d="M${p(cx)} ${p(sy)}H${p(end)}v${p(w)}H${p(cx)}" fill="${LINER}" stroke="${LINE}" stroke-width="0.8"/>${labels}`;
+  const ring=k=>`<ellipse cx="${p(cx)}" cy="${p(y)}" rx="${p(R*k)}" ry="${p(RY*k)}" fill="${k<0.4?"#8a7a5c":"none"}" stroke="${LINE}" stroke-width="0.6"/>`;
+  const roll=`<path d="M${p(cx-R)} ${p(y)}v${p(w)}a${R} ${RY} 0 0 0 ${2*R} 0v${p(-w)}z" fill="${LINER}" stroke="${LINE}" stroke-width="0.8"/>`
+    +(out?`<path d="M${p(cx-0.88*R)} ${p(y+4+0.475*RY)}A${R} ${RY} 0 0 0 ${p(cx-GAP/2)} ${p(sy+4)}v${p(c)}A${R} ${RY} 0 0 1 ${p(cx-0.88*R)} ${p(y+4+0.475*RY+c)}z" fill="#fff" stroke="${LINE}" stroke-width="0.5"/>`:"")
+    +`<ellipse cx="${p(cx)}" cy="${p(y)}" rx="${R}" ry="${RY}" fill="#f4efe2" stroke="${LINE}" stroke-width="0.8"/>${[0.86,0.72,0.58,0.36].map(ring).join("")}`;
+  const ax=end+12,ay=sy+w/2,say=(dy,words,b)=>`<text x="${p(ax+48)}" y="${p(ay+dy)}" font-size="12"${b?' font-weight="700"':""} fill="#000">${words}</text>`;
+  return`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${VW} ${num(VH)}" width="${num(VW/100)}in" height="${num(VH/100)}in" font-family="${FONT}">${fontCss?`<style>${fontCss}</style>`:""}`
+    +`<defs><g id="${id}">${r.inner}</g></defs><text x="${VW/2}" y="12" font-size="12" font-weight="700" text-anchor="middle" fill="#000">HOW THE LABELS COME OFF THE ROLL</text>`
+    +(out?roll+strip:strip+roll)
+    +`<path d="M${p(ax)} ${p(ay)}h32m-9 -7l9 7l-9 7" fill="none" stroke="#000" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`
+    +say(-3,`${edge[0].toUpperCase()+edge.slice(1)} edge first`,true)+say(12,out?"Print on the outside":"Print on the inside")+`</svg>`}
 /* [[label, value], ...] in the order of the MCC proof. The print color shows in the drawing, and by name in productionDetails. */
 function pdfRows(spec,r){
   const f=spec.fields,e=r.encoding,or=v=>v||"-",code=r.code;
@@ -601,15 +649,16 @@ function pdfRows(spec,r){
 function productionDetails(spec,r){
   const f=spec.fields,t=k=>f[k].trim(),pw=k=>cleanPassword(f[k])??t(k);
   const rows=[["Kill Password",pw("killpw")],["Access Password",pw("accesspw")]].filter(x=>x[1]);
-  const set=[["Font Type and Size",t("fontsize")],["Print",t("printmethod")],["Printer Speed",t("speed")],["Printer Darkness",t("darkness")],["Rewind Orientation",t("rewind")],["Human Readable",t("human")]];
+  const set=[["Font Type and Size",t("fontsize")],["Print",t("printmethod")],["Printer Speed",t("speed")],["Printer Darkness",t("darkness")],["Human Readable",t("human")]];
   if(t("printcolor")&&t("printcolor")!=="Black")rows.push(["Print Color",t("printcolor")]);
+  if(t("rewind"))rows.push(["Rewind Orientation",t("rewind")]);
   if(set.some(x=>x[1])){
-    if(!set[5][1])set[5][1]=[r.show.d&&"Item description",r.show.n&&"Item number",r.show.u&&"UPC / EAN"].filter(Boolean).join(", ")||"None";
+    if(!set[4][1])set[4][1]=[r.show.d&&"Item description",r.show.n&&"Item number",r.show.u&&"UPC / EAN"].filter(Boolean).join(", ")||"None";
     rows.push(...set.filter(x=>x[1]))}
   const notes=spec.checks.shownotes?f.notes.trim():"";
   return rows.length||notes?{rows,notes}:null}
 
-return{EPC_VEC,SIZES,INLAYS,INLAY_SIZE,VARS,SCHEMES,FILTERS,PRESETS,BC_NAMES,BC_SRC,LOCKING,LABEL_FONTS,TEXT_FONTS,FONT,PT,layoutName,esc,offTf,
+return{EPC_VEC,SIZES,INLAYS,INLAY_SIZE,VARS,SCHEMES,FILTERS,PRESETS,BC_NAMES,BC_SRC,LOCKING,REWIND,LABEL_FONTS,TEXT_FONTS,FONT,PT,layoutName,esc,offTf,
   parseCode,epcPlan,setMeasurer,setQr,usesQr,
-  newSpec,cleanSpec,showChecks,cleanPassword,readStyles,fontsUsed,render,artInner,proofArt,pdfRows,productionDetails};
+  newSpec,cleanSpec,showChecks,cleanPassword,readStyles,fontsUsed,render,artInner,proofArt,rollArt,pdfRows,productionDetails};
 });

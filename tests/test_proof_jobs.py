@@ -175,3 +175,28 @@ def test_a_job_number_finds_only_that_customers_proof(jm, lib, api):  # noqa: F8
     assert r.status_code == 201, r.get_json()
     find = lambda q: [x["id"] for x in api.get("/api/proofs", query_string={"q": q}).get_json()["proofs"]]
     assert find("T77") == find(r.get_json()["job"]["job_number"]) == [mine["proof_id"]] != [theirs["proof_id"]]
+
+
+def test_changing_the_proof_moves_the_old_pdf_out_of_the_way(jm, lib, api, monkeypatch):  # noqa: F811
+    import os
+    first, second, waiting = add(api, jm.upc(1)), add(api, "SHARED-1", body=AGAIN), add(api, "SHARED-2", approve=False, body=NEW)
+    r = api.post("/api/jobs", json={"customer": "Acme", "title": "x", "job_ticket": "T1", "upc": jm.upc(1), "quantity": 100, "lpr": 50,
+                                    "created_by": "Dana", "serial_mode": "auto"}).get_json()
+    jid, folder = r["job"]["id"], os.path.join(r["folder_path"], "Proof")
+    with open(os.path.join(folder, "customer art.pdf"), "wb") as f:
+        f.write(b"%PDF-")
+    old, = [n for n in proofs_in(jm, jid) if first["pf_number"] in n]
+    assert choose(api, jid, second["proof_id"])["warnings"] == []
+    new, = [n for n in proofs_in(jm, jid) if second["pf_number"] in n]
+    assert proofs_in(jm, jid) == sorted(["customer art.pdf", new]) and os.listdir(os.path.join(folder, "Replaced")) == [old]
+    assert row(jm, jid)["proof_pf"] == second["pf_number"]
+    choose(api, jid, second["proof_id"])                                     # the same one again stays where it is
+    assert new in proofs_in(jm, jid)
+    choose(api, jid, first["proof_id"]); choose(api, jid, second["proof_id"])          # back and forth: every copy is kept
+    assert len(os.listdir(os.path.join(folder, "Replaced"))) == 3
+    assert choose(api, jid, waiting["proof_id"])["copied"] is False          # not approved yet: the old one must not be printed
+    assert proofs_in(jm, jid) == ["customer art.pdf"]
+    choose(api, jid, first["proof_id"])
+    monkeypatch.setattr(jm.app.PJOBS.os, "rename", lambda *a: (_ for _ in ()).throw(PermissionError("open")))
+    assert any("older proof is still" in w for w in choose(api, jid, second["proof_id"])["warnings"])
+    assert old in proofs_in(jm, jid)

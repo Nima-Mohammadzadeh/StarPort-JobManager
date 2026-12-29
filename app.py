@@ -1805,7 +1805,7 @@ def api_proof_save_draft():
 def api_proof_make_pdf(vid):
     d = request.get_json(silent=True)
     d = d if isinstance(d, dict) else {}
-    base, art, rows, two = d.get("base"), d.get("art"), d.get("rows"), d.get("page2")
+    base, art, rows, two, roll = (d.get(k) for k in ("base", "art", "rows", "page2", "roll"))
     saved = " The draft is saved."
     try:
         with DB.connect() as conn:
@@ -1813,11 +1813,11 @@ def api_proof_make_pdf(vid):
     except PLIB.ProofError as e:
         return err(explain(e), e.code)
     spec = json.loads(v["spec"])
-    problem = PLIB.pdf_blocker(spec) or PROOF_PDF.problem(art, rows, two)
+    problem = PLIB.pdf_blocker(spec) or PROOF_PDF.problem(art, rows, two, roll)
     if problem:
         return err(problem)
     # Made before anything is written, so the database isn't held while the browser runs.
-    pdf, problem = PROOF_PDF.make(PROOF_PDF.page_html(art, rows, spec["fields"].get("inlay"), v["pf_number"], v["n"], two))
+    pdf, problem = PROOF_PDF.make(PROOF_PDF.page_html(art, rows, spec["fields"].get("inlay"), v["pf_number"], v["n"], two, roll))
     if problem:
         return err(problem + saved, 500)
     out = _proof_write(lambda c, now, who: PLIB.file_draft(c, vid, base, pdf, who, now))
@@ -3056,10 +3056,13 @@ def api_job_ready(job_id):
     return jsonify({"success": True, "ready": ready})
 
 
+_OLD_PROOF_STAYS = "The older proof is still in the job's Proof folder, so remove it if it shouldn't be used."
+
+
 @app.route("/api/jobs/<int:job_id>/proof", methods=["POST"])
 def api_job_find_proof(job_id):
     """Find proof / Get approved proof: copy the approved proof into the job. Never prints, and never deletes an older one.
-    With proof_id, that proof becomes the job's first (null: no chosen proof)."""
+    With proof_id, that proof becomes the job's first (null: no chosen proof), and the PDFs of the one it had move to Proof/Replaced."""
     data = json_body()
     choose, pick = "proof_id" in data, data.get("proof_id")
     if type(pick) not in (int, type(None)):
@@ -3085,11 +3088,15 @@ def api_job_find_proof(job_id):
     p = PROOFS.attach(job["upc"], job["customer"], job["folder_path"], print_it=False, proof_id=job["proof_id"])
     if not (p["found"] and p["file"]):
         if choose and p["status"] == "unapproved":        # saved: it is copied once the customer approves it
-            return jsonify({"success": True, "copied": False, "warnings": p["warnings"]})
+            stuck = PJOBS.set_aside(job["folder_path"])
+            return jsonify({"success": True, "copied": False, "warnings": p["warnings"] + ([_OLD_PROOF_STAYS] if stuck else [])})
         return err("No approved proof was found" + (f": {'; '.join(p['warnings'])}" if p["warnings"] else "."), 404)
     folder, name = os.path.split(p["file"])
-    if (choose or job["proof_status"] == "revising" or job["proof_pf"] not in (None, p["proof_id"])) and os.path.isdir(folder) and any(f.lower().endswith(".pdf") and f != name for f in os.listdir(folder)):
-        p["warnings"].append("Proof copied. The older proof is still in the job's Proof folder, so remove it if it shouldn't be used.")
+    if choose:
+        if PJOBS.set_aside(job["folder_path"], name):
+            p["warnings"].append(f"Proof copied. {_OLD_PROOF_STAYS}")
+    elif (job["proof_status"] == "revising" or job["proof_pf"] not in (None, p["proof_id"])) and os.path.isdir(folder) and any(f.lower().endswith(".pdf") and f != name for f in os.listdir(folder)):
+        p["warnings"].append(f"Proof copied. {_OLD_PROOF_STAYS}")
     clash = RIBBON.proof_mismatch(p.get("color"), job["ribbon_color"])
     with DB.connect() as conn:
         conn.execute("UPDATE jobs SET proof_status=?, updated_at=? WHERE id=?", (p["status"], now_str(), job_id))

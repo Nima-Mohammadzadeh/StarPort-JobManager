@@ -93,6 +93,7 @@ button.pb-iss{cursor:pointer;text-decoration:underline;text-underline-offset:2px
 .pb-page{max-width:560px;margin:0 auto;background:#fff;color:#000;border:1px solid var(--line-strong);font:13px/1.35 Arial,Helvetica,sans-serif}
 .pb-pbar{background:#d0d0d0;text-align:center;font-weight:700;font-size:17px;padding:8px}
 .pb-part{padding:12px 24px}.pb-part svg{display:block;width:100%;height:auto;max-height:240px}
+#pb-rollbox{background:#fff}#pb-rollbox svg{display:block;width:100%;height:auto}
 .pb-pline{text-align:center;font-weight:700;font-style:italic;font-size:9.5px;padding:0 12px 10px}
 .pb-page dl{display:grid;grid-template-columns:40% 1fr;gap:1px 10px;margin:0;padding:0 24px 16px}
 .pb-page dt{text-align:right;font-weight:700}.pb-page dd{margin:0;overflow-wrap:anywhere}

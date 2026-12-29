@@ -474,6 +474,26 @@ def test_make_pdf_puts_the_passwords_on_the_page(api):
     assert "1A2B3C4D" in api.pages[0] and api.pages[0].count('<div class="page') == 1
 
 
+def test_the_roll_picture_goes_on_the_page_and_stays_on_it(jm, api):
+    from jobmanager.proofs import proof_pdf
+    roll = '<svg viewBox="0 0 770 144">how it comes off</svg>'
+    d = post_draft(api).get_json()
+    assert make(api, d, roll=roll).status_code == 200
+    h = api.pages[0]
+    assert base64.b64encode(roll.encode()).decode() in h and ".roll{flex:none;height:1.44in" in h and h.count('<div class="page') == 1
+    assert '<div class="roll">' not in proof_pdf.page_html(ART, ROWS, "X", "PF-1", 1)
+    many = [["Row", "value"]] * 16
+    assert proof_pdf._row_size(many, "", 3, 1.44) < proof_pdf._row_size(many, "", 3)        # the rows give up the room
+    assert proof_pdf._art_height('<svg viewBox="0 0 10 900">', 1.5) == 1.5
+
+
+def test_a_bad_roll_picture_is_refused(api):
+    d = post_draft(api).get_json()
+    for roll in ("<html>", 5, ["<svg"], {"a": 1}, "<svg" + "x" * 4_000_000):
+        assert make(api, d, roll=roll).status_code == 400
+    assert state(api, d) == "draft" and api.pages == []
+
+
 def test_bad_passwords_and_notes_are_refused(api):
     d = post_draft(api).get_json()
     for two in ([], "x", {}, {**TWO, "rows": [["a"]]}, {**TWO, "notes": None}, {**TWO, "notes": "x" * 2001}):

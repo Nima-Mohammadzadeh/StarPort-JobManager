@@ -83,6 +83,8 @@
               <div class="pb-fld"><label class="f">Kill password<input class="i data" id="pb-killpw" data-f="killpw" maxlength="20" placeholder="8 hex digits, if any" autocomplete="off"></label></div>
               <div class="pb-fld"><label class="f">Access password<input class="i data" id="pb-accesspw" data-f="accesspw" maxlength="20" placeholder="8 hex digits, if any" autocomplete="off"></label></div>
             </div>
+            <label class="f">Rewind orientation<select class="i" id="pb-rewind" data-f="rewind" aria-describedby="pb-rewindhint"></select></label>
+            <div class="pb-hint" id="pb-rewindhint">How the finished labels come off the roll. The proof shows a picture of it.</div>
             <details class="pb-more" id="pb-printset"><summary>Print settings</summary>
               <div class="pb-fld">
                 <div class="grid2">
@@ -90,7 +92,6 @@
                   <label class="f">Print method<input class="i" id="pb-printmethod" data-f="printmethod" maxlength="60" placeholder="e.g. Thermal transfer" autocomplete="off"></label>
                   <label class="f">Printer speed<input class="i" id="pb-speed" data-f="speed" maxlength="60" placeholder="e.g. 4 ips" autocomplete="off"></label>
                   <label class="f">Printer darkness<input class="i" id="pb-darkness" data-f="darkness" maxlength="60" placeholder="e.g. 18" autocomplete="off"></label>
-                  <label class="f">Rewind orientation<input class="i" id="pb-rewind" data-f="rewind" maxlength="60" placeholder="e.g. Out, top first" autocomplete="off"></label>
                   <label class="f">Human readable<input class="i" id="pb-human" data-f="human" maxlength="60" placeholder="Blank: what the label prints" autocomplete="off"></label>
                 </div>
               </div></details>
@@ -136,6 +137,7 @@
             <div class="pb-row" style="margin:9px 0 0"><span class="pb-hint pb-edit" style="flex:1 1 260px">Drag items to move them, or click one and use the arrow keys (Shift for bigger steps). Delete removes it, + and - resize it.</span>
               <button class="btn sm pb-edit" type="button" id="pb-resetpos" style="margin-left:auto" hidden>Reset positions</button></div>
           </div>
+          <div class="panel" id="pb-rollbox" hidden></div>
           <div class="panel" id="pb-proofbox" hidden>
             <div class="pb-pdfrow"><span class="pb-hint" id="pb-pdfwhy"></span><button class="btn primary" type="button" id="pb-pdf" onclick="builderMakePdf()">Make PDF</button></div>
             <div class="pb-page" id="pb-proof"></div>

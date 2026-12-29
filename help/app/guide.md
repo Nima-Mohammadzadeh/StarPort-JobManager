@@ -148,6 +148,8 @@ A proof is good for two years. **Renewal required** means don't encode from it y
 - **New PDFs** lists proofs saved in the customer folders by hand. File each one, or hide it. A signed copy approves the proof it belongs to.
 - **Replaces another item:** when an item number changes, open the new proof and choose the old one. The old proof stays in use until the new one is approved. After that it takes no new version unless you undo that approval.
 
+**Wrong proof on a job?** Open the job and press **Change proof**, then pick the right one. The old PDF moves to **Replaced** in the job's Proof folder. To change what is on the proof itself, press **Revise proof**. The job keeps the proof it has until the new version is approved, then offers it.
+
 A job with no UPC can't find its proof by itself. Open the job, press **Choose proof** and pick it. The next job for the same customer and item code is offered the same one.
 
 ### Make a proof {#proof-builder}
@@ -161,6 +163,10 @@ A job with no UPC can't find its proof by itself. Open the job, press **Choose p
 To change a text item's words, size, font, bold, italic or underline, double-click it, or click it and press **Aa**. The label is drawn in the **Print color** you choose, here and on the proof.
 
 To use a Pantone color, choose **Add a Pantone color** under **Print color**. Type its number, the hex value from your Pantone guide or Pantone Connect, and the ribbon to print it with. Everyone can then pick it from the list. The label still prints in the ribbon's own color.
+
+To change the size of the numbers under a barcode, click the barcode and press **Aa**. The box says the biggest size that fits. For bigger numbers, make the barcode bigger first. Empty the box to go back to the standard size.
+
+Pick the **Rewind orientation** under **Encoding**: whether the print is on the outside or the inside of the roll, and which edge of the label comes off first. The proof shows a picture of the label coming off the roll that way.
 
 Fill in **Print settings** to print them on the proof, under the other details.
 

@@ -289,6 +289,65 @@ test('notes too long for the page are named before the PDF is made', () => {
   const bad = c => E.render(specFor('L', 1, {notes: 'x\n'.repeat(30)}, c)).issues.some(i => i.field === 'notes');
   assert.deepStrictEqual([bad({}), bad({shownotes: true})], [false, true]);
   const fits = (lines, f) => !E.render(specFor('L', 1, {notes: 'x\n'.repeat(lines), ...f}, {shownotes: true})).issues.some(i => i.field === 'notes');
-  const all = {killpw: '1A2B3C4D', accesspw: '1A2B3C4D', printcolor: 'Red', fontsize: 'a', printmethod: 'b', speed: 'c', darkness: 'd', rewind: 'e', human: 'f'};
-  assert.deepStrictEqual([fits(20, {}), fits(20, all), fits(10, all)], [true, false, true]);      // less room when there is more above them
+  const all = {killpw: '1A2B3C4D', accesspw: '1A2B3C4D', printcolor: 'Red', fontsize: 'a', printmethod: 'b', speed: 'c', darkness: 'd', human: 'f'}, rewind = E.REWIND[0];
+  assert.deepStrictEqual([fits(20, {}), fits(20, all), fits(10, all), fits(10, {rewind}), fits(10, {...all, rewind})], [true, false, true, true, false]);      // less room when there is more above them
+});
+
+// ---- rewind orientation: how the labels come off the roll ----
+const rolled = (rewind, size = 'L') => { const s = specFor(size, 3, {rewind}); return E.rollArt(s, E.render(s)); };
+test('the edge that leads points away from the roll', () => {
+  const turn = e => +/rotate\((-?\d+)\)/.exec(rolled(`Wound out, ${e} edge first`))[1];
+  const lead = {top: [0, -1], bottom: [0, 1], right: [1, 0], left: [-1, 0]};
+  for (const e of Object.keys(lead)) {         // the strip runs to the right, so each edge has to end up on the right
+    const a = turn(e) * Math.PI / 180, [x, y] = lead[e];
+    assert.deepStrictEqual([Math.round(x * Math.cos(a) - y * Math.sin(a)) + 0, Math.round(x * Math.sin(a) + y * Math.cos(a)) + 0], [1, 0], e);
+  }
+});
+test('wound in leaves from behind the roll, wound out from the front', () => {
+  const stripFirst = t => { const a = rolled(t); return a.indexOf('<use') < a.indexOf('<ellipse'); };
+  assert.deepStrictEqual([stripFirst('Wound in, top edge first'), stripFirst('Wound out, top edge first')], [true, false]);
+  assert.match(rolled('Wound in, left edge first'), /Left edge first[\s\S]*Print on the inside/);
+});
+test('the roll picture shows the label itself and fits every size', () => {
+  for (const k of ['L', 'Y', 'S', 'B', 'W']) for (const t of E.REWIND) {
+    const a = rolled(t, k), h = +/viewBox="0 0 770 ([\d.]+)"/.exec(a)[1];
+    assert.ok(a.includes('134-A') && h <= 150, k + t + h);
+  }
+  assert.strictEqual(rolled(''), '');
+});
+test('a rewind typed in words is read, and one that says nothing is dropped', () => {
+  const of = rewind => E.cleanSpec(specFor('L', 1, {rewind})).fields.rewind;
+  assert.deepStrictEqual(['Out, top first', 'wound IN left', 'e', E.REWIND[6]].map(of), [E.REWIND[0], 'Wound in, left edge first', '', E.REWIND[6]]);
+});
+test('rewind is its own row, and its absence is only a warning', () => {
+  const s = specFor('L', 1, {rewind: E.REWIND[0]}), warn = x => E.render(x).issues.filter(i => i.field === 'rewind').map(i => i.lv);
+  assert.deepStrictEqual(E.productionDetails(s, E.render(s)).rows, [['Rewind Orientation', E.REWIND[0]]]);
+  assert.deepStrictEqual([warn(s), warn(specFor('L', 1))], [[], ['warn']]);
+});
+
+// ---- the size of the numbers under a barcode ----
+const numbers = (f, v = 2) => { const r = E.render(specFor('L', v, f)), g = /<g data-obj="bc">([\s\S]*?)<\/g>/.exec(r.inner)[1];
+  return {r, g, size: +/font-size="([\d.]+)"/.exec(g)[1] / E.PT, bars: [...g.matchAll(/<rect x="([\d.]+)" y="[\d.]+" width="([\d.]+)"/g)].map(m => m[1] + ':' + m[2]).join()}; };
+const near = (a, b) => assert.ok(Math.abs(a - b) < 0.02, `${a} is not ${b}`);
+test('barcode numbers take the picked size and the bars keep their width', () => {
+  for (const f of [{}, {bctype: 'ean13'}, {bctype: 'c128', bcsrc: 'item'}]) {
+    const plain = numbers(f), small = numbers({...f, sty: '{"bc":{"s":3.5}}'});
+    near(small.size, 3.5); near(small.r.digits.bc.pt, 3.5); near(plain.size, plain.r.digits.bc.pt);
+    assert.strictEqual(small.bars, plain.bars);
+    const big = numbers({...f, sty: '{"bc":{"s":40}}'});
+    near(big.size, big.r.digits.bc.max); assert.ok(big.size > plain.size); assert.strictEqual(big.bars, plain.bars);
+  }
+});
+test('the biggest numbers stay clear of each other and of the guard bars', () => {
+  const {g, r} = numbers({sty: '{"bc":{"s":40}}'}), m = r.W * 0.4 / 95, x0 = +/<rect x="([\d.]+)"/.exec(g)[1];
+  const at = [...g.matchAll(/<text x="([-\d.]+)"/g)].map(t => (+t[1] - x0) / m).sort((a, b) => a - b), half = 0.5562 * r.digits.bc.max * E.PT / m / 2;
+  assert.strictEqual(at.length, 12);
+  at.slice(1).forEach((x, i) => assert.ok(x - at[i] >= 2 * half, `${i}`));
+  at.slice(1, 11).forEach((x, i) => assert.ok(i < 5 ? x - half > 10 && x + half < 46 : x - half > 49 && x + half < 85.01, `${i}`));
+});
+test('an added barcode has its own number size, and a QR code has none', () => {
+  const xtra = '[{"id":"x1","k":"bc","ty":"c128","t":"A-1"},{"id":"x2","k":"bc","ty":"dm","t":"A-1"}]';
+  const d = E.render(specFor('L', 1, {xtra, sty: '{"x1":{"s":3}}'})).digits;
+  assert.deepStrictEqual(Object.keys(d), ['x1']); near(d.x1.pt, 3);
+  assert.deepStrictEqual(E.readStyles('{"bc":{"s":"><x","b":1},"desc":{"s":9},"x1":{"s":4}}'), {x1: {s: 4}});
 });

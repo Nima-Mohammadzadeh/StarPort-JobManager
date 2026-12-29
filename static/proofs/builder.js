@@ -180,7 +180,7 @@ if (typeof document !== 'undefined') (function () {
     lock(true); say('Making the PDF…', false);
     try {
       const d = await api(`/api/proofs/versions/${b.versionId}/make-pdf`, {method: 'POST',
-        body: {base: b.base, art: E.proofArt(r, inlayRow().drawing, fontCss(spec)), rows: E.pdfRows(spec, r), page2: E.productionDetails(spec, r)}});
+        body: {base: b.base, art: E.proofArt(r, inlayRow().drawing, fontCss(spec)), rows: E.pdfRows(spec, r), page2: E.productionDetails(spec, r), roll: E.rollArt(spec, r, fontCss(spec))}});
       toast(`Proof ${d.pf_number} made`);
       if (B === b) showView('proofs');
     } catch (e) { if (B === b) { lock(false); say(e.message); } else toast(e.message, true); }
@@ -363,6 +363,8 @@ if (typeof document !== 'undefined') (function () {
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${(W * px).toFixed(1)}" height="${(H * px).toFixed(1)}" font-family="${E.FONT}" role="group" aria-label="Label preview">${E.artInner(R, href)}</svg>
       <div class="pb-dimh"><span>${size.h} in<br>(${mm(size.h)} mm)</span></div></div>`;
     if (B.step === 3) proofPreview(href);
+    el('rollbox').hidden = B.step !== 2 || !F().rewind;
+    el('rollbox').innerHTML = B.step === 2 ? E.rollArt(B.spec, R, '', 'pb-rolllabel') : '';
     HIST.push(text());
     editor.drawn();
     el('undo').disabled = !HIST.can(-1); el('redo').disabled = !HIST.can(1);
@@ -373,7 +375,7 @@ if (typeof document !== 'undefined') (function () {
   function proofPreview(href) {
     const art = E.proofArt(R, href), more = E.productionDetails(B.spec, R);
     el('proof').innerHTML = `<div class="pb-pbar">RFID Tag: ${esc(F().inlay.replace(/^([A-Za-z]+)-(\d+)(-\w+)?$/, '$1 $2') || '-')}</div><div class="pb-part">${art}</div>
-      <div class="pb-pline">TAG PLACEMENT AS SEEN THROUGH THE FACE OF THE LABEL. TAG ORIENTATION MAY VARY.</div>
+      <div class="pb-pline">TAG PLACEMENT AS SEEN THROUGH THE FACE OF THE LABEL. TAG ORIENTATION MAY VARY.</div>${F().rewind ? `<div class="pb-part">${E.rollArt(B.spec, R, '', 'pb-prooflabel')}</div>` : ''}
       <dl>${[...E.pdfRows(B.spec, R), ...(more ? more.rows : [])].map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>${more && more.notes ? `<div class="pb-note"><b>Notes</b><p>${esc(more.notes)}</p></div>` : ''}`;
   }
   function showState() {
@@ -473,6 +475,8 @@ if (typeof document !== 'undefined') (function () {
   el('scheme').innerHTML = options(Object.entries(E.SCHEMES).map(([k, s]) => [k, s.label]));
   el('bctype').innerHTML = options(Object.entries(E.BC_NAMES));
   el('plen').innerHTML = options([['', 'Choose…'], ...[6, 7, 8, 9, 10, 11, 12].map(n => [n, `${n} digits`])]);
+  el('rewind').innerHTML = '<option value="">Choose…</option>' + [['out', 'Print on the outside of the roll'], ['in', 'Print on the inside of the roll']]
+    .map(([w, t]) => `<optgroup label="${t}">${options(E.REWIND.filter(x => x.startsWith(`Wound ${w},`)).map(x => [x, x]))}</optgroup>`).join('');
   el('locking').innerHTML = options([['', 'Choose…'], ...E.LOCKING.map(x => [x, x])]);
   const editor = window.LabelEditor({stage: el('stage'), toolbar: el('toolbar'), hint: el('armhint'), file: el('imgfile'), live: el('live'),
     spec: () => B && B.spec, result: () => R, draw, fill: fillForm, active: () => !!B && B.step === 1 && !B.busy, fonts: () => [...HOST_FONTS, ...E.TEXT_FONTS]});
