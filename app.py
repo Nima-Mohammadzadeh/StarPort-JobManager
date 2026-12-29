@@ -72,6 +72,7 @@ from jobmanager import stock_parts as STOCK
 from jobmanager import roll_start as RSTART
 from jobmanager import ribbon as RIBBON
 import custom_sheets as CUSTOM
+from jobmanager import data_files as DFILES
 from jobmanager import data_rolls as DATA_ROLLS
 from jobmanager import lineup as LINEUP
 from jobmanager import printer_care as CARE
@@ -274,6 +275,7 @@ def init_db(create=False):
             "         New install?        Run new_install.bat once, then run.bat.")
     with DB.connect() as conn:
         MIG.run(conn, DB_PATH, after={1: repair_data})
+        DFILES.init_schema(conn); conn.commit()   # each data file as it was made
         v = MIG.version(conn)
         CUSTOM.load_all(conn)                # customer data sheets set up in Tools
         LOADS.init_schema(conn)              # what each printer was last given
@@ -728,6 +730,15 @@ def _generate_data_files(kind, folder, upc, label, start, qty, qty_db, **opts):
     return generate_go2_files(folder, label, qty, qty_db, **opts)
 
 
+def _keep_originals(build, folder, gen, seq=0):
+    """Note the data files just written, so a later change to one is caught before a roll starts. Never stops the job."""
+    recs, failed = DFILES.keep(folder, gen["files"], gen["split"], seq)
+    build.took("data file copies", undo=lambda why: DFILES.forget_copies(folder, recs))
+    if failed:
+        build.warn(f"No copy could be saved of {', '.join(failed)}. If it is changed later, it can't be made again from the job.")
+    return recs
+
+
 def _take_new_job_numbers(build, s):
     s.alloc = s.seq_alloc = None
     base = f"+{s.overage:g}%" if s.overage > 0 else "base"
@@ -769,15 +780,17 @@ def _write_new_job_files(build, s):
            "due_date": s.due, "upc": s.upc, "quantity": s.quantity, "lpr": s.lpr,
            "qty_db": s.qty_db, "start_serial": s.start_serial, "overage_pct": s.overage,
            "material": s.material, "ribbon_color": s.ribbon_color, "epc_filter": s.epc_filter}
+    s.originals = []
     if s.kind == "standard":
         try:
-            _generate_data_files("standard", s.job_dir, s.upc, None, s.start_serial, s.total_qty, s.qty_db,
-                                 filter_value=s.epc_filter)
+            s.originals = _keep_originals(build, s.job_dir, _generate_data_files(
+                "standard", s.job_dir, s.upc, None, s.start_serial, s.total_qty, s.qty_db, filter_value=s.epc_filter))
         except Exception as e:
             build.warn(f"Encoding database not written: {e}")
     elif s.kind:
         try:
-            _generate_data_files(s.kind, s.job_dir, None, s.ticket or s.job_number, s.start_serial, s.total_qty, s.qty_db)
+            s.originals = _keep_originals(build, s.job_dir, _generate_data_files(
+                s.kind, s.job_dir, None, s.ticket or s.job_number, s.start_serial, s.total_qty, s.qty_db))
         except Exception as e:
             # Nothing is half-written (the generator removes its own files). Any sequential
             # numbers already taken stay used (marked VOID), so they can never repeat.
@@ -886,6 +899,7 @@ def _save_new_job(build, s):
             if getattr(s, "proof", None) and s.proof["file"]:
                 JPROOF.got(conn, s.job_id, s.proof, now_str())
             _insert_rolls(conn, s.job_id, s.rolls)
+            DFILES.save(conn, s.job_id, s.originals, now_str())
             log_activity(conn, "created", s.job_id,
                          f"Created {s.job_number} for {s.customer}"
                          + (f", ticket {s.ticket}" if s.ticket else "")
@@ -1078,6 +1092,7 @@ def _write_addition_files(build, a):
             try: os.remove(f)
             except OSError: pass
     build.took("data files", undo=remove_files)
+    a.originals = _keep_originals(build, a.folder, gen, a.seq)
 
 
 def _save_addition(build, a):
@@ -1092,6 +1107,7 @@ def _save_addition(build, a):
                  rolls[-1]["roll_number"] if rolls else 0, json.dumps(a.names), a.reason, a.who, ts))
             add_id = cur.lastrowid
             _insert_rolls(conn, job_id, rolls, addition_id=add_id)
+            DFILES.save(conn, job_id, a.originals, ts)
             reopened = job["status"] == "Complete"
             if reopened:
                 conn.execute("UPDATE jobs SET status='In Progress', completed_at=NULL WHERE id=?", (job_id,))
@@ -1256,7 +1272,8 @@ def _write_job_sheet_files(build, s):
     s.rolls = _roll_plan(s.kind, None, s.start, s.total, s.lpr)
     try:
         opts = {} if s.kind in SEQ_SHEET_KEYS else {"exclude": read_go2_epcs(s.folder)}
-        files = _generate_data_files(s.kind, s.folder, None, s.label, s.start, s.total, s.qty_db, **opts)["files"]
+        gen = _generate_data_files(s.kind, s.folder, None, s.label, s.start, s.total, s.qty_db, **opts)
+        files = gen["files"]
     except Exception:
         traceback.print_exc()
         raise build.stop("The data files couldn't be written, so the job wasn't changed." + s.gap, 500,
@@ -1267,6 +1284,7 @@ def _write_job_sheet_files(build, s):
             try: os.remove(f)
             except OSError: pass
     build.took("data files", undo=remove_files)
+    s.originals = _keep_originals(build, s.folder, gen)
 
 
 def _save_job_sheet(build, s):
@@ -1285,6 +1303,7 @@ def _save_job_sheet(build, s):
                          " updated_at=? WHERE id=?",
                          (s.kind, s.quantity, s.overage, s.lpr, s.qty_db, s.start, now_str(), s.job_id))
             _insert_rolls(conn, s.job_id, s.rolls)
+            DFILES.save(conn, s.job_id, s.originals, now_str(), replace=True)
             more = s.total != production_qty(job["quantity"] or 0, job["overage_pct"] or 0)
             recount = READY.reopen(conn, s.job_id, ["material"]) if more else []
             log_activity(conn, "data_added", s.job_id,
@@ -2402,8 +2421,10 @@ def api_roll_printer(job_id, roll_number):
             return err("Job not found", 404)
         if (blocked := _roll_edit_blocked(job)):
             return blocked
-        ensure_rolls(conn, job)
+        rolls = ensure_rolls(conn, job)
         checked = _roll_checks(conn, job, roll_number, data) if printer else None      # before the lock: it can read a data file
+        waiting = printer and any(r["roll_number"] == roll_number and r["status"] == "pending" for r in rolls)
+        changed, unread = _file_check(conn, job, rolls, [roll_number] if waiting else [])      # before the lock: it reads the file
         job = _lock_job(conn, job_id)
         if not job:
             return err("Job not found", 404)
@@ -2416,7 +2437,7 @@ def api_roll_printer(job_id, roll_number):
         starting = bool(printer) and row["status"] == "pending"
         rolls, adds = ensure_rolls(conn, job), job_additions(conn, job_id)
         need = LOADS.need_start(conn, job, rolls, adds, roll_number, printer)
-        if starting and (asks := _not_ready(conn, job) or _hold_asks(conn, job, data) or _asks_checks(checked, need, data.get("loaded"))):
+        if starting and (asks := _not_ready(conn, job) or _hold_asks(conn, job, data) or _asks_changed_file(changed) or _asks_checks(checked, need, data.get("loaded"))):
             return asks
         if need and data.get("loaded") != need["file"]:
             return _asks_file(need)
@@ -2442,6 +2463,7 @@ def api_roll_printer(job_id, roll_number):
         if starting:
             _reopen_if_rolls_unfinished(conn, job, who, "started")
         log_activity(conn, "roll_start", job_id, msg + _roll_progress(conn, job_id), who)
+        _log_unread(conn, job, unread, who)
         conn.commit()
     return jsonify({"success": True, "printer": printer or None})
 
@@ -2655,6 +2677,27 @@ def _reopen_if_rolls_unfinished(conn, job, who, why="reopened"):
     return True
 
 
+def _file_check(conn, job, rolls, nums):
+    """(what changed in a data file these rolls print from, or None; the files that couldn't be read).
+    A share that can't be reached doesn't stop the floor: the roll starts, and _log_unread writes down that it wasn't checked."""
+    files = DFILES.for_rolls(DFILES.noted(conn, job["id"]), rolls, job_additions(conn, job["id"]), nums) if nums else []
+    try:
+        return DFILES.check(conn, job, files, datetime.now()), []
+    except (OSError, ValueError):
+        return None, [f["name"] for f in files]
+
+
+def _asks_changed_file(found):
+    """The answer for a roll whose data file is not as it was made, or None to go on."""
+    return err(f"{found['name']} is not as it was. {found['text']} Don't print from it yet.", 409, data_file=found) if found else None
+
+
+def _log_unread(conn, job, names, who):
+    if names:
+        log_activity(conn, "data_file", job["id"], f"{job_label(job)}: started without checking {', '.join(names)}. "
+                     "The job folder couldn't be read.", who)
+
+
 def _open_rolls(conn, job_id):
     """Numbers of the job's rolls that are not done, in order."""
     return [r["roll_number"] for r in conn.execute(
@@ -2696,7 +2739,9 @@ def _set_rolls(job_id, nums, status, who, note="", hold_ok=False, ask_file=False
             return err("Job not found", 404)
         if (blocked := _roll_edit_blocked(job)):
             return blocked
-        ensure_rolls(conn, job)
+        rolls = ensure_rolls(conn, job)
+        starts = [r["roll_number"] for r in rolls if r["roll_number"] in nums and r["status"] != "running"] if status == "running" else []
+        file_changed, unread = _file_check(conn, job, rolls, starts)      # before the lock: it reads the file
         checked = _roll_checks(conn, job, nums[0], start) if status == "running" and start is not None else None
         job = _lock_job(conn, job_id)
         if not job:
@@ -2705,7 +2750,7 @@ def _set_rolls(job_id, nums, status, who, note="", hold_ok=False, ask_file=False
             return refused
         if status == "running" and conn.execute(
                 f"SELECT 1 FROM job_rolls WHERE job_id=? AND status<>'running' AND roll_number IN ({','.join('?' * len(nums))})",
-                (job_id, *nums)).fetchone() and (asks := _hold_asks(conn, job, {"hold_ok": hold_ok})):
+                (job_id, *nums)).fetchone() and (asks := _hold_asks(conn, job, {"hold_ok": hold_ok}) or _asks_changed_file(file_changed)):
             return asks
         if checked:
             row = conn.execute("SELECT status FROM job_rolls WHERE job_id=? AND roll_number=?", (job_id, nums[0])).fetchone()
@@ -2782,6 +2827,7 @@ def _set_rolls(job_id, nums, status, who, note="", hold_ok=False, ask_file=False
                          + (", started while on hold" if status == "running" and job["status"] == "On Hold" else "")
                          + (checked["words"] if checked else "")
                          + (f" — {note[:80]}" if note else "") + _roll_progress(conn, job_id), who)
+            _log_unread(conn, job, unread, who)
         conn.commit()
     return jsonify({"success": True, "changed": changed})
 
@@ -5049,6 +5095,44 @@ def job_total_qty_safe(job_id):
         return job_total_qty(conn, job) if job and job["quantity"] else None
 
 
+@app.route("/api/jobs/<int:job_id>/data-files/fix", methods=["POST"])
+def api_job_data_file_fix(job_id):
+    """A data file that was changed: put the original back (action put_back), or keep the file as it is (action keep).
+    Neither takes a serial number."""
+    data = json_body()
+    who = text_of(data, "operator")[:40] or actor()
+    if not who:
+        return err("Enter your name")
+    now, action = datetime.now(), data.get("action")
+    if action not in ("put_back", "keep"):
+        return err("Choose what to do with the file.")
+    with _add_lock(job_id), DB.connect() as conn:
+        job = _load_job(conn, job_id)
+        if not job:
+            return err("Job not found", 404)
+        if (blocked := _roll_edit_blocked(job)):
+            return blocked
+        rec = next((r for r in DFILES.noted(conn, job_id) if r["name"] == data.get("name") and r["seq"] is not None), None)
+        if not rec:
+            return err("That file isn't one of this job's data files.", 404)
+        if not job["folder_path"] or not os.path.isdir(job["folder_path"]):
+            return err("The job folder isn't reachable", 503)
+        try:
+            if action == "put_back":
+                aside = DFILES.put_back(conn, job, rec, now)
+                words = (f"{rec['name']} made again with the same serials" if rec["source"] == "app" else f"{rec['name']} put back as it was") \
+                    + (f". The changed file is in Changed data: {aside}" if aside else "")
+            else:
+                DFILES.use_as_is(conn, job, rec, data.get("sha"), now_str())
+                words = f"{rec['name']} was changed. {who} chose to use it as it is"
+        except DFILES.DataFileProblem as e:
+            return err(e.args[0], 409)
+        conn.execute("UPDATE jobs SET updated_at=? WHERE id=?", (now_str(), job_id))
+        log_activity(conn, "data_file", job_id, f"{job_label(job)}: {words}", who)
+        conn.commit()
+    return jsonify({"success": True})
+
+
 @app.route("/api/jobs/<int:job_id>/rolls/from-data", methods=["POST"])
 def api_rolls_from_data(job_id):
     """Preview (apply false) or replace the job's rolls with rolls cut from its data file(s).
@@ -5093,11 +5177,21 @@ def api_rolls_from_data(job_id):
             warnings.append(f"{p['duplicates']:,} EPC(s) appear more than once in the file.")
         if p["blank_epc"]:
             warnings.append(f"{p['blank_epc']:,} row(s) have no EPC.")
+        with DB.connect() as conn:
+            try:
+                now_different = DFILES.check(conn, job, [r for r in DFILES.noted(conn, job_id) if r["name"] in names], datetime.now())
+                conn.commit()
+            except (OSError, ValueError):
+                now_different = None
+            noted = DFILES.noted(conn, job_id)
+        if now_different:
+            warnings.append(f"{now_different['name']} is not as it was. {now_different['text']}")
         out = {"rows": p["rows"], "files": p["files"], "roll_count": len(p["rolls"]), "warnings": warnings,
                "rolls": p["rolls"][:3] + (p["rolls"][-2:] if len(p["rolls"]) > 5 else p["rolls"][3:]),
                "serials": p["serial_numeric"]}
         if not apply:
             return jsonify({"preview": True, **out})
+        originals, not_kept = DFILES.keep(job["folder_path"], _data_paths(job, names), [f["rows"] for f in p["files"]], 0, "file", noted)
         with DB.connect() as conn:
             try:
                 conn.execute("BEGIN IMMEDIATE")
@@ -5108,6 +5202,7 @@ def api_rolls_from_data(job_id):
                     return err(f"{started} roll(s) of this job have been started, so the roll tracker can't be replaced.", 409)
                 conn.execute("DELETE FROM job_rolls WHERE job_id=?", (job_id,))
                 _insert_rolls(conn, job_id, p["rolls"])
+                DFILES.save(conn, job_id, originals, now_str(), replace=True)
                 conn.execute("UPDATE jobs SET lpr=?, updated_at=? WHERE id=?", (lpr, now_str(), job_id))
                 log_activity(conn, "rolls", job_id, f"{job_label(job)}: roll tracker built from the data file "
                              f"({', '.join(names)}): {len(p['rolls'])} rolls, {p['rows']:,} labels"
@@ -5117,6 +5212,8 @@ def api_rolls_from_data(job_id):
                 conn.rollback()
                 raise
         problems = regenerate_sheets(job_id)
+        if not_kept:
+            warnings.append(f"No copy could be saved of {', '.join(not_kept)}, so it can't be put back if it is changed later.")
         return jsonify({"success": True, **out, "warnings": warnings + [f"Roll sheet not rewritten: {m}" for m in problems]})
 
 

@@ -93,6 +93,8 @@ Everyone sees the reason. **Change** updates it. **Resume job** ends the hold.
 
 If the job has more than one database file, rolls are listed under their file (**DB1**, **DB2**). Record numbers start again at 1 in each file, so load the file shown on the roll. Jobs with over 100 rolls fold into groups; press a group to open it.
 
+Before a roll starts, the app checks that its data file is still the one it made. If it was changed, [this says what to do](#help/jm/data-file-changed).
+
 Those jobs also show a **Database** box above the rolls. It says which file each printer should have loaded and when the next change comes.
 
 - When you start a roll and that printer had something else last, the [start checks](#help/guide/roll-start) ask for the file too.

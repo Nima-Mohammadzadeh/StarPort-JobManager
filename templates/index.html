@@ -2564,6 +2564,13 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
   <div class="m-foot"><span class="msg" id="pi-msg" role="alert"></span><button class="btn" id="pi-close" onclick="closeOv('ov-pimport')">Cancel</button><button class="btn primary" id="pi-ok" onclick="proofImportRun(this)">Import</button></div>
 </div></div>
 <!-- The app's question box, ask(). Last, so it opens above any other window. -->
+<!-- A roll whose data file is not as it was made -->
+<div class="ov" id="ov-dfile"><div class="modal narrow" role="alertdialog" aria-modal="true" aria-labelledby="df-title" aria-describedby="df-text">
+  <div class="m-head"><h2 id="df-title"></h2><a class="help-q" href="#help/jm/data-file-changed" title="Help for this" aria-label="Help for this">?</a></div>
+  <div class="m-body stack" id="df-text"></div>
+  <div class="m-foot"><button class="btn" id="df-back">Go back</button><button class="btn" id="df-keep">Use the changed file</button><button class="btn primary" id="df-fix"></button></div>
+</div></div>
+
 <div class="ov" id="ov-ask"><div class="modal narrow" role="alertdialog" aria-modal="true" aria-labelledby="ask-title" aria-describedby="ask-body">
   <div class="m-head"><h2 id="ask-title"></h2></div>
   <div class="m-body stack" id="ask-body"></div>
@@ -4210,8 +4217,10 @@ async function startRollApi(j, n, url, body) {
     try { await api(url, {method: 'POST', body}); return true; }
     catch (e) {
       if (readyBlocked(e, j)) return false;
-      const {load, hold, start_checks} = e.status === 409 && e.data || {};
-      if (start_checks) {
+      const {load, hold, start_checks, data_file} = e.status === 409 && e.data || {};
+      if (data_file) {
+        if (!await askDataFile(j, data_file, body.operator)) return false;
+      } else if (start_checks) {
         const checks = await askStartChecks(j, n, start_checks, body);
         if (!checks) return false;
         body = {...body, checks, loaded: checks.file || body.loaded};
@@ -4338,6 +4347,38 @@ function frDone(finish) { closeOv('ov-finish'); const r = FR_RESOLVE; FR_RESOLVE
 $('#fr-mark').onclick = () => frDone(true);
 $('#fr-leave').onclick = () => frDone(false);
 $('#fr-x').onclick = () => frDone(null);
+/* data-file-logic:start */
+/* The words of the "data file was changed" window (jobmanager/data_files.py). can: which answers there are. */
+function dataFileAsk(j, d) {
+  const made = d.source === 'app', gone = d.state === 'missing', ex = d.examples || [];
+  const shown = v => v === '' ? 'empty' : v;
+  return {title: `${j.job_ticket || j.job_number}: ${d.label} ${gone ? 'is missing' : 'was changed'}`,
+    fix: d.can_put_back ? (made ? 'Make it again' : 'Put the old file back') : '',
+    keep: made && d.can_put_back ? '' : gone ? (d.can_put_back ? '' : 'Start without it') : 'Use the changed file',
+    lines: ex.map(x => `Row ${Number(x.row).toLocaleString()}, ${x.column}: was ${shown(x.was)}, now ${shown(x.now)}${x.kind ? ` (saved as ${x.kind})` : ''}`),
+    after: d.can_put_back ? (made ? 'Making it again uses the same serials. No new ones are taken.' : 'Putting the old file back undoes the change.') + (gone ? '' : ' The changed file is kept in Changed data in the job folder.')
+      : 'There is no saved copy, so it can\u2019t be put back from here. Check it against the roll tracker before you use it.'};
+}
+/* data-file-logic:end */
+/* Resolves to true only when the person keeps the file as it is: then the roll may start. After the file is put back they
+   open it again in BarTender first, and press Start themselves. */
+let DF_RESOLVE = null;
+async function askDataFile(j, d, who) {
+  const w = dataFileAsk(j, d), fix = $('#df-fix'), keep = $('#df-keep');
+  $('#df-title').textContent = w.title;
+  $('#df-text').innerHTML = `<div class="warnbox">Don\u2019t print from it yet.</div><p style="margin:0;overflow-wrap:anywhere"><b>${esc(d.name)}</b><br>${esc(d.text)}</p>`
+    + (w.lines.length ? `<ul style="margin:0;padding-left:18px;overflow-wrap:anywhere">${w.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : '') + `<p class="sub" style="margin:0">${esc(w.after)}</p>`;
+  fix.textContent = w.fix; fix.hidden = !w.fix; keep.textContent = w.keep; keep.hidden = !w.keep;
+  const does = await new Promise(r => { DF_RESOLVE = r; openOv('ov-dfile'); setTimeout(() => $('#df-back').focus(), 30); });
+  if (!does) return false;
+  await api(`/api/jobs/${j.id}/data-files/fix`, {method: 'POST', body: {name: d.name, sha: d.sha, action: does, operator: who}});
+  if (does === 'put_back') toast(`${d.name} was ${d.source === 'app' ? 'made again with the same serials' : 'put back'}. Open it again in BarTender, then press Start.`, false, true);
+  return does === 'keep';
+}
+function dfDone(does) { closeOv('ov-dfile'); const r = DF_RESOLVE; DF_RESOLVE = null; if (r) r(does); }
+$('#df-fix').onclick = () => dfDone('put_back');
+$('#df-keep').onclick = () => dfDone('keep');
+$('#df-back').onclick = () => dfDone(null);
 async function setStatus(s, btn, reason) {
   if (s === 'On Hold') {
     const j = CURRENT.job, a = await askHold(j, reason);
@@ -4504,7 +4545,7 @@ function closeOv(id) {
 }
 /* Leave a window without answering it: Esc, or a Help link in it. */
 function dismissOv(id) {
-  if (id === 'ov-name') nmDone(false); else if (id === 'ov-hold') hdDone(false); else if (id === 'ov-hstart') hsDone(false); else if (id === 'ov-rstart') rsDone(null);
+  if (id === 'ov-name') nmDone(false); else if (id === 'ov-hold') hdDone(false); else if (id === 'ov-hstart') hsDone(false); else if (id === 'ov-rstart') rsDone(null); else if (id === 'ov-dfile') dfDone(null);
   else if (id === 'ov-ready') rbClose(); else if (id === 'ov-ask') askDone(false); else if (id === 'ov-finish') frDone(null); else closeOv(id);
 }
 /* The app's own question box, instead of the browser's pop-ups. Resolves true for OK, false for Cancel or Esc.
