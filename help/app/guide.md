@@ -63,6 +63,8 @@ The button at the top left goes back to the screen you came from.
 5. Check the BarTender template it picked.
 6. Pick your name and press **Create job**.
 
+**You may already have this order** means the same customer, PO and item are on another ticket. Press **Open** to look at that job, or **It's a new order** to go on. No serials are taken until you answer.
+
 The filter value can't be changed after the job is made, because the data file already has it. Cancel the job and make a new one.
 
 GO2, CDO, Venture Research and Excelta jobs get their customer data sheet by themselves.
@@ -75,7 +77,7 @@ Then close the [Ready to run](#help/guide/ready) checks.
 2. Paste rows from Excel.
 3. Fix anything marked, then press **Create jobs**.
 
-Rows that weren't created stay there to fix and try again.
+Rows that weren't created stay there to fix and try again. Rows that may already be ordered are asked about together, after the others are made.
 
 ### Ready to run checklist {#ready}
 

@@ -17,9 +17,13 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - **Find ticket** at the top of every screen, or Ctrl+K: type or scan a ticket, then open the job, go to a roll, put it on hold, resume it or print its roll sheet. Typing `40133 4` goes to roll 4.
 - Check a tag, at the top of every screen: scan or paste an EPC to see its job, roll and label number, then go to the roll. It also says when a tag has the wrong filter value or was not made here.
 - One page per customer. Click a customer's name in the jobs list, Archive, Proofs, Roll tracking or an open job to see their open and past jobs, proofs, templates and data sheet together. Proofs to renew or still to be approved come first.
+- New job and Batch add ask before making a job when the same customer, PO and item are already on another ticket. The question shows the earlier job and opens it. No serials are taken until someone says it's a new order. Blank POs and cancelled jobs are never asked about.
 
 ### Changed
 - Jobs list grouped by customer: the name opens the customer's page. The arrow and the rest of the bar still fold the group.
+
+### Fixed
+- Batch add: a row that wasn't created keeps its red note saying why. The note disappeared right away for anything but a repeated ticket.
 
 ## [4.2.0] - 2026-12-29
 

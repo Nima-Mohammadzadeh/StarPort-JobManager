@@ -62,6 +62,7 @@ from jobmanager import customer_page as CUSTPAGE
 from jobmanager import job_proof as JPROOF
 import host_stop
 from jobmanager import ready as READY
+from jobmanager import same_order as SAME
 from jobmanager import epc_sample as SAMPLE
 from jobmanager import attention as ATTN
 from jobmanager.output.checklist_generator import generate_checklist_html
@@ -526,6 +527,7 @@ def _read_new_job(data) -> SimpleNamespace:
         ribbon=(g("ribbon") or "")[:40] or None,
         material=_material(g("material")), ribbon_color=_ribbon_name(g("ribbon_color")))
     s.created_by = (g("created_by") or actor() or "")[:40] or None
+    s.not_same_as = SAME.confirmed_ids(data.get("confirm_same_order"))      # earlier jobs someone said this isn't a copy of
     s.job_type = (g("job_type") or ("standard" if s.upc else "special")).lower()
     if s.job_type not in ("standard", "special"):
         raise refuse("Job type must be standard or special", 400)
@@ -621,15 +623,20 @@ def _reserve_job_number(build, s):
             if dup:
                 conn.rollback()
                 raise Stop(dup, 409)
+            same = SAME.find(conn, {"customer": s.customer, "po_number": s.po, "upc": s.upc, "title": s.title,
+                                    "part_number": s.part}, JUNK_PO)
+            if not {j["id"] for j in same} <= s.not_same_as:
+                conn.rollback()
+                raise Stop(SAME.question(same), 409)
             job_number = next_job_number(conn)
             ts = now_str()
-            # The ticket, UPC and quantity go in with the reservation so a second request that
-            # arrives while this one is still being built can see it and be refused.
+            # The ticket, PO, item and quantity go in with the reservation so a second request that
+            # arrives while this one is still being built can see it and be refused or asked about.
             cur = conn.execute(
                 "INSERT INTO jobs (job_number, job_ticket, title, customer, upc, quantity, status, created_at, updated_at,"
-                " data_sheet, ready_state) VALUES (?, ?, ?, ?, ?, ?, 'Pending', ?, ?, ?, ?)",
+                " data_sheet, ready_state, po_number, part_number, created_by) VALUES (?, ?, ?, ?, ?, ?, 'Pending', ?, ?, ?, ?, ?, ?, ?)",
                 (job_number, s.ticket, s.title, s.customer, s.upc, s.quantity, ts, ts, s.data_sheet,
-                 "open" if READY_NEW_JOBS else None))
+                 "open" if READY_NEW_JOBS else None, s.po, s.part, s.created_by))
             job_id = cur.lastrowid
             conn.commit()
         except Stop:
@@ -2155,7 +2162,7 @@ def api_batch_create():
         default_overage = _overage(get_settings()["default_overage_pct"])
     except ValueError:
         default_overage = 0
-    results = []
+    results, made_ids = [], []
     for i, row in enumerate(rows):
         if not isinstance(row, dict):
             results.append({"row": i, "ok": False, "job_number": None, "job_id": None, "rolls": 0, "template": None,
@@ -2173,16 +2180,21 @@ def api_batch_create():
             if m["auto_id"] and m["confidence"] in ("upc", "history"):
                 row["template_id"] = m["auto_id"]
                 picked = next(c["file_name"] for c in m["candidates"] if c["id"] == m["auto_id"])
+        if isinstance(row.get("confirm_same_order"), list):      # already asked about, together with the rows above it
+            row["confirm_same_order"] += made_ids
         try:
             res, code = create_job(row)
         except Exception as e:
             res, code = {"error": str(e)}, 500
         made = code == 201
+        if made:
+            made_ids.append(res["job"]["id"])
         results.append({"row": i, "ok": made, "job_number": res.get("job_number"),
                         "job_id": (res.get("job") or {}).get("id") if made else None,
                         "rolls": res.get("rolls", 0) if made else 0,
                         "template": picked if code == 201 and (res.get("job") or {}).get("template_path") else None,
                         "error": res.get("error"), "duplicate_of": res.get("duplicate_of"),
+                        "same_order": res.get("same_order"),
                         "warnings": res.get("warnings", [])})
     ok = sum(r["ok"] for r in results)
     return jsonify({"results": results, "created": ok, "failed": len(results) - ok})
