@@ -19,7 +19,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ### Fixed
 - Priority list: deleting a job that is on the list closes the gap it left, so the numbers no longer skip.
 - Priority list: a new order that can't be read is refused, and jobs left out of one keep their place in line.
-- Templates: a rename is saved even when an older version in `_Previous versions` can't be renamed, and the app says which stayed under the old name. Before, the file was renamed but the app lost track of it until the next rescan.
+- Templates: a rename is saved even when an older version in `_Previous versions` can't be renamed, and the app says how many stayed under the old name. Before, the file was renamed but the app lost track of it until the next rescan.
 - New job: a template or number the app can't read is refused before the job number, folder and serials are taken.
 - Edit job, Priority list, Batch add and Tools: a value of the wrong kind gets a plain message instead of "Server error".
 
