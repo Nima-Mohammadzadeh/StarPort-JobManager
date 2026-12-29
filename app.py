@@ -51,6 +51,7 @@ from jobmanager.proofs import proof_library as PLIB
 from jobmanager.proofs import proof_pdf as PROOF_PDF
 from jobmanager import proof_todo as PTODO
 from jobmanager import template_pictures as PICS
+from jobmanager import template_check as TCHECK
 from jobmanager.proofs import proof_followups as FOLLOW
 from jobmanager.proofs import proof_jobs as PJOBS
 from jobmanager.proofs import proof_files as PFILES
@@ -370,6 +371,9 @@ def get_settings() -> dict:
         "auto_archive_hours":    _number_setting(s, "auto_archive_hours"),
         "auto_archive_cancelled": s.get("auto_archive_cancelled", "1") == "1",
     }
+
+
+TCHECK.get_settings = get_settings          # the folders the pictures are looked for in
 
 
 def next_job_number(cur):
@@ -3216,6 +3220,7 @@ def api_job_template(job_id):
     with DB.connect() as conn:
         conn.execute("UPDATE jobs SET template_path=?, updated_at=? WHERE id=?",
                      (res["dest_path"], now_str(), job_id))
+        READY.reopen(conn, job_id, ["template"])                # even the same template: its file may be a newer one
         log_activity(conn, "template", job_id, f"{job_label(job)}: template {os.path.basename(res['dest_path'])} copied into Print")
         conn.commit()
     return jsonify({"success": True, "dest_path": res["dest_path"]})
@@ -4637,6 +4642,33 @@ def api_job_label_picture(job_id):
         PICS.make_soon(get_settings(), row["file_path"])
         p["making"] = True
     return jsonify(p)
+
+
+@app.route("/api/jobs/<int:job_id>/template-check")
+def api_job_template_check(job_id):
+    """The job's template and proof side by side: the picture, the PDF, and anything to know before saying they match."""
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+        if not job:
+            return err("Job not found", 404)
+        library = TCHECK.Library(conn)
+        ready = _ready_view(conn, job)
+        row, why = library.template(job) if job["template_path"] else (None, "No template in the job yet")
+        proof = JPROOF.view(conn, job) if job["proof_status"] in TCHECK.HAS_PROOF else None
+    line = next((l for l in (ready or {}).get("lines", []) if l["key"] == "template"), None)
+    t = {"id": None, "name": os.path.splitext(TCHECK.base_name(job))[0], "has": False, "why": why, "notes": TCHECK.name_notes(job)}
+    if row:
+        item = {"id": row["id"], "name": row["name"], "file_path": row["file_path"], "size": row["file_size"], "modified": row["file_mtime"],
+                "folder": _tpl_rel_dir(_tpl_root(), row["file_path"]), "file_name": os.path.basename(row["file_path"])}
+        newer = _tpl_with_versions([item])[0].get("newer")
+        t.update({k: v for k, v in _picture(row).items() if k in ("id", "has", "making", "why")})
+        t["notes"] += [n for n in (TCHECK.copy_note(job, row),
+                                   f"There is a newer file for this label: {newer['name']}." if newer else "",
+                                   "This picture is older than the template, so it may not show the last change." if t["has"] and PICS.older(library.picture(row), row["file_path"]) else "") if n]
+    pdf = TCHECK.proof_file(job) if job["proof_status"] in TCHECK.HAS_PROOF else None
+    return jsonify({"template": t, "proof": {"file": os.path.basename(pdf) if pdf else None, "text": (proof or {}).get("text") or "",
+                                              "stale": bool((proof or {}).get("stale"))},
+                    "open": bool(ready and ready["state"] == "open"), "line": line})
 
 
 @app.route("/api/templates/<int:tid>/thumbnail", methods=["POST"])

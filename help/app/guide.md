@@ -69,9 +69,11 @@ A new job can't start until six checks are closed. Press **Ready to run** on the
 | Approved proof | The app finds it. Press **Find proof** if it was approved later |
 | Layout | The app closes it once the job has a label size and inlay |
 | Encoding | Print a sample and type the last 5 of its EPC |
-| Template | The app closes it once a template is in the job |
+| Template | Press **Compare**, look at the template next to the approved proof, then press **They match** |
 
 Your name is saved with each check. **Undo** opens one again. If something is missing, press **Hold for this**.
+
+Is the template wrong or old? Press **Pick another template** in the Compare window. The app closes the Template check by itself when the template has no picture or the job needs no proof. It asks again when the template or the proof changes.
 
 Job needs no proof or template? Press **Close by hand** on that line and pick why.
 

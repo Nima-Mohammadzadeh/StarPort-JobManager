@@ -13,6 +13,10 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Ready to run: **Compare** shows the job's template next to its approved proof, and **They match** closes the Template check. A job that has a proof and a template with a picture can't start until someone has compared them. It asks again when the template or the proof changes.
+- The same window warns when the template was changed after it was copied into the job, when there is a newer file for the label, or when the template's name has another UPC or size than the job.
+
 ## [4.2.0] - 2026-12-29
 
 ### Added

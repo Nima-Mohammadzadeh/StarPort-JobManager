@@ -90,6 +90,8 @@ for upc in UPCS[:2]:                                      # older versions of a 
 n += 1; put("Blank 4x2 RFID master.btw", n, 120)                   # names that say no customer: Other
 n += 1; put("Initech sample.btw", n, 90)
 
+n += 1; put("Tailspin Outdoor_049000000054_2x3.btw", n, 180, days=5)      # for the job below that has an approved proof
+
 c = A.app.test_client()
 c.post("/api/settings", json={"btw_template_dir": MASTER})
 r = c.post("/api/templates/sync").get_json()
@@ -115,4 +117,13 @@ for j in jobs:
     mine = [t for t in rows if t["name"].startswith(j["customer"])]
     if mine:
         c.post(f"/api/jobs/{j['id']}/template", json={"template_id": mine[j["id"] % len(mine)]["id"]})
+
+# A job with an approved proof and a template with a picture: Ready to run asks to compare the two.
+conn = A.get_db()
+swing = conn.execute("SELECT id FROM jobs WHERE job_ticket='41901'").fetchone()
+conn.close()
+pick = next(t for t in rows if t["name"] == "Tailspin Outdoor_049000000054_2x3")
+c.post(f"/api/templates/{pick['id']}/thumbnail", data={"file": (io.BytesIO(preview(pick["id"])), "p.png")}, content_type="multipart/form-data")
+if swing:
+    c.post(f"/api/jobs/{swing[0]}/template", json={"template_id": pick["id"]})
 print("mock templates ready under", MASTER)

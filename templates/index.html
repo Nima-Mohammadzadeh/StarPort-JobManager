@@ -158,6 +158,10 @@ table.jobs{width:100%;border-collapse:collapse}
 .d-head .hold-band{margin:0 0 10px}
 .hold-band.proof-band{background:var(--amber-soft);color:var(--amber);flex-wrap:wrap}.proof-band>div{min-width:200px}
 .rdy-n{display:flex;align-items:center;gap:10px}
+#ov-tcheck{z-index:41}.tc-two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.tc-two>section{min-width:0}.tc-two a{color:var(--accent)}.tc-two h3{margin:0;font-size:14.5px}.tc-two small{display:block;color:var(--muted);font-size:12.5px;overflow-wrap:anywhere;margin:2px 0 8px}
+.tc-pic{display:grid;place-items:center;width:100%;height:min(520px,calc(calc(100vh / var(--z,1)) - 380px));min-height:220px;border:1px solid var(--line);border-radius:var(--r);background:var(--sunk);color:var(--muted);overflow:hidden;padding:0;text-align:center}
+.tc-pic img{max-width:100%;max-height:100%;width:100%;height:100%;object-fit:contain;background:#fff}iframe.tc-pic{display:block}.tc-pic .none{padding:16px}
+@media (max-width:760px){.tc-two{grid-template-columns:1fr}.tc-pic{height:300px}}
 .rdy-epc.i{width:112px;text-transform:uppercase}.rdy-epc::placeholder{text-transform:none}.rdy-bad{grid-column:2/-1;color:var(--red);font-size:13px;font-weight:600}.rdy-bad:empty{display:none}
 .rdy-btn{gap:7px}.rdy-t{display:block;border:0;background:none;font:inherit;font-size:12.5px;color:var(--muted);padding:0;margin-top:2px;cursor:pointer;text-align:left;text-decoration:underline dotted;text-underline-offset:3px}.rdy-t:hover{color:var(--accent)}
 #ov-ready .modal{width:min(680px,100%)}@media (min-width:640px){ #ov-ready .rdy-a{max-width:none;flex-wrap:nowrap}}#ov-ready .m-body{max-height:calc(calc(100vh / var(--z,1)) - 210px);overflow:auto}
@@ -2304,6 +2308,13 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
   <div class="m-foot"><button class="btn" id="rb-hold">Put on hold</button><button class="btn primary" id="rb-close">Close</button></div>
 </div></div>
 
+<!-- The job's template next to its approved proof, opened from the Template line of the checklist -->
+<div class="ov" id="ov-tcheck"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="tc-title">
+  <div class="m-head"><h2 id="tc-title">Does the template match the proof?</h2><button class="btn quiet x" id="tc-x" aria-label="Close" title="Go back without answering (Esc)">✕</button></div>
+  <div class="m-body stack" id="tc-body"></div>
+  <div class="m-foot"><button class="btn" id="tc-other">Pick another template</button><button class="btn primary" id="tc-ok">They match</button></div>
+</div></div>
+
 <!-- Starting a roll on a job that is on hold -->
 <div class="ov" id="ov-hstart"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="hs-title">
   <div class="m-head"><h2 id="hs-title"></h2></div>
@@ -3994,9 +4005,11 @@ function readyLine(j, l, w) {
   if (l.done) {
     words = l.by_app ? `${l.detail || l.answer || ''}${l.detail || l.answer ? '. ' : ''}Filled in by the app`
       : [l.answer, l.key === 'material' || l.key === 'encoding' ? l.detail : '', `${l.by}, ${String(l.at || '').slice(5, 16).replace('-', '/')}`].filter(Boolean).join('. ');
-    if (open && !l.by_app) acts = btn('Undo', go('readyTick', '', 'undo'), 'quiet');
+    if (open && l.compare) acts = btn('Compare', go('tcOpen'), 'quiet');
+    if (open && !l.by_app) acts += btn('Undo', go('readyTick', '', 'undo'), 'quiet');
   } else if (open) {
-    if (l.app) acts = btn(l.key === 'proof' && readyPicks(j) ? 'Choose proof' : RDY_FIX[l.key], go('readyFix')) + (l.options ? btn('Close by hand', go('readyHand'), 'quiet') : '');
+    if (l.compare) acts = btn('Compare', go('tcOpen'));
+    else if (l.app) acts = btn(l.key === 'proof' && readyPicks(j) ? 'Choose proof' : RDY_FIX[l.key], go('readyFix')) + (l.options ? btn('Close by hand', go('readyHand'), 'quiet') : '');
     else if (l.input) acts = `<input class="i data rdy-epc" id="rdy-epc" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Last 5" aria-label="Last 5 of the sample's EPC" aria-describedby="rdy-epc-msg" value="${esc(RB.epc || '')}" oninput="RB.epc=this.value" onkeydown="if(event.key==='Enter'){event.preventDefault();readyTick('${w}','${l.key}',this.value)}">` + btn('Check', `readyTick('${w}','${l.key}',$('#rdy-epc').value)`);
     else acts = l.options ? l.options.map(o => btn(esc(o), go('readyTick', o))).join('') : btn('Check', go('readyTick', ''));
     if (j.status !== 'On Hold') acts += btn('Hold for this', go('readyHold', l.hold_reason), 'quiet');
@@ -4091,6 +4104,47 @@ function rbClose() {
 }
 $('#rb-close').onclick = rbClose;
 $('#rb-hold').onclick = () => readyHold('b', '', '');
+/* ───────────────────────── the template next to the proof ─────────────────────────
+   Opened over the checklist (RB). TC is {id, w, answer}: the answer names the template and proof on screen, so the server refuses it when
+   either one changed meanwhile. */
+let TC = null;
+/* template-check:start */
+function tcHtml(d, job) {
+  const t = d.template, p = d.proof, file = p.file && `/api/jobs/${job.id}/file/Proof/${encodeURIComponent(p.file)}`;
+  const facts = [job.job_ticket || job.job_number, job.customer, job.upc && 'UPC ' + job.upc, job.label_size].filter(Boolean).join(' · ');
+  const warn = [p.stale ? p.text + '.' : '', ...t.notes].filter(Boolean);
+  const pic = `<a class="tc-pic" href="/api/templates/${t.id}/thumbnail" target="_blank" title="Open the picture larger"><img src="/api/templates/${t.id}/thumbnail?v=${Date.now()}" alt="Picture of the template ${esc(t.name)}"></a>`;
+  const pdf = file ? `<iframe class="tc-pic" title="The job's proof" src="${file}#toolbar=0&navpanes=0&view=FitH"></iframe>`
+    : '<div class="tc-pic"><div class="none">The proof\'s PDF is not in the job folder. Close this and press Find proof, or look at it in the Proofs screen.</div></div>';
+  return `<div class="sub" style="color:var(--muted)">${esc(facts)}</div>
+    ${warn.length ? `<div class="warnbox" role="alert">${warn.map(esc).join('<br>')}</div>` : ''}
+    <div class="tc-two"><section><h3>${p.stale ? 'Proof in the job' : 'Approved proof'}</h3><small>${file ? `<a href="${file}" target="_blank">${esc(p.file)}</a>` : 'Not found'}</small>${pdf}</section>
+    <section><h3>Template in the job</h3><small>${esc(t.name)}</small>${pic}</section></div>
+    <div class="sub">Look at the artwork, logo, text, barcode and size. Sample data on the template, such as the numbers under the barcode, can differ.</div>`;
+}
+/* template-check:end */
+async function tcOpen(w) {
+  const j = RB.job; let d;
+  try { d = await api(`/api/jobs/${j.id}/template-check`); } catch (e) { return toast(e.message, true); }
+  if (!RB || RB.job.id !== j.id) return;
+  const l = d.line || {};
+  if (!d.open || !l.compare) { toast('There is nothing to compare on this job now'); return readyRefresh(j.id, w); }
+  TC = {id: j.id, w, answer: l.options[0]};
+  $('#tc-body').innerHTML = tcHtml(d, j);
+  $('#tc-ok').hidden = !!l.done; $('#tc-ok').disabled = false;
+  openOv('ov-tcheck'); setTimeout(() => $('#tc-x').focus(), 30);
+}
+function tcClose() {
+  TC = null; $('#tc-body').innerHTML = ''; closeOv('ov-tcheck');
+  const b = document.querySelector('#rb-body .rdy-l.open .btn') || $('#rb-close'); if (RB) b.focus({preventScroll: true});
+}
+$('#tc-x').onclick = tcClose;
+$('#tc-other').onclick = () => { const {w} = TC; tcClose(); readyFix(w, 'template'); };
+$('#tc-ok').onclick = async () => {
+  const at = TC, name = $('#rdy-name-' + at.w);
+  if (name && !name.value.trim()) { const who = await askName('Who compared them?'); if (!who || TC !== at) return; name.value = who; }
+  tcClose(); readyTick(at.w, 'template', at.answer);
+};
 /* ───────────────────────── is the job's proof still the approved one? ───────────────────────── */
 /* proof-band:start */
 function proofBand(j) {
@@ -4360,7 +4414,7 @@ function closeOv(id) {
 /* Leave a window without answering it: Esc, or a Help link in it. */
 function dismissOv(id) {
   if (id === 'ov-name') nmDone(false); else if (id === 'ov-hold') hdDone(false); else if (id === 'ov-hstart') hsDone(false);
-  else if (id === 'ov-ready') rbClose(); else if (id === 'ov-ask') askDone(false); else if (id === 'ov-finish') frDone(null); else closeOv(id);
+  else if (id === 'ov-ready') rbClose(); else if (id === 'ov-tcheck') tcClose(); else if (id === 'ov-ask') askDone(false); else if (id === 'ov-finish') frDone(null); else closeOv(id);
 }
 /* The app's own question box, instead of the browser's pop-ups. Resolves true for OK, false for Cancel or Esc.
    text: what will happen. html: a small form instead. danger: a red button, and Cancel has the focus.
