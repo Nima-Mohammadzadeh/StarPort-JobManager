@@ -199,7 +199,7 @@ def test_one_picture_is_not_shared_by_two_templates_of_the_same_name(lib):
         with open(p, "wb") as fh:
             fh.write(b"btw")
     lib.app.sync_templates()
-    pics = lambda: {t["folder"]: t["has_thumb"] for t in lib.c.get("/api/templates?per=50&q=Tag_1").get_json()["templates"]}
+    pics = lambda: {t["folder"]: t["has_thumb"] for t in lib.c.get("/api/templates?per=50").get_json()["templates"] if t["name"] == "Tag_1"}
     put(lib, "A/Tag_1.png")
     assert pics() == {"A": True, "B": False}
     os.remove(os.path.join(lib.pics, "A", "Tag_1.png"))

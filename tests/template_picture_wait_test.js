@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'templates', 'index.html'), 'utf8');
-const m = html.match(/async function tlWaitPicture[\s\S]*?\n}\n/);
+const m = html.match(/async function tlWaitPicture[\s\S]*?\r?\n}\r?\n/);
 assert.ok(m, 'tlWaitPicture not found in templates/index.html');
 
 async function said(answer, tries) {
