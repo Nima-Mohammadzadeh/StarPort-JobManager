@@ -785,6 +785,14 @@ input.i.combo-in{padding-right:26px;background-image:url("data:image/svg+xml,%3C
 }
 @media (max-width:1100px){ #conn{display:none} }
 
+@media (max-width:640px){ .hdr-right .tag-btn{display:none} }
+/* What is this tag? */
+.tg-row{display:flex;gap:8px;align-items:flex-end}.tg-row .f{flex:1;min-width:0}
+.tg-res{border:1px solid var(--line);border-radius:var(--r);padding:12px;display:grid;gap:8px}
+.tg-res p{margin:0;font-size:13.5px;overflow-wrap:anywhere}.tg-res .sub{font-size:12.5px}
+.tg-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.tg-where{font-size:16px}
+.tg-act{display:flex;gap:8px;flex-wrap:wrap}.tg-res+.tg-res{margin-top:8px}
+
 /* data and backups panel */
 .dtab{width:100%;border-collapse:collapse;font-size:13px}
 .dtab th{text-align:left;color:var(--muted);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
@@ -1561,6 +1569,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 </style>
 <link rel="stylesheet" href="/static/proofs/builder.css">
 <link rel="stylesheet" href="/static/lineup.css">
+<link rel="stylesheet" href="/static/customer.css">
 <script src="/static/proofs/label-engine.js"></script>
 <script src="/static/proofs/label-fonts.js"></script>
 </head>
@@ -1591,7 +1600,9 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     <span class="conn" id="conn">Connecting…</span>
     <button type="button" class="conn" id="serial-status" title="Serial records" onclick="openSerialTool()"></button>
     <button type="button" class="conn" id="backup-status" title="Backups: open Settings" onclick="showView('settings'); setSettingsSection('data')" hidden></button>
+    <button type="button" class="btn kf-btn" onclick="kfOpen()" title="Find a ticket (Ctrl+K)" aria-label="Find a ticket" aria-keyshortcuts="Control+K"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="kf-lbl">Find ticket</span><span class="kf-key">Ctrl K</span></button>
     {% include '_theme_picker.html' %}
+    <button class="btn tag-btn" title="Scan or paste a tag to see its job, roll and label number" onclick="openTag()">Check a tag</button>
     <button class="btn hide-sm" onclick="openBatch()">Batch add</button>
     <button class="btn primary" onclick="openNewJob()">New job</button>
   </div>
@@ -1768,6 +1779,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     <div class="pager" id="follow-pager" data-follow role="navigation" aria-label="Follow-up pages"></div>
   </section>
 
+{% include '_customer_page.html' %}
 {% include '_proof_builder.html' %}
 
   <!-- Templates -->
@@ -2319,6 +2331,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
   <div class="m-foot"><button class="btn" onclick="closeOv('ov-tip')">Cancel</button><button class="btn primary" id="tip-save" onclick="tipSave(this)">Save tip</button></div>
 </div></div>
 
+{% include '_find_ticket.html' %}
 <div class="ov" id="ov-name"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="nm-title">
   <div class="m-head"><h2 id="nm-title">Who did this?</h2></div>
   <div class="m-body stack"><p id="nm-sub" style="margin:0;color:var(--muted);font-size:13.5px"></p>
@@ -2563,6 +2576,15 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
   </div>
   <div class="m-foot"><span class="msg" id="pi-msg" role="alert"></span><button class="btn" id="pi-close" onclick="closeOv('ov-pimport')">Cancel</button><button class="btn primary" id="pi-ok" onclick="proofImportRun(this)">Import</button></div>
 </div></div>
+<!-- What is this tag? Read-only: looks a tag up, saves nothing. -->
+<div class="ov" id="ov-tag"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="tg-title">
+  <div class="m-head"><h2 id="tg-title">What is this tag?</h2><a class="help-q" href="#help/guide/tag" title="Help for this window" aria-label="Help for this window">?</a><button class="btn quiet x" onclick="closeTag()" aria-label="Close">✕</button></div>
+  <div class="m-body stack">
+    <div class="tg-row"><label class="f">Scan or paste a tag<input class="i data" id="tg-in" maxlength="200" autocomplete="off" spellcheck="false"></label>
+      <button class="btn primary" onclick="tagLookup()">Look up</button></div>
+    <div id="tg-out" aria-live="polite"></div></div>
+</div></div>
+
 <!-- The app's question box, ask(). Last, so it opens above any other window. -->
 <div class="ov" id="ov-ask"><div class="modal narrow" role="alertdialog" aria-modal="true" aria-labelledby="ask-title" aria-describedby="ask-body">
   <div class="m-head"><h2 id="ask-title"></h2></div>
@@ -2579,6 +2601,8 @@ const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = n => (n === null || n === undefined || n === '') ? '—' : Number(n).toLocaleString();
 const day = s => s ? s.slice(0, 10) : '';
+/* A customer's name that opens their page (static/customer.js). Inside a row it must not open the row too. */
+const custLink = name => name ? `<button type="button" class="cust-link" title="Everything for ${esc(name)}" data-cust="${esc(name)}" onclick="event.stopPropagation(); openCustomer(this.dataset.cust)">${esc(name)}</button>` : '';
 /* api:start */
 /* The browser's own text for a dropped connection is "Failed to fetch". Say it plainly, and warn when something may have been saved. */
 const noAnswer = (saves, check) => new Error('No answer from the server. ' + (!saves ? 'Check the network, then try again.'
@@ -2691,6 +2715,7 @@ function showView(v) {
   if (v === 'tools') loadTools();
   if (v === 'templates') loadTemplates();
   if (v === 'settings') loadSettings();
+  if (v === 'customer') loadCustomer();
   if (v === 'help') { if (HELP) helpRefresh(); else loadHelp(); }
   else if (location.hash.startsWith('#help')) history.replaceState(null, '', location.pathname + location.search);
 }
@@ -2779,7 +2804,7 @@ function renderJobs() {
   const rowHtml = j => `
     <tr data-id="${j.id}" data-fx="j${j.id}" style="--sc:${STATUS_COLOR[j.status] || 'var(--line-strong)'}" class="${CURRENT && CURRENT.job.id === j.id ? 'sel' : ''}" tabindex="0" onclick="openJob(${j.id})" onkeydown="if(event.key==='Enter'&&event.target===this)openJob(${j.id})">
       <td class="c-tk"><div class="tk">${esc(j.job_ticket || '—')}${j.priority_rank ? `<span class="rank" title="Priority">#${j.priority_rank}</span>` : ''}</div><div class="sub data">${esc(j.job_number)}</div></td>
-      <td class="cust c-cust">${esc(j.customer)}</td>
+      <td class="cust c-cust">${custLink(j.customer)}</td>
       <td><div class="item" title="${esc(j.title)}">${esc(j.title)}</div>${j.upc ? `<div class="sub data">${esc(j.upc)}</div>` : `<span class="chip-special">Special</span>`}${j.hold ? `<div class="hold-why hold-alt">${esc(holdText(j.hold))}</div>` : ''}</td>
       <td class="hide-md nw">${esc(j.label_size || '')}</td>
       <td class="num data hide-md">${fmt(j.quantity)}</td>
@@ -2799,13 +2824,13 @@ function renderJobs() {
   tg.title = tg.ariaLabel = allShut ? 'Expand all groups' : 'Collapse all groups';
   tg.querySelector('path').setAttribute('d', allShut ? 'm5 13 5-5 5 5' : 'm5 7 5 5 5-5');
   $('#jobs-body').innerHTML = groups.map(g => {
-    const closed = COLLAPSED.has(GROUP_BY + ':' + g.key);
+    const closed = COLLAPSED.has(GROUP_BY + ':' + g.key), named = GROUP_BY === 'customer' && g.key !== 'No customer';   // the name opens the customer's page
     const tot = g.rows.reduce((a, j) => (a.d += j.roll_done || 0, a.t += j.roll_total || 0, a.q += j.quantity || 0, a), {d: 0, t: 0, q: 0});
-    return `<tr class="grp" style="--sc:${g.color}"><td colspan="9"><button class="grp-btn" aria-expanded="${!closed}" data-key="${esc(g.key)}" onclick="toggleGroup(this.dataset.key)">
-        <span class="caret" aria-hidden="true">${closed ? '▸' : '▾'}</span><span class="gname">${esc(g.label)}</span>
+    return `<tr class="grp" style="--sc:${g.color}"><td colspan="9"><div class="grp-row"><button class="grp-btn${named ? ' grp-fold' : ''}" aria-expanded="${!closed}" ${named ? `aria-label="Jobs of ${esc(g.label)}"` : ''} data-key="${esc(g.key)}" onclick="toggleGroup(this.dataset.key)">
+        <span class="caret" aria-hidden="true">${closed ? '▸' : '▾'}</span>${named ? `</button>${custLink(g.key)}<button class="grp-btn" tabindex="-1" data-key="${esc(g.key)}" onclick="toggleGroup(this.dataset.key)">` : `<span class="gname">${esc(g.label)}</span>`}
         <span class="gcount">${g.rows.length} job${g.rows.length > 1 ? 's' : ''}</span>
         ${tot.q ? `<span class="gmeta">${fmt(tot.q)} labels</span>` : ''}${tot.t ? `<span class="gmeta">${tot.d} of ${tot.t} rolls done</span>
-        <span class="gbar" data-bar="g:${esc([GROUP_BY, g.key, STATUS_FILTER, $('#q-jobs').value].join(':'))}"><i style="width:${tot.d / tot.t * 100}%"></i></span>` : ''}</button></td></tr>${closed ? '' : g.rows.map(rowHtml).join('')}`;
+        <span class="gbar" data-bar="g:${esc([GROUP_BY, g.key, STATUS_FILTER, $('#q-jobs').value].join(':'))}"><i style="width:${tot.d / tot.t * 100}%"></i></span>` : ''}</button></div></td></tr>${closed ? '' : g.rows.map(rowHtml).join('')}`;
   }).join('');
   playFx($('#jobs-body'));
 }
@@ -2972,7 +2997,7 @@ async function loadArchive(refresh) {
     <tr tabindex="0" onclick="openJob(${j.id})" onkeydown="if(event.key==='Enter'&&event.target===this)openJob(${j.id})" style="--sc:${STATUS_COLOR[j.status] || 'var(--line-strong)'}">
       <td class="c-sel" onclick="event.stopPropagation()"><input type="checkbox" class="ar-pick" value="${j.id}" ${AR_SEL.has(j.id) ? 'checked' : ''} aria-label="Select ${esc(j.job_ticket || j.job_number)}" onchange="archivePick(${j.id}, this.checked)"></td>
       <td class="c-tk"><div class="tk">${esc(j.job_ticket || '—')}</div><div class="sub data">${esc(j.job_number)}</div></td>
-      <td class="cust">${esc(j.customer)}</td><td><div class="item" title="${esc(j.title)}">${esc(j.title)}</div></td>
+      <td class="cust">${custLink(j.customer)}</td><td><div class="item" title="${esc(j.title)}">${esc(j.title)}</div></td>
       <td class="hide-sm">${esc(j.label_size || '')}</td><td class="num data">${fmt(j.quantity)}</td>
       <td class="hide-sm data">${esc(j.upc || '')}</td>
       <td><span class="pill ${stc(j.status)}">${esc(j.status)}</span></td><td class="nw">${day(j.archived_at)}</td>
@@ -3313,8 +3338,8 @@ async function loadProofTable() {
   const today = localIso(), filtered = [...proofsParams().entries()].some(([k, v]) => ['q', 'state', 'customer', 'label_size', 'kind', 'renewal'].includes(k) && v);
   $('#pr-clear').hidden = !filtered;
   $('#proofs-body').innerHTML = d.proofs.length ? d.proofs.map(p => `
-    <tr data-id="${p.id}" class="${PROOF && proofOpen() && PROOF.proof.id === p.id ? 'sel' : ''}" tabindex="0" onclick="openProof(${p.id})" onkeydown="if(event.key==='Enter')openProof(${p.id})">
-      <td class="cust">${esc(p.customer)}</td>
+    <tr data-id="${p.id}" class="${PROOF && proofOpen() && PROOF.proof.id === p.id ? 'sel' : ''}" tabindex="0" onclick="openProof(${p.id})" onkeydown="if(event.key==='Enter'&&event.target===this)openProof(${p.id})">
+      <td class="cust">${custLink(p.customer)}</td>
       <td><div class="item data">${esc(p.item || '')}</div>${p.client_item_code ? `<div class="sub data">${esc(p.client_item_code)}</div>` : ''}</td>
       <td class="hide-sm"><div class="item" title="${esc(p.description || '')}">${esc(p.description || '')}</div></td>
       <td class="nw">${esc(p.label_size || '')}</td><td class="hide-sm data">${esc(p.inlay || '')}</td>
@@ -3433,8 +3458,8 @@ async function loadFollow() {
   $('#pr-rep-follow').href = '/api/proofs/reports/follow-ups?' + p;
   const today = localIso();
   $('#follow-body').innerHTML = d.rows.length ? d.rows.map((r, i) => { const x = followRow(r, today); return `
-    <tr data-key="${x.key}" tabindex="0" onclick="followOpen(FU[${i}])" onkeydown="if(event.key==='Enter')followOpen(FU[${i}])">
-      <td class="cust">${esc(r.customer)}${r.tracked_id ? '<div class="sub">Tracked</div>' : ''}</td><td><div class="item data">${esc(r.item || '')}</div>${r.description ? `<div class="sub">${esc(r.description)}</div>` : ''}</td>
+    <tr data-key="${x.key}" tabindex="0" onclick="followOpen(FU[${i}])" onkeydown="if(event.key==='Enter'&&event.target===this)followOpen(FU[${i}])">
+      <td class="cust">${custLink(r.customer)}${r.tracked_id ? '<div class="sub">Tracked</div>' : ''}</td><td><div class="item data">${esc(r.item || '')}</div>${r.description ? `<div class="sub">${esc(r.description)}</div>` : ''}</td>
       <td class="nw">${esc(r.label_size || '')}</td><td><span class="renew ${x.tone}">${esc(x.proof)}</span></td><td>${esc(x.status)}</td><td>${esc(x.owner)}</td>
       <td class="nw">${x.late ? `<span class="pi-chip bad">${esc(x.next)}</span>` : esc(x.next)}</td><td class="hide-sm"><div class="item" title="${esc(x.note)}">${esc(x.note)}</div></td></tr>`; }).join('')
     : `<tr><td colspan="8"><div class="empty">${q ? 'Nothing matches this search.' : 'Nothing to follow up here.'}</div></td></tr>`;
@@ -3545,7 +3570,7 @@ function renderProof() {
   const {proof: p, versions, log} = PROOF, v = proofVersion(), today = localIso();
   $('#pp-top').innerHTML = `
     <div class="d-title">
-      <div class="dt-main"><h2 id="pp-title">${esc(p.customer)} <span class="data">${esc(p.item)}</span></h2>
+      <div class="dt-main"><h2 id="pp-title">${custLink(p.customer)} <span class="data">${esc(p.item)}</span></h2>
         <div class="sub"><span class="pill ${PR_PILL[proofStateClass(p)]}">${esc(proofStateText(p))}</span> <span class="data nw">${esc(p.current_pf || '')}</span></div></div>
       <span class="jp-nav"><button class="btn quiet x" onclick="closeProof()" aria-label="Close proof" title="Close (Esc)">✕</button></span>
     </div>`;
@@ -3894,7 +3919,7 @@ function renderDrawer(keepRoll) {
   const running = rolls.filter(isRunning).length;
   $('#d-top').innerHTML = `
     <div class="d-title">
-      <div class="dt-main"><h2 id="jm-title"><span class="tk data">${esc(j.job_ticket || '—')}</span> ${esc(j.customer)}</h2>
+      <div class="dt-main"><h2 id="jm-title"><span class="tk data">${esc(j.job_ticket || '—')}</span> ${custLink(j.customer)}</h2>
       <div class="sub">${sub}</div>${j.ribbon ? `<div class="sub">Ribbon: ${ribbonHtml(j.ribbon)}</div>` : ''}</div>
       <span class="pill ${stc(j.status)}">${esc(j.status)}</span>
       <span class="jp-nav"><a class="help-q" href="#help/guide/job-details" title="Help for this screen" aria-label="Help for this screen">?</a>${(document.querySelector(`#jobs-body tr[data-id="${j.id}"]`) || {}).offsetParent ? `<button class="btn quiet" onclick="stepJob(-1)" title="Previous job (K)" aria-label="Previous job">‹</button><button class="btn quiet" onclick="stepJob(1)" title="Next job (J)" aria-label="Next job">›</button>` : ''}
@@ -4375,6 +4400,7 @@ function refreshList(live) {
   else if ($('#v-archive').classList.contains('on')) { AR_META = null; loadArchive(true); }
   else if ($('#v-rolls').classList.contains('on')) loadFloor(false, live);
   else if ($('#v-lineup').classList.contains('on')) loadLineup();
+  else if ($('#v-customer').classList.contains('on')) loadCustomer();
 }
 
 /* ───────────────────────── edit ───────────────────────── */
@@ -4490,7 +4516,7 @@ function closeOv(id) {
 /* Leave a window without answering it: Esc, or a Help link in it. */
 function dismissOv(id) {
   if (id === 'ov-name') nmDone(false); else if (id === 'ov-hold') hdDone(false); else if (id === 'ov-hstart') hsDone(false); else if (id === 'ov-rstart') rsDone(null);
-  else if (id === 'ov-ready') rbClose(); else if (id === 'ov-ask') askDone(false); else if (id === 'ov-finish') frDone(null); else closeOv(id);
+  else if (id === 'ov-ready') rbClose(); else if (id === 'ov-ask') askDone(false); else if (id === 'ov-finish') frDone(null); else if (id === 'ov-tag') closeTag(); else closeOv(id);
 }
 /* The app's own question box, instead of the browser's pop-ups. Resolves true for OK, false for Cancel or Esc.
    text: what will happen. html: a small form instead. danger: a red button, and Cancel has the focus.
@@ -4530,6 +4556,74 @@ document.addEventListener('keydown', e => {
   if (jobOpen()) closeDrawer();
   else if (proofOpen()) closeProof();
 });
+
+/* ───────────────────────── what is this tag? ───────────────────────── */
+/* tag-logic:start */
+/* The lookup's answer as what the window shows: a chip, a sentence, and the job or roll cards with their buttons
+   (tests/tag_lookup_test.js). A card with a roll says which label of that roll the tag is. */
+const TAG_CHIP = {found: ['Found', 'st-complete'], job: ['Found', 'st-complete'], job_archived: ['Archived job', 'st-on-hold'],
+  wrong_filter: ['Wrong filter value', 'st-cancelled'], ambiguous: ['In more than one job', 'st-pending'],
+  not_issued: ['Not made here', 'st-cancelled'], tid: ['Not an EPC', 'st-pending'], invalid: ['Not found', 'st-pending']};
+function tagView(d) {
+  const [chip, cls] = TAG_CHIP[d.result] || ['Not found', 'st-pending'];
+  const card = r => ({job_id: r.job_id, ticket: r.job_ticket || r.job_number, customer: r.customer, title: r.title, archived: !!r.archived,
+    job_status: r.job_status || r.status || '', roll: r.roll_number || null, rolls: r.rolls_total, label: r.label_no || null, labels: r.quantity,
+    roll_status: r.roll_number ? r.status : null, serial: r.serial || null, upc: r.upc || '',
+    toRoll: !!r.roll_number && !r.archived && r.job_status !== 'Cancelled'});
+  const cards = d.rolls ? d.rolls.map(card) : d.roll ? [card(d.roll)]
+    : d.job_id ? [card({...d, archived: d.result === 'job_archived', job_status: d.status, status: null})] : [];
+  const text = d.result === 'ambiguous' ? 'This number is on more than one roll. Check the ticket on the label.'
+    : d.result === 'job_archived' ? '' : d.message || '';
+  return {chip, cls, text, note: d.note || '', epc: /^[0-9A-F]{8,}$/.test(d.epc || '') ? d.epc : '', cards};
+}
+/* A full EPC looks itself up: some scanners send no Enter. Anything shorter waits for Enter or the button. */
+const tagIsFull = v => /^[0-9A-F]{24}$/.test(v.replace(/[\s:_-]/g, '').toUpperCase().replace(/^0X/, ''));
+/* tag-logic:end */
+let TAG_SEQ = 0, TAG_TIMER = 0, TAG_FROM = null;
+function openTag() {
+  TAG_FROM = document.activeElement; $('#tg-in').value = ''; $('#tg-out').innerHTML = '';
+  openOv('ov-tag'); $('#tg-in').focus();
+}
+function closeTag() {
+  TAG_SEQ++; clearTimeout(TAG_TIMER); closeOv('ov-tag');
+  if (TAG_FROM && TAG_FROM.isConnected) TAG_FROM.focus({preventScroll: true});
+}
+function tagCardHtml(c) {
+  const rs = c.roll && RSTATE({status: c.roll_status});
+  return `<div class="tg-top"><b>${esc(c.ticket)}</b><span>${esc(c.customer || '')}</span>${c.archived ? '<span class="pill st-on-hold">Archived</span>'
+      : c.job_status ? `<span class="pill ${stc(c.job_status)}">${esc(c.job_status)}</span>` : ''}</div>
+    ${c.roll ? `<div class="tg-where">Roll <b>${c.roll}</b> of ${fmt(c.rolls)}${c.label ? `, label <b>${fmt(c.label)}</b> of ${fmt(c.labels)}` : ''}</div>` : ''}
+    <p class="sub">${[c.title, c.upc && 'UPC ' + c.upc, c.serial && 'Serial ' + fmt(c.serial), rs && 'Roll ' + RLABEL[rs].toLowerCase()].filter(Boolean).map(esc).join(' · ')}</p>
+    <div class="tg-act">${c.toRoll ? `<button class="btn sm primary" onclick="tagGoRoll(${+c.job_id}, ${+c.roll})">Go to roll ${+c.roll}</button>` : ''}
+      <button class="btn sm" onclick="closeTag();openJob(${+c.job_id})">Open job</button></div>`;
+}
+async function tagLookup() {
+  clearTimeout(TAG_TIMER);
+  const inp = $('#tg-in'), out = $('#tg-out'), raw = inp.value.trim();
+  if (!raw) { out.innerHTML = ''; inp.focus(); return; }
+  const seq = ++TAG_SEQ; out.innerHTML = '<p class="sub">Looking…</p>';
+  let html;
+  try {
+    const v = tagView(await api('/api/rewind/lookup', {method: 'POST', body: {raw}}));
+    const head = `<div class="tg-top"><span class="pill ${v.cls}">${esc(v.chip)}</span>${v.epc && !v.cards.some(c => !c.roll) ? `<span class="data sub">${esc(v.epc)}</span>` : ''}</div>
+      ${v.text ? `<p>${esc(v.text)}</p>` : ''}${v.note ? `<p class="sub">${esc(v.note)}</p>` : ''}`;
+    html = v.cards.length === 1 ? `<div class="tg-res">${head}${tagCardHtml(v.cards[0])}</div>`
+      : `<div class="tg-res">${head}</div>` + v.cards.map(c => `<div class="tg-res">${tagCardHtml(c)}</div>`).join('');
+  } catch (e) { html = `<div class="fieldmsg bad" role="alert">${esc(e.status ? e.message : 'No answer from the server. Check the network, then try again.')}</div>`; }
+  if (seq !== TAG_SEQ) return;                         // a newer scan, or the window was closed
+  out.innerHTML = html;
+  if (inp.value.trim() === raw) { inp.focus(); inp.select(); }   // the next scan replaces this one
+}
+async function tagGoRoll(id, n) {
+  closeTag(); closeDrawer(); showView('rolls');
+  if (!$('#v-rolls').classList.contains('on')) return;            // stayed on an unsaved proof
+  await openWork(id);
+  if (!WORK || WORK.job.id !== id || !rollByNo(n)) return;
+  if (ROLL_FILTER !== 'all') { ROLL_FILTER = 'all'; renderWorkKeep(); }
+  openRoll(n); showRoll(n);
+}
+$('#tg-in').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); tagLookup(); } });
+$('#tg-in').addEventListener('input', () => { clearTimeout(TAG_TIMER); if (tagIsFull($('#tg-in').value)) TAG_TIMER = setTimeout(tagLookup, 200); });
 
 /* ───────────────────────── new job ───────────────────────── */
 const N = id => $('#n-' + id);
@@ -6553,7 +6647,7 @@ function renderWork() {
 
   $('#work').innerHTML = `
     <div class="w-head">
-      <div class="wh-l1"><h2>${esc(j.customer)}</h2><span class="pill ${stc(j.status)}">${esc(j.status)}</span>
+      <div class="wh-l1"><h2>${custLink(j.customer)}</h2><span class="pill ${stc(j.status)}">${esc(j.status)}</span>
         <span class="wh-tk">ticket <b>${esc(j.job_ticket || '\u2014')}</b> ${j.inlay_type ? ' \u00b7 ' + esc(j.inlay_type) : ''}${j.ribbon ? ' \u00b7 ribbon ' + ribbonHtml(j.ribbon) : ''}</span>
         ${qtyTxt}${j.due_date ? `<span class="wh-qty">due ${dueHtml(j, localIso())}</span>` : ''}<span class="grow"></span>${j.ready && j.ready.state === 'open' ? readyBtn(j, 'w') : ''}${statusBtns}
         <button class="btn" onclick="openFolder(${j.id}, ${esc(JSON.stringify(j.folder_path || ''))})" ${j.folder_path ? '' : 'disabled'}>Open folder</button>
@@ -7875,6 +7969,7 @@ async function poll() {
   setInterval(loadAttention, 300000);   // the clock alone can add lines (overnight, due soon)
 })();
 </script>
+<script src="/static/customer.js"></script>
 <script src="/static/proofs/label-editor.js"></script>
 <script src="/static/proofs/builder.js"></script>
 <script src="/static/lineup.js"></script>
