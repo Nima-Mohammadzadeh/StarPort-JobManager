@@ -123,11 +123,11 @@ def test_what_is_refused(jm, cl):
 
 def test_the_setting(jm, cl):
     now = lambda: cl.get("/api/meta").get_json()["settings"]["clean_every"]
-    assert now() == 50000
+    assert now() == 250000
     cl.post("/api/settings", json={"clean_every": 0})
     assert now() == 0 and care(cl) is None                             # off
     cl.post("/api/settings", json={"clean_every": ""})
-    assert now() == 50000
+    assert now() == 250000
 
 
 def test_work_from_before_the_update_does_not_count(jm):
