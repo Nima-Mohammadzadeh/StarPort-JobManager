@@ -144,8 +144,8 @@ def test_a_changed_proof(jm, cl):
 
 def test_the_last_job_counts_not_an_older_one(jm, cl):
     a, b = _ran(jm, cl, "A", inlay_type="Monza R6"), _ran(jm, cl, "B")
-    _sql(jm, "UPDATE job_rolls SET completed_at='2026-01-01 08:00:00' WHERE job_id=?", (a,))
-    _sql(jm, "UPDATE job_rolls SET completed_at='2026-02-01 08:00:00' WHERE job_id=?", (b,))
+    _sql(jm, "UPDATE jobs SET completed_at='2026-01-01 08:00:00' WHERE id=?", (a,))
+    _sql(jm, "UPDATE jobs SET completed_at='2026-02-01 08:00:00' WHERE id=?", (b,))
     assert _why(cl, _new(jm)) is None
     assert _why(cl, _new(jm, "T2", inlay_type="Monza R6"))["text"].endswith("it was Dogbone on B")
 

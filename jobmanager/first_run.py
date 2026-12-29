@@ -44,10 +44,10 @@ class Past:
         self._by = {}
         for r in self.conn.execute("""
                 SELECT j.id, j.job_number, j.job_ticket, j.customer, j.title, j.upc, j.data_sheet, j.proof_id, j.label_size, j.inlay_type,
-                       j.proof_pf, COALESCE(r.last, j.completed_at, j.updated_at) AS ran
-                  FROM jobs j LEFT JOIN (SELECT job_id, MAX(COALESCE(completed_at, '')) AS last FROM job_rolls
-                                          WHERE status IN ('complete','verified') GROUP BY job_id) r ON r.job_id=j.id
-                 WHERE j.status='Complete' OR (j.status<>'Cancelled' AND r.job_id IS NOT NULL)
+                       j.proof_pf, COALESCE(j.completed_at, r.last, j.updated_at) AS ran
+                  FROM jobs j LEFT JOIN (SELECT x.job_id, MAX(COALESCE(x.completed_at, '')) AS last FROM jobs o JOIN job_rolls x ON x.job_id=o.id
+                                          WHERE o.status NOT IN ('Complete','Cancelled') AND x.status IN ('complete','verified') GROUP BY x.job_id) r ON r.job_id=j.id
+                 WHERE j.status='Complete' OR r.job_id IS NOT NULL
                  ORDER BY ran DESC, j.id DESC"""):
             self._by.setdefault(_item(r := dict(r)), []).append(r)
 
