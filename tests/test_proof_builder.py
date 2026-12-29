@@ -1,6 +1,7 @@
 """Proof builder: drafts, the proof PDF and the inlays list (proof_library.py, proof_pdf.py, /api/proofs)."""
 import base64
 import copy
+import hashlib
 import io
 import json
 import os
@@ -371,6 +372,51 @@ def test_the_library_leaves_the_teams_own_inlays_alone(jm):
     assert got["eos 500 m830"] == ("W", "mine") and "EOS-500-M830" not in got
     assert got["Tx7010-U9"][0] == "L" and got["Tx7010-U9"][1].startswith("data:image/png") and "TX 7010 U9" not in got
     assert got["EOS-241-M830"][1].startswith("data:image/svg") and len(got) == 6 + 263
+
+
+def _as_in_420(jm, conn):
+    """Put back the names 4.2.0 listed twice, as far as their pictures are still here."""
+    M, put = jm.migrations, []
+    files = {now[0]: now[2] for _, _, now in M._TWICE if now}
+    for name, sha, now in M._TWICE:
+        file = now[2] if now else "aln-9710-squig.png" if name == "ALN-9710 Squig New" else None
+        if file and hashlib.sha256(M._library_art(file).encode()).hexdigest()[:16] == sha:
+            put.append(name)
+            conn.execute("INSERT INTO inlays VALUES (?, NULL, ?)", (name, M._library_art(file)))
+    conn.executemany("DELETE FROM inlays WHERE name=?", [(n,) for n in files])
+    conn.commit()
+    return put
+
+
+def test_the_inlays_420_listed_twice_are_taken_off(jm):
+    M = jm.migrations
+    with jm.app.DB.connect() as conn:
+        names = lambda: {r[0] for r in conn.execute("SELECT name FROM inlays")}
+        before = names()
+        put = _as_in_420(jm, conn)
+        assert len(put) == 14 and "EOS-340-M730" not in names()
+        for _ in range(2):            # safe to run twice
+            M._v19_inlays_once(conn)
+            assert names() == before
+        assert conn.execute("SELECT size_key, drawing IS NOT NULL FROM inlays WHERE name='AD SONIC M830'").fetchone()[:] == ("Y", 1)
+
+
+def test_an_inlay_in_use_or_changed_by_the_team_stays(jm, api):
+    M, jid = jm.migrations, jm.job(1)["job"]["id"]
+    s = spec(); s["fields"]["inlay"] = "EOS-402-U9 Chip Leading"
+    post_draft(api, s)
+    with jm.app.DB.connect() as conn:
+        _as_in_420(jm, conn)
+        conn.execute("UPDATE jobs SET inlay_type='eos-340-m730 chip leading' WHERE id=?", (jid,))
+        conn.execute("UPDATE stock_parts SET inlay='EOS-350-U9 Chip Leading' WHERE rowid=(SELECT MIN(rowid) FROM stock_parts)")
+        conn.execute("UPDATE inlays SET size_key='L' WHERE name='EOS-430-U9 Chip Leading'")
+        conn.execute("UPDATE inlays SET drawing=? WHERE name='TX 9319A U9 Chip Trailing'", (PNG,))
+        conn.execute("DELETE FROM inlays WHERE name='EOS-791-M730 1C'")          # the team took this one off: it does not come back
+        M._v19_inlays_once(conn)
+        left = {r[0] for r in conn.execute("SELECT name FROM inlays")}
+    kept = {"EOS-340-M730 Chip Leading", "EOS-350-U9 Chip Leading", "EOS-402-U9 Chip Leading", "EOS-430-U9 Chip Leading", "TX 9319A U9 Chip Trailing"}
+    assert {t[0] for t in M._TWICE} & left == kept
+    assert not {"EOS-340-M730", "EOS-791-M730"} & left and {"EOS-510", "BT359", "Dogbone-X", "EOS-510-M730"} <= left
 
 
 def test_an_inlay_is_never_listed_twice(jm, api):

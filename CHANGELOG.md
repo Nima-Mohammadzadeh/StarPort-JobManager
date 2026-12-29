@@ -13,21 +13,32 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Proof builder: pick the rewind orientation (print on the outside or inside of the roll, and which edge comes off first). The proof shows a picture of the customer's own label coming off the roll.
+- Proof builder: set the size of the numbers under a barcode. Click the barcode and press **Aa**. The bars keep their width.
+- Jobs: **Change proof** in a job swaps its proof for another one, and moves the old PDF to Replaced in the job's Proof folder so it isn't used by mistake. **Revise proof** opens the job's proof in the builder to change what is on it.
+
+### Changed
+- Proof builder: the rewind box under Print settings is now a list under Encoding. A rewind already typed as words, such as "Out, top first", is kept. Anything else, such as a position number, has to be picked again.
+- Settings, Inlays: adding an inlay that is already listed under another spelling says so.
+- The first start after this update upgrades the database to version 19 and saves a copy of it first. 4.2.0 and older can't open the upgraded database.
+
+### Fixed
+- Settings, Inlays: the inlays that 4.2.0 listed twice, turned the other way or under a second name, are listed once. One that a job, a proof or the stock list uses stays, and so does one you changed. AD SONIC M830 has its drawing.
+- The Inlay boxes offer each inlay once, however it was typed on a job.
+
 ## [4.2.0] - 2026-12-29
 
 ### Added
 - Templates: pictures also come from the Template Pictures folder. BarTender on the host PC can also make missing ones. That is off until you switch it on in Settings.
 - Proof builder: the label is drawn in the print color, on screen and on the proof. A color other than black is also named in the proof's details.
 - Proof builder: pick the print color by Pantone number from a list your team fills in, with its screen color and the ribbon to print it with. The label is drawn in that color and the proof names it.
-- Proof builder: pick the rewind orientation (print on the outside or inside of the roll, and which edge comes off first). The proof shows a picture of the customer's own label coming off the roll.
-- Proof builder: set the size of the numbers under a barcode. Click the barcode and press **Aa**. The bars keep their width.
-- Jobs: **Change proof** in a job swaps its proof for another one, and moves the old PDF to Replaced in the job's Proof folder so it isn't used by mistake. **Revise proof** opens the job's proof in the builder to change what is on it.
-- Proof builder: print settings (font, print method, speed, darkness, human readable). They print on the proof when filled in, and show in the proof's details.
+- Proof builder: print settings (font, print method, speed, darkness, rewind, human readable). They print on the proof when filled in, and show in the proof's details.
 - Proofs: a proof can replace another item's proof when an item number changes. The old one is superseded when the new one is approved, and undoing the approval brings it back. A replaced proof takes no new version until then.
 - Proofs: opening a proof warns when its PDF was changed after it was filed. The Proofs screen won't print a changed PDF.
 - Proofs: search by job number or ticket number. It finds that customer's proof.
-- Settings, Inlays has 263 more inlays with their antenna drawings, from Alien, Avery, BoingTech, BeonTag, Hana, Identiv, Laxcen, SML, Tageos and others, and a box to find one by name. Inlays already on the list keep their name, size and drawing.
-- The Inlay boxes on jobs, proofs and the stock list offer every inlay on that list, each one once however it was typed on a job. The ones already used on jobs or in the stock list come first.
+- Settings, Inlays has 273 more inlays with their antenna drawings, from Alien, Avery, BoingTech, BeonTag, Hana, Identiv, Laxcen, SML, Tageos and others, and a box to find one by name. Inlays already on the list keep their name, size and drawing.
+- The Inlay boxes on jobs, proofs and the stock list offer every inlay on that list. The ones already used on jobs or in the stock list come first.
 
 ### Changed
 - Templates: the page opens on pictures, newest first, and each card says when the file was last changed. The list view has a Last modified column. Customers on the left have initials and when they were last updated. The Folders switch only shows when templates are kept in folders.

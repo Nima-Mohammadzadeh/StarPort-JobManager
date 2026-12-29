@@ -20,6 +20,7 @@ Adding a change to the database
     has shipped: a database that already ran it will not run it again.
 """
 import base64
+import hashlib
 import json
 import os
 import re
@@ -238,30 +239,91 @@ def _v17_replaces(conn):
     _add_col(conn, "proofs", "replaces_id", "replaces_id INTEGER")
 
 
+def _plain(inlay):
+    """TX4216 M730, tx 4216-m730 and TX 4216 M730 are one inlay."""
+    return re.sub(r"[\s_-]+", "", inlay or "").lower()
+
+
+def _library_art(file):
+    try:
+        with open(os.path.join(INLAY_ART, "library", file), "rb") as fh:
+            return "data:image/png;base64," + base64.b64encode(fh.read()).decode()
+    except OSError:
+        return None
+
+
 def _v18_inlay_library(conn):
     """The inlay library (static/proofs/inlays/library): antenna pictures of the inlays the team has used, by maker's name.
     An inlay already on the list keeps its name, size and drawing; one without a drawing gets it."""
-    folder = os.path.join(INLAY_ART, "library")
     try:
-        with open(os.path.join(folder, "library.json"), encoding="utf-8") as fh:
+        with open(os.path.join(INLAY_ART, "library", "library.json"), encoding="utf-8") as fh:
             library = json.load(fh)
     except OSError:
         return
-    plain = lambda n: re.sub(r"[\s_-]+", "", n).lower()
-    have = {plain(n): (n, d) for n, d in conn.execute("SELECT name, drawing FROM inlays")}
+    have = {_plain(n): (n, d) for n, d in conn.execute("SELECT name, drawing FROM inlays")}
     for i in library:
-        name, drawing = have.get(plain(i["name"]), (None, None))
+        name, drawing = have.get(_plain(i["name"]), (None, None))
         if drawing:
             continue
-        try:
-            with open(os.path.join(folder, i["file"]), "rb") as fh:
-                art = "data:image/png;base64," + base64.b64encode(fh.read()).decode()
-        except OSError:
-            art = None
+        art = _library_art(i["file"])
         if name:
             conn.execute("UPDATE inlays SET drawing=? WHERE name=?", (art, name))
         else:
             conn.execute("INSERT INTO inlays (name, size_key, drawing) VALUES (?, ?, ?)", (i["name"], i["size"], art))
+
+
+# What step 18 listed twice when 4.2.0 shipped: the name, the start of its drawing's SHA-256, and what it is called now (name, size,
+# file), or None when the inlay was already listed under its own name.
+_TWICE = (
+    ("AD Sonic (one time buy)", "89594eb4a46961b7", ("AD SONIC M830", "Y", "ad-sonic-m830.png")),
+    ("ALN-9710 Squig New", "200f9ac171a5a74d", None),
+    ("BT508 R9P Chip Trailing", "bb5f8361fcfc83f5", ("BT508 R9P", None, "bt508-r9p.png")),
+    ("Dogbone M750 Chip Trailing", "1300905888375ee5", None),
+    ("EOS-241 M730-M750 Global", "ebcb13029e92beb3", None),
+    ("EOS-241-M750 Chip Trailing", "54e8a298047ffeb2", ("EOS-241-M750", None, "eos-241-m750.png")),
+    ("EOS-241-M830 Chip Trailing", "33dafa5c72ee6a5d", None),
+    ("EOS-300-M730 Chip Trailing", "edbbb8b55e480c09", None),
+    ("EOS-300-U9 Chip Leading", "8683e815f5869b55", ("EOS-300-U9", None, "eos-300-u9.png")),
+    ("EOS-300-U9 Chip Trailing", "8683e815f5869b55", ("EOS-300-U9", None, "eos-300-u9.png")),
+    ("EOS-340-M730 Chip Leading", "858b8bccce114099", ("EOS-340-M730", None, "eos-340-m730.png")),
+    ("EOS-350-U9 Chip Leading", "990e31a4486b89b8", ("EOS-350-U9", None, "eos-350-u9.png")),
+    ("EOS-402-U9 Chip Leading", "615c98c7385d2b90", ("EOS-402-U9", None, "eos-402-u9.png")),
+    ("EOS-430-U9 Chip Leading", "55710d6ba1e62bc7", ("EOS-430-U9", None, "eos-430-u9.png")),
+    ("EOS-500-U9 NEL", "ad23722c0a76cda4", ("EOS-500-U9", None, "eos-500-u9.png")),
+    ("EOS-500-U9 WEL", "db7d3c408155d143", ("EOS-500-U9", None, "eos-500-u9.png")),
+    ("EOS-510-M730 Chip Leading", "7d497b03a6345c22", ("EOS-510-M730", None, "eos-510-m730.png")),
+    ("EOS-791-M730 1C", "a5f71379585a53f0", ("EOS-791-M730", None, "eos-791-m730.png")),
+    ("Frog", "7285a636fd4e1790", None),
+    ("Nova U8 (no logo)", "8400135dbe5b94fb", None),
+    ("SLS-9024 (EOS-791)", "20d0fd701fa7997c", None),
+    ("TX 9319A U9 Chip Trailing", "70e5d47939da399a", ("TX 9319A U9", None, "tx-9319a-u9.png")),
+)
+_OLD_SQUIG = "2d9c211d6df3d9d5"          # ALN-9710 Squig's drawing in 4.2.0; the newer one was listed as "Squig New"
+
+
+def _v19_inlays_once(conn):
+    """4.2.0 listed some inlays twice: turned the other way, or under a second name. Take those off the list. One that a job,
+    a proof or the stock list uses stays, and so does one whose size or drawing the team has changed."""
+    sha = lambda drawing: hashlib.sha256((drawing or "").encode()).hexdigest()[:16]
+    used = {_plain(r[0]) for r in conn.execute("SELECT inlay_type FROM jobs UNION SELECT inlay FROM proofs UNION SELECT inlay FROM stock_parts")}
+    for (spec,) in conn.execute("SELECT spec FROM proof_versions WHERE spec IS NOT NULL"):
+        try:
+            used.add(_plain(json.loads(spec)["fields"].get("inlay")))
+        except (ValueError, TypeError, KeyError, AttributeError):
+            pass
+    rows = {n: (k, d) for n, k, d in conn.execute("SELECT name, size_key, drawing FROM inlays")}
+    listed = {_plain(n) for n in rows}
+    for name, was, now in _TWICE:
+        size, drawing = rows.get(name, ("gone", None))
+        if size or sha(drawing) != was or _plain(name) in used:
+            continue
+        conn.execute("DELETE FROM inlays WHERE name=?", (name,))
+        if now and _plain(now[0]) not in listed:
+            conn.execute("INSERT INTO inlays (name, size_key, drawing) VALUES (?, ?, ?)", (now[0], now[1], _library_art(now[2])))
+            listed.add(_plain(now[0]))
+    new = _library_art("aln-9710-squig.png")
+    if new and sha(rows.get("ALN-9710 Squig", ("", None))[1]) == _OLD_SQUIG:
+        conn.execute("UPDATE inlays SET drawing=? WHERE name='ALN-9710 Squig'", (new,))
 
 
 # restore_backup.py runs every step on a backup's database, and the app may then run it again: a step must be safe to run twice.
@@ -285,6 +347,7 @@ MIGRATIONS = [
     (16, "the EPC filter value of each job", _v16_epc_filter),
     (17, "proofs that replace another item's proof", _v17_replaces),
     (18, "inlay library: names and antenna drawings", _v18_inlay_library),
+    (19, "inlay library: each inlay listed once", _v19_inlays_once),
 ]
 LATEST = MIGRATIONS[-1][0]
 
