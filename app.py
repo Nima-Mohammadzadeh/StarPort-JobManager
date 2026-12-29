@@ -65,6 +65,7 @@ from jobmanager.output.checklist_generator import generate_checklist_html
 from jobmanager.lists import CUSTOMERS, LABEL_SIZES, RIBBONS
 from jobmanager import stock_parts as STOCK
 from jobmanager import ribbon as RIBBON
+from jobmanager import quantity as QTY
 import custom_sheets as CUSTOM
 from jobmanager import data_rolls as DATA_ROLLS
 from jobmanager import template_groups as TGROUPS
@@ -327,7 +328,7 @@ def clean_encoders(raw) -> str:
 
 # Number settings: lowest, highest, and what a blank or unreadable one counts as.
 NUMBER_SETTINGS = {"backup_interval_hours": (1, 8760, 6), "backup_keep": (1, 100000, 60),
-                   "auto_archive_hours": (0, 8760, 32)}
+                   "auto_archive_hours": (0, 8760, 32), "ask_above_labels": (1, QTY.MOST_LABELS, QTY.ASK_ABOVE)}
 
 
 def _number_setting(s, key):
@@ -363,6 +364,7 @@ def get_settings() -> dict:
         "printers":              s.get("printers", DEFAULT_PRINTERS),
         "encoders":              s.get("encoders", ""),
         "auto_archive_hours":    _number_setting(s, "auto_archive_hours"),
+        "ask_above_labels":      _number_setting(s, "ask_above_labels"),
         "auto_archive_cancelled": s.get("auto_archive_cancelled", "1") == "1",
     }
 
@@ -416,6 +418,15 @@ def _int(v, field, required=False, minimum=1):
         raise ValueError(f"{field} must be a whole number")
     if n < minimum:
         raise ValueError(f"{field} must be at least {minimum}")
+    return n
+
+
+def _quantity(v, required=False, most=QTY.MOST_LABELS):
+    """A number of labels. A scanned UPC, or more than one job can hold, is refused before anything is taken."""
+    n = _int(v, "Quantity", required=required)
+    wrong = QTY.problem(v, n, most)
+    if wrong:
+        raise ValueError(f"{wrong} Nothing was created and no serials were taken.")
     return n
 
 
@@ -544,7 +555,8 @@ def _read_new_job(data) -> SimpleNamespace:
         s.upc = None                        # special jobs never take serials
     upc, data_sheet = s.upc, s.data_sheet
     try:
-        s.quantity = _int(data.get("quantity"), "Quantity", required=(s.job_type == "standard" or bool(data_sheet)))
+        s.quantity = _quantity(data.get("quantity"), required=(s.job_type == "standard" or bool(data_sheet)))
+        s.confirmed_qty = _int(data.get("confirm_quantity"), "Confirmed quantity")   # the large quantity someone said yes to
         s.lpr      = _int(data.get("lpr"), "Labels per roll")
         s.qty_db   = _int(data.get("qty_db"), "Qty per DB file") if (upc or data_sheet) else None
         s.start_override = _int(data.get("start_serial"), "Start serial") if upc else None
@@ -602,6 +614,13 @@ def _check_before_taking_anything(s):
                              conflicts=rc["conflicts"], next_start=nxt)
         if (s.start_override or s.offline_start or nxt) + s.total_qty - 1 > SS.MAX_SERIAL:
             raise refuse("That range runs past the largest serial an EPC can hold.", 400)
+    # Last, so nobody confirms a job that is then refused. The answer names the quantity it is for.
+    if s.total_qty and s.confirmed_qty != s.quantity:
+        most = get_settings()["ask_above_labels"]
+        if s.total_qty > most:
+            raise refuse(f"{s.total_qty:,} labels is more than usual (Settings asks above {most:,}). "
+                         "Nothing was created. Confirm the quantity to create the job.", 409,
+                         large_quantity=True, total=s.total_qty, ask_above=most)
 
 
 def _reserve_job_number(build, s):
@@ -961,7 +980,7 @@ def add_data(job_id: int, data: dict) -> tuple[dict, int]:
 def _read_addition(data) -> SimpleNamespace:
     a = SimpleNamespace()
     try:
-        a.qty = _int(data.get("quantity"), "Quantity", required=True)
+        a.qty = _quantity(data.get("quantity"), required=True, most=None)     # MAX_ADDITION is the limit here
     except ValueError as e:
         raise refuse(str(e), 400)
     if a.qty > MAX_ADDITION:
@@ -1179,7 +1198,7 @@ def _read_job_sheet(job_id, data) -> SimpleNamespace:
         raise refuse(f"{job['customer']} has no data sheet yet. Set one up in Tools > Customer data sheets first.", 404)
     given = {k: data[k] if k in data else job[k] for k in ("quantity", "overage_pct", "lpr", "qty_db")}
     try:
-        s.quantity = _int(given["quantity"], "Quantity", required=True)
+        s.quantity = _quantity(given["quantity"], required=True)
         s.lpr = _int(given["lpr"], "Labels per roll", required=True)
         s.qty_db = _int(given["qty_db"], "Qty per DB file")
         s.overage = _overage(given["overage_pct"])
@@ -4823,8 +4842,9 @@ def api_settings_save():
     data = json_body()
     allowed = {"btw_template_dir", "default_overage_pct", "backup_dir",
                "backup_interval_hours", "backup_auto", "backup_keep", "printers",
-               "encoders", "auto_archive_hours", "auto_archive_cancelled", "proof_files_look"}
-    for k, label in (("backup_interval_hours", "Hours between backups"), ("backup_keep", "Backups to keep")):
+               "encoders", "auto_archive_hours", "auto_archive_cancelled", "proof_files_look", "ask_above_labels"}
+    for k, label in (("backup_interval_hours", "Hours between backups"), ("backup_keep", "Backups to keep"),
+                     ("ask_above_labels", "Ask before a job of more than")):
         if data.get(k) not in (None, ""):
             try:
                 if isinstance(data[k], bool):
@@ -5323,7 +5343,7 @@ def api_serials_change(upc):
             r = SS.record_history(upc, last, f"used outside this app: {note}", who)
             msg = f"UPC {upc}: serials up to {last:,} recorded as used outside the app — {note}"
         else:
-            qty = _int(data.get("qty"), "Quantity", required=True)
+            qty = _quantity(data.get("qty"), required=True, most=None)     # a range set aside may cover many jobs
             start = _int(data.get("start"), "Start serial")
             a = SS.reserve(upc, "RESERVED", qty, f"reserved: {note}", min_start=start, who=who)
             r = {"changed": True, **a}
@@ -5441,7 +5461,7 @@ def tool_database():
             if not v["valid"]:
                 return err(v["error"])
             try:
-                qty = _int(data.get("quantity"), "Quantity", required=True)
+                qty = _quantity(data.get("quantity"), required=True)
                 qty_db = _int(data.get("qty_db"), "Qty per DB file")
                 overage = _overage(data.get("overage_pct"))
                 filt = epc_filter(data.get("epc_filter"))

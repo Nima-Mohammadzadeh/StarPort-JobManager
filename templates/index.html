@@ -1985,7 +1985,8 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
         <label class="pb-wait" style="margin:0"><input type="checkbox" id="s-prooflook"> Look for new proof PDFs in the customer folders every 30 minutes</label>
         <div class="grid3"><label class="f">Default overage %<input class="i" id="s-ovg" type="number" min="0" max="100" step="0.5"></label>
           <label class="f">Archive completed jobs after (hours)<input class="i" id="s-autoarch" type="number" min="0" max="8760" step="1"><span class="hint">0 turns it off. Jobs marked Complete move to the Archive by themselves.</span></label>
-          <label class="f"><span><input type="checkbox" id="s-autoarch-cx"> Archive cancelled jobs too</span><span class="hint">Cancelled jobs move to the Archive after the same number of hours without a change.</span></label></div>
+          <label class="f"><span><input type="checkbox" id="s-autoarch-cx"> Archive cancelled jobs too</span><span class="hint">Cancelled jobs move to the Archive after the same number of hours without a change.</span></label>
+          <label class="f">Ask before a job of more than (labels)<input class="i" id="s-askqty" type="number" min="1" max="9999999" step="1"><span class="hint">New job and Batch add ask before they create one this large. Blank is 100,000.</span></label></div>
         <div><button class="btn primary" onclick="saveShared(this)">Save shared settings</button></div>
       </div>
     </div>
@@ -2580,6 +2581,15 @@ function upcProblem(u) {
 /* What to offer instead of a full-length number that is wrong. */
 const upcFix = u => { const f = u.slice(0, -1) + checkDigit(u.slice(0, -1)); return f.length === 14 && f.startsWith('00') ? f.slice(2) : f; };
 /* upc-logic:end */
+/* qty-logic:start (tests/quantity_test.js runs this block; the server's rule is jobmanager/quantity.py) */
+/* Why this can't be a quantity, or null. Blank and unreadable values are for the other checks. */
+function qtyProblem(v) {
+  const s = String(v ?? '').replace(/[,\s]/g, ''), n = Number(s);
+  if (!s || isNaN(n)) return null;
+  if (/^\d{11,}$/.test(s) || n >= 1e10) return 'This looks like a UPC, not a quantity';
+  return n > 9999999 ? 'Too many labels for one job. The most is 9,999,999' : null;
+}
+/* qty-logic:end */
 function prodQty(q, ov) { q = +q || 0; ov = +ov || 0; return ov > 0 ? Math.round(q * (1 + ov / 100)) : q; }
 function dbSplit(total, per) { per = +per || 0; if (!per || per >= total) return [total]; const a = []; for (let i = 0; i * per < total; i++) a.push(Math.min(per, total - i * per)); return a; }
 function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
@@ -4496,6 +4506,7 @@ function njProblems(v) {
   if (v.type === 'standard' && !has(v.upc)) add('upc', 'A standard job needs a UPC. Choose Special for jobs without one.');
   if (has(v.upc) && !has(v.qty)) add('qty', 'Quantity is required when there is a UPC');
   else if (has(v.sheet) && !has(v.qty)) add('qty', 'Quantity is required for a data sheet');
+  else if (v.qtyWrong) add('qty', v.qtyWrong);
   if (!has(v.by)) add('by', 'Pick your name');
   return p;
 }
@@ -4747,7 +4758,7 @@ function openNewJob() {
   N('ov').value = META.settings.default_overage_pct && +META.settings.default_overage_pct ? META.settings.default_overage_pct : '';
   N_TEMPLATE = null; N_UPC_INFO = null; N_TMANUAL = false; N_MATCH = null; N_LAST_UPC = ''; N_START_UPC = ''; setSerialMode(''); $('#n-msg').textContent = ''; $('#n-upc-msg').textContent = ''; N('upc').classList.remove('bad');
   fillFilters(N('filter')); filterHint();
-  njMark([]); N('files').value = ''; njFillNames(); N_TICKET_DUP = null; $('#n-ticket-msg').textContent = ''; setJobType('standard');
+  njMark([]); N('files').value = ''; njFillNames(); N_TICKET_DUP = null; N_QTY_OK = ''; $('#n-ticket-msg').textContent = ''; setJobType('standard');
   renderTemplateMatch();
   updateSummary(); openOv('ov-new'); setTimeout(() => N('ticket').focus(), 30);
   api('/api/meta').then(m => { META.cdo_next = m.cdo_next; META.seq_next = m.seq_next; META.data_sheets = m.data_sheets; sheetsReload(); }).catch(() => {});   // the CDO series moves as jobs are made
@@ -4761,7 +4772,7 @@ function filterHint() {
 N('filter').addEventListener('change', filterHint);
 function updateSummary() {   // the only total still shown is the warning about a nearly empty last DB file
   const qty = +N('qty').value || 0, per = +N('qtydb').value || 0, sd = N_TYPE === 'special' ? sheetDef(N('sheet').value) : null;
-  const files = qty && ((N_TYPE === 'standard' && N('upc').value.trim()) || sd) ? dbSplit(prodQty(qty, +N('ov').value || 0), per) : null;
+  const files = qty && !qtyProblem(N('qty').value) && ((N_TYPE === 'standard' && N('upc').value.trim()) || sd) ? dbSplit(prodQty(qty, +N('ov').value || 0), per) : null;
   const sp = $('#n-spill'), last = files && files.length > 1 ? files[files.length - 1] : 0;
   sp.textContent = last && last < per * 0.1 ? `The last DB file only holds ${fmt(last)} rows because overage pushed past ${fmt(per)}. Leave Qty per DB file blank for a single file.` : '';
   sp.hidden = !sp.textContent;
@@ -4930,6 +4941,15 @@ async function checkTicket() {
 }
 N('ticket').addEventListener('input', debounce(checkTicket, 300));
 Object.keys(NJ_LABELS).forEach(f => N(f).addEventListener('input', () => njClear(f)));
+/* A UPC scanned into Quantity is said at once, not only on Create job. */
+N('qty').addEventListener('input', debounce(() => {
+  const msg = qtyProblem(N('qty').value);
+  if (msg && !NJ_PROB.some(x => x.field === 'qty')) njMark([...NJ_PROB, {field: 'qty', label: NJ_LABELS.qty, msg}]);
+}, 250));
+/* A large quantity is asked about before anything is taken. The buttons start on Cancel, so a scanner's Enter can't say yes. */
+let N_QTY_OK = '';                                    // the quantity and overage someone said yes to in this window
+const qtyKey = () => N('qty').value + '|' + N('ov').value;
+const askLarge = (title, text, ok) => ask({title, text: text + ' Serials are never given back once a job has them.', ok, danger: true});
 $('#n-msg').addEventListener('click', e => { const a = e.target.closest('a[data-f]'); if (a) { e.preventDefault(); N(a.dataset.f).focus(); } });
 let N_OFFLINE = null;
 const body_mode = () => (N_TYPE === 'standard' && N('upc').value.trim()) ? N_SMODE : '';
@@ -4941,13 +4961,14 @@ async function submitNewJob(allowDup = false, offline = null) {
     label_size: N('size').value, inlay_type: N('inlay').value, part_number: N('part').value, ribbon: N('ribbon').value, po_number: N('po').value,
     material: N('material').value, ribbon_color: N('colored').checked ? N('rcolor').value.trim() : '',
     notes: N('notes').value, upc: N('upc').value.trim(), quantity: N('qty').value, overage_pct: N('ov').value,
+    confirm_quantity: N_QTY_OK === qtyKey() ? N('qty').value : '',
     lpr: N('lpr').value, qty_db: N('qtydb').value, template_id: N_TEMPLATE,
     start_serial: startValue() || '', serial_mode: body_mode(), epc_filter: N('filter').value,
     data_sheet: N_TYPE === 'special' ? N('sheet').value : '', proof_id: N_JP && N_JP.proof_id && (N_JPICK || N_JP.suggested) ? N_JP.proof_id : null,
   };
   const msg = $('#n-msg'); njMark([]);
   if (N_TICKET_DUP) return msg.textContent = `Ticket ${body.job_ticket.trim()} already has ${N_TICKET_DUP[0].job_number}. A ticket can only have one job.`, N('ticket').focus();
-  const missing = njProblems({type: N_TYPE, customer: body.customer, title: body.title, by: body.created_by, upc: body.upc, qty: body.quantity, sheet: body.data_sheet});
+  const missing = njProblems({type: N_TYPE, customer: body.customer, title: body.title, by: body.created_by, upc: body.upc, qty: body.quantity, qtyWrong: qtyProblem(body.quantity), sheet: body.data_sheet});
   if (missing.length) return njMark(missing), N(missing[0].field).focus();
   if (N_RIB_OTHER && !body.ribbon.trim()) return msg.textContent = 'Type the ribbon, or pick Automatic', N('ribbon').focus();
   if (body.upc && upcProblem(body.upc)) return msg.textContent = 'Fix the UPC first', N('upc').focus();
@@ -4975,6 +4996,12 @@ async function submitNewJob(allowDup = false, offline = null) {
     if (e.status === 409 && e.data.duplicate_of) {
       msg.innerHTML = `${esc(e.message)} <a style="color:var(--accent);cursor:pointer;text-decoration:underline" onclick="closeOv('ov-new');openJob(${e.data.duplicate_ids[0]})">Open ${esc(e.data.duplicate_of[0])}</a>`;
       checkTicket();
+    } else if (e.status === 409 && e.data.large_quantity) {
+      const n = fmt(e.data.total); btn.textContent = 'Create job';   // nothing is being created while it asks
+      if (await askLarge(`Create a job of ${n} labels?`, `Job Manager asks about any job of more than ${fmt(e.data.ask_above)} labels. Please check the quantity.`, `Yes, ${n} labels`)) {
+        N_QTY_OK = qtyKey(); return await submitNewJob(allowDup, offline);
+      }
+      msg.textContent = 'Nothing was created. Check the quantity.'; N('qty').focus(); N('qty').select();
     } else if (e.status === 423 && e.data.serial_offline) {
       N_OFFLINE = {next: e.data.next_known};
       $('#off-why').textContent = `${e.message} The highest serial the app database and journal know for UPC ${body.upc} ends just before ${fmt(e.data.next_known)}.`;
@@ -5054,7 +5081,8 @@ function batchValues(o) {   // what is sent for one row
   return out;
 }
 /* rows: [{...values, _auto: {label_size, inlay_type}} or null for a blank row]. ctx: {upcProblem, existing: {ticket (lower case): ['JOB-0001']}, stock, sheets}.
-   Returns one entry per row: null for a blank row, else {errors: [{k, msg}], warns: [{k, msg}], fill: {k: value}}. */
+   qtyProblem, askAbove and overage (used for a blank Over %) check the quantity.
+   Returns one entry per row: null for a blank row, else {large: labels to ask about or 0, errors: [{k, msg}], warns: [{k, msg}], fill: {k: value}}. */
 function batchCheck(rows, ctx) {
   const seen = {}, stock = ctx.stock || [], existing = ctx.existing || {};
   return rows.map((o, n) => {
@@ -5067,8 +5095,9 @@ function batchCheck(rows, ctx) {
     const sheet = !o.upc && o.customer && (ctx.sheets || []).find(x => x.customer.toLowerCase() === o.customer.toLowerCase());
     if (sheet && !o.quantity) E('quantity', `Qty is required for the ${sheet.customer} data sheet`);
     else if (sheet) W('upc', `No UPC: this job gets the ${sheet.customer} data sheet`);
+    const wrong = o.quantity && ctx.qtyProblem ? ctx.qtyProblem(o.quantity) : null; if (wrong) E('quantity', 'Qty: ' + wrong);
     BCOLS.forEach(c => {
-      const v = o[c.k]; if (!v) return;
+      const v = o[c.k]; if (!v || (wrong && c.k === 'quantity')) return;
       if (c.num && !/^[1-9]\d*$/.test(batchNum(v))) E(c.k, `${c.label} must be a whole number`);
       if (c.pct) { const p = batchNum(v); if (!/^\d+(\.\d+)?$/.test(p) || +p > 100) E(c.k, 'Over % must be between 0 and 100'); }
       if (c.date && batchDate(v) === null) E(c.k, `Due date "${v}" isn't a date (use 12/31/2026)`);
@@ -5088,7 +5117,10 @@ function batchCheck(rows, ctx) {
       else if (!s && auto[k] && cur === auto[k]) fill[k] = '';
       else if (s && cur.toLowerCase() !== s[sk].toLowerCase()) W(k, `Stock list says ${s.part} is ${s.size}, ${s.inlay}`);
     });
-    return {errors, warns, fill};
+    const pct = +batchNum(o.overage_pct || ctx.overage || 0) || 0, labels = Math.round((+batchNum(o.quantity) || 0) * (1 + pct / 100));
+    const large = !wrong && ctx.askAbove && labels > ctx.askAbove ? labels : 0;
+    if (large) W('quantity', `${large.toLocaleString('en-US')} labels${pct ? ' with overage' : ''} is more than usual. Check the Qty`);
+    return {errors, warns, fill, large};
   });
 }
 function batchSummary(ready, bad) {
@@ -5176,8 +5208,10 @@ function batchRows() {   // every row in screen order; blank and already created
   });
 }
 function batchNote(tb, html) { const n = tb.querySelector('tr.note'); n.hidden = !html; n.querySelector('.nt').innerHTML = html || ''; }
+const batchResults = rows => batchCheck(rows.map(r => r.o), {upcProblem, qtyProblem, existing: BT.tickets, stock: (META && META.stock) || [], sheets: sheetDefs(),
+  askAbove: META && META.settings.ask_above_labels, overage: META && META.settings.default_overage_pct});
 function validateBatch(quiet) {
-  const rows = batchRows(), res = batchCheck(rows.map(r => r.o), {upcProblem, existing: BT.tickets, stock: (META && META.stock) || [], sheets: sheetDefs()});
+  const rows = batchRows(), res = batchResults(rows);
   let ready = 0, bad = 0;
   rows.forEach(({tb, done}, i) => {
     if (done) return;
@@ -5215,9 +5249,14 @@ async function submitBatch() {
   if (!validateBatch()) return;
   const by = $('#b-by').value.trim();
   if (!by) { $('#b-msg').textContent = 'Pick your name'; $('#b-by').focus(); return; }
-  const rows = batchRows().filter(r => r.o), btn = $('#b-go'); btn.disabled = true; btn.textContent = 'Creating…';
+  const all = batchRows(), checked = batchResults(all), rows = [], big = [];
+  all.forEach((r, i) => { if (r.o) { rows.push({...r, large: checked[i].large}); if (checked[i].large) big.push(`row ${i + 1}: ${fmt(checked[i].large)} labels`); } });
+  if (big.length && !await askLarge(big.length > 1 ? `Create ${big.length} large jobs?` : 'Create a large job?',
+    `Job Manager asks about any job of more than ${fmt(META.settings.ask_above_labels)} labels. Please check ${big.slice(0, 8).join('; ')}${big.length > 8 ? `; and ${big.length - 8} more` : ''}.`,
+    big.length > 1 ? 'Yes, create them' : 'Yes, create it')) return $('#b-msg').textContent = 'Nothing was created. Check the Qty.';
+  const btn = $('#b-go'); btn.disabled = true; btn.textContent = 'Creating…';
   localStorage.setItem('jm_operator', by);
-  const jobs = rows.map(({o}) => { const v = batchValues(o); return {...v, created_by: by, job_type: v.upc ? 'standard' : 'special'}; });
+  const jobs = rows.map(({o, large}) => { const v = batchValues(o); return {...v, confirm_quantity: large ? v.quantity : '', created_by: by, job_type: v.upc ? 'standard' : 'special'}; });
   try {
     const d = await api('/api/jobs/batch', {method: 'POST', body: {jobs}});
     d.results.forEach(res => {
@@ -5230,14 +5269,17 @@ async function submitBatch() {
         batchNote(tb, `<span class="k">Created <a onclick="openJob(${+res.job_id})">${esc(res.job_number)}</a> · ${esc(what)}</span>` + res.warnings.map(w => `<span class="w">${esc(w)}</span>`).join(''));
       } else {
         if (res.duplicate_of && jobs[res.row].job_ticket) BT.tickets[jobs[res.row].job_ticket.toLowerCase()] = res.duplicate_of;
-        bn.className = 'bn bad';
-        batchNote(tb, `<span class="e">Not created: ${esc(res.error || 'unknown error')}</span>`);
       }
     });
-    if (d.created) { loadJobs(); loadMeta(); }
+    if (d.created) loadJobs();
+    loadMeta().catch(() => {});
     printRollSheets(d.results.filter(res => res.ok && res.rolls && res.job_id).map(res => ({id: res.job_id, number: res.job_number})));
     btn.textContent = 'Create jobs';
     validateBatch(true);
+    d.results.filter(res => !res.ok).forEach(res => {   // after the check above, which writes every row's own note
+      const {tb} = rows[res.row]; tb.querySelector('.bn').className = 'bn bad';
+      batchNote(tb, `<span class="e">Not created: ${esc(res.error || 'unknown error')}</span>`);
+    });
     $('#b-msg').textContent = `${d.created} created` + (d.failed ? `, ${d.failed} not created: see the red notes` : '');
     batchNumber();
   } catch (e) { btn.textContent = 'Create jobs'; validateBatch(true); $('#b-msg').textContent = e.message; }
@@ -5577,7 +5619,7 @@ async function syncTemplates(btn) {
 /* ───────────────────────── settings ───────────────────────── */
 async function loadSettings() {
   await loadMeta(); const s = META.settings;
-  $('#s-operator').value = operator(); $('#s-btw').value = s.btw_template_dir; $('#s-prooflook').checked = s.proof_files_look; $('#s-ovg').value = s.default_overage_pct; $('#s-autoarch').value = s.auto_archive_hours; $('#s-autoarch-cx').checked = s.auto_archive_cancelled;
+  $('#s-operator').value = operator(); $('#s-btw').value = s.btw_template_dir; $('#s-prooflook').checked = s.proof_files_look; $('#s-ovg').value = s.default_overage_pct; $('#s-autoarch').value = s.auto_archive_hours; $('#s-askqty').value = s.ask_above_labels; $('#s-autoarch-cx').checked = s.auto_archive_cancelled;
   $('#s-bdir').value = s.backup_dir; $('#s-bint').value = s.backup_interval_hours; $('#s-bkeep').value = s.backup_keep; $('#s-bauto').value = s.backup_auto ? '1' : '0';
   $('#s-printers').value = s.printers || ''; $('#s-encoders').value = s.encoders || '';
   loadDataPanel(); loadBackups(); showHelperState(); showPrintState();
@@ -5617,7 +5659,7 @@ function setSettingsSection(k) {
 }
 async function saveShared(btn) {
   btn.disabled = true;
-  try { await api('/api/settings', {method: 'POST', body: {btw_template_dir: $('#s-btw').value.trim(), proof_files_look: $('#s-prooflook').checked, default_overage_pct: $('#s-ovg').value || 0, auto_archive_hours: $('#s-autoarch').value === '' ? 32 : $('#s-autoarch').value, auto_archive_cancelled: $('#s-autoarch-cx').checked}}); await loadMeta(); toast('Shared settings saved'); }
+  try { await api('/api/settings', {method: 'POST', body: {btw_template_dir: $('#s-btw').value.trim(), proof_files_look: $('#s-prooflook').checked, default_overage_pct: $('#s-ovg').value || 0, auto_archive_hours: $('#s-autoarch').value === '' ? 32 : $('#s-autoarch').value, auto_archive_cancelled: $('#s-autoarch-cx').checked, ask_above_labels: $('#s-askqty').value}}); await loadMeta(); toast('Shared settings saved'); }
   catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
 }
 async function saveEncoders() {
@@ -7092,7 +7134,7 @@ async function serialLookup() {
 }
 async function serialChange(kind) {
   const upc = $('#ser-upc').value.trim(), num = id => +($(id).value.replace(/[^\d]/g, '')) || 0;
-  const body = kind === 'reserve' ? {kind, qty: num('#sr-qty'), start: num('#sr-start') || '', note: $('#sr-note').value.trim()}
+  const body = kind === 'reserve' ? {kind, qty: $('#sr-qty').value.trim(), start: num('#sr-start') || '', note: $('#sr-note').value.trim()}
                                   : {kind, last_used: num('#sh-last'), note: $('#sh-note').value.trim()};
   if (kind === 'reserve' && !body.qty) return toast('Enter a quantity', true);
   if (kind === 'history' && !body.last_used) return toast('Enter the last serial used', true);
