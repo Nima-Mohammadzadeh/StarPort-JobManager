@@ -13,6 +13,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-29
+
 ### Changed
 - Settings: Tablets and handhelds is now Encoder names. The names are kept.
 
