@@ -85,6 +85,11 @@ a second, empty one. A database newer than the app is refused the same way.
   `roll_sheet = browser` returns to each PC's own browser printing; it is also used if the host has neither Edge nor Chrome.
 - **Roll tracking**: each roll has its printer, name and Start, Stop (with a note), Resume, Complete or Reopen together. The app asks who did it each time;
   nobody signs in.
+- **Job list for when the app is down**: every two minutes the host PC writes `Job list for when the app is down.html` to the top of
+  `z_drive_base`: open jobs in priority order with their rolls, record ranges and paths, to read and print. Rolls marked done on it stay in that browser's storage until
+  **Send to Job Manager** opens the app with them; a person checks the list and they are completed the usual way (`/api/downtime/rolls`). It is a file because browsers
+  can't keep a page offline from a plain `http://` address. It opens while the host PC is off, as long as the share isn't on the host PC.
+  A share that can't be reached only makes the copy older. Off when `z_drive_base` isn't set.
 - **Data and backups** (Settings, first panel): shows where each kind of data lives (app database, serial registry,
   serial journal, job folders, Master Templates, `config.ini`), whether it is reachable and whether backups cover it,
   with plain warnings (no backup, overdue, only on this PC, registry offline). Every backup is verified by opening its
@@ -126,7 +131,7 @@ is flagged as a conflict.
 | `serial_registry.py` | Per-UPC registry files with locks |
 | `bartender/` | The small program that has BarTender make the template pictures (`jobmanager/template_pictures.py`) |
 | `config.py`, `config.ini.example` | Paths and port |
-| `jobmanager/` | The smaller modules: holds, the ready checklist, needs attention, questions on jobs, ribbon, stock list, template grouping, starter lists, and undoing a half-made job |
+| `jobmanager/` | The smaller modules: holds, the ready checklist, needs attention, questions on jobs, the job list for when the app is down, ribbon, stock list, template grouping, starter lists, and undoing a half-made job |
 | `jobmanager/proofs/` | Proofs library, the proof PDF, and finding, copying and printing a job's proof |
 | `jobmanager/output/` | EPC encoding and UPC checks, databases, roll plans, QC sheet, checklist, printing the roll sheet |
 | `jobmanager/help/`, `help/` | Help pages, What's new, team tips and page feedback |

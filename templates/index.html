@@ -1627,6 +1627,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 <script src="/static/proofs/label-fonts.js"></script>
 <script src="/static/changes.js"></script>
 <script src="/static/po-jobs.js"></script>
+<link rel="stylesheet" href="/static/run-together.css">
 </head>
 <body>
 <aside class="sidenav" id="sidenav" aria-label="Main">
@@ -1665,6 +1666,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 </header>
 
 <main>
+  <div class="upd" id="down-alert" role="alert" hidden></div>
   <div class="upd" id="update-alert" role="status" hidden></div>
   <!-- Jobs -->
   <section class="view on" id="v-jobs">
@@ -1716,6 +1718,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
         <div class="pc-head">
           <input class="i pc-add" id="pc-add" list="dl-openjobs" placeholder="Add a ticket…" autocomplete="off"
             onkeydown="if(event.key==='Enter'){event.preventDefault();priorityAddFromInput()}" onchange="priorityAddFromInput()"></div>
+        <div class="rt" id="rt" hidden></div>
         <ol class="pc-list" id="pc-list"></ol>
       </section>
       <aside class="feed" id="sp-activity" role="tabpanel" aria-labelledby="st-activity">
@@ -2107,6 +2110,13 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       </div>
       <p class="d" style="margin:10px 0 0">Run the downloaded file once. Windows may warn about a downloaded file; choose More info, then Run anyway.
         It opens Job Manager in the new window; use the desktop shortcut from then on and enter your name there once.</p>
+    </div>
+    <div class="panel" data-sec="pc" id="down-panel">
+      <h2>Job list for when the app is down</h2>
+      <p class="d">Every two minutes the host PC saves a page with the open jobs, their priority, rolls and file paths to the job folders.
+        It opens with Job Manager stopped. It says how old it is. Rolls marked done on it are kept on that PC until they are sent to Job Manager.</p>
+      <div id="down-state" class="helper-state"></div>
+      <p class="d" style="margin:10px 0 0">Set it up on this PC now, while the app works: find the file in File Explorer, right-click it and choose Send to, Desktop (create shortcut).</p>
     </div>
     <div class="panel" data-sec="printers" id="printers-panel">
       <h2>Printers</h2>
@@ -2718,6 +2728,12 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     <div id="tg-out" aria-live="polite"></div></div>
 </div></div>
 
+<div class="ov" id="ov-marks"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="mk-title">
+  <div class="m-head"><h2 id="mk-title">Rolls done while the app was down</h2><button class="btn quiet x" onclick="closeOv('ov-marks')" aria-label="Close">✕</button></div>
+  <div class="m-body stack"><p id="mk-text" style="margin:0;font-size:13.5px" aria-live="polite"></p>
+    <div style="overflow:auto"><table class="dtab"><thead><tr><th>Ticket</th><th>Roll</th><th>Labels</th><th>Done by</th><th>When</th><th>Note</th><th>Now</th></tr></thead><tbody id="mk-rows"></tbody></table></div></div>
+  <div class="m-foot"><span class="msg" id="mk-msg" role="alert"></span><button class="btn" id="mk-close" onclick="closeOv('ov-marks')">Cancel</button><button class="btn primary" id="mk-ok" onclick="marksSave(this)">Save</button></div>
+</div></div>
 <!-- The app's question box, ask(). Last, so it opens above any other window. -->
 <!-- A roll whose data file is not as it was made -->
 <div class="ov" id="ov-dfile"><div class="modal narrow" role="alertdialog" aria-modal="true" aria-labelledby="df-title" aria-describedby="df-text">
@@ -4155,6 +4171,7 @@ function jpActions(job, rolls, hasProof) {
     rolls.length ? 'packing_list' : null,
     hasProof ? 'print_proof' : null,
     archived ? null : job.upc || job.data_sheet ? 'add_data' : 'add_sheet',
+    job.status !== 'Cancelled' && rolls.some(r => (r.status === 'complete' || r.status === 'verified') && (r.epc_start || job.data_sheet)) ? 'certificate' : null,
     archived ? null : job.priority_rank ? 'priority_remove' : 'priority_add',
     archived ? 'unarchive' : 'archive',
     'set_status', 'delete'].filter(Boolean);
@@ -4180,6 +4197,7 @@ function renderDrawer(keepRoll) {
     print_proof: `<button class="btn sm" onclick="jobProofPrint(this)">Print proof</button>`,
     add_data: `<button class="btn sm" onclick="openAddData()">Add data</button>`,
     add_sheet: `<button class="btn sm" onclick="openJobSheet()">Add data sheet…</button>`,
+    certificate: `<button class="btn sm" onclick="certificate(CURRENT.job)">Encoding certificate</button>`,
     priority_add: `<button class="btn sm" onclick="priorityChange('add', ${j.id})">Add to priority</button>`,
     priority_remove: `<button class="btn sm" onclick="priorityChange('remove', ${j.id})">Remove from priority (#${j.priority_rank})</button>`,
     archive: `<button class="btn sm" onclick="archiveJob(false)">Archive</button>`,
@@ -4795,6 +4813,29 @@ async function archiveJob(undo) {
     await api(`/api/jobs/${CURRENT.job.id}/archive`, {method: 'POST', body: {undo}});
     toast(undo ? 'Moved back to jobs' : 'Archived'); closeDrawer(); refreshList();
   } catch (e) { toast(e.message, true); }
+}
+/* The encoding certificate for the customer: show what it will say and what it leaves out, then save the PDF on this PC. */
+async function certificate(j) {
+  let c; try { c = await api(`/api/jobs/${j.id}/certificate`); } catch (e) { return toast(e.message, true); }
+  const n = c.rolls_left.length, warn = [
+    n ? `${n === 1 ? 'Roll' : 'Rolls'} ${rangesText(c.rolls_left)} ${n === 1 ? "isn't" : "aren't"} complete, so the certificate covers ${c.rolls} of ${c.rolls_total} rolls and says so.` : '',
+    j.po_number ? '' : 'This job has no PO number. Add it with Edit if the customer gave one.', c.no_sample || ''].filter(Boolean);
+  const what = c.runs.length ? c.runs.map(r => `<div class="data">${esc(r.epc_start)} to ${esc(r.epc_end)}</div>`).join('') : '<div>Random EPCs, no first and last</div>';
+  const html = `<div class="stack"><div><b>${esc(j.customer)}${j.po_number ? ', PO ' + esc(j.po_number) : ''}</b><div>${fmt(c.quantity)} labels</div>
+    <div style="max-height:130px;overflow:auto">${what}</div>${c.sample ? `<div>Sample ending ${esc(c.sample.end)} checked ${esc(c.sample.on)}</div>` : ''}</div>
+    ${warn.map(w => `<div class="warnbox" style="margin:0">${esc(w)}</div>`).join('')}
+    <label class="f">Chip<input class="i" id="cert-chip" maxlength="60" autocomplete="off" placeholder="Leave blank to leave it out" value="${esc(c.chip)}"></label>
+    <p class="sub" style="margin:0">Our company name is not on it.</p></div>`;
+  let chip = '';
+  if (!await ask({title: 'Encoding certificate', html, ok: 'Save PDF', run: () => { chip = $('#cert-chip').value.trim(); }})) return;
+  toast('Making the certificate…');
+  try {
+    const r = await fetch(`/jobs/${j.id}/certificate.pdf?chip=${encodeURIComponent(chip)}`);
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'The certificate could not be made. Try again.');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = c.file_name;
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    toast(`Saved to this PC's downloads: ${c.file_name}`);
+  } catch (e) { toast(e instanceof TypeError ? 'The host PC did not answer. Try again.' : e.message, true); }
 }
 async function deleteJob() {
   const j = CURRENT.job;
@@ -6427,7 +6468,7 @@ async function loadSettings() {
   $('#s-operator').value = operator(); $('#s-btw').value = s.btw_template_dir; $('#s-pics').value = s.template_pictures_dir; $('#s-picbt').checked = s.template_pictures_bartender; $('#s-picmake').checked = s.template_pictures_make; picSwitch(); $('#s-prooflook').checked = s.proof_files_look; $('#s-ovg').value = s.default_overage_pct; $('#s-autoarch').value = s.auto_archive_hours; $('#s-autoarch-cx').checked = s.auto_archive_cancelled; $('#s-rstart').checked = s.roll_start_checks; $('#s-askqty').value = s.ask_above_labels;
   $('#s-bdir').value = s.backup_dir; $('#s-bint').value = s.backup_interval_hours; $('#s-bkeep').value = s.backup_keep; $('#s-bauto').value = s.backup_auto ? '1' : '0';
   $('#s-printers').value = s.printers || ''; $('#s-clean').value = s.clean_every; $('#s-encoders').value = s.encoders || '';
-  loadDataPanel(); loadBackups(); showHelperState(); showPrintState();
+  loadDataPanel(); loadBackups(); showHelperState(); showPrintState(); showDownState();
   setSettingsSection(pref('setsec', 'data'));
 }
 /* Default name on this PC: kept in this browser only, saved as soon as the box is left. */
@@ -7682,7 +7723,7 @@ async function loadOpenJobs() { OPEN_JOBS = (await api('/api/jobs?view=active'))
 async function loadPriority() {
   try { PRIORITY = (await api('/api/priority')).jobs; } catch (_) { return; }
   if ($('#q-jobs').value.trim()) await loadOpenJobs().catch(() => {});
-  renderPriority();
+  renderPriority(); loadTogether();
 }
 function renderPriority() {
   $('#pc-count').textContent = PRIORITY.length ? `${PRIORITY.length}` : '';
@@ -7720,12 +7761,12 @@ function priorityMove(id, d) {
   [order[i], order[k]] = [order[k], order[i]]; prioritySave(order, id);
 }
 async function prioritySave(order, moved) {
-  try { PRIORITY = (await api('/api/priority', {method: 'POST', body: {action: 'order', ids: order, moved_id: moved}})).jobs; renderPriority(); loadJobs(); }
+  try { PRIORITY = (await api('/api/priority', {method: 'POST', body: {action: 'order', ids: order, moved_id: moved}})).jobs; renderPriority(); loadTogether(); loadJobs(); }
   catch (e) { toast(e.message, true); }
 }
 async function priorityChange(action, id) {
   try {
-    PRIORITY = (await api('/api/priority', {method: 'POST', body: {action, job_id: id}})).jobs; renderPriority();
+    PRIORITY = (await api('/api/priority', {method: 'POST', body: {action, job_id: id}})).jobs; renderPriority(); loadTogether();
     toast(action === 'add' ? 'Added to priority' : 'Removed from priority');
     loadJobs(); if (CURRENT && CURRENT.job.id === id) openJob(id);
   } catch (e) { toast(e.message, true); }
@@ -8615,10 +8656,75 @@ async function announceChanges(since) {
 }
 /* NOTED: the stamp already announced while the screen could not be updated. */
 let NOTED = null;
+/* down-logic:start */
+/* The copy of the open jobs on the share (jobmanager/downtime.py). A web page isn't allowed to open a file, so it hands over the path. */
+function downCopyButtons(path, helper, esc) {
+  return `<button class="btn sm" data-path="${esc(path)}" onclick="copyAndSay(this.dataset.path, 'Path copied. Paste it into the browser\'s address bar.')">Copy path</button>`
+    + (helper ? ` <button class="btn sm" data-path="${esc(path.replace(/[^\\/]+$/, ''))}" onclick="openFolderElsewhere(this.dataset.path)">Open its folder</button>` : '');
+}
+/* One missed answer is a blip. Two in a row is worth a message. */
+function downAlertHtml(missed, copy, helper, esc) {
+  if (missed < 2) return '';
+  return `<div class="upd-row"><b>Job Manager isn't answering</b><span>${copy && copy.at
+    ? `A copy of the open jobs is on the share. Paste this path into the browser's address bar:</span></div>
+      <div class="upd-row" style="margin-top:6px"><span class="data" style="overflow-wrap:anywhere">${esc(copy.path)}</span> ${downCopyButtons(copy.path, helper, esc)}</div>`
+    : 'Check the network, or tell your Encoding Lead.</span></div>'}`;
+}
+/* The rolls in a link from the copy, or null. The server checks each one. */
+function marksFromHash(hash) {
+  if (!hash.startsWith('#downtime=')) return null;
+  try { const a = JSON.parse(decodeURIComponent(hash.slice(10))); return Array.isArray(a) ? a : []; } catch (_) { return []; }
+}
+/* down-logic:end */
+let DOWN_MARKS = [];
+async function downtimeFromHash() {
+  const rolls = marksFromHash(location.hash); if (!rolls) return;
+  history.replaceState(null, '', location.pathname + location.search);      // a reload doesn't ask again
+  DOWN_MARKS = rolls;
+  try { marksShow((await api('/api/downtime/rolls', {method: 'POST', body: {rolls}})).rolls); }
+  catch (e) { toast(e.message, true, true); }
+}
+function marksShow(lines, saved) {
+  const n = lines.filter(l => l.state === 'new').length, bad = lines.filter(l => l.state === 'no').length;
+  $('#mk-text').textContent = (saved ? `${lines.filter(l => l.state === 'saved').length} saved.` : n ? 'Check these against what was printed, then save them.' : 'There is nothing to save.')
+    + (bad ? ` ${bad} can't be saved: see the last column, and enter ${bad > 1 ? 'them' : 'it'} in Roll tracking.` : '')
+    + (saved ? ' The copy of the job list lets go of the saved rolls when it is opened again in a few minutes.' : '');
+  $('#mk-rows').innerHTML = lines.map(l => `<tr><td><b>${esc(l.ticket)}</b> ${esc(l.customer || '')}</td><td>${fmt(l.roll)}</td><td>${fmt(l.quantity)}</td><td>${esc(l.who)}</td><td>${esc(l.at.slice(0, 16))}</td><td>${esc(l.note)}</td>
+    <td>${l.state === 'new' ? 'Not done yet' : l.state === 'no' ? `<span class="fieldmsg bad">${esc(l.text)}</span>` : esc(l.text)}</td></tr>`).join('');
+  $('#mk-msg').textContent = ''; $('#mk-ok').hidden = saved || !n; $('#mk-ok').textContent = `Save ${n} roll${n === 1 ? '' : 's'} as done`; $('#mk-close').textContent = saved || !n ? 'Close' : 'Cancel';
+  if (!$('#ov-marks').classList.contains('on')) openOv('ov-marks');
+}
+async function marksSave(btn) {
+  btn.disabled = true;
+  try { marksShow((await api('/api/downtime/rolls', {method: 'POST', body: {rolls: DOWN_MARKS, save: true}})).rolls, true); refreshList(); }
+  catch (e) { $('#mk-msg').textContent = e.message + ' Rolls already saved are not saved twice.'; }
+  finally { btn.disabled = false; }
+}
+window.addEventListener('hashchange', downtimeFromHash);
+let MISSED = 0, DOWN_COPY = null, DOWN_HTML = '';
+function showDown() {
+  const h = downAlertHtml(MISSED, DOWN_COPY, localStorage.getItem('jm_helper') === '1', esc);
+  if (h === DOWN_HTML) return;               // unchanged: a screen reader isn't told again, and focus stays
+  DOWN_HTML = h; const el = $('#down-alert'); el.innerHTML = h; el.hidden = !h;
+}
+/* After every poll. An error page (it has a status) is still an answer. */
+function downPolled(copy, e) {
+  if (e) { if (!e.status) MISSED++; showDown(); return; }
+  if (MISSED > 1) toast('Job Manager is back. If you marked rolls on the copy of the job list, open it and press Send to Job Manager.', false, true);
+  MISSED = 0; DOWN_COPY = copy; showDown(); showDownState();
+}
+function showDownState() {
+  const c = DOWN_COPY; if (!c) return;
+  const h = (c.at ? `<div>Last saved ${esc(c.at)}</div><div class="data" style="margin:6px 0;overflow-wrap:anywhere">${esc(c.path)}</div>${downCopyButtons(c.path, localStorage.getItem('jm_helper') === '1', esc)}`
+    : META && !META.z_shared ? '<span class="pill st-pending">Off</span> The job folders are on the host PC only, so a copy there would go down with it.' : 'No copy has been saved yet.')
+    + (c.error ? `<div class="fieldmsg bad" style="margin-top:6px">The latest copy couldn't be saved: ${esc(c.error)}</div>` : '');
+  const el = $('#down-state'); if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; }
+}
 async function poll() {
   try {
-    const {stamp, serials, backup, proofs_open, version, update, can_update, joined_names} = await api('/api/stamp');
+    const {stamp, serials, backup, proofs_open, version, update, can_update, joined_names, copy} = await api('/api/stamp');
     newsCheck(stamp);
+    downPolled(copy);
     showUpdateAlert(version, update, can_update);
     showSerialStatus(serials); showBackupStatus(backup); proofsOpenCount(proofs_open || 0);
     if (META && JSON.stringify(joined_names) !== JSON.stringify(META.joined_names)) loadMeta().then(renderJobs, () => {});   // joined on another PC
@@ -8640,11 +8746,14 @@ async function poll() {
       NOTED = stamp; announceChanges(since);
     }
     if ($('#conn').textContent === 'Server not responding') loadMeta();
-  } catch (_) { const c = $('#conn'); c.textContent = 'Server not responding'; c.className = 'conn bad'; }
+  } catch (e) {
+    const c = $('#conn'); c.textContent = 'Server not responding'; c.className = 'conn bad';
+    downPolled(null, e);
+  }
 }
 
 (async function start() {
-  helpFromHash();
+  helpFromHash(); downtimeFromHash();
   try { await loadMeta(); VIEWS.filter(v => v.name === pref('view', '')).forEach(useView); await loadJobs(); loadFeed(); loadPriority(); loadAttention(); } catch (e) { toast('Could not reach the server: ' + e.message, true); }
   setInterval(poll, 15000); poll();
   setInterval(() => document.querySelectorAll('[data-ago]').forEach(e => { e.textContent = ago(e.dataset.ago); }), 30000);
@@ -8656,6 +8765,7 @@ whoStart();
 <script src="/static/calendar.js"></script>
 <script src="/static/customer_names.js"></script>
 <script src="/static/proofs/label-editor.js"></script>
+<script src="/static/run-together.js"></script>
 <script src="/static/proofs/builder.js"></script>
 <script src="/static/lineup.js"></script>
 <script src="/static/proofs/many.js"></script>

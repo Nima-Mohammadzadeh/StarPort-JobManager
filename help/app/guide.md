@@ -65,6 +65,17 @@ When a PC hasn't been used for an hour or more, **Jobs** shows what others chang
 
 Late jobs from other weeks and jobs with no due date are on the left. Saturday and Sunday only show when a job is due then. Click a job's ticket to open it.
 
+### Run similar jobs together {#run-together}
+
+**Run together**, at the top of **Priority**, opens a list of open jobs that use the same ribbon, label size and inlay. It only shows when there is something to put together.
+
+1. Check the jobs and the places they would move to. **✕** leaves a job out.
+2. Press **Put together**. The jobs go next to each other in Priority. Jobs that weren't on the list are added.
+
+- Nothing moves until you press the button. To change the order afterwards, drag a job or press **✕**.
+- A job never goes behind one that is due later, and nothing goes in front of a job that is due today or late.
+- A job is missing? Fill in its material or ribbon, its label size and its inlay. Jobs on hold and finished jobs are left out.
+
 ### Job details {#job-details}
 
 Click a job to open it on the right.
@@ -260,6 +271,17 @@ Open the job, choose **⋯ > Add data**, type how many more labels and why, and 
 
 If the job has no UPC and no data yet, choose **⋯ > Add data sheet**. It writes the customer's data file and makes the roll tracker. This works until a roll has been started.
 
+### Make an encoding certificate {#certificate}
+
+A PDF the customer can file, with their PO, item, quantity, first and last EPC and chip. Our company name is not on it.
+
+1. Open the job and choose **⋯ > Encoding certificate**. It is there once a roll is complete.
+2. Read what it will say. It covers completed rolls only.
+3. Check the chip. It comes from the inlay's name. Leave it blank to leave it out.
+4. Press **Save PDF**. It goes to this PC's downloads.
+
+The sample comes from the **Encoding** check on the Ready to run checklist. If none was checked, the certificate doesn't mention one.
+
 ### Archive {#archive}
 
 Finished jobs move to **Archive**. **Move back to jobs** brings one back.
@@ -406,7 +428,7 @@ Mostly for the Encoding Lead.
 |---|---|
 | Backups | Back up now, check the latest backup, and the schedule |
 | Printers | Printer names for Roll tracking, labels between cleanings, and the checks before a roll starts |
-| This PC | Your name, roll sheet printing and Open folder setup |
+| This PC | Your name, roll sheet printing, Open folder setup and the job list for when the app is down |
 | Appearance | Themes |
 | Encoder names | The names encoders pick in Roll tracking and New job |
 | Stock list | Item codes with their label size and inlay |

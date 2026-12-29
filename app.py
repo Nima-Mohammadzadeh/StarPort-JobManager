@@ -58,6 +58,7 @@ from jobmanager.proofs import proof_files as PFILES
 from jobmanager.proofs import pantone as PANTONE
 from safe import explain, inside
 from jobmanager.output import rollprint as ROLLPRINT
+from jobmanager.output import certificate as CERT
 from jobmanager import holds as HOLDS
 from jobmanager import printer_loads as LOADS
 from jobmanager import customer_names as NAMES
@@ -76,6 +77,8 @@ from jobmanager import attention as ATTN
 from jobmanager import job_template as JTPL
 from jobmanager import changes as AWAY
 from jobmanager import questions as ASK
+from jobmanager import run_together as TOGETHER
+from jobmanager import downtime as DOWN
 from jobmanager.output.checklist_generator import generate_checklist_html
 from jobmanager.output.packing_list import packing_list_html, pick_rolls
 from jobmanager.lists import CUSTOMERS, LABEL_SIZES, RIBBONS
@@ -1579,6 +1582,8 @@ def api_attention_unhide():
 @app.route("/api/stamp")
 def api_stamp():
     """Cheap change marker the browser polls to know when to refresh."""
+    if request.remote_addr not in ("127.0.0.1", "::1"):
+        _seen_address["host"] = request.host.rsplit(":", 1)[0]       # only used when it is this PC's own address
     with DB.connect() as conn:
         r = conn.execute("""SELECT (SELECT COUNT(*) FROM jobs) c, (SELECT MAX(updated_at) FROM jobs) m,
                                (SELECT MAX(id) FROM activity) a,
@@ -1591,7 +1596,7 @@ def api_stamp():
                     "proofs_open": proofs_open, "version": APP_VERSION, "update": UPDATES.available(),
                     "can_update": can_update(),
                     "serials_ok": h["registry_ok"] and not h["conflicts"], "serials": h,
-                    "backup": backup_health()})
+                    "backup": backup_health(), "copy": DOWN.state()})
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -3833,6 +3838,40 @@ def api_regenerate(job_id):
     return err("; ".join(errors), 500) if errors else jsonify({"success": True, "rebuilt_database": rebuilt})
 
 
+def _certificate(job_id):
+    """(job, what its encoding certificate can say). Raises CertificateError when it can't have one."""
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+        if not job:
+            abort(404)
+        tick = conn.execute("SELECT * FROM job_ready WHERE job_id=? AND line='encoding'", (job_id,)).fetchone()
+        return job, CERT.facts(job, ensure_rolls(conn, job), dict(tick) if tick else None)
+
+
+@app.route("/api/jobs/<int:job_id>/certificate")
+def api_certificate(job_id):
+    """What the certificate will say, for the person to look over before making it."""
+    try:
+        job, facts = _certificate(job_id)
+    except CERT.CertificateError as e:
+        return err(str(e))
+    return jsonify({**facts, "file_name": CERT.file_name(job)})
+
+
+@app.route("/jobs/<int:job_id>/certificate.pdf")
+def certificate_pdf(job_id):
+    """The encoding certificate for the customer. ?chip= is the chip as the person making it left it; blank leaves it out."""
+    try:
+        job, facts = _certificate(job_id)
+    except CERT.CertificateError as e:
+        return err(str(e))
+    chip = request.args.get("chip", facts["chip"]).strip()[:60]
+    pdf, problem = PROOF_PDF.make(CERT.page_html(job, facts, chip, f"{datetime.now():%m/%d/%Y}"), what="certificate")
+    if problem:
+        return err(problem, 500)
+    return send_file(io.BytesIO(pdf), mimetype="application/pdf", as_attachment=True, download_name=CERT.file_name(job), max_age=0)
+
+
 def _check_sample(conn, job, typed):
     """The words to save when a printed sample's EPC is this job's. Raises ReadyError with what to do when it isn't."""
     t = SAMPLE.clean(typed)
@@ -4566,6 +4605,38 @@ def api_priority_change():
                 log_activity(conn, "priority", job["id"], f"{job_label(job)} moved to #{ids.index(moved) + 1} in priority")
         else:
             return err("Unknown action")
+        _bump_priority(conn)
+        conn.commit()
+    return api_priority()
+
+
+@app.route("/api/priority/together")
+def api_priority_together():
+    """Open jobs that use the same ribbon, label size and inlay and could sit next to each other in Priority.
+    ?skip=1,2 leaves those jobs out."""
+    skip = {int(i) for i in request.args.get("skip", "").split(",") if re.fullmatch(r"[0-9]{1,15}", i)}
+    with DB.connect() as conn:
+        found = TOGETHER.offers(conn, datetime.now(), skip)
+    return jsonify({"groups": [{k: v for k, v in o.items() if k != "order"} for o in found]})
+
+
+@app.route("/api/priority/together", methods=["POST"])
+def api_priority_put_together():
+    """{ids: [...], skip: [...]}: the jobs of one group from the list above, and the ones left out of it."""
+    data = json_body()
+    ids, skip = data.get("ids"), data.get("skip") or []
+    if not ids or not all(isinstance(v, list) and all(type(i) is int for i in v) for v in (ids, skip)):
+        return err("Choose which jobs to put together")
+    with DB.connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")                      # two PCs pressing at once: the second sees the first one's order
+        done = TOGETHER.put(conn, ids, datetime.now(), skip)
+        if not done:
+            return err("These jobs or the priority list changed just now, so nothing was moved. Look at the list again.", 409)
+        for j in done["jobs"]:
+            if j["rank"] != j["new_rank"]:
+                job = _load_job(conn, j["id"])
+                log_activity(conn, "priority", job["id"], f"{job_label(job)} put at #{j['new_rank']} in priority to run with the same "
+                                                          f"ribbon, label size and inlay")
         _bump_priority(conn)
         conn.commit()
     return api_priority()
@@ -6423,6 +6494,55 @@ def auto_archive_completed():
     return len(jobs)
 
 
+_seen_address = {"host": None}         # the network address other PCs open the app at, noted when one of them asks
+
+
+def _app_address():
+    """Where the copy of the job list sends its rolls. Only ever one of this PC's own addresses."""
+    if HOST not in ("0.0.0.0", ""):
+        return f"http://{HOST}:{PORT}"
+    ips = _lan_ips()
+    return f"http://{_seen_address['host'] if _seen_address['host'] in ips else (ips or ['localhost'])[0]}:{PORT}"
+
+
+def _downtime_page(**data):
+    names = [n for n in get_settings()["encoders"].split("\n") if n.strip()]
+    return app.jinja_env.get_template("downtime_copy.html").render(address=_app_address(), names=names, **data)
+
+
+def _marks_blocked(conn, job):
+    if (stop := _roll_edit_blocked(job) or _not_ready(conn, job)):
+        return stop[0].get_json()["error"]
+    return ""
+
+
+@app.route("/api/downtime/rolls", methods=["POST"])
+def api_downtime_rolls():
+    """Rolls marked done on the copy of the job list while the app was down. Without save=true it only says what would happen.
+    Each one is completed the way Roll tracking does it, so sending the same rolls twice changes nothing."""
+    data = json_body()
+    try:
+        marks = DOWN.read_marks(data.get("rolls"))
+    except ValueError as e:
+        return err(str(e))
+    out = []
+    for m in marks:
+        with DB.connect() as conn:
+            line = DOWN.look_at(conn, m, _marks_blocked)
+        if line["state"] == "new" and data.get("save") is True:
+            r = _set_rolls(m["job"], [m["roll"]], "complete", m["who"], DOWN.mark_note(m))
+            r, code = r if isinstance(r, tuple) else (r, 200)
+            line = {**line, "state": "saved", "text": "Saved"} if code == 200 else {**line, "state": "no", "text": r.get_json()["error"]}
+        out.append(line)
+    return jsonify({"rolls": out})
+
+
+def start_downtime_copy():
+    """Keep the copy of the open jobs for when the app is down. Only on a share: on this PC's own disk it would go down with it."""
+    if not Z_IS_DEFAULT:
+        DOWN.start(DB.connect, _downtime_page, Z_DRIVE_BASE, explain)
+
+
 def start_auto_archive():
     def run():
         while True:
@@ -6696,6 +6816,7 @@ if __name__ == "__main__":
     start_job_template_look()
     start_serial_keeper()
     start_auto_archive()
+    start_downtime_copy()
     start_proof_files()
     if UPDATE_CHECK:
         UPDATES.start(APP_VERSION)
