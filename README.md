@@ -82,7 +82,6 @@ a second, empty one. A database newer than the app is refused the same way.
   `roll_sheet = browser` returns to each PC's own browser printing; it is also used if the host has neither Edge nor Chrome.
 - **Roll tracking**: each roll has its printer, name and Start, Stop (with a note), Resume, Complete or Reopen together. The app asks who did it each time;
   nobody signs in.
-- **Pack rolls**: check each finished roll into a box by scanning a tag, typing its number or ticking it, then print the packing list.
 - **Data and backups** (Settings, first panel): shows where each kind of data lives (app database, serial registry,
   serial journal, job folders, Master Templates, `config.ini`), whether it is reachable and whether backups cover it,
   with plain warnings (no backup, overdue, only on this PC, registry offline). Every backup is verified by opening its

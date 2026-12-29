@@ -168,13 +168,6 @@ table.jobs{width:100%;border-collapse:collapse}
 .rdy-m{width:20px;height:20px;border-radius:50%;border:2px solid var(--line-strong);display:grid;place-items:center;font-size:12px;font-weight:700;line-height:1}.rdy-l:not(.open) .rdy-m{background:var(--green);border-color:var(--green);color:var(--surface)}
 .rdy-a{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;max-width:300px}.rdy-hand{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;color:var(--muted);font-size:12.5px}
 @media (max-width:560px){.rdy-a{grid-column:2/-1;justify-content:flex-start;max-width:none}}
-.pack-now{display:grid;grid-template-columns:auto minmax(0,1fr) 180px;gap:12px;align-items:end}.pack-now label.f{margin:0}.pack-box{display:flex;gap:6px;align-items:center}.pack-box input.i{width:64px;text-align:center;font-weight:700;font-size:17px;height:36px}.pack-now .pack-scan{height:36px;font-size:16px}
-@media (max-width:640px){.pack-now{grid-template-columns:1fr}}
-.pack-say{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:var(--r);padding:9px 12px;font-size:15px;font-weight:600;min-height:44px}.pack-say.ok{background:var(--green-soft);color:var(--green)}.pack-say.bad{background:var(--red-soft);color:var(--red)}.pack-say.off{font-weight:400;color:var(--muted)}.pack-say .btn{margin-left:auto}
-.pack-boxes{display:flex;flex-wrap:wrap;gap:8px}.pack-bx{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:var(--r);padding:5px 6px 5px 11px;font-size:13px}.pack-bx.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
-.pack-list{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:var(--r);max-height:max(220px,calc(calc(100vh / var(--z,1)) - 500px));overflow:auto}
-.pack-list li+li{border-top:1px solid var(--line)}.pack-list label{display:grid;grid-template-columns:22px 74px 96px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 12px;cursor:pointer}.pack-list input{width:18px;height:18px;margin:0}.pack-list .no{color:var(--muted);cursor:default}.pack-list .data{overflow-wrap:anywhere;font-size:13px}.pack-list small{font-size:12.5px;color:var(--muted);text-align:right}.pack-list .in small{color:var(--green);font-weight:600}
-@media (max-width:640px){.pack-list label{grid-template-columns:22px 1fr auto}.pack-list .data{grid-column:2/-1}}
 .hold-rs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.hold-rs .btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-fill)}
 .attn-w{font-size:13.5px;min-width:0}.attn-w small{display:block;color:var(--muted);font-size:12.5px}
 .attn-tk{background:none;border:0;padding:0;font:inherit;font-weight:700;font-family:var(--data);color:var(--ink);cursor:pointer;text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:2px}
@@ -484,7 +477,6 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 .fi.k-roll{border-left-color:var(--green)}
 .fi.k-roll_start{border-left-color:var(--blue-bright)}
 .fi.k-roll_pause{border-left-color:#C98A1B}
-.fi.k-pack{border-left-color:var(--green)}
 .fi.k-roll_undo,.fi.k-edited,.fi.k-archived,.fi.k-import{border-left-color:var(--line-strong)}
 .fi.k-note{border-left-color:#8BA3A8}
 .fi.k-note_important{border-left-color:var(--amber);background:#FBF3E2}
@@ -2298,23 +2290,6 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
   <div class="m-foot"><button class="btn" id="rb-hold">Put on hold</button><button class="btn primary" id="rb-close">Close</button></div>
 </div></div>
 
-<!-- Packing: which box each finished roll goes in -->
-<div class="ov" id="ov-pack"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="pack-title">
-  <div class="m-head"><h2 id="pack-title"></h2><a class="help-q" href="#help/guide/packing" title="Help for this screen" aria-label="Help for this screen">?</a><button class="btn quiet x" onclick="packClose()" aria-label="Close" title="Close (Esc)">✕</button></div>
-  <div class="m-body stack">
-    <div id="pack-why"></div>
-    <div class="pack-now" id="pack-now">
-      <div><label class="f" for="pack-num">Packing box</label><div class="pack-box"><input class="i" id="pack-num" inputmode="numeric" maxlength="3" autocomplete="off"><button type="button" class="btn" id="pack-next">Next box</button></div></div>
-      <label class="f">Scan a tag on the roll, or type its number<input class="i pack-scan" id="pack-scan" autocomplete="off" spellcheck="false" placeholder="Tag, 6 or 1-5"></label>
-      <label class="f">Packed by<input class="i" id="pack-who" maxlength="40" autocomplete="off"></label>
-    </div>
-    <div class="pack-say off" id="pack-say" role="status"></div>
-    <div class="pack-boxes" id="pack-boxes"></div>
-    <ul class="pack-list" id="pack-list" aria-label="Rolls"></ul>
-  </div>
-  <div class="m-foot"><span class="grow" id="pack-sum"></span><button class="btn" onclick="packClose()">Close</button><button class="btn primary" id="pack-print" onclick="packPrint()">Print packing list</button></div>
-</div></div>
-
 <!-- Starting a roll on a job that is on hold -->
 <div class="ov" id="ov-hstart"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="hs-title">
   <div class="m-head"><h2 id="hs-title"></h2></div>
@@ -3786,14 +3761,12 @@ function jpNext(job, rolls) {
 }
 function jpActions(job, rolls, hasProof) {
   const archived = !!job.archived_at, primary = jpNext(job, rolls);
-  const allDone = rolls.length && rolls.every(r => r.status === 'complete' || r.status === 'verified');
-  const packOut = allDone && !archived && ['In Progress', 'Complete'].includes(job.status);   // time to pack: the button comes out of the menu
-  const front = [rolls.length && !(primary && primary.track) ? 'roll_tracking' : null, packOut ? 'pack' : null, 'open_folder', 'edit'].filter(Boolean);
+  const front = [rolls.length && !(primary && primary.track) ? 'roll_tracking' : null, 'open_folder', 'edit'].filter(Boolean);
   const menu = [
     ['Pending', 'In Progress'].includes(job.status) && !archived ? 'hold' : null,
     job.status === 'Complete' && primary && primary.track ? 'reopen' : null,
     'roll_sheet',
-    rolls.length && !packOut ? 'pack' : null,
+    rolls.length ? 'packing_list' : null,
     hasProof ? 'print_proof' : null,
     archived ? null : job.upc || job.data_sheet ? 'add_data' : 'add_sheet',
     archived ? null : job.priority_rank ? 'priority_remove' : 'priority_add',
@@ -3817,7 +3790,7 @@ function renderDrawer(keepRoll) {
     hold: `<button class="btn sm" onclick="setStatus('On Hold')">Put on hold</button>`,
     reopen: `<button class="btn sm" onclick="setStatus('In Progress')">Reopen job</button>`,
     roll_sheet: `<button class="btn sm" onclick="window.open('/jobs/${j.id}/roll-sheet?print=1','_blank')" ${rolls.length ? '' : 'disabled'}>Print roll sheet</button>`,
-    pack: `<button class="btn${acts.menu.includes('pack') ? ' sm' : ''}" onclick="packOpen(${j.id})" title="Check each roll into its box and print the packing list">Pack rolls</button>`,
+    packing_list: `<button class="btn sm" onclick="packingList(CURRENT)">Print packing list</button>`,
     print_proof: `<button class="btn sm" onclick="jobProofPrint(this)">Print proof</button>`,
     add_data: `<button class="btn sm" onclick="openAddData()">Add data</button>`,
     add_sheet: `<button class="btn sm" onclick="openJobSheet()">Add data sheet…</button>`,
@@ -3847,7 +3820,7 @@ function renderDrawer(keepRoll) {
       ${tile('Due', j.due_date ? dueHtml(j, localIso()) : '<span class="sub">Not set</span>')}
       ${tile(j.job_type === 'special' ? 'Quantity' : 'To encode', fmt(total_qty || j.quantity), (j.overage_pct ? `<small>incl. +${j.overage_pct}% overage</small>` : '') + (addedQty ? `<small>${fmt(baseQty)} + ${fmt(addedQty)} added</small>` : ''))}
       ${tile('Rolls', rolls.length ? `${done} of ${rolls.length} done` : '—', rolls.length ? `<div class="progress" data-bar="d:${CURRENT.job.id}"><i style="width:${done / rolls.length * 100}%"></i></div>
-        <small>${running ? running + ' running \u00b7 ' : ''}${fmt(rolls.filter(isDone).reduce((a, r) => a + r.quantity, 0))} labels encoded</small>${rolls.some(r => r.box) ? `<small>${rolls.filter(r => r.box).length} of ${rolls.length} packed</small>` : ''}` : '')}
+        <small>${running ? running + ' running \u00b7 ' : ''}${fmt(rolls.filter(isDone).reduce((a, r) => a + r.quantity, 0))} labels encoded</small>` : '')}
     </dl>
     ${ranges.length ? `<div class="jm-serial"><span class="k">Serials</span><span class="data v">${rangeHtml}</span></div>` : ''}
     <div class="d-actions">
@@ -4144,89 +4117,6 @@ $('#ov-hold').addEventListener('keydown', e => { if (e.key === 'Enter' && e.targ
 $('#hd-ok').onclick = () => hdDone(true);
 $('#hd-cancel').onclick = () => hdDone(false);
 async function holdEdit() { await setStatus('On Hold'); }
-/* ───────────────────────── packing: check each roll into its box ───────────────────────── */
-/* pack-logic:start */
-/* The boxes that hold something, in order, with what is in them. */
-function packBoxes(rolls) {
-  const by = new Map();
-  rolls.filter(r => r.box).forEach(r => { const b = by.get(r.box) || {box: r.box, rolls: 0, labels: 0}; b.rolls++; b.labels += r.quantity || 0; by.set(r.box, b); });
-  return [...by.values()].sort((a, b) => a.box - b.box);
-}
-/* The box to go on with when the window opens: the last one, or box 1. */
-function packStart(rolls) { return Math.max(1, ...rolls.map(r => r.box || 0)); }
-/* The next box after everything used so far, counting the one being packed only when something is in it. */
-function packNext(rolls, now) { return rolls.some(r => r.box) ? Math.max(...rolls.map(r => r.box || 0)) + 1 : now; }
-/* pack-logic:end */
-let PB = null, PB_LINE = Promise.resolve();
-async function packOpen(id) {
-  try { PB = await api(`/api/jobs/${id}/packing`); } catch (e) { return toast(e.message, true); }
-  PB.from = document.activeElement; PB.changed = false;
-  $('#pack-num').value = packStart(PB.rolls); $('#pack-scan').value = ''; $('#pack-who').value = operator();
-  packSay('', 'Finished rolls can be packed. Scan them one after another.');
-  packDraw(); openOv('ov-pack'); $(PB.blocked ? '#pack-print' : '#pack-scan').focus();
-}
-function packSay(kind, text, move) {
-  const el = $('#pack-say'); el.className = 'pack-say ' + (kind || 'off'); el.textContent = (kind === 'ok' ? '✓ ' : kind === 'bad' ? '✕ ' : '') + text;
-  if (!move) return;
-  const b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm'; b.textContent = `Move to box ${move.box}`;
-  b.onclick = () => { packSend({roll_numbers: move.nums, move: true}, move.box); $('#pack-scan').focus(); }; el.appendChild(b);
-}
-function packDraw() {
-  const {job: j, rolls, blocked} = PB, boxes = packBoxes(rolls), n = rolls.filter(r => r.box).length, now = +$('#pack-num').value, top = $('#pack-list').scrollTop;
-  $('#pack-title').textContent = `Pack ${j.job_ticket || j.job_number}, ${j.customer}`;
-  $('#pack-why').innerHTML = blocked ? `<div class="warnbox" style="margin:0">${esc(blocked)}</div>` : '';
-  $('#pack-now').hidden = $('#pack-say').hidden = !!blocked; $('#pack-now').style.display = $('#pack-say').style.display = blocked ? 'none' : '';
-  $('#pack-boxes').innerHTML = boxes.map(b => `<div class="pack-bx ${b.box === now ? 'on' : ''}"><span><b>Box ${b.box}</b> ${b.rolls} roll${b.rolls === 1 ? '' : 's'}, ${fmt(b.labels)} labels</span>
-    <button type="button" class="btn sm" onclick="packPrint(${b.box})" aria-label="Print the list for box ${b.box}">Print</button></div>`).join('');
-  $('#pack-list').innerHTML = rolls.map(r => {
-    const can = !blocked && isDone(r), what = r.box ? `Box ${r.box}, ${r.packed_how === 'scan' ? 'scanned' : 'by hand'}${r.packed_by ? ' by ' + esc(r.packed_by) : ''}` : isDone(r) ? 'Not packed' : 'Not done yet';
-    return `<li><label class="${r.box ? 'in' : can ? '' : 'no'}"><input type="checkbox" data-n="${r.roll_number}" ${r.box ? 'checked' : ''} ${can ? '' : 'disabled'}><b>Roll ${r.roll_number}</b><span>${fmt(r.quantity)} labels</span>
-      <span class="data">${r.serial_start ? `${fmt(r.serial_start)} – ${fmt(r.serial_end)}` : ''}</span><small>${what}</small></label></li>`;
-  }).join('');
-  $('#pack-list').scrollTop = top;
-  $('#pack-sum').textContent = `${n} of ${rolls.length} rolls packed`; $('#pack-print').disabled = !n;
-}
-/* One at a time and in order, so a fast scanner never gets ahead of the answers. The box is the one showing when it was scanned. */
-function packSend(body, box) {
-  const pb = PB; if (!pb) return PB_LINE;
-  const who = $('#pack-who').value.trim(); if (!who) { packSay('bad', 'Not packed. Enter your name in Packed by first.'); $('#pack-who').focus(); packDraw(); return PB_LINE; }
-  localStorage.setItem('jm_operator', who);
-  return PB_LINE = PB_LINE.then(async () => {
-    try {
-      const d = await api(`/api/jobs/${pb.job.id}/packing`, {method: 'POST', body: {...body, box, operator: who}});
-      if (d.changed.length) pb.changed = true;
-      if (PB !== pb) return;
-      Object.assign(pb, d);
-      const r = `Roll${d.roll_numbers.length > 1 ? 's' : ''} ${rangesText(d.roll_numbers)}`;
-      packSay('ok', box === null ? `${r} taken out` : d.changed.length ? `${r} packed in box ${box}` : `${r} ${d.roll_numbers.length > 1 ? 'are' : 'is'} already in box ${box}`);
-    } catch (e) { if (PB === pb) packSay('bad', e.message, (e.data || {}).move && {nums: e.data.move, box}); else toast(`Not packed: ${e.message}`, true); }
-    if (PB === pb) { const at = document.activeElement, n = at && at.dataset && at.dataset.n; packDraw(); const c = n && document.querySelector(`#pack-list input[data-n="${n}"]`); if (c) c.focus({preventScroll: true}); }
-  });
-}
-function packBox() {
-  const v = $('#pack-num').value.trim(), n = /^\d{1,3}$/.test(v) ? +v : 0;
-  if (!n) { packSay('bad', 'Enter a box number from 1 to 999.'); $('#pack-num').focus(); }
-  return n;
-}
-$('#pack-scan').addEventListener('keydown', e => {
-  if (e.key !== 'Enter' && !(e.key === 'Tab' && e.target.value.trim())) return;   // scanners end with Enter or Tab
-  e.preventDefault(); const raw = e.target.value.trim(), box = raw && packBox(); if (!box) return;
-  e.target.value = ''; packSend({raw}, box);
-});
-$('#pack-list').addEventListener('change', e => {
-  const n = +e.target.dataset.n; if (!n || !PB) return;
-  if (!e.target.checked) return packSend({roll_numbers: [n]}, null);
-  const box = packBox(); if (box) packSend({roll_numbers: [n]}, box); else e.target.checked = false;
-});
-$('#pack-num').addEventListener('input', () => PB && packDraw());
-$('#pack-num').addEventListener('keydown', e => { if (e.key === 'Enter' && packBox()) $('#pack-scan').focus(); });
-$('#pack-next').onclick = () => { const was = +$('#pack-num').value || 1, now = $('#pack-num').value = packNext(PB.rolls, was); packSay('', now === was ? `Box ${now} is still empty.` : `Now packing box ${now}.`); packDraw(); $('#pack-scan').focus(); };
-function packPrint(box) { window.open(`/jobs/${PB.job.id}/packing-list?print=1${box ? '&box=' + box : ''}`, '_blank'); }
-async function packClose() {
-  const pb = PB; PB = null; closeOv('ov-pack'); if (!pb) return;
-  if (pb.from && pb.from.isConnected) pb.from.focus({preventScroll: true});
-  await PB_LINE; if (pb.changed && !PB) readyRefresh(pb.job.id);
-}
 /* Start a roll. On a held job the server answers with the hold; show it and ask. Resolves to false for Go back. */
 async function startRollApi(j, n, url, body) {
   try { await api(url, {method: 'POST', body}); return true; }
@@ -4281,6 +4171,32 @@ async function setStatus(s, btn, reason) {
   if (s === 'Complete') { who = await askName('Who is completing this job?', `${CURRENT.job.customer}, ticket ${CURRENT.job.job_ticket || CURRENT.job.job_number}`); if (!who) { openJob(CURRENT.job.id); return; } }
   try { if (!await patchStatus(CURRENT.job.id, s, who)) { openJob(CURRENT.job.id); return; } toast(`Status set to ${s}`); if (s === 'Complete') jmConfetti(at); openJob(CURRENT.job.id); refreshList(); }
   catch (e) { const sel = $('#jm-status'); if (sel) sel.value = CURRENT.job.status; if (!readyBlocked(e, CURRENT.job)) toast(e.message, true); }
+}
+/* packing-list:start */
+/* The rolls typed for a partial shipment ("1-5, 8") as a list. Throws what to tell the person. */
+function packRolls(text, have) {
+  const out = new Set();
+  for (const part of text.replace(/\u2013/g, '-').split(',')) {
+    const ends = part.split('-').map(t => t.trim());
+    if (ends.length > 2 || !ends.every(t => /^\d{1,5}$/.test(t)) || +ends[0] > +ends[ends.length - 1]) throw new Error('Type the rolls like 1-5, 8.');
+    for (let n = +ends[0]; n <= +ends[ends.length - 1]; n++) { if (!have.includes(n)) throw new Error(`This job has no roll ${n}.`); out.add(n); }
+  }
+  return [...out].sort((a, b) => a - b);
+}
+/* packing-list:end */
+/* Print the packing list: every roll, or only the ones in a partial shipment. The finished rolls are filled in for that. */
+async function packingList({job, rolls}) {
+  const have = rolls.map(r => r.roll_number), done = rolls.filter(isDone).map(r => r.roll_number);
+  let picked = have;
+  const html = `<div class="stack"><label><input type="radio" name="pl-what" value="all" checked> All ${have.length} rolls</label>
+    <label><input type="radio" name="pl-what" value="part"> Partial shipment</label>
+    <label class="f">Rolls in this shipment<input class="i" id="pl-rolls" autocomplete="off" placeholder="1-5, 8" value="${done.length < have.length ? esc(rangesText(done).replace(/\u2013/g, '-')) : ''}"></label></div>`;
+  const asked = ask({title: `Packing list for ${job.job_ticket || job.job_number}`, html, ok: 'Print', run: () => {
+    if (document.querySelector('[name=pl-what]:checked').value === 'part') picked = packRolls($('#pl-rolls').value, have);
+  }});
+  $('#pl-rolls').oninput = $('#pl-rolls').onfocus = () => { document.querySelector('[name=pl-what][value=part]').checked = true; };
+  if (!await asked) return;
+  window.open(`/jobs/${job.id}/packing-list?print=1${picked.length < have.length ? '&rolls=' + encodeURIComponent(rangesText(picked).replace(/\u2013/g, '-')) : ''}`, '_blank');
 }
 async function archiveJob(undo) {
   try {
@@ -4435,7 +4351,7 @@ function closeOv(id) {
 /* Leave a window without answering it: Esc, or a Help link in it. */
 function dismissOv(id) {
   if (id === 'ov-name') nmDone(false); else if (id === 'ov-hold') hdDone(false); else if (id === 'ov-hstart') hsDone(false);
-  else if (id === 'ov-ready') rbClose(); else if (id === 'ov-ask') askDone(false); else if (id === 'ov-finish') frDone(null); else if (id === 'ov-pack') packClose(); else closeOv(id);
+  else if (id === 'ov-ready') rbClose(); else if (id === 'ov-ask') askDone(false); else if (id === 'ov-finish') frDone(null); else closeOv(id);
 }
 /* The app's own question box, instead of the browser's pop-ups. Resolves true for OK, false for Cancel or Esc.
    text: what will happen. html: a small form instead. danger: a red button, and Cancel has the focus.
@@ -6357,8 +6273,7 @@ function renderWork() {
 
   const listHtml = !rolls.length ? `<div class="ticketnote">This job has no rolls to track (no UPC or labels per roll).</div>` : `
     ${done === rolls.length ? `<div class="alldone"><b>All ${rolls.length} rolls done.</b>
-      ${j.status !== 'Complete' ? `<button class="btn primary sm" onclick="workStatus('Complete', this)">Mark job complete</button>` : ''}
-      <button class="btn sm" onclick="packOpen(${j.id})">Pack rolls</button></div>` : ''}
+      ${j.status !== 'Complete' ? `<button class="btn primary sm" onclick="workStatus('Complete', this)">Mark job complete</button>` : ''}</div>` : ''}
     <div class="rt-card"><div class="rt-bar"><div class="rfilter" role="group" aria-label="Filter rolls">${[['all', 'All', rolls.length], ['pending', 'Not started', cnt('pending')], ['running', 'In progress', cnt('running')], ['done', 'Done', done]].map(([k, l, n]) =>
       `<button class="f-${k} ${k === ROLL_FILTER ? 'on' : ''}" aria-pressed="${k === ROLL_FILTER}" onclick="setRollFilter('${k}')">${l}<b>${n}</b></button>`).join('')}</div>
       <div class="rt-prog"><span class="fc-bar" data-bar="w:${j.id}" aria-hidden="true"><i style="width:${pct(done)}%"></i><i class="r" style="width:${pct(cnt('running'))}%"></i></span>
@@ -6373,6 +6288,7 @@ function renderWork() {
         ${qtyTxt}${j.due_date ? `<span class="wh-qty">due ${dueHtml(j, localIso())}</span>` : ''}<span class="grow"></span>${j.ready && j.ready.state === 'open' ? readyBtn(j, 'w') : ''}${statusBtns}
         <button class="btn" onclick="openFolder(${j.id}, ${esc(JSON.stringify(j.folder_path || ''))})" ${j.folder_path ? '' : 'disabled'}>Open folder</button>
         <button class="btn" onclick="window.open('/jobs/${j.id}/roll-sheet?print=1','_blank')" ${rolls.length ? '' : 'disabled'}>Print roll sheet</button>
+        <button class="btn" onclick="packingList(WORK)" ${rolls.length ? '' : 'disabled'}>Print packing list</button>
         <button class="btn" onclick="openJob(${j.id})">Job details</button></div>
       ${holdBand(j, "workStatus('On Hold')")}${proofBand(j)}
       <div class="wh-l2">${importantNotesHtml()}</div>
@@ -6462,7 +6378,7 @@ function rollPanelHtml(r) {
   const epc = e => `${esc(e.slice(0, -5))}<b>${esc(e.slice(-5))}</b>`;
   const lastAt = r.paused_at || r.started_at, lastBy = r.paused_by || r.started_by;
   const sub = st === 'running' ? [r.printer && esc(r.printer), lastBy && esc(lastBy), lastAt && t(lastAt)].filter(Boolean).join(' \u00b7 ')
-    : st === 'done' ? `${r.box ? `Box ${r.box} \u00b7 ` : ''}Done ${t(r.completed_at)}${r.completed_by ? ' by ' + esc(r.completed_by) : ''}` : 'Not started';
+    : st === 'done' ? `Done ${t(r.completed_at)}${r.completed_by ? ' by ' + esc(r.completed_by) : ''}` : 'Not started';
   const cp = (v, what) => `<button class="rp-copy" data-copy="${esc(String(v))}" onclick="copyRaw(this)" title="Copy ${what}" aria-label="Copy ${what}">${COPY_ICON}</button>`;
   const tags = r.serial_start ? `<div class="rp-kv"><span>Serials</span><span class="data rp-ser">${fmt(r.serial_start)}\u2013${fmt(r.serial_end)}</span>${cp(r.serial_start + '-' + r.serial_end, 'serial range')}</div>
       <div class="rp-kv"><span>First EPC</span><span class="data">${epc(r.epc_start)}</span>${cp(r.epc_start, 'first EPC')}</div>
@@ -6497,7 +6413,7 @@ async function rollAction(n, status) {
   let saved = () => {};
   INFLIGHT.add(k);
   try {
-    const who = reopen ? await askName(`Who is reopening roll ${n}?`, 'It goes back to in progress.' + (r.box ? ` It comes out of box ${r.box}.` : '')) : await rollWho(n, `Who is ${q} roll ${n}?`);
+    const who = reopen ? await askName(`Who is reopening roll ${n}?`, 'It goes back to in progress.') : await rollWho(n, `Who is ${q} roll ${n}?`);
     if (!who) { if (!reopen && ENCODERS.length) rowNeed(n, {printer: false, name: true}); return; }
     if (status === 'running' && !await busyOk(r.printer, r)) return;
     if (status === 'pending' && !await ask({title: `Reset roll ${n} to not started?`, text: `Its printer and times are cleared. The serials stay the same. Signed as ${who}.`, ok: 'Reset roll', danger: true})) return;

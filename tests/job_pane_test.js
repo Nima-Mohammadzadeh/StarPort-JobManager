@@ -14,8 +14,8 @@ const R = (...st) => st.map((status, i) => ({roll_number: i + 1, status}));
 test('in progress, every roll done: Mark complete', () => {
   assert.deepStrictEqual(jpActions({status: 'In Progress', upc: '0123', folder_path: 'x'}, R('complete', 'verified')), {
     primary: {label: 'Mark complete', status: 'Complete'},
-    front: ['roll_tracking', 'pack', 'open_folder', 'edit'],
-    menu: ['hold', 'roll_sheet', 'add_data', 'priority_add', 'archive', 'set_status', 'delete'],
+    front: ['roll_tracking', 'open_folder', 'edit'],
+    menu: ['hold', 'roll_sheet', 'packing_list', 'add_data', 'priority_add', 'archive', 'set_status', 'delete'],
   });
 });
 
@@ -38,15 +38,7 @@ test('no rolls: no Roll tracking button, hold is offered when pending', () => {
 test('archived: no status button, no hold or priority, can move back', () => {
   const a = jpActions({status: 'Complete', archived_at: '2026-12-01', upc: '1'}, R('complete'));
   assert.strictEqual(a.primary, null);
-  assert.deepStrictEqual(a.menu, ['roll_sheet', 'pack', 'unarchive', 'set_status', 'delete']);
-});
-
-test('Pack rolls comes out of the menu once every roll is done', () => {
-  const at = (job, rolls) => { const a = jpActions(job, rolls); return [a.front.includes('pack'), a.menu.includes('pack')]; };
-  assert.deepStrictEqual(at({status: 'Complete'}, R('complete')), [true, false]);
-  assert.deepStrictEqual(at({status: 'In Progress'}, R('complete', 'running')), [false, true]);
-  assert.deepStrictEqual(at({status: 'On Hold'}, R('complete')), [false, true]);
-  assert.deepStrictEqual(at({status: 'In Progress'}, []), [false, false]);
+  assert.deepStrictEqual(a.menu, ['roll_sheet', 'packing_list', 'unarchive', 'set_status', 'delete']);
 });
 
 test('in priority offers remove, not add', () => {
