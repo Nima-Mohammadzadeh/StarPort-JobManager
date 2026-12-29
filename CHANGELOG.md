@@ -22,6 +22,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Roll tracking: a lined-up roll has its printer already picked, and finishing a roll says what is next on that printer.
 - Roll tracking: starting a roll asks for the ribbon and the first tag. Scan the tag, or type the last 5 of its EPC; a tag from another roll or job is refused. A check that can't be done is skipped with a reason. The job's history keeps what was checked.
 - Settings, Printers: a switch to turn the roll start checks off.
+- Printer line-up: each printer's column counts the labels and label jams since it was cleaned, and says when cleaning is close or due. Cleaned records who did it; Undo takes it back the same day.
+- Settings, Printers: how many labels a printer runs between cleanings. It starts at 50,000, and 0 turns it off.
 - Proof builder: the label is drawn in the print color, on screen and on the proof. A color other than black is also named in the proof's details.
 - Proof builder: pick the print color by Pantone number from a list your team fills in, with its screen color and the ribbon to print it with. The label is drawn in that color and the proof names it.
 - Proof builder: print settings (font, print method, speed, darkness, rewind, human readable). They print on the proof when filled in, and show in the proof's details.

@@ -114,6 +114,8 @@ Stopping before a roll is done? Press **Stop** beside the roll and pick why. You
 
 Lining up doesn't start a roll. In **Roll tracking**, a lined-up roll has its printer already picked. When it starts, it leaves the line. **Reset** puts it back.
 
+**Cleaning:** each column counts the labels and label jams since that printer was cleaned. It says **Clean soon**, then **Cleaning due**. Press **Cleaned** after you clean it and enter your name. Wrong printer? Press **Undo** the same day. A roll counts when it's completed. Your Encoding Lead sets the number of labels in **Settings**, **Printers**.
+
 ### Start a roll {#roll-start}
 
 **Start** opens the checks for the roll. They pass in order:
@@ -240,7 +242,7 @@ Mostly for the Encoding Lead.
 | Section | What's there |
 |---|---|
 | Backups | Back up now, check the latest backup, and the schedule |
-| Printers | Printer names for Roll tracking, and the checks before a roll starts |
+| Printers | Printer names for Roll tracking, labels between cleanings, and the checks before a roll starts |
 | This PC | Your name, roll sheet printing and Open folder setup |
 | Appearance | Themes |
 | Encoder names | The names encoders pick in Roll tracking and New job |

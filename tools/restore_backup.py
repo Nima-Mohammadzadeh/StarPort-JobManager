@@ -21,6 +21,7 @@ Rules it never breaks
     chosen for jobs, and proofs only the backup has are added.
   • The stock list, Help tips (with their photos and history), page feedback and "Later" reminders
     here now are kept, whatever is chosen for jobs. What only the backup has is added.
+  • Printer cleanings recorded here now are kept, and any only the backup has are added.
   • Customer data sheets set up in Tools here now are kept. One only the backup has is added,
     retired if there are any here.
   • Before changing anything it copies the current database, registry, previews and
@@ -64,6 +65,7 @@ from jobmanager import stock_parts as STOCK                          # noqa: E40
 import migrations as MIG                       # noqa: E402
 from jobmanager.help import help_store as HELP_STORE                # noqa: E402
 from jobmanager import lineup as LINEUP          # noqa: E402
+from jobmanager import printer_care as CARE       # noqa: E402
 import backup                                  # noqa: E402
 from tools.import_old import merge_registry          # noqa: E402
 
@@ -618,6 +620,7 @@ def _build_db(tmp, keep, plan):
         LOADS.init_schema(new)                    # (and what each printer was last given)
         HELP_STORE._ensure(new)                   # when first used, not by a migration
         LINEUP.init_schema(new)                   # and so is the printer line-up
+        CARE.init_schema(new)                     # and the printer cleanings
         if plan["current_readable"]:
             cur = sqlite3.connect(config.DB_PATH); cur.row_factory = sqlite3.Row
         kept = []
@@ -648,6 +651,7 @@ def _build_db(tmp, keep, plan):
             _restore_activity(cur, new, id_map, keep or not plan["conflict"])
             _restore_reminders(cur, new, id_map)
             LINEUP.restore(cur, new, id_map)
+            CARE.restore(cur, new)
             _restore_stock(cur, new)
             _restore_help(cur, new)
             proofs_added = _restore_proofs(cur, new, kept)

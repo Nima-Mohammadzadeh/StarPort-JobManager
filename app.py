@@ -72,6 +72,7 @@ from jobmanager import ribbon as RIBBON
 import custom_sheets as CUSTOM
 from jobmanager import data_rolls as DATA_ROLLS
 from jobmanager import lineup as LINEUP
+from jobmanager import printer_care as CARE
 from jobmanager import template_groups as TGROUPS
 from jobmanager import template_zip as TZIP
 from jobmanager.help import help_pages as HELP
@@ -273,7 +274,8 @@ def init_db(create=False):
         MIG.run(conn, DB_PATH, after={1: repair_data})
         v = MIG.version(conn)
         CUSTOM.load_all(conn)                # customer data sheets set up in Tools
-        LOADS.init_schema(conn); conn.commit()   # what each printer was last given
+        LOADS.init_schema(conn)              # what each printer was last given
+        CARE.init_schema(conn); CARE.begin(conn, now_str()); conn.commit()   # and when it was last cleaned
     print(f"  [DB]   ready (version {v}) → {DB_PATH}")
 
 
@@ -333,7 +335,8 @@ def clean_encoders(raw) -> str:
 
 # Number settings: lowest, highest, and what a blank or unreadable one counts as.
 NUMBER_SETTINGS = {"backup_interval_hours": (1, 8760, 6), "backup_keep": (1, 100000, 60),
-                   "auto_archive_hours": (0, 8760, 32)}
+                   "auto_archive_hours": (0, 8760, 32),
+                   "clean_every": (0, 100000000, 50000)}        # labels a printer runs between cleanings; 0 is off
 
 
 def _number_setting(s, key):
@@ -371,6 +374,7 @@ def get_settings() -> dict:
         "auto_archive_hours":    _number_setting(s, "auto_archive_hours"),
         "auto_archive_cancelled": s.get("auto_archive_cancelled", "1") == "1",
         "roll_start_checks":     s.get("roll_start_checks", "1") == "1",
+        "clean_every":           _number_setting(s, "clean_every"),
     }
 
 
@@ -2472,9 +2476,13 @@ def api_printers():
 @app.route("/api/lineup")
 def api_lineup():
     """The Printer line-up screen (jobmanager/lineup.py): what each printer is running and what comes next."""
-    names = [n for n in get_settings()["printers"].split("\n") if n.strip()]
+    s = get_settings()
+    names = [n for n in s["printers"].split("\n") if n.strip()]
     with DB.connect() as conn:
         out = LINEUP.board(conn, names)
+        care = CARE.view(conn, names, s["clean_every"], now_str()[:10])
+        for p in out["printers"]:
+            p["care"] = care.get(p["name"].lower())
         for j in READY.attach(conn, HOLDS.attach(conn, list(out["jobs"].values()))):
             RIBBON.with_ribbon(j)
     return jsonify(out)
@@ -2502,6 +2510,35 @@ def api_lineup_move():
         conn.execute("UPDATE jobs SET updated_at=? WHERE id=?", (now_str(), first))
         conn.commit()
     return jsonify({"success": True})
+
+
+def _care_write(fn):
+    """Run fn(conn), which returns (message for the activity log, who), with the write lock held."""
+    with DB.connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            message, who = fn(conn)
+        except CARE.CareError as e:
+            conn.rollback()
+            return err(e.args[0], e.status)
+        log_activity(conn, "cleaned", None, message, who)       # also makes the other PCs refresh
+        conn.commit()
+    return jsonify({"success": True})
+
+
+@app.route("/api/printers/cleaned", methods=["POST"])
+def api_printer_cleaned():
+    """{printer, operator, last: the id of the cleaning on screen, or null}"""
+    data = json_body()
+    names = [n for n in get_settings()["printers"].split("\n") if n.strip()]
+    who = text_of(data, "operator")[:40] or actor()
+    return _care_write(lambda conn: (
+        f"{CARE.clean(conn, ' '.join(text_of(data, 'printer').split()), data.get('last'), who, now_str(), names)} cleaned", who))
+
+
+@app.route("/api/printers/cleaned/<int:cleaning_id>/undo", methods=["POST"])
+def api_printer_cleaned_undo(cleaning_id):
+    return _care_write(lambda conn: (f"{CARE.undo(conn, cleaning_id, now_str()[:10])}: cleaning undone", actor()))
 
 
 @app.route("/api/floor/config")
@@ -5102,13 +5139,14 @@ def api_settings_save():
     data = json_body()
     allowed = {"btw_template_dir", "default_overage_pct", "backup_dir",
                "backup_interval_hours", "backup_auto", "backup_keep", "printers",
-               "encoders", "auto_archive_hours", "auto_archive_cancelled", "proof_files_look", "roll_start_checks"}
-    for k, label in (("backup_interval_hours", "Hours between backups"), ("backup_keep", "Backups to keep")):
+               "encoders", "auto_archive_hours", "auto_archive_cancelled", "proof_files_look", "roll_start_checks", "clean_every"}
+    for k, label, low in (("backup_interval_hours", "Hours between backups", 1), ("backup_keep", "Backups to keep", 1),
+                          ("clean_every", "Labels between cleanings", 0)):
         if data.get(k) not in (None, ""):
             try:
                 if isinstance(data[k], bool):
                     raise ValueError(f"{label} must be a whole number")
-                _int(data[k], label)
+                _int(data[k], label, minimum=low)
             except ValueError as e:
                 return err(str(e))
     try:

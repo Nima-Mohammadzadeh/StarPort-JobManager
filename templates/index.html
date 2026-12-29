@@ -1992,6 +1992,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <h2>Printers</h2>
       <p class="d">One printer name per line. Encoders pick one of these on a roll to say where it is running. Running rolls show their printer in the list.</p>
       <label class="f">Printer names<textarea class="i" id="s-printers" rows="5" placeholder="Printer 1&#10;Printer 2"></textarea></label>
+      <label class="f" style="margin-top:10px">Labels between cleanings<input class="i" id="s-clean" type="number" min="0" step="1000" style="max-width:180px"><span class="hint">Printer line-up says when each printer is due. 0 turns it off. A renamed printer starts a new count.</span></label>
       <div style="display:flex;gap:8px;margin-top:10px"><button class="btn primary" onclick="savePrinters()">Save printers</button></div>
       <label class="ck" style="display:flex;gap:8px;font-size:13.5px;margin-top:16px"><input type="checkbox" id="s-rstart" onchange="setStartChecks(this)"> Check the ribbon and the first tag before a roll starts</label>
     </div>
@@ -5732,7 +5733,7 @@ async function loadSettings() {
   await loadMeta(); const s = META.settings;
   $('#s-operator').value = operator(); $('#s-btw').value = s.btw_template_dir; $('#s-prooflook').checked = s.proof_files_look; $('#s-ovg').value = s.default_overage_pct; $('#s-autoarch').value = s.auto_archive_hours; $('#s-autoarch-cx').checked = s.auto_archive_cancelled; $('#s-rstart').checked = s.roll_start_checks;
   $('#s-bdir').value = s.backup_dir; $('#s-bint').value = s.backup_interval_hours; $('#s-bkeep').value = s.backup_keep; $('#s-bauto').value = s.backup_auto ? '1' : '0';
-  $('#s-printers').value = s.printers || ''; $('#s-encoders').value = s.encoders || '';
+  $('#s-printers').value = s.printers || ''; $('#s-clean').value = s.clean_every; $('#s-encoders').value = s.encoders || '';
   loadDataPanel(); loadBackups(); showHelperState(); showPrintState();
   setSettingsSection(pref('setsec', 'data'));
 }
@@ -5782,7 +5783,7 @@ async function setStartChecks(el) {
   catch (e) { el.checked = !el.checked; toast(e.message, true); }
 }
 async function savePrinters() {
-  try { await api('/api/settings', {method: 'POST', body: {printers: $('#s-printers').value}}); await loadMeta(); $('#s-printers').value = META.settings.printers; toast('Printers saved'); loadPrinters(); }
+  try { await api('/api/settings', {method: 'POST', body: {printers: $('#s-printers').value, clean_every: $('#s-clean').value}}); await loadMeta(); $('#s-printers').value = META.settings.printers; $('#s-clean').value = META.settings.clean_every; toast('Printers saved'); loadPrinters(); }
   catch (e) { toast(e.message, true); }
 }
 function copyPlain(btn) { return copyAndSay(btn.dataset.path, 'Path copied'); }
@@ -6691,7 +6692,7 @@ function feedHtml(items, withDays = true) {
    updates to one job's rolls fold into one entry, and routine items (template copies,
    priority moves, edits) only show under All. Hover an entry for the full wording; the
    job's own history (feedHtml above) still lists every entry in full. */
-const FEED_ROUTINE = new Set(['template', 'priority', 'edited', 'proof', 'print', 'upload', 'import', 'data_added', 'serials', 'lineup']);
+const FEED_ROUTINE = new Set(['template', 'priority', 'edited', 'proof', 'print', 'upload', 'import', 'data_added', 'serials', 'lineup', 'cleaned']);
 const FEED_PAGE = 10;
 let FEED_SHOW = FEED_PAGE;
 function feedJob(it) { return it.job_id ? `${it.customer || ''} ${it.job_ticket || it.job_number || ''}`.trim() : ''; }

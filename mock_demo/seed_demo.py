@@ -147,6 +147,12 @@ printer(two, 3, "P5", "Sam", "0:1")
 # Printer line-up: what comes next on three of the printers.
 for j, rolls, name in ((a, (5, 6), "P1"), (big, (40, 41, 42), "P1"), (b, (11, 12), "P2"), (ids[4], (1,), "P2"), (a, (7,), "P3")):
     post("/api/lineup", {"rolls": [{"job_id": j, "roll_number": n} for n in rolls], "printer": name})
+# Printer cleaning: due on P1, close on P2, just done on P3.
+post("/api/settings", {"clean_every": 1000})
+for name, nums in (("P1", range(43, 49)), ("P2", range(49, 53))):
+    for n in nums:
+        printer(big, n, name, "Sam"); roll(big, n, "complete", "Sam")
+post("/api/printers/cleaned", {"printer": "P3", "operator": "Priya", "last": None})
 # Bulk jobs so grouping, folding and scrolling can be judged with a realistic pile.
 import datetime
 import random
