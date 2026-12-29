@@ -23,8 +23,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Proofs: a proof can replace another item's proof when an item number changes. The old one is superseded when the new one is approved, and undoing the approval brings it back. A replaced proof takes no new version until then.
 - Proofs: opening a proof warns when its PDF was changed after it was filed. The Proofs screen won't print a changed PDF.
 - Proofs: search by job number or ticket number. It finds that customer's proof.
-- Settings, Inlays has 273 more inlays with their antenna drawings, from Alien, Avery, BoingTech, BeonTag, Hana, Identiv, Laxcen, SML, Tageos and others, and a box to find one by name. Inlays already on the list keep their name, size and drawing.
-- The Inlay boxes on jobs, proofs and the stock list offer every inlay on that list. The ones already used on jobs or in the stock list come first.
+- Settings, Inlays has 260 more inlays with their antenna drawings, from Alien, Avery, BoingTech, BeonTag, Hana, Identiv, Laxcen, SML, Tageos and others, and a box to find one by name. Inlays already on the list keep their name, size and drawing.
+- The Inlay boxes on jobs, proofs and the stock list offer every inlay on that list, each one once however it was typed on a job. The ones already used on jobs or in the stock list come first.
 
 ### Changed
 - Proofs are always one page. Passwords, print settings and notes print under the other details instead of on a second page.
