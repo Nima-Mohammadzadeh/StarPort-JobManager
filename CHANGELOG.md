@@ -45,7 +45,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ### Changed
 - Pages and lists are sent compressed, so they load faster on other PCs. The Jobs page goes from about 620 KB to 170 KB.
 - Proofs are always one page. Passwords, print settings and notes print under the other details instead of on a second page.
-- The first start after this update upgrades the database to version 17 and saves a copy of it first. 4.1.0 and older can't open the upgraded database.
+- The first start after this update upgrades the database to version 19 and saves a copy of it first. 4.1.0 and older can't open the upgraded database.
 - Jobs list grouped by customer: the name opens the customer's page. The arrow and the rest of the bar still fold the group.
 - Templates: the page opens on pictures, newest first, and each card says when the file was last changed. The list view has a Last modified column. Customers on the left have initials and when they were last updated. The Folders switch only shows when templates are kept in folders.
 
