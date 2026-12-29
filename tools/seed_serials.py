@@ -27,7 +27,7 @@ sys.path.insert(0, HERE)
 
 MASK38 = (1 << 38) - 1
 HEX24 = re.compile(r"^[0-9A-Fa-f]{24}$")
-UPC12 = re.compile(r"(?<!\d)(\d{12}|[1-9]\d{13}|0[1-9]\d{12})(?!\d)")      # a UPC, or a 14-digit GTIN
+UPC12 = re.compile(r"(?<!\d)(\d{12})(?!\d)")
 
 
 def _rows(path):
@@ -74,8 +74,6 @@ def scan_file(path):
                 if HEX24.match(v) and v[:2] == "30":
                     n = int(v, 16)
                     prefix, serial = n >> 38, n & MASK38
-                    if (n >> 82) & 7 != 5:              # another company prefix length: not written by this app
-                        continue
                     cur = by_prefix.get(prefix)
                     if cur is None:
                         by_prefix[prefix] = [serial, 1, v]
