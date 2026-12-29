@@ -66,7 +66,7 @@ from jobmanager.help import help_store as HELP_STORE                # noqa: E402
 import backup                                  # noqa: E402
 from tools.import_old import merge_registry          # noqa: E402
 
-JOB_TABLES = ("job_additions", "job_rolls", "job_notes", "job_holds", "job_ready", "printer_loads")      # job_additions first: rolls point at it
+JOB_TABLES = ("job_additions", "job_rolls", "job_notes", "job_holds", "job_ready", "roll_stops", "printer_loads")      # job_additions first: rolls point at it
 
 
 class RestoreError(Exception):
@@ -184,7 +184,12 @@ def _job_snapshot(conn, job_number):
                  for r in conn.execute("SELECT * FROM job_ready WHERE job_id=? ORDER BY line", (jid,))]
     except sqlite3.Error:
         ready = []                              # a backup made before the checklist
-    return {"job": j, "rolls": rolls, "notes": notes, "additions": adds, "holds": holds, "ready": ready}
+    try:
+        stops = [tuple(r[k] for k in ("roll_number", "reason", "damaged", "stopped_at", "ended_at"))
+                 for r in conn.execute("SELECT * FROM roll_stops WHERE job_id=? ORDER BY id", (jid,))]
+    except sqlite3.Error:
+        stops = []                              # a backup made before stops had a reason
+    return {"job": j, "rolls": rolls, "notes": notes, "additions": adds, "holds": holds, "ready": ready, "stops": stops}
 
 
 def compare_jobs(cur, old):

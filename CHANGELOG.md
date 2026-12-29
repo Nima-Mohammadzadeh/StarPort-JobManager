@@ -16,6 +16,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ### Added
 - Roll tracking: jobs with more than one data file show a Database box. It says which file each printer should have loaded, when the next change comes, and has a Report a problem button.
 - Starting, moving or resuming a roll asks for the right data file when that printer had something else last. A roll that runs over into the next file asks before it can be completed.
+- Roll tracking: Stop asks why the roll stopped (ribbon, jam, bad tags, wrong data, end of day or other), with an optional count of damaged labels. Both show in the stopped roll's details and history.
+- Tools: Why rolls stopped adds up each month's stops by reason, with the time lost and labels damaged.
 
 ### Fixed
 - Roll tracking: opening a job during a background refresh could switch back to the job before it.

@@ -7,8 +7,8 @@ const path = require('node:path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'templates', 'index.html'), 'utf8');
 const m = html.match(/\/\* roll-tracker-logic:start \*\/([\s\S]*?)\/\* roll-tracker-logic:end \*\//);
 assert.ok(m, 'roll-tracker-logic markers not found in templates/index.html');
-const {rtRowAction, rtNeedText, rtEpcTail, rtNextOpen, rtDefaultName, rtPick, rtGroups, rtGroupPath, rtGroupOpen, rtLoadAsk, rtLoadLines} =
-  new Function(m[1] + '; return {rtRowAction, rtNeedText, rtEpcTail, rtNextOpen, rtDefaultName, rtPick, rtGroups, rtGroupPath, rtGroupOpen, rtLoadAsk, rtLoadLines};')();
+const {rtRowAction, rtNeedText, rtEpcTail, rtNextOpen, rtDefaultName, rtPick, rtGroups, rtGroupPath, rtGroupOpen, rtLoadAsk, rtLoadLines, rtStopText, rtMinutes} =
+  new Function(m[1] + '; return {rtRowAction, rtNeedText, rtEpcTail, rtNextOpen, rtDefaultName, rtPick, rtGroups, rtGroupPath, rtGroupOpen, rtLoadAsk, rtLoadLines, rtStopText, rtMinutes};')();
 
 test('pending with nothing picked needs printer and name', () => {
   assert.deepStrictEqual(rtRowAction('pending', {}, true), {kind: 'start', ready: false, missing: {printer: true, name: true}});
@@ -125,4 +125,13 @@ test('rtLoadAsk words the question for a start and for a switch', () => {
 test('rtLoadLines puts what needs doing first', () => {
   const l = [['ok', 1], ['switch', 2], ['soon', 3], ['check', 4], ['check', 3]].map(([state, roll_number]) => ({state, roll_number}));
   assert.deepStrictEqual(rtLoadLines(l).map(x => x.state + x.roll_number), ['check3', 'check4', 'switch2', 'soon3', 'ok1']);
+});
+
+test('rtStopText: reason and damaged labels, either one or neither', () => {
+  assert.strictEqual(rtStopText({reason: 'Label jam', damaged: 1200}), 'Label jam \u00b7 1,200 damaged');
+  assert.strictEqual(rtStopText({reason: 'End of day', damaged: 0}), 'End of day');
+  assert.strictEqual(rtStopText({reason: null, damaged: null}), '');
+});
+test('rtMinutes', () => {
+  assert.deepStrictEqual([0, 59, 60, 135].map(rtMinutes), ['0 min', '59 min', '1 h', '2 h 15 min']);
 });

@@ -27,6 +27,7 @@ from datetime import datetime
 from jobmanager import holds as HOLDS
 from jobmanager import job_proof as JPROOF
 from jobmanager import ready as READY
+from jobmanager import roll_stops as STOPS
 import serial_store as SS
 import sheet_serials as SHEETS_SEQ
 from jobmanager import stock_parts as STOCK
@@ -231,6 +232,11 @@ def _v16_epc_filter(conn):
     _add_col(conn, "jobs", "epc_filter", "epc_filter INTEGER")
 
 
+def _v17_roll_stops(conn):
+    """Why each roll was stopped partway, for how long, and how many labels were damaged (roll_stops.py)."""
+    STOPS.init_schema(conn)
+
+
 # restore_backup.py runs every step on a backup's database, and the app may then run it again: a step must be safe to run twice.
 # (version, what it does, function). Add new steps at the end; never change one that has shipped.
 MIGRATIONS = [
@@ -250,6 +256,7 @@ MIGRATIONS = [
     (14, "the proof chosen for a job", _v14_chosen_proof),
     (15, "new proof PDFs found in the folder", _v15_proof_files),
     (16, "the EPC filter value of each job", _v16_epc_filter),
+    (17, "why rolls were stopped", _v17_roll_stops),
 ]
 LATEST = MIGRATIONS[-1][0]
 
