@@ -30,7 +30,7 @@ for f in os.listdir(ROOT):
 for f in os.listdir(SITE):                                              # a module that moved or was deleted
     if f.endswith(".py") and not os.path.isfile(os.path.join(ROOT, f)):
         os.remove(os.path.join(SITE, f))
-for d in ("templates", "static", "label_fonts"):
+for d in ("templates", "static", "bartender", "label_fonts"):
     shutil.rmtree(os.path.join(SITE, d), ignore_errors=True)
     if os.path.isdir(os.path.join(ROOT, d)):          # label_fonts is only there when someone added the files
         shutil.copytree(os.path.join(ROOT, d), os.path.join(SITE, d))
