@@ -69,6 +69,41 @@
   const typed = f => ['c128', 'qr', 'dm'].includes(f.bctype) && f.bcsrc === 'text';
   const extras = f => { try { return JSON.parse(f.xtra || '[]'); } catch (_) { return []; } };
 
+  /* A row whose layout was edited keeps what that label looks like and says; the encoding and the rest still come from the design. */
+  const LAYOUT = ['cw', 'ch', 'offs', 'xtra', 'sty', 'epcmark', 'font', 'printcolor', 'printhex', 'printribbon', 'bctype', 'bcsrc', 'bctext', 'inlay', 'desc', 'item', 'upc', 'clientcode'];
+  const LOOK = ['sd', 'sn', 'su', 'sb', 'nsDesc', 'nsItem', 'nsUpc'];
+  function withLayout(design, layout) {
+    if (!layout) return design;
+    const s = E.cleanSpec(design), pick = (keys, from) => Object.fromEntries(keys.map(k => [k, from[k]]));
+    s.size = layout.size; Object.assign(s.fields, pick(LAYOUT, layout.fields)); Object.assign(s.checks, pick(LOOK, layout.checks));
+    return s;
+  }
+  /* What editing the layout changed that the row has a box for: {box: text}. */
+  function boxesFrom(before, after, inlays) {
+    const a = before.fields, b = after.fields, out = {}, za = E.render(before).size, zb = E.render(after).size;
+    ['desc', 'item', 'upc', 'clientcode'].forEach(k => { if (a[k].trim() !== b[k].trim()) out[k] = b[k].trim(); });
+    if (za.w !== zb.w || za.h !== zb.h) out.size = `${zb.w} x ${zb.h}`;
+    if (a.inlay !== b.inlay) out.inlay = inlays.some(i => i.name === b.inlay) ? b.inlay : '';
+    return out;
+  }
+  /* Wording that runs off the label or into something else. boxes: [{key, kind, x, y, w, h}] as drawn, in label units.
+     known: the same for the design, whose trouble was already seen there; it counts again only when it is worse here.
+     Returns {id: {msg, by}}, by is how far in label units. */
+  const THING = {desc: 'description', item: 'item number', upc: 'UPC number', bc: 'barcode', epc: 'EPC mark'};
+  function fitProblems(boxes, W, H, known = {}) {
+    const out = {}, name = b => b.key[0] === 'x' ? 'added ' + (b.kind === 'bc' ? 'barcode' : b.kind === 'epc' ? 'EPC mark' : 'text') : THING[b.key], slack = 0.75;
+    const add = (id, msg, by) => { if (by > slack + (known[id] ? known[id].by : 0)) out[id] = {msg, by}; };
+    const list = boxes.filter(b => b.kind !== 'img' && b.w > 0 && b.h > 0);      // a picture may be a background
+    list.forEach((a, i) => {
+      add(a.key, `The ${name(a)} runs off the label`, Math.max(-a.x, -a.y, a.x + a.w - W, a.y + a.h - H));
+      list.slice(i + 1).forEach(b => {
+        const dx = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), dy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+        add(a.key + '+' + b.key, `The ${name(a)} runs into the ${name(b)}`, Math.min(dx, dy));
+      });
+    });
+    return out;
+  }
+
   /* The design with one row's details: {spec, errors: [{k, msg}], warns: [{k, msg}]}. */
   function rowSpec(design, row, inlays = []) {
     const spec = E.cleanSpec(design), f = spec.fields, un = spec.checks, errors = [], warns = [], was = ids(spec);
@@ -122,8 +157,9 @@
   function itemOf(spec, r) { return r.code.ok && !spec.checks.nsUpc ? r.code.shown : spec.fields.item.trim() || spec.fields.desc.trim(); }
   const OWN = new Set(['desc', 'item', 'upc']), OWN_WAIT = {'Item description': 'desc', 'Item number': 'item', 'UPC / EAN': 'upc'};
   const COL_OF = {desc: 'desc', item: 'item', upc: 'upc', gcp: 'upc', serial: 'serial', cw: 'size', ch: 'size'};
-  /* rows: [{item, upc, size, …} or null for an empty row]. ctx: {inlays, render (the builder's), taken: {item (lower case): {id, pf_number, state}}}.
-     Returns {shared: [what to fix on the design itself], rows: [null or {spec, r, item, errors, warns}]}. */
+  /* rows: [{item, upc, size, …, layout: the row's edited label} or null for an empty row]. ctx: {inlays, render (the builder's), taken: {item (lower case): {id, pf_number, state}}}.
+     Returns {shared: [what to fix on the design itself], rows: [null or {spec, r, item, errors, warns, small}]}. small: text
+     that had to get too small to fit. */
   function check(design, rows, ctx = {}) {
     const render = ctx.render || E.render, taken = ctx.taken || {}, r0 = render(design), shared = new Set(), seen = {}, runs = {};
     const own = new Set(r0.issues.map(i => i.text));      // what the design has too is not said again on every row
@@ -132,13 +168,14 @@
     r0.open.filter(t => !OWN_WAIT[t]).forEach(t => shared.add(`${t}: waiting on the customer`));
     const out = rows.map((row, n) => {
       if (!row) return null;
-      const {spec, errors, warns} = rowSpec(design, row, ctx.inlays), r = render(spec), bad = (k, msg) => { if (!errors.some(e => e.msg === msg)) errors.push({k, msg}); };
+      const {spec, errors, warns} = rowSpec(withLayout(design, row.layout), row, ctx.inlays), r = render(spec), small = [], bad = (k, msg) => { if (!errors.some(e => e.msg === msg)) errors.push({k, msg}); };
       const upcBad = errors.some(e => e.k === 'upc');
       r.issues.forEach(i => {
         if (i.lv === 'bad') {
           if (upcBad && i.field === 'upc') return;                 // already said, and better
           if (own.has(i.text) && !OWN.has(i.field) && !(i.field === 'serial' && row.serial)) shared.add(i.text); else bad(COL_OF[i.field] || '', i.text);
-        } else if (i.lv === 'warn' && (!own.has(i.text) || OWN.has(i.field))) warns.push({k: COL_OF[i.field] || '', msg: i.text});
+        } else if (i.lv === 'warn' && i.field === 'desc' && !own.has(i.text)) small.push(i.text.replace(/\.$/, ''));
+        else if (i.lv === 'warn' && (!own.has(i.text) || OWN.has(i.field))) warns.push({k: COL_OF[i.field] || '', msg: i.text});
       });
       r.open.forEach(t => { if (OWN_WAIT[t]) bad(OWN_WAIT[t], `${t}: the design is waiting on the customer for it. Type this row's`); });
       const item = itemOf(spec, r), key = item.toLowerCase();
@@ -157,11 +194,11 @@
         else list.push([a, b, `row ${n + 1}`]);
       }
       if (!errors.length && !shared.size && L.pdfBlock(r)) bad('', L.pdfBlock(r));
-      return {spec, r, item, errors, warns};
+      return {spec, r, item, errors, warns, small};
     });
     return {shared: [...shared], rows: out};
   }
-  return {COLS, NAMES, MAX_ROWS, sizeOf, upcTrouble, swap, rowSpec, sameOnAll, check};
+  return {COLS, NAMES, MAX_ROWS, sizeOf, upcTrouble, swap, rowSpec, sameOnAll, withLayout, boxesFrom, fitProblems, check};
 });
 
 /* ---------------------------------------------------------------- the window ---------------------------------------------------------------- */
@@ -170,10 +207,27 @@ if (typeof document !== 'undefined') (function () {
   const E = window.LabelEngine, L = window.BuilderLogic, X = window.ManyLogic, fonts = window.LabelFonts, esc = E.esc;
   const el = id => document.getElementById('mp-' + id), table = el('table'), bodies = () => [...table.tBodies];
   /* M: the design the rows are for, the proofs the customer already has, and whether PDFs are being made. */
-  let M = {key: null, design: null, inlays: [], taken: {}, asked: new Set(), busy: false, stop: false};
+  let M = {key: null, design: null, inlays: [], known: {}, taken: {}, asked: new Set(), busy: false, stop: false};
   const render = spec => L.withFont(E.render(spec), E.fontsUsed(spec), fonts.ready), done = tb => tb.classList.contains('done');
   const css = spec => E.fontsUsed(spec).map(fonts.css).join(''), drawing = spec => (M.inlays.find(i => i.name === spec.fields.inlay) || {}).drawing;
   const open = () => document.getElementById('ov-many').classList.contains('on');
+
+  /* Where everything on a label is drawn: the browser measures it, so the fonts and hand moves count. */
+  function boxes(r) {
+    const at = el('measure'); at.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${r.W} ${r.H}" width="${r.W}" height="${r.H}" font-family="${E.FONT}">${r.inner}</svg>`;
+    const kinds = Object.fromEntries(r.xtra.map(x => [x.id, x.k])), out = [...at.querySelectorAll('g[data-obj]')].map(g => {
+      const key = g.dataset.obj, b = g.getBBox(), [dx = 0, dy = 0, s = 1, ox = 0, oy = 0] = r.off[key] || [];
+      return {key, kind: kinds[key] || key, x: ox + (b.x - ox) * s + dx, y: oy + (b.y - oy) * s + dy, w: b.width * s, h: b.height * s};
+    });
+    at.innerHTML = ''; return out;
+  }
+  const trouble = (r, known) => X.fitProblems(boxes(r), r.W, r.H, known);
+  /* What doesn't fit on a row's label. */
+  function unfit(tb, w) {
+    const look = (tb.layout ? 'own ' : '') + w.r.inner + w.r.W + 'x' + w.r.H;
+    if (tb.look !== look) { tb.look = look; tb.trouble = trouble(w.r, tb.layout ? {} : M.known); }
+    return [...Object.values(tb.trouble).map(x => x.msg), ...w.small];
+  }
 
   async function manyOpen() {
     const d = window.builderDesign && window.builderDesign(); if (!d) return;
@@ -181,7 +235,7 @@ if (typeof document !== 'undefined') (function () {
     if (!d.inlays.length) { try { d.inlays = await api('/api/inlays'); } catch (e) { return toast(e.message, true); } }
     await Promise.all(E.fontsUsed(d.spec).map(fonts.load));
     if (d.spec.fields.customer !== (M.design && M.design.fields.customer)) { M.taken = {}; M.asked = new Set(); }
-    M.design = d.spec; M.inlays = d.inlays;
+    M.design = d.spec; M.inlays = d.inlays; M.known = {}; bodies().forEach(tb => { tb.look = ''; });      // measured again, against the design as it is now
     el('cols').innerHTML = '<col style="width:40px"><col style="width:134px">' + X.COLS.map(c => `<col style="width:${c.w + 6}px">`).join('') + '<col style="width:34px">';
     table.style.width = (40 + 134 + 34 + X.COLS.reduce((t, c) => t + c.w + 6, 0)) + 'px';
     el('head').innerHTML = '<th class="bn" scope="col">#</th><th scope="col">Label</th>' + X.COLS.map(c => `<th scope="col">${c.label}</th>`).join('') + '<th class="bx" aria-label="Remove row"></th>';
@@ -189,7 +243,9 @@ if (typeof document !== 'undefined') (function () {
     el('design').innerHTML = `<b>Design:</b> ${esc([f.customer.trim() || 'no customer yet', f.desc.trim(), `${z.size.w} x ${z.size.h} in`, f.inlay, z.scheme].filter(Boolean).join(' · '))}`
       + (same.length ? `<br><b>Same on every proof:</b> ${same.map(([k, t]) => `${esc(k)} "${esc(short(t))}"`).join(', ')}` : '');
     if (!bodies().length) addRows(6);
-    el('msg').textContent = ''; openOv('ov-many'); validate();
+    el('msg').textContent = ''; openOv('ov-many'); M.known = trouble(render(d.spec)); validate();
+    const own = Object.values(M.known).map(x => x.msg);      // rows are only told when theirs is worse
+    if (own.length) el('design').innerHTML += `<div class="mp-own"><b>On the design itself:</b> ${esc(own.join('. '))}. Every row starts from that.</div>`;
     const first = table.querySelector('tbody:not(.done) input'); if (first) first.focus();
   }
   function manyClose() {
@@ -219,14 +275,15 @@ if (typeof document !== 'undefined') (function () {
     return bodies().map(tb => {
       if (done(tb)) return null;
       const o = {}; tb.querySelectorAll('input').forEach(i => { o[i.dataset.k] = i.value.trim(); });
-      return X.COLS.some(c => o[c.k]) ? {...o, draftId: tb.draft && tb.draft.proofId} : null;
+      return X.COLS.some(c => o[c.k]) ? {...o, draftId: tb.draft && tb.draft.proofId, layout: tb.layout} : null;
     });
   }
   const pdfs = n => `${n} PDF${n === 1 ? '' : 's'}`;
-  /* quiet: leave the message at the bottom as it is */
+  /* w.held: the wording doesn't fit and nobody has said yet that it is right, so its PDF waits.
+     quiet: leave the message at the bottom as it is */
   function validate(quiet) {
     const all = bodies(), res = X.check(M.design, readRows(), {inlays: M.inlays, render, taken: M.taken});
-    let ready = 0, bad = 0;
+    let ready = 0, bad = 0, look = 0;
     el('shared').hidden = !res.shared.length;
     el('shared').innerHTML = res.shared.length ? `<b>Fix this on the design first.</b> Close this window to change it; your rows stay.<ul>${res.shared.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '';
     all.forEach((tb, i) => {
@@ -238,14 +295,17 @@ if (typeof document !== 'undefined') (function () {
         x.classList.toggle('bad', e); x.toggleAttribute('aria-invalid', e); x.classList.toggle('warn', !!w && w.warns.some(y => y.k === k)); x.placeholder = gray[k] || '';
       });
       bn.className = 'bn' + (w && w.errors.length ? ' bad' : '');
-      const {r, spec} = w || {}, art = w ? `<button type="button" title="See it bigger"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${r.W} ${r.H}" font-family="${E.FONT}" role="img" aria-label="Label for ${esc(w.item)}">${E.artInner(r, drawing(spec))}</svg></button>` : '';
+      const {r, spec} = w || {}, art = w ? `<button type="button" title="See it bigger"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${r.W} ${r.H}" font-family="${E.FONT}" role="img" aria-label="Label for ${esc(w.item)}">${E.artInner(r, drawing(spec))}</svg></button><button type="button" class="mp-lay" data-do="edit">${tb.layout ? 'Edit layout again' : 'Edit layout'}</button>` : '';
       if (tb.art !== art) { tb.art = art; pic.innerHTML = art; }
       if (!w) { if (!tb.failed) note(tb, ''); return; }
-      if (w.errors.length) bad++; else ready++;
+      const fit = unfit(tb, w); w.held = fit.length > 0 && tb.accepted !== tb.look;
+      if (w.errors.length) bad++; else if (w.held) look++; else ready++;
+      if (w.held && !w.errors.length) bn.className = 'bn look';
       const lines = (list, c) => [...new Set(list.map(x => x.msg))].map(m => `<span class="${c}">${esc(m)}.</span>`).join('').replace(/\.\.<\/span>/g, '.</span>');
-      note(tb, (tb.failed ? `<span class="e">Not made: ${esc(tb.failed)}</span>` : '') + lines(w.errors, 'e') + lines(w.warns, 'w'));
+      note(tb, (tb.failed ? `<span class="e">Not made: ${esc(tb.failed)}</span>` : '') + lines(w.errors, 'e') + lines(fit.map(msg => ({msg})), 'w') + lines(w.warns, 'w')
+        + (w.held ? '<span><button type="button" class="btn sm" data-do="edit">Edit layout</button><button type="button" class="btn sm" data-do="accept">Use it as it is</button></span>' : ''));
     });
-    if (!quiet) el('msg').textContent = !ready && !bad ? '' : `${ready} ready` + (bad ? `, ${bad} with something to fix` : '');
+    if (!quiet) el('msg').textContent = !ready && !bad && !look ? '' : `${ready} ready` + (look ? `, ${look} where the wording doesn't fit` : '') + (bad ? `, ${bad} with something to fix` : '');
     el('go').textContent = ready ? `Make ${pdfs(ready)}` : 'Make PDFs'; el('go').disabled = M.busy || !ready || res.shared.length > 0;
     askTaken(res.rows);
     return res;
@@ -259,6 +319,21 @@ if (typeof document !== 'undefined') (function () {
     if (M.asked !== asked) return;
     Object.entries(d.taken).forEach(([i, t]) => { M.taken[i.toLowerCase()] = t; });
     if (Object.keys(d.taken).length && open() && !M.busy) validate();
+  }
+
+  /* Open one row's label in the builder. What comes back is that row's own layout, and has been looked at. */
+  function editRow(tb, w) {
+    closeOv('ov-many');
+    builderRow({spec: w.spec, title: `Row ${bodies().indexOf(tb) + 1}: ${w.item || 'no item yet'}`, done: spec => {
+      openOv('ov-many');
+      if (spec) {
+        tb.layout = spec;
+        Object.entries(X.boxesFrom(w.spec, spec, M.inlays)).forEach(([k, v]) => { tb.querySelector(`[data-k="${k}"]`).value = v; });
+        const now = X.check(M.design, readRows(), {inlays: M.inlays, render}).rows[bodies().indexOf(tb)];
+        if (now) { unfit(tb, now); tb.accepted = tb.look; }
+      }
+      validate(); tb.scrollIntoView({block: 'nearest'}); const again = tb.querySelector('.mp-lay'); if (again) again.focus();
+    }});
   }
 
   /* ---------- making them, one after the other ---------- */
@@ -275,7 +350,7 @@ if (typeof document !== 'undefined') (function () {
   async function manyGo() {
     if (M.busy || !(await proofWho()) || M.busy || !open()) return;
     const res = validate(); if (res.shared.length) return;
-    const todo = bodies().map((tb, i) => ({tb, w: res.rows[i]})).filter(x => x.w && !x.w.errors.length);
+    const todo = bodies().map((tb, i) => ({tb, w: res.rows[i]})).filter(x => x.w && !x.w.errors.length && !x.w.held);
     if (!todo.length) return;
     let made = 0, failed = 0, row = 0, why = ''; M.stop = false; busy(true); el('go').disabled = true;
     for (const [i, {tb, w}] of todo.entries()) {
@@ -311,7 +386,9 @@ if (typeof document !== 'undefined') (function () {
     const b = e.target.closest('button'), tb = b && b.closest('tbody'); if (!tb) return;
     if (b.closest('.bx')) { tb.remove(); if (!bodies().length) addRows(1); number(); validate(); return; }
     const w = X.check(M.design, readRows(), {inlays: M.inlays, render}).rows[bodies().indexOf(tb)];
-    if (w) ask({title: w.item || 'Label', html: `<div class="mp-big">${E.proofArt(w.r, drawing(w.spec))}</div>`, ok: 'Close', look: true});
+    if (w && b.dataset.do === 'accept') { unfit(tb, w); tb.accepted = tb.look; validate(); }
+    else if (w && b.dataset.do === 'edit') editRow(tb, w);
+    else if (w && !done(tb)) ask({title: w.item || 'Label', html: `<div class="mp-big">${E.proofArt(w.r, drawing(w.spec))}</div>`, ok: 'Close', look: true});
   });
   table.addEventListener('keydown', e => {      // Enter moves down a row, like a spreadsheet
     if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;

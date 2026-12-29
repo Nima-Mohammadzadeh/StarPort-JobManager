@@ -97,3 +97,31 @@ test("tags that don't hold the item need a first serial for each row", () => {
   assert.match(errs(check([{item: 'A1', serial: '501'}, {item: 'A2', serial: '1000'}], d).rows[1]), /as row 1/);
   assert.match(errs(check([{item: '134-A'}, {item: 'A2'}], {...d, fields: {...d.fields, upc: ''}}).rows[1]), /as row 1/, "the design's own item may be on the list");
 });
+test("a row's edited layout stays, and its encoding still comes from the design", () => {
+  const layout = one(row(1)).spec; layout.fields.offs = '{"desc":[4,1]}'; layout.fields.locking = 'Locked'; layout.checks.su = false;
+  const w = one(row(1, {layout}));
+  assert.deepStrictEqual([w.spec.fields.offs, w.spec.checks.su, w.spec.fields.locking, errs(w)], ['{"desc":[4,1]}', false, 'Permalock', '']);
+  assert.strictEqual(one(row(2)).spec.fields.offs, '', 'the other rows are left alone');
+  assert.strictEqual(one(row(2, {layout})).spec.fields.upc, UPC[2], 'the boxes still win');
+  assert.strictEqual(one(row(1, {layout, size: 'W'})).spec.fields.offs, '');
+});
+test("what was changed on the label goes back into the row's boxes, and only that", () => {
+  const before = one(row(1)).spec, after = E.cleanSpec(before);
+  assert.deepStrictEqual(M.boxesFrom(before, after, INLAYS), {});
+  Object.assign(after.fields, {desc: 'FIN', inlay: 'EOS-430'}); after.size = 'S';
+  assert.deepStrictEqual(M.boxesFrom(before, after, INLAYS), {desc: 'FIN', size: '2.91 x 0.47', inlay: 'EOS-430'});
+  after.fields.inlay = 'Custom'; assert.strictEqual(M.boxesFrom(before, after, INLAYS).inlay, '');
+});
+test('wording off the label or on top of something is found', () => {
+  const box = (key, x, y, w, h, kind = key) => ({key, kind, x, y, w, h}), said = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v.msg])), fit = (...b) => said(M.fitProblems(b, 100, 50));
+  assert.deepStrictEqual(fit(box('desc', 5, 5, 60, 10), box('item', 5, 15, 60, 10), box('epc', 70, 20, 25, 25)), {}, 'touching is fine');
+  assert.deepStrictEqual(fit(box('desc', 5, 5, 60, 10), box('epc', 60, 10, 25, 25)), {'desc+epc': 'The description runs into the EPC mark'});
+  assert.deepStrictEqual(fit(box('desc', -4, 5, 108, 10), box('x1', 0, 45, 20, 9, 'item')), {desc: 'The description runs off the label', x1: 'The added text runs off the label'});
+  assert.deepStrictEqual(fit(box('x1', 0, 0, 100, 50, 'img'), box('desc', 5, 5, 60, 10)), {});
+  const known = M.fitProblems([box('desc', 5, 5, 60, 12), box('item', 5, 15, 60, 10)], 100, 50), again = h => said(M.fitProblems([box('desc', 5, 5, 60, h), box('item', 5, 15, 60, 10)], 100, 50, known));
+  assert.deepStrictEqual([again(12), again(16)], [{}, {'desc+item': 'The description runs into the item number'}], "the design's own closeness is fine, worse is not");
+});
+test('text that had to get too small is reported apart from the other warnings', () => {
+  const w = one(row(1, {desc: 'A very long product name that can not be read any more at the size it needs to fit on two lines of this label'}));
+  assert.strictEqual(errs(w), ''); assert.match(w.small.join(), /Text had to drop/); assert.deepStrictEqual(one(row(1)).small, []);
+});
