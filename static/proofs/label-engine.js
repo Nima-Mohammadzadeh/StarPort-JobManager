@@ -385,7 +385,7 @@ function codeDrawer(spec,notes){
 /* ---------- the spec: the prototype's own format, plus the fields Job Manager adds ---------- */
 const parseJ=(s,def)=>{try{const v=JSON.parse(s||"null");return v??def}catch(e){return def}};
 const FIELD_DEFAULTS={customer:"",ref:"",qty:"",desc:"",item:"",upc:"",bctype:"upca",bcsrc:"",bctext:"",scheme:"SGTIN-96",filter:"1",gcp:"",plen:"",
-  ssccext:"0",assettype:"",hexprefix:"",epcbits:"96",serfmt:"hex",sertext:"",serial:"26000000001",notes:"",inlay:"",epcmark:"tm",offs:"",xtra:"",cw:"",ch:"",
+  ssccext:"0",assettype:"",hexprefix:"",epcbits:"96",serfmt:"hex",sertext:"",serial:"26000000001",notes:"",inlay:"",orient:"1",epcmark:"tm",offs:"",xtra:"",cw:"",ch:"",
   clientcode:"",dmnumber:"N/A",locking:"",printcolor:"Black",printhex:"",printribbon:"",font:"",
   sty:"",killpw:"",accesspw:"",fontsize:"",printmethod:"",speed:"",darkness:"",rewind:"",human:""};
 const CHECK_KEYS=["sd","sn","su","sb","nsDesc","nsItem","nsUpc","nsPlen","nsPfx","shownotes"];
@@ -405,6 +405,7 @@ function cleanSpec(s){
   /* Before v2, UPC labels always used filter 1, whatever was left in the field. */
   if(!(s.v>=2)&&(SCHEMES[out.fields.scheme]||SCHEMES["SGTIN-96"]).fam==="sgtin")out.fields.filter="";
   if(!EPC_VEC[out.fields.epcmark]&&out.fields.epcmark!=="none")out.fields.epcmark=SIZES.find(x=>x.k===out.size).epc;
+  if(out.fields.orient!=="2")out.fields.orient="1";
   if(out.fields.locking&&!LOCKING.includes(out.fields.locking))out.fields.locking="";
   if(!isPantone(out.fields.printcolor))out.fields.printhex=out.fields.printribbon="";
   if(!LABEL_FONTS.includes(out.fields.font))out.fields.font="";
@@ -545,7 +546,7 @@ function render(spec){
   _face=faceOf(spec.fields.font);_styles=readStyles(spec.fields.sty);setPrint(printOf(spec.fields));
   try{drawLabel(c,issues)}finally{_face=FONT;_styles={};setPrint()}
   const r={inner:c.inner,W:c.W,H:c.H,lcode:c.lcode,encoding:c.first?{first:c.first,last:c.last,plan:c.plan}:null,issues,open,placeholders:c.ph,
-    onGray:printOf(spec.fields).light,v:c.v,show:c.show,size:c.s,fam:c.fam,scheme:c.sch,filter:c.filter,bcsrc:c.bcs,plen:c.pf.plen,fromPrefix:c.pf.fromPrefix,prefix:c.pf.prefix,
+    onGray:printOf(spec.fields).light,flip:isFlipped(spec),v:c.v,show:c.show,size:c.s,fam:c.fam,scheme:c.sch,filter:c.filter,bcsrc:c.bcs,plen:c.pf.plen,fromPrefix:c.pf.fromPrefix,prefix:c.pf.prefix,
     code:c.code,opts:c.o,serial:c.serialOk?c.serial.toString():null,firstSerial:c.firstSerial,off:c.off,xtra:c.xtra,hints:c.hints};
   if(c.shownotes){const fit=noteRoom([...pdfRows(spec,r),...(productionDetails(spec,r)||{rows:[]}).rows]);
     if(noteLines(spec.fields.notes)>fit)issues.push(iss("bad",`The notes are too long to fit on the proof. About ${fit} lines fit. Shorten them or untick the box.`,2,"notes"))}
@@ -558,15 +559,18 @@ function drawnSize(href){const m=/^data:image\/svg\+xml;base64,([A-Za-z0-9+/=]+)
   let tag="";try{tag=(/<svg\b[^>]*>/.exec(atob(m[1]))||[""])[0]}catch(_){return null}
   const mm=k=>+((new RegExp(`\\s${k}="([\\d.]+)mm"`).exec(tag)||[])[1]||0)/25.4*100,w=mm("width"),h=mm("height");
   return w&&h?{w,h}:null}
+/* Inlay orientation: "1" is the normal way, as the inlay is drawn. "2" is flipped: mirrored left to right, as when it is turned face down. */
+const isFlipped=spec=>spec.fields.orient==="2";
+const placementLine=spec=>"TAG PLACEMENT AS SEEN THROUGH THE FACE OF THE LABEL."+(isFlipped(spec)?"":" TAG ORIENTATION MAY VARY.");
 /* the antenna, centred: at its real size when the drawing gives one that fits the label, else fitted. An inlay with no
    drawing yet is a plain dashed outline */
-function antenna(W,H,href,onGray){const m=Math.min(6,H*0.08),real=drawnSize(href),fits=real&&real.w<=W&&real.h<=H,w=fits?real.w:W-2*m,h=fits?real.h:H-2*m;
-  const box=`x="${((W-w)/2).toFixed(2)}" y="${((H-h)/2).toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}"`;
+function antenna(W,H,href,onGray,flip){const m=Math.min(6,H*0.08),real=drawnSize(href),fits=real&&real.w<=W&&real.h<=H,w=fits?real.w:W-2*m,h=fits?real.h:H-2*m;
+  const box=`x="${((W-w)/2).toFixed(2)}" y="${((H-h)/2).toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}"`,turn=flip?` transform="matrix(-1 0 0 1 ${W} 0)"`:"";
   return href&&/^data:image\/(png|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(href)
-    ?`<image class="antenna" href="${href}" ${box} opacity="${onGray?0.5:0.2}" preserveAspectRatio="xMidYMid meet" pointer-events="none"/>`
-    :`<rect class="antenna" ${box} rx="3" fill="none" stroke="#9aa3ad" stroke-width="0.8" stroke-dasharray="4 3" pointer-events="none"/>`}
+    ?`<image class="antenna" href="${href}" ${box} opacity="${onGray?0.5:0.2}" preserveAspectRatio="xMidYMid meet" pointer-events="none"${turn}/>`
+    :`<rect class="antenna" ${box} rx="3" fill="none" stroke="#9aa3ad" stroke-width="0.8" stroke-dasharray="4 3" pointer-events="none"${turn}/>`}
 /* the label's content with the antenna between its white background and the print */
-function artInner(r,href){const cut=r.inner.indexOf("/>")+2;return r.inner.slice(0,cut)+antenna(r.W,r.H,href,r.onGray)+r.inner.slice(cut)}
+function artInner(r,href){const cut=r.inner.indexOf("/>")+2;return r.inner.slice(0,cut)+antenna(r.W,r.H,href,r.onGray,r.flip)+r.inner.slice(cut)}
 const num=n=>String(Math.round(n*1000)/1000);
 /* fontCss: the label font's @font-face, for the PDF */
 function proofArt(r,href,fontCss){
@@ -601,6 +605,7 @@ function productionDetails(spec,r){
   const f=spec.fields,t=k=>f[k].trim(),pw=k=>cleanPassword(f[k])??t(k);
   const rows=[["Kill Password",pw("killpw")],["Access Password",pw("accesspw")]].filter(x=>x[1]);
   const set=[["Font Type and Size",t("fontsize")],["Print",t("printmethod")],["Printer Speed",t("speed")],["Printer Darkness",t("darkness")],["Rewind Orientation",t("rewind")],["Human Readable",t("human")]];
+  if(isFlipped(spec))rows.push(["Inlay Orientation","2 (flipped)"]);
   if(t("printcolor")&&t("printcolor")!=="Black")rows.push(["Print Color",t("printcolor")]);
   if(set.some(x=>x[1])){
     if(!set[5][1])set[5][1]=[r.show.d&&"Item description",r.show.n&&"Item number",r.show.u&&"UPC / EAN"].filter(Boolean).join(", ")||"None";
@@ -608,7 +613,7 @@ function productionDetails(spec,r){
   const notes=spec.checks.shownotes?f.notes.trim():"";
   return rows.length||notes?{rows,notes}:null}
 
-return{EPC_VEC,SIZES,INLAYS,INLAY_SIZE,VARS,SCHEMES,FILTERS,PRESETS,BC_NAMES,BC_SRC,LOCKING,LABEL_FONTS,TEXT_FONTS,FONT,PT,layoutName,esc,offTf,
+return{placementLine,EPC_VEC,SIZES,INLAYS,INLAY_SIZE,VARS,SCHEMES,FILTERS,PRESETS,BC_NAMES,BC_SRC,LOCKING,LABEL_FONTS,TEXT_FONTS,FONT,PT,layoutName,esc,offTf,
   parseCode,epcPlan,setMeasurer,setQr,usesQr,
   newSpec,cleanSpec,showChecks,cleanPassword,readStyles,fontsUsed,render,artInner,proofArt,pdfRows,productionDetails};
 });
