@@ -15,6 +15,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ### Added
 - **Find ticket** at the top of every screen, or Ctrl+K: type or scan a ticket, then open the job, go to a roll, put it on hold, resume it or print its roll sheet. Typing `40133 4` goes to roll 4.
+- Check a tag, at the top of every screen: scan or paste an EPC to see its job, roll and label number, then go to the roll. It also says when a tag has the wrong filter value or was not made here.
 
 ## [4.1.0] - 2026-12-29
 

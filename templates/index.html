@@ -777,6 +777,14 @@ input.i.combo-in{padding-right:26px;background-image:url("data:image/svg+xml,%3C
 }
 @media (max-width:1100px){ #conn{display:none} }
 
+@media (max-width:640px){ .hdr-right .tag-btn{display:none} }
+/* What is this tag? */
+.tg-row{display:flex;gap:8px;align-items:flex-end}.tg-row .f{flex:1;min-width:0}
+.tg-res{border:1px solid var(--line);border-radius:var(--r);padding:12px;display:grid;gap:8px}
+.tg-res p{margin:0;font-size:13.5px;overflow-wrap:anywhere}.tg-res .sub{font-size:12.5px}
+.tg-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.tg-where{font-size:16px}
+.tg-act{display:flex;gap:8px;flex-wrap:wrap}.tg-res+.tg-res{margin-top:8px}
+
 /* data and backups panel */
 .dtab{width:100%;border-collapse:collapse;font-size:13px}
 .dtab th{text-align:left;color:var(--muted);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
@@ -1570,6 +1578,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     <button type="button" class="conn" id="backup-status" title="Backups: open Settings" onclick="showView('settings'); setSettingsSection('data')" hidden></button>
     <button type="button" class="btn kf-btn" onclick="kfOpen()" title="Find a ticket (Ctrl+K)" aria-label="Find a ticket" aria-keyshortcuts="Control+K"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="kf-lbl">Find ticket</span><span class="kf-key">Ctrl K</span></button>
     {% include '_theme_picker.html' %}
+    <button class="btn tag-btn" title="Scan or paste a tag to see its job, roll and label number" onclick="openTag()">Check a tag</button>
     <button class="btn hide-sm" onclick="openBatch()">Batch add</button>
     <button class="btn primary" onclick="openNewJob()">New job</button>
   </div>
@@ -2501,6 +2510,15 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
   </div>
   <div class="m-foot"><span class="msg" id="pi-msg" role="alert"></span><button class="btn" id="pi-close" onclick="closeOv('ov-pimport')">Cancel</button><button class="btn primary" id="pi-ok" onclick="proofImportRun(this)">Import</button></div>
 </div></div>
+<!-- What is this tag? Read-only: looks a tag up, saves nothing. -->
+<div class="ov" id="ov-tag"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="tg-title">
+  <div class="m-head"><h2 id="tg-title">What is this tag?</h2><a class="help-q" href="#help/guide/tag" title="Help for this window" aria-label="Help for this window">?</a><button class="btn quiet x" onclick="closeTag()" aria-label="Close">✕</button></div>
+  <div class="m-body stack">
+    <div class="tg-row"><label class="f">Scan or paste a tag<input class="i data" id="tg-in" maxlength="200" autocomplete="off" spellcheck="false"></label>
+      <button class="btn primary" onclick="tagLookup()">Look up</button></div>
+    <div id="tg-out" aria-live="polite"></div></div>
+</div></div>
+
 <!-- The app's question box, ask(). Last, so it opens above any other window. -->
 <div class="ov" id="ov-ask"><div class="modal narrow" role="alertdialog" aria-modal="true" aria-labelledby="ask-title" aria-describedby="ask-body">
   <div class="m-head"><h2 id="ask-title"></h2></div>
@@ -4325,7 +4343,7 @@ function closeOv(id) {
 /* Leave a window without answering it: Esc, or a Help link in it. */
 function dismissOv(id) {
   if (id === 'ov-name') nmDone(false); else if (id === 'ov-hold') hdDone(false); else if (id === 'ov-hstart') hsDone(false);
-  else if (id === 'ov-ready') rbClose(); else if (id === 'ov-ask') askDone(false); else if (id === 'ov-finish') frDone(null); else closeOv(id);
+  else if (id === 'ov-ready') rbClose(); else if (id === 'ov-ask') askDone(false); else if (id === 'ov-finish') frDone(null); else if (id === 'ov-tag') closeTag(); else closeOv(id);
 }
 /* The app's own question box, instead of the browser's pop-ups. Resolves true for OK, false for Cancel or Esc.
    text: what will happen. html: a small form instead. danger: a red button, and Cancel has the focus.
@@ -4365,6 +4383,74 @@ document.addEventListener('keydown', e => {
   if (jobOpen()) closeDrawer();
   else if (proofOpen()) closeProof();
 });
+
+/* ───────────────────────── what is this tag? ───────────────────────── */
+/* tag-logic:start */
+/* The lookup's answer as what the window shows: a chip, a sentence, and the job or roll cards with their buttons
+   (tests/tag_lookup_test.js). A card with a roll says which label of that roll the tag is. */
+const TAG_CHIP = {found: ['Found', 'st-complete'], job: ['Found', 'st-complete'], job_archived: ['Archived job', 'st-on-hold'],
+  wrong_filter: ['Wrong filter value', 'st-cancelled'], ambiguous: ['In more than one job', 'st-pending'],
+  not_issued: ['Not made here', 'st-cancelled'], tid: ['Not an EPC', 'st-pending'], invalid: ['Not found', 'st-pending']};
+function tagView(d) {
+  const [chip, cls] = TAG_CHIP[d.result] || ['Not found', 'st-pending'];
+  const card = r => ({job_id: r.job_id, ticket: r.job_ticket || r.job_number, customer: r.customer, title: r.title, archived: !!r.archived,
+    job_status: r.job_status || r.status || '', roll: r.roll_number || null, rolls: r.rolls_total, label: r.label_no || null, labels: r.quantity,
+    roll_status: r.roll_number ? r.status : null, serial: r.serial || null, upc: r.upc || '',
+    toRoll: !!r.roll_number && !r.archived && r.job_status !== 'Cancelled'});
+  const cards = d.rolls ? d.rolls.map(card) : d.roll ? [card(d.roll)]
+    : d.job_id ? [card({...d, archived: d.result === 'job_archived', job_status: d.status, status: null})] : [];
+  const text = d.result === 'ambiguous' ? 'This number is on more than one roll. Check the ticket on the label.'
+    : d.result === 'job_archived' ? '' : d.message || '';
+  return {chip, cls, text, note: d.note || '', epc: /^[0-9A-F]{8,}$/.test(d.epc || '') ? d.epc : '', cards};
+}
+/* A full EPC looks itself up: some scanners send no Enter. Anything shorter waits for Enter or the button. */
+const tagIsFull = v => /^[0-9A-F]{24}$/.test(v.replace(/[\s:_-]/g, '').toUpperCase().replace(/^0X/, ''));
+/* tag-logic:end */
+let TAG_SEQ = 0, TAG_TIMER = 0, TAG_FROM = null;
+function openTag() {
+  TAG_FROM = document.activeElement; $('#tg-in').value = ''; $('#tg-out').innerHTML = '';
+  openOv('ov-tag'); $('#tg-in').focus();
+}
+function closeTag() {
+  TAG_SEQ++; clearTimeout(TAG_TIMER); closeOv('ov-tag');
+  if (TAG_FROM && TAG_FROM.isConnected) TAG_FROM.focus({preventScroll: true});
+}
+function tagCardHtml(c) {
+  const rs = c.roll && RSTATE({status: c.roll_status});
+  return `<div class="tg-top"><b>${esc(c.ticket)}</b><span>${esc(c.customer || '')}</span>${c.archived ? '<span class="pill st-on-hold">Archived</span>'
+      : c.job_status ? `<span class="pill ${stc(c.job_status)}">${esc(c.job_status)}</span>` : ''}</div>
+    ${c.roll ? `<div class="tg-where">Roll <b>${c.roll}</b> of ${fmt(c.rolls)}${c.label ? `, label <b>${fmt(c.label)}</b> of ${fmt(c.labels)}` : ''}</div>` : ''}
+    <p class="sub">${[c.title, c.upc && 'UPC ' + c.upc, c.serial && 'Serial ' + fmt(c.serial), rs && 'Roll ' + RLABEL[rs].toLowerCase()].filter(Boolean).map(esc).join(' · ')}</p>
+    <div class="tg-act">${c.toRoll ? `<button class="btn sm primary" onclick="tagGoRoll(${+c.job_id}, ${+c.roll})">Go to roll ${+c.roll}</button>` : ''}
+      <button class="btn sm" onclick="closeTag();openJob(${+c.job_id})">Open job</button></div>`;
+}
+async function tagLookup() {
+  clearTimeout(TAG_TIMER);
+  const inp = $('#tg-in'), out = $('#tg-out'), raw = inp.value.trim();
+  if (!raw) { out.innerHTML = ''; inp.focus(); return; }
+  const seq = ++TAG_SEQ; out.innerHTML = '<p class="sub">Looking…</p>';
+  let html;
+  try {
+    const v = tagView(await api('/api/rewind/lookup', {method: 'POST', body: {raw}}));
+    const head = `<div class="tg-top"><span class="pill ${v.cls}">${esc(v.chip)}</span>${v.epc && !v.cards.some(c => !c.roll) ? `<span class="data sub">${esc(v.epc)}</span>` : ''}</div>
+      ${v.text ? `<p>${esc(v.text)}</p>` : ''}${v.note ? `<p class="sub">${esc(v.note)}</p>` : ''}`;
+    html = v.cards.length === 1 ? `<div class="tg-res">${head}${tagCardHtml(v.cards[0])}</div>`
+      : `<div class="tg-res">${head}</div>` + v.cards.map(c => `<div class="tg-res">${tagCardHtml(c)}</div>`).join('');
+  } catch (e) { html = `<div class="fieldmsg bad" role="alert">${esc(e.status ? e.message : 'No answer from the server. Check the network, then try again.')}</div>`; }
+  if (seq !== TAG_SEQ) return;                         // a newer scan, or the window was closed
+  out.innerHTML = html;
+  if (inp.value.trim() === raw) { inp.focus(); inp.select(); }   // the next scan replaces this one
+}
+async function tagGoRoll(id, n) {
+  closeTag(); closeDrawer(); showView('rolls');
+  if (!$('#v-rolls').classList.contains('on')) return;            // stayed on an unsaved proof
+  await openWork(id);
+  if (!WORK || WORK.job.id !== id || !rollByNo(n)) return;
+  if (ROLL_FILTER !== 'all') { ROLL_FILTER = 'all'; renderWorkKeep(); }
+  openRoll(n); showRoll(n);
+}
+$('#tg-in').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); tagLookup(); } });
+$('#tg-in').addEventListener('input', () => { clearTimeout(TAG_TIMER); if (tagIsFull($('#tg-in').value)) TAG_TIMER = setTimeout(tagLookup, 200); });
 
 /* ───────────────────────── new job ───────────────────────── */
 const N = id => $('#n-' + id);

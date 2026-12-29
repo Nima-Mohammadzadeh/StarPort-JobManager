@@ -2737,8 +2737,10 @@ def _roll_detail(conn, o, serial=None):
     total = conn.execute("SELECT COUNT(*) FROM job_rolls WHERE job_id=?", (o["job_id"],)).fetchone()[0]
     d = {k: o.get(k) for k in ("job_id", "job_number", "job_ticket", "customer", "title", "upc", "roll_number",
                                "quantity", "serial_start", "serial_end", "epc_start", "epc_end", "status",
-                               "started_by", "started_at", "paused_by", "paused_at", "completed_by", "completed_at")}
+                               "started_by", "started_at", "paused_by", "paused_at", "completed_by", "completed_at",
+                               "job_status")}
     d["rolls_total"] = total
+    d["archived"] = bool(o.get("archived_at"))
     if serial is not None and o.get("serial_start"):
         d.update(serial=serial, label_no=serial - o["serial_start"] + 1,
                  position="first" if serial == o["serial_start"] else "last" if serial == o["serial_end"] else "middle")
@@ -2766,7 +2768,7 @@ def _lookup_sequential(conn, t, job_id, res):
     Returns a result dict when the tag belongs to one of those jobs, else None."""
     sheets = tuple(SEQ_SHEET_KEYS)
     owners = [dict(o) for o in conn.execute(
-        """SELECT r.*, j.job_number, j.job_ticket, j.customer, j.title, j.upc, j.archived_at, j.data_sheet
+        """SELECT r.*, j.job_number, j.job_ticket, j.customer, j.title, j.upc, j.archived_at, j.status AS job_status, j.data_sheet
            FROM job_rolls r JOIN jobs j ON j.id=r.job_id
            WHERE j.data_sheet IN (%s) AND r.epc_start IS NOT NULL AND LENGTH(r.epc_start)=?
                  AND r.epc_start<=? AND r.epc_end>=? AND j.status!='Cancelled'
@@ -2775,8 +2777,11 @@ def _lookup_sequential(conn, t, job_id, res):
     if not owners:
         return None
 
-    def detail(o):
-        return _roll_detail(conn, o, _seq_serial(o["data_sheet"], t))
+    return _pick_owner(owners, job_id, res, lambda o: _roll_detail(conn, o, _seq_serial(o["data_sheet"], t)))
+
+
+def _pick_owner(owners, job_id, res, detail):
+    """The answer for a tag that is on the rolls in `owners`: found, from another job, or on several."""
     if job_id:
         mine = [o for o in owners if o["job_id"] == job_id]
         if mine:
@@ -2786,12 +2791,48 @@ def _lookup_sequential(conn, t, job_id, res):
                                 f"{o['job_ticket'] or o['job_number']}, roll {o['roll_number']}.", roll=detail(o))
     if len(owners) == 1:
         return res("found", "", roll=detail(owners[0]))
-    return res("ambiguous", "That serial is in more than one job. Open the job first, then scan.")
+    return res("ambiguous", AMBIGUOUS, rolls=[detail(o) for o in owners[:10]])
 
 
-def _lookup_go2(conn, t, job_id, res):
+AMBIGUOUS = "That serial is in more than one job. Open the job first, then scan."
+
+
+def _lookup_file_rolls(conn, t, job_id, res):
+    """A tag on a roll that was cut from a customer's data file. Those EPCs can be anything, so a roll only
+    owns the tag when it is the roll's first or last, or when the roll's EPCs count up by one."""
+    owners = []
+    for r in conn.execute(
+            """SELECT r.*, j.job_number, j.job_ticket, j.customer, j.title, j.upc, j.archived_at, j.status AS job_status
+               FROM job_rolls r JOIN jobs j ON j.id=r.job_id
+               WHERE LENGTH(r.epc_start)=? AND LENGTH(r.epc_end)=? AND j.status!='Cancelled'
+                     AND ((UPPER(r.epc_start)<=? AND UPPER(r.epc_end)>=?) OR UPPER(r.epc_start)=? OR UPPER(r.epc_end)=?)
+               ORDER BY (j.archived_at IS NULL) DESC, j.id DESC""", (len(t), len(t), t, t, t, t)):
+        o = dict(r)
+        try:
+            first, last, qty = int(o["epc_start"], 16), int(o["epc_end"], 16), o["quantity"] or 0
+        except ValueError:
+            continue
+        at = int(t, 16)
+        if last - first + 1 == qty:
+            o["label_no"] = at - first + 1
+        elif at in (first, last):
+            o["label_no"] = 1 if at == first else qty
+        else:
+            continue
+        owners.append(o)
+
+    def detail(o):
+        n = o["label_no"]
+        return {**_roll_detail(conn, o), "label_no": n,
+                "position": "first" if n == 1 else "last" if n == o["quantity"] else "middle"}
+    return _pick_owner(owners, job_id, res, detail) if owners else None
+
+
+def _lookup_go2(conn, t, job_id, res, miss):
     """A GO2 tag (E2004 + 19 random hex). GO2 EPCs are random, so no roll holds a range of them; the only
-    record is the Data sheet in the job folder. Finds the job (not the roll) by reading those sheets."""
+    record is the Data sheet in the job folder. Finds the job (not the roll) by reading those sheets.
+    When no sheet has it, says which ones were not looked in. None when there are no GO2 jobs to look in."""
+    unread = []
     jobs = [dict(r) for r in conn.execute(
         """SELECT id, job_number, job_ticket, customer, title, folder_path FROM jobs
            WHERE data_sheet=? AND status!='Cancelled' AND archived_at IS NULL AND folder_path IS NOT NULL
@@ -2801,9 +2842,17 @@ def _lookup_go2(conn, t, job_id, res):
             if t in read_go2_epcs(j["folder_path"]):
                 return res("job", "", job_id=j["id"], job_ticket=j["job_ticket"], job_number=j["job_number"],
                            customer=j["customer"], title=j["title"], status=None)
-        except OSError:
-            continue                                            # folder not reachable: try the next job
-    return None
+            if not os.path.isdir(os.path.join(j["folder_path"], "Data")):
+                unread.append(j)                                # nothing was read, so it can't be ruled out
+        except Exception:                                       # open in Excel, damaged, or the share is down
+            unread.append(j)
+    if not jobs:
+        return None
+    if unread:
+        names = ", ".join(j["job_ticket"] or j["job_number"] for j in unread[:3]) + (" and others" if len(unread) > 3 else "")
+        return miss("tid", f"Not found, but the data file of GO2 ticket {names} can't be read right now, so it was not checked. Try again.")
+    return miss("tid", "No open GO2 job has this number. If it isn't a GO2 tag, it is a TID (it starts with E2), "
+                       "not an EPC: set the reader to report the EPC.")
 
 
 def _lookup(conn, raw, job_id=None):
@@ -2827,10 +2876,16 @@ def _lookup(conn, raw, job_id=None):
             return res("job", "", job_id=j["id"], job_ticket=j["job_ticket"], job_number=j["job_number"],
                        customer=j["customer"], title=j["title"], status=j["status"])
         if jobs:
-            return res("job_archived", f"Ticket {jobs[0]['job_ticket']} is archived. Restore it in Job Manager first.")
+            j = jobs[0]
+            return res("job_archived", f"Ticket {j['job_ticket']} is archived. Restore it in Job Manager first.", job_id=j["id"],
+                       job_ticket=j["job_ticket"], job_number=j["job_number"], customer=j["customer"], title=j["title"])
         if not re.fullmatch(r"[0-9A-F]+", t) and len(re.findall(r"(?<![0-9A-F])[0-9A-F]{24}(?![0-9A-F])", t)) != 1:
             return res("invalid", f"No job with ticket {ticket[:40]}.")     # plain text: it can't be a tag either
         prefix = f"No job with ticket {ticket[:40]}. If that was a tag: "
+
+    def miss(result, message):
+        """No match by serial number. It can still be on a roll cut from a customer's own data file."""
+        return _lookup_file_rolls(conn, t, job_id, res) or res(result, message)
 
     if not t:
         return res("invalid", "Nothing was scanned.")
@@ -2846,19 +2901,21 @@ def _lookup(conn, raw, job_id=None):
         if hit:
             return hit
     if len(t) != 24:
-        return res("invalid", f"That is {len(t)} characters; an EPC is 24. Check that the scanner sends the full EPC.")
+        return miss("invalid", f"That is {len(t)} characters; an EPC is 24. Check that the scanner sends the full EPC.")
     if not t.startswith("30"):                      # not SGTIN: Venture / Excelta rolls, or a GO2 sheet
-        hit = _lookup_sequential(conn, t, job_id, res) or (_lookup_go2(conn, t, job_id, res) if t.startswith(GO2_PREFIX) else None)
+        hit = _lookup_sequential(conn, t, job_id, res) or (
+            _lookup_go2(conn, t, job_id, res, miss) if t.startswith(GO2_PREFIX) else None)
         if hit:
             return hit
     if t.startswith("E2"):
-        return res("tid", "That looks like a TID (it starts with E2), not an EPC. Set the reader to report the EPC.")
+        return miss("tid", "That looks like a TID (it starts with E2), not an EPC. Set the reader to report the EPC.")
     if not t.startswith("30") or format(int(t, 16), "096b")[11:14] != "101":
-        return res("invalid", "That isn't one of our EPCs (they start with 30).")
+        return miss("invalid", "That isn't one of our EPCs (they start with 30).")
     d = decode_epc(t)
     upc, serial = d["upc"], d["serial"]
     owners = [dict(o) for o in conn.execute(
-        """SELECT r.*, j.job_number, j.job_ticket, j.customer, j.title, j.upc, j.archived_at, j.epc_filter
+        """SELECT r.*, j.job_number, j.job_ticket, j.customer, j.title, j.upc, j.archived_at, j.status AS job_status,
+                  j.epc_filter
            FROM job_rolls r JOIN jobs j ON j.id=r.job_id
            WHERE j.upc=? AND r.serial_start<=? AND r.serial_end>=?
            ORDER BY (j.archived_at IS NULL) DESC, j.id DESC""", (upc, serial, serial))]
@@ -2868,7 +2925,8 @@ def _lookup(conn, raw, job_id=None):
         want = epc_filter(o["epc_filter"])
         if d["filter"] != want:
             return res("wrong_filter", f"Wrong EPC filter value: this tag has {filter_text(d['filter'])}; "
-                                       f"this job is {filter_text(want)}. Check that BarTender has this job's data file.")
+                                       f"this job is {filter_text(want)}. Check that BarTender has this job's data file.",
+                       roll=_roll_detail(conn, o, serial))
         return res("found", "", roll=_roll_detail(conn, o, serial))
     if job_id:
         mine = [o for o in owners if o["job_id"] == job_id]
@@ -2886,9 +2944,9 @@ def _lookup(conn, raw, job_id=None):
         if len(owners) == 1:
             return found(owners[0])
         if len(owners) > 1:
-            return res("ambiguous", "That serial is in more than one job. Open the job first, then scan.")
+            return res("ambiguous", AMBIGUOUS, rolls=[_roll_detail(conn, o, serial) for o in owners[:10]])
     hit = SS.check_range(upc, serial, serial)
-    return res("not_issued", (f"Serial {serial:,} was issued under {', '.join(hit['jobs'])}, but no roll here holds it."
+    return miss("not_issued", (f"Serial {serial:,} was issued under {', '.join(hit['jobs'])}, but no roll here holds it."
                               if hit["covered"] else f"UPC {upc}, serial {serial:,}: this tag was not made by Job Manager."))
 
 
