@@ -334,5 +334,21 @@ post("/api/jobs", {"customer": "Northline Labs", "title": "Sample kit label", "j
 post("/api/jobs", {"customer": "Northline Labs", "title": "Reagent label", "job_ticket": "40193", "job_type": "special",
                    "quantity": 1000, "lpr": 300, "label_size": "2 x 1", "created_by": "Dana"})
 
+# One PO with several jobs (one done, one on hold, one running), and another customer who uses the same number.
+po = {}
+for cust, title, tk, qty, number, due in (
+        ("Wingtip Toys", "Puzzle box label", "40201", 1000, "88213", "2027-01-05"), ("Wingtip Toys", "Robot kit label", "40202", 2000, "PO 88213", "2027-01-12"),
+        ("Wingtip Toys Inc.", "Kite tag", "40203", 1500, "88213", "2027-01-08"), ("Wingtip Toys", "Yo-yo card", "40204", 500, "88213", ""),
+        ("Contoso Footwear", "Sandal tag", "40205", 700, "88213", "2027-02-01")):
+    po[tk] = post("/api/jobs", {"customer": cust, "title": title, "job_ticket": tk, "upc": "012345678905", "quantity": qty, "lpr": 500,
+                                "label_size": "2 x 1", "inlay_type": "Dogbone", "po_number": number, "due_date": due})["job"]["id"]
+status(po["40201"], "In Progress")
+for n in (1, 2):
+    roll(po["40201"], n, "complete", "Sam")
+status(po["40201"], "Complete")
+status(po["40202"], "In Progress")
+roll(po["40202"], 1, "complete", "Priya")
+hold(po["40203"], "Material", "Purchasing", "Inlays due Friday")
+
 if failed:
     sys.exit(f"{len(failed)} seed call(s) FAILED: {', '.join(failed)}")

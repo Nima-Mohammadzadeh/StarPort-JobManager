@@ -33,6 +33,7 @@ Click a job to open it on the right.
 - **Edit** changes the ticket details.
 - **⋯** has Put on hold, Print roll sheet, Add data, Add to priority, Archive and Set status.
 - **Notes** are for the next person. Tick **Important** to show one at the top of Roll tracking.
+- **Jobs on PO** shows the customer's other jobs on the same PO: labels done, what is on hold and the last due date. Click one to open it.
 - **Files** has the job's files. Click a path to copy it for BarTender.
 
 ### Create a job {#new-job}

@@ -13,6 +13,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Job details: a job whose PO has other jobs shows them all under "Jobs on PO", with how many jobs and labels are done, what is on hold and the latest due date. Click one to open it. Finished and archived jobs count, cancelled ones don't. Only the same customer's jobs are shown.
+
 ## [4.2.0] - 2026-12-29
 
 ### Added

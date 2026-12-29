@@ -144,14 +144,17 @@ def inlays_fit(a, b):
 _COMPANY = {"inc", "llc", "ltd", "co", "corp", "corporation", "company", "incorporated", "limited"}
 
 
+def customer_key(name):
+    """A customer name as it is compared: capitals, punctuation and Inc. / LLC at the end don't matter."""
+    w = re.findall(r"[^\W_]+", str(name or "").lower())
+    while len(w) > 1 and w[-1] in _COMPANY:
+        w.pop()
+    return "".join(w)
+
+
 def customers_fit(a, b):
-    """The same customer, whatever the capitals, punctuation or Inc. / LLC at the end."""
-    def name(x):
-        w = re.findall(r"[^\W_]+", str(x or "").lower())
-        while len(w) > 1 and w[-1] in _COMPANY:
-            w.pop()
-        return "".join(w)
-    a, b = name(a), name(b)
+    """The same customer, or one of them is blank."""
+    a, b = customer_key(a), customer_key(b)
     return not (a and b) or a == b
 
 
