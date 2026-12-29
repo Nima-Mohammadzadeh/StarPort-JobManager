@@ -132,6 +132,18 @@ def callout(material, label_size, color=None):
             "material": mat, "text": text, "too_narrow": too_narrow}
 
 
+def catalog():
+    """Every ribbon the shop stocks, in the order the inventory lists them: each standard ribbon in both
+    widths, then the colored ribbons at their own width. [{code, width, color}]"""
+    out, seen = [], set()
+    for code in RIBBONS.values():
+        if code not in seen:
+            seen.add(code)
+            out += [{"code": code, "width": w, "color": None} for w in (NARROW, WIDE)]
+    out += [{"code": c["name"], "width": c["width"], "color": c["color"]} for c in COLORED]
+    return out
+
+
 def with_ribbon(job):
     """The job dict with its ribbon call-out under "ribbon". A ribbon typed or picked by hand (the saved
     jobs.ribbon text, kept as "ribbon_text") replaces the one worked out from material and color."""

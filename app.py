@@ -69,6 +69,8 @@ from jobmanager.lists import CUSTOMERS, LABEL_SIZES, RIBBONS
 from jobmanager import stock_parts as STOCK
 from jobmanager import roll_start as RSTART
 from jobmanager import ribbon as RIBBON
+from jobmanager import inventory as INVENTORY
+from jobmanager import suggestions as SUGGEST
 import custom_sheets as CUSTOM
 from jobmanager import data_rolls as DATA_ROLLS
 from jobmanager import lineup as LINEUP
@@ -3451,6 +3453,21 @@ def api_job_template(job_id):
     return jsonify({"success": True, "dest_path": res["dest_path"]})
 
 
+def _is_backup_file(path):
+    """A backup zip, finished, failed or half-written. It holds the whole database, so no
+    file route serves it, wherever the backup folder is. Windows ignores case, a trailing dot or space and ":stream"."""
+    name = os.path.basename(path).split(":")[0].rstrip(". ").lower()
+    return name.startswith(("backup_", "failed_backup_", ".backup_")) and name.endswith((".zip", ".zip.part"))
+
+
+@app.before_request
+def keep_backups_out_of_static():
+    if request.endpoint == "static":
+        # the real path: Windows also opens a file by its short 8.3 name
+        if _is_backup_file(os.path.realpath(os.path.join(app.static_folder, request.view_args["filename"]))):
+            abort(404)
+
+
 @app.route("/api/jobs/<int:job_id>/file/<path:rel>")
 def api_job_file(job_id, rel):
     with DB.connect() as conn:
@@ -3462,7 +3479,7 @@ def api_job_file(job_id, rel):
         target = os.path.realpath(inside(job["folder_path"], rel))
     except ValueError:
         abort(404)
-    if os.path.commonpath([root, target]) != root or not os.path.isfile(target):
+    if os.path.commonpath([root, target]) != root or not os.path.isfile(target) or _is_backup_file(target):
         abort(404)
     return send_file(target, as_attachment=not target.lower().endswith((".html", ".pdf", ".png", ".jpg")))
 
@@ -5118,6 +5135,10 @@ def api_settings_save():
     for k in ("btw_template_dir", "backup_dir"):
         if not isinstance(data.get(k, ""), (str, type(None))):
             return err("Folders must be text")
+    bdir = (data.get("backup_dir") or "").strip()
+    # Only a changed folder: one saved before this was refused must not block saving the other settings.
+    if bdir and bdir != get_settings()["backup_dir"] and os.path.join(_same(bdir), "").startswith(os.path.join(_same(Z_DRIVE_BASE), "")):
+        return err("The backup folder can't be inside the job folders. Pick a folder outside them.")
     with DB.connect() as conn:
         for k, v in data.items():
             if k in allowed:
@@ -5665,6 +5686,109 @@ def _tool_job(a):
             "label_size": g("label_size"), "due_date": g("due_date"), "quantity": n("quantity"),
             "lpr": n("lpr"), "qty_db": n("qty_db") or None, "start_serial": n("start_serial") or None,
             "overage_pct": overage, "job_number": g("job_ticket") or "TOOL"}
+
+
+TOOL_FILL_FIELDS = ("customer", "job_ticket", "title", "upc", "start_serial", "label_size", "quantity",
+                    "overage_pct", "lpr", "inlay_type", "po_number", "part_number")
+
+
+@app.route("/api/tools/from-ticket")
+def api_tools_from_ticket():
+    """Fill from ticket #: a copy of the newest job with this ticket, for the Tools forms. Changes nothing."""
+    ticket = request.args.get("ticket", "").strip()
+    if not ticket:
+        return err("Enter a ticket number")
+    with DB.connect() as conn:
+        same = _same_ticket(conn, ticket)
+        if not same:
+            return err(f"No job has ticket {ticket}. Check the number, or type the details yourself.", 404)
+        job = _load_job(conn, same[-1]["id"])
+        added = sum(a["quantity"] for a in job_additions(conn, job["id"]))
+    missing = [k for k in ("customer", "quantity", "lpr", "label_size") if not job[k]]
+    if job["upc"] and not job["start_serial"]:
+        missing.append("start_serial")
+    return jsonify({"job_id": job["id"], "job_number": job["job_number"], "status": job["status"],
+                    "archived": bool(job["archived_at"]), "fields": {k: job[k] for k in TOOL_FILL_FIELDS},
+                    "missing": missing, "added": added, "has_serials": bool(job["upc"] and job["start_serial"]),
+                    "others": [j["job_number"] for j in same[:-1]]})
+
+
+# ── Settings: suggestions box and hub (jobmanager/suggestions.py). No sign-in ──
+def _suggestion_call(fn, *args, **kw):
+    """Run fn(conn, ...), save, and answer with the lists and what fn returned."""
+    with DB.connect() as conn:
+        try:
+            result = fn(conn, *args, **kw)
+        except SUGGEST.SuggestionError as e:
+            conn.rollback()
+            return err(e.args[0], e.status)
+        out = SUGGEST.listing(conn)
+        conn.commit()
+    return jsonify({"success": True, "result": result, **out})
+
+
+@app.route("/api/suggestions")
+def api_suggestions():
+    return _suggestion_call(lambda conn: None)
+
+
+@app.route("/api/suggestions", methods=["POST"])
+def api_suggestion_add():
+    data = json_body()
+    return _suggestion_call(SUGGEST.add, text_of(data, "text"), text_of(data, "name"))
+
+
+@app.route("/api/suggestions/clear", methods=["POST"])
+def api_suggestions_clear():
+    """Clear the suggestions in ids; restore=true puts cleared ones back."""
+    data = json_body()
+    return _suggestion_call(SUGGEST.clear, data.get("ids"), actor(), restore=data.get("restore") is True)
+
+
+@app.route("/api/suggestions/<int:sid>/complete", methods=["POST"])
+def api_suggestion_complete(sid):
+    data = json_body()
+    names = [n for n in get_settings()["encoders"].split("\n") if n.strip()]
+    return _suggestion_call(SUGGEST.complete, sid, text_of(data, "by"), text_of(data, "on"), names)
+
+
+@app.route("/api/suggestions/<int:sid>/reopen", methods=["POST"])
+def api_suggestion_reopen(sid):
+    return _suggestion_call(SUGGEST.reopen, sid)
+
+
+# ── Inventory (jobmanager/inventory.py) ────────────────────────────────────────
+@app.route("/api/inventory")
+def api_inventory():
+    with DB.connect() as conn:
+        sections = INVENTORY.overview(conn)
+        conn.commit()
+    return jsonify({"sections": sections})
+
+
+@app.route("/api/inventory/<key>", methods=["POST"])
+def api_inventory_save(key):
+    section = INVENTORY.SECTIONS.get(key)
+    if not section:
+        return err("There is no such inventory", 404)
+    data = json_body()
+    item, width = text_of(data, "item")[:80], text_of(data, "width")[:12]
+    with DB.connect() as conn:
+        try:
+            on_hand = INVENTORY.change(conn, section, item, width, data, actor())
+        except INVENTORY.InventoryError as e:
+            return err(e.args[0])
+        conn.commit()                       # no activity line: the stock log is the history
+    return jsonify({"success": True, "on_hand": on_hand})
+
+
+@app.route("/api/inventory/export")
+def api_inventory_export():
+    with DB.connect() as conn:
+        data = INVENTORY.workbook(conn)
+        conn.commit()
+    return send_file(io.BytesIO(data), as_attachment=True, download_name=f"inventory-{datetime.now():%Y-%m-%d}.xlsx",
+                     mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 
 @app.route("/tools/roll-sheet")

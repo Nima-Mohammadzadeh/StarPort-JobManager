@@ -23,6 +23,9 @@ Rules it never breaks
     here now are kept, whatever is chosen for jobs. What only the backup has is added.
   • Customer data sheets set up in Tools here now are kept. One only the backup has is added,
     retired if there are any here.
+  • Inventory counts here now are kept, ribbon and inlays each on its own. The backup's are used only for
+    one never counted here, and reorder points set here are kept either way.
+  • Suggestions here now are kept. What only the backup has is added.
   • Before changing anything it copies the current database, registry, previews and
     config.ini into a restore_safety_<date> folder next to the app.
   • It refuses while Job Manager is running, and refuses a backup that fails its check
@@ -61,6 +64,8 @@ import custom_sheets as CUSTOM                 # noqa: E402
 from jobmanager.output.generators import DATA_SHEETS             # noqa: E402
 from jobmanager import printer_loads as LOADS                       # noqa: E402
 from jobmanager import stock_parts as STOCK                          # noqa: E402
+from jobmanager import inventory as INVENTORY                        # noqa: E402
+from jobmanager import suggestions as SUGGEST                        # noqa: E402
 import migrations as MIG                       # noqa: E402
 from jobmanager.help import help_store as HELP_STORE                # noqa: E402
 from jobmanager import lineup as LINEUP          # noqa: E402
@@ -237,6 +242,7 @@ def plan_restore(zip_path):
             "backup_jobs": count(old, "jobs"),
             "current_readable": cur_ok, "current_exists": os.path.isfile(config.DB_PATH),
             "current_jobs": count(cur, "jobs") if cur else None,
+            "counted_here": _counted(cur) if cur else set(),            # as _restore_inventory decides it
             "new_jobs": new, "changed_jobs": changed, "conflict": bool(new or changed),
             "upcs": len(upcs), "registry_lines_added": lines_added,
             "next_before": before,
@@ -272,6 +278,9 @@ def print_plan(p):
           + ". Their logs are merged; no number is reused.")
     print("  Proofs          : all proofs here are kept, and any only the backup has are added.")
     print("  Stock and Help  : the stock list, Help tips and feedback here are kept too.")
+    for s in INVENTORY.SECTIONS.values():
+        print(f"  {s.count_label:<16}: " + ("the count here is kept." if s.key in p["counted_here"] else "comes from the backup."))
+    print("  Suggestions     : all here are kept, and any only the backup has are added.")
     if p["conflict"]:
         print("-" * 66)
         print(f"  Work since the backup: {len(p['new_jobs'])} new job(s), {len(p['changed_jobs'])} changed job(s)")
@@ -595,6 +604,51 @@ def _restore_help(cur, new):
             ids[t][r["id"]] = _insert(new, t, r, id=None, **change)
 
 
+def _counted(conn):
+    """The inventory sections that have a history here."""
+    if not _cols(conn, "inventory_log"):
+        return set()
+    return {r[0] for r in conn.execute("SELECT DISTINCT section FROM inventory_log")}
+
+
+def _restore_inventory(cur, new):
+    """A section's counts and history here now replace the backup's. In a section never counted here (no history,
+    at most reorder points), the backup's counts stay and take the reorder points set here."""
+    if not _cols(cur, "inventory_stock"):
+        return
+    INVENTORY.init_schema(new)
+    counted = _counted(cur)
+    for section in counted:
+        for t in ("inventory_stock", "inventory_log"):
+            new.execute(f"DELETE FROM {t} WHERE section=?", (section,))
+    for r in cur.execute("SELECT * FROM inventory_stock").fetchall():
+        if r["section"] in counted or not new.execute(
+                "UPDATE inventory_stock SET reorder_at=COALESCE(?, reorder_at) WHERE section=? AND item=? AND width=?",
+                (r["reorder_at"], r["section"], r["item"], r["width"])).rowcount:
+            _insert(new, "inventory_stock", r)
+    for r in cur.execute("SELECT * FROM inventory_log ORDER BY id").fetchall():
+        if r["section"] in counted:
+            _insert(new, "inventory_log", r, id=None)       # the backup may use this id for another section
+
+
+def _restore_suggestions(cur, new):
+    """Every suggestion here now, plus what only the backup has (under a new id). One is the same on both sides when
+    when it was sent, its text and its name match; the one here wins, with what has happened to it since."""
+    if not _cols(cur, "suggestions"):
+        return                                    # the box was never used here: the backup's stay as they are
+    SUGGEST.init_schema(new)
+    same = lambda r: (r["created_at"], r["text"], r["name"])
+    old = new.execute("SELECT * FROM suggestions ORDER BY id").fetchall()
+    here = cur.execute("SELECT * FROM suggestions ORDER BY id").fetchall()
+    have = {same(r) for r in here}
+    new.execute("DELETE FROM suggestions")
+    for r in here:
+        _insert(new, "suggestions", r)
+    for r in old:
+        if same(r) not in have:
+            _insert(new, "suggestions", r, id=None)
+
+
 def _renumber(entry, version_ids):
     """An approval's log line lists the versions it replaced by id, and undoing it reads them: point them at the new ids."""
     if entry["kind"] not in ("approved", "replaced"):
@@ -649,6 +703,8 @@ def _build_db(tmp, keep, plan):
             _restore_reminders(cur, new, id_map)
             LINEUP.restore(cur, new, id_map)
             _restore_stock(cur, new)
+            _restore_inventory(cur, new)
+            _restore_suggestions(cur, new)
             _restore_help(cur, new)
             proofs_added = _restore_proofs(cur, new, kept)
             # Settings: the current ones win (folder paths, schedule), job numbers never go back.

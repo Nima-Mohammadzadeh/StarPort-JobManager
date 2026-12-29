@@ -30,10 +30,14 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Proofs: search by job number or ticket number. It finds that customer's proof.
 - Settings, Inlays has 273 more inlays with their antenna drawings, from Alien, Avery, BoingTech, BeonTag, Hana, Identiv, Laxcen, SML, Tageos and others, and a box to find one by name. Inlays already on the list keep their name, size and drawing.
 - The Inlay boxes on jobs, proofs and the stock list offer every inlay on that list. The ones already used on jobs or in the stock list come first.
+- Inventory: a page under Roll tracking with two sections, **Ribbon** and **Inlays**, showing the rolls on hand and when to reorder. In, Out and typed counts are kept with the name set on that PC. **Export to Excel** saves the stock and history of both.
+- Settings > Suggestions box: anyone can send an idea or a problem, with or without a name. The suggestions hub lists the open ones. Complete saves who worked on it and when. Clear drops one, and it can be put back for 30 days.
+- Tools: Fill from ticket # copies a job's details into Print roll sheet, or picks the job in Encoding database so its recorded serials are used. The job doesn't change.
 
 ### Changed
 - Proofs are always one page. Passwords, print settings and notes print under the other details instead of on a second page.
 - The first start after this update upgrades the database to version 19 and saves a copy of it first. 4.1.0 and older can't open the upgraded database.
+- Backup zips can't be downloaded through Job Manager, and the backup folder can't be set inside the job folders.
 
 ### Fixed
 - Roll tracking: opening a job during a background refresh could switch back to the job before it.
