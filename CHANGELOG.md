@@ -13,6 +13,28 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Roll tracking: jobs with more than one data file show a Database box. It says which file each printer should have loaded, when the next change comes, and has a Report a problem button.
+- Starting, moving or resuming a roll asks for the right data file when that printer had something else last. A roll that runs over into the next file asks before it can be completed.
+- Roll tracking: Stop asks why the roll stopped (ribbon, jam, bad tags, wrong data, end of day or other), with an optional count of damaged labels. Both show in the stopped roll's details and history.
+- Tools: Why rolls stopped adds up each month's stops by reason, with the time lost and labels damaged.
+- Printer line-up: a new screen with a column for each printer, showing what is running and which rolls come next. Drag a job, or one roll, to a printer or to a new place in line. Move does the same without dragging.
+- Roll tracking: a lined-up roll has its printer already picked, and finishing a roll says what is next on that printer.
+- Roll tracking: starting a roll asks for the ribbon and the first tag. Scan the tag, or type the last 5 of its EPC; a tag from another roll or job is refused. A check that can't be done is skipped with a reason. The job's history keeps what was checked.
+- Settings, Printers: a switch to turn the roll start checks off.
+- Inventory: a page under Roll tracking with two sections, **Ribbon** and **Inlays**, showing the rolls on hand and when to reorder. In, Out and typed counts are kept with the name set on that PC. **Export to Excel** saves the stock and history of both.
+- Inventory counts itself: completing a roll takes off the ribbon and inlays it used, damaged labels included. Reopening the roll puts them back. Fill in **Inlays on a roll** once for each inlay to have it taken off.
+- Inventory shows what the open jobs still need. A job that will run short of ribbon or inlays says so in its details, in Roll tracking and in Needs attention.
+- Settings > Suggestions box: anyone can send an idea or a problem, with or without a name. The suggestions hub lists the open ones. Complete saves who worked on it and when. Clear drops one, and it can be put back for 30 days.
+- Tools: Fill from ticket # copies a job's details into Print roll sheet, or picks the job in Encoding database so its recorded serials are used. The job doesn't change.
+
+### Changed
+- The first start after this update upgrades the database to version 19 and saves a copy of it first. 4.2.0 and older can't open the upgraded database.
+- Backup zips can't be downloaded through Job Manager, and the backup folder can't be set inside the job folders.
+
+### Fixed
+- Roll tracking: opening a job during a background refresh could switch back to the job before it.
+
 ## [4.2.0] - 2026-12-29
 
 ### Added

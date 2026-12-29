@@ -35,6 +35,9 @@ for _c in COLORED:
     _c["inches"] = round(_c["mm"] / 25.4, 2)          # 110mm -> 4.33, 80mm -> 3.15
     _c["width"] = f'{_c["inches"]:g}"'
 
+ROLL_M, COLORED_ROLL_M = 450, 300        # meters on a new ribbon roll (Brett, 2026-12-18); Inventory can change it per ribbon
+LABEL_GAP = 0.125                        # inches between labels on the roll; hang tags run with none
+
 _NUM = re.compile(r"\d+(?:\.\d+)?|\.\d+")
 
 
@@ -56,6 +59,21 @@ def label_width(label_size):
         return None
     w = float(m.group())
     return w if w > 0 else None
+
+
+def label_feed(label_size, *names):
+    """Inches of ribbon one label takes: the second number of the label size plus the gap to the next label, or None
+    without one. names: the job's title and item code, which say when it is a hang tag."""
+    nums = _NUM.findall(str(label_size or ""))
+    if len(nums) < 2 or not float(nums[1]) > 0:
+        return None
+    hang_tag = any(re.search(r"\bhang[\s_-]*tags?\b", str(n or ""), re.I) for n in names)
+    return float(nums[1]) + (0 if hang_tag else LABEL_GAP)
+
+
+def roll_meters(code):
+    """Meters on a new roll of this ribbon."""
+    return COLORED_ROLL_M if colored_ribbon(code) else ROLL_M
 
 
 def ribbon_width(width):
@@ -130,6 +148,33 @@ def callout(material, label_size, color=None):
         text = f"{code} {width}" if width else f"{code} (label size needed for the width)"
     return {"code": code, "width": width, "color": shade or color, "colored": bool(color),
             "material": mat, "text": text, "too_narrow": too_narrow}
+
+
+def catalog():
+    """Every ribbon the shop stocks, in the order the inventory lists them: each standard ribbon in both
+    widths, then the colored ribbons at their own width. [{code, width, color}]"""
+    out, seen = [], set()
+    for code in RIBBONS.values():
+        if code not in seen:
+            seen.add(code)
+            out += [{"code": code, "width": w, "color": None} for w in (NARROW, WIDE)]
+    out += [{"code": c["name"], "width": c["width"], "color": c["color"]} for c in COLORED]
+    return out
+
+
+def stocked(ribbon):
+    """The (code, width) Inventory counts this call-out under, or None when it isn't a ribbon it lists. A ribbon typed
+    by hand may name its width too: AXR1 4.33"."""
+    if not ribbon:
+        return None
+    colored = colored_ribbon(ribbon["code"])
+    if colored:
+        return colored["name"], colored["width"]
+    m = re.fullmatch(r'(\S+?)(?:\s+(\d+(?:\.\d+)?)\s*(?:"|in)?)?', str(ribbon["code"] or "").strip())
+    if not m:
+        return None
+    want = (m[1].lower(), f'{float(m[2]):g}"' if m[2] else ribbon["width"])
+    return next(((c["code"], c["width"]) for c in catalog() if (c["code"].lower(), c["width"]) == want), None)
 
 
 def with_ribbon(job):

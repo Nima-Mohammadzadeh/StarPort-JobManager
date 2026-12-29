@@ -16,7 +16,7 @@ from jobmanager import job_proof as JPROOF
 from jobmanager.proofs import proof_library as PLIB
 from jobmanager.holds import next_working_day
 
-KINDS = ["running", "complete", "hold", "due", "proof", "late"]
+KINDS = ["running", "complete", "hold", "due", "stock", "proof", "late"]
 OPEN = "j.status IN ('Pending','In Progress','On Hold') AND j.archived_at IS NULL"
 DONE = ("complete", "verified")
 
@@ -207,6 +207,21 @@ def _proof(jobs, rolls, conn, now):
     return out
 
 
+def _stock(jobs, rolls, conn, now):
+    """Ribbon and inlays the open jobs need more of than Inventory has: a line for each, not one for every job."""
+    from jobmanager import stock_use as USE            # it reads OPEN and due_iso from here
+    out = []
+    for n in USE.needs(conn).values():
+        short = [j for j in n["jobs"] if j["short"]]
+        if short:
+            name = f"{n['item']} {n['width']}".strip()
+            tickets = short[0]["ticket"] + (f" and {len(short) - 1} more job{'s' if len(short) > 2 else ''}" if len(short) > 1 else "")
+            out.append({"key": f"stock {name.lower()}", "kind": "stock", "job_id": None, "ticket": None, "customer": None,
+                        "text": f"Not enough {name} for {tickets}", "detail": USE.words(n["section"], n["labels"], n["rolls"], n["on_hand"], n["per_roll"]),
+                        "action": {"type": "inventory", "section": n["section"], "item": n["item"], "width": n["width"]}, "facts": _facts([short[0]["job_id"]]), "due": None, "folder_path": None})
+    return out
+
+
 def _late(jobs, rolls, conn, now):
     today = now.date().isoformat()
     late = sorted(((due_iso(j["due_date"]), j) for j in jobs if (due_iso(j["due_date"]) or "9") < today),
@@ -222,7 +237,7 @@ def _late(jobs, rolls, conn, now):
              "action": {"type": "late"}, "facts": _facts([n, oldest["id"]]), "due": oldest_due, "folder_path": None}]
 
 
-RULES = [_running, _complete, _hold, _due, _proof, _late]
+RULES = [_running, _complete, _hold, _due, _stock, _proof, _late]
 
 
 def items(conn, now):
