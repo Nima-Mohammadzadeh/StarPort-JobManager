@@ -315,3 +315,30 @@ def test_a_changed_pdf_is_noticed_and_not_printed(lib, monkeypatch):
     assert check() == "unknown"
     os.remove(path)
     assert check() == "missing" and lib.c.get("/api/proofs/versions/999/check").status_code == 404
+
+
+def new_version(lib, pid):
+    return lib.c.post(f"/api/proofs/{pid}/versions", data={"file": (io.BytesIO(pdf(["again"])), "a.pdf")}, headers=lib.H,
+                      content_type="multipart/form-data")
+
+
+def test_a_replaced_proof_takes_no_new_version_until_the_approval_is_undone(lib):
+    old, new = add(lib, "Acme", "OLD-1"), add(lib, "Acme", "NEW-1", approved=False)
+    replaces(lib, new["proof_id"], old["proof_id"])
+    early = new_version(lib, old["proof_id"])                    # the old item is still the one in use
+    assert early.status_code == 201
+    assert approve(lib, new["version_id"]).status_code == 200
+    r = new_version(lib, old["proof_id"])
+    assert r.status_code == 409 and "Acme / NEW-1" in r.get_json()["error"]
+    assert states(lib, old["proof_id"]) == ["superseded", "superseded"]
+    lib.post(f"/api/proofs/versions/{new['version_id']}/unapprove", {})
+    assert new_version(lib, old["proof_id"]).status_code == 201
+
+
+def test_a_proof_replaced_twice_over_stays_retired(lib):
+    a, b, c = (add(lib, "Acme", x, approved=False) for x in "abc")
+    approve(lib, a["version_id"])
+    replaces(lib, b["proof_id"], a["proof_id"]); approve(lib, b["version_id"])
+    replaces(lib, c["proof_id"], b["proof_id"]); approve(lib, c["version_id"])
+    r = new_version(lib, a["proof_id"])                          # b is retired too, but c took its place
+    assert r.status_code == 409 and "Acme / c" in r.get_json()["error"]
