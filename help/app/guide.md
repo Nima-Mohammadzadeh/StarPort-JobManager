@@ -15,14 +15,6 @@ The job's main button is the next step: **Start job**, **Roll tracking**, then *
   rolls are running or were left in progress.
 - **Priority** on the right is what runs next. Type a ticket there to add it, and drag to change the order.
 
-### Find a ticket from any screen {#find-ticket}
-
-1. Press **Ctrl+K**, or **Find ticket** at the top.
-2. Type or scan the ticket. A customer, UPC or PO works too.
-3. Press **Enter** to open the job, or use the arrow keys to pick something else: its rolls, **Put on hold**, **Resume job** or **Print roll sheet**.
-
-Type a roll number after the ticket, like `40133 4`, to go straight to that roll. Archived jobs are found too. **Esc** closes the box.
-
 ### Needs attention {#attention}
 
 The list on **Jobs** shows what is stuck: rolls left running overnight, finished jobs not marked complete, holds, jobs due soon, missing proofs and late jobs.
@@ -42,6 +34,14 @@ Click a job to open it on the right.
 - **⋯** has Put on hold, Print roll sheet, Add data, Add to priority, Archive and Set status.
 - **Notes** are for the next person. Tick **Important** to show one at the top of Roll tracking.
 - **Files** has the job's files. Click a path to copy it for BarTender.
+
+### Find a ticket from any screen {#find-ticket}
+
+1. Press **Ctrl+K**, or **Find ticket** at the top.
+2. Type or scan the ticket. A customer, UPC or PO works too.
+3. Press **Enter** to open the job, or use the arrow keys to pick something else: its rolls, **Put on hold**, **Resume job** or **Print roll sheet**.
+
+Type a roll number after the ticket, like `40133 4`, to go straight to that roll. Archived jobs are found too. **Esc** closes the box.
 
 ### Create a job {#new-job}
 

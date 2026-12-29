@@ -177,5 +177,8 @@ document.getElementById('ov-find').addEventListener('keydown', e => {
 });
 kfEl('list').addEventListener('mousemove', e => { const o = e.target.closest('[role=option]'); if (KF && o && +o.dataset.i !== KF.at) kfMark(+o.dataset.i); });
 kfEl('list').addEventListener('click', e => { const o = e.target.closest('[role=option]'); if (KF && o) kfRun(+o.dataset.i); });
-document.getElementById('ov-find').addEventListener('mousedown', e => { if (e.target.id === 'ov-find') { e.preventDefault(); kfClose(true); } });
+document.getElementById('ov-find').addEventListener('mousedown', e => {
+  if (e.target.id !== 'kf-q') e.preventDefault();          // the typing stays in the field
+  if (e.target.id === 'ov-find') kfClose(true);
+});
 </script>
