@@ -510,7 +510,7 @@ def _restore_followups(cur, new, proof_ids):
 def _shipped_inlays():
     with closing(sqlite3.connect(":memory:")) as c:
         MIG._v7_inlays(c)
-        MIG._v17_inlay_library(c)
+        MIG._v18_inlay_library(c)
         return set(c.execute("SELECT name, size_key, drawing FROM inlays"))
 
 
