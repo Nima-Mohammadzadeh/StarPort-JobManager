@@ -166,3 +166,84 @@ def test_record_ranges_are_the_ones_roll_tracking_shows(jm, per, adds):
 def test_spans(jm):
     assert jm.app.DOWN.spans([3, 1, 2, 7, 9, 10]) == "1–3, 7, 9–10"
     assert jm.app.DOWN.spans([]) == ""
+
+
+# ---------------------------------------------------------------- rolls marked done on the page, sent in afterwards
+def _mark(jm, j, roll, **k):
+    with jm.app.DB.connect() as conn:
+        r = conn.execute("SELECT * FROM job_rolls WHERE job_id=? AND roll_number=?", (j["id"], roll)).fetchone()
+    return {"job": j["id"], "number": j["job_number"], "ticket": j["job_ticket"], "roll": roll, "quantity": r["quantity"],
+            "first": r["serial_start"] or 0, "who": "Sam", "note": "", "at": "2036-12-29 14:20:00", **k}
+
+
+def _send(jm, rolls, save=False):
+    r = jm.app.app.test_client().post("/api/downtime/rolls", json={"rolls": rolls, "save": save})
+    return r.status_code, r.get_json()
+
+
+def _roll(jm, j, n):
+    with jm.app.DB.connect() as conn:
+        return dict(conn.execute("SELECT * FROM job_rolls WHERE job_id=? AND roll_number=?", (j["id"], n)).fetchone())
+
+
+def test_marks_are_shown_first_then_saved_once(jm):
+    j = jm.job(1, qty=200)["job"]
+    rolls = [_mark(jm, j, 1), _mark(jm, j, 2, note="Core was loose")]
+    code, d = _send(jm, rolls)
+    assert code == 200 and [x["state"] for x in d["rolls"]] == ["new", "new"]
+    assert _roll(jm, j, 1)["status"] == "pending"                               # looking changes nothing
+    assert [x["state"] for x in _send(jm, rolls, True)[1]["rolls"]] == ["saved", "saved"]
+    r = _roll(jm, j, 2)
+    assert r["status"] == "complete" and r["completed_by"] == "Sam"
+    with jm.app.DB.connect() as conn:
+        notes = [n[0] for n in conn.execute("SELECT body FROM job_notes WHERE job_id=? ORDER BY id", (j["id"],))]
+        logged = conn.execute("SELECT COUNT(*) FROM activity WHERE job_id=? AND kind='roll'", (j["id"],)).fetchone()[0]
+    assert notes == ["Done 12/29 14:20 while Job Manager was down.", "Done 12/29 14:20 while Job Manager was down. Core was loose"]
+    again = _send(jm, rolls, True)[1]["rolls"]                                  # pressed twice, or sent from a second PC
+    assert [x["state"] for x in again] == ["done", "done"] and again[0]["text"] == "Already done, by Sam"
+    with jm.app.DB.connect() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM activity WHERE job_id=? AND kind='roll'", (j["id"],)).fetchone()[0] == logged
+
+
+def test_marks_that_no_longer_fit_are_refused(jm):
+    a, b, c, d, e = (jm.job(n)["job"] for n in range(1, 6))
+    rolls = [_mark(jm, a, 1), _mark(jm, b, 1), _mark(jm, c, 1), _mark(jm, d, 1), _mark(jm, e, 1, number="JOB-9999"),
+             _mark(jm, a, 2, first=5), {**_mark(jm, a, 2), "roll": 99}]
+    _sql(jm, ("UPDATE jobs SET archived_at='2026-12-29' WHERE id=?", (a["id"],)), ("UPDATE jobs SET status='Cancelled' WHERE id=?", (b["id"],)),
+         ("UPDATE jobs SET ready_state='open' WHERE id=?", (c["id"],)),
+         ("UPDATE job_rolls SET status='running', started_at='2036-12-30 08:00:00' WHERE job_id=?", (d["id"],)))
+    got = _send(jm, rolls, True)[1]["rolls"]
+    assert {x["state"] for x in got} == {"no"} and all(x["text"] for x in got), got
+    for words, x in zip(("archived", "cancelled", "can't start yet", "Started again", "isn't in", "changed", "changed"), got):
+        assert words in x["text"], x
+    assert all(_roll(jm, j, 1)["status"] != "complete" for j in (a, b, c, d, e))
+
+
+@pytest.mark.parametrize("bad", [None, [], "x", [1], [{}], [{"job": "1", "roll": 1}], [{"job": True}]])
+def test_marks_that_cannot_be_read(jm, bad):
+    code, d = _send(jm, bad, True)
+    assert code == 400 and d["error"]
+    j = jm.job(1)["job"]
+    for change in ({"who": " "}, {"at": "soon"}, {"roll": -1}, {"quantity": 1.5}):
+        assert _send(jm, [_mark(jm, j, 1), {**_mark(jm, j, 2), **change}], True)[0] == 400
+    assert _roll(jm, j, 1)["status"] == "pending"                               # all or nothing when the link is damaged
+
+
+def test_page_knows_which_rolls_made_it_in(jm):
+    j = jm.job(1)["job"]
+    _send(jm, [_mark(jm, j, 1)], True)
+    _sql(jm, ("UPDATE jobs SET status='Complete' WHERE id=?", (j["id"],)))      # a closed job isn't on the list, but its marks still clear
+    _save(jm)
+    assert f'DONE_ROLLS = {{"{j["id"]}": [1]}}' in _page(jm)
+
+
+def test_sends_to_this_pc_only(jm, monkeypatch):
+    a = jm.app
+    monkeypatch.setattr(a, "HOST", "0.0.0.0")
+    monkeypatch.setattr(a, "_lan_ips", lambda: ["10.0.0.5", "10.0.0.9"])
+    cl = a.app.test_client()
+    assert a._app_address() == "http://10.0.0.5:5999"
+    cl.get("/api/stamp", headers={"Host": "10.0.0.9:5999"}, environ_base={"REMOTE_ADDR": "10.0.0.20"})
+    assert a._app_address() == "http://10.0.0.9:5999"
+    cl.get("/api/stamp", headers={"Host": "evil.example:5999"}, environ_base={"REMOTE_ADDR": "10.0.0.20"})
+    assert a._app_address() == "http://10.0.0.5:5999"

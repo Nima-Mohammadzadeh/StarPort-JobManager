@@ -86,7 +86,8 @@ a second, empty one. A database newer than the app is refused the same way.
 - **Roll tracking**: each roll has its printer, name and Start, Stop (with a note), Resume, Complete or Reopen together. The app asks who did it each time;
   nobody signs in.
 - **Job list for when the app is down**: every two minutes the host PC writes `Job list for when the app is down.html` to the top of
-  `z_drive_base`: open jobs in priority order with their rolls, record ranges and paths, to read and print. It is a file because browsers
+  `z_drive_base`: open jobs in priority order with their rolls, record ranges and paths, to read and print. Rolls marked done on it stay in that browser's storage until
+  **Send to Job Manager** opens the app with them; a person checks the list and they are completed the usual way (`/api/downtime/rolls`). It is a file because browsers
   can't keep a page offline from a plain `http://` address. It opens while the host PC is off, as long as the share isn't on the host PC.
   A share that can't be reached only makes the copy older. Off when `z_drive_base` isn't set.
 - **Data and backups** (Settings, first panel): shows where each kind of data lives (app database, serial registry,

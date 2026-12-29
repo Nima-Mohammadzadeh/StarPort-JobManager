@@ -1962,7 +1962,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     <div class="panel" data-sec="pc" id="down-panel">
       <h2>Job list for when the app is down</h2>
       <p class="d">Every two minutes the host PC saves a page with the open jobs, their priority, rolls and file paths to the job folders.
-        It opens with Job Manager stopped. You can read and print it, not change it, and it says how old it is.</p>
+        It opens with Job Manager stopped. It says how old it is. Rolls marked done on it are kept on that PC until they are sent to Job Manager.</p>
       <div id="down-state" class="helper-state"></div>
       <p class="d" style="margin:10px 0 0">Set it up on this PC now, while the app works: find the file in File Explorer, right-click it and choose Send to, Desktop (create shortcut).</p>
     </div>
@@ -2520,6 +2520,12 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     <div id="pi-result" aria-live="polite"></div>
   </div>
   <div class="m-foot"><span class="msg" id="pi-msg" role="alert"></span><button class="btn" id="pi-close" onclick="closeOv('ov-pimport')">Cancel</button><button class="btn primary" id="pi-ok" onclick="proofImportRun(this)">Import</button></div>
+</div></div>
+<div class="ov" id="ov-marks"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="mk-title">
+  <div class="m-head"><h2 id="mk-title">Rolls done while the app was down</h2><button class="btn quiet x" onclick="closeOv('ov-marks')" aria-label="Close">✕</button></div>
+  <div class="m-body stack"><p id="mk-text" style="margin:0;font-size:13.5px" aria-live="polite"></p>
+    <div style="overflow:auto"><table class="dtab"><thead><tr><th>Ticket</th><th>Roll</th><th>Labels</th><th>Done by</th><th>When</th><th>Note</th><th>Now</th></tr></thead><tbody id="mk-rows"></tbody></table></div></div>
+  <div class="m-foot"><span class="msg" id="mk-msg" role="alert"></span><button class="btn" id="mk-close" onclick="closeOv('ov-marks')">Cancel</button><button class="btn primary" id="mk-ok" onclick="marksSave(this)">Save</button></div>
 </div></div>
 <!-- The app's question box, ask(). Last, so it opens above any other window. -->
 <div class="ov" id="ov-ask"><div class="modal narrow" role="alertdialog" aria-modal="true" aria-labelledby="ask-title" aria-describedby="ask-body">
@@ -7624,7 +7630,37 @@ function downAlertHtml(missed, copy, helper, esc) {
       <div class="upd-row" style="margin-top:6px"><span class="data" style="overflow-wrap:anywhere">${esc(copy.path)}</span> ${downCopyButtons(copy.path, helper, esc)}</div>`
     : 'Check the network, or tell your Encoding Lead.</span></div>'}`;
 }
+/* The rolls in a link from the copy, or null. The server checks each one. */
+function marksFromHash(hash) {
+  if (!hash.startsWith('#downtime=')) return null;
+  try { const a = JSON.parse(decodeURIComponent(hash.slice(10))); return Array.isArray(a) ? a : []; } catch (_) { return []; }
+}
 /* down-logic:end */
+let DOWN_MARKS = [];
+async function downtimeFromHash() {
+  const rolls = marksFromHash(location.hash); if (!rolls) return;
+  history.replaceState(null, '', location.pathname + location.search);      // a reload doesn't ask again
+  DOWN_MARKS = rolls;
+  try { marksShow((await api('/api/downtime/rolls', {method: 'POST', body: {rolls}})).rolls); }
+  catch (e) { toast(e.message, true, true); }
+}
+function marksShow(lines, saved) {
+  const n = lines.filter(l => l.state === 'new').length, bad = lines.filter(l => l.state === 'no').length;
+  $('#mk-text').textContent = (saved ? `${lines.filter(l => l.state === 'saved').length} saved.` : n ? 'Check these against what was printed, then save them.' : 'There is nothing to save.')
+    + (bad ? ` ${bad} can't be saved: see the last column, and enter ${bad > 1 ? 'them' : 'it'} in Roll tracking.` : '')
+    + (saved ? ' The copy of the job list lets go of the saved rolls when it is opened again in a few minutes.' : '');
+  $('#mk-rows').innerHTML = lines.map(l => `<tr><td><b>${esc(l.ticket)}</b> ${esc(l.customer || '')}</td><td>${fmt(l.roll)}</td><td>${fmt(l.quantity)}</td><td>${esc(l.who)}</td><td>${esc(l.at.slice(0, 16))}</td><td>${esc(l.note)}</td>
+    <td>${l.state === 'new' ? 'Not done yet' : l.state === 'no' ? `<span class="fieldmsg bad">${esc(l.text)}</span>` : esc(l.text)}</td></tr>`).join('');
+  $('#mk-msg').textContent = ''; $('#mk-ok').hidden = saved || !n; $('#mk-ok').textContent = `Save ${n} roll${n === 1 ? '' : 's'} as done`; $('#mk-close').textContent = saved || !n ? 'Close' : 'Cancel';
+  if (!$('#ov-marks').classList.contains('on')) openOv('ov-marks');
+}
+async function marksSave(btn) {
+  btn.disabled = true;
+  try { marksShow((await api('/api/downtime/rolls', {method: 'POST', body: {rolls: DOWN_MARKS, save: true}})).rolls, true); refreshList(); }
+  catch (e) { $('#mk-msg').textContent = e.message + ' Rolls already saved are not saved twice.'; }
+  finally { btn.disabled = false; }
+}
+window.addEventListener('hashchange', downtimeFromHash);
 let MISSED = 0, DOWN_COPY = null, DOWN_HTML = '';
 function showDown() {
   const h = downAlertHtml(MISSED, DOWN_COPY, localStorage.getItem('jm_helper') === '1', esc);
@@ -7641,6 +7677,7 @@ function showDownState() {
 async function poll() {
   try {
     const {stamp, serials, backup, proofs_open, version, update, can_update, copy} = await api('/api/stamp');
+    if (MISSED > 1) toast('Job Manager is back. If you marked rolls on the copy of the job list, open it and press Send to Job Manager.', false, true);
     MISSED = 0; DOWN_COPY = copy; showDown(); showDownState();
     showUpdateAlert(version, update, can_update);
     showSerialStatus(serials); showBackupStatus(backup); proofsOpenCount(proofs_open || 0);
@@ -7670,7 +7707,7 @@ async function poll() {
 }
 
 (async function start() {
-  helpFromHash();
+  helpFromHash(); downtimeFromHash();
   try { await loadMeta(); await loadJobs(); loadFeed(); loadPriority(); loadAttention(); } catch (e) { toast('Could not reach the server: ' + e.message, true); }
   setInterval(poll, 15000); poll();
   setInterval(() => document.querySelectorAll('[data-ago]').forEach(e => { e.textContent = ago(e.dataset.ago); }), 30000);

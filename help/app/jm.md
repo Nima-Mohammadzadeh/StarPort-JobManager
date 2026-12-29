@@ -15,8 +15,12 @@ The host PC saves a copy of the open jobs to the job folders every two minutes. 
 1. Open **Job list for when the app is down** in the job folders on the shared drive.
 2. Read the top line first. It says when the copy was saved and how old it is.
 3. Ask the others what they started or finished since then.
-4. Write down each roll you start or finish, with your name and the time. **Print this job** has a column for it.
-5. Enter it all in **Roll tracking** when the app is back.
+4. Press **Mark done** on each roll you finish. It is kept on this PC only: the others don't see it.
+5. When the app is back, press **Send to Job Manager** at the top of the copy. Check the list, then save it.
+
+Use the same PC and browser the whole time. Working on paper? **Print this job** has a column for the name and time.
+
+Rolls that can't be saved say why. Enter those in **Roll tracking**.
 
 Don't make new jobs or serial numbers by hand. Wait for the app.
 

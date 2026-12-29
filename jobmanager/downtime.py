@@ -5,13 +5,16 @@ Every two minutes the host PC writes one web page with the open jobs to the top 
 has the share, with the app stopped or the host PC off. Browsers can't keep a page for later from a plain http address, which
 is why it is a file on the share and not something each browser saves.
 
+Rolls finished meanwhile are marked done on the page. The browser keeps them on that PC, and once the app is back the page opens
+the app with them, where a person looks them over before they are saved. A mark leaves the page when a newer copy has that roll done.
+
 It only reads the database. The page is written under another name and then swapped in, so nobody opens half a page. It runs in
 its own thread, which nothing waits for: a slow or missing share only makes the copy older, and the page always says how old it is.
 """
 import os
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from jobmanager import attention as ATTN
 from jobmanager import holds as HOLDS
@@ -23,6 +26,8 @@ FILE_NAME = "Job list for when the app is down.html"
 EVERY = 120                     # seconds between copies
 OLD_AFTER = 10                  # minutes until the page warns that it is no longer kept up to date
 DONE = ("complete", "verified")
+DONE_DAYS = 30                  # how far back the page knows which rolls are done, to drop the marks that made it in
+MARKS_MAX = 500                 # rolls sent in one go
 ORDER = {"In Progress": 0, "On Hold": 1, "Pending": 2}
 _state = {"path": None, "at": None, "error": None}
 
@@ -83,7 +88,7 @@ def _roll(r, recs, note):
         words = " · ".join(x for x in ("Running" if run else "Stopped partway", r["printer"], who, _when(at)) if x)
     else:
         words = "Not started"
-    return {"n": r["roll_number"], "state": r["status"], "words": words, "quantity": r["quantity"],
+    return {"n": r["roll_number"], "first": r["serial_start"] or 0, "state": r["status"], "words": words, "quantity": r["quantity"],
             "records": recs.get(r["roll_number"], ""), "note": note,
             "serials": f"{r['serial_start']:,}–{r['serial_end']:,}" if r["serial_start"] and r["serial_end"] else ""}
 
@@ -127,6 +132,55 @@ def jobs(conn, now):
     return [_job(conn, j, f"{now:%Y-%m-%d}") for j in rows]
 
 
+def finished(conn, now):
+    """{job id: numbers of its rolls done in the last DONE_DAYS}, closed jobs too."""
+    out = {}
+    for r in conn.execute("SELECT job_id, roll_number FROM job_rolls WHERE status IN ('complete','verified') AND completed_at >= ?",
+                          (f"{now - timedelta(days=DONE_DAYS):%Y-%m-%d}",)):
+        out.setdefault(r["job_id"], []).append(r["roll_number"])
+    return out
+
+
+# ---------------------------------------------------------------- rolls marked done on the page
+def read_marks(rows):
+    """The marks as sent, cleaned. Raises ValueError when they can't be read."""
+    if not isinstance(rows, list) or not rows or len(rows) > MARKS_MAX or not all(isinstance(m, dict) for m in rows):
+        raise ValueError("No rolls came with that link. Open the copy of the job list again and press Send to Job Manager.")
+    text = lambda m, k, n: " ".join(m[k].split())[:n] if isinstance(m.get(k), str) else ""
+    out = {}
+    for m in rows:
+        nums = [m.get(k) for k in ("job", "roll", "quantity", "first")]
+        at = ATTN._ts(m.get("at"))
+        if not all(type(n) is int and 0 <= n < 2 ** 53 for n in nums) or not at or not text(m, "who", 40):
+            raise ValueError("One of the rolls can't be read. Enter them in Roll tracking by hand.")
+        out[nums[0], nums[1]] = {"job": nums[0], "roll": nums[1], "quantity": nums[2], "first": nums[3], "number": text(m, "number", 40),
+                                 "ticket": text(m, "ticket", 60), "who": text(m, "who", 40), "note": text(m, "note", 300), "at": f"{at:%Y-%m-%d %H:%M:%S}"}
+    return list(out.values())
+
+
+def look_at(conn, m, blocked):
+    """What saving a mark would do: state is new (can be saved), done (nothing to do) or no, with the reason in text.
+    blocked(conn, job) gives the reason this job's rolls can't be completed, or "". """
+    job = conn.execute("SELECT * FROM jobs WHERE id=?", (m["job"],)).fetchone()
+    if not job or job["job_number"] != m["number"]:
+        return {**m, "state": "no", "text": "This job isn't in Job Manager any more"}
+    r = conn.execute("SELECT * FROM job_rolls WHERE job_id=? AND roll_number=?", (m["job"], m["roll"])).fetchone()
+    m = {**m, "ticket": job["job_ticket"] or job["job_number"], "customer": job["customer"]}
+    if not r or r["quantity"] != m["quantity"] or (r["serial_start"] or 0) != m["first"]:
+        return {**m, "state": "no", "text": "The job's rolls have changed since the copy was saved"}
+    if r["status"] in DONE:
+        return {**m, "state": "done", "text": "Already done" + (f", by {r['completed_by']}" if r["completed_by"] else "")}
+    if r["started_at"] and r["started_at"] > m["at"]:
+        return {**m, "state": "no", "text": "Started again in Job Manager after this"}
+    why = blocked(conn, dict(job))
+    return {**m, "state": "no", "text": why} if why else {**m, "state": "new", "text": ""}
+
+
+def mark_note(m):
+    """Goes on the roll, because Job Manager's own time is when it was sent in."""
+    return f"Done {_when(m['at'])} while Job Manager was down." + (f" {m['note']}" if m["note"] else "")
+
+
 # ---------------------------------------------------------------- saving it
 def write(folder, html):
     """Swap the new page in. The folder is never made here: when it isn't there, the share isn't either."""
@@ -153,8 +207,8 @@ def save(connect, render, folder, explain, now=None):
     now = now or datetime.now()
     try:
         with connect() as conn:
-            found = jobs(conn, now)
-        path = write(folder, render(jobs=found, saved=now, saved_ms=int(now.timestamp() * 1000), old_after=OLD_AFTER))
+            found, done = jobs(conn, now), finished(conn, now)
+        path = write(folder, render(jobs=found, done=done, saved=now, saved_ms=int(now.timestamp() * 1000), old_after=OLD_AFTER))
     except Exception as e:
         _state = {**_state, "error": explain(e)}
         return False
