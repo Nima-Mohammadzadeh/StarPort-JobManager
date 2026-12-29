@@ -2154,11 +2154,12 @@ def api_customer():
         proofs = PLIB.listed(conn, CUSTPAGE.proof_ids(conn, mine), datetime.now())
         for p in proofs:
             p["filed_under"] = None if any(CUSTPAGE.same(p["customer"], s) for s in mine) else p["customer"]
-        templates = CUSTPAGE.templates(_tpl_index(conn), mine, used, every)
+        index = _tpl_index(conn)
+        templates = CUSTPAGE.templates(index, mine, used, every)
         sheets = _customer_sheets(conn, mine)
-    pics = _pics()
+    pics, paths = _pics(), {r["id"]: r["file_path"] for r in index}
     for t in templates:
-        t["has_thumb"] = bool(PICS.find(pics[0], t["id"], t["file_path"], pics[1]))
+        t["has_thumb"] = bool(PICS.find(pics[0], t["id"], paths[t["id"]], pics[1]))
     return jsonify({"name": spelled[0] if spelled else name, "also": spelled[1:], "open": [rows[i] for i in active],
                     "past": [rows[i] for i in past], "past_total": past_total, "last": last,
                     "proofs": proofs, "templates": templates, "sheets": sheets})
