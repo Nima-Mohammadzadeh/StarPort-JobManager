@@ -21,6 +21,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Edit job: if someone else saves the job while you are typing, the window shows what they changed before you can save. Boxes you didn't touch take their change. For a box you both changed, you choose.
 - Jobs: ask one person a question about a job or a roll. Type it where notes go, press Ask someone and pick a name. It stays in Needs attention until it is answered, on top for that person. The answer goes back to whoever asked and stays on the job.
 
+## [4.2.1] - 2026-12-29
+
 ### Changed
 - Pages and lists are sent compressed, so they load faster on other PCs. The Jobs page goes from about 620 KB to 170 KB.
 
