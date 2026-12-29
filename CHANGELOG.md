@@ -18,6 +18,11 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - The same window warns when the template was changed after it was copied into the job, when there is a newer file for the label, or when the template's name has another UPC or size than the job.
 - Jobs say **First run** when the item was not found in Job Manager for that customer, and **Changed since last time** when its size, inlay or proof is not what it was on the last job.
 - Ready to run: those jobs get one more check, **First label**. Someone other than the person who printed the sample looks at it, and their name is saved. It asks again when the size, inlay or proof changes. New jobs that haven't started yet get it too. Settings has a switch to turn it off.
+- Needs attention lists open jobs whose template was replaced after it was copied into the job. **Use new one** swaps in the new template and keeps the old copy in the job, under Files. The job and the template's own page show it too.
+- A job that has started is only warned, never swapped. If someone edited the job's copy by hand, the app says so and asks first. **Keep this copy** hides the warning until the template changes again.
+
+### Changed
+- Adding a template to a job no longer overwrites a different file with the same name. The old one is kept in the Print folder, under _Previous versions.
 
 ## [4.2.0] - 2026-12-29
 

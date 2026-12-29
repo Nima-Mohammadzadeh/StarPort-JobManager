@@ -17,7 +17,7 @@ The job's main button is the next step: **Start job**, **Roll tracking**, then *
 
 ### Needs attention {#attention}
 
-The list on **Jobs** shows what is stuck: rolls left running overnight, finished jobs not marked complete, holds, jobs due soon, missing proofs and late jobs.
+The list on **Jobs** shows what is stuck: rolls left running overnight, finished jobs not marked complete, holds, jobs due soon, missing proofs, old templates and late jobs.
 
 1. Press the button on a line to deal with it.
 2. Not now? Press **Later**. That hides the line for everyone, so pick how long.
@@ -194,6 +194,15 @@ To add a picture, open the template, copy the picture and press Ctrl+V. **Import
 In New job, **Preview label** shows the picture of the picked template.
 
 Open a template to see **Other files for the same label**, newest first.
+
+#### When a template is replaced
+
+Each job prints from its own copy, so replacing a template doesn't change jobs that already have it. The app looks every two minutes and lists open jobs with an older copy under Needs attention, on the job, and on the template's page.
+
+- **Use new one** swaps in the new template. The old copy stays in the job under Files, in _Previous versions.
+- A job that has started is only warned. Check the label before you print more.
+- If the job's copy was edited by hand, the app says so and asks first. The new template doesn't have those edits.
+- **Keep this copy** hides the warning until the template changes again.
 
 **Remove added picture** takes off a wrong picture. The template file isn't changed.
 
