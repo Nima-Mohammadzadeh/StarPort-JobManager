@@ -280,7 +280,7 @@ def _data(r):
 
 
 def file(conn, file_id, d, who, now):
-    """File one PDF. d["as"]: "new" (with the proof's fields), "version" (of d["proof_id"]), or "signed": the customer's
+    """File one PDF. d["as"]: "new" (with the proof's fields, and "replaces"), "version" (of d["proof_id"]), or "signed": the customer's
     signed copy of a version that is waiting, which approves it. An approval goes with the other two when d["on"] is set."""
     r = path_of(conn, file_id)
     how, text = d.get("as"), lambda k: d[k].strip() if isinstance(d.get(k), str) else ""
@@ -307,6 +307,8 @@ def file(conn, file_id, d, who, now):
     try:
         conn.execute("UPDATE proof_versions SET proof_date=? WHERE id=?", (day, out["version_id"]))
         PLIB.log(conn, "file", now, out["proof_id"], out["version_id"], who, f"Filed from {r['path']}")
+        if how == "new" and type(d.get("replaces")) is int:
+            PLIB.set_replaces(conn, out["proof_id"], d["replaces"], who, now)
         if ok:
             PLIB.approve(conn, out["version_id"], *ok, who, now)
     except Exception:                                    # the database forgets the proof, so its copy must go too
