@@ -120,6 +120,9 @@ test('a custom size keeps its inlay, and an inlay can be picked for it', async (
   w.type('inlay', 'EOS-261-M830');
   assert.deepStrictEqual([w.builderSpec().size, w.builderSpec().fields.cw, w.builderSpec().fields.inlay], ['C', '2', 'EOS-261-M830']);
 });
+test('sizes S and W start with their M730 inlay', () => {
+  assert.deepStrictEqual(['S', 'W'].map(k => E.newSpec(k).fields.inlay), ['EOS-430-M730', 'EOS-450-M730']);
+});
 test('the inlay list offers the stock list, and the rest on request', async () => {
   const w = screen(), list = () => w.node('inlay').innerHTML;
   await w.builderOpen({spec: full()});

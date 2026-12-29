@@ -15,13 +15,13 @@ const EPC_VEC={"tm": {"vb": [2, 2, 91, 91], "inner": "<rect x=\"2\" y=\"2\" widt
 const SIZES=[
  {k:"L",w:1.764,h:0.718,inlay:"EOS-241-M830",epc:"tm",pos:"bottom right"},
  {k:"Y",w:1.85,h:0.91,inlay:"EOS-261-M830",epc:"tm",pos:"bottom right"},
- {k:"S",w:2.91,h:0.47,inlay:"EOS-430",epc:"reg",pos:"right, centered vertically"},
+ {k:"S",w:2.91,h:0.47,inlay:"EOS-430-M730",epc:"reg",pos:"right, centered vertically"},
  {k:"B",w:2.126,h:1.339,inlay:"EOS-300-M730",epc:"tm",pos:"bottom left"},
  {k:"W",w:3.0,h:1.0,inlay:"EOS-450-M730",epc:"tm",pos:"top right"},
  {k:"C",w:2,h:1,inlay:"Custom",epc:"tm",pos:"bottom right",custom:true}
 ];
-const INLAYS=["EOS-241-M830","EOS-261-M830","EOS-261-M730","EOS-430","EOS-300-M730","EOS-450-M730","Custom"];
-const INLAY_SIZE={"EOS-241-M830":"L","EOS-261-M830":"Y","EOS-261-M730":"Y","EOS-430":"S","EOS-300-M730":"B","EOS-450-M730":"W"};
+const INLAYS=["EOS-241-M830","EOS-261-M830","EOS-261-M730","EOS-430","EOS-430-M730","EOS-300-M730","EOS-450-M730","Custom"];
+const INLAY_SIZE={"EOS-241-M830":"L","EOS-261-M830":"Y","EOS-261-M730":"Y","EOS-430":"S","EOS-430-M730":"S","EOS-300-M730":"B","EOS-450-M730":"W"};
 const VARS={1:["Text only","Description, item no., UPC"],2:["Barcode","Description, barcode"],3:["Barcode + item no.","Description, item no., barcode"]};
 const layoutName=(L,v,sh)=>v?((L==="S"&&v===1)?"Description, UPC":VARS[v][1]):["Description",sh.n&&"item no.",sh.u&&"UPC number",sh.b&&"barcode"].filter((x,i)=>i===0?sh.d:x).filter(Boolean).join(", ")||"Nothing printed";
 const FONT="Helvetica, Arial, sans-serif",BLACK="#1a1a1a";
