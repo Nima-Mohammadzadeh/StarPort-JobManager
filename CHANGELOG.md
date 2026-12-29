@@ -21,6 +21,15 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Jobs: saved views. Save view keeps a search, status and grouping as a tab over the jobs list, on that PC.
 - Jobs: tick several jobs, then print their roll sheets, add them to priority, put them on hold or change their due date together.
 - Jobs: a Due this week choice under Status, for open jobs due in the next 7 days.
+
+### Fixed
+- A UPC scanned into Quantity is refused in New job, Batch add, Add data and Tools, before any serials are taken. One job can have at most 9,999,999 labels.
+- Batch add: the reason a row was not created stays on the row.
+
+## [4.2.0] - 2026-12-29
+
+### Added
+- Templates: pictures also come from the Template Pictures folder. BarTender on the host PC can also make missing ones. That is off until you switch it on in Settings.
 - Proof builder: the label is drawn in the print color, on screen and on the proof. A color other than black is also named in the proof's details.
 - Proof builder: pick the print color by Pantone number from a list your team fills in, with its screen color and the ribbon to print it with. The label is drawn in that color and the proof names it.
 - Proof builder: print settings (font, print method, speed, darkness, rewind, human readable). They print on the proof when filled in, and show in the proof's details.
@@ -31,12 +40,13 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - The Inlay boxes on jobs, proofs and the stock list offer every inlay on that list. The ones already used on jobs or in the stock list come first.
 
 ### Changed
+- Templates: the page opens on pictures, newest first, and each card says when the file was last changed. The list view has a Last modified column. Customers on the left have initials and when they were last updated. The Folders switch only shows when templates are kept in folders.
 - Proofs are always one page. Passwords, print settings and notes print under the other details instead of on a second page.
 - The first start after this update upgrades the database to version 18 and saves a copy of it first. 4.1.0 and older can't open the upgraded database.
 
 ### Fixed
-- A UPC scanned into Quantity is refused in New job, Batch add, Add data and Tools, before any serials are taken. One job can have at most 9,999,999 labels.
-- Batch add: the reason a row was not created stays on the row.
+- Templates: the customer list reads the team's naming, Customer_UPC_LabelSize and Customer_NoUPC_LabelSize. Before, almost every template was listed under Other, and a job's saved copy (JOB-0104 - ...) showed as its own customer. Names that follow no pattern go by a known customer name at the start, or by the jobs that used the file or its UPC.
+- New job and Batch add: files named Customer_UPC_LabelSize now count as versions of the same label as older "Customer - UPC" files, so the newest one is picked.
 
 ## [4.1.0] - 2026-12-29
 
