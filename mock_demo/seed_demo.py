@@ -220,11 +220,11 @@ for i, bad in enumerate((12, 18, 9, 31, 20, 16)):
     roll(jid, 2, "complete", "Priya")
     status(jid, "Complete")
 # Priority > Run together: three jobs with the same ribbon, label size and inlay. Two are on the list with another job
-# between them, and 40202 isn't on it yet.
-for tk, cust, size, inlay, material, days, listed in (("40200", "Northwind Retail", "4 x 6", "Monza R6", "BOPP", 6, True),
-                                                      ("40203", "Hooli Home", "2 x 1", "Dogbone", "Paper", 9, True),
-                                                      ("40201", "Fabrikam Goods", "4 x 6", "Monza R6", "BOPP", 7, True),
-                                                      ("40202", "Acme Apparel", '4" x 6"', "Monza R6", "BOPP", 8, False)):
+# between them, and 40244 isn't on it yet.
+for tk, cust, size, inlay, material, days, listed in (("40241", "Northwind Retail", "4 x 6", "Monza R6", "BOPP", 6, True),
+                                                      ("40242", "Hooli Home", "2 x 1", "Dogbone", "Paper", 9, True),
+                                                      ("40243", "Fabrikam Goods", "4 x 6", "Monza R6", "BOPP", 7, True),
+                                                      ("40244", "Acme Apparel", '4" x 6"', "Monza R6", "BOPP", 8, False)):
     r = post("/api/jobs", {"customer": cust, "title": "Carton label", "job_ticket": tk, "upc": "012345678905", "quantity": 1500, "lpr": 500,
                            "label_size": size, "inlay_type": inlay, "material": material,
                            "due_date": (today + datetime.timedelta(days=days)).strftime("%m/%d/%y")})
@@ -424,7 +424,7 @@ roll(po["40202"], 1, "complete", "Priya")
 hold(po["40203"], "Material", "Purchasing", "Inlays due Friday")
 
 # Tools > Customer names: a typo and a longer name to join, and one pair joined already.
-for cust, tk in (("Northwnd Retail", "40195"), ("Fabrikam Goods Inc", "40196"), ("Fabrikam", "40197"), ("Tailspin Outdoors", "40198")):
+for cust, tk in (("Northwnd Retail", "40221"), ("Fabrikam Goods Inc", "40222"), ("Fabrikam", "40223"), ("Tailspin Outdoors", "40224")):
     post("/api/jobs", {"customer": cust, "title": "Swing tag", "job_ticket": tk, "job_type": "special", "quantity": 500, "lpr": 250,
                        "label_size": "2 x 1", "created_by": "Dana"})
 post("/api/customer-names", {"name": "Tailspin Outdoors", "goes_by": "Tailspin Outdoor", "operator": "Dana"})
