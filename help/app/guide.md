@@ -31,6 +31,8 @@ Click a job to open it on the right.
 - The main button is the job's next step.
 - Completing a job with rolls not done? Pick **Mark rolls complete** or **Leave not complete**. **✕** goes back.
 - **Edit** changes the ticket details.
+- A line at the top says who else has the job open or is editing it. You can still work on it, but talk to them first. The line goes away by itself, within 2 minutes if their PC was switched off.
+- If someone else saves the job while you are editing it, the Edit window shows what they changed before you can save. Press **Use theirs** to drop your change to a box.
 - **⋯** has Put on hold, Print roll sheet, Add data, Add to priority, Archive and Set status.
 - **Notes** are for the next person. Tick **Important** to show one at the top of Roll tracking.
 - **Files** has the job's files. Click a path to copy it for BarTender.

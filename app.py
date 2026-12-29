@@ -59,6 +59,7 @@ from safe import explain, inside
 from jobmanager.output import rollprint as ROLLPRINT
 from jobmanager import holds as HOLDS
 from jobmanager import job_proof as JPROOF
+from jobmanager import job_open as JOPEN
 import host_stop
 from jobmanager import ready as READY
 from jobmanager import epc_sample as SAMPLE
@@ -2209,6 +2210,28 @@ def api_job_data_sheet(job_id):
     return jsonify(body), code
 
 
+EDIT_BOXES = [f for f in EDITABLE if f != "status"]      # what the Edit window holds
+
+
+@app.route("/api/job-open", methods=["POST"])
+def api_job_open():
+    """A page says which job it shows and hears who else has it open. While its Edit window is open it also sends
+    `was`, the values it started from, and hears what someone else saved since."""
+    data = json_body()
+    page, job_id, doing = client_id(), data.get("job"), data.get("doing")
+    if not page:
+        return err("This page has no id")
+    job_id = job_id if isinstance(job_id, int) and not isinstance(job_id, bool) else None
+    others = JOPEN.seen(page, text_of(data, "pc")[:40] or page, text_of(data, "name")[:40], job_id,
+                        doing if isinstance(doing, str) else None)
+    saved = None
+    if job_id and isinstance(data.get("was"), dict):
+        with DB.connect() as conn:
+            job = _load_job(conn, job_id)
+            saved = JOPEN.saved_since(conn, job, data["was"], EDIT_BOXES) if job else None
+    return jsonify({"others": others, "saved": saved})
+
+
 @app.route("/api/jobs/<int:job_id>", methods=["PATCH"])
 def api_job_edit(job_id):
     data = json_body()
@@ -2239,7 +2262,10 @@ def api_job_edit(job_id):
         return err("Nothing to update")
     sets.append("updated_at=?"); vals += [now_str(), job_id]
     with DB.connect() as conn:
-        before = _lock_job(conn, job_id) if "status" in data else _load_job(conn, job_id)
+        was = data["was"] if isinstance(data.get("was"), dict) else None
+        before = _lock_job(conn, job_id) if "status" in data or was else _load_job(conn, job_id)
+        if before and was and (since := JOPEN.saved_since(conn, before, was, EDIT_BOXES)):
+            return err("Not saved. Someone else saved this job while you had it open.", 409, saved=since)
         who = text_of(data, "operator")[:40] or actor()
         if before:
             new_ticket = (data["job_ticket"] if "job_ticket" in data else before.get("job_ticket")) or ""

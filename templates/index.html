@@ -205,6 +205,9 @@ table.jobs{width:100%;border-collapse:collapse}
 .kv div{min-width:0}
 .kv dd{margin:1px 0 0;word-break:break-word}
 .path{font-family:var(--data);border:1px solid var(--line);border-radius:var(--r);word-break:break-all;color:var(--muted)}
+.who-open{background:var(--blue-soft);color:var(--blue);border-radius:var(--r);padding:6px 12px;font-size:13px;font-weight:600;margin:8px 0;overflow-wrap:anywhere}
+.who-open[hidden]{display:none}.who-open.edit{background:var(--amber-soft);color:var(--amber-ink)}#jp-who{margin:8px 14px}
+.e-saved ul{margin:4px 0 0;padding-left:18px}.e-saved li{margin:4px 0;white-space:pre-line;overflow-wrap:anywhere}
 .warnbox{background:var(--amber-soft);color:var(--amber-ink);border-radius:var(--r);padding:8px 12px;font-size:13px;margin:8px 0}
 
 .progress{height:6px;border-radius:var(--r-xs);overflow:hidden;margin-bottom:12px}
@@ -2045,6 +2048,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 <aside class="job-pane" id="job-pane" aria-labelledby="jm-title" tabindex="-1">
   <div class="jp-resize" id="jp-resize" role="separator" aria-orientation="vertical" aria-label="Resize job details" title="Drag to resize, double-click to reset"></div>
   <div class="jp-top" id="d-top"></div>
+  <div class="who-open" id="jp-who" role="status" hidden></div>
   <div class="d-head" id="d-head"></div>
   <div class="jm-body" id="d-body"></div>
 </aside>
@@ -2159,6 +2163,8 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 <div class="ov" id="ov-edit"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="e-title">
   <div class="m-head"><h2 id="e-title">Edit job</h2><a class="help-q" href="#help/jm/wrong-details" title="Help for this screen" aria-label="Help for this screen">?</a><button class="btn quiet x" onclick="closeOv('ov-edit')" aria-label="Close">✕</button></div>
   <div class="m-body">
+    <div class="who-open" id="e-who" role="status" hidden></div>
+    <div class="warnbox e-saved" id="e-saved" role="alert" hidden></div>
     <div class="warnbox">Changing customer, label size, PO or ticket updates the record only. The folder on Z: keeps its name. UPC and quantities can't change after creation because the serials are already allocated.</div>
     <div class="grid3" style="margin-top:12px">
       <label class="f">Job ticket #<input class="i" id="e-job_ticket"></label>
@@ -2186,6 +2192,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 <div class="ov" id="ov-add"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="ad-title">
   <div class="m-head"><h2 id="ad-title">Add data</h2><a class="help-q" href="#help/guide/add-data" title="Help for this screen" aria-label="Help for this screen">?</a><button class="btn quiet x" onclick="closeOv('ov-add')" aria-label="Close">✕</button></div>
   <div class="m-body">
+    <div class="who-open" id="ad-who" role="status" hidden></div>
     <p class="sub" style="margin:0 0 12px" id="ad-intro"></p>
     <div class="grid3">
       <label class="f">Labels to add<span class="hint">Exactly how many more to encode</span><input class="i data" id="ad-qty" inputmode="numeric" autocomplete="off"></label>
@@ -2523,6 +2530,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 <div id="toasts" role="status" aria-live="polite"></div>
 <div id="notices" role="status" aria-live="polite"></div>
 
+<script src="/static/job-open.js"></script>
 <script>
 /* ───────────────────────── helpers ───────────────────────── */
 const $ = s => document.querySelector(s);
@@ -3698,7 +3706,7 @@ async function openJob(id, keepRoll) {
   if (!wasOpen) JOB_OPENER = document.activeElement;
   renderDrawer(keepRoll);
   pane.classList.add('on'); document.body.classList.add('pane-open'); syncPaneMode();
-  placeResizer();
+  placeResizer(); whoTick();
   pane.scrollTop = top;
   const row = document.querySelector(`#jobs-body tr[data-id="${id}"]`);
   if (row) row.scrollIntoView({block: 'nearest'});
@@ -4255,16 +4263,20 @@ function openEdit() {
   EDIT_FIELDS.forEach(f => $('#e-' + f).value = (f === 'ribbon' ? j.ribbon_text : j[f]) || ''); $('#e-title_').value = j.title || ''; $('#e-msg').textContent = '';
   $('#e-due_date').value = E_DUE = dueIso(j.due_date || '') || '';   // the box is blank unless it gets YYYY-MM-DD
   setRibbonFields('e', j.material, j.ribbon_color);
-  openOv('ov-edit');
+  openOv('ov-edit'); editStart(j);
 }
 async function saveEdit(btn) {
   const body = {title: $('#e-title_').value}; EDIT_FIELDS.forEach(f => body[f] = $('#e-' + f).value);
   if (body.due_date === E_DUE) delete body.due_date;
   body.material = $('#e-material').value; body.ribbon_color = $('#e-colored').checked ? $('#e-rcolor').value.trim() : '';
   if ($('#e-colored').checked && !body.ribbon_color) return $('#e-msg').textContent = 'Pick the colored ribbon, or untick Colored ribbon';
-  btn.disabled = true;
+  body.was = EDITING.was;   // so the server can tell when someone else saved in between
+  btn.disabled = true; EDITING.saving = true;
   try { await api('/api/jobs/' + CURRENT.job.id, {method: 'PATCH', body}); closeOv('ov-edit'); toast('Changes saved'); openJob(CURRENT.job.id); refreshList(); }
-  catch (e) { $('#e-msg').textContent = e.message; } finally { btn.disabled = false; }
+  catch (e) {
+    $('#e-msg').textContent = e.message;
+    if (e.data && e.data.saved) { editNews(e.data.saved); $('#e-msg').textContent = 'Not saved yet. Read what changed at the top, then press Save changes again.'; }
+  } finally { btn.disabled = false; EDITING.saving = false; }
 }
 
 /* ───────────────────────── add data to an existing job ───────────────────────── */
@@ -5957,7 +5969,7 @@ async function loadFloor(keepWork, live) {
   renderFloor();
   if (WORK && !keepWork) openWork(WORK.job.id, true, live);
   else if (!WORK && !WORK_WANT && $('#v-rolls').classList.contains('on') && innerWidth > 1100) {   // a desktop with nothing picked yet: open the job at the top
-    const first = document.querySelector('#floor-cards .fc'); if (first) first.click();
+    const first = document.querySelector('#floor-cards .fc'); if (first) { first.click(); WHO.auto = WORK_WANT && WORK_WANT.id; }
   }
 }
 function renderFloor() {
@@ -6340,6 +6352,7 @@ function renderWork() {
         <button class="btn" onclick="window.open('/jobs/${j.id}/roll-sheet?print=1','_blank')" ${rolls.length ? '' : 'disabled'}>Print roll sheet</button>
         <button class="btn" onclick="openJob(${j.id})">Job details</button></div>
       ${holdBand(j, "workStatus('On Hold')")}${proofBand(j)}
+      <div class="who-open" id="w-who" hidden></div>
       <div class="wh-l2">${importantNotesHtml()}</div>
     </div>
     <div class="w-body2">
@@ -6347,7 +6360,7 @@ function renderWork() {
     </div>`;
   if (keepTop && $('.rlist')) $('.rlist').scrollTop = keepTop;
   if (document.querySelector('#work .w-hist')) loadJobHistory(j.id);
-  playFx($('#work'));
+  playFx($('#work')); whoTick();
 }
 
 /* Notes/history tabs of one roll's details, or of the whole job when it has no rolls. */
@@ -7631,7 +7644,7 @@ async function poll() {
 (async function start() {
   helpFromHash();
   try { await loadMeta(); await loadJobs(); loadFeed(); loadPriority(); loadAttention(); } catch (e) { toast('Could not reach the server: ' + e.message, true); }
-  setInterval(poll, 15000); poll();
+  setInterval(poll, 15000); poll(); whoStart();
   setInterval(() => document.querySelectorAll('[data-ago]').forEach(e => { e.textContent = ago(e.dataset.ago); }), 30000);
   setInterval(loadAttention, 300000);   // the clock alone can add lines (overnight, due soon)
 })();
