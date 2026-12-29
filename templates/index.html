@@ -2266,6 +2266,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
   <div class="m-foot"><button class="btn" onclick="closeOv('ov-tip')">Cancel</button><button class="btn primary" id="tip-save" onclick="tipSave(this)">Save tip</button></div>
 </div></div>
 
+{% include '_find_ticket.html' %}
 <div class="ov" id="ov-name"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="nm-title">
   <div class="m-head"><h2 id="nm-title">Who did this?</h2></div>
   <div class="m-body stack"><p id="nm-sub" style="margin:0;color:var(--muted);font-size:13.5px"></p>
@@ -2500,7 +2501,6 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
   </div>
   <div class="m-foot"><span class="msg" id="pi-msg" role="alert"></span><button class="btn" id="pi-close" onclick="closeOv('ov-pimport')">Cancel</button><button class="btn primary" id="pi-ok" onclick="proofImportRun(this)">Import</button></div>
 </div></div>
-{% include '_find_ticket.html' %}
 <!-- The app's question box, ask(). Last, so it opens above any other window. -->
 <div class="ov" id="ov-ask"><div class="modal narrow" role="alertdialog" aria-modal="true" aria-labelledby="ask-title" aria-describedby="ask-body">
   <div class="m-head"><h2 id="ask-title"></h2></div>
