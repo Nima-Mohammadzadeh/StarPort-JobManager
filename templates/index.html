@@ -164,6 +164,7 @@ table.jobs{width:100%;border-collapse:collapse}
 @media (max-width:760px){.tc-two{grid-template-columns:1fr}.tc-pic{height:300px}}
 .rdy-epc.i{width:112px;text-transform:uppercase}.rdy-epc::placeholder{text-transform:none}.rdy-bad{grid-column:2/-1;color:var(--red);font-size:13px;font-weight:600}.rdy-bad:empty{display:none}
 .rdy-btn{gap:7px}.rdy-t{display:block;border:0;background:none;font:inherit;font-size:12.5px;color:var(--muted);padding:0;margin-top:2px;cursor:pointer;text-align:left;text-decoration:underline dotted;text-underline-offset:3px}.rdy-t:hover{color:var(--accent)}
+.rdy-2nd.i{width:140px}
 #ov-ready .modal{width:min(680px,100%)}@media (min-width:640px){ #ov-ready .rdy-a{max-width:none;flex-wrap:nowrap}}#ov-ready .m-body{max-height:calc(calc(100vh / var(--z,1)) - 210px);overflow:auto}
 .rdy-c{font-size:12.5px;font-weight:600;border-radius:var(--r-pill);padding:1px 9px;background:var(--amber-soft);color:var(--amber)}.rdy-c.ok{background:var(--green-soft);color:var(--green)}
 .rdy-n{border-top:1px solid var(--line);color:var(--muted);padding:6px 12px}.rdy-n .i{flex:0 1 200px;min-width:0}
@@ -2002,6 +2003,8 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
         <div class="grid3"><label class="f">Default overage %<input class="i" id="s-ovg" type="number" min="0" max="100" step="0.5"></label>
           <label class="f">Archive completed jobs after (hours)<input class="i" id="s-autoarch" type="number" min="0" max="8760" step="1"><span class="hint">0 turns it off. Jobs marked Complete move to the Archive by themselves.</span></label>
           <label class="f"><span><input type="checkbox" id="s-autoarch-cx"> Archive cancelled jobs too</span><span class="hint">Cancelled jobs move to the Archive after the same number of hours without a change.</span></label></div>
+        <div><label class="pb-wait" style="margin:0"><input type="checkbox" id="s-first"> Ask a second person to look at the first label of a new or changed item</label>
+          <p class="d" style="margin:4px 0 0">Adds a check to Ready to run when the item was not found in Job Manager, or its size, inlay or proof changed since last time.</p></div>
         <div><button class="btn primary" onclick="saveShared(this)">Save shared settings</button></div>
       </div>
     </div>
@@ -3861,7 +3864,7 @@ function renderDrawer(keepRoll) {
       <button class="btn quiet x" onclick="closeDrawer()" aria-label="Close job details" title="Close (Esc)">✕</button></span>
     </div>`;
   $('#d-head').innerHTML = `
-    ${holdBand(j, 'holdEdit()')}${proofBand(j)}
+    ${holdBand(j, 'holdEdit()')}${firstBand(j)}${proofBand(j)}
     <dl class="jm-tiles">
       ${tile('Due', j.due_date ? dueHtml(j, localIso()) : '<span class="sub">Not set</span>')}
       ${tile(j.job_type === 'special' ? 'Quantity' : 'To encode', fmt(total_qty || j.quantity), (j.overage_pct ? `<small>incl. +${j.overage_pct}% overage</small>` : '') + (addedQty ? `<small>${fmt(baseQty)} + ${fmt(addedQty)} added</small>` : ''))}
@@ -3994,7 +3997,12 @@ function readyBtn(j, w, cls = '') {
   return `<button type="button" class="btn rdy-btn ${cls}" aria-haspopup="dialog" onclick="readyOpen('${w}', ${j.id})">${t.text} <span class="rdy-c ${t.ok ? 'ok' : ''}">${esc(t.count)}</span></button>`;
 }
 /* The jobs table's list has only the counts, so the window fetches the job. */
-const readyShort = j => j.ready && ['Pending', 'On Hold'].includes(j.status) ? `<button type="button" class="rdy-t" aria-haspopup="dialog" onclick="event.stopPropagation(); readyOpen('t', ${j.id})">${j.ready.done === j.ready.total ? 'Ready to run' : `${j.ready.done} of ${j.ready.total} ready`}</button>` : '';
+const readyShort = j => j.ready && ['Pending', 'On Hold'].includes(j.status) ? `<button type="button" class="rdy-t" aria-haspopup="dialog" onclick="event.stopPropagation(); readyOpen('t', ${j.id})"${j.ready.first ? ` title="${esc(j.ready.first.text)}"` : ''}>${j.ready.first && !j.ready.first.done ? `${j.ready.first.kind === 'new' ? 'First run' : 'Changed'}, ` : ''}${j.ready.done === j.ready.total ? 'Ready to run' : `${j.ready.done} of ${j.ready.total} ready`}</button>` : '';
+/* The item is new here, or not what it was last time, and nobody else has looked at the first label yet. */
+function firstBand(j) {
+  const f = j.ready && j.ready.first; if (!f || f.done) return '';
+  return `<div class="hold-band proof-band" role="status"><div><b>${esc(f.title)}</b>${esc(f.text)}.</div></div>`;
+}
 /* ready-logic:end */
 /* A line keeps its number when only the open ones are shown. */
 function readyLine(j, l, w) {
@@ -4011,6 +4019,7 @@ function readyLine(j, l, w) {
     if (l.compare) acts = btn('Compare', go('tcOpen'));
     else if (l.app) acts = btn(l.key === 'proof' && readyPicks(j) ? 'Choose proof' : RDY_FIX[l.key], go('readyFix')) + (l.options ? btn('Close by hand', go('readyHand'), 'quiet') : '');
     else if (l.input) acts = `<input class="i data rdy-epc" id="rdy-epc" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Last 5" aria-label="Last 5 of the sample's EPC" aria-describedby="rdy-epc-msg" value="${esc(RB.epc || '')}" oninput="RB.epc=this.value" onkeydown="if(event.key==='Enter'){event.preventDefault();readyTick('${w}','${l.key}',this.value)}">` + btn('Check', `readyTick('${w}','${l.key}',$('#rdy-epc').value)`);
+    else if (l.second) acts = `<input class="i rdy-2nd" id="rdy-2nd" list="dl-names" maxlength="40" autocomplete="off" placeholder="Who looked?" aria-label="Name of the second person" value="${esc(RB.second || '')}" oninput="RB.second=this.value">` + btn('Looks right', `readyTick('${w}','${l.key}',$('#rdy-2nd').value)`);
     else acts = l.options ? l.options.map(o => btn(esc(o), go('readyTick', o))).join('') : btn('Check', go('readyTick', ''));
     if (j.status !== 'On Hold') acts += btn('Hold for this', go('readyHold', l.hold_reason), 'quiet');
   }
@@ -5708,6 +5717,7 @@ async function syncTemplates(btn) {
 /* ───────────────────────── settings ───────────────────────── */
 async function loadSettings() {
   await loadMeta(); const s = META.settings;
+  $('#s-first').checked = s.first_run_checks;
   $('#s-operator').value = operator(); $('#s-btw').value = s.btw_template_dir; $('#s-pics').value = s.template_pictures_dir; $('#s-picbt').checked = s.template_pictures_bartender; $('#s-picmake').checked = s.template_pictures_make; picSwitch(); $('#s-prooflook').checked = s.proof_files_look; $('#s-ovg').value = s.default_overage_pct; $('#s-autoarch').value = s.auto_archive_hours; $('#s-autoarch-cx').checked = s.auto_archive_cancelled;
   $('#s-bdir').value = s.backup_dir; $('#s-bint').value = s.backup_interval_hours; $('#s-bkeep').value = s.backup_keep; $('#s-bauto').value = s.backup_auto ? '1' : '0';
   $('#s-printers').value = s.printers || ''; $('#s-encoders').value = s.encoders || '';
@@ -5749,7 +5759,7 @@ function setSettingsSection(k) {
 const picSwitch = () => { $('#s-picmake').disabled = !$('#s-picbt').checked; };
 async function saveShared(btn) {
   btn.disabled = true;
-  try { await api('/api/settings', {method: 'POST', body: {btw_template_dir: $('#s-btw').value.trim(), template_pictures_dir: $('#s-pics').value.trim(), template_pictures_bartender: $('#s-picbt').checked, template_pictures_make: $('#s-picmake').checked, proof_files_look: $('#s-prooflook').checked, default_overage_pct: $('#s-ovg').value || 0, auto_archive_hours: $('#s-autoarch').value === '' ? 32 : $('#s-autoarch').value, auto_archive_cancelled: $('#s-autoarch-cx').checked}}); await loadMeta(); toast('Shared settings saved'); }
+  try { await api('/api/settings', {method: 'POST', body: {first_run_checks: $('#s-first').checked, btw_template_dir: $('#s-btw').value.trim(), template_pictures_dir: $('#s-pics').value.trim(), template_pictures_bartender: $('#s-picbt').checked, template_pictures_make: $('#s-picmake').checked, proof_files_look: $('#s-prooflook').checked, default_overage_pct: $('#s-ovg').value || 0, auto_archive_hours: $('#s-autoarch').value === '' ? 32 : $('#s-autoarch').value, auto_archive_cancelled: $('#s-autoarch-cx').checked}}); await loadMeta(); toast('Shared settings saved'); }
   catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
 }
 async function saveEncoders() {

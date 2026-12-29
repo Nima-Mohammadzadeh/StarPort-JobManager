@@ -167,6 +167,7 @@ class JM:
             assert os.path.samefile(os.path.dirname(m.__file__), self.root), f"{m.__name__} is not this install's own: {m.__file__}"
         self.config.validate_and_prepare()
         self.app.init_db(create=True)          # a new install, made on purpose
+        self.first_runs(False)
         self.SS.set_journal_dir(self.backups)
         return self
 
@@ -183,6 +184,12 @@ class JM:
         conn.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('backup_dir', ?)", (self.backups,))
         conn.commit(); conn.close()
         os.makedirs(self.backups, exist_ok=True)
+
+    def first_runs(self, on):
+        """The second look at the first label of a new item (first_run.py). Off here, or every job of every test would ask."""
+        conn = self.app.get_db()
+        conn.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('first_run_checks', ?)", ("1" if on else "0",))
+        conn.commit(); conn.close()
 
     def upc(self, n):
         return _upc(n)
