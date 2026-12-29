@@ -22,6 +22,22 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Roll tracking: a lined-up roll has its printer already picked, and finishing a roll says what is next on that printer.
 - Roll tracking: starting a roll asks for the ribbon and the first tag. Scan the tag, or type the last 5 of its EPC; a tag from another roll or job is refused. A check that can't be done is skipped with a reason. The job's history keeps what was checked.
 - Settings, Printers: a switch to turn the roll start checks off.
+- Inventory: a page under Roll tracking with two sections, **Ribbon** and **Inlays**, showing the rolls on hand and when to reorder. In, Out and typed counts are kept with the name set on that PC. **Export to Excel** saves the stock and history of both.
+- Inventory counts itself: completing a roll takes off the ribbon and inlays it used, damaged labels included. Reopening the roll puts them back. Fill in **Inlays on a roll** once for each inlay to have it taken off.
+- Inventory shows what the open jobs still need. A job that will run short of ribbon or inlays says so in its details, in Roll tracking and in Needs attention.
+- Settings > Suggestions box: anyone can send an idea or a problem, with or without a name. The suggestions hub lists the open ones. Complete saves who worked on it and when. Clear drops one, and it can be put back for 30 days.
+- Tools: Fill from ticket # copies a job's details into Print roll sheet, or picks the job in Encoding database so its recorded serials are used. The job doesn't change.
+
+### Changed
+- The first start after this update upgrades the database to version 19 and saves a copy of it first. 4.2.0 and older can't open the upgraded database.
+- Backup zips can't be downloaded through Job Manager, and the backup folder can't be set inside the job folders.
+
+### Fixed
+- Roll tracking: opening a job during a background refresh could switch back to the job before it.
+
+## [4.2.0] - 2026-12-29
+
+### Added
 - Templates: pictures also come from the Template Pictures folder. BarTender on the host PC can also make missing ones. That is off until you switch it on in Settings.
 - Proof builder: the label is drawn in the print color, on screen and on the proof. A color other than black is also named in the proof's details.
 - Proof builder: pick the print color by Pantone number from a list your team fills in, with its screen color and the ribbon to print it with. The label is drawn in that color and the proof names it.
@@ -31,20 +47,13 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Proofs: search by job number or ticket number. It finds that customer's proof.
 - Settings, Inlays has 273 more inlays with their antenna drawings, from Alien, Avery, BoingTech, BeonTag, Hana, Identiv, Laxcen, SML, Tageos and others, and a box to find one by name. Inlays already on the list keep their name, size and drawing.
 - The Inlay boxes on jobs, proofs and the stock list offer every inlay on that list. The ones already used on jobs or in the stock list come first.
-- Inventory: a page under Roll tracking with two sections, **Ribbon** and **Inlays**, showing the rolls on hand and when to reorder. In, Out and typed counts are kept with the name set on that PC. **Export to Excel** saves the stock and history of both.
-- Inventory counts itself: completing a roll takes off the ribbon and inlays it used, damaged labels included. Reopening the roll puts them back. Fill in **Inlays on a roll** once for each inlay to have it taken off.
-- Inventory shows what the open jobs still need. A job that will run short of ribbon or inlays says so in its details, in Roll tracking and in Needs attention.
-- Settings > Suggestions box: anyone can send an idea or a problem, with or without a name. The suggestions hub lists the open ones. Complete saves who worked on it and when. Clear drops one, and it can be put back for 30 days.
-- Tools: Fill from ticket # copies a job's details into Print roll sheet, or picks the job in Encoding database so its recorded serials are used. The job doesn't change.
 
 ### Changed
 - Templates: the page opens on pictures, newest first, and each card says when the file was last changed. The list view has a Last modified column. Customers on the left have initials and when they were last updated. The Folders switch only shows when templates are kept in folders.
 - Proofs are always one page. Passwords, print settings and notes print under the other details instead of on a second page.
-- The first start after this update upgrades the database to version 19 and saves a copy of it first. 4.1.0 and older can't open the upgraded database.
-- Backup zips can't be downloaded through Job Manager, and the backup folder can't be set inside the job folders.
+- The first start after this update upgrades the database to version 18 and saves a copy of it first. 4.1.0 and older can't open the upgraded database.
 
 ### Fixed
-- Roll tracking: opening a job during a background refresh could switch back to the job before it.
 - Templates: the customer list reads the team's naming, Customer_UPC_LabelSize and Customer_NoUPC_LabelSize. Before, almost every template was listed under Other, and a job's saved copy (JOB-0104 - ...) showed as its own customer. Names that follow no pattern go by a known customer name at the start, or by the jobs that used the file or its UPC.
 - New job and Batch add: files named Customer_UPC_LabelSize now count as versions of the same label as older "Customer - UPC" files, so the newest one is picked.
 
