@@ -21,6 +21,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - On that copy, mark the rolls you finish. They are kept on that PC. When Job Manager is back it shows them for a check, then saves them as done with your name and the time.
 - When Job Manager stops answering, the screens offer that copy. Settings, This PC has its address to bookmark.
 
+## [4.2.1] - 2026-12-29
+
 ### Changed
 - Pages and lists are sent compressed, so they load faster on other PCs. The Jobs page goes from about 620 KB to 170 KB.
 
