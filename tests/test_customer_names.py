@@ -166,7 +166,7 @@ def test_proofs_filed_under_either_name_are_theirs(jm, cl):
     assert got(customer="Northwind") == got(q="Northwind") == [theirs]
     assert cl.get("/api/proofs").get_json()["customers"] == ["Northwind", "Someone Else"]
     with jm.app.DB.connect() as conn:
-        assert lib.taken(conn, "Northwind", jm.upc(1)) == theirs             # a new version, not a second proof
+        assert lib.proof_of(conn, "Northwind", jm.upc(1)) == theirs             # a new version, not a second proof
 
 
 def test_templates_named_after_the_old_name_are_still_found(jm, cl):

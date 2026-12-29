@@ -164,7 +164,7 @@ def _check_pdf(pdf):
         raise ProofError("That file is not a PDF.")
 
 
-def taken(conn, customer, item):
+def proof_of(conn, customer, item):
     """The id of the proof this customer already has for the item, under any of their joined names, or None."""
     return next((i for n in NAMES.spellings(customer) if (i := _taken(conn, n, item))), None)
 
@@ -302,7 +302,7 @@ def add_proof(conn, fields, pdf, who, now, note=""):
     if not f.get("customer") or not f.get("item"):
         raise ProofError("A proof needs a customer and an item.")
     _check_pdf(pdf)
-    if taken(conn, f["customer"], f["item"]):
+    if proof_of(conn, f["customer"], f["item"]):
         raise ProofError(DUPLICATE, 409)
     if not f.get("kind"):
         f["kind"] = "upc" if re.fullmatch(r"\d{12,13}", f["item"]) else "item"
@@ -558,7 +558,7 @@ def save_draft(conn, proof_id, spec, base, who, now, request=None):
         raise ProofError("Enter the customer and a UPC, item number or description before saving.")
     ts = _ts(now)
     if proof_id is None:
-        other = taken(conn, f["customer"], f["item"])
+        other = proof_of(conn, f["customer"], f["item"])
         if other:
             raise ProofError(DUPLICATE, 409, proof_id=other)
         f = {k: f.get(k) for k in FIELDS}
