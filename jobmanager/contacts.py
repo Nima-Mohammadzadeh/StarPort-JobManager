@@ -11,7 +11,6 @@ the board has no shift times, now() says None and the page shows both shifts.
 This file sends nothing. The page only copies a message.
 """
 import json
-import re
 
 try:
     from jobmanager import crew as CREW
@@ -75,7 +74,8 @@ def clean(raw) -> dict:
          "note": _text(raw, "note", NOTE_MAX, "The note")}
     if not c["name"]:
         raise ContactError("Enter a name")
-    if c["email"] and not re.fullmatch(r"[^@\s,;]+@[^@\s,;]+", c["email"]):
+    before, _, after = c["email"].partition("@")
+    if c["email"] and (not before or not after or any(x in before + after for x in "@,; ")):
         raise ContactError("That email doesn't look right. Enter one address.")
     return c
 

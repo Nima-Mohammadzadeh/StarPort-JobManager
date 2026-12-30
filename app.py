@@ -4990,7 +4990,7 @@ def api_who_ask_save():
             c = CONTACTS.change(conn, d.get("was"), d.get("now"))
         except CONTACTS.ContactError as e:
             conn.rollback()
-            return err(str(e), e.status)
+            return err(explain(e), e.status)
         log_activity(conn, "edited", None, f"changed who to ask: {CONTACTS.ROLE_NAMES[c['role']]}")
         conn.commit()
         return jsonify({"success": True, "people": CONTACTS.people(conn)})

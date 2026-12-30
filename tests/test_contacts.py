@@ -39,7 +39,7 @@ def test_add_change_and_remove(jm, web):
 
 @pytest.mark.parametrize("bad", [
     {"role": "boss"}, {"role": ["lead"]}, {"name": " "}, {"name": 5}, {"name": "x" * 61}, {"shift": "noon"}, {"shift": ["day"]},
-    {"email": "ann"}, {"email": "a@b.com; c@d.com"}, {"phone": {"a": 1}}, {"note": "x" * 81}])
+    {"email": "ann"}, {"email": "a@b.com; c@d.com"}, {"email": "a@"}, {"email": "@b.com"}, {"email": "a@b@c"}, {"phone": {"a": 1}}, {"note": "x" * 81}])
 def test_a_contact_that_cannot_be_used_is_refused(web, bad):
     assert save(web, None, {**ANN, **bad}).status_code == 400
     assert people(web) == []
