@@ -36,7 +36,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Roll tracking: a box above the rolls shows the last RFID calibration that passed for the job's inlay on each printer: antenna, slide position, tag position and the name the settings were saved under. **Record calibration** saves a new one. You still run the calibration.
 
 ### Changed
-- The first start after this update upgrades the database to version 19 and saves a copy of it first. 4.2.0 and older can't open the upgraded database.
+- The first start after this update upgrades the database to version 19 and saves a copy of it first. 4.3.0 and older can't open the upgraded database.
 
 ### Fixed
 - Roll tracking: opening a job during a background refresh could switch back to the job before it.
