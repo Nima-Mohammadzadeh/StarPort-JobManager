@@ -108,11 +108,18 @@ function daySkip() {
   else closeOv('ov-day');
 }
 function dayDone() {
-  lsSet('jm_day', localIso()); lsSet('jm_day_used', Date.now()); closeOv('ov-day'); dayShow();
+  lsSet('jm_day', localIso()); lsSet('jm_day_used', Date.now()); closeOv('ov-day'); dayShow(true);
   if ($('#v-rolls').classList.contains('on') && WORK && !workBusy()) renderWorkKeep();
 }
-function dayShow() {
+/* Other screens that mark things as yours listen for jm-person. It comes before the new person's settings are put on.
+   detail.switched: someone else is on this PC now (picked, skipped, or set in Settings). Otherwise only the name changed:
+   one thing signed with another name, or a change made in another tab. */
+let DAY_SHOWN = operator(), DAY_ON = dayPerson();
+function dayShow(picked) {
   const who = operator(); $('#day-who').textContent = who || 'No name'; $('#day-btn').title = who ? `${who} is on this PC. Press to switch.` : 'Press to pick who is on this PC';
+  const switched = picked === true && who !== DAY_ON;
+  if (switched) DAY_ON = who;
+  if (switched || who !== DAY_SHOWN) { DAY_SHOWN = who; document.dispatchEvent(new CustomEvent('jm-person', {detail: {switched}})); }
 }
 function setDayAlways(on) { lsSet('jm_day_always', on ? '0' : '1'); toast(on ? 'This PC asks who is on it each day' : 'This PC keeps its name'); }
 
