@@ -5697,7 +5697,7 @@ function saveOperator(inp) {
   const m = $('#s-operator-msg');
   try { if (v) localStorage.setItem('jm_operator', v); else localStorage.removeItem('jm_operator'); }
   catch (_) { m.className = 'fieldmsg bad'; m.textContent = 'This browser would not save the name.'; return; }
-  dayShow(); if (v) dayLoadPerson(v); else dayDrop('jm_person');
+  dayShow(true); if (v) dayLoadPerson(v); else dayDrop('jm_person');
   m.className = 'fieldmsg ok'; m.textContent = v ? `Saved. Actions on this PC are offered as ${v}.` : 'Cleared. The app will ask for a name each time.';
 }
 /* sections-logic:start */
