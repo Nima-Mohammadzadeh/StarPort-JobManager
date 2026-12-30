@@ -241,9 +241,9 @@ table.jobs{width:100%;border-collapse:collapse}
 .stockmsg .addstk{display:inline-block;margin-left:6px;padding:1px 10px;border-radius:var(--r-sm);border:1px solid var(--accent);text-decoration:none;font-weight:600}
 .stk-pending td{background:var(--amber-soft)}
 .closed-warn:empty{display:none}.closed-warn{background:var(--amber-soft);color:var(--amber-ink);border-radius:var(--r);padding:8px 12px;font-size:13px;grid-column:1/-1}
-.closed-warn div{display:flex;gap:8px;margin-top:8px}
+.closed-warn div:empty{display:none}.closed-warn div{display:flex;gap:8px;margin-top:8px}
 #cd-list ul{list-style:none;margin:12px 0 0;padding:0;max-width:560px}#cd-list li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13.5px}
-#cd-list b{font-weight:600}
+#cd-list b{font-weight:600}.cd-shift{color:var(--muted);margin:0 10px}.cd-shift.overtime{color:var(--green)}
 .stk-tools{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin:10px 0}
 .tlist{border:1px solid var(--line);border-radius:var(--r);max-height:190px;overflow:auto;background:var(--surface)}
 .tlist label{display:flex;gap:8px;align-items:flex-start;padding:6px 10px;border-bottom:1px solid #EEF1F1;cursor:pointer;font-size:13px}
@@ -1898,7 +1898,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <button data-sec="encoders" onclick="setSettingsSection('encoders')">Encoder names</button>
       <button data-sec="stock" onclick="setSettingsSection('stock')">Stock list</button>
       <button data-sec="inlays" onclick="setSettingsSection('inlays')">Inlays</button>
-      <button data-sec="closed" onclick="setSettingsSection('closed')">Closed days</button>
+      <button data-sec="closed" onclick="setSettingsSection('closed')">Closed and overtime</button>
       <button data-sec="shared" onclick="setSettingsSection('shared')">Shared settings</button>
       <button data-sec="import" onclick="setSettingsSection('import')">Import old app</button>
     </nav>
@@ -1990,12 +1990,17 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
         The first time you click Open folder, the browser asks to open Job Manager links. Tick Always allow.</p>
     </div>
     <div class="panel" data-sec="closed">
-      <h2>Closed days</h2>
-      <p class="d">Holidays and other days nobody works. Weekends are skipped already. A due date on a closed day gets a warning, Needs attention shows those jobs earlier, and holds don't count the day.</p>
+      <h2>Closed days and overtime</h2>
+      <p class="d"><b>Closed</b> is for holidays and other days off. <b>Overtime</b> is for a weekend or closed day that a shift works. Weekends are skipped already.</p>
+      <details class="more"><summary>About this</summary><p class="d">A due date on a closed day gets a warning, Needs attention shows those jobs earlier, and holds don't count the day.</p>
+      <p class="d">A day with one shift working still counts as a working day. New job only says which shift is closed. For Night shift, pick the day the shift starts.</p>
+      <p class="d">New job can offer an overtime day as the last working day before a closed day. Needs attention still shows jobs before the weekend. The app doesn't know hours, so overtime on a normal work day changes nothing.</p></details>
       <div class="stk-tools">
+        <label class="f">Type<select class="i" id="cd-kind"><option value="closed">Closed</option><option value="overtime">Overtime</option></select></label>
         <label class="f">Day<input class="i" id="cd-from" type="date"></label>
         <label class="f">Last day, if more than one<input class="i" id="cd-to" type="date"></label>
-        <label class="f" style="flex:0 1 220px">Name (optional)<input class="i" id="cd-name" maxlength="60" placeholder="e.g. Inventory day" autocomplete="off" onkeydown="if (event.key === 'Enter') $('#cd-add').click()"></label>
+        <label class="f">Shift<select class="i" id="cd-shift"><option value="both">Day and Night shift</option><option value="day">Day shift</option><option value="night">Night shift</option></select></label>
+        <label class="f" style="flex:0 1 150px">Name (optional)<input class="i" id="cd-name" maxlength="60" placeholder="e.g. Inventory day" autocomplete="off" onkeydown="if (event.key === 'Enter') $('#cd-add').click()"></label>
         <button class="btn primary" id="cd-add" onclick="closedAdd(this)">Add</button>
       </div>
       <div class="fieldmsg" id="cd-msg" role="alert"></div>
@@ -5729,30 +5734,44 @@ async function savePrinters() {
 }
 function copyPlain(btn) { return copyAndSay(btn.dataset.path, 'Path copied'); }
 /* closed-days-logic:start */
-/* The days the team is closed (Settings, Closed days): the due date warning and its button (tests/closed_days_test.js).
-   list: [{from, to, name}] with YYYY-MM-DD dates. Weekends are never working days but don't warn: only listed days do. */
-const closedOn = (iso, list) => (list || []).find(c => c.from <= iso && iso <= c.to) || null;
+/* Closed and overtime days (Settings): the due date warning and its button (tests/closed_days_test.js).
+   list: [{from, to, kind, shift, name}] with YYYY-MM-DD dates; kind is closed or overtime, shift is both, day or night.
+   Both shifts work Monday to Friday. Closed takes a shift off, overtime puts it on, and overtime wins. A day with one
+   shift working is a working day. A weekend that isn't listed as closed doesn't warn. */
+const SHIFT_NAMES = {both: 'Day and Night shift', day: 'Day shift', night: 'Night shift'};
+const daysOn = (iso, list, kind) => (list || []).filter(c => c.kind === kind && c.from <= iso && iso <= c.to);
+function dayShifts(iso, list) {   // {works: the shifts working, overtime: only because of overtime}
+  const has = (kind, s) => daysOn(iso, list, kind).some(c => c.shift === s || c.shift === 'both');
+  const weekend = [0, 6].includes(new Date(iso + 'T12:00:00Z').getUTCDay()), usual = s => !weekend && !has('closed', s), all = ['day', 'night'];
+  return {works: all.filter(s => usual(s) || has('overtime', s)), overtime: !all.some(usual) && all.some(s => has('overtime', s))};
+}
 function lastWorkDay(iso, list) {   // the last working day before iso
-  const d = new Date(iso + 'T12:00:00Z');
-  do d.setUTCDate(d.getUTCDate() - 1); while ([0, 6].includes(d.getUTCDay()) || closedOn(d.toISOString().slice(0, 10), list));
-  return d.toISOString().slice(0, 10);
+  const d = new Date(iso + 'T12:00:00Z'), at = () => d.toISOString().slice(0, 10);
+  do d.setUTCDate(d.getUTCDate() - 1); while (!dayShifts(at(), list).works.length);
+  return at();
 }
 function closedDate(iso, opts) {   // "Friday, Jan 1", with the year when it isn't today's
   return new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', {timeZone: 'UTC', month: 'short', day: 'numeric', ...opts});
 }
-/* null when the date is fine or already past, else {text, use}: use is null when the last working day before it is past too. */
+/* null when the date is fine or already past, else {text, use}: use is null when the last working day before it is
+   past too. note: one shift still works that day, so there is nothing to change. */
 function closedWarn(iso, list, today) {
-  const c = /^\d{4}-\d{2}-\d{2}$/.test(iso || '') && iso >= today ? closedOn(iso, list) : null; if (!c) return null;
-  const last = lastWorkDay(iso, list), day = {weekday: 'long'};
-  return {use: last >= today ? last : null, text: `We are closed ${closedDate(iso, day)}${c.name ? ` (${c.name})` : ''}. `
-    + (last >= today ? `The last working day before it is ${last === today ? 'today' : closedDate(last, day)}.` : 'There is no working day left before it.')};
+  const off = /^\d{4}-\d{2}-\d{2}$/.test(iso || '') && iso >= today ? daysOn(iso, list, 'closed') : []; if (!off.length) return null;
+  const {works, overtime} = dayShifts(iso, list), day = {weekday: 'long'}, names = [...new Set(off.map(c => c.name).filter(Boolean))].join(', ');
+  const when = closedDate(iso, day) + (names ? ` (${names})` : ''), covers = s => off.some(c => c.shift === s || c.shift === 'both');
+  if (works.length === 2 || !works.length && !(covers('day') && covers('night'))) return null;
+  if (works.length) return {use: null, note: true, text: `${SHIFT_NAMES[works[0] === 'day' ? 'night' : 'day']} is closed ${when}. ${SHIFT_NAMES[works[0]]} is working${overtime ? ' overtime' : ''}.`};
+  const last = lastWorkDay(iso, list), l = dayShifts(last, list), one = l.works.length === 1 ? SHIFT_NAMES[l.works[0]] : '';
+  if (last < today) return {use: null, text: `We are closed ${when}. There is no working day left before it.`};
+  return {use: last, text: `We are closed ${when}. The last working day before it is ${last === today ? 'today' : closedDate(last, day)}.`
+    + (l.overtime ? ` That is an overtime day${one ? ' for ' + one : ''}.` : one ? ` Only ${one} works that day.` : '')};
 }
 /* closed-days-logic:end */
 const closedList = () => (META && META.settings.closed_days) || [];
 /* The warning under a due date box. It never stops a save. Keep hides it until the date changes. */
 function closedCheck(k) {
   const inp = $(`#${k}-due` + (k === 'e' ? '_date' : '')), box = $(`#${k}-closed`), w = inp.value === box.dataset.kept ? null : closedWarn(inp.value, closedList(), localIso());
-  const html = w ? `<span>${esc(w.text)}</span><div>${w.use ? `<button type="button" class="btn sm primary" data-use="${w.use}">Use ${closedDate(w.use)}</button>` : ''}<button type="button" class="btn sm" data-keep>Keep ${closedDate(inp.value)}</button></div>` : '';
+  const html = w ? `<span>${esc(w.text)}</span><div>${w.use ? `<button type="button" class="btn sm primary" data-use="${w.use}">Use ${closedDate(w.use)}</button>` : ''}${w.note ? '' : `<button type="button" class="btn sm" data-keep>Keep ${closedDate(inp.value)}</button>`}</div>` : '';
   if (box.dataset.html !== html) { box.dataset.html = html; box.innerHTML = html; }   // unchanged: keep the buttons, one may have focus
 }
 function closedOpen(k) { delete $(`#${k}-closed`).dataset.kept; closedCheck(k); }
@@ -5769,13 +5788,13 @@ function closedOpen(k) { delete $(`#${k}-closed`).dataset.kept; closedCheck(k); 
 async function closedFresh(then) {
   try { const m = await api('/api/meta'); META.settings.closed_days = m.settings.closed_days; then(); } catch (_) {}
 }
-/* Settings, Closed days */
+/* Settings, Closed days and overtime */
 function closedDraw() {
   const today = localIso(), year = today.slice(0, 4), list = closedList();
   const day = iso => closedDate(iso, {weekday: 'short', ...(iso.slice(0, 4) === year ? {} : {year: 'numeric'})});
-  const row = (c, i) => `<li><span><b>${day(c.from)}${c.to > c.from ? ' to ' + day(c.to) : ''}</b>${c.name ? ' ' + esc(c.name) : ''}</span><button type="button" class="btn sm" data-i="${i}" aria-label="Remove ${esc(day(c.from) + ' ' + c.name)}">Remove</button></li>`;
+  const row = (c, i) => `<li><span><b>${day(c.from)}${c.to > c.from ? ' to ' + day(c.to) : ''}</b><span class="cd-shift ${c.kind}">${c.kind === 'overtime' ? 'Overtime' : 'Closed'}, ${SHIFT_NAMES[c.shift]}</span>${esc(c.name)}</span><button type="button" class="btn sm" data-i="${i}" aria-label="Remove ${esc(day(c.from) + ' ' + c.kind + ' ' + SHIFT_NAMES[c.shift] + ' ' + c.name)}">Remove</button></li>`;
   const next = [], past = []; list.forEach((c, i) => (c.to < today ? past : next).push(row(c, i)));
-  $('#cd-list').innerHTML = (next.length ? `<ul>${next.join('')}</ul>` : '<p class="d">No closed days coming up. The app only skips weekends.</p>')
+  $('#cd-list').innerHTML = (next.length ? `<ul>${next.join('')}</ul>` : '<p class="d">Nothing coming up. The app only skips weekends.</p>')
     + (past.length ? `<details class="more"><summary>Already passed (${past.length})</summary><ul>${past.reverse().join('')}</ul></details>` : '');
 }
 /* change gets the newest list and returns the new one, so a day added on another PC a moment ago isn't lost. */
@@ -5788,15 +5807,15 @@ async function closedSave(change, done) {
   } catch (e) { m.className = 'fieldmsg bad'; m.textContent = e.message; return false; }
 }
 async function closedAdd(btn) {
-  const c = {from: $('#cd-from').value, to: $('#cd-to').value, name: $('#cd-name').value.trim()};
+  const c = {from: $('#cd-from').value, to: $('#cd-to').value, kind: $('#cd-kind').value, shift: $('#cd-shift').value, name: $('#cd-name').value.trim()};
   btn.disabled = true;
-  if (await closedSave(l => [...l, c], 'Closed day added')) { ['from', 'to', 'name'].forEach(k => $('#cd-' + k).value = ''); $('#cd-from').focus(); }
+  if (await closedSave(l => [...l, c], c.kind === 'overtime' ? 'Overtime added' : 'Closed day added')) { ['from', 'to', 'name'].forEach(k => $('#cd-' + k).value = ''); $('#cd-kind').value = 'closed'; $('#cd-shift').value = 'both'; $('#cd-from').focus(); }
   btn.disabled = false;
 }
 $('#cd-list').addEventListener('click', async e => {
   const b = e.target.closest('button[data-i]'); if (!b) return;
   const c = closedList()[+b.dataset.i]; b.disabled = true;
-  if (await closedSave(l => l.filter(x => !(x.from === c.from && x.to === c.to && x.name === c.name)), 'Closed day removed')) $('#cd-from').focus();
+  if (await closedSave(l => l.filter(x => !(x.from === c.from && x.to === c.to && x.kind === c.kind && x.shift === c.shift && x.name === c.name)), c.kind === 'overtime' ? 'Overtime removed' : 'Closed day removed')) $('#cd-from').focus();
   else b.disabled = false;
 });
 

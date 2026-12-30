@@ -5,7 +5,7 @@ import pytest
 
 from test_attention import _items, _mk, _reason
 
-NEW_YEAR = {"from": "2027-01-01", "to": "2027-01-01", "name": "New Year's Day"}      # a Friday
+NEW_YEAR = {"from": "2027-01-01", "to": "2027-01-01", "kind": "closed", "shift": "both", "name": "New Year's Day"}      # a Friday
 
 
 def _save(jm, days):
@@ -24,14 +24,20 @@ def test_list_starts_empty_and_is_kept_in_date_order(jm):
     assert _saved(jm) == []
     r = _save(jm, [{"from": "2027-05-31", "name": "  Memorial   Day "}, {"from": "2026-12-24", "to": "2026-12-28"}])
     assert r.status_code == 200
-    assert _saved(jm) == [{"from": "2026-12-24", "to": "2026-12-28", "name": ""},
-                          {"from": "2027-05-31", "to": "2027-05-31", "name": "Memorial Day"}]
+    assert _saved(jm) == [{"from": "2026-12-24", "to": "2026-12-28", "kind": "closed", "shift": "both", "name": ""},
+                          {"from": "2027-05-31", "to": "2027-05-31", "kind": "closed", "shift": "both", "name": "Memorial Day"}]
 
 
 @pytest.mark.parametrize("days,words", [
     ("2027-01-01", "could not be read"), ([5], "could not be read"), (None, "could not be read"),
     ([{"from": ""}], "Pick the day"), ([{"from": 5}], "Pick the day"), ([{"from": "2027-02-30"}], "isn't a date"),
     ([{"from": "2027-01-02", "to": "2027-01-01"}], "before the first"), ([{"from": "2027-01-01", "to": "2028-01-01"}], "Check the year"),
+    ([{"from": "2027-01-01", "kind": "half"}], "Pick Closed or Overtime"),
+    ([{"from": "2027-01-02", "kind": "overtime"}] * 2, "already on the list as overtime"),
+    ([{"from": "2027-01-01", "shift": "swing"}], "Pick Day shift"), ([{"from": "2027-01-01", "shift": ["day"]}], "Pick Day shift"),
+    ([{"from": "2027-01-01", "shift": "night"}] * 2, "already on the list for Night shift"),
+    ([{"from": "2026-12-28", "to": "2027-01-04", "shift": "day"}, {"from": "2026-12-29", "shift": "night"}, {"from": "2027-01-01", "shift": "day"}],
+     "January 1, 2027 is already on the list for Day shift"),
     ([NEW_YEAR, {"from": "2026-12-30", "to": "2027-01-02"}], "January 1, 2027 is already on the list")])
 def test_a_bad_list_is_refused_and_the_old_one_kept(jm, days, words):
     _save(jm, [NEW_YEAR])
@@ -94,3 +100,33 @@ def test_closed_days_do_not_count_on_a_hold(jm):
     from jobmanager import holds
     with jm.db.connect() as conn:
         assert "after 1 working day (" in holds.end(conn, a, "Sam", datetime(2027, 1, 4, 10, 0))
+
+
+def test_a_day_with_one_shift_working_is_a_working_day(jm):
+    a = _mk(jm, 1, [], status="Pending", due_date="2027-01-04")
+    night, day = ({"from": "2027-01-01", "shift": s} for s in ("night", "day"))
+    assert _save(jm, [night]).status_code == 200
+    assert a not in _due(jm, "2026-12-31 09:00:00")
+    assert _save(jm, [night, day]).status_code == 200                     # listed apart, but nobody works
+    assert a in _due(jm, "2026-12-31 09:00:00")
+
+
+def test_overtime_is_a_day_to_finish_by_but_never_hides_a_reminder(jm):
+    a = _mk(jm, 1, [], status="Pending", due_date="2027-01-04")           # Monday, closed; Saturday the 2nd is worked
+    assert _save(jm, [{"from": "2027-01-04"}, {"from": "2027-01-02", "kind": "overtime", "shift": "day"}]).status_code == 200
+    assert a not in _due(jm, "2026-12-30 09:00:00")
+    assert "finish it by Saturday" in _due(jm, "2026-12-31 09:00:00")[a][1]
+    assert "finish it today" in _due(jm, "2027-01-02 09:00:00")[a][1]
+    b = _mk(jm, 2, [], status="Pending", due_date="2027-01-04")
+    _save(jm, [{"from": "2027-01-02", "kind": "overtime"}])
+    assert b in _due(jm, "2027-01-01 09:00:00")                           # still on Friday, not first on Saturday
+    h = _mk(jm, 3, [], status="On Hold")
+    _reason(jm, h, "2027-01-01 09:00:00")
+    assert not [i for i in _items(jm, datetime(2027, 1, 2, 12, 0)) if i["kind"] == "hold"]
+
+
+def test_overtime_on_a_closed_day_opens_it(jm):
+    a = _mk(jm, 1, [], status="Pending", due_date="2027-01-01")
+    assert _save(jm, [NEW_YEAR, {"from": "2027-01-01", "kind": "overtime", "shift": "night"}]).status_code == 200
+    text, detail = _due(jm, "2026-12-31 09:00:00")[a]
+    assert text == "Due tomorrow and no roll has started" and "finish" not in detail

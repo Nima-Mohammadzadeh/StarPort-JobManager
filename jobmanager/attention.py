@@ -153,7 +153,7 @@ def _hold(jobs, rolls, conn, now):
 
 
 def _due(jobs, rolls, conn, now):
-    today, closed = now.date(), CLOSED.load(conn)
+    today, closed, extra = now.date(), CLOSED.load(conn), CLOSED.overtime(conn)
     nxt = next_working_day(today, closed)
     out = []
     for j in jobs:
@@ -163,13 +163,14 @@ def _due(jobs, rolls, conn, now):
         day = datetime.strptime(due, "%Y-%m-%d").date()
         # A range, not a set: a job due on the weekend still shows on Friday. One due on a closed day shows as early
         # as one due on the last working day before it.
-        finish = CLOSED.finish_by(day, closed)
-        if day < today or finish > nxt:
+        # Overtime days are left out here, so a job due after one still shows before the weekend.
+        if day < today or CLOSED.finish_by(day, closed) > nxt:
             continue
+        finish = CLOSED.finish_by(day, closed, extra)
         word = "today" if day == today else "tomorrow" if day == today + timedelta(days=1) else f"{day:%A}"
         if (day - today).days > 6:                       # "Monday" alone would be read as the one before
             word += f" {day:%m/%d}"
-        if day in closed:
+        if day in closed and day not in extra:
             word += ", a day we are closed,"
         rs = rolls.get(j["id"], [])
         if any(r["status"] != "pending" for r in rs):
