@@ -13,6 +13,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- A notice on every screen: write one line in Settings > Notices and it shows at the top of every PC until the time you choose. Each person presses Got it, and you see who has and who hasn't.
+
 ## [4.3.0] - 2026-12-29
 
 ### Added
