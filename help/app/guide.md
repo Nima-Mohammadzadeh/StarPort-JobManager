@@ -265,6 +265,24 @@ Lining up doesn't start a roll. In **Roll tracking**, a lined-up roll has its pr
 
 **Cleaning:** each column counts the labels and label jams since that printer was cleaned. It says **Clean soon**, then **Cleaning due**. Press **Cleaned** after you clean it and enter your name. Wrong printer? Press **Undo** the same day. A roll counts when it's completed. Your Encoding Lead sets the number of labels in **Settings**, **Printers**.
 
+### Who is on what {#crew}
+
+**Who is on what** shows who works on each printer, on rewind and as shift lead, for one shift. Everyone sees the same board.
+
+1. Pick the day and **Day shift** or **Night shift**. The arrows go to the shift before or after.
+2. Drag a name from **People** to a place, or press **Pick** on the place. One person can have more than one printer.
+3. To move someone, drag their name to another place. To take them off, press **×** or drag them back to **People**.
+
+**Same as** fills an empty shift with the people from the last time that shift was planned.
+
+- **Your places come first** on your PC, with the rolls on that printer and what is next. The app goes by the name in **Settings**, **This PC**.
+- **Nobody yet:** a printer with nobody on it has an orange dashed edge. It turns red when there are rolls on it or lined up for it.
+- **Not signed off:** the person has no pass in **Training** for something that place needs. It is only a warning. A printer needs Job ticket, Load and feed, Calibrate, BarTender, First article and Faults. The lead needs a level 3 sign-off. There is no sign-off for rewind.
+
+The names are the ones in **Training**. Press **Shift times** once to enter when each shift starts. Then the screen opens on the shift that is on, and Night shift stays under the day it started after midnight. A shift from before yesterday can't be changed.
+
+The board is only a plan. It doesn't start a roll or stop anyone from working.
+
 ### Start a roll {#roll-start}
 
 **Start** opens the checks for the roll. They pass in order:

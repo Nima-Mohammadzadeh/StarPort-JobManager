@@ -476,6 +476,12 @@ wi = post("/api/training/changes", {"which": "WI-ENC-504 Calibrate the media", "
                                     "place": "The binder at the encoding desk, page 41"})["changes"][0]["id"]
 post(f"/api/training/changes/{wi}/sign", {"person_id": crew["Sam"], "who": "Sam"})
 
+# Who is on what: Sam leads and runs P1, Alex (not signed off for everything) is on P2, Jo rewinds, and the other printers have nobody yet.
+post("/api/settings", {"shift_starts": "06:00 / 18:00"})
+on_now = c.get("/api/crew").get_json()
+for name, place, printer in (("Sam", "lead", ""), ("Sam", "printer", "P1"), ("Alex", "printer", "P2"), ("Jo", "rewind", "")):
+    post("/api/crew", {"day": on_now["day"], "shift": on_now["shift"], "person_id": crew[name], "to": {"place": place, "printer": printer}, "from": None})
+
 # A notice on every screen: Sam and Lee have pressed Got it.
 nt_end = f"{datetime.now() + timedelta(days=3):%Y-%m-%d}T17:00"
 post("/api/notices", {"body": "Use the new AXR1 rolls from today", "until": nt_end, "who": "Dana"})

@@ -87,6 +87,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Closeout report: when a job is completed, its report opens already written, with the customer PO, ticket, start and stop numbers, added labels and notes. Read it, fix anything and press Copy for email. A copy is kept with the job, and the job says so if something changes after that.
 - Whole job in one PDF, in the job's ⋯ menu: the proof and its approval, the checks, every roll with its times, names and printer, serial ranges, holds, notes and every change, with the proof itself at the end. It is marked internal. Where something was never recorded, it says so.
 - The same window makes a customer copy: the order, approved proof, sample check and complete rolls. It leaves out our company name, names, printers, notes and changes, and tells you first if the proof or a roll is left out.
+- Who is on what: a new screen with who works on each printer, on rewind and as shift lead, for each Day and Night shift. Drag a name to a place, or press Pick. Your own places come first on your PC, a printer with nobody on it stands out, and it warns when someone isn't signed off in Training for that work. It never stops anyone.
+- Who is on what: **Same as** copies the last plan for that shift, and **Shift times** sets when each shift starts for everyone.
 
 ### Changed
 - Proof builder: text made bigger or smaller on the label grows from its middle, so centered text stays centered.
