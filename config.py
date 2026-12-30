@@ -75,6 +75,7 @@ Z_IS_DEFAULT        = not _zdr          # no job-folder location set: folders st
 
 HOST = _get("server", "host", "0.0.0.0")
 PORT = int(_get("server", "port", "5050") or 5050)
+ADDRESS = _get("server", "address")          # the name other PCs open the app with; blank = this PC's name
 
 
 def validate_and_prepare():

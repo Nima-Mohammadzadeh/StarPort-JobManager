@@ -10,10 +10,10 @@ import sys
 PATH_TOOLS = {"Read", "Edit", "Write", "NotebookEdit", "Glob", "Grep"}
 SHELL_TOOLS = {"Bash", "PowerShell", "Monitor"}
 
-LIVE_SCRIPTS = {"app.py", "run.bat", "run.sh", "update.py", "update.bat", "revert.bat", "new_install.bat",
+LIVE_SCRIPTS = {"app.py", "launcher.py", "run.bat", "run.sh", "update.py", "update.bat", "revert.bat", "new_install.bat",
                 "seed_serials.py", "seed_serials.bat", "import_old.py", "import_old.bat",
                 "restore_backup.py", "restore_backup.bat"}
-LIVE_MODULES = {"app", "update", "seed_serials", "import_old", "restore_backup"}
+LIVE_MODULES = {"app", "launcher", "update", "seed_serials", "import_old", "restore_backup"}
 LIVE_FOLDERS = {"serial_registry", "backups"}
 
 SHARE = re.compile(r"(?<![a-z0-9])z:[\\/]|^z:$|^/(?:mnt/|cygdrive/)?z(?:/|$)|10\.44\.4\.15", re.I)
