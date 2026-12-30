@@ -13,6 +13,13 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Settings: a Closed days list for holidays and other days nobody works. It starts empty.
+- New job and Edit job: a due date on a closed day gets a warning with the last working day before it. Use that day or keep the date. Batch add shows the same warning on the row.
+
+### Changed
+- Needs attention: jobs due around a closed day show before it, and closed days don't count in how long a job has been on hold.
+
 ## [4.3.0] - 2026-12-29
 
 ### Added

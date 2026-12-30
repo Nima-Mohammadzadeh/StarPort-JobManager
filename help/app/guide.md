@@ -24,6 +24,8 @@ The list on **Jobs** shows what is stuck: rolls left running overnight, finished
 
 **Hidden** brings a line back early.
 
+Jobs due soon show one working day ahead. Weekends and the days listed in **Settings > Closed days** are skipped, so jobs due around a long weekend show before it.
+
 ### Job details {#job-details}
 
 Click a job to open it on the right.
@@ -43,6 +45,8 @@ Click a job to open it on the right.
 4. Leave **EPC filter value** on **1 - item sold at checkout**, unless the customer asks for another. A case label is usually **2 - full case**.
 5. Check the BarTender template it picked.
 6. Pick your name and press **Create job**.
+
+A due date on a day you are closed gets a warning. Press **Use** for the last working day before it, or **Keep** to leave the date.
 
 The filter value can't be changed after the job is made, because the data file already has it. Cancel the job and make a new one.
 
@@ -220,5 +224,6 @@ Mostly for the Encoding Lead.
 | Encoder names | The names encoders pick in Roll tracking and New job |
 | Stock list | Item codes with their label size and inlay |
 | Inlays | Every inlay with its antenna drawing for proofs, and the label size it fits. Find one by name |
+| Closed days | Holidays and other days nobody works. Add a day, or a first and last day |
 | Shared settings | Templates folder, default overage and when jobs archive |
 | Import old app | Bringing data over from the old app |

@@ -7,6 +7,8 @@ takes the hold time from the activity log.
 """
 from datetime import datetime, timedelta
 
+from jobmanager import closed_days as CLOSED
+
 REASONS = ["Material", "Missing info", "Proof", "Setup error", "Equipment", "Quality", "Customer change"]
 WAITING_MAX, NOTE_MAX = 60, 500
 NEEDED = "Choose a reason and who the job is waiting on. Refresh the page if you don't see these boxes."
@@ -27,27 +29,28 @@ def init_schema(conn):
 
 
 # ---------------------------------------------------------------- working days
-def next_working_day(day):
+# closed is the set of dates from closed_days.load().
+def next_working_day(day, closed=()):
     d = day + timedelta(days=1)
-    while d.weekday() >= 5:
+    while not CLOSED.is_working(d, closed):
         d += timedelta(days=1)
     return d
 
 
-def working_days(start, now):
-    """Whole working days between two times: Friday 14:00 to Monday 14:00 is 1. Holidays count as working days."""
-    n, t = 0, next_working_day(start)
+def working_days(start, now, closed=()):
+    """Whole working days between two times: Friday 14:00 to Monday 14:00 is 1. Listed closed days don't count."""
+    n, t = 0, next_working_day(start, closed)
     while t <= now:
-        n, t = n + 1, next_working_day(t)
+        n, t = n + 1, next_working_day(t, closed)
     return n
 
 
-def _lasted(held_at, now):
+def _lasted(held_at, now, closed):
     try:
         start = datetime.fromisoformat(str(held_at)[:19])
     except ValueError:
         return ""
-    n = working_days(start, now)
+    n = working_days(start, now, closed)
     if n:
         return f" after {n} working day{'s' if n > 1 else ''}"
     hours = int((now - start).total_seconds() // 3600)
@@ -134,4 +137,4 @@ def end(conn, job_id, who, now):
     if not row:
         return ""
     conn.execute("UPDATE job_holds SET ended_at=?, ended_by=? WHERE id=?", (f"{now:%Y-%m-%d %H:%M:%S}", who, row["id"]))
-    return f". Hold ended{_lasted(row['held_at'], now)} ({summary(row)})"
+    return f". Hold ended{_lasted(row['held_at'], now, CLOSED.load(conn))} ({summary(row)})"

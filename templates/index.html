@@ -240,6 +240,10 @@ table.jobs{width:100%;border-collapse:collapse}
 .fieldmsg a{color:var(--accent);cursor:pointer;text-decoration:underline}
 .stockmsg .addstk{display:inline-block;margin-left:6px;padding:1px 10px;border-radius:var(--r-sm);border:1px solid var(--accent);text-decoration:none;font-weight:600}
 .stk-pending td{background:var(--amber-soft)}
+.closed-warn:empty{display:none}.closed-warn{background:var(--amber-soft);color:var(--amber-ink);border-radius:var(--r);padding:8px 12px;font-size:13px;grid-column:1/-1}
+.closed-warn div{display:flex;gap:8px;margin-top:8px}
+#cd-list ul{list-style:none;margin:12px 0 0;padding:0;max-width:560px}#cd-list li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+#cd-list b{font-weight:600}
 .stk-tools{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin:10px 0}
 .tlist{border:1px solid var(--line);border-radius:var(--r);max-height:190px;overflow:auto;background:var(--surface)}
 .tlist label{display:flex;gap:8px;align-items:flex-start;padding:6px 10px;border-bottom:1px solid #EEF1F1;cursor:pointer;font-size:13px}
@@ -1894,6 +1898,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <button data-sec="encoders" onclick="setSettingsSection('encoders')">Encoder names</button>
       <button data-sec="stock" onclick="setSettingsSection('stock')">Stock list</button>
       <button data-sec="inlays" onclick="setSettingsSection('inlays')">Inlays</button>
+      <button data-sec="closed" onclick="setSettingsSection('closed')">Closed days</button>
       <button data-sec="shared" onclick="setSettingsSection('shared')">Shared settings</button>
       <button data-sec="import" onclick="setSettingsSection('import')">Import old app</button>
     </nav>
@@ -1983,6 +1988,18 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       </div>
       <p class="d" style="margin:10px 0 0">Run the downloaded file once. Windows may warn about a downloaded file; choose More info, then Run anyway.
         The first time you click Open folder, the browser asks to open Job Manager links. Tick Always allow.</p>
+    </div>
+    <div class="panel" data-sec="closed">
+      <h2>Closed days</h2>
+      <p class="d">Holidays and other days nobody works. Weekends are skipped already. A due date on a closed day gets a warning, Needs attention shows those jobs earlier, and holds don't count the day.</p>
+      <div class="stk-tools">
+        <label class="f">Day<input class="i" id="cd-from" type="date"></label>
+        <label class="f">Last day, if more than one<input class="i" id="cd-to" type="date"></label>
+        <label class="f" style="flex:0 1 220px">Name (optional)<input class="i" id="cd-name" maxlength="60" placeholder="e.g. Inventory day" autocomplete="off" onkeydown="if (event.key === 'Enter') $('#cd-add').click()"></label>
+        <button class="btn primary" id="cd-add" onclick="closedAdd(this)">Add</button>
+      </div>
+      <div class="fieldmsg" id="cd-msg" role="alert"></div>
+      <div id="cd-list"></div>
     </div>
     <div class="panel" data-sec="shared">
       <h2>Shared settings</h2>
@@ -2085,6 +2102,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
         <label class="f">Due date<input class="i" id="n-due" type="date"></label>
         <label class="f">PO #<input class="i" id="n-po" autocomplete="off"></label>
       </div>
+      <div class="closed-warn" id="n-closed" role="status"></div>
       <div class="fieldmsg" id="n-ticket-msg" style="margin-top:-6px"></div>
       <label class="f">Customer<input class="i" id="n-customer" list="dl-customers" autocomplete="off"></label>
       <label class="f">Item / description<input class="i" id="n-title" autocomplete="off"></label>
@@ -2164,6 +2182,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <label class="f">Job ticket #<input class="i" id="e-job_ticket"></label>
       <label class="f">Customer<input class="i" id="e-customer" list="dl-customers"></label>
       <label class="f">Due date<input class="i" id="e-due_date" type="date"></label>
+      <div class="closed-warn" id="e-closed" role="status"></div>
       <label class="f" style="grid-column:span 2">Item / description<input class="i" id="e-title_"></label>
       <label class="f">Label size<input class="i" id="e-label_size" list="dl-sizes"></label>
       <label class="f">Inlay type<input class="i" id="e-inlay_type" list="dl-inlays"></label>
@@ -4255,7 +4274,7 @@ function openEdit() {
   EDIT_FIELDS.forEach(f => $('#e-' + f).value = (f === 'ribbon' ? j.ribbon_text : j[f]) || ''); $('#e-title_').value = j.title || ''; $('#e-msg').textContent = '';
   $('#e-due_date').value = E_DUE = dueIso(j.due_date || '') || '';   // the box is blank unless it gets YYYY-MM-DD
   setRibbonFields('e', j.material, j.ribbon_color);
-  openOv('ov-edit');
+  closedOpen('e'); openOv('ov-edit'); closedFresh(() => closedCheck('e'));
 }
 async function saveEdit(btn) {
   const body = {title: $('#e-title_').value}; EDIT_FIELDS.forEach(f => body[f] = $('#e-' + f).value);
@@ -4786,8 +4805,8 @@ function openNewJob() {
   fillFilters(N('filter')); filterHint();
   njMark([]); N('files').value = ''; njFillNames(); N_TICKET_DUP = null; $('#n-ticket-msg').textContent = ''; setJobType('standard');
   renderTemplateMatch();
-  updateSummary(); openOv('ov-new'); setTimeout(() => N('ticket').focus(), 30);
-  api('/api/meta').then(m => { META.cdo_next = m.cdo_next; META.seq_next = m.seq_next; META.data_sheets = m.data_sheets; sheetsReload(); }).catch(() => {});   // the CDO series moves as jobs are made
+  closedOpen('n'); updateSummary(); openOv('ov-new'); setTimeout(() => N('ticket').focus(), 30);
+  api('/api/meta').then(m => { META.cdo_next = m.cdo_next; META.seq_next = m.seq_next; META.data_sheets = m.data_sheets; sheetsReload(); META.settings.closed_days = m.settings.closed_days; closedCheck('n'); }).catch(() => {});   // the CDO series moves as jobs are made
 }
 /* What the tag is on. Every job starts on the usual value; the hint says when this UPC's last job used another one. */
 const fillFilters = el => { el.innerHTML = META.epc_filters.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join(''); el.value = META.epc_filter_default; };
@@ -5112,6 +5131,7 @@ function batchCheck(rows, ctx) {
     });
     if (o.epc_filter && !/^[0-7]$/.test(o.epc_filter)) E('epc_filter', 'EPC filter must be a number from 0 to 7 (blank is 1)');
     else if (o.epc_filter && !o.upc) W('epc_filter', 'The EPC filter is only used with a UPC');
+    const cl = ctx.closed && o.due_date && ctx.closed(batchDate(o.due_date)); if (cl) W('due_date', cl.text);
     const t = (o.job_ticket || '').toLowerCase();
     if (t) {
       if (seen[t] !== undefined) E('job_ticket', `Ticket ${o.job_ticket} is also on row ${seen[t] + 1}`); else seen[t] = n;
@@ -5139,7 +5159,7 @@ function openBatch() {
   $('#b-table').style.width = (40 + 34 + BCOLS.reduce((t, c) => t + c.w + 6, 0)) + 'px';
   $('#b-head').innerHTML = '<th class="bn" scope="col">#</th>' + BCOLS.map(c => `<th scope="col" class="${c.req ? 'req' : ''}">${c.label}</th>`).join('') + '<th class="bx" aria-label="Remove row"></th>';
   if (!batchBodies().length) addBatchRows(8);
-  $('#b-msg').textContent = ''; njFillNames($('#b-by')); validateBatch(); openOv('ov-batch');
+  $('#b-msg').textContent = ''; njFillNames($('#b-by')); validateBatch(); openOv('ov-batch'); closedFresh(() => validateBatch(true));
 }
 const batchBodies = () => [...$('#b-table').tBodies];
 function addBatchRows(n) {
@@ -5214,7 +5234,7 @@ function batchRows() {   // every row in screen order; blank and already created
 }
 function batchNote(tb, html) { const n = tb.querySelector('tr.note'); n.hidden = !html; n.querySelector('.nt').innerHTML = html || ''; }
 function validateBatch(quiet) {
-  const rows = batchRows(), res = batchCheck(rows.map(r => r.o), {upcProblem, existing: BT.tickets, stock: (META && META.stock) || [], sheets: sheetDefs()});
+  const rows = batchRows(), res = batchCheck(rows.map(r => r.o), {upcProblem, existing: BT.tickets, stock: (META && META.stock) || [], sheets: sheetDefs(), closed: iso => closedWarn(iso, closedList(), localIso())});
   let ready = 0, bad = 0;
   rows.forEach(({tb, done}, i) => {
     if (done) return;
@@ -5658,6 +5678,7 @@ async function loadSettings() {
   $('#s-bdir').value = s.backup_dir; $('#s-bint').value = s.backup_interval_hours; $('#s-bkeep').value = s.backup_keep; $('#s-bauto').value = s.backup_auto ? '1' : '0';
   $('#s-printers').value = s.printers || ''; $('#s-encoders').value = s.encoders || '';
   loadDataPanel(); loadBackups(); showHelperState(); showPrintState();
+  closedDraw();
   setSettingsSection(pref('setsec', 'data'));
 }
 /* Default name on this PC: kept in this browser only, saved as soon as the box is left. */
@@ -5707,6 +5728,78 @@ async function savePrinters() {
   catch (e) { toast(e.message, true); }
 }
 function copyPlain(btn) { return copyAndSay(btn.dataset.path, 'Path copied'); }
+/* closed-days-logic:start */
+/* The days the team is closed (Settings, Closed days): the due date warning and its button (tests/closed_days_test.js).
+   list: [{from, to, name}] with YYYY-MM-DD dates. Weekends are never working days but don't warn: only listed days do. */
+const closedOn = (iso, list) => (list || []).find(c => c.from <= iso && iso <= c.to) || null;
+function lastWorkDay(iso, list) {   // the last working day before iso
+  const d = new Date(iso + 'T12:00:00Z');
+  do d.setUTCDate(d.getUTCDate() - 1); while ([0, 6].includes(d.getUTCDay()) || closedOn(d.toISOString().slice(0, 10), list));
+  return d.toISOString().slice(0, 10);
+}
+function closedDate(iso, opts) {   // "Friday, Jan 1", with the year when it isn't today's
+  return new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', {timeZone: 'UTC', month: 'short', day: 'numeric', ...opts});
+}
+/* null when the date is fine or already past, else {text, use}: use is null when the last working day before it is past too. */
+function closedWarn(iso, list, today) {
+  const c = /^\d{4}-\d{2}-\d{2}$/.test(iso || '') && iso >= today ? closedOn(iso, list) : null; if (!c) return null;
+  const last = lastWorkDay(iso, list), day = {weekday: 'long'};
+  return {use: last >= today ? last : null, text: `We are closed ${closedDate(iso, day)}${c.name ? ` (${c.name})` : ''}. `
+    + (last >= today ? `The last working day before it is ${last === today ? 'today' : closedDate(last, day)}.` : 'There is no working day left before it.')};
+}
+/* closed-days-logic:end */
+const closedList = () => (META && META.settings.closed_days) || [];
+/* The warning under a due date box. It never stops a save. Keep hides it until the date changes. */
+function closedCheck(k) {
+  const inp = $(`#${k}-due` + (k === 'e' ? '_date' : '')), box = $(`#${k}-closed`), w = inp.value === box.dataset.kept ? null : closedWarn(inp.value, closedList(), localIso());
+  const html = w ? `<span>${esc(w.text)}</span><div>${w.use ? `<button type="button" class="btn sm primary" data-use="${w.use}">Use ${closedDate(w.use)}</button>` : ''}<button type="button" class="btn sm" data-keep>Keep ${closedDate(inp.value)}</button></div>` : '';
+  if (box.dataset.html !== html) { box.dataset.html = html; box.innerHTML = html; }   // unchanged: keep the buttons, one may have focus
+}
+function closedOpen(k) { delete $(`#${k}-closed`).dataset.kept; closedCheck(k); }
+['n', 'e'].forEach(k => {
+  const inp = $(`#${k}-due` + (k === 'e' ? '_date' : '')), box = $(`#${k}-closed`);
+  inp.addEventListener('input', () => { delete box.dataset.kept; closedCheck(k); });
+  box.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.use) inp.value = b.dataset.use; else box.dataset.kept = inp.value;
+    closedCheck(k); inp.focus();
+  });
+});
+/* Another PC may have changed the list since this page loaded. */
+async function closedFresh(then) {
+  try { const m = await api('/api/meta'); META.settings.closed_days = m.settings.closed_days; then(); } catch (_) {}
+}
+/* Settings, Closed days */
+function closedDraw() {
+  const today = localIso(), year = today.slice(0, 4), list = closedList();
+  const day = iso => closedDate(iso, {weekday: 'short', ...(iso.slice(0, 4) === year ? {} : {year: 'numeric'})});
+  const row = (c, i) => `<li><span><b>${day(c.from)}${c.to > c.from ? ' to ' + day(c.to) : ''}</b>${c.name ? ' ' + esc(c.name) : ''}</span><button type="button" class="btn sm" data-i="${i}" aria-label="Remove ${esc(day(c.from) + ' ' + c.name)}">Remove</button></li>`;
+  const next = [], past = []; list.forEach((c, i) => (c.to < today ? past : next).push(row(c, i)));
+  $('#cd-list').innerHTML = (next.length ? `<ul>${next.join('')}</ul>` : '<p class="d">No closed days coming up. The app only skips weekends.</p>')
+    + (past.length ? `<details class="more"><summary>Already passed (${past.length})</summary><ul>${past.reverse().join('')}</ul></details>` : '');
+}
+/* change gets the newest list and returns the new one, so a day added on another PC a moment ago isn't lost. */
+async function closedSave(change, done) {
+  const m = $('#cd-msg'); m.className = 'fieldmsg'; m.textContent = '';
+  try {
+    const now = (await api('/api/meta')).settings.closed_days;
+    const r = await api('/api/settings', {method: 'POST', body: {closed_days: change(now)}});
+    META.settings.closed_days = r.settings.closed_days; closedDraw(); toast(done); loadAttention(); return true;
+  } catch (e) { m.className = 'fieldmsg bad'; m.textContent = e.message; return false; }
+}
+async function closedAdd(btn) {
+  const c = {from: $('#cd-from').value, to: $('#cd-to').value, name: $('#cd-name').value.trim()};
+  btn.disabled = true;
+  if (await closedSave(l => [...l, c], 'Closed day added')) { ['from', 'to', 'name'].forEach(k => $('#cd-' + k).value = ''); $('#cd-from').focus(); }
+  btn.disabled = false;
+}
+$('#cd-list').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-i]'); if (!b) return;
+  const c = closedList()[+b.dataset.i]; b.disabled = true;
+  if (await closedSave(l => l.filter(x => !(x.from === c.from && x.to === c.to && x.name === c.name)), 'Closed day removed')) $('#cd-from').focus();
+  else b.disabled = false;
+});
+
 /* backups-logic:start */
 /* The Backups health card: level, title and plain lines from /api/data/status (tests/backups_test.js). */
 const BK_TITLES = {ok: '✓ Backups are healthy', warn: '⚠ Backups need attention', bad: '✗ Backups are not safe'};

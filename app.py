@@ -57,6 +57,7 @@ from jobmanager.proofs import proof_files as PFILES
 from jobmanager.proofs import pantone as PANTONE
 from safe import explain, inside
 from jobmanager.output import rollprint as ROLLPRINT
+from jobmanager import closed_days as CLOSED
 from jobmanager import holds as HOLDS
 from jobmanager import job_proof as JPROOF
 import host_stop
@@ -371,6 +372,7 @@ def get_settings() -> dict:
         "encoders":              s.get("encoders", ""),
         "auto_archive_hours":    _number_setting(s, "auto_archive_hours"),
         "auto_archive_cancelled": s.get("auto_archive_cancelled", "1") == "1",
+        "closed_days":           CLOSED.parse(s.get(CLOSED.KEY)),
     }
 
 
@@ -4978,7 +4980,7 @@ def api_settings_save():
     data = json_body()
     allowed = {"btw_template_dir", "template_pictures_dir", "template_pictures_bartender", "template_pictures_make", "default_overage_pct", "backup_dir",
                "backup_interval_hours", "backup_auto", "backup_keep", "printers",
-               "encoders", "auto_archive_hours", "auto_archive_cancelled", "proof_files_look"}
+               "encoders", "auto_archive_hours", "auto_archive_cancelled", "proof_files_look", CLOSED.KEY}
     for k, label in (("backup_interval_hours", "Hours between backups"), ("backup_keep", "Backups to keep")):
         if data.get(k) not in (None, ""):
             try:
@@ -4989,6 +4991,8 @@ def api_settings_save():
                 return err(str(e))
     try:
         _overage(data.get("default_overage_pct"))
+        if CLOSED.KEY in data:
+            data[CLOSED.KEY] = json.dumps(CLOSED.clean(data[CLOSED.KEY]))
     except ValueError as e:
         return err(str(e))
     for k in ("btw_template_dir", "template_pictures_dir", "backup_dir"):
