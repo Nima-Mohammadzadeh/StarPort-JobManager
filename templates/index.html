@@ -425,6 +425,12 @@ table.tl-table{width:100%;border-collapse:collapse}
 .set-nav button{text-align:left;border:0;background:none;border-radius:var(--r-sm);font-weight:600;color:var(--muted);cursor:pointer}
 .set-nav button:hover{background:var(--sunk);color:var(--ink)}
 .set-nav button.on{background:var(--accent-soft);color:var(--accent-dark)}
+.setlog{list-style:none;margin:0 0 10px;padding:0}
+.setchg{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:13.5px}
+.setchg:first-child{border-top:0}
+.setchg-what{overflow-wrap:anywhere}
+.setchg-name{color:var(--muted);margin-right:4px}
+.setchg .meta{display:block;color:var(--muted);font-size:12px;margin-top:2px}
 .set-body{min-width:0}
 #v-settings .panel{display:none;max-width:none;padding:14px 18px;margin-bottom:12px}
 #v-settings .panel.show{display:block}
@@ -1572,6 +1578,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 <script src="/static/proofs/label-engine.js"></script>
 <script src="/static/proofs/label-fonts.js"></script>
 <script src="/static/changes.js"></script>
+<script src="/static/setting-changes.js"></script>
 </head>
 <body>
 <aside class="sidenav" id="sidenav" aria-label="Main">
@@ -1920,6 +1927,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <button data-sec="stock" onclick="setSettingsSection('stock')">Stock list</button>
       <button data-sec="inlays" onclick="setSettingsSection('inlays')">Inlays</button>
       <button data-sec="shared" onclick="setSettingsSection('shared')">Shared settings</button>
+      <button data-sec="changes" onclick="setSettingsSection('changes')">Changes</button>
       <button data-sec="import" onclick="setSettingsSection('import')">Import old app</button>
     </nav>
     <div class="set-body">
@@ -2025,6 +2033,11 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
           <label class="f"><span><input type="checkbox" id="s-autoarch-cx"> Archive cancelled jobs too</span><span class="hint">Cancelled jobs move to the Archive after the same number of hours without a change.</span></label></div>
         <div><button class="btn primary" onclick="saveShared(this)">Save shared settings</button></div>
       </div>
+    </div>
+    <div class="panel" data-sec="changes">
+      <h2>Changes</h2>
+      <p class="d">Who changed Backups, Printers, Encoder names or Shared settings, and what it was before. Put back returns the old value for everyone. Nobody signs in, so the name is the one set on that PC. Stock list changes are in the activity list on Jobs.</p>
+      <div id="set-log" aria-live="polite"></div>
     </div>
     <div class="panel" data-sec="stock" id="stock-tool">
       <h2>Stock list</h2>
@@ -5704,6 +5717,7 @@ async function loadSettings() {
   $('#s-operator').value = operator(); $('#s-btw').value = s.btw_template_dir; $('#s-pics').value = s.template_pictures_dir; $('#s-picbt').checked = s.template_pictures_bartender; $('#s-picmake').checked = s.template_pictures_make; picSwitch(); $('#s-prooflook').checked = s.proof_files_look; $('#s-ovg').value = s.default_overage_pct; $('#s-autoarch').value = s.auto_archive_hours; $('#s-autoarch-cx').checked = s.auto_archive_cancelled;
   $('#s-bdir').value = s.backup_dir; $('#s-bint').value = s.backup_interval_hours; $('#s-bkeep').value = s.backup_keep; $('#s-bauto').value = s.backup_auto ? '1' : '0';
   $('#s-printers').value = s.printers || ''; $('#s-encoders').value = s.encoders || '';
+  settingsFilled(s);
   loadDataPanel(); loadBackups(); showHelperState(); showPrintState();
   setSettingsSection(pref('setsec', 'data'));
 }
@@ -5738,19 +5752,20 @@ function setSettingsSection(k) {
   document.querySelectorAll('#v-settings .panel[data-sec]').forEach(el => el.classList.toggle('show', el.dataset.sec === k));
   if (k === 'stock') stockSearch();
   if (k === 'inlays') loadInlays();
+  if (k === 'changes') loadSettingChanges();
 }
 const picSwitch = () => { $('#s-picmake').disabled = !$('#s-picbt').checked; };
 async function saveShared(btn) {
   btn.disabled = true;
-  try { await api('/api/settings', {method: 'POST', body: {btw_template_dir: $('#s-btw').value.trim(), template_pictures_dir: $('#s-pics').value.trim(), template_pictures_bartender: $('#s-picbt').checked, template_pictures_make: $('#s-picmake').checked, proof_files_look: $('#s-prooflook').checked, default_overage_pct: $('#s-ovg').value || 0, auto_archive_hours: $('#s-autoarch').value === '' ? 32 : $('#s-autoarch').value, auto_archive_cancelled: $('#s-autoarch-cx').checked}}); await loadMeta(); toast('Shared settings saved'); }
+  try { await saveSettings('shared', {btw_template_dir: $('#s-btw').value.trim(), template_pictures_dir: $('#s-pics').value.trim(), template_pictures_bartender: $('#s-picbt').checked, template_pictures_make: $('#s-picmake').checked, proof_files_look: $('#s-prooflook').checked, default_overage_pct: $('#s-ovg').value || 0, auto_archive_hours: $('#s-autoarch').value === '' ? 32 : $('#s-autoarch').value, auto_archive_cancelled: $('#s-autoarch-cx').checked}, 'Shared settings saved'); }
   catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
 }
 async function saveEncoders() {
-  try { await api('/api/settings', {method: 'POST', body: {encoders: $('#s-encoders').value}}); await loadMeta(); $('#s-encoders').value = META.settings.encoders; toast('Encoder names saved'); ENCODERS_LOADED = false; await loadEncoders(); if (WORK) renderWorkKeep(); }
+  try { if (!await saveSettings('encoders', {encoders: $('#s-encoders').value}, 'Encoder names saved')) return; ENCODERS_LOADED = false; await loadEncoders(); if (WORK) renderWorkKeep(); }
   catch (e) { toast(e.message, true); }
 }
 async function savePrinters() {
-  try { await api('/api/settings', {method: 'POST', body: {printers: $('#s-printers').value}}); await loadMeta(); $('#s-printers').value = META.settings.printers; toast('Printers saved'); loadPrinters(); }
+  try { if (await saveSettings('printers', {printers: $('#s-printers').value}, 'Printers saved')) loadPrinters(); }
   catch (e) { toast(e.message, true); }
 }
 function copyPlain(btn) { return copyAndSay(btn.dataset.path, 'Path copied'); }
@@ -5805,7 +5820,7 @@ function showBackupStatus(b) {
 }
 async function saveBackup(btn) {
   btn.disabled = true;
-  try { await api('/api/settings', {method: 'POST', body: {backup_dir: $('#s-bdir').value, backup_interval_hours: $('#s-bint').value || 6, backup_keep: $('#s-bkeep').value || 60, backup_auto: $('#s-bauto').value}}); toast('Backup settings saved'); loadBackups(); loadDataPanel(); loadMeta(); }
+  try { await saveSettings('data', {backup_dir: $('#s-bdir').value, backup_interval_hours: $('#s-bint').value || 6, backup_keep: $('#s-bkeep').value || 60, backup_auto: $('#s-bauto').value}, 'Backup settings saved'); }
   catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
 }
 async function backupNow(btn) {

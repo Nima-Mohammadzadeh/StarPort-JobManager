@@ -61,6 +61,7 @@ import custom_sheets as CUSTOM                 # noqa: E402
 from jobmanager.output.generators import DATA_SHEETS             # noqa: E402
 from jobmanager import job_changes as CHANGES                        # noqa: E402
 from jobmanager import stock_parts as STOCK                          # noqa: E402
+from jobmanager import setting_changes as SETLOG                     # noqa: E402
 import migrations as MIG                       # noqa: E402
 from jobmanager import questions as ASK                              # noqa: E402
 from jobmanager.help import help_store as HELP_STORE                # noqa: E402
@@ -620,6 +621,7 @@ def _build_db(tmp, keep, plan):
         CUSTOM.init_schema(new)                   # the customer data sheets set up in Tools and the Help tips are made
         HELP_STORE._ensure(new)                   # when first used, not by a migration
         ASK.init_schema(new)                      # and the questions on jobs at every start
+        SETLOG.init_schema(new)                   # and who changed a setting at every start
         if plan["current_readable"]:
             cur = sqlite3.connect(config.DB_PATH); cur.row_factory = sqlite3.Row
         kept = []
@@ -655,6 +657,7 @@ def _build_db(tmp, keep, plan):
             # Settings: the current ones win (folder paths, schedule), job numbers never go back.
             for r in cur.execute("SELECT key, value FROM app_settings"):
                 new.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)", (r["key"], r["value"]))
+            SETLOG.restore(cur, new)
         top = 0
         for (num,) in list(new.execute("SELECT job_number FROM jobs")) + \
                 (list(cur.execute("SELECT job_number FROM jobs")) if cur else []):

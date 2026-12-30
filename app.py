@@ -70,6 +70,7 @@ from jobmanager import questions as ASK
 from jobmanager.output.checklist_generator import generate_checklist_html
 from jobmanager.lists import CUSTOMERS, LABEL_SIZES, RIBBONS
 from jobmanager import stock_parts as STOCK
+from jobmanager import setting_changes as SETLOG
 from jobmanager import ribbon as RIBBON
 import custom_sheets as CUSTOM
 from jobmanager import data_rolls as DATA_ROLLS
@@ -278,6 +279,7 @@ def init_db(create=False):
         v = MIG.version(conn)
         CHANGES.init_schema(conn)
         ASK.init_schema(conn)                # questions on jobs
+        SETLOG.init_schema(conn)             # who changed a setting
         CUSTOM.load_all(conn)                # customer data sheets set up in Tools
     print(f"  [DB]   ready (version {v}) → {DB_PATH}")
 
@@ -362,7 +364,11 @@ def _overage(value) -> float:
 
 def get_settings() -> dict:
     with DB.connect() as conn:
-        s = {r["key"]: r["value"] for r in conn.execute("SELECT key, value FROM app_settings")}
+        return _read_settings(conn)
+
+
+def _read_settings(conn) -> dict:
+    s = {r["key"]: r["value"] for r in conn.execute("SELECT key, value FROM app_settings")}
     return {
         "btw_template_dir":      s.get("btw_template_dir") or DEFAULT_TEMPLATE_DIR,
         "template_pictures_dir": s.get("template_pictures_dir", ""),
@@ -5121,7 +5127,33 @@ def help_pdf():
 
 @app.route("/api/settings", methods=["POST"])
 def api_settings_save():
-    data = json_body()
+    return _save_settings(json_body())
+
+
+@app.route("/api/settings/changes")
+def api_setting_changes():
+    limit = max(1, min(request.args.get("limit", 30, type=int) or 30, 2000))
+    with DB.connect() as conn:
+        items = SETLOG.lines(conn, _read_settings(conn), limit + 1)
+    return jsonify({"items": items[:limit], "more": len(items) > limit})
+
+
+@app.route("/api/settings/changes/<int:change_id>/put-back", methods=["POST"])
+def api_setting_put_back(change_id):
+    """Give a setting the value it had before a change. It is saved like any other change, with the same checks."""
+    latest = row_id(json_body().get("latest"))
+    if latest is None or change_id > MAX_WHOLE:
+        return err("Which change?")
+    try:
+        with DB.connect() as conn:
+            old = SETLOG.to_put_back(conn, _read_settings(conn), change_id, latest)
+        return _save_settings(old, (change_id, latest))
+    except SETLOG.PutBackError as e:
+        return err(str(e), e.status)
+
+
+def _save_settings(data, put_back=None):
+    """Save shared settings and keep who changed what. put_back: (change id, latest change id) when an old value is put back."""
     allowed = {"btw_template_dir", "template_pictures_dir", "template_pictures_bartender", "template_pictures_make", "default_overage_pct", "backup_dir",
                "backup_interval_hours", "backup_auto", "backup_keep", "printers",
                "encoders", "auto_archive_hours", "auto_archive_cancelled", "proof_files_look"}
@@ -5141,6 +5173,10 @@ def api_settings_save():
         if not isinstance(data.get(k, ""), (str, type(None))):
             return err("Folders must be text")
     with DB.connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")              # so the old values kept are the ones this save replaced
+        before = _read_settings(conn)
+        if put_back:
+            SETLOG.to_put_back(conn, before, *put_back)      # again, now that nobody else can save
         for k, v in data.items():
             if k in allowed:
                 v = "" if v is None else v
@@ -5156,6 +5192,7 @@ def api_settings_save():
                     except (TypeError, ValueError, OverflowError):
                         v = 32
                 conn.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)", (k, str(v).strip()))
+        SETLOG.record(conn, before, _read_settings(conn), allowed & set(data), actor(), now_str(), bool(put_back))
         conn.commit()
     SS.set_journal_dir(get_settings()["backup_dir"])
     start_backup_scheduler()
