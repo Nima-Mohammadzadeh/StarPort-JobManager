@@ -13,7 +13,17 @@ The job's main button is the next step: **Start job**, **Roll tracking**, then *
   customer, the customers with a job in progress are at the top.
 - **Rolls** shows the labels encoded out of the total (finished rolls only), how many rolls are done, and which
   rolls are running or were left in progress.
+- **Save view** shows once you search or pick a status. It keeps that search, status and grouping as a tab over the
+  list, on this PC. Open the tab and press **✕** to remove it.
 - **Priority** on the right is what runs next. Type a ticket there to add it, and drag to change the order.
+
+### Change several jobs at once {#several-jobs}
+
+1. Tick the jobs on **Jobs**. The box on a group's line ticks the whole group, also when it is folded.
+2. In the bar under the list, choose **Print roll sheets**, **Add to priority**, **Put on hold** or **Change due date**.
+
+A hold gives every ticked job the same reason. Finished jobs, and jobs already on hold, are left as they are. A new
+search or status unticks the jobs it hides.
 
 ### Needs attention {#attention}
 
@@ -24,6 +34,18 @@ The list on **Jobs** shows what is stuck: rolls left running overnight, finished
 
 **Hidden** brings a line back early.
 
+### Due date calendar {#calendar}
+
+**Calendar** shows the week's jobs on the day they are due. Each day says how many labels its open jobs need. The bar compares the days, and its green part is already encoded.
+
+1. To change a due date, drag the job to another day. **Undo** at the top puts it back.
+2. For another week, hold the job over **‹** or **›** until the week changes, then drop it on a day.
+3. On a tablet, or to type a date, press **Move**.
+
+Late jobs from other weeks and jobs with no due date are on the left. Saturday and Sunday only show when a job is due then. Click a job's ticket to open it.
+
+Jobs due soon show one working day ahead. Weekends and the days listed in **Settings > Closed and overtime** are skipped, so jobs due around a long weekend show before it.
+
 ### Job details {#job-details}
 
 Click a job to open it on the right.
@@ -31,7 +53,7 @@ Click a job to open it on the right.
 - The main button is the job's next step.
 - Completing a job with rolls not done? Pick **Mark rolls complete** or **Leave not complete**. **✕** goes back.
 - **Edit** changes the ticket details.
-- **⋯** has Put on hold, Print roll sheet, Add data, Add to priority, Archive and Set status.
+- **⋯** has Put on hold, Print roll sheet, Print packing list, Add data, Add to priority, Archive and Set status.
 - **Notes** are for the next person. Tick **Important** to show one at the top of Roll tracking.
 - **Files** has the job's files. Click a path to copy it for BarTender.
 
@@ -43,6 +65,10 @@ Click a job to open it on the right.
 4. Leave **EPC filter value** on **1 - item sold at checkout**, unless the customer asks for another. A case label is usually **2 - full case**.
 5. Check the BarTender template it picked.
 6. Pick your name and press **Create job**.
+
+A UPC scanned into **Quantity** is refused. A job of more than 500,000 labels asks you to check the quantity first. The number is in Settings, under Shared settings.
+
+A due date on a day you are closed gets a warning. Press **Use** for the last working day before it, or **Keep** to leave the date. If only one shift is closed that day, it just says so. An overtime day can be the last working day it offers.
 
 The filter value can't be changed after the job is made, because the data file already has it. Cancel the job and make a new one.
 
@@ -57,6 +83,25 @@ Then close the [Ready to run](#help/guide/ready) checks.
 3. Fix anything marked, then press **Create jobs**.
 
 Rows that weren't created stay there to fix and try again.
+
+### Match the Radius schedule {#match-schedule}
+
+Shows where the Radius schedule and the jobs here don't agree.
+
+1. On **Jobs**, press **Match schedule**.
+2. Drop in the schedule saved from Radius (.xlsx or .csv). You can also copy the rows and paste them.
+3. The first time, say which column is which. Only the ticket is required. The app remembers it for everyone.
+4. Does the schedule list other departments too? Use **Only lines where** to keep the encoding jobs.
+5. Press **Compare**.
+
+| It says | What to do |
+|---|---|
+| No job yet | **New job** opens with what the schedule says. Check it, add the rest and press **Create job** |
+| Quantity | Find out which number is right. **Add labels** opens Add data for the missing ones. A job's quantity can't be lowered |
+| Due date | **Use** puts the schedule's date on the job |
+| Check by hand | The file says two things for one ticket, or something can't be read |
+
+Nothing is created or changed until you press a button. The app doesn't connect to Radius, so save a new file to see new changes.
 
 ### Ready to run checklist {#ready}
 
@@ -96,6 +141,12 @@ Click a roll number to see its serials, first and last EPC and notes.
 Stopping before a roll is done? Press **Stop** beside the roll and say where it stopped. Press **Resume** to carry on.
 
 **Reopen** (beside a finished roll) and **Reset** (in the details of a started one) undo a roll. Ask your Encoding Lead first.
+
+### Print a packing list {#packing}
+
+1. Open the job and choose **⋯ > Print packing list**, or press **Print packing list** in Roll tracking.
+2. Keep **All rolls**, or pick **Partial shipment** and type the rolls, such as **1-5, 8**. The finished rolls are filled in.
+3. Press **Print** and send the sheet along with the job.
 
 ### What the statuses mean {#statuses}
 
@@ -202,6 +253,14 @@ Nothing here creates a job.
 - **Encoding database:** Serial, UPC and EPC files. A new range is recorded, so it's never used again. Pick the **EPC filter value** here too.
 - **Roll tracker from data file:** cuts a job's data file into rolls. Check the preview before you replace the tracker.
 - **Serial numbers:** look up every range used for a UPC. Only the Encoding Lead reserves or records serials.
+- **Overtime sign-up:** who is working each overtime shift, and why.
+
+To sign up for overtime:
+
+1. The lead adds the day in **Settings > Closed and overtime**: pick **Overtime**, the day, the shift and why it is needed.
+2. Press **Sign up** on the shift, check your name and the reason, and press **Sign up** again.
+
+Made a mistake? Press **Take off**. The record keeps both, and **Download the record** opens in Excel.
 
 **Customer data sheets** is for a customer whose labels carry their own numbers instead of a UPC. Set the columns and the first serial once. New job then picks the sheet when you type that customer. It shows the saved prefix and the next label's numbers, so nothing is made up or typed again.
 
@@ -220,5 +279,6 @@ Mostly for the Encoding Lead.
 | Encoder names | The names encoders pick in Roll tracking and New job |
 | Stock list | Item codes with their label size and inlay |
 | Inlays | Every inlay with its antenna drawing for proofs, and the label size it fits. Find one by name |
-| Shared settings | Templates folder, default overage and when jobs archive |
+| Closed and overtime | Holidays and other days off, and weekends or closed days that a shift works. Pick Day shift, Night shift or both |
+| Shared settings | Templates folder, default overage, when jobs archive and how large a job is before New job asks |
 | Import old app | Bringing data over from the old app |

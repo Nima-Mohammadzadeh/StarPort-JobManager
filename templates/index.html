@@ -240,6 +240,13 @@ table.jobs{width:100%;border-collapse:collapse}
 .fieldmsg a{color:var(--accent);cursor:pointer;text-decoration:underline}
 .stockmsg .addstk{display:inline-block;margin-left:6px;padding:1px 10px;border-radius:var(--r-sm);border:1px solid var(--accent);text-decoration:none;font-weight:600}
 .stk-pending td{background:var(--amber-soft)}
+.closed-warn:empty{display:none}.closed-warn{background:var(--amber-soft);color:var(--amber-ink);border-radius:var(--r);padding:8px 12px;font-size:13px;grid-column:1/-1}
+.closed-warn div:empty{display:none}.closed-warn div{display:flex;gap:8px;margin-top:8px}
+#cd-list ul{list-style:none;margin:12px 0 0;padding:0;max-width:560px}#cd-list li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+#cd-list b{font-weight:600}.cd-shift{color:var(--muted);margin:0 10px}.cd-shift.overtime{color:var(--green)}
+.ot-day{border:1px solid var(--line);border-radius:var(--r);padding:10px 14px;margin-top:12px}.ot-day h3{margin:0;font-size:15px}
+.ot-shift{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}.ot-h{display:flex;align-items:center;gap:10px}.ot-h .btn{margin-left:auto}
+.ot-shift ul{list-style:none;margin:4px 0 0;padding:0}.ot-shift li{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13.5px;padding:2px 0}.ot-shift p{margin:4px 0 0}.ot-shift li b{margin-right:8px}#ot-list details{margin-top:12px}
 .stk-tools{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin:10px 0}
 .tlist{border:1px solid var(--line);border-radius:var(--r);max-height:190px;overflow:auto;background:var(--surface)}
 .tlist label{display:flex;gap:8px;align-items:flex-start;padding:6px 10px;border-bottom:1px solid #EEF1F1;cursor:pointer;font-size:13px}
@@ -621,7 +628,23 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 .grp-btn .gbar{width:90px;height:5px;border-radius:var(--r-xs);overflow:hidden}
 .grp-btn .gbar i{display:block;height:100%;background:var(--green)}
 .jobs.g-customer .c-cust,.jobs.g-status .c-stat{display:none}
-.jobs.g-customer .c-tk{padding-left:22px}
+/* tick boxes, and the bar for the ticked jobs: it sits at the bottom of the table, so ticking never moves a row */
+#jobs-table tr .c-sel{width:34px;padding:0}
+#jobs-table .c-sel label{display:flex;align-items:center;justify-content:center;min-height:30px;padding-left:4px;cursor:pointer}
+#jobs-table .c-sel input{width:17px;height:17px;margin:0;cursor:pointer;accent-color:var(--accent)}
+#jobs-table tr.grp .c-sel{box-shadow:inset 3px 0 0 var(--sc)}
+#jobs-table .grp-btn{box-shadow:none;padding-left:4px}
+.jobs tbody tr.picked{background:var(--accent-soft)}
+.pickbar{position:sticky;bottom:0;left:0;z-index:3;display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 12px;background:var(--surface);border-top:1px solid var(--line-strong);box-shadow:0 -4px 12px rgba(14,31,36,.12)}
+.pickbar[hidden]{display:none}
+.pickbar b{margin-right:4px;font-size:13.5px}
+/* saved views */
+.views[hidden]{display:none}
+.views .vw{display:inline-flex;align-items:stretch}
+.views .vw .vw-x{padding:7px 8px 7px 0;font-size:12px;border-bottom-color:transparent}
+.views .vw .vw-x.on{border-bottom-color:var(--accent);color:var(--muted)}
+.views .vw .vw-x:hover{color:var(--red)}
+.with-views .jobs-wrap{max-height:calc(calc(100vh / var(--z,1)) - 192px)}
 .jobs.d-compact td{padding:4px 9px}
 .jobs.d-compact .tk{font-size:14px}
 .jobs.d-compact td.cust{font-size:13.5px}
@@ -894,7 +917,6 @@ label.f span.hint{color:var(--muted)}
 }
 @container app (min-width:1651px){
   #jobs-table :is(th,td:not([colspan])){padding-left:14px;padding-right:14px}
-  #jobs-table.g-customer .c-tk{padding-left:22px}
   #jobs-table .rcol{width:240px}
   #jobs-table .c-stat .hold-why{width:max-content;max-width:280px}
 }
@@ -1545,7 +1567,9 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
   body.print-help .md{max-width:none}
 }
 </style>
+<link rel="stylesheet" href="/static/calendar.css">
 <link rel="stylesheet" href="/static/proofs/builder.css">
+<link rel="stylesheet" href="/static/schedule.css">
 <script src="/static/proofs/label-engine.js"></script>
 <script src="/static/proofs/label-fonts.js"></script>
 </head>
@@ -1557,6 +1581,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
   </div>
   <nav>
     <button data-view="jobs" class="on" title="Jobs" aria-label="Jobs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12h6M9 16h4"/></svg><span class="lbl">Jobs</span><span class="nav-badge" id="attn-count" hidden></span></button>
+    <button data-view="calendar" title="Due date calendar" aria-label="Due date calendar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M8.5 3v4M15.5 3v4M8 14h3M13 14h3M8 17.5h3"/></svg><span class="lbl">Calendar</span></button>
     <button data-view="proofs" title="Proofs" aria-label="Proofs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 14l2 2 4-4"/></svg><span class="lbl">Proofs</span><span class="nav-badge" id="proofs-count" hidden></span></button>
     <button data-view="rolls" title="Roll tracking" aria-label="Roll tracking"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="11" r="6.5"/><circle cx="10" cy="11" r="2"/><path d="M15 16l5 4.5h-9"/></svg><span class="lbl">Roll tracking</span></button>
     <div class="nav-sep" role="separator"></div>
@@ -1592,6 +1617,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
         <input class="i" id="q-jobs" placeholder="Ticket, customer, UPC, PO, item code…" autocomplete="off">
       </div>
       <label class="inline-sel">Status <select class="i" id="status-sel" onchange="setStatusFilter(this.value)"></select></label>
+      <button class="btn sm" id="view-save" onclick="viewSave()" title="Keep this search, status and grouping as a tab on this PC" hidden>Save view</button>
       <div class="bar-right">
         <label class="inline-sel">Group by
           <select class="i" id="group-by" onchange="setGroupBy(this.value)">
@@ -1604,16 +1630,26 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
             <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 4h14M3 10h14M3 16h14"/></svg></button></div>
         <button class="btn sm icon-btn" id="grp-toggle-all" onclick="toggleAllGroups()" title="Collapse all groups" aria-label="Collapse all groups">
           <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 7 5 5 5-5"/></svg></button>
+        <button class="btn sm" onclick="showView('schedule')" title="Compare the schedule from Radius with the jobs here">Match schedule</button>
         <a class="help-q" href="#help/guide/jobs" title="Help for this screen" aria-label="Help for this screen">?</a>
       </div>
     </div>
+    <div class="stabs views" id="views" role="group" aria-label="Saved views" hidden></div>
     <div class="loaderr" id="jobs-err" role="alert" hidden></div>
     <div class="with-feed">
       <div class="attn" id="attn" hidden></div>
       <div class="tablewrap jobs-wrap"><table class="jobs" id="jobs-table">
-        <thead><tr><th class="c-tk">Ticket</th><th class="c-cust">Customer</th><th>Item</th><th class="hide-md">Label size</th><th class="num hide-md">Qty</th><th>Due</th><th class="c-rolls">Rolls</th><th class="c-stat">Status</th><th class="hide-lg">Created</th></tr></thead>
-        <tbody id="jobs-body"><tr><td colspan="9"><div class="empty">Loading jobs…</div></td></tr></tbody>
-      </table></div>
+        <thead><tr><th class="c-sel"><label><input type="checkbox" id="pick-all" aria-label="Tick every job in the list" onchange="pickAll(this.checked)"></label></th><th class="c-tk">Ticket</th><th class="c-cust">Customer</th><th>Item</th><th class="hide-md">Label size</th><th class="num hide-md">Qty</th><th>Due</th><th class="c-rolls">Rolls</th><th class="c-stat">Status</th><th class="hide-lg">Created</th></tr></thead>
+        <tbody id="jobs-body"><tr><td colspan="10"><div class="empty">Loading jobs…</div></td></tr></tbody>
+      </table>
+      <div class="pickbar" id="pickbar" role="group" aria-label="Change the ticked jobs" hidden>
+        <b id="pick-n" role="status"></b>
+        <button class="btn sm" id="pick-print" onclick="pickPrint()">Print roll sheets</button>
+        <button class="btn sm" onclick="pickPriority()">Add to priority</button>
+        <button class="btn sm" onclick="pickHold()">Put on hold</button>
+        <button class="btn sm" onclick="pickDue()">Change due date</button>
+        <button class="btn sm quiet" onclick="pickAll(false)">Clear</button>
+      </div></div>
       <div class="side">
       <div class="side-tabs stabs" id="side-tabs" role="tablist" aria-label="Side panel">
         <button role="tab" id="st-priority" data-tab="priority" aria-controls="sp-priority" onclick="setSideTab('priority')">Priority <span class="pc-count" id="pc-count"></span></button><button role="tab" id="st-activity" data-tab="activity" aria-controls="sp-activity" onclick="setSideTab('activity')">Activity</button>
@@ -1632,6 +1668,40 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       </aside>
       </div>
     </div>
+  </section>
+
+  <!-- Due date calendar (static/calendar.js) -->
+  <section class="view" id="v-calendar">
+    <div class="cal-bar-top">
+      <button class="btn sm" data-turn="-1" onclick="calWeekGo(-1)" title="Week before" aria-label="Week before">‹</button>
+      <button class="btn sm" id="cal-now" onclick="calWeekGo(0)">This week</button>
+      <button class="btn sm" data-turn="1" onclick="calWeekGo(1)" title="Week after" aria-label="Week after">›</button>
+      <h2 id="cal-week"></h2><span id="cal-total"></span>
+      <a class="help-q" href="#help/guide/calendar" title="Help for this screen" aria-label="Help for this screen">?</a>
+      <span id="cal-undo" role="status" hidden><span id="cal-undo-t"></span><button class="btn sm" onclick="calUndo()">Undo</button></span>
+    </div>
+    <div class="loaderr" id="cal-err" role="alert" hidden></div>
+    <div id="cal-board">
+      <section class="cal-col tray" id="cal-tray" aria-label="Late or no due date"><div class="cal-none">Loading jobs…</div></section>
+      <div id="cal-days"></div>
+    </div>
+    <div id="cal-held" hidden></div>
+  </section>
+
+  <!-- The Radius schedule next to our jobs (static/schedule.js) -->
+  <section class="view" id="v-schedule">
+    <div class="bar">
+      <h1>Match schedule</h1>
+      <button class="btn sm" onclick="showView('jobs')">‹ Jobs</button>
+      <span class="sc-name" id="sc-name"></span>
+      <div class="bar-right">
+        <button class="btn sm" id="sc-cols" onclick="schedStep('columns')" hidden>Change columns</button>
+        <button class="btn sm" id="sc-new" onclick="schedStep('file')" hidden>Use another file</button>
+        <a class="help-q" href="#help/guide/match-schedule" title="Help for this screen" aria-label="Help for this screen">?</a></div>
+    </div>
+    <div class="loaderr" id="sc-err" role="alert" hidden></div>
+    <div id="sc-body"></div>
+    <input type="file" id="sc-file" accept=".xlsx,.xlsm,.csv,.txt,.tsv" hidden>
   </section>
 
   <!-- Roll tracking -->
@@ -1803,6 +1873,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <button data-tool="rolls" onclick="setToolsSection('rolls')">Roll tracker from data file</button>
       <button data-tool="serial" onclick="setToolsSection('serial')">Serial numbers</button>
       <button data-tool="sheets" onclick="setToolsSection('sheets')">Customer data sheets</button>
+      <button data-tool="overtime" onclick="setToolsSection('overtime')">Overtime sign-up</button>
     </nav>
     <div class="tools">
       <div class="panel tool" data-tool="roll">
@@ -1858,6 +1929,13 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
           <button class="btn" onclick="serialLookup()">Look up</button></div>
         <div id="ser-out"></div>
       </div>
+      <div class="panel tool" data-tool="overtime">
+        <h2>Overtime sign-up</h2>
+        <p class="d">Who is working each overtime shift, and why. Every sign-up is kept, also when a name is taken off again. For Night shift, the day is the one the shift starts.</p>
+        <div class="fieldmsg bad" id="ot-err" hidden></div>
+        <div id="ot-list" aria-live="polite"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn" onclick="window.location.href='/api/overtime/export.csv'">Download the record (Excel)</button><button class="btn" onclick="showView('settings');setSettingsSection('closed')">Add an overtime day</button></div>
+      </div>
       <div class="panel tool" data-tool="sheets">
         <h2>Customer data sheets</h2>
         <p class="d">For a customer whose labels carry their own numbers instead of a UPC. Set up the columns once; New job then picks the sheet when that customer is typed, and no number is ever given out twice.</p>
@@ -1894,6 +1972,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <button data-sec="encoders" onclick="setSettingsSection('encoders')">Encoder names</button>
       <button data-sec="stock" onclick="setSettingsSection('stock')">Stock list</button>
       <button data-sec="inlays" onclick="setSettingsSection('inlays')">Inlays</button>
+      <button data-sec="closed" onclick="setSettingsSection('closed')">Closed and overtime</button>
       <button data-sec="shared" onclick="setSettingsSection('shared')">Shared settings</button>
       <button data-sec="import" onclick="setSettingsSection('import')">Import old app</button>
     </nav>
@@ -1984,6 +2063,24 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <p class="d" style="margin:10px 0 0">Run the downloaded file once. Windows may warn about a downloaded file; choose More info, then Run anyway.
         The first time you click Open folder, the browser asks to open Job Manager links. Tick Always allow.</p>
     </div>
+    <div class="panel" data-sec="closed">
+      <h2>Closed days and overtime</h2>
+      <p class="d"><b>Closed</b> is for holidays and other days off. <b>Overtime</b> is for a weekend or closed day that a shift works. Weekends are skipped already.</p>
+      <details class="more"><summary>About this</summary><p class="d">A due date on a closed day gets a warning, Needs attention shows those jobs earlier, and holds don't count the day.</p>
+      <p class="d">A day with one shift working still counts as a working day. New job only says which shift is closed. For Night shift, pick the day the shift starts.</p>
+      <p class="d">New job can offer an overtime day as the last working day before a closed day. Needs attention still shows jobs before the weekend. The app doesn't know hours, so overtime on a normal work day changes nothing.</p></details>
+      <div class="stk-tools">
+        <label class="f">Type<select class="i" id="cd-kind" onchange="closedKind()"><option value="closed">Closed</option><option value="overtime">Overtime</option></select></label>
+        <label class="f">Day<input class="i" id="cd-from" type="date"></label>
+        <label class="f">Last day, if more than one<input class="i" id="cd-to" type="date"></label>
+        <label class="f">Shift<select class="i" id="cd-shift"><option value="both">Day and Night shift</option><option value="day">Day shift</option><option value="night">Night shift</option></select></label>
+        <label class="f" style="flex:0 1 150px"><span id="cd-nlab">Name (optional)</span><input class="i" id="cd-name" maxlength="120" placeholder="e.g. Inventory day" autocomplete="off" onkeydown="if (event.key === 'Enter') $('#cd-add').click()"></label>
+        <button class="btn primary" id="cd-add" onclick="closedAdd(this)">Add</button>
+      </div>
+      <div class="fieldmsg" id="cd-msg" role="alert"></div>
+      <div id="cd-list"></div>
+      <div style="margin-top:12px"><button class="btn" onclick="setToolsSection('overtime');showView('tools')">Open the overtime sign-up</button></div>
+    </div>
     <div class="panel" data-sec="shared">
       <h2>Shared settings</h2>
       <p class="d">Apply to everyone using the app.</p>
@@ -1997,7 +2094,8 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
         <label class="pb-wait" style="margin:0"><input type="checkbox" id="s-prooflook"> Look for new proof PDFs in the customer folders every 30 minutes</label>
         <div class="grid3"><label class="f">Default overage %<input class="i" id="s-ovg" type="number" min="0" max="100" step="0.5"></label>
           <label class="f">Archive completed jobs after (hours)<input class="i" id="s-autoarch" type="number" min="0" max="8760" step="1"><span class="hint">0 turns it off. Jobs marked Complete move to the Archive by themselves.</span></label>
-          <label class="f"><span><input type="checkbox" id="s-autoarch-cx"> Archive cancelled jobs too</span><span class="hint">Cancelled jobs move to the Archive after the same number of hours without a change.</span></label></div>
+          <label class="f"><span><input type="checkbox" id="s-autoarch-cx"> Archive cancelled jobs too</span><span class="hint">Cancelled jobs move to the Archive after the same number of hours without a change.</span></label>
+          <label class="f">Ask before a job of more than (labels)<input class="i" id="s-askqty" type="number" min="1" max="9999999" step="1"><span class="hint">New job and Batch add ask before they create one this large. Blank is 500,000.</span></label></div>
         <div><button class="btn primary" onclick="saveShared(this)">Save shared settings</button></div>
       </div>
     </div>
@@ -2085,6 +2183,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
         <label class="f">Due date<input class="i" id="n-due" type="date"></label>
         <label class="f">PO #<input class="i" id="n-po" autocomplete="off"></label>
       </div>
+      <div class="closed-warn" id="n-closed" role="status"></div>
       <div class="fieldmsg" id="n-ticket-msg" style="margin-top:-6px"></div>
       <label class="f">Customer<input class="i" id="n-customer" list="dl-customers" autocomplete="off"></label>
       <label class="f">Item / description<input class="i" id="n-title" autocomplete="off"></label>
@@ -2164,6 +2263,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <label class="f">Job ticket #<input class="i" id="e-job_ticket"></label>
       <label class="f">Customer<input class="i" id="e-customer" list="dl-customers"></label>
       <label class="f">Due date<input class="i" id="e-due_date" type="date"></label>
+      <div class="closed-warn" id="e-closed" role="status"></div>
       <label class="f" style="grid-column:span 2">Item / description<input class="i" id="e-title_"></label>
       <label class="f">Label size<input class="i" id="e-label_size" list="dl-sizes"></label>
       <label class="f">Inlay type<input class="i" id="e-inlay_type" list="dl-inlays"></label>
@@ -2290,6 +2390,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 <div class="ov" id="ov-hold"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="hd-title">
   <div class="m-head"><h2 id="hd-title"></h2><a class="help-q" href="#help/guide/hold" title="Help for this screen" aria-label="Help for this screen">?</a></div>
   <div class="m-body stack">
+    <p class="sub" id="hd-jobs" style="margin:0" hidden></p>
     <div role="group" aria-labelledby="hd-rl"><span class="f" id="hd-rl">Reason</span><div class="hold-rs" id="hd-reasons"></div></div>
     <label class="f">Waiting on<input class="i" id="hd-who" maxlength="60" autocomplete="off" placeholder="A person or team"></label>
     <label class="f">What is missing (optional)<textarea class="i" id="hd-note" rows="2" maxlength="500"></textarea></label>
@@ -2594,6 +2695,15 @@ function upcProblem(u) {
 /* What to offer instead of a full-length number that is wrong. */
 const upcFix = u => { const f = u.slice(0, -1) + checkDigit(u.slice(0, -1)); return f.length === 14 && f.startsWith('00') ? f.slice(2) : f; };
 /* upc-logic:end */
+/* qty-logic:start (tests/quantity_test.js runs this block; the server's rule is jobmanager/quantity.py) */
+/* Why this can't be a quantity, or null. Blank and unreadable values are for the other checks. */
+function qtyProblem(v) {
+  const s = String(v ?? '').replace(/[,\s]/g, ''), n = Number(s);
+  if (!s || isNaN(n)) return null;
+  if (/^\d{11,}$/.test(s) || n >= 1e10) return 'This looks like a UPC, not a quantity';
+  return n > 9999999 ? 'Too many labels for one job. The most is 9,999,999' : null;
+}
+/* qty-logic:end */
 function prodQty(q, ov) { q = +q || 0; ov = +ov || 0; return ov > 0 ? Math.round(q * (1 + ov / 100)) : q; }
 function dbSplit(total, per) { per = +per || 0; if (!per || per >= total) return [total]; const a = []; for (let i = 0; i * per < total; i++) a.push(Math.min(per, total - i * per)); return a; }
 function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
@@ -2625,19 +2735,21 @@ async function loadMeta() {
 
 /* ───────────────────────── navigation ───────────────────────── */
 document.querySelectorAll('.sidenav nav button').forEach(b => b.onclick = () => { if (b.dataset.view === 'proofs') { PR_TAB = 'todo'; $('#q-proofs').value = ''; } showView(b.dataset.view); });
-const VIEW_TITLES = {jobs: 'Jobs', rolls: 'Roll tracking', archive: 'Archive', proofs: 'Proofs', proofbuilder: 'Proofs', templates: 'Templates', tools: 'Tools', settings: 'Settings', help: 'Help'};
+const VIEW_TITLES = {jobs: 'Jobs', schedule: 'Match schedule', rolls: 'Roll tracking', archive: 'Archive', proofs: 'Proofs', proofbuilder: 'Proofs', templates: 'Templates', tools: 'Tools', settings: 'Settings', help: 'Help'};
 function showView(v) {
   if (v !== 'proofbuilder' && $('#v-proofbuilder').classList.contains('on') && !builderLeave(() => showView(v))) return;
   $('#crumb').textContent = VIEW_TITLES[v] || '';
-  document.querySelectorAll('.sidenav nav button').forEach(b => b.classList.toggle('on', b.dataset.view === (v === 'proofbuilder' ? 'proofs' : v)));
+  document.querySelectorAll('.sidenav nav button').forEach(b => b.classList.toggle('on', b.dataset.view === ({proofbuilder: 'proofs', schedule: 'jobs'}[v] || v)));
   document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
   closeDrawer(); closeProof(false);
   if (v === 'jobs') loadJobs();
+  if (v === 'calendar') loadCalendar();
   if (v === 'archive') { AR_META = null; loadArchive(); }
   if (v === 'proofs') loadProofs();
   if (v === 'rolls') loadFloor();
+  if (v === 'schedule') schedShow();
   if (v === 'jobs') { loadFeed(); loadPriority(); }
-  if (v === 'tools') loadTools();
+  if (v === 'tools') { loadTools(); if (pref('toolsec', '') === 'overtime') otLoad(); }
   if (v === 'templates') loadTemplates();
   if (v === 'settings') loadSettings();
   if (v === 'help') { if (HELP) helpRefresh(); else loadHelp(); }
@@ -2649,7 +2761,7 @@ function showView(v) {
 function localIso(d = new Date()) {
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
-const FILTERS = [['all', 'All'], ['open', 'Open', j => j.status !== 'Complete' && j.status !== 'Cancelled'], ['late', 'Late', j => jsIsLate(j, localIso())], ['Pending', 'Pending'], ['In Progress', 'In progress'], ['On Hold', 'On hold'], ['Complete', 'Complete']];
+const FILTERS = [['all', 'All'], ['open', 'Open', j => j.status !== 'Complete' && j.status !== 'Cancelled'], ['late', 'Late', j => jsIsLate(j, localIso())], ['week', 'Due this week', j => jsDueWeek(j, localIso())], ['Pending', 'Pending'], ['In Progress', 'In progress'], ['On Hold', 'On hold'], ['Complete', 'Complete']];
 /* A list that could not be loaded says so above itself, with a Retry button; the rows underneath may be out of date. */
 function loadErr(id, what, e, retry) {
   const el = $('#' + id); if (!el) return;
@@ -2666,7 +2778,7 @@ async function loadJobs(live) {
   catch (e) {
     if (req !== JOBS_REQ) return;
     loadErr('jobs-err', 'jobs', e, loadJobs);
-    if (!JOBS.length) $('#jobs-body').innerHTML = '<tr><td colspan="9"><div class="empty">Jobs could not be loaded.</div></td></tr>';
+    if (!JOBS.length) $('#jobs-body').innerHTML = '<tr><td colspan="10"><div class="empty">Jobs could not be loaded.</div></td></tr>';
     return;
   }
   if (req !== JOBS_REQ) return;                    // a newer search or refresh is already on its way
@@ -2718,8 +2830,10 @@ function filterFn(key) { const f = FILTERS.find(x => x[0] === key); return f[2] 
 function renderJobs() {
   $('#status-sel').innerHTML = FILTERS.map(([k, label]) =>
     `<option value="${k}" ${k === STATUS_FILTER ? 'selected' : ''}>${label} (${JOBS.filter(filterFn(k)).length})</option>`).join('');
-  const rows = JOBS.filter(filterFn(STATUS_FILTER));
-  const today = localIso();
+  const rows = JOB_ROWS = JOBS.filter(filterFn(STATUS_FILTER));
+  const today = localIso(), listed = new Set(rows.map(j => j.id));
+  [...JOB_SEL].forEach(id => { if (!listed.has(id)) JOB_SEL.delete(id); });   // only jobs in the list can be ticked
+  drawViews();
   const tbl = $('#jobs-table');
   tbl.className = `jobs g-${GROUP_BY} d-${DENSITY}`;
   $('#group-by').value = GROUP_BY;
@@ -2727,6 +2841,7 @@ function renderJobs() {
   $('#grp-toggle-all').hidden = GROUP_BY === 'none';
   const rowHtml = j => `
     <tr data-id="${j.id}" data-fx="j${j.id}" style="--sc:${STATUS_COLOR[j.status] || 'var(--line-strong)'}" class="${CURRENT && CURRENT.job.id === j.id ? 'sel' : ''}" tabindex="0" onclick="openJob(${j.id})" onkeydown="if(event.key==='Enter'&&event.target===this)openJob(${j.id})">
+      <td class="c-sel" onclick="event.stopPropagation()"><label><input type="checkbox" class="pick" value="${j.id}" aria-label="Tick ${esc(j.job_ticket || j.job_number)}" onchange="pickMany([${j.id}], this.checked)"></label></td>
       <td class="c-tk"><div class="tk">${esc(j.job_ticket || '—')}${j.priority_rank ? `<span class="rank" title="Priority">#${j.priority_rank}</span>` : ''}</div><div class="sub data">${esc(j.job_number)}</div></td>
       <td class="cust c-cust">${esc(j.customer)}</td>
       <td><div class="item" title="${esc(j.title)}">${esc(j.title)}</div>${j.upc ? `<div class="sub data">${esc(j.upc)}</div>` : `<span class="chip-special">Special</span>`}${j.hold ? `<div class="hold-why hold-alt">${esc(holdText(j.hold))}</div>` : ''}</td>
@@ -2738,11 +2853,11 @@ function renderJobs() {
       <td class="hide-lg sub nw">${day(j.created_at)}</td>
     </tr>`;
   if (!rows.length) {
-    $('#jobs-body').innerHTML = `<tr><td colspan="9"><div class="empty">${jsEmptyText($('#q-jobs').value.trim(), STATUS_FILTER)}<br>
+    $('#jobs-body').innerHTML = `<tr><td colspan="10"><div class="empty">${jsEmptyText($('#q-jobs').value.trim(), STATUS_FILTER)}<br>
        ${$('#q-jobs').value.trim() || STATUS_FILTER !== 'all' ? '<button class="btn" onclick="showAllJobs()">Show all jobs</button>' : '<button class="btn primary" onclick="openNewJob()">Create a job</button>'}</div></td></tr>`;
-    return;
+    pickUi(); return;
   }
-  if (GROUP_BY === 'none') { $('#jobs-body').innerHTML = [...rows].sort(jsByStatus).map(rowHtml).join(''); playFx($('#jobs-body')); return; }
+  if (GROUP_BY === 'none') { $('#jobs-body').innerHTML = [...rows].sort(jsByStatus).map(rowHtml).join(''); pickUi(); playFx($('#jobs-body')); return; }
   const groups = groupJobs(rows, today);
   const allShut = groups.every(g => COLLAPSED.has(GROUP_BY + ':' + g.key)), tg = $('#grp-toggle-all');
   tg.title = tg.ariaLabel = allShut ? 'Expand all groups' : 'Collapse all groups';
@@ -2750,13 +2865,13 @@ function renderJobs() {
   $('#jobs-body').innerHTML = groups.map(g => {
     const closed = COLLAPSED.has(GROUP_BY + ':' + g.key);
     const tot = g.rows.reduce((a, j) => (a.d += j.roll_done || 0, a.t += j.roll_total || 0, a.q += j.quantity || 0, a), {d: 0, t: 0, q: 0});
-    return `<tr class="grp" style="--sc:${g.color}"><td colspan="9"><button class="grp-btn" aria-expanded="${!closed}" data-key="${esc(g.key)}" onclick="toggleGroup(this.dataset.key)">
+    return `<tr class="grp" style="--sc:${g.color}"><td class="c-sel"><label><input type="checkbox" class="pick-grp" data-ids="${g.rows.map(j => j.id)}" aria-label="Tick every job in ${esc(g.label)}" onchange="pickMany(this.dataset.ids.split(',').map(Number), this.checked)"></label></td><td colspan="9"><button class="grp-btn" aria-expanded="${!closed}" data-key="${esc(g.key)}" onclick="toggleGroup(this.dataset.key)">
         <span class="caret" aria-hidden="true">${closed ? '▸' : '▾'}</span><span class="gname">${esc(g.label)}</span>
         <span class="gcount">${g.rows.length} job${g.rows.length > 1 ? 's' : ''}</span>
         ${tot.q ? `<span class="gmeta">${fmt(tot.q)} labels</span>` : ''}${tot.t ? `<span class="gmeta">${tot.d} of ${tot.t} rolls done</span>
         <span class="gbar" data-bar="g:${esc([GROUP_BY, g.key, STATUS_FILTER, $('#q-jobs').value].join(':'))}"><i style="width:${tot.d / tot.t * 100}%"></i></span>` : ''}</button></td></tr>${closed ? '' : g.rows.map(rowHtml).join('')}`;
   }).join('');
-  playFx($('#jobs-body'));
+  pickUi(); playFx($('#jobs-body'));
 }
 /* Grouping: rows cascade under a header that can be folded away, so long lists stay scannable. */
 const STATUS_COLOR = {'In Progress': 'var(--blue)', 'On Hold': 'var(--violet)', 'Pending': 'var(--amber)', 'Complete': 'var(--green)', 'Cancelled': 'var(--st-cancel, var(--red))'};
@@ -2765,13 +2880,98 @@ function setPref(k, v) { try { localStorage.setItem('jm_' + k, v); } catch (_) {
 /* Only a filter somebody picks is remembered on this PC, not the ones the app sets itself (a new job, "jobs are late"). */
 const savedFilter = (key, list, dflt) => { const v = pref(key, dflt); return list.some(f => f[0] === v) ? v : dflt; };
 STATUS_FILTER = savedFilter('status', FILTERS, 'all');
-function setStatusFilter(k) { STATUS_FILTER = k; setPref('status', k); renderJobs(); }
-function showAllJobs() { $('#q-jobs').value = ''; setStatusFilter('all'); loadJobs(); }
+function setStatusFilter(k) { STATUS_FILTER = k; setPref('status', k); leaveView(); renderJobs(); }
+function showAllJobs() { $('#q-jobs').value = ''; GROUP_BY = pref('group', 'customer'); setStatusFilter('all'); loadJobs(); }
 let GROUP_BY = pref('group', 'customer'), DENSITY = pref('density', 'compact');
 let COLLAPSED = new Set(JSON.parse(pref('collapsed', '[]')));
 function saveCollapsed() { setPref('collapsed', JSON.stringify([...COLLAPSED])); }
-function setGroupBy(v) { GROUP_BY = v; setPref('group', v); renderJobs(); }
+function setGroupBy(v) { GROUP_BY = v; setPref('group', v); if (pref('view', '')) setPref('status', STATUS_FILTER); leaveView(); renderJobs(); }
 function setDensity(v) { DENSITY = v; setPref('density', v); renderJobs(); }
+/* Saved views: a search, status and grouping kept as a tab on this PC. The one in use opens again next time. */
+let VIEWS = jsViews(pref('views', ''), FILTERS.map(f => f[0]));
+function leaveView() { setPref('view', ''); }
+/* Someone else picked their name on this PC: the view that was on was the person before's. */
+document.addEventListener('jm-person', e => {
+  if (!(e.detail && e.detail.switched) || !pref('view', '')) return;     // signing one thing with another name keeps it
+  leaveView(); $('#q-jobs').value = ''; STATUS_FILTER = savedFilter('status', FILTERS, 'all'); GROUP_BY = pref('group', 'customer'); renderJobs(); loadJobs();
+});
+function useView(v) { $('#q-jobs').value = v.q; STATUS_FILTER = v.status; GROUP_BY = v.group; setPref('view', v.name); }
+function openView(i) { useView(VIEWS[i]); renderJobs(); loadJobs(); }
+function drawViews() {
+  const q = $('#q-jobs').value, now = {q, status: STATUS_FILTER, group: GROUP_BY}, on = VIEWS.findIndex(v => jsSameView(v, now));
+  const all = !q.trim() && STATUS_FILTER === 'all', tab = (label, sel, go) => `<button type="button" class="${sel ? 'on' : ''}" aria-pressed="${sel}" onclick="${go}">${esc(label)}</button>`;
+  $('#views').hidden = !VIEWS.length; $('#v-jobs').classList.toggle('with-views', !!VIEWS.length);
+  $('#view-save').hidden = all || on >= 0;
+  const html = tab('All jobs', all && on < 0, 'showAllJobs()') + VIEWS.map((v, i) => `<span class="vw">${tab(v.name, i === on, `openView(${i})`)}${i === on
+    ? `<button type="button" class="vw-x on" onclick="viewRemove(${i})" title="Remove this view" aria-label="Remove the view ${esc(v.name)}">✕</button>` : ''}</span>`).join('');
+  if ($('#views').dataset.html !== html) { $('#views').innerHTML = html; $('#views').dataset.html = html; }   // a refresh leaves the focus alone
+}
+async function viewSave() {
+  const q = $('#q-jobs').value.trim(), label = FILTERS.find(f => f[0] === STATUS_FILTER)[1];
+  let next;
+  if (!await ask({title: 'Save this view', ok: 'Save view', html: `<label class="f">Name<input class="i" id="view-name" maxlength="30" autocomplete="off" value="${esc((q || label).slice(0, 30))}"></label>
+      <p class="sub">Keeps the search, status and grouping as a tab on this PC. A name you already use is replaced.</p>`,
+    run: () => { next = jsAddView(VIEWS, {name: $('#view-name').value, q, status: STATUS_FILTER, group: GROUP_BY}); }})) return;
+  VIEWS = next; setPref('views', JSON.stringify(VIEWS));
+  useView(VIEWS.find(v => jsSameView(v, {q, status: STATUS_FILTER, group: GROUP_BY}))); drawViews();
+}
+async function viewRemove(i) {
+  const v = VIEWS[i];
+  if (!await ask({title: `Remove the view ${v.name}?`, text: 'Only the tab goes. The jobs stay as they are.', ok: 'Remove view', danger: true})) return;
+  VIEWS = VIEWS.filter(x => x !== v); setPref('views', JSON.stringify(VIEWS)); showAllJobs();
+}
+
+/* Ticked jobs: the bar under the list acts on all of them at once. */
+const JOB_SEL = new Set(); let JOB_ROWS = [];          // ticked job ids; the jobs in the list, folded groups included
+function pickMany(ids, on) { ids.forEach(id => on ? JOB_SEL.add(id) : JOB_SEL.delete(id)); pickUi(); }
+function pickAll(on) { pickMany(JOB_ROWS.map(j => j.id), on); }
+function pickUi() {
+  const n = JOB_SEL.size, box = (el, ids) => { const k = ids.filter(id => JOB_SEL.has(id)).length; el.checked = !!k && k === ids.length; el.indeterminate = !!k && k < ids.length; };
+  document.querySelectorAll('#jobs-body .pick').forEach(c => { c.checked = JOB_SEL.has(+c.value); c.closest('tr').classList.toggle('picked', c.checked); });
+  document.querySelectorAll('#jobs-body .pick-grp').forEach(c => box(c, c.dataset.ids.split(',').map(Number)));
+  box($('#pick-all'), JOB_ROWS.map(j => j.id)); $('#pick-all').disabled = !JOB_ROWS.length;
+  $('#pickbar').hidden = !n; $('#pick-n').textContent = n ? `${n} job${n > 1 ? 's' : ''} ticked` : '';
+  $('#pick-print').disabled = !picked().some(j => j.roll_total);
+}
+/* The ticked jobs, in the order the list shows them. */
+function picked() {
+  const rows = GROUP_BY === 'none' ? [...JOB_ROWS].sort(jsByStatus) : groupJobs(JOB_ROWS, localIso()).flatMap(g => g.rows);
+  return rows.filter(j => JOB_SEL.has(j.id));
+}
+/* Saves the change, says what happened and unticks what was changed. body: what the server needs besides the ids. */
+async function pickSave(action, body = {}) {
+  const ids = picked().map(j => j.id);
+  try {
+    const d = await api('/api/jobs/bulk', {method: 'POST', body: {ids, action, ...body}});
+    d.changed.forEach(id => JOB_SEL.delete(id));
+    toast(jsBulkText(action, d.changed.length, d.skipped), !d.changed.length);
+    if (CURRENT && d.changed.includes(CURRENT.job.id)) openJob(CURRENT.job.id);
+  } catch (e) { toast(e.message, true); }
+  refreshList();
+}
+async function pickPriority() {
+  const n = JOB_SEL.size;
+  if (n > 10 && !await ask({title: `Add ${n} jobs to priority?`, text: 'They go to the end of the priority list, in the order shown here.', ok: 'Add to priority'})) return;
+  await pickSave('priority');
+}
+async function pickHold() {
+  const open = picked().filter(j => ['Pending', 'In Progress'].includes(j.status));
+  if (!open.length) return toast('The ticked jobs are already on hold or finished.', true);
+  const a = await askHold(open[0], '', open);
+  if (a) await pickSave('hold', {hold: a.hold, operator: a.who});
+}
+async function pickDue() {
+  const jobs = picked(), n = jobs.length; let due = '';
+  if (await ask({title: `Change the due date of ${n} job${n > 1 ? 's' : ''}`, ok: 'Change due date',
+    html: `<label class="f">New due date<input class="i" id="pick-due" type="date"></label><p class="sub">${esc(jsTickets(jobs))}</p>`,
+    run: () => { due = $('#pick-due').value; if (!due) throw new Error('Pick a due date'); }})) await pickSave('due', {due_date: due});
+}
+async function pickPrint() {
+  const jobs = picked(), ready = jobs.filter(j => j.roll_total), none = jobs.length - ready.length;
+  if (ready.length > 10 && !await ask({title: `Print ${ready.length} roll sheets?`, text: 'They open as one page to print.', ok: 'Print'})) return;
+  window.open(`/jobs/roll-sheets?ids=${ready.map(j => j.id)}&print=1`, '_blank');
+  if (none) toast(`${none} ticked job${none > 1 ? 's have' : ' has'} no rolls, so no sheet`);
+}
 /* jobs-screen-logic:start */
 /* Which side tab (Priority or Activity) to show from the saved choice (tests/jobs_screen_test.js). */
 function jsSideTab(saved) { return saved === 'activity' ? 'activity' : 'priority'; }
@@ -2786,6 +2986,40 @@ function jsIsLate(j, today) {
   if (!['Pending', 'In Progress', 'On Hold'].includes(j.status)) return false;
   const iso = j.due_date ? dueIso(j.due_date) : null; return !!iso && iso < today;
 }
+/* Due this week: an open job due today or in the next 7 days, the same days as that group under Group by. */
+function jsDueWeek(j, today) {
+  if (!['Pending', 'In Progress', 'On Hold'].includes(j.status)) return false;
+  const iso = j.due_date ? dueIso(j.due_date) : null, days = iso ? Math.round((new Date(iso) - new Date(today)) / 864e5) : -1;
+  return days >= 0 && days <= 7;
+}
+/* The saved views read back from this PC. Anything damaged, or with a status that no longer exists, is left out. */
+function jsViews(raw, statuses) {
+  let list; try { list = JSON.parse(raw); } catch (_) { return []; }
+  return (Array.isArray(list) ? list : []).filter(v => v && typeof v.name === 'string' && v.name && typeof v.q === 'string'
+    && statuses.includes(v.status) && ['status', 'customer', 'due', 'none'].includes(v.group));
+}
+function jsSameView(a, b) { return a.q.trim().toLowerCase() === b.q.trim().toLowerCase() && a.status === b.status && a.group === b.group; }
+/* The list with view v added, or put in place of the one with that name. Throws what to tell the person. */
+function jsAddView(views, v, max = 12) {
+  const name = v.name.trim(), same = x => x.name.toLowerCase() === name.toLowerCase(), at = views.findIndex(same);
+  if (!name) throw new Error('Enter a name');
+  if (name.toLowerCase() === 'all jobs') throw new Error('All jobs is already a tab. Pick another name.');
+  if (at < 0 && views.length >= max) throw new Error(`There is room for ${max} views. Remove one first.`);
+  const view = {...v, name}; return at < 0 ? [...views, view] : views.map(x => same(x) ? view : x);
+}
+/* What a change to several jobs did. skipped: [{why: same | finished | gone}]. */
+function jsBulkText(action, n, skipped) {
+  const jobs = k => `${k} job${k === 1 ? '' : 's'}`, count = w => skipped.filter(s => s.why === w).length;
+  const same = {hold: 'already on hold', due: 'already due that day', priority: 'already on the list'}[action];
+  const left = [[count('same'), same], [count('finished'), 'finished'], [count('gone'), 'no longer in the list']].filter(x => x[0]).map(x => `${x[0]} ${x[1]}`).join(', ');
+  const did = n ? {hold: `${jobs(n)} put on hold`, due: `Due date changed on ${jobs(n)}`, priority: `${jobs(n)} added to priority`}[action] : 'No jobs changed';
+  return did + (left ? `. Left as they were: ${left}.` : '');
+}
+/* The tickets a change is about to touch. */
+function jsTickets(jobs, cap = 12) {
+  const t = jobs.slice(0, cap).map(j => j.job_ticket || j.job_number).join(', ');
+  return jobs.length > cap ? `${t} and ${jobs.length - cap} more` : t;
+}
 /* Needs attention: the first `cap` lines, and how many more sit behind "Show all". */
 function jsAttnVisible(items, showAll, cap = 3) {
   const shown = showAll ? items : items.slice(0, cap); return {shown, more: items.length - shown.length};
@@ -2793,7 +3027,7 @@ function jsAttnVisible(items, showAll, cap = 3) {
 /* Why the job table is empty. */
 function jsEmptyText(q, filter) {
   if (q) return filter === 'all' ? 'No jobs match that search.' : 'No jobs match that search with this status.';
-  return filter === 'all' ? 'No jobs yet.' : filter === 'late' ? 'No jobs are late.' : 'No jobs with this status.';
+  return filter === 'all' ? 'No jobs yet.' : filter === 'late' ? 'No jobs are late.' : filter === 'week' ? 'No jobs are due in the next 7 days.' : 'No jobs with this status.';
 }
 /* Jobs list order: running first, then pending, then the rest. Jobs with the same status keep their order. */
 const JS_STATUS_ORDER = ['In Progress', 'Pending', 'On Hold', 'Complete', 'Cancelled'];
@@ -3803,6 +4037,7 @@ function jpActions(job, rolls, hasProof) {
     ['Pending', 'In Progress'].includes(job.status) && !archived ? 'hold' : null,
     job.status === 'Complete' && primary && primary.track ? 'reopen' : null,
     'roll_sheet',
+    rolls.length ? 'packing_list' : null,
     hasProof ? 'print_proof' : null,
     archived ? null : job.upc || job.data_sheet ? 'add_data' : 'add_sheet',
     archived ? null : job.priority_rank ? 'priority_remove' : 'priority_add',
@@ -3826,6 +4061,7 @@ function renderDrawer(keepRoll) {
     hold: `<button class="btn sm" onclick="setStatus('On Hold')">Put on hold</button>`,
     reopen: `<button class="btn sm" onclick="setStatus('In Progress')">Reopen job</button>`,
     roll_sheet: `<button class="btn sm" onclick="window.open('/jobs/${j.id}/roll-sheet?print=1','_blank')" ${rolls.length ? '' : 'disabled'}>Print roll sheet</button>`,
+    packing_list: `<button class="btn sm" onclick="packingList(CURRENT)">Print packing list</button>`,
     print_proof: `<button class="btn sm" onclick="jobProofPrint(this)">Print proof</button>`,
     add_data: `<button class="btn sm" onclick="openAddData()">Add data</button>`,
     add_sheet: `<button class="btn sm" onclick="openJobSheet()">Add data sheet…</button>`,
@@ -4123,12 +4359,13 @@ function holdBand(j, onclick) {
   return `<div class="hold-band"><div><b>${h.reason ? `${esc(h.reason)}: waiting on ${esc(h.waiting_on)}` : 'On hold, no reason yet'}</b>${h.note ? esc(h.note) + '<br>' : ''}${esc(holdWhen(h))}</div>
     ${onclick ? `<button class="btn sm" onclick="${onclick}">${h.reason ? 'Change' : 'Add reason'}</button>` : ''}</div>`;
 }
-/* The hold window. Resolves to {who, hold}, or null when it is cancelled. */
-function askHold(j, reason) {
+/* The hold window. Resolves to {who, hold}, or null when it is cancelled. jobs: hold these at once, with one reason. */
+function askHold(j, reason, jobs) {
   const h = j.hold || {}, changing = j.status === 'On Hold';
   return new Promise(resolve => {
     HD = {resolve, reason: h.reason || reason || ''};
-    $('#hd-title').textContent = `Why is ${j.job_ticket || j.job_number} on hold?`;
+    $('#hd-title').textContent = jobs && jobs.length > 1 ? `Why are these ${jobs.length} jobs on hold?` : `Why is ${j.job_ticket || j.job_number} on hold?`;
+    $('#hd-jobs').hidden = !(jobs && jobs.length > 1); $('#hd-jobs').textContent = jobs ? jsTickets(jobs) : '';
     $('#hd-reasons').innerHTML = META.hold_reasons.map(r => `<button type="button" class="btn sm" data-r="${esc(r)}">${esc(r)}</button>`).join('');
     $('#hd-who').value = h.waiting_on || ''; $('#hd-note').value = h.note || ''; $('#hd-name').value = operator();
     $('#hd-ok').textContent = changing ? 'Save' : 'Put on hold';
@@ -4207,6 +4444,32 @@ async function setStatus(s, btn, reason) {
   try { if (!await patchStatus(CURRENT.job.id, s, who)) { openJob(CURRENT.job.id); return; } toast(`Status set to ${s}`); if (s === 'Complete') jmConfetti(at); openJob(CURRENT.job.id); refreshList(); }
   catch (e) { const sel = $('#jm-status'); if (sel) sel.value = CURRENT.job.status; if (!readyBlocked(e, CURRENT.job)) toast(e.message, true); }
 }
+/* packing-list:start */
+/* The rolls typed for a partial shipment ("1-5, 8") as a list. Throws what to tell the person. */
+function packRolls(text, have) {
+  const out = new Set();
+  for (const part of text.replace(/\u2013/g, '-').split(',')) {
+    const ends = part.split('-').map(t => t.trim());
+    if (ends.length > 2 || !ends.every(t => /^\d{1,5}$/.test(t)) || +ends[0] > +ends[ends.length - 1]) throw new Error('Type the rolls like 1-5, 8.');
+    for (let n = +ends[0]; n <= +ends[ends.length - 1]; n++) { if (!have.includes(n)) throw new Error(`This job has no roll ${n}.`); out.add(n); }
+  }
+  return [...out].sort((a, b) => a - b);
+}
+/* packing-list:end */
+/* Print the packing list: every roll, or only the ones in a partial shipment. The finished rolls are filled in for that. */
+async function packingList({job, rolls}) {
+  const have = rolls.map(r => r.roll_number), done = rolls.filter(isDone).map(r => r.roll_number);
+  let picked = have;
+  const html = `<div class="stack"><label><input type="radio" name="pl-what" value="all" checked> All ${have.length} rolls</label>
+    <label><input type="radio" name="pl-what" value="part"> Partial shipment</label>
+    <label class="f">Rolls in this shipment<input class="i" id="pl-rolls" autocomplete="off" placeholder="1-5, 8" value="${done.length < have.length ? esc(rangesText(done).replace(/\u2013/g, '-')) : ''}"></label></div>`;
+  const asked = ask({title: `Packing list for ${job.job_ticket || job.job_number}`, html, ok: 'Print', run: () => {
+    if (document.querySelector('[name=pl-what]:checked').value === 'part') picked = packRolls($('#pl-rolls').value, have);
+  }});
+  $('#pl-rolls').oninput = $('#pl-rolls').onfocus = () => { document.querySelector('[name=pl-what][value=part]').checked = true; };
+  if (!await asked) return;
+  window.open(`/jobs/${job.id}/packing-list?print=1${picked.length < have.length ? '&rolls=' + encodeURIComponent(rangesText(picked).replace(/\u2013/g, '-')) : ''}`, '_blank');
+}
 async function archiveJob(undo) {
   try {
     await api(`/api/jobs/${CURRENT.job.id}/archive`, {method: 'POST', body: {undo}});
@@ -4243,8 +4506,10 @@ async function regenerate(btn) {
 }
 function refreshList(live) {
   if ($('#v-jobs').classList.contains('on')) { loadJobs(live); loadFeed(); loadPriority(); loadAttention(); }
+  else if ($('#v-calendar').classList.contains('on')) loadCalendar(live);
   else if ($('#v-archive').classList.contains('on')) { AR_META = null; loadArchive(true); }
   else if ($('#v-rolls').classList.contains('on')) loadFloor(false, live);
+  else if ($('#v-schedule').classList.contains('on')) schedCompare();
 }
 
 /* ───────────────────────── edit ───────────────────────── */
@@ -4255,7 +4520,7 @@ function openEdit() {
   EDIT_FIELDS.forEach(f => $('#e-' + f).value = (f === 'ribbon' ? j.ribbon_text : j[f]) || ''); $('#e-title_').value = j.title || ''; $('#e-msg').textContent = '';
   $('#e-due_date').value = E_DUE = dueIso(j.due_date || '') || '';   // the box is blank unless it gets YYYY-MM-DD
   setRibbonFields('e', j.material, j.ribbon_color);
-  openOv('ov-edit');
+  closedOpen('e'); openOv('ov-edit'); closedFresh(() => closedCheck('e'));
 }
 async function saveEdit(btn) {
   const body = {title: $('#e-title_').value}; EDIT_FIELDS.forEach(f => body[f] = $('#e-' + f).value);
@@ -4533,6 +4798,7 @@ function njProblems(v) {
   if (v.type === 'standard' && !has(v.upc)) add('upc', 'A standard job needs a UPC. Choose Special for jobs without one.');
   if (has(v.upc) && !has(v.qty)) add('qty', 'Quantity is required when there is a UPC');
   else if (has(v.sheet) && !has(v.qty)) add('qty', 'Quantity is required for a data sheet');
+  else if (v.qtyWrong) add('qty', v.qtyWrong);
   if (!has(v.by)) add('by', 'Pick your name');
   return p;
 }
@@ -4784,10 +5050,10 @@ function openNewJob() {
   N('ov').value = META.settings.default_overage_pct && +META.settings.default_overage_pct ? META.settings.default_overage_pct : '';
   N_TEMPLATE = null; N_UPC_INFO = null; N_TMANUAL = false; N_MATCH = null; N_LAST_UPC = ''; N_START_UPC = ''; setSerialMode(''); $('#n-msg').textContent = ''; $('#n-upc-msg').textContent = ''; N('upc').classList.remove('bad');
   fillFilters(N('filter')); filterHint();
-  njMark([]); N('files').value = ''; njFillNames(); N_TICKET_DUP = null; $('#n-ticket-msg').textContent = ''; setJobType('standard');
+  njMark([]); N('files').value = ''; njFillNames(); N_TICKET_DUP = null; N_QTY_OK = ''; $('#n-ticket-msg').textContent = ''; setJobType('standard');
   renderTemplateMatch();
-  updateSummary(); openOv('ov-new'); setTimeout(() => N('ticket').focus(), 30);
-  api('/api/meta').then(m => { META.cdo_next = m.cdo_next; META.seq_next = m.seq_next; META.data_sheets = m.data_sheets; sheetsReload(); }).catch(() => {});   // the CDO series moves as jobs are made
+  closedOpen('n'); updateSummary(); openOv('ov-new'); setTimeout(() => N('ticket').focus(), 30);
+  api('/api/meta').then(m => { META.cdo_next = m.cdo_next; META.seq_next = m.seq_next; META.data_sheets = m.data_sheets; sheetsReload(); META.settings.closed_days = m.settings.closed_days; closedCheck('n'); }).catch(() => {});   // the CDO series moves as jobs are made
 }
 /* What the tag is on. Every job starts on the usual value; the hint says when this UPC's last job used another one. */
 const fillFilters = el => { el.innerHTML = META.epc_filters.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join(''); el.value = META.epc_filter_default; };
@@ -4798,7 +5064,7 @@ function filterHint() {
 N('filter').addEventListener('change', filterHint);
 function updateSummary() {   // the only total still shown is the warning about a nearly empty last DB file
   const qty = +N('qty').value || 0, per = +N('qtydb').value || 0, sd = N_TYPE === 'special' ? sheetDef(N('sheet').value) : null;
-  const files = qty && ((N_TYPE === 'standard' && N('upc').value.trim()) || sd) ? dbSplit(prodQty(qty, +N('ov').value || 0), per) : null;
+  const files = qty && !qtyProblem(N('qty').value) && ((N_TYPE === 'standard' && N('upc').value.trim()) || sd) ? dbSplit(prodQty(qty, +N('ov').value || 0), per) : null;
   const sp = $('#n-spill'), last = files && files.length > 1 ? files[files.length - 1] : 0;
   sp.textContent = last && last < per * 0.1 ? `The last DB file only holds ${fmt(last)} rows because overage pushed past ${fmt(per)}. Leave Qty per DB file blank for a single file.` : '';
   sp.hidden = !sp.textContent;
@@ -4967,6 +5233,15 @@ async function checkTicket() {
 }
 N('ticket').addEventListener('input', debounce(checkTicket, 300));
 Object.keys(NJ_LABELS).forEach(f => N(f).addEventListener('input', () => njClear(f)));
+/* A UPC scanned into Quantity is said at once, not only on Create job. */
+N('qty').addEventListener('input', debounce(() => {
+  const msg = qtyProblem(N('qty').value);
+  if (msg && !NJ_PROB.some(x => x.field === 'qty')) njMark([...NJ_PROB, {field: 'qty', label: NJ_LABELS.qty, msg}]);
+}, 250));
+/* A large quantity is asked about before anything is taken. The buttons start on Cancel, so a scanner's Enter can't say yes. */
+let N_QTY_OK = '';                                    // the quantity and overage someone said yes to in this window
+const qtyKey = () => N('qty').value + '|' + N('ov').value;
+const askLarge = (title, text, ok) => ask({title, text: text + ' Serials are never given back once a job has them.', ok, danger: true});
 $('#n-msg').addEventListener('click', e => { const a = e.target.closest('a[data-f]'); if (a) { e.preventDefault(); N(a.dataset.f).focus(); } });
 let N_OFFLINE = null;
 const body_mode = () => (N_TYPE === 'standard' && N('upc').value.trim()) ? N_SMODE : '';
@@ -4978,13 +5253,14 @@ async function submitNewJob(allowDup = false, offline = null) {
     label_size: N('size').value, inlay_type: N('inlay').value, part_number: N('part').value, ribbon: N('ribbon').value, po_number: N('po').value,
     material: N('material').value, ribbon_color: N('colored').checked ? N('rcolor').value.trim() : '',
     notes: N('notes').value, upc: N('upc').value.trim(), quantity: N('qty').value, overage_pct: N('ov').value,
+    confirm_quantity: N_QTY_OK === qtyKey() ? N('qty').value : '',
     lpr: N('lpr').value, qty_db: N('qtydb').value, template_id: N_TEMPLATE,
     start_serial: startValue() || '', serial_mode: body_mode(), epc_filter: N('filter').value,
     data_sheet: N_TYPE === 'special' ? N('sheet').value : '', proof_id: N_JP && N_JP.proof_id && (N_JPICK || N_JP.suggested) ? N_JP.proof_id : null,
   };
   const msg = $('#n-msg'); njMark([]);
   if (N_TICKET_DUP) return msg.textContent = `Ticket ${body.job_ticket.trim()} already has ${N_TICKET_DUP[0].job_number}. A ticket can only have one job.`, N('ticket').focus();
-  const missing = njProblems({type: N_TYPE, customer: body.customer, title: body.title, by: body.created_by, upc: body.upc, qty: body.quantity, sheet: body.data_sheet});
+  const missing = njProblems({type: N_TYPE, customer: body.customer, title: body.title, by: body.created_by, upc: body.upc, qty: body.quantity, qtyWrong: qtyProblem(body.quantity), sheet: body.data_sheet});
   if (missing.length) return njMark(missing), N(missing[0].field).focus();
   if (N_RIB_OTHER && !body.ribbon.trim()) return msg.textContent = 'Type the ribbon, or pick Automatic', N('ribbon').focus();
   if (body.upc && upcProblem(body.upc)) return msg.textContent = 'Fix the UPC first', N('upc').focus();
@@ -5002,16 +5278,22 @@ async function submitNewJob(allowDup = false, offline = null) {
       try { await api(`/api/jobs/${r.job.id}/upload`, {method: 'POST', body: fd}); } catch (e) { toast('Files not attached: ' + e.message, true); }
     }
     toast(`${r.job_number} created` + (r.serial_alloc ? ` — serials ${fmt(r.serial_alloc.start)}–${fmt(r.serial_alloc.end)}` : ''));
-    const onRolls = $('#v-rolls').classList.contains('on');
+    const stay = $('#v-rolls').classList.contains('on') || $('#v-schedule').classList.contains('on');
     if (r.warnings.length) JOB_WARN[r.job.id] = r.warnings.slice();
-    r.warnings.forEach(w => toast(w, true, onRolls));   // on Roll tracking no job pane opens, so they wait to be dismissed
+    r.warnings.forEach(w => toast(w, true, stay));   // on these two screens no job pane opens, so they wait to be dismissed
     if (r.rolls) printRollSheets([{id: r.job.id, number: r.job_number}]);
-    STATUS_FILTER = 'all'; if (!$('#v-rolls').classList.contains('on')) { showView('jobs'); await loadJobs(); openJob(r.job.id); } else loadFloor();
+    STATUS_FILTER = 'all'; if (!stay) { showView('jobs'); await loadJobs(); openJob(r.job.id); } else refreshList();
     loadMeta();
   } catch (e) {
     if (e.status === 409 && e.data.duplicate_of) {
       msg.innerHTML = `${esc(e.message)} <a style="color:var(--accent);cursor:pointer;text-decoration:underline" onclick="closeOv('ov-new');openJob(${e.data.duplicate_ids[0]})">Open ${esc(e.data.duplicate_of[0])}</a>`;
       checkTicket();
+    } else if (e.status === 409 && e.data.large_quantity) {
+      const n = fmt(e.data.total); btn.textContent = 'Create job';   // nothing is being created while it asks
+      if (await askLarge(`Create a job of ${n} labels?`, `Job Manager asks about any job of more than ${fmt(e.data.ask_above)} labels. Please check the quantity.`, `Yes, ${n} labels`)) {
+        N_QTY_OK = qtyKey(); return await submitNewJob(allowDup, offline);
+      }
+      msg.textContent = 'Nothing was created. Check the quantity.'; N('qty').focus(); N('qty').select();
     } else if (e.status === 423 && e.data.serial_offline) {
       N_OFFLINE = {next: e.data.next_known};
       $('#off-why').textContent = `${e.message} The highest serial the app database and journal know for UPC ${body.upc} ends just before ${fmt(e.data.next_known)}.`;
@@ -5091,7 +5373,8 @@ function batchValues(o) {   // what is sent for one row
   return out;
 }
 /* rows: [{...values, _auto: {label_size, inlay_type}} or null for a blank row]. ctx: {upcProblem, existing: {ticket (lower case): ['JOB-0001']}, stock, sheets}.
-   Returns one entry per row: null for a blank row, else {errors: [{k, msg}], warns: [{k, msg}], fill: {k: value}}. */
+   qtyProblem, askAbove and overage (used for a blank Over %) check the quantity.
+   Returns one entry per row: null for a blank row, else {large: labels to ask about or 0, errors: [{k, msg}], warns: [{k, msg}], fill: {k: value}}. */
 function batchCheck(rows, ctx) {
   const seen = {}, stock = ctx.stock || [], existing = ctx.existing || {};
   return rows.map((o, n) => {
@@ -5104,14 +5387,16 @@ function batchCheck(rows, ctx) {
     const sheet = !o.upc && o.customer && (ctx.sheets || []).find(x => x.customer.toLowerCase() === o.customer.toLowerCase());
     if (sheet && !o.quantity) E('quantity', `Qty is required for the ${sheet.customer} data sheet`);
     else if (sheet) W('upc', `No UPC: this job gets the ${sheet.customer} data sheet`);
+    const wrong = o.quantity && ctx.qtyProblem ? ctx.qtyProblem(o.quantity) : null; if (wrong) E('quantity', 'Qty: ' + wrong);
     BCOLS.forEach(c => {
-      const v = o[c.k]; if (!v) return;
+      const v = o[c.k]; if (!v || (wrong && c.k === 'quantity')) return;
       if (c.num && !/^[1-9]\d*$/.test(batchNum(v))) E(c.k, `${c.label} must be a whole number`);
       if (c.pct) { const p = batchNum(v); if (!/^\d+(\.\d+)?$/.test(p) || +p > 100) E(c.k, 'Over % must be between 0 and 100'); }
       if (c.date && batchDate(v) === null) E(c.k, `Due date "${v}" isn't a date (use 12/31/2026)`);
     });
     if (o.epc_filter && !/^[0-7]$/.test(o.epc_filter)) E('epc_filter', 'EPC filter must be a number from 0 to 7 (blank is 1)');
     else if (o.epc_filter && !o.upc) W('epc_filter', 'The EPC filter is only used with a UPC');
+    const cl = ctx.closed && o.due_date && ctx.closed(batchDate(o.due_date)); if (cl) W('due_date', cl.text);
     const t = (o.job_ticket || '').toLowerCase();
     if (t) {
       if (seen[t] !== undefined) E('job_ticket', `Ticket ${o.job_ticket} is also on row ${seen[t] + 1}`); else seen[t] = n;
@@ -5125,7 +5410,10 @@ function batchCheck(rows, ctx) {
       else if (!s && auto[k] && cur === auto[k]) fill[k] = '';
       else if (s && cur.toLowerCase() !== s[sk].toLowerCase()) W(k, `Stock list says ${s.part} is ${s.size}, ${s.inlay}`);
     });
-    return {errors, warns, fill};
+    const pct = +batchNum(o.overage_pct || ctx.overage || 0) || 0, labels = Math.round((+batchNum(o.quantity) || 0) * (1 + pct / 100));
+    const large = !wrong && ctx.askAbove && labels > ctx.askAbove ? labels : 0;
+    if (large) W('quantity', `${large.toLocaleString('en-US')} labels${pct ? ' with overage' : ''} is more than usual. Check the Qty`);
+    return {errors, warns, fill, large};
   });
 }
 function batchSummary(ready, bad) {
@@ -5139,7 +5427,7 @@ function openBatch() {
   $('#b-table').style.width = (40 + 34 + BCOLS.reduce((t, c) => t + c.w + 6, 0)) + 'px';
   $('#b-head').innerHTML = '<th class="bn" scope="col">#</th>' + BCOLS.map(c => `<th scope="col" class="${c.req ? 'req' : ''}">${c.label}</th>`).join('') + '<th class="bx" aria-label="Remove row"></th>';
   if (!batchBodies().length) addBatchRows(8);
-  $('#b-msg').textContent = ''; njFillNames($('#b-by')); validateBatch(); openOv('ov-batch');
+  $('#b-msg').textContent = ''; njFillNames($('#b-by')); validateBatch(); openOv('ov-batch'); closedFresh(() => validateBatch(true));
 }
 const batchBodies = () => [...$('#b-table').tBodies];
 function addBatchRows(n) {
@@ -5213,8 +5501,10 @@ function batchRows() {   // every row in screen order; blank and already created
   });
 }
 function batchNote(tb, html) { const n = tb.querySelector('tr.note'); n.hidden = !html; n.querySelector('.nt').innerHTML = html || ''; }
+const batchResults = rows => batchCheck(rows.map(r => r.o), {upcProblem, qtyProblem, existing: BT.tickets, stock: (META && META.stock) || [], sheets: sheetDefs(), closed: iso => closedWarn(iso, closedList(), localIso()),
+  askAbove: META && META.settings.ask_above_labels, overage: META && META.settings.default_overage_pct});
 function validateBatch(quiet) {
-  const rows = batchRows(), res = batchCheck(rows.map(r => r.o), {upcProblem, existing: BT.tickets, stock: (META && META.stock) || [], sheets: sheetDefs()});
+  const rows = batchRows(), res = batchResults(rows);
   let ready = 0, bad = 0;
   rows.forEach(({tb, done}, i) => {
     if (done) return;
@@ -5252,9 +5542,14 @@ async function submitBatch() {
   if (!validateBatch()) return;
   const by = $('#b-by').value.trim();
   if (!by) { $('#b-msg').textContent = 'Pick your name'; $('#b-by').focus(); return; }
-  const rows = batchRows().filter(r => r.o), btn = $('#b-go'); btn.disabled = true; btn.textContent = 'Creating…';
+  const all = batchRows(), checked = batchResults(all), rows = [], big = [];
+  all.forEach((r, i) => { if (r.o) { rows.push({...r, large: checked[i].large}); if (checked[i].large) big.push(`row ${i + 1}: ${fmt(checked[i].large)} labels`); } });
+  if (big.length && !await askLarge(big.length > 1 ? `Create ${big.length} large jobs?` : 'Create a large job?',
+    `Job Manager asks about any job of more than ${fmt(META.settings.ask_above_labels)} labels. Please check ${big.slice(0, 8).join('; ')}${big.length > 8 ? `; and ${big.length - 8} more` : ''}.`,
+    big.length > 1 ? 'Yes, create them' : 'Yes, create it')) return $('#b-msg').textContent = 'Nothing was created. Check the Qty.';
+  const btn = $('#b-go'); btn.disabled = true; btn.textContent = 'Creating…';
   localStorage.setItem('jm_operator', by);
-  const jobs = rows.map(({o}) => { const v = batchValues(o); return {...v, created_by: by, job_type: v.upc ? 'standard' : 'special'}; });
+  const jobs = rows.map(({o, large}) => { const v = batchValues(o); return {...v, confirm_quantity: large ? v.quantity : '', created_by: by, job_type: v.upc ? 'standard' : 'special'}; });
   try {
     const d = await api('/api/jobs/batch', {method: 'POST', body: {jobs}});
     d.results.forEach(res => {
@@ -5267,14 +5562,17 @@ async function submitBatch() {
         batchNote(tb, `<span class="k">Created <a onclick="openJob(${+res.job_id})">${esc(res.job_number)}</a> · ${esc(what)}</span>` + res.warnings.map(w => `<span class="w">${esc(w)}</span>`).join(''));
       } else {
         if (res.duplicate_of && jobs[res.row].job_ticket) BT.tickets[jobs[res.row].job_ticket.toLowerCase()] = res.duplicate_of;
-        bn.className = 'bn bad';
-        batchNote(tb, `<span class="e">Not created: ${esc(res.error || 'unknown error')}</span>`);
       }
     });
-    if (d.created) { loadJobs(); loadMeta(); }
+    if (d.created) loadJobs();
+    loadMeta().catch(() => {});
     printRollSheets(d.results.filter(res => res.ok && res.rolls && res.job_id).map(res => ({id: res.job_id, number: res.job_number})));
     btn.textContent = 'Create jobs';
     validateBatch(true);
+    d.results.filter(res => !res.ok).forEach(res => {   // after the check above, which writes every row's own note
+      const {tb} = rows[res.row]; tb.querySelector('.bn').className = 'bn bad';
+      batchNote(tb, `<span class="e">Not created: ${esc(res.error || 'unknown error')}</span>`);
+    });
     $('#b-msg').textContent = `${d.created} created` + (d.failed ? `, ${d.failed} not created: see the red notes` : '');
     batchNumber();
   } catch (e) { btn.textContent = 'Create jobs'; validateBatch(true); $('#b-msg').textContent = e.message; }
@@ -5654,10 +5952,11 @@ async function syncTemplates(btn) {
 /* ───────────────────────── settings ───────────────────────── */
 async function loadSettings() {
   await loadMeta(); const s = META.settings;
-  $('#s-operator').value = operator(); $('#s-btw').value = s.btw_template_dir; $('#s-pics').value = s.template_pictures_dir; $('#s-picbt').checked = s.template_pictures_bartender; $('#s-picmake').checked = s.template_pictures_make; picSwitch(); $('#s-prooflook').checked = s.proof_files_look; $('#s-ovg').value = s.default_overage_pct; $('#s-autoarch').value = s.auto_archive_hours; $('#s-autoarch-cx').checked = s.auto_archive_cancelled;
+  $('#s-operator').value = operator(); $('#s-btw').value = s.btw_template_dir; $('#s-pics').value = s.template_pictures_dir; $('#s-picbt').checked = s.template_pictures_bartender; $('#s-picmake').checked = s.template_pictures_make; picSwitch(); $('#s-prooflook').checked = s.proof_files_look; $('#s-ovg').value = s.default_overage_pct; $('#s-autoarch').value = s.auto_archive_hours; $('#s-autoarch-cx').checked = s.auto_archive_cancelled; $('#s-askqty').value = s.ask_above_labels;
   $('#s-bdir').value = s.backup_dir; $('#s-bint').value = s.backup_interval_hours; $('#s-bkeep').value = s.backup_keep; $('#s-bauto').value = s.backup_auto ? '1' : '0';
   $('#s-printers').value = s.printers || ''; $('#s-encoders').value = s.encoders || '';
   loadDataPanel(); loadBackups(); showHelperState(); showPrintState();
+  closedDraw();
   setSettingsSection(pref('setsec', 'data'));
 }
 /* Default name on this PC: kept in this browser only, saved as soon as the box is left. */
@@ -5682,6 +5981,7 @@ function setToolsSection(k) {
   setPref('toolsec', k);
   document.querySelectorAll('#tool-nav button').forEach(b => { const on = b.dataset.tool === k; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
   document.querySelectorAll('#v-tools .panel[data-tool]').forEach(el => el.classList.toggle('show', el.dataset.tool === k));
+  if (k === 'overtime' && $('#v-tools').classList.contains('on')) otLoad();
 }
 setToolsSection(pref('toolsec', ''));
 function setSettingsSection(k) {
@@ -5695,7 +5995,7 @@ function setSettingsSection(k) {
 const picSwitch = () => { $('#s-picmake').disabled = !$('#s-picbt').checked; };
 async function saveShared(btn) {
   btn.disabled = true;
-  try { await api('/api/settings', {method: 'POST', body: {btw_template_dir: $('#s-btw').value.trim(), template_pictures_dir: $('#s-pics').value.trim(), template_pictures_bartender: $('#s-picbt').checked, template_pictures_make: $('#s-picmake').checked, proof_files_look: $('#s-prooflook').checked, default_overage_pct: $('#s-ovg').value || 0, auto_archive_hours: $('#s-autoarch').value === '' ? 32 : $('#s-autoarch').value, auto_archive_cancelled: $('#s-autoarch-cx').checked}}); await loadMeta(); toast('Shared settings saved'); }
+  try { await api('/api/settings', {method: 'POST', body: {btw_template_dir: $('#s-btw').value.trim(), template_pictures_dir: $('#s-pics').value.trim(), template_pictures_bartender: $('#s-picbt').checked, template_pictures_make: $('#s-picmake').checked, proof_files_look: $('#s-prooflook').checked, default_overage_pct: $('#s-ovg').value || 0, auto_archive_hours: $('#s-autoarch').value === '' ? 32 : $('#s-autoarch').value, auto_archive_cancelled: $('#s-autoarch-cx').checked, ask_above_labels: $('#s-askqty').value}}); await loadMeta(); toast('Shared settings saved'); }
   catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
 }
 async function saveEncoders() {
@@ -5707,6 +6007,96 @@ async function savePrinters() {
   catch (e) { toast(e.message, true); }
 }
 function copyPlain(btn) { return copyAndSay(btn.dataset.path, 'Path copied'); }
+/* closed-days-logic:start */
+/* Closed and overtime days (Settings): the due date warning and its button (tests/closed_days_test.js).
+   list: [{from, to, kind, shift, name}] with YYYY-MM-DD dates; kind is closed or overtime, shift is both, day or night.
+   Both shifts work Monday to Friday. Closed takes a shift off, overtime puts it on, and overtime wins. A day with one
+   shift working is a working day. A weekend that isn't listed as closed doesn't warn. */
+const SHIFT_NAMES = {both: 'Day and Night shift', day: 'Day shift', night: 'Night shift'};
+const daysOn = (iso, list, kind) => (list || []).filter(c => c.kind === kind && c.from <= iso && iso <= c.to);
+function dayShifts(iso, list) {   // {works: the shifts working, overtime: only because of overtime}
+  const has = (kind, s) => daysOn(iso, list, kind).some(c => c.shift === s || c.shift === 'both');
+  const weekend = [0, 6].includes(new Date(iso + 'T12:00:00Z').getUTCDay()), usual = s => !weekend && !has('closed', s), all = ['day', 'night'];
+  return {works: all.filter(s => usual(s) || has('overtime', s)), overtime: !all.some(usual) && all.some(s => has('overtime', s))};
+}
+function lastWorkDay(iso, list) {   // the last working day before iso
+  const d = new Date(iso + 'T12:00:00Z'), at = () => d.toISOString().slice(0, 10);
+  do d.setUTCDate(d.getUTCDate() - 1); while (!dayShifts(at(), list).works.length);
+  return at();
+}
+function closedDate(iso, opts) {   // "Friday, Jan 1", with the year when it isn't today's
+  return new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', {timeZone: 'UTC', month: 'short', day: 'numeric', ...opts});
+}
+/* null when the date is fine or already past, else {text, use}: use is null when the last working day before it is
+   past too. note: one shift still works that day, so there is nothing to change. */
+function closedWarn(iso, list, today) {
+  const off = /^\d{4}-\d{2}-\d{2}$/.test(iso || '') && iso >= today ? daysOn(iso, list, 'closed') : []; if (!off.length) return null;
+  const {works, overtime} = dayShifts(iso, list), day = {weekday: 'long'}, names = [...new Set(off.map(c => c.name).filter(Boolean))].join(', ');
+  const when = closedDate(iso, day) + (names ? ` (${names})` : ''), covers = s => off.some(c => c.shift === s || c.shift === 'both');
+  if (works.length === 2 || !works.length && !(covers('day') && covers('night'))) return null;
+  if (works.length) return {use: null, note: true, text: `${SHIFT_NAMES[works[0] === 'day' ? 'night' : 'day']} is closed ${when}. ${SHIFT_NAMES[works[0]]} is working${overtime ? ' overtime' : ''}.`};
+  const last = lastWorkDay(iso, list), l = dayShifts(last, list), one = l.works.length === 1 ? SHIFT_NAMES[l.works[0]] : '';
+  if (last < today) return {use: null, text: `We are closed ${when}. There is no working day left before it.`};
+  return {use: last, text: `We are closed ${when}. The last working day before it is ${last === today ? 'today' : closedDate(last, day)}.`
+    + (l.overtime ? ` That is an overtime day${one ? ' for ' + one : ''}.` : one ? ` Only ${one} works that day.` : '')};
+}
+/* closed-days-logic:end */
+const closedList = () => (META && META.settings.closed_days) || [];
+/* The warning under a due date box. It never stops a save. Keep hides it until the date changes. */
+function closedCheck(k) {
+  const inp = $(`#${k}-due` + (k === 'e' ? '_date' : '')), box = $(`#${k}-closed`), w = inp.value === box.dataset.kept ? null : closedWarn(inp.value, closedList(), localIso());
+  const html = w ? `<span>${esc(w.text)}</span><div>${w.use ? `<button type="button" class="btn sm primary" data-use="${w.use}">Use ${closedDate(w.use)}</button>` : ''}${w.note ? '' : `<button type="button" class="btn sm" data-keep>Keep ${closedDate(inp.value)}</button>`}</div>` : '';
+  if (box.dataset.html !== html) { box.dataset.html = html; box.innerHTML = html; }   // unchanged: keep the buttons, one may have focus
+}
+function closedOpen(k) { delete $(`#${k}-closed`).dataset.kept; closedCheck(k); }
+['n', 'e'].forEach(k => {
+  const inp = $(`#${k}-due` + (k === 'e' ? '_date' : '')), box = $(`#${k}-closed`);
+  inp.addEventListener('input', () => { delete box.dataset.kept; closedCheck(k); });
+  box.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.use) inp.value = b.dataset.use; else box.dataset.kept = inp.value;
+    closedCheck(k); inp.focus();
+  });
+});
+/* Another PC may have changed the list since this page loaded. */
+async function closedFresh(then) {
+  try { const m = await api('/api/meta'); META.settings.closed_days = m.settings.closed_days; then(); } catch (_) {}
+}
+/* Settings, Closed days and overtime */
+function closedDraw() {
+  const today = localIso(), year = today.slice(0, 4), list = closedList();
+  const day = iso => closedDate(iso, {weekday: 'short', ...(iso.slice(0, 4) === year ? {} : {year: 'numeric'})});
+  const row = (c, i) => `<li><span><b>${day(c.from)}${c.to > c.from ? ' to ' + day(c.to) : ''}</b><span class="cd-shift ${c.kind}">${c.kind === 'overtime' ? 'Overtime' : 'Closed'}, ${SHIFT_NAMES[c.shift]}</span>${esc(c.name)}</span><button type="button" class="btn sm" data-i="${i}" aria-label="Remove ${esc(day(c.from) + ' ' + c.kind + ' ' + SHIFT_NAMES[c.shift] + ' ' + c.name)}">Remove</button></li>`;
+  const next = [], past = []; list.forEach((c, i) => (c.to < today ? past : next).push(row(c, i)));
+  $('#cd-list').innerHTML = (next.length ? `<ul>${next.join('')}</ul>` : '<p class="d">Nothing coming up. The app only skips weekends.</p>')
+    + (past.length ? `<details class="more"><summary>Already passed (${past.length})</summary><ul>${past.reverse().join('')}</ul></details>` : '');
+}
+/* change gets the newest list and returns the new one, so a day added on another PC a moment ago isn't lost. */
+async function closedSave(change, done) {
+  const m = $('#cd-msg'); m.className = 'fieldmsg'; m.textContent = '';
+  try {
+    const now = (await api('/api/meta')).settings.closed_days;
+    const r = await api('/api/settings', {method: 'POST', body: {closed_days: change(now)}});
+    META.settings.closed_days = r.settings.closed_days; closedDraw(); toast(done); loadAttention(); return true;
+  } catch (e) { m.className = 'fieldmsg bad'; m.textContent = e.message; return false; }
+}
+function closedKind() {   // overtime needs a reason: it shows on the sign-up
+  const ot = $('#cd-kind').value === 'overtime';
+  $('#cd-nlab').textContent = ot ? 'Why it is needed' : 'Name (optional)'; $('#cd-name').placeholder = ot ? 'e.g. Rush order' : 'e.g. Inventory day';
+}
+async function closedAdd(btn) {
+  const c = {from: $('#cd-from').value, to: $('#cd-to').value, kind: $('#cd-kind').value, shift: $('#cd-shift').value, name: $('#cd-name').value.trim()};
+  btn.disabled = true;
+  if (await closedSave(l => [...l, c], c.kind === 'overtime' ? 'Overtime added' : 'Closed day added')) { ['from', 'to', 'name'].forEach(k => $('#cd-' + k).value = ''); $('#cd-kind').value = 'closed'; closedKind(); $('#cd-shift').value = 'both'; $('#cd-from').focus(); }
+  btn.disabled = false;
+}
+$('#cd-list').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-i]'); if (!b) return;
+  const c = closedList()[+b.dataset.i]; b.disabled = true;
+  if (await closedSave(l => l.filter(x => !(x.from === c.from && x.to === c.to && x.kind === c.kind && x.shift === c.shift && x.name === c.name)), c.kind === 'overtime' ? 'Overtime removed' : 'Closed day removed')) $('#cd-from').focus();
+  else b.disabled = false;
+});
+
 /* backups-logic:start */
 /* The Backups health card: level, title and plain lines from /api/data/status (tests/backups_test.js). */
 const BK_TITLES = {ok: '✓ Backups are healthy', warn: '⚠ Backups need attention', bad: '✗ Backups are not safe'};
@@ -6338,6 +6728,7 @@ function renderWork() {
         ${qtyTxt}${j.due_date ? `<span class="wh-qty">due ${dueHtml(j, localIso())}</span>` : ''}<span class="grow"></span>${j.ready && j.ready.state === 'open' ? readyBtn(j, 'w') : ''}${statusBtns}
         <button class="btn" onclick="openFolder(${j.id}, ${esc(JSON.stringify(j.folder_path || ''))})" ${j.folder_path ? '' : 'disabled'}>Open folder</button>
         <button class="btn" onclick="window.open('/jobs/${j.id}/roll-sheet?print=1','_blank')" ${rolls.length ? '' : 'disabled'}>Print roll sheet</button>
+        <button class="btn" onclick="packingList(WORK)" ${rolls.length ? '' : 'disabled'}>Print packing list</button>
         <button class="btn" onclick="openJob(${j.id})">Job details</button></div>
       ${holdBand(j, "workStatus('On Hold')")}${proofBand(j)}
       <div class="wh-l2">${importantNotesHtml()}</div>
@@ -7176,7 +7567,7 @@ async function serialLookup() {
 }
 async function serialChange(kind) {
   const upc = $('#ser-upc').value.trim(), num = id => +($(id).value.replace(/[^\d]/g, '')) || 0;
-  const body = kind === 'reserve' ? {kind, qty: num('#sr-qty'), start: num('#sr-start') || '', note: $('#sr-note').value.trim()}
+  const body = kind === 'reserve' ? {kind, qty: $('#sr-qty').value.trim(), start: num('#sr-start') || '', note: $('#sr-note').value.trim()}
                                   : {kind, last_used: num('#sh-last'), note: $('#sh-note').value.trim()};
   if (kind === 'reserve' && !body.qty) return toast('Enter a quantity', true);
   if (kind === 'history' && !body.last_used) return toast('Enter the last serial used', true);
@@ -7630,13 +8021,16 @@ async function poll() {
 
 (async function start() {
   helpFromHash();
-  try { await loadMeta(); await loadJobs(); loadFeed(); loadPriority(); loadAttention(); } catch (e) { toast('Could not reach the server: ' + e.message, true); }
+  try { await loadMeta(); VIEWS.filter(v => v.name === pref('view', '')).forEach(useView); await loadJobs(); loadFeed(); loadPriority(); loadAttention(); } catch (e) { toast('Could not reach the server: ' + e.message, true); }
   setInterval(poll, 15000); poll();
   setInterval(() => document.querySelectorAll('[data-ago]').forEach(e => { e.textContent = ago(e.dataset.ago); }), 30000);
   setInterval(loadAttention, 300000);   // the clock alone can add lines (overnight, due soon)
 })();
 </script>
+<script src="/static/calendar.js"></script>
+<script src="/static/overtime.js"></script>
 <script src="/static/proofs/label-editor.js"></script>
 <script src="/static/proofs/builder.js"></script>
+<script src="/static/schedule.js"></script>
 </body>
 </html>
