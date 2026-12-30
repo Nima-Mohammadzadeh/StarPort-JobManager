@@ -3372,6 +3372,23 @@ def _helper_roots() -> list:
     return roots[:8]
 
 
+@app.route("/api/helper/this-pc", methods=["GET", "POST"])
+def helper_this_pc():
+    """Whether the PC asking has the Open folder setup. Kept here by its address, because the browser's own memory is
+    per browser and window (the desktop shortcut has its own) and is lost when its data is cleared."""
+    key = f"helper_pc:{request.remote_addr}"
+    if request.method == "POST":
+        on = json_body().get("on")
+        if not isinstance(on, bool):
+            return err("Say on or off")
+        with DB.connect() as conn:
+            conn.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)", (key, "1" if on else "0"))
+            conn.commit()
+    with DB.connect() as conn:
+        row = conn.execute("SELECT value FROM app_settings WHERE key=?", (key,)).fetchone()
+    return jsonify({"on": row["value"] == "1" if row else None})
+
+
 @app.route("/helper/open-folder-setup.cmd")
 def helper_installer():
     """One-time, per-PC setup (no admin rights, no background program): registers a
