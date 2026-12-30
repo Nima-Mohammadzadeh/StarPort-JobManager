@@ -2,7 +2,12 @@
   <section class="view" id="v-proofbuilder">
     <div class="bar" id="pb-head">
       <h2 id="pb-title">New proof</h2><a class="help-q" href="#help/guide/proof-builder" title="Help for this screen" aria-label="Help for this screen">?</a><span id="pb-state" role="status"></span>
-      <div class="tl-acts">
+      <div class="tl-acts pb-rowbtns">
+        <button class="btn" type="button" onclick="builderRowEnd(false)">Cancel</button>
+        <button class="btn primary" type="button" onclick="builderRowEnd(true)">Done, back to the list</button>
+      </div>
+      <div class="tl-acts pb-notrow">
+        <button class="btn" type="button" onclick="manyOpen()" title="Paste items from Excel and make a proof of this design for each">Many from this design</button>
         <button class="btn" type="button" id="pb-sheetbtn">Spec sheet</button>
         <label class="btn" title="A .json file saved by the Label Spec Builder">Open spec file<input type="file" accept=".json,application/json" hidden onchange="builderOpenFile(this)"></label>
         <button class="btn" type="button" onclick="showView('proofs')">Close</button>
@@ -18,7 +23,7 @@
     </div>
 
     <div id="pb-work">
-      <div class="seg pb-steps" id="pb-steps">
+      <div class="seg pb-steps pb-notrow" id="pb-steps">
         <button type="button" data-step="1">1 Label<small></small></button><button type="button" data-step="2">2 Encoding<small></small></button><button type="button" data-step="3">3 Review and proof<small></small></button>
       </div>
       <div class="pb-grid">
@@ -84,6 +89,8 @@
               <div class="pb-fld"><label class="f">Kill password<input class="i data" id="pb-killpw" data-f="killpw" maxlength="20" placeholder="8 hex digits, if any" autocomplete="off"></label></div>
               <div class="pb-fld"><label class="f">Access password<input class="i data" id="pb-accesspw" data-f="accesspw" maxlength="20" placeholder="8 hex digits, if any" autocomplete="off"></label></div>
             </div>
+            <label class="f">Rewind orientation<select class="i" id="pb-rewind" data-f="rewind" aria-describedby="pb-rewindhint"></select></label>
+            <div class="pb-hint" id="pb-rewindhint">How the finished labels come off the roll. The proof shows a picture of it.</div>
             <details class="pb-more" id="pb-printset"><summary>Print settings</summary>
               <div class="pb-fld">
                 <div class="grid2">
@@ -91,7 +98,6 @@
                   <label class="f">Print method<input class="i" id="pb-printmethod" data-f="printmethod" maxlength="60" placeholder="e.g. Thermal transfer" autocomplete="off"></label>
                   <label class="f">Printer speed<input class="i" id="pb-speed" data-f="speed" maxlength="60" placeholder="e.g. 4 ips" autocomplete="off"></label>
                   <label class="f">Printer darkness<input class="i" id="pb-darkness" data-f="darkness" maxlength="60" placeholder="e.g. 18" autocomplete="off"></label>
-                  <label class="f">Rewind orientation<input class="i" id="pb-rewind" data-f="rewind" maxlength="60" placeholder="e.g. Out, top first" autocomplete="off"></label>
                   <label class="f">Human readable<input class="i" id="pb-human" data-f="human" maxlength="60" placeholder="Blank: what the label prints" autocomplete="off"></label>
                 </div>
               </div></details>
@@ -114,12 +120,13 @@
               <div class="pb-checks" id="pb-checks"></div>
             </div>
           </div>
-          <div class="pb-nav"><button class="btn" type="button" id="pb-back">Back</button><button class="btn primary" type="button" id="pb-next">Next</button></div>
+          <div class="pb-nav pb-notrow"><button class="btn" type="button" id="pb-back">Back</button><button class="btn primary" type="button" id="pb-next">Next</button></div>
         </div>
 
         <div class="pb-side">
-          <div id="pb-req" hidden></div>
-          <details id="pb-pic" open hidden><summary>Print preview from the job's template</summary><div id="pb-picin" aria-live="polite"></div></details>
+          <div class="panel" id="pb-asks" role="group" aria-label="What the customer asked for" hidden></div>
+          <div class="pb-notrow" id="pb-req" hidden></div>
+          <details class="pb-notrow" id="pb-pic" open hidden><summary>Print preview from the job's template</summary><div id="pb-picin" aria-live="polite"></div></details>
           <div class="panel" id="pb-design">
             <div class="pb-edit">
               <div class="pb-row"><span class="lab">Size</span><div class="seg sm" id="pb-sizes" role="group" aria-label="Label size in inches"></div>
@@ -137,6 +144,7 @@
             <div class="pb-row" style="margin:9px 0 0"><span class="pb-hint pb-edit" style="flex:1 1 260px">Drag items to move them, or click one and use the arrow keys (Shift for bigger steps). Delete removes it, + and - resize it.</span>
               <button class="btn sm pb-edit" type="button" id="pb-resetpos" style="margin-left:auto" hidden>Reset positions</button></div>
           </div>
+          <div class="panel" id="pb-rollbox" hidden></div>
           <div class="panel" id="pb-proofbox" hidden>
             <div class="pb-pdfrow"><span class="pb-hint" id="pb-pdfwhy"></span><button class="btn primary" type="button" id="pb-pdf" onclick="builderMakePdf()">Make PDF</button></div>
             <div class="pb-page" id="pb-proof"></div>

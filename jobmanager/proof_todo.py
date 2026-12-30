@@ -7,6 +7,7 @@ A job and a proof belong together when their UPC is the same. Customer names oft
 import json
 from datetime import timedelta
 
+from jobmanager.proofs import proof_asks as ASKS
 from jobmanager.proofs import proof_library as PLIB
 from jobmanager.proofs.proof_library import upc_key as _key
 from jobmanager.attention import OPEN, due_iso
@@ -67,20 +68,21 @@ def todo(conn, now):
                          "label_size": PLIB.shown_size(j["label_size"]), "proof": job_facts(j)})
     drafts, awaiting = [], []
     for p in conn.execute(f"""SELECT b.id, b.customer, b.item, b.description, b.label_size, b.pending_n AS n, b.pending_state, b.updated_at, b.versions,
-                                     v.id AS version_id, v.made_by, v.asked_by, v.needed_by, v.request, json_extract(v.spec, '$.checks') AS checks,
+                                     v.id AS version_id, v.made_by, v.asked_by, v.needed_by, v.request, json_extract(v.spec, '$.checks') AS checks, v.spec IS NOT NULL AS has_label,
                                      COALESCE((SELECT MAX(ts) FROM proof_log WHERE version_id=v.id AND kind='pdf'), v.created_at) AS since
                                 FROM ({PLIB._BASE}) b JOIN proof_versions v ON v.proof_id=b.id AND v.n=b.pending_n
                                WHERE b.pending_state IN ('draft','awaiting')"""):
         row = {k: p[k] for k in ("id", "customer", "item", "description", "n", "version_id", "versions", "asked_by", "needed_by", "request")}
         rows = sorted(jobs.get(("id", p["id"]), []) + jobs.get(_key(p["item"]), []), key=lambda r: r["due"] or "9999")
         row.update(_due_facts(rows[0] if rows else None), label_size=PLIB.shown_size(p["label_size"]))
+        row["asks"] = [{"body": a["body"], "done": bool(a["done_at"])} for a in ASKS.current(conn, p["id"])]
         if p["pending_state"] == "draft":
             checks = _checks(p["checks"])
             when = min((d for d in (row["needed_by"], row["due"]) if d), default=None)
             drafts.append({**row, "when": when, "late": bool(when and when < today), "soon": bool(when and today <= when <= soon), "since": p["updated_at"], "by": p["made_by"], "waiting": [n for k, n in _WAITING.items() if checks.get(k)]})
         else:
             days = max(0, (now.date() - type(now).strptime(p["since"][:10], "%Y-%m-%d").date()).days)
-            awaiting.append({**row, "since": p["since"], "days": days, "slow": days > SLOW_DAYS})
+            awaiting.append({**row, "has_label": bool(p["has_label"]), "since": p["since"], "days": days, "slow": days > SLOW_DAYS})
     need.sort(key=lambda r: (r["due"] or "9999", str(r["ticket"])))
     drafts.sort(key=lambda r: (r["when"] or "9999", r["since"]))
     awaiting.sort(key=lambda r: r["since"])

@@ -5,6 +5,7 @@ A job with a UPC takes the proof with the same UPC (proofs.py). Any job can also
 jobs.proof_id; that is how a job with no UPC gets its proof. The choice is remembered for the customer and item code.
 """
 import os
+import re
 
 from jobmanager.proofs import proof_library as PLIB
 from jobmanager.proofs import proof_renewals as RENEW
@@ -77,6 +78,28 @@ def newest_pdf(folder):
     except (OSError, TypeError):
         return None
     return max(pdfs)[1] if pdfs else None
+
+
+def set_aside(folder, keep=None):
+    """The job got another proof: move the numbered proof PDFs it had (all but the file named `keep`) from its Proof folder into
+    Proof/Replaced, so nobody prints or opens the wrong one. Files without a proof number were added by hand and stay.
+    Returns the names that could not be moved, for example because one is open."""
+    here, stuck = os.path.join(folder, "Proof"), []
+    try:
+        names = [n for n in os.listdir(here) if n != keep and n.lower().endswith(".pdf") and re.search(r"\bPF-[0-9A-Za-z]+", n)]
+    except OSError:
+        return []
+    for name in names:
+        try:
+            away = os.path.join(here, "Replaced")
+            os.makedirs(away, exist_ok=True)
+            dest, k = os.path.join(away, name), 2
+            while os.path.exists(dest):
+                dest, k = os.path.join(away, f"{name[:-4]} ({k}).pdf"), k + 1
+            os.rename(os.path.join(here, name), dest)
+        except OSError:
+            stuck.append(name)
+    return stuck
 
 
 def for_pane(conn, job, now):

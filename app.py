@@ -55,6 +55,7 @@ from jobmanager.proofs import proof_followups as FOLLOW
 from jobmanager.proofs import proof_jobs as PJOBS
 from jobmanager.proofs import proof_files as PFILES
 from jobmanager.proofs import pantone as PANTONE
+from jobmanager.proofs import proof_asks as PASKS
 from safe import explain, inside
 from jobmanager.output import rollprint as ROLLPRINT
 from jobmanager import holds as HOLDS
@@ -271,6 +272,7 @@ def init_db(create=False):
     with DB.connect() as conn:
         MIG.run(conn, DB_PATH, after={1: repair_data})
         v = MIG.version(conn)
+        PASKS.init_schema(conn)              # what customers asked to have changed on a proof
         CUSTOM.load_all(conn)                # customer data sheets set up in Tools
     print(f"  [DB]   ready (version {v}) → {DB_PATH}")
 
@@ -1401,10 +1403,17 @@ def api_meta():
             "SELECT part_number, label_size, inlay FROM stock_parts ORDER BY match_key")]
         stock_inlays = [r[0] for r in conn.execute("SELECT DISTINCT inlay FROM stock_parts WHERE inlay IS NOT NULL")]
         listed_inlays = [r[0] for r in conn.execute("SELECT name FROM inlays")]
+        offered = _inlays_offered(conn)
         stock_sizes = [r[0] for r in conn.execute("SELECT DISTINCT label_size FROM stock_parts WHERE label_size IS NOT NULL")]
     seq_next = {k: SHEETS_SEQ.next_start(k) for k in list(SEQ_SHEET_KEYS) if not DATA_SHEETS[k].get("retired")}
-    inlays = _dedupe(inlays + stock_inlays)       # what we run comes first, then the rest of the Inlays list
-    known = {i.lower() for i in inlays}
+    # Each inlay once, however a job spelled it: the stock list's spelling wins, then the Inlays list's. What we run comes first.
+    # Only the ones on the stock list or switched on in Settings are offered; any other can still be typed.
+    spelled = {}
+    for i in stock_inlays + listed_inlays + inlays:
+        spelled.setdefault(_inlay_key(i), i)
+    used = _dedupe([spelled[_inlay_key(i)] for i in inlays + stock_inlays])
+    inlays = used + [i for i in _dedupe(list(spelled.values())) if i not in used]
+    inlays = [i for i in inlays if _inlay_key(i) in offered] if offered else inlays
     return jsonify({
         "version": APP_VERSION, "system": SYSTEM,
         "epc_filters": [[k, filter_text(k)] for k in EPC_FILTERS], "epc_filter_default": DEFAULT_FILTER,
@@ -1412,7 +1421,7 @@ def api_meta():
         "z_reachable": os.path.isdir(Z_DRIVE_BASE), "z_shared": not Z_IS_DEFAULT,
         "customers": _dedupe(CUSTOMERS + hist_c + _customer_folders()),
         "label_sizes": _dedupe(LABEL_SIZES + hist_s + stock_sizes),
-        "inlays": inlays + [i for i in _dedupe(listed_inlays) if i.lower() not in known], "statuses": STATUSES, "hold_reasons": HOLDS.REASONS,
+        "inlays": inlays, "statuses": STATUSES, "hold_reasons": HOLDS.REASONS,
         "stock": [{"part": p, "size": s, "inlay": i} for p, s, i in stock],
         "stock_parts": [p for p, _, _ in stock],
         "parts": _dedupe([p for p, _, _ in stock] + parts),
@@ -1630,6 +1639,26 @@ def api_proof_request(vid):
     return out if isinstance(out, tuple) else jsonify({"success": True})
 
 
+@app.route("/api/proofs/<int:pid>/asks")
+def api_proof_asks(pid):
+    """What the customer asked to have changed and is not in a PDF yet."""
+    with DB.connect() as conn:
+        return jsonify({"asks": PASKS.current(conn, pid)})
+
+
+@app.route("/api/proofs/<int:pid>/asks", methods=["POST"])
+def api_proof_asks_add(pid):
+    text = text_of(json_body(), "text")
+    out = _proof_write(lambda c, now, who: PLIB.add_asks(c, pid, text, who, now))
+    return out if isinstance(out, tuple) else jsonify({"asks": out})
+
+
+@app.route("/api/proofs/asks/<int:aid>", methods=["DELETE"])
+def api_proof_ask_remove(aid):
+    out = _proof_write(lambda c, now, who: PLIB.remove_ask(c, aid, who, now))
+    return out if isinstance(out, tuple) else jsonify({"asks": out})
+
+
 @app.route("/api/proofs/versions/<int:vid>/approve", methods=["POST"])
 def api_proof_approve(vid):
     d = json_body()
@@ -1820,7 +1849,7 @@ def api_proof_save_draft():
         return err("That is not a label spec.")
 
     def save(c, now, who):
-        saved = PLIB.save_draft(c, pid, d.get("spec"), base, who, now, d.get("request"))
+        saved = PLIB.save_draft(c, pid, d.get("spec"), base, who, now, d.get("request"), d.get("asks"))
         if type(job_id) is int:                          # built from this job
             PJOBS.link(c, job_id, saved["proof_id"], now)
         return saved
@@ -1828,11 +1857,22 @@ def api_proof_save_draft():
     return out if isinstance(out, tuple) else jsonify(out)
 
 
+@app.route("/api/proofs/taken", methods=["POST"])
+def api_proofs_taken():
+    """Which of these items the customer already has a proof for. Reads only; it is a POST because the list can be long."""
+    d = json_body()
+    items = d.get("items")
+    if not isinstance(items, list) or len(items) > 200 or not all(isinstance(i, str) for i in items):
+        return err("That is not a list of items.")
+    with DB.connect() as conn:
+        return jsonify({"taken": PLIB.taken(conn, d.get("customer"), items)})
+
+
 @app.route("/api/proofs/versions/<int:vid>/make-pdf", methods=["POST"])
 def api_proof_make_pdf(vid):
     d = request.get_json(silent=True)
     d = d if isinstance(d, dict) else {}
-    base, art, rows, two = d.get("base"), d.get("art"), d.get("rows"), d.get("page2")
+    base, art, rows, two, roll = (d.get(k) for k in ("base", "art", "rows", "page2", "roll"))
     saved = " The draft is saved."
     try:
         with DB.connect() as conn:
@@ -1840,11 +1880,11 @@ def api_proof_make_pdf(vid):
     except PLIB.ProofError as e:
         return err(explain(e), e.code)
     spec = json.loads(v["spec"])
-    problem = PLIB.pdf_blocker(spec) or PROOF_PDF.problem(art, rows, two)
+    problem = PLIB.pdf_blocker(spec) or PROOF_PDF.problem(art, rows, two, roll)
     if problem:
         return err(problem)
     # Made before anything is written, so the database isn't held while the browser runs.
-    pdf, problem = PROOF_PDF.make(PROOF_PDF.page_html(art, rows, spec["fields"].get("inlay"), v["pf_number"], v["n"], two,
+    pdf, problem = PROOF_PDF.make(PROOF_PDF.page_html(art, rows, spec["fields"].get("inlay"), v["pf_number"], v["n"], two, roll,
                                                       flipped=spec["fields"].get("orient") == "2"))
     if problem:
         return err(problem + saved, 500)
@@ -1858,6 +1898,37 @@ def api_proof_make_pdf(vid):
 # ── Inlays: the antenna drawn behind the print on a proof ─────────────────────
 INLAY_SIZES = ("L", "Y", "S", "B", "W")
 INLAY_DRAWING_LIMIT = 500_000
+
+
+def _inlay_key(name):
+    """TX4216 M730, tx 4216-m730 and TX 4216 M730 are one inlay."""
+    return re.sub(r"[\s_-]+", "", name or "").lower()
+
+
+INLAYS_SHOWN = "inlays_shown"          # app_settings: the inlays offered without being on the stock list
+
+
+def _inlays_shown(conn):
+    row = conn.execute("SELECT value FROM app_settings WHERE key=?", (INLAYS_SHOWN,)).fetchone()
+    try:
+        return {str(k) for k in json.loads(row[0])} if row else set()
+    except (TypeError, ValueError):
+        return set()
+
+
+def _show_inlay(conn, name, on):
+    keys = _inlays_shown(conn)
+    (keys.add if on else keys.discard)(_inlay_key(name))
+    conn.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)", (INLAYS_SHOWN, json.dumps(sorted(keys))))
+
+
+def _stock_inlays(conn):
+    return {_inlay_key(r[0]) for r in conn.execute("SELECT DISTINCT inlay FROM stock_parts WHERE inlay IS NOT NULL")} - {""}
+
+
+def _inlays_offered(conn):
+    """The inlays people pick from. Empty when nothing is marked: then the whole list is offered."""
+    return _stock_inlays(conn) | _inlays_shown(conn)
 
 
 def _inlay_drawing_problem(url):
@@ -1875,7 +1946,10 @@ def _inlay_drawing_problem(url):
 @app.route("/api/inlays")
 def api_inlays():
     with DB.connect() as conn:
-        r = jsonify([dict(r) for r in conn.execute("SELECT name, size_key, drawing FROM inlays ORDER BY name COLLATE NOCASE")])
+        stock, shown = _stock_inlays(conn), _inlays_shown(conn)
+        r = jsonify([{**dict(r), "on_stock": _inlay_key(r["name"]) in stock,
+                      "shown": not (stock or shown) or _inlay_key(r["name"]) in stock | shown}
+                     for r in conn.execute("SELECT name, size_key, drawing FROM inlays ORDER BY name COLLATE NOCASE")])
     r.headers["Cache-Control"] = "no-cache"       # over 1 MB of drawings: a browser that has them asks if they changed
     r.add_etag()
     return r.make_conditional(request)
@@ -1893,8 +1967,17 @@ def api_inlay_save():
     if drawing and _inlay_drawing_problem(drawing):
         return err(_inlay_drawing_problem(drawing))
     with DB.connect() as conn:
+        names = [r[0] for r in conn.execute("SELECT name FROM inlays")]
+        same = next((n for n in names if _inlay_key(n) == _inlay_key(name)), None)
+        if same and name not in names:
+            return err(f"That inlay is already on the list as {same}.")
         conn.execute("INSERT INTO inlays (name, size_key, drawing) VALUES (?,?,?) ON CONFLICT(name) DO UPDATE SET "
                      "size_key=excluded.size_key, drawing=excluded.drawing", (name, size, drawing))
+        if _inlay_key(name) not in _stock_inlays(conn):
+            if name not in names:                 # one just added is one about to be used
+                _show_inlay(conn, name, True)
+            elif isinstance(d.get("show"), bool):
+                _show_inlay(conn, name, d["show"])
         conn.commit()
     return jsonify({"success": True})
 
@@ -1903,6 +1986,8 @@ def api_inlay_save():
 def api_inlay_remove(name):
     with DB.connect() as conn:
         gone = conn.execute("DELETE FROM inlays WHERE name=?", (name,)).rowcount
+        if gone:
+            _show_inlay(conn, name, False)
         conn.commit()
     return jsonify({"success": True}) if gone else err("That inlay is no longer on the list.", 404)
 
@@ -3091,10 +3176,13 @@ def api_job_ready(job_id):
     return jsonify({"success": True, "ready": ready})
 
 
+_OLD_PROOF_STAYS = "The older proof is still in the job's Proof folder, so remove it if it shouldn't be used."
+
+
 @app.route("/api/jobs/<int:job_id>/proof", methods=["POST"])
 def api_job_find_proof(job_id):
     """Find proof / Get approved proof: copy the approved proof into the job. Never prints, and never deletes an older one.
-    With proof_id, that proof becomes the job's first (null: no chosen proof)."""
+    With proof_id, that proof becomes the job's first (null: no chosen proof), and the PDFs of the one it had move to Proof/Replaced."""
     data = json_body()
     choose, pick = "proof_id" in data, data.get("proof_id")
     if type(pick) not in (int, type(None)):
@@ -3120,11 +3208,15 @@ def api_job_find_proof(job_id):
     p = PROOFS.attach(job["upc"], job["customer"], job["folder_path"], print_it=False, proof_id=job["proof_id"])
     if not (p["found"] and p["file"]):
         if choose and p["status"] == "unapproved":        # saved: it is copied once the customer approves it
-            return jsonify({"success": True, "copied": False, "warnings": p["warnings"]})
+            stuck = PJOBS.set_aside(job["folder_path"])
+            return jsonify({"success": True, "copied": False, "warnings": p["warnings"] + ([_OLD_PROOF_STAYS] if stuck else [])})
         return err("No approved proof was found" + (f": {'; '.join(p['warnings'])}" if p["warnings"] else "."), 404)
     folder, name = os.path.split(p["file"])
-    if (choose or job["proof_status"] == "revising" or job["proof_pf"] not in (None, p["proof_id"])) and os.path.isdir(folder) and any(f.lower().endswith(".pdf") and f != name for f in os.listdir(folder)):
-        p["warnings"].append("Proof copied. The older proof is still in the job's Proof folder, so remove it if it shouldn't be used.")
+    if choose:
+        if PJOBS.set_aside(job["folder_path"], name):
+            p["warnings"].append(f"Proof copied. {_OLD_PROOF_STAYS}")
+    elif (job["proof_status"] == "revising" or job["proof_pf"] not in (None, p["proof_id"])) and os.path.isdir(folder) and any(f.lower().endswith(".pdf") and f != name for f in os.listdir(folder)):
+        p["warnings"].append(f"Proof copied. {_OLD_PROOF_STAYS}")
     clash = RIBBON.proof_mismatch(p.get("color"), job["ribbon_color"])
     with DB.connect() as conn:
         conn.execute("UPDATE jobs SET proof_status=?, updated_at=? WHERE id=?", (p["status"], now_str(), job_id))

@@ -16,6 +16,7 @@ from datetime import datetime
 
 from config import PROOF_ROOT, PROOF_REGISTRY
 from jobmanager.output.generators import safe_folder_name, upc_check_digit
+from jobmanager.proofs import proof_asks as ASKS
 from jobmanager.proofs import proof_renewals as RENEW
 from safe import PlainError
 
@@ -165,6 +166,18 @@ def _taken(conn, customer, item, except_id=None):
     r = conn.execute("SELECT id FROM proofs WHERE lower(customer)=lower(?) AND lower(item)=lower(?) AND id IS NOT ?",
                      (customer, item, except_id)).fetchone()
     return r["id"] if r else None
+
+
+def taken(conn, customer, items):
+    """{item: {"id", "pf_number", "state"}} for the items this customer already has a proof for. A UPC also matches when it
+    was saved with or without its leading zeros."""
+    own = {}
+    for p in conn.execute("""SELECT p.id, p.item, v.pf_number, v.state FROM proofs p LEFT JOIN proof_versions v ON v.proof_id=p.id
+                              WHERE lower(p.customer)=lower(?) ORDER BY p.id, v.n""", (str(customer or "").strip(),)):
+        for k in {str(p["item"] or "").lower(), upc_key(p["item"])} - {""}:
+            own[k] = {"id": p["id"], "pf_number": p["pf_number"], "state": STATE_LABEL.get(p["state"], "")}      # the newest version is last
+    hits = {i: own.get(i.strip().lower()) or own.get(upc_key(i)) for i in items}
+    return {i: h for i, h in hits.items() if h}
 
 
 def _customer_folder(conn, customer, name):
@@ -319,6 +332,7 @@ def add_version(conn, proof_id, pdf, who, now, note=""):
     conn.execute("UPDATE proofs SET updated_at=? WHERE id=?", (_ts(now), proof_id))
     log(conn, "version", now, proof_id, v["version_id"], who, f"Version {v['n']}")
     _supersede_older(conn, proof_id, v["version_id"], who, now)
+    ASKS.reopen(conn, proof_id)          # ticked off in a draft this PDF took the place of: nobody said it is in the PDF
     return {"proof_id": proof_id, "version_id": v["version_id"], "pf_number": v["pf_number"]}
 
 
@@ -358,6 +372,7 @@ def approve(conn, version_id, on, by, reference, who, now):
         raise _lost_race(conn, version_id)
     replaced = _supersede_older(conn, v["proof_id"], version_id, who, now, ("draft", "awaiting", "approved"), v["n"])
     replaced += _retire(conn, conn.execute("SELECT replaces_id FROM proofs WHERE id=?", (v["proof_id"],)).fetchone()[0], who, now)
+    ASKS.approved(conn, v["proof_id"], version_id, v["n"])
     conn.execute("UPDATE proofs SET updated_at=? WHERE id=?", (_ts(now), v["proof_id"]))
     log(conn, "approved", now, v["proof_id"], version_id, who,
         json.dumps({"on": on, "by": by, "reference": reference, "superseded": replaced}))
@@ -372,6 +387,7 @@ def unapprove(conn, version_id, who, now):
     if not conn.execute("""UPDATE proof_versions SET state='awaiting', approved_on=NULL, approved_by=NULL,
                            approval_ref=NULL WHERE id=? AND state='approved'""", (version_id,)).rowcount:
         raise _lost_race(conn, version_id)
+    ASKS.unapproved(conn, version_id)
     replaced = []
     for row in conn.execute("""SELECT detail FROM proof_log WHERE version_id=? AND kind IN ('approved', 'replaced') AND id >=
                                (SELECT COALESCE(MAX(id), 0) FROM proof_log WHERE version_id=? AND kind='approved')""", (version_id, version_id)).fetchall():
@@ -541,10 +557,61 @@ def set_request(conn, version_id, d, who, now):
         log(conn, "request", now, v["proof_id"], version_id, who, "Changed " + ", ".join(d))
 
 
-def save_draft(conn, proof_id, spec, base, who, now, request=None):
+def _asks_changed(conn, proof_id, who, now, what):
+    conn.execute("UPDATE proofs SET updated_at=? WHERE id=?", (_ts(now), proof_id))
+    log(conn, "asks", now, proof_id, None, who, what)
+
+
+def add_asks(conn, proof_id, text, who, now):
+    """Put what the customer wants changed on the proof's list, one row for each line. Returns the list.
+    A line that is on it already isn't added twice, so the same email can be pasted again."""
+    v = conn.execute("SELECT id FROM proof_versions WHERE proof_id=? AND state != 'draft' ORDER BY n DESC LIMIT 1", (proof_id,)).fetchone()
+    if not v:
+        if not conn.execute("SELECT 1 FROM proofs WHERE id=?", (proof_id,)).fetchone():
+            raise ProofError("That proof no longer exists.", 404)
+        raise ProofError("This proof has not been sent to the customer yet.")
+    new = ASKS.lines(text)
+    if not new:
+        raise ProofError("Type what the customer wants changed, one line each.")
+    long = next((x for x in new if len(x) > ASKS.LONGEST), None)
+    if long:
+        raise ProofError(f"This line is too long. Put each change on its own line: {long[:60]}…")
+    conn.execute("UPDATE proofs SET updated_at=updated_at WHERE id=?", (proof_id,))      # two people adding at once: one after the other
+    have = ASKS.current(conn, proof_id)
+    fresh = {}
+    for x in new:
+        fresh.setdefault(x.casefold(), x)
+    new = [x for k, x in fresh.items() if k not in {r["body"].casefold() for r in have}]
+    if len(have) + len(new) > ASKS.MOST:
+        raise ProofError(f"That is more than {ASKS.MOST} changes. Paste only the lines about this proof.")
+    if new:
+        ASKS.add(conn, proof_id, v["id"], new, who, _ts(now))
+        _asks_changed(conn, proof_id, who, now, f"The customer asked for {len(new)} change{'' if len(new) == 1 else 's'}")
+    return ASKS.current(conn, proof_id)
+
+
+def remove_ask(conn, ask_id, who, now):
+    a = conn.execute("SELECT * FROM proof_asks WHERE id=?", (ask_id,)).fetchone()
+    if not a:
+        raise ProofError("That line is already gone.", 404)
+    if not conn.execute("DELETE FROM proof_asks WHERE id=? AND filed_id IS NULL", (ask_id,)).rowcount:
+        raise ProofError("That line belongs to a version that is already made.", 409)
+    _asks_changed(conn, a["proof_id"], who, now, f"Took off the list: {a['body']}")
+    return ASKS.current(conn, a["proof_id"])
+
+
+def _clean_ticks(ticks):
+    if ticks is None:
+        return {}
+    if not isinstance(ticks, dict) or not all(re.fullmatch(r"[0-9]{1,15}", k) and isinstance(x, bool) for k, x in ticks.items()):
+        raise ProofError("That list could not be read.")
+    return ticks
+
+
+def save_draft(conn, proof_id, spec, base, who, now, request=None, ticks=None):
     """Save the builder's label. `base` is the stored spec text the editor started from, None when it had no draft yet;
-    anything else means another PC got there first."""
-    text = _spec_text(spec)
+    anything else means another PC got there first. ticks: {id: done or not} for the changes the customer asked for."""
+    text, ticks = _spec_text(spec), _clean_ticks(ticks)
     asked = {} if request is None else clean_request(request)
     f = fields_from_spec(spec)
     if not f.get("customer") or not f.get("item"):
@@ -583,8 +650,9 @@ def save_draft(conn, proof_id, spec, base, who, now, request=None):
     if not conn.execute("SELECT 1 FROM proof_versions WHERE proof_id=? AND id != ?", (proof_id, vid)).fetchone():
         _take_details(conn, proof_id, spec, who, now)
     conn.execute("UPDATE proofs SET updated_at=? WHERE id=?", (ts, proof_id))
+    ASKS.tick(conn, proof_id, ticks, who, ts)
     log(conn, "saved", now, proof_id, vid, who, f"Version {n}")
-    return {"proof_id": proof_id, "version_id": vid, "pf_number": pf, "n": n, "spec": text}
+    return {"proof_id": proof_id, "version_id": vid, "pf_number": pf, "n": n, "spec": text, "asks": ASKS.current(conn, proof_id)}
 
 
 def draft(conn, version_id, base):
@@ -637,7 +705,9 @@ def delete_draft(conn, version_id, since, who, now):
         conn.execute("DELETE FROM proofs WHERE id=?", (pid,))
         conn.execute("UPDATE proofs SET replaces_id=NULL WHERE replaces_id=?", (pid,))
         conn.execute("DELETE FROM proof_followups WHERE proof_id=?", (pid,))
+        conn.execute("DELETE FROM proof_asks WHERE proof_id=?", (pid,))
     else:
+        ASKS.reopen(conn, pid)
         conn.execute("UPDATE proofs SET updated_at=? WHERE id=?", (_ts(now), pid))
     log(conn, "deleted", now, pid, version_id, who, f"Draft v{v['n']} of {v['customer']} / {v['item']}")
     return {"proof_id": pid, "proof_deleted": gone}
@@ -668,6 +738,7 @@ def file_draft(conn, version_id, base, pdf, who, now):
         conn.execute("UPDATE proofs SET updated_at=? WHERE id=?", (_ts(now), pid))
         log(conn, "pdf", now, pid, version_id, who, f"Version {v['n']}: {path} (SHA-256 {sha})")
         _supersede_older(conn, pid, version_id, who, now)
+        ASKS.filed(conn, pid, version_id)
     except Exception:
         try: os.remove(path)
         except OSError: pass
@@ -704,6 +775,7 @@ def get(conn, proof_id, now=None):
     entries = [dict(r) for r in conn.execute("SELECT * FROM proof_log WHERE proof_id=? ORDER BY id DESC", (proof_id,))]
     near = lambda sql, x: [dict(r) for r in conn.execute(f"SELECT id, customer, item FROM proofs WHERE {sql}=?", (x,))]
     return {"proof": {**dict(p), "label_size": shown_size(p["label_size"])}, "versions": versions, "log": entries,
+            "asks": ASKS.of_proof(conn, proof_id),
             "replaces": (near("id", p["replaces_id"]) or [None])[0], "replaced_by": (near("replaces_id", proof_id) or [None])[0]}
 
 

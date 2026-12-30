@@ -210,6 +210,31 @@ def test_inlays_changed_since_the_backup_survive(jm, RB, api):
     assert dict(_sql(jm, "SELECT name, size_key FROM inlays WHERE name IN ('NEW-1','EOS-430')")) == {"NEW-1": "L", "EOS-430": "W"}
 
 
+def _asks(jm):
+    return _sql(jm, "SELECT p.item, a.body, a.done_at IS NOT NULL, v.pf_number, f.pf_number FROM proof_asks a JOIN proofs p ON p.id=a.proof_id "
+                    "JOIN proof_versions v ON v.id=a.version_id LEFT JOIN proof_versions f ON f.id=a.filed_id ORDER BY p.item, a.id")
+
+
+def test_what_customers_asked_for_goes_with_its_proof(jm, RB, api):
+    a = _add(api, "Tag A")
+    assert api.post(f"/api/proofs/{a['proof_id']}/asks", json={"text": "One\nTwo"}).status_code == 200
+    a2 = _version(api, a["proof_id"])
+    _sql(jm, "UPDATE proof_asks SET done_at='x', filed_id=? WHERE body='One'", a2["version_id"])
+    want = [("Tag A", "One", 1, a["pf_number"], a2["pf_number"]), ("Tag A", "Two", 0, a["pf_number"], None)]
+    assert _asks(jm) == want
+    z = _zip(jm)
+    two = _sql(jm, "SELECT id FROM proof_asks WHERE body='Two'")[0][0]
+    assert api.delete(f"/api/proofs/asks/{two}").status_code == 200
+    RB.apply_restore(z)
+    assert _asks(jm) == want[:1]                                    # what was done here since the backup stands
+    _forget_proofs(jm)
+    _sql(jm, "DELETE FROM proof_asks")
+    b = _add(api, "Tag B")                                          # takes the ids Tag A had
+    assert api.post(f"/api/proofs/{b['proof_id']}/asks", json={"text": "Three"}).status_code == 200
+    RB.apply_restore(z)
+    assert _asks(jm) == [*want, ("Tag B", "Three", 0, b["pf_number"], None)]
+
+
 # --- follow-ups and tracked items ---------------------------------------------------------------------------------
 
 FOLLOW_TABLES = ("proof_tracked", "proof_followups", "proof_followup_log")

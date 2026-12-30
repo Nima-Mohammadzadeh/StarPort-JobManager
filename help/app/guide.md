@@ -135,12 +135,12 @@ If the list can't be loaded, press **Retry**.
 
 - **Find a proof:** search by customer, UPC, item, size, proof number, or a whole job or ticket number. Small typos are fine.
 - **New request:** save a customer's email as a draft, with who asked and when it's needed.
-- **New proof:** make the label. See [Make a proof](#help/guide/proof-builder).
+- **New proof:** make the label. See [Make a proof](#help/guide/proof-builder). For many items on one label, see [Many proofs from one design](#help/guide/many-proofs).
 - **Add PDF:** add a proof that was made somewhere else.
 
 **Customer said yes?** Press **Mark approved**, then enter the date, who approved it and the email subject or ticket. New jobs with that UPC use the approved proof. Older versions stay in the history.
 
-**Changes needed?** Press **Revise** to start a new version.
+**Changes needed?** Press **Customer wants changes** and type or paste what they asked for, one change on each line. The next version opens with that list beside the label. Tick each line when it is done. **Make PDF** asks first if one is still open. To change a proof for another reason, press **Revise**.
 
 A proof is good for two years. **Renewal required** means don't encode from it yet: ask your lead.
 
@@ -148,25 +148,53 @@ A proof is good for two years. **Renewal required** means don't encode from it y
 - **New PDFs** lists proofs saved in the customer folders by hand. File each one, or hide it. A signed copy approves the proof it belongs to.
 - **Replaces another item:** when an item number changes, open the new proof and choose the old one. The old proof stays in use until the new one is approved. After that it takes no new version unless you undo that approval.
 
+**Wrong proof on a job?** Open the job and press **Change proof**, then pick the right one. The old PDF moves to **Replaced** in the job's Proof folder. To change what is on the proof itself, press **Revise proof**. The job keeps the proof it has until the new version is approved, then offers it.
+
 A job with no UPC can't find its proof by itself. Open the job, press **Choose proof** and pick it. The next job for the same customer and item code is offered the same one.
 
 ### Make a proof {#proof-builder}
 
 1. On **Proofs**, press **New proof**, or **Make proof** on a job that has none.
 2. **Label:** type the item, UPC and inlay. Pick a size and layout. Drag items to move them.
+   The inlays on the stock list are offered. Pick **Show all inlays** for any other.
 3. **Encoding:** pick the scheme and fill in what it asks for.
 4. **Review and proof:** enter the customer and fix anything listed.
 5. Press **Make PDF**, then send it to the customer.
 
+When you change a proof the customer has seen, the list of what they asked for is beside the label. Ticks are saved with the draft. **Add a change** adds more lines, and ✕ takes one off. A line you leave open stays on the list for the next version. Nothing on the list is printed on the proof.
+
 To change a text item's words, size, font, bold, italic or underline, double-click it, or click it and press **Aa**. The label is drawn in the **Print color** you choose, here and on the proof.
 
 To use a Pantone color, choose **Add a Pantone color** under **Print color**. Type its number, the hex value from your Pantone guide or Pantone Connect, and the ribbon to print it with. Everyone can then pick it from the list. The label still prints in the ribbon's own color.
+
+To change the size of the numbers under a barcode, click the barcode and press **Aa**. The box says the biggest size that fits. For bigger numbers, make the barcode bigger first. Empty the box to go back to the standard size.
+
+Pick the **Rewind orientation** under **Encoding**: whether the print is on the outside or the inside of the roll, and which edge of the label comes off first. The proof shows a picture of the label coming off the roll that way.
 
 **Inlay orientation** is 1, normal, unless you change it. Pick 2 to flip the inlay: its antenna is drawn upside down on the label and on the proof, and the proof says "Inlay Orientation: 2 (flipped)". Picking another inlay puts it back to 1.
 
 Fill in **Print settings** to print them on the proof, under the other details.
 
 Don't have a detail yet? Tick **Waiting on customer** and press **Save draft**. The PDF can be made once everything is filled in.
+
+### Many proofs from one design {#many-proofs}
+
+For a customer with many items on the same label. Make the label once, then get a proof for each item.
+
+1. Open the label: **New proof**, or a proof that was made here.
+2. Press **Many from this design**.
+3. Copy the rows from Excel and paste them into any box. A header row (Item number, UPC, Size, Description, Inlay, Client item code, First serial) says which column is which.
+4. Fix what is listed in red. Click a label's picture to see it bigger.
+5. Where the wording doesn't fit, press **Edit layout**. Move, resize or shorten it, then press **Done, back to the list**.
+6. Press **Make PDFs**. Each proof goes to **Working on**, waiting for approval.
+
+Every row gets the same checks as a label you type. Rows with something in red are left out until you fix them. An item that already has a proof is left out too: change that one with **Revise**.
+
+An empty size, description, inlay or first serial uses the design's, shown in gray. An empty item number or UPC stays empty, so the design's own is never printed on another item. Text on the label with the design's item number or UPC in it gets the row's. **Same on every proof** lists what doesn't change.
+
+Text that is too big for a row's label is made smaller until it fits, and stays centered where the design has it. The row says so. A row is held only when that isn't enough. Edit its layout, or press **Use it as it is** when it looks right. **Edit layout** changes that label only. To change every label, close the window and change the design; your rows stay.
+
+If a PDF can't be made, the label is kept as a draft. Press **Make PDFs** again to retry.
 
 ### Templates {#templates}
 
@@ -219,6 +247,6 @@ Mostly for the Encoding Lead.
 | Appearance | Themes |
 | Encoder names | The names encoders pick in Roll tracking and New job |
 | Stock list | Item codes with their label size and inlay |
-| Inlays | Every inlay with its antenna drawing for proofs, and the label size it fits. Find one by name |
+| Inlays | Every inlay with its antenna drawing for proofs, and the label size it fits. Find one by name. The Inlay boxes offer the ones on the stock list; **Show in lists** offers another one too |
 | Shared settings | Templates folder, default overage and when jobs archive |
 | Import old app | Bringing data over from the old app |

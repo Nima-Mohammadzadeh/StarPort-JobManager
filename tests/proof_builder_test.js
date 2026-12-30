@@ -90,11 +90,11 @@ test('a draft whose size was corrected with Edit details opens at that size', ()
 function screen(answers = {}) {
   const vm = require('node:vm'), fs = require('node:fs'), path = require('node:path');
   const node = () => ({value: '', dataset: {}, style: {}, on: {}, classList: {toggle() {}, add() {}, remove() {}, contains: () => false}, setAttribute() {}, getAttribute: () => null, removeAttribute() {},
-    hasAttribute: () => false, addEventListener(t, f) { this.on[t] = f; }, querySelectorAll: () => [], querySelector: () => null, closest: () => null, focus() {}, scrollIntoView() {}, appendChild() {}, insertAdjacentElement() {}});
+    hasAttribute: () => false, addEventListener(t, f) { this.on[t] = f; }, querySelectorAll: () => [], querySelector: () => null, closest: () => null, focus() {}, scrollIntoView() {}, appendChild() {}, insertAdjacentElement() {}, insertAdjacentHTML(_, h) { this.innerHTML += h; }});
   const nodes = {}, w = {calls: [], confirms: [], names: 0, LabelEngine: E, LabelFonts: {list: async () => [], load: async () => false, ready: n => !n, css: () => ''}, LabelEditor: () => ({reset() {}, drawn() {}, disarm() {}, remove() {}}), META: {}, setTimeout, console,
     addEventListener() {}, scrollTo() {}, toast() {}, showView() {}, openProof() {}, proofWho: async () => { w.names++; return true; }, ask: async q => { w.confirms.push(q.title); return answers.confirm !== false; },
     api: async (url, o) => {
-      if (url === '/api/inlays') return [{name: 'EOS-241-M830', size_key: 'L', drawing: 'data:image/png;base64,AAAA'}, {name: 'EOS-261-M830', size_key: 'Y'}];
+      if (url === '/api/inlays') return [{name: 'EOS-241-M830', size_key: 'L', drawing: 'data:image/png;base64,AAAA'}, {name: 'EOS-261-M830', size_key: 'Y'}, {name: 'BT359', shown: false}];
       if (o) w.calls.push([url, o.body]);
       const a = answers[url]; if (typeof a === 'function') return a(o && o.body);
       return a || {proof_id: 1, version_id: 2, spec: 'saved', pf_number: 'PF-1'};
@@ -124,6 +124,20 @@ test('a custom size keeps its inlay, and an inlay can be picked for it', async (
   assert.deepStrictEqual([w.builderSpec().size, w.builderSpec().fields.inlay], ['C', 'EOS-241-M830']);
   w.type('inlay', 'EOS-261-M830');
   assert.deepStrictEqual([w.builderSpec().size, w.builderSpec().fields.cw, w.builderSpec().fields.inlay], ['C', '2', 'EOS-261-M830']);
+});
+test('sizes S and W start with their M730 inlay', () => {
+  assert.deepStrictEqual(['S', 'W'].map(k => E.newSpec(k).fields.inlay), ['EOS-430-M730', 'EOS-450-M730']);
+});
+test('the inlay list offers the stock list, and the rest on request', async () => {
+  const w = screen(), list = () => w.node('inlay').innerHTML;
+  await w.builderOpen({spec: full()});
+  assert.ok(!list().includes('BT359') && list().includes('EOS-261-M830') && list().includes('Show all inlays'));
+  w.type('inlay', '+');
+  assert.ok(list().includes('BT359') && !list().includes('Show all inlays'));
+  assert.strictEqual(w.builderSpec().fields.inlay, 'EOS-241-M830');
+  const used = full(); used.fields.inlay = 'BT359';
+  await w.builderOpen({spec: used});                 // a label that uses one keeps it, picked
+  assert.ok(list().includes('<option value="BT359" selected>') && list().includes('Show all inlays'));
 });
 test('a new label for an item that has a proof can become its next version', async () => {
   const taken = b => { if (b.proof_id === null) throw Object.assign(new Error('taken'), {status: 409, data: {proof_id: 9}}); return {proof_id: 9, version_id: 4, spec: 'saved'}; };
@@ -221,4 +235,47 @@ test('a new label starts in Bogle, a saved one keeps its own font', () => {
   assert.strictEqual(B.blank().fields.font, 'Bogle');
   assert.strictEqual(B.specFromProof({kind: 'item', item: 'x'}).fields.font, 'Bogle');
   assert.strictEqual(E.cleanSpec(full()).fields.font, '');
+});
+
+const ASKS = [{id: 1, body: 'Logo bigger', done_at: null, added_at: '2026-12-29 09:00:00'}, {id: 2, body: 'UPC ends in 4', done_at: '2026-12-29 10:00:00', added_at: '2026-12-29 09:00:00'}];
+const tickAsk = (w, id, checked) => w.node('asks').on.change({target: {checked, dataset: {ask: String(id)}}});
+test('the list from the server keeps ticks that are not saved yet', () => {
+  const had = B.askList(ASKS); had[0].done = true;
+  const now = B.askList([...ASKS, {id: 3, body: 'New', done_at: null}, {id: 4, body: 'Old', done_at: 'x', filed_id: 9}], had);
+  assert.deepStrictEqual(now.map(a => [a.id, a.done]), [[1, true], [2, true], [3, false]]);
+  assert.deepStrictEqual(B.askTicks(now), {1: true});
+  assert.strictEqual(B.askTicks(B.askList(ASKS)), null);
+});
+test('what the customer asked for is beside the builder, and a tick is saved with the label', async () => {
+  const w = screen({'/api/proofs/drafts': () => ({proof_id: 7, version_id: 3, spec: 'y', asks: [{...ASKS[0], done_at: 'now'}, ASKS[1]]})});
+  await w.builderOpen({proofId: 7, versionId: 3, base: 'x', spec: full(), asks: ASKS, canAsk: true});
+  assert.match(w.node('asks').innerHTML, /1 of 2 done[\s\S]*Logo bigger/);
+  assert.strictEqual(w.builderDirty(), false);
+  tickAsk(w, 1, true);
+  assert.strictEqual(w.builderDirty(), true);
+  await w.builderSave();
+  assert.deepStrictEqual(plain(w.calls[0][1].asks), {1: true});
+  assert.strictEqual(w.builderDirty(), false);
+  assert.match(w.node('asks').innerHTML, /2 of 2 done/);
+});
+test('Make PDF asks when a change is still open, and can go on', async () => {
+  for (const confirm of [false, true]) {
+    const w = screen({confirm, '/api/proofs/7/asks': {asks: ASKS}});
+    await w.builderOpen({proofId: 7, versionId: 3, base: 'x', spec: full(), canAsk: true});        // the line was added on another PC since
+    await w.builderMakePdf();
+    assert.deepStrictEqual(w.confirms, ['1 change is still open']);
+    assert.deepStrictEqual(w.calls.map(c => c[0]), confirm ? ['/api/proofs/versions/3/make-pdf'] : []);
+    if (confirm) assert.ok(!JSON.stringify(w.calls[0][1]).includes('Logo bigger'));                // never on the proof
+  }
+});
+test('Make PDF asks nothing when every change is done', async () => {
+  const w = screen({'/api/proofs/7/asks': {asks: [ASKS[1]]}});
+  await w.builderOpen({proofId: 7, versionId: 3, base: 'x', spec: full(), asks: [ASKS[1]], canAsk: true});
+  await w.builderMakePdf();
+  assert.deepStrictEqual([w.confirms, w.calls.length], [[], 1]);
+});
+test('a proof no customer has seen has no list', async () => {
+  const w = screen();
+  await w.builderOpen({spec: full()});
+  assert.deepStrictEqual([w.node('asks').hidden, w.node('asks').innerHTML], [true, '']);
 });

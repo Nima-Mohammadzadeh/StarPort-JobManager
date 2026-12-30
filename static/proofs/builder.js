@@ -15,6 +15,26 @@
     if (!(w > 0 && h > 0) || (Math.abs(now.w - w) < 0.011 && Math.abs(now.h - h) < 0.011)) return;
     spec.size = std ? std.k : 'C'; f.cw = std ? '' : String(w); f.ch = std ? '' : String(h); f.offs = '';
   }
+  /* Another inlay starts the normal way round. Says so (true) when the orientation picked for the one before it was dropped. */
+  function putInlay(f, name) {
+    const back = f.orient === '2' && name !== f.inlay;
+    f.inlay = name;
+    if (back) f.orient = '1';
+    return back;
+  }
+  /* A picked size brings its inlay and EPC mark, keeps the layout number (v), and puts moved items back. Returns what putInlay says. */
+  function pickSize(spec, k, v, inlay) {
+    const s = E.SIZES.find(x => x.k === k), f = spec.fields;
+    spec.size = k; f.offs = ''; f.epcmark = s.epc;
+    const turned = putInlay(f, inlay || s.inlay);
+    if (!s.custom) { f.cw = ''; f.ch = ''; }
+    if (v) Object.assign(spec.checks, E.showChecks(E.PRESETS(k, v)));
+    return turned;
+  }
+  /* What the server makes the PDF from. */
+  function pdfBody(spec, r, base, drawing, css) {
+    return {base, art: E.proofArt(r, drawing, css), rows: E.pdfRows(spec, r), page2: E.productionDetails(spec, r), roll: E.rollArt(spec, r, css)};
+  }
   /* A copied label with the proof's details as they are now: they may have been corrected since the label was saved. */
   function withDetails(spec, p) {
     const f = spec.fields, code = E.parseCode(f.upc), item = code.ok && !spec.checks.nsUpc ? code.shown : f.item.trim() || f.desc.trim();
@@ -94,7 +114,22 @@
     if (p.has) return {text: p.older ? 'The template was changed after this picture was made.' : '', make: false};
     return {text: p.why ? 'No picture: ' + p.why : p.can_make ? 'There is no picture of this template yet.' : '', make: p.can_make};
   }
-  return {hexOf, blank, specFromProof, startFrom, readSpecFile, pdfBlock, withFont, history, pictureText};
+  /* The changes the customer asked for that are not in a PDF yet, each with `done` as it is ticked on this screen.
+     had: the list as it was here. A tick that isn't saved yet is kept. */
+  function askList(rows, had = []) {
+    return (rows || []).filter(r => !r.filed_id).map(r => {
+      const h = had.find(x => x.id === r.id), mine = !!h && h.done !== !!h.done_at;
+      return {...r, done: mine ? h.done : !!r.done_at};
+    });
+  }
+  /* The ticks to save with the label: {id: done} for the ones that changed, or null. */
+  function askTicks(asks) {
+    const c = asks.filter(a => a.done !== !!a.done_at);
+    return c.length ? Object.fromEntries(c.map(a => [a.id, a.done])) : null;
+  }
+  const askOpen = asks => asks.filter(a => !a.done);
+  const stillOpen = n => `${n} change${n === 1 ? ' is' : 's are'} still open`;
+  return {askList, askTicks, askOpen, stillOpen, hexOf, stdSize, putInlay, pickSize, pdfBody, blank, specFromProof, startFrom, readSpecFile, pdfBlock, withFont, history, pictureText};
 });
 
 /* ---------------------------------------------------------------- the screen ---------------------------------------------------------------- */
@@ -104,19 +139,19 @@ if (typeof document !== 'undefined') (function () {
   const el = id => document.getElementById('pb-' + id), view = document.getElementById('v-proofbuilder');
   const STD_SERIAL = '26000000001', STEPS = ['', 'Label', 'Encoding', 'Review and proof'];
   /* B: the open label. saved is the label as last saved or opened (null: never), base the draft text the server has. */
-  let B = null, R = null, INLAYS = [], PANTONE = [], HOST_FONTS = [], HIST = null, qrAsked = false;
-  const text = () => JSON.stringify(B.spec), dirty = () => !!B && text() !== B.saved;
+  let B = null, R = null, INLAYS = [], PANTONE = [], HOST_FONTS = [], HIST = null, qrAsked = false, allInlays = false;
+  const text = () => JSON.stringify(B.spec), dirty = () => !!B && (text() !== B.saved || !!L.askTicks(B.asks));
   const fonts = window.LabelFonts, render = spec => L.withFont(E.render(spec), E.fontsUsed(spec), fonts.ready), fontCss = spec => E.fontsUsed(spec).map(fonts.css).join('');
   const F = () => B.spec.fields, inlayRow = () => INLAYS.find(i => i.name === F().inlay) || {};
   const options = (list, cur) => list.map(([v, t]) => `<option value="${esc(v)}"${String(v) === String(cur) ? ' selected' : ''}>${esc(t)}</option>`).join('');
 
   /* ---------- open, leave, save ---------- */
   function builderSpec() { const s = E.cleanSpec(B.spec), z = E.render(s).size; return {...s, w: z.w, h: z.h}; }
-  async function builderOpen({proofId = null, versionId = null, spec = null, base = null, title = '', request = null, jobId = null, pictureJob = jobId} = {}) {
-    const b = {proofId, versionId, base, title, jobId, spec: spec ? E.cleanSpec(spec) : L.blank(), step: 1, touched: new Set(), visited: new Set(), busy: false};
+  async function builderOpen({proofId = null, versionId = null, spec = null, base = null, title = '', request = null, asks = [], canAsk = false, jobId = null, pictureJob = jobId} = {}) {
+    const b = {proofId, versionId, base, title, jobId, spec: spec ? E.cleanSpec(spec) : L.blank(), step: 1, touched: new Set(), visited: new Set(), busy: false, asks: L.askList(asks), canAsk};
     b.saved = JSON.stringify(b.spec);
-    B = b; HIST = L.history(); editor.reset(); sizeMsg(''); say(''); lock(false); sheet(false);
-    showView('proofbuilder'); fillForm(); showStep(1); showRequest(request); el('pic').hidden = true;
+    B = b; allInlays = false; HIST = L.history(); editor.reset(); sizeMsg(''); say(''); lock(false); sheet(false);
+    showView('proofbuilder'); fillForm(); showStep(1); showRequest(request); showAsks(); el('pic').hidden = true;
     if (pictureJob) showPicture(b, pictureJob);
     window.scrollTo(0, 0);
     fonts.list().then(() => { if (B === b) fillFonts(); }).catch(() => {});
@@ -129,6 +164,29 @@ if (typeof document !== 'undefined') (function () {
     const html = r && window.proofReqHtml ? window.proofReqHtml(r) : '';
     el('req').hidden = !html; el('req').innerHTML = html;
   }
+  /* What the customer wants changed, beside the label while it is revised. Ticks are saved with the label; lines are added and
+     taken off at once. canAsk: the customer has seen a version of this proof. */
+  function showAsks() {
+    const a = B.asks, box = el('asks'), done = a.length - L.askOpen(a).length, day = a.length && window.proofDay ? window.proofDay(a[0].added_at, localIso()) : '';
+    box.hidden = !B.canAsk && !a.length;
+    box.innerHTML = box.hidden ? '' : `<div class="pb-askhead"><b>What the customer asked for</b>${a.length ? `<span class="pb-hint">${day ? `Asked ${esc(day)}, ` : ''}${done} of ${a.length} done</span>` : ''}</div>
+      ${a.length ? `<ul>${a.map(x => `<li><label><input type="checkbox" data-ask="${x.id}"${x.done ? ' checked' : ''}><span>${esc(x.body)}</span></label><button type="button" class="btn quiet sm" data-askdel="${x.id}" title="Take this line off the list" aria-label="Take off the list: ${esc(x.body)}">✕</button></li>`).join('')}</ul>` : ''}
+      <button type="button" class="btn sm" id="pb-askadd">${a.length ? 'Add a change' : 'Add what the customer asked for'}</button>`;
+  }
+  el('asks').addEventListener('change', e => {
+    const a = B && B.asks.find(x => String(x.id) === e.target.dataset.ask); if (!a) return;
+    a.done = e.target.checked; const id = e.target.dataset.ask; showAsks(); showState();
+    const box = el('asks').querySelector(`[data-ask="${id}"]`); if (box) box.focus({preventScroll: true});
+  });
+  el('asks').addEventListener('click', async e => {
+    const btn = e.target.closest('button'), b = B; if (!btn || !b || b.busy) return;
+    e.stopPropagation();
+    const show = rows => { b.asks = L.askList(rows, b.asks); if (B === b) { showAsks(); showState(); } };
+    if (btn.id === 'pb-askadd') { const rows = await window.proofAskAdd({id: b.proofId, title: b.title}); if (rows) show(rows); return; }
+    const a = b.asks.find(x => String(x.id) === btn.dataset.askdel);
+    if (!a || !await ask({title: 'Take this line off the list?', text: a.body, ok: 'Take off'}) || !(await proofWho())) return;
+    try { show((await api('/api/proofs/asks/' + a.id, {method: 'DELETE'})).asks); } catch (x) { toast(x.message, true); }
+  });
   /* What the job's template prints, to copy from. BarTender may still be making the picture, so look again for a while. */
   async function showPicture(b, job, tries = 0) {
     let p; try { p = await api(`/api/jobs/${job}/label-picture`); } catch (e) { return; }
@@ -143,12 +201,32 @@ if (typeof document !== 'undefined') (function () {
     };
     if (p.making && tries < 40) setTimeout(() => { if (B === b) showPicture(b, job, tries + 1); }, 4000);
   }
+  /* One row of "Many from this design" open for editing. The design waits in B.row and comes back as it was.
+     done gets the edited label, or null when it was cancelled. */
+  function refresh() { editor.reset(); sizeMsg(''); say(''); lock(false); sheet(false); fillForm(); showStep(B.step); window.scrollTo(0, 0); }
+  function builderRow({spec, title, done}) {
+    if (!B || B.busy || B.row) return;
+    B = {title, spec: E.cleanSpec(spec), step: 1, touched: new Set(), visited: new Set(), busy: false, row: {design: B, hist: HIST, done}};
+    B.saved = text(); HIST = L.history(); refresh();
+  }
+  function rowBack(spec) { const {design, hist, done} = B.row; B = design; HIST = hist; refresh(); done(spec); }
+  async function builderRowEnd(keep) {
+    const b = B; if (!b || !b.row) return;
+    if (!keep && dirty() && !await ask({title: 'Drop your changes?', text: 'This label goes back to how it was.', ok: 'Drop changes', danger: true})) return;
+    if (B === b) rowBack(keep ? E.cleanSpec(b.spec) : null);
+  }
   /* Called by showView before it leaves the builder. With unsaved changes it asks and returns false; leaving anyway drops them and calls go. */
   function builderLeave(go) {
+    if (B && B.row) {
+      const b = B;
+      ask({title: 'Leave this label?', text: 'Your changes to it, and the list of items it belongs to, will be lost.', ok: 'Leave', danger: true})
+        .then(yes => { if (yes && B === b) { B = b.row.design; HIST = b.row.hist; refresh(); go(); } });
+      return false;
+    }
     if (dirty()) {
       const b = B;
       ask({title: 'Leave without saving?', text: 'Your changes to this label will be lost.', ok: 'Leave without saving', danger: true})
-        .then(yes => { if (yes && B === b) { b.saved = text(); go(); } });
+        .then(yes => { if (yes && B === b) { b.saved = text(); b.asks = []; go(); } });
       return false;
     }
     if (B && B.proofId && window.proofsSelect) window.proofsSelect('p' + B.proofId);
@@ -161,13 +239,13 @@ if (typeof document !== 'undefined') (function () {
   async function save() {
     if (!F().customer.trim()) { showStep(3); goTo('customer'); say('Enter the customer to save this.'); return false; }
     if (!(await proofWho()) || !B) return false;
-    const b = B, sent = text();
+    const b = B, sent = text(), ticks = L.askTicks(b.asks);
     let again = false;
     lock(true); say('Saving…', false);
     try {
-      const d = await api('/api/proofs/drafts', {method: 'POST', body: {proof_id: b.proofId, spec: builderSpec(), base: b.base, ...(b.jobId ? {job_id: b.jobId} : {})}});
-      Object.assign(b, {proofId: d.proof_id, versionId: d.version_id, base: d.spec, saved: sent, title: b.title || 'Draft'});
-      if (B === b) say(''); return B === b;
+      const d = await api('/api/proofs/drafts', {method: 'POST', body: {proof_id: b.proofId, spec: builderSpec(), base: b.base, ...(b.jobId ? {job_id: b.jobId} : {}), ...(ticks ? {asks: ticks} : {})}});
+      Object.assign(b, {proofId: d.proof_id, versionId: d.version_id, base: d.spec, saved: sent, title: b.title || 'Draft', asks: L.askList(d.asks)});
+      if (B === b) { say(''); showAsks(); } return B === b;
     } catch (e) {
       if (B !== b) return false;
       say(e.message);
@@ -181,22 +259,32 @@ if (typeof document !== 'undefined') (function () {
     if (B !== b) return false;
     if (d.versions.some(v => v.state === 'draft')) { say('This customer already has a proof for that item, and it already has a draft. Open that proof to continue the draft.'); return false; }
     if (!await ask({title: 'Save as a new version?', text: 'This customer already has a proof for that item. This label becomes its next version.', ok: 'Save new version'}) || B !== b) return false;
-    b.proofId = id; return true;
+    b.proofId = id; b.asks = L.askList(d.asks); b.canAsk = true; showAsks(); return true;
   }
-  async function builderSave() { if (await save()) toast('Draft saved'); }
+  async function builderSave() { if (B && B.row) return builderRowEnd(true); if (await save()) toast('Draft saved'); }
   async function builderMakePdf() {
     if (!B || B.busy || L.pdfBlock(R)) return;
     if (!(await proofWho()) || !B || B.busy) return;
     if ((dirty() || !B.versionId) && !(await save())) return;
     const b = B, spec = E.cleanSpec(b.spec), r = render(spec);
-    if (L.pdfBlock(r)) return;
+    if (L.pdfBlock(r) || !(await asksDone(b))) return;
     lock(true); say('Making the PDF…', false);
     try {
       const d = await api(`/api/proofs/versions/${b.versionId}/make-pdf`, {method: 'POST',
-        body: {base: b.base, art: E.proofArt(r, inlayRow().drawing, fontCss(spec)), rows: E.pdfRows(spec, r), page2: E.productionDetails(spec, r)}});
+        body: L.pdfBody(spec, r, b.base, inlayRow().drawing, fontCss(spec))});
       toast(`Proof ${d.pf_number} made`);
       if (B === b) showView('proofs');
     } catch (e) { if (B === b) { lock(false); say(e.message); } else toast(e.message, true); }
+  }
+  /* Asks before a PDF is made with a change still open. Another PC may have added one since the proof was opened. */
+  async function asksDone(b) {
+    try { b.asks = L.askList((await api(`/api/proofs/${b.proofId}/asks`)).asks, b.asks); } catch (e) { /* then the list as it is here */ }
+    if (B !== b) return false;
+    showAsks(); showState();
+    const open = L.askOpen(b.asks);
+    if (!open.length) return true;
+    return await ask({title: L.stillOpen(open.length), danger: true, ok: 'Make PDF anyway',
+      html: `<ul class="pb-asklist">${open.map(a => `<li>${esc(a.body)}</li>`).join('')}</ul><p>What is still open stays on the list for the next version.</p>`}) && B === b && !b.busy;
   }
   async function openFile(input) {
     const file = input.files[0]; input.value = '';
@@ -209,13 +297,15 @@ if (typeof document !== 'undefined') (function () {
 
   /* ---------- form ---------- */
   function fillInlays() {
-    const names = INLAYS.length ? INLAYS.map(i => i.name) : E.INLAYS.filter(i => i !== 'Custom');
+    const offer = INLAYS.filter(i => allInlays || i.shown !== false), more = INLAYS.length > offer.length;      // the stock list's; the rest are one pick away
+    const names = INLAYS.length ? offer.map(i => i.name) : E.INLAYS.filter(i => i !== 'Custom');
     if (!names.includes('Custom')) names.push('Custom');
     if (F().inlay && !names.includes(F().inlay)) names.push(F().inlay);
     // the list is long: the ones that go with a standard label size come first
     const std = new Set(INLAYS.filter(i => i.size_key).map(i => i.name)), opts = l => options(l.map(n => [n, n]), F().inlay);
     const first = names.filter(n => std.has(n)), rest = names.filter(n => !std.has(n));
-    el('inlay').innerHTML = first.length && rest.length > 1 ? `<optgroup label="Standard sizes">${opts(first)}</optgroup><optgroup label="All other inlays">${opts(rest)}</optgroup>` : opts(names);
+    el('inlay').innerHTML = first.length && rest.length > 1 ? `<optgroup label="Standard sizes">${opts(first)}</optgroup><optgroup label="Other inlays">${opts(rest)}</optgroup>` : opts(names);
+    if (more) el('inlay').insertAdjacentHTML('beforeend', '<option value="+">Show all inlays…</option>');
   }
   /* Fonts the host PC has, and the label's own even when it hasn't. */
   function fillFonts() {
@@ -286,19 +376,15 @@ if (typeof document !== 'undefined') (function () {
   function setShow(p) { Object.assign(B.spec.checks, E.showChecks(p)); }
   function moved() { return Object.keys(R.off).length ? ' Items you moved by hand were put back; press Undo to keep them.' : ''; }
   /* Another inlay starts the normal way round: the orientation was picked for the one before it. */
-  function putInlay(name) {
-    const back = F().orient === '2' && name !== F().inlay;
-    F().inlay = name;
-    if (!back) return;
-    F().orient = '1'; el('orient').value = '1';
+  function sayTurned(turned) {
+    if (!turned) return;
+    el('orient').value = '1';
     sizeMsg(`${el('sizemsg').textContent || ''} The inlay changed, so its orientation went back to 1, normal.`.trim());
   }
-  /* A size brings its inlay and EPC mark, keeps the layout number, and puts moved items back. */
   function setSize(k, v, inlay) {
-    const s = E.SIZES.find(x => x.k === k);
-    B.spec.size = k; F().offs = ''; F().epcmark = s.epc; putInlay(inlay || s.inlay);
-    if (!s.custom) { F().cw = ''; F().ch = ''; el('cw').value = ''; el('ch').value = ''; }
-    if (v) setShow(E.PRESETS(k, v));
+    const turned = L.pickSize(B.spec, k, v, inlay);
+    if (k !== 'C') { el('cw').value = ''; el('ch').value = ''; }
+    sayTurned(turned);
     fillInlays();
   }
   function sizeMsg(t) { el('sizemsg').textContent = t; el('sizemsg').hidden = !t; }
@@ -306,6 +392,7 @@ if (typeof document !== 'undefined') (function () {
     const i = e.target, f = i.dataset.f;
     if (!B) return;
     if (f === 'printcolor') { if (i.value === '+') { fillColors(); pantoneForm({}); } else pickColor(i.value); return; }
+    if (f === 'inlay' && i.value === '+') { allInlays = true; fillInlays(); sizeMsg('Every saved inlay is in the list now. Open it again to pick one.'); return; }
     if (f) {
       if ((f === 'cw' || f === 'ch') && B.spec.size !== 'C') { sizeMsg('Switched to a custom size.' + moved()); setSize('C', R.v, F().inlay); }
       if (f !== 'inlay') F()[f] = i.value;
@@ -314,7 +401,7 @@ if (typeof document !== 'undefined') (function () {
         const k = (INLAYS.find(x => x.name === i.value) || {}).size_key;
         if (k && B.spec.size !== 'C' && k !== B.spec.size && E.SIZES.some(s => s.k === k)) {
           sizeMsg(`Inlay ${i.value} fits size ${k}, so the label size changed to ${k}.${moved()}`); setSize(k, R.v, i.value);
-        } else { sizeMsg(''); putInlay(i.value); }
+        } else { sizeMsg(''); sayTurned(L.putInlay(F(), i.value)); }
       }
     } else if (i.dataset.c) B.spec.checks[i.dataset.c] = i.checked;
     else return;
@@ -384,6 +471,8 @@ if (typeof document !== 'undefined') (function () {
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${(W * px).toFixed(1)}" height="${(H * px).toFixed(1)}" font-family="${E.FONT}" role="group" aria-label="Label preview">${E.artInner(R, href)}</svg>
       <div class="pb-dimh"><span>${size.h} in<br>(${mm(size.h)} mm)</span></div></div>`;
     if (B.step === 3) proofPreview(href);
+    el('rollbox').hidden = B.step !== 2 || !F().rewind;
+    el('rollbox').innerHTML = B.step === 2 ? E.rollArt(B.spec, R, '', 'pb-rolllabel') : '';
     HIST.push(text());
     editor.drawn();
     el('undo').disabled = !HIST.can(-1); el('redo').disabled = !HIST.can(1);
@@ -394,15 +483,16 @@ if (typeof document !== 'undefined') (function () {
   function proofPreview(href) {
     const art = E.proofArt(R, href), more = E.productionDetails(B.spec, R);
     el('proof').innerHTML = `<div class="pb-pbar">RFID Tag: ${esc(F().inlay.replace(/^([A-Za-z]+)-(\d+)(-\w+)?$/, '$1 $2') || '-')}</div><div class="pb-part">${art}</div>
-      <div class="pb-pline">${E.placementLine(B.spec)}</div>
+      <div class="pb-pline">${E.placementLine(B.spec)}</div>${F().rewind ? `<div class="pb-part">${E.rollArt(B.spec, R, '', 'pb-prooflabel')}</div>` : ''}
       <dl>${[...E.pdfRows(B.spec, R), ...(more ? more.rows : [])].map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>${more && more.notes ? `<div class="pb-note"><b>Notes</b><p>${esc(more.notes)}</p></div>` : ''}`;
   }
   function showState() {
     if (!B) return;
     const block = R ? L.pdfBlock(R) : '', d = dirty();
+    view.classList.toggle('pb-row-on', !!B.row);
     el('title').textContent = B.title || 'New proof';
-    el('state').textContent = d ? 'Unsaved changes' : B.versionId ? 'Saved' : '';
-    el('save').disabled = B.busy; el('pdf').disabled = B.busy || !!block; el('pdfwhy').textContent = block;
+    el('state').textContent = d && !B.row ? 'Unsaved changes' : B.versionId ? 'Saved' : B.row ? 'Changes here are for this item only' : '';
+    el('save').disabled = B.busy; el('pdf').disabled = B.busy || !!block; el('pdfwhy').textContent = block || (L.askOpen(B.asks).length ? L.stillOpen(L.askOpen(B.asks).length) + '.' : '');
   }
   function errLine(i) {
     const id = i.id + '-err'; let m = document.getElementById(id);
@@ -494,9 +584,14 @@ if (typeof document !== 'undefined') (function () {
   el('scheme').innerHTML = options(Object.entries(E.SCHEMES).map(([k, s]) => [k, s.label]));
   el('bctype').innerHTML = options(Object.entries(E.BC_NAMES));
   el('plen').innerHTML = options([['', 'Choose…'], ...[6, 7, 8, 9, 10, 11, 12].map(n => [n, `${n} digits`])]);
+  el('rewind').innerHTML = '<option value="">Choose…</option>' + [['out', 'Print on the outside of the roll'], ['in', 'Print on the inside of the roll']]
+    .map(([w, t]) => `<optgroup label="${t}">${options(E.REWIND.filter(x => x.startsWith(`Wound ${w},`)).map(x => [x, x]))}</optgroup>`).join('');
   el('locking').innerHTML = options([['', 'Choose…'], ...E.LOCKING.map(x => [x, x])]);
   const editor = window.LabelEditor({stage: el('stage'), toolbar: el('toolbar'), hint: el('armhint'), file: el('imgfile'), live: el('live'),
     spec: () => B && B.spec, result: () => R, draw, fill: fillForm, active: () => !!B && B.step === 1 && !B.busy, fonts: () => [...HOST_FONTS, ...E.TEXT_FONTS]});
 
-  Object.assign(window, {builderOpen, builderLeave, builderSpec, builderSave, builderMakePdf, builderOpenFile: openFile, builderDirty: dirty});
+  /* The open label for "Many from this design" (many.js). key is the same for as long as this label stays open. */
+  const builderDesign = () => B && !B.busy && !B.row && {key: B, spec: E.cleanSpec(B.spec), inlays: INLAYS};
+
+  Object.assign(window, {builderDesign, builderRow, builderRowEnd, builderOpen, builderLeave, builderSpec, builderSave, builderMakePdf, builderOpenFile: openFile, builderDirty: dirty});
 })();

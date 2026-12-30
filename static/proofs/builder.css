@@ -27,6 +27,12 @@
 #pb-pic{margin:0 0 12px;padding:10px 14px;border-radius:8px;background:var(--surface);border:1px solid var(--line);font-size:13px}#pb-pic summary{font-weight:650;cursor:pointer}#pb-pic p{margin:8px 0 0;overflow-wrap:anywhere}
 #pb-pic img{display:block;max-width:100%;max-height:240px;margin:8px auto 0;background:#fff;border:1px solid var(--line)}
 #pb-req .pi-req{margin:0 0 12px;background:var(--surface);border:1px solid var(--line)}
+.pb-askhead{display:flex;gap:4px 10px;align-items:baseline;flex-wrap:wrap;margin-bottom:8px;font-size:13.5px}.pb-askhead b{font-weight:650}
+#pb-asks ul{list-style:none;margin:0 0 8px;padding:0;max-height:210px;overflow:auto}
+#pb-asks li{display:flex;gap:6px;align-items:start;border-top:1px solid var(--line)}
+#pb-asks label{flex:1;min-width:0;display:flex;gap:9px;padding:6px 0;font-size:13.5px;cursor:pointer}#pb-asks label span{overflow-wrap:anywhere}
+#pb-asks input{flex:none;width:17px;height:17px;margin:1px 0 0}#pb-asks input:checked+span{color:var(--muted);text-decoration:line-through}
+.pb-asklist{margin:0;padding-left:20px;max-height:240px;overflow:auto;overflow-wrap:anywhere}
 .pb-row{display:flex;gap:8px 10px;align-items:center;flex-wrap:wrap;margin-bottom:9px}
 .pb-row>.lab{font-size:12.5px;font-weight:560;color:var(--ink-2);min-width:44px}
 .pb-row .i{width:66px;padding:0 6px}
@@ -90,10 +96,12 @@
 .pb-iss{display:block;padding:4px 9px;border:0;border-left:3px solid var(--line-strong);background:none;color:var(--ink-2);font-size:12.5px;text-align:left}
 .pb-iss.bad{border-color:var(--red)}.pb-iss.warn{border-color:var(--amber)}
 button.pb-iss{cursor:pointer;text-decoration:underline;text-underline-offset:2px}button.pb-iss:hover{background:var(--hover)}
-.pb-page{max-width:560px;margin:0 auto;background:#fff;color:#000;border:1px solid var(--line-strong);font:13px/1.35 Arial,Helvetica,sans-serif}
+.pb-page{position:relative;isolation:isolate;overflow:hidden;container-type:inline-size;max-width:560px;margin:0 auto;background:#fff;color:#000;border:1px solid var(--line-strong);font:13px/1.35 Arial,Helvetica,sans-serif}
 .pb-pbar{background:#d0d0d0;text-align:center;font-weight:700;font-size:17px;padding:8px}
 .pb-part{padding:12px 24px}.pb-part svg{display:block;width:100%;height:auto;max-height:240px}
+#pb-rollbox{background:#fff}#pb-rollbox svg{display:block;width:100%;height:auto}
 .pb-pline{text-align:center;font-weight:700;font-style:italic;font-size:9.5px;padding:0 12px 10px}
+.pb-page::after{content:"RFID" / "";position:absolute;z-index:-1;inset:0;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:34cqw;line-height:1;opacity:.05;pointer-events:none}
 .pb-page dl{display:grid;grid-template-columns:40% 1fr;gap:1px 10px;margin:0;padding:0 24px 16px}
 .pb-page dt{text-align:right;font-weight:700}.pb-page dd{margin:0;overflow-wrap:anywhere}
 .pb-note{padding:0 24px 16px}.pb-note p{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -122,3 +130,20 @@ button.pb-iss{cursor:pointer;text-decoration:underline;text-underline-offset:2px
   body.pb-sheeting .app{margin:0}body.pb-sheeting main{padding:0}
   body.pb-sheeting #pb-sheet *{color:#000}
 }
+
+/* one row's label open for editing, from "Many from this design" */
+#v-proofbuilder:not(.pb-row-on) .pb-rowbtns,.pb-row-on .pb-notrow,.pb-row-on .pb-wait{display:none!important}
+
+/* many proofs from one design: Batch add's grid with a picture of each label */
+.mp-design{font-size:13px;margin:0 0 10px;overflow-wrap:anywhere}
+.mp-shared{margin:0 0 10px;padding:8px 12px;border:1px solid var(--red);border-radius:var(--r);background:var(--red-soft);font-size:13px}.mp-shared ul{margin:4px 0 0;padding-left:18px}
+.mp-pic button{display:block;width:128px;padding:2px;border:0;background:none;cursor:zoom-in}.mp-pic svg{display:block;width:100%;max-height:72px}
+.bgrid .mp-pic{vertical-align:middle}
+#mp-table input::placeholder{color:var(--muted);opacity:.8}
+.mp-big{background:#fff;padding:8px;border-radius:var(--r)}.mp-big svg{display:block;width:100%;height:auto}
+#mp-measure{position:absolute;width:0;height:0;overflow:hidden;visibility:hidden}
+.mp-lay{display:block;border:0;background:none;padding:2px 2px 0;font-size:12px;color:var(--accent);text-decoration:underline;cursor:pointer}
+.bgrid .mp-pic .mp-lay{width:auto;cursor:pointer}
+.bgrid .nt .btn{margin:3px 6px 3px 0}
+.bgrid tbody.done .mp-lay{display:none}
+.mp-own{color:var(--amber-ink);margin-top:3px}

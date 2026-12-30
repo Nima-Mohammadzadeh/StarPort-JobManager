@@ -1,6 +1,7 @@
 """Proof builder: drafts, the proof PDF and the inlays list (proof_library.py, proof_pdf.py, /api/proofs)."""
 import base64
 import copy
+import hashlib
 import io
 import json
 import os
@@ -234,6 +235,8 @@ def test_page_has_the_bar_line_and_footer(jm):
     assert "TAG PLACEMENT AS SEEN THROUGH THE FACE OF THE LABEL. TAG ORIENTATION MAY VARY." in h
     assert "size:8.5in 11in" in h
     assert "RFID Tag: Custom<" in proof_pdf.page_html(ART, ROWS, "Custom", "PF-1", 1)
+    assert h.count('<div class="mark" aria-hidden="true">RFID</div>') == 1 and "opacity:.05}" in h       # in the middle of the page
+    assert ".mark{position:absolute;z-index:-1;" in h and ".page{position:relative;isolation:isolate;" in h        # behind everything
 
 
 def test_page_escapes_rows_and_embeds_art_as_an_image(jm):
@@ -347,13 +350,15 @@ def test_a_missing_antenna_file_does_not_stop_the_update(jm, monkeypatch, tmp_pa
 def test_the_inlay_library_is_on_the_list(jm, api):
     import sqlite3
     rows = {r["name"]: r for r in api.get("/api/inlays").get_json()}
-    assert len(rows) == 6 + 273 and len({n.lower() for n in rows}) == len(rows) and all(r["drawing"] for r in rows.values())
+    assert len(rows) == 6 + 263 and len({jm.app._inlay_key(n) for n in rows}) == len(rows) and all(r["drawing"] for r in rows.values())
     for r in rows.values():
         assert r["drawing"].startswith("data:image/") and len(r["name"]) <= 60 and r["size_key"] in (None, "L", "Y", "S", "B", "W")
-    # what the stock list runs has a drawing under the same name. AD SONIC M830: no picture of it was supplied under that name.
+    # what the stock list runs has a drawing under the same name.
     with sqlite3.connect(jm.config.DB_PATH) as c:
         stock = {r[0] for r in c.execute("SELECT DISTINCT inlay FROM stock_parts")}
-    assert stock - set(rows) == {"AD SONIC M830"}
+    assert not stock - set(rows)
+    # looks like EOS-510-M730, BT359 R6P and Dogbone G2iL, but the team uses these as inlays of their own
+    assert {"EOS-510", "BT359", "Dogbone-X"} <= set(rows)
     assert {n: rows[n]["size_key"] for n in ("EOS-241-M730", "EOS-430-M830", "TX 7010 U9", "Nova M730")} == \
         {"EOS-241-M730": "L", "EOS-430-M830": "S", "TX 7010 U9": "W", "Nova M730": None}
 
@@ -368,7 +373,62 @@ def test_the_library_leaves_the_teams_own_inlays_alone(jm):
     got = {n: (k, d) for n, k, d in conn.execute("SELECT name, size_key, drawing FROM inlays")}
     assert got["eos 500 m830"] == ("W", "mine") and "EOS-500-M830" not in got
     assert got["Tx7010-U9"][0] == "L" and got["Tx7010-U9"][1].startswith("data:image/png") and "TX 7010 U9" not in got
-    assert got["EOS-241-M830"][1].startswith("data:image/svg") and len(got) == 6 + 273
+    assert got["EOS-241-M830"][1].startswith("data:image/svg") and len(got) == 6 + 263
+
+
+def _as_in_420(jm, conn):
+    """Put back the names 4.2.0 listed twice, as far as their pictures are still here."""
+    M, put = jm.migrations, []
+    files = {now[0]: now[2] for _, _, now in M._TWICE if now}
+    for name, sha, now in M._TWICE:
+        file = now[2] if now else "aln-9710-squig.png" if name == "ALN-9710 Squig New" else None
+        if file and hashlib.sha256(M._library_art(file).encode()).hexdigest()[:16] == sha:
+            put.append(name)
+            conn.execute("INSERT INTO inlays VALUES (?, NULL, ?)", (name, M._library_art(file)))
+    conn.executemany("DELETE FROM inlays WHERE name=?", [(n,) for n in files])
+    conn.commit()
+    return put
+
+
+def test_the_inlays_420_listed_twice_are_taken_off(jm):
+    M = jm.migrations
+    with jm.app.DB.connect() as conn:
+        names = lambda: {r[0] for r in conn.execute("SELECT name FROM inlays")}
+        before = names()
+        put = _as_in_420(jm, conn)
+        assert len(put) == 14 and "EOS-340-M730" not in names()
+        for _ in range(2):            # safe to run twice
+            M._v19_inlays_once(conn)
+            assert names() == before
+        assert conn.execute("SELECT size_key, drawing IS NOT NULL FROM inlays WHERE name='AD SONIC M830'").fetchone()[:] == ("Y", 1)
+
+
+def test_an_inlay_in_use_or_changed_by_the_team_stays(jm, api):
+    M, jid = jm.migrations, jm.job(1)["job"]["id"]
+    s = spec(); s["fields"]["inlay"] = "EOS-402-U9 Chip Leading"
+    post_draft(api, s)
+    with jm.app.DB.connect() as conn:
+        _as_in_420(jm, conn)
+        conn.execute("UPDATE jobs SET inlay_type='eos-340-m730 chip leading' WHERE id=?", (jid,))
+        conn.execute("UPDATE stock_parts SET inlay='EOS-350-U9 Chip Leading' WHERE rowid=(SELECT MIN(rowid) FROM stock_parts)")
+        conn.execute("UPDATE inlays SET size_key='L' WHERE name='EOS-430-U9 Chip Leading'")
+        conn.execute("UPDATE inlays SET drawing=? WHERE name='TX 9319A U9 Chip Trailing'", (PNG,))
+        conn.execute("DELETE FROM inlays WHERE name='EOS-791-M730 1C'")          # the team took this one off: it does not come back
+        M._v19_inlays_once(conn)
+        left = {r[0] for r in conn.execute("SELECT name FROM inlays")}
+    kept = {"EOS-340-M730 Chip Leading", "EOS-350-U9 Chip Leading", "EOS-402-U9 Chip Leading", "EOS-430-U9 Chip Leading", "TX 9319A U9 Chip Trailing"}
+    assert {t[0] for t in M._TWICE} & left == kept
+    assert not {"EOS-340-M730", "EOS-791-M730"} & left and {"EOS-510", "BT359", "Dogbone-X", "EOS-510-M730"} <= left
+
+
+def test_an_inlay_is_never_listed_twice(jm, api):
+    r = api.post("/api/inlays", json={"name": "tx4216-m730"}, headers=api.H)
+    assert r.status_code == 400 and "TX 4216 M730" in r.get_json()["error"]
+    with jm.app.DB.connect() as conn:
+        assert jm.job(1)["job"]["id"]
+        conn.execute("UPDATE jobs SET inlay_type='tx4216 m730'"); conn.commit()
+    names = api.get("/api/meta").get_json()["inlays"]
+    assert "TX 4216 M730" in names and len({jm.app._inlay_key(n) for n in names}) == len(names)
 
 
 def test_unchanged_inlays_are_not_sent_again(api):
@@ -379,10 +439,45 @@ def test_unchanged_inlays_are_not_sent_again(api):
     assert api.get("/api/inlays", headers=again).status_code == 200
 
 
-def test_inlay_boxes_offer_the_whole_list_with_used_ones_first(api):
-    names = api.get("/api/meta").get_json()["inlays"]
-    assert "AD SONIC M830" in names and "Laxcen C40" in names and len(names) == len({n.lower() for n in names})
-    assert names.index("TX 7010 U9") < names.index("Accessory")
+def _offered(api):
+    """What the Inlay boxes offer, and what the builder and Settings mark as offered."""
+    return set(api.get("/api/meta").get_json()["inlays"]), {r["name"] for r in api.get("/api/inlays").get_json() if r["shown"]}
+
+
+def test_inlay_boxes_offer_the_stock_lists_inlays(jm, api):
+    with jm.app.DB.connect() as conn:
+        stock = {r[0] for r in conn.execute("SELECT inlay FROM stock_parts")}
+        assert _offered(api) == (stock, stock) and len(stock) == 14
+        assert len(api.get("/api/inlays").get_json()) == 269           # the others are still there
+        # a job that runs another inlay keeps it, and doesn't put it in the list
+        jid = jm.job(1)["job"]["id"]
+        conn.execute("UPDATE jobs SET inlay_type='BT359' WHERE id=?", (jid,)); conn.commit()
+        assert _offered(api) == (stock, stock)
+        assert api.get(f"/api/jobs/{jid}").get_json()["job"]["inlay_type"] == "BT359"
+        # put on the stock list, however it is typed there, it is offered
+        conn.execute("UPDATE stock_parts SET inlay='dogbone x' WHERE part_number='106-STK043E'"); conn.commit()
+    assert _offered(api) == (stock - {"TX 7010 U9"} | {"dogbone x"}, stock - {"TX 7010 U9"} | {"Dogbone-X"})
+
+
+def test_an_inlay_off_the_stock_list_can_be_offered(api):
+    row = lambda n: next(r for r in api.get("/api/inlays").get_json() if r["name"] == n)
+    save = lambda r, **kw: api.post("/api/inlays", json={**r, **kw}, headers=api.H).status_code == 200
+    before = row("BT359")
+    assert not before["shown"] and save(before, show=True)
+    assert row("BT359") == {**before, "shown": True} and "BT359" in _offered(api)[0]
+    assert save(row("BT359"), size_key="W") and row("BT359")["shown"]          # changing its size leaves that alone
+    assert save(row("BT359"), show=False) and "BT359" not in _offered(api)[0] | _offered(api)[1]
+    assert save(row("Nova M730"), show=False) and row("Nova M730")["shown"]    # the stock list decides
+    assert save({"name": "Brand New"}) and "Brand New" in _offered(api)[0]     # one just added is about to be used
+    api.delete("/api/inlays/Brand New", headers=api.H)
+    assert "Brand New" not in _offered(api)[0]
+
+
+def test_with_no_stock_inlays_the_whole_list_is_offered(jm, api):
+    with jm.app.DB.connect() as conn:
+        conn.execute("UPDATE stock_parts SET inlay=NULL"); conn.commit()
+    boxes, marked = _offered(api)
+    assert len(boxes) == len(marked) == 269
 
 
 def test_an_inlay_drawing_is_kept_and_can_be_taken_off(api):
@@ -392,9 +487,9 @@ def test_an_inlay_drawing_is_kept_and_can_be_taken_off(api):
     api.post("/api/inlays", json={"name": "EOS-241-M830", "size_key": "L", "drawing": None}, headers=api.H)
     assert [r["drawing"] for r in api.get("/api/inlays").get_json() if r["name"] == "EOS-241-M830"] == [None]
     api.post("/api/inlays", json={"name": "New/One", "size_key": "", "drawing": None}, headers=api.H)
-    assert len(api.get("/api/inlays").get_json()) == 280
+    assert len(api.get("/api/inlays").get_json()) == 270
     assert api.delete("/api/inlays/New%2FOne", headers=api.H).status_code == 200
-    assert len(api.get("/api/inlays").get_json()) == 279 and api.delete("/api/inlays/New%2FOne").status_code == 404
+    assert len(api.get("/api/inlays").get_json()) == 269 and api.delete("/api/inlays/New%2FOne").status_code == 404
 
 
 def test_bad_inlays_are_refused(api):
@@ -405,7 +500,7 @@ def test_bad_inlays_are_refused(api):
         assert api.post("/api/inlays", json={"name": "X", "size_key": "L", "drawing": d}, headers=api.H).status_code == 400
     assert api.post("/api/inlays", json={"name": " ", "size_key": "L"}, headers=api.H).status_code == 400
     assert api.post("/api/inlays", json={"name": "X", "size_key": "Q"}, headers=api.H).status_code == 400
-    assert len(api.get("/api/inlays").get_json()) == 279
+    assert len(api.get("/api/inlays").get_json()) == 269
 
 
 # --- found in review ------------------------------------------------------------------------------------------------
@@ -474,6 +569,26 @@ def test_make_pdf_puts_the_passwords_on_the_page(api):
     assert "1A2B3C4D" in api.pages[0] and api.pages[0].count('<div class="page') == 1
 
 
+def test_the_roll_picture_goes_on_the_page_and_stays_on_it(jm, api):
+    from jobmanager.proofs import proof_pdf
+    roll = '<svg viewBox="0 0 770 144">how it comes off</svg>'
+    d = post_draft(api).get_json()
+    assert make(api, d, roll=roll).status_code == 200
+    h = api.pages[0]
+    assert base64.b64encode(roll.encode()).decode() in h and ".roll{flex:none;height:1.44in" in h and h.count('<div class="page') == 1
+    assert '<div class="roll">' not in proof_pdf.page_html(ART, ROWS, "X", "PF-1", 1)
+    many = [["Row", "value"]] * 16
+    assert proof_pdf._row_size(many, "", 3, 1.44) < proof_pdf._row_size(many, "", 3)        # the rows give up the room
+    assert proof_pdf._art_height('<svg viewBox="0 0 10 900">', 1.5) == 1.5
+
+
+def test_a_bad_roll_picture_is_refused(api):
+    d = post_draft(api).get_json()
+    for roll in ("<html>", 5, ["<svg"], {"a": 1}, "<svg" + "x" * 4_000_000):
+        assert make(api, d, roll=roll).status_code == 400
+    assert state(api, d) == "draft" and api.pages == []
+
+
 def test_bad_passwords_and_notes_are_refused(api):
     d = post_draft(api).get_json()
     for two in ([], "x", {}, {**TWO, "rows": [["a"]]}, {**TWO, "notes": None}, {**TWO, "notes": "x" * 2001}):
@@ -528,3 +643,35 @@ def test_a_new_inlay_on_the_pane_puts_the_drafts_orientation_back_to_normal(api)
     edit = lambda **k: api.patch(f"/api/proofs/{d['proof_id']}", json=k, headers=api.H)
     assert edit(description="New words").status_code == 200 and draft()["orient"] == "2"
     assert edit(inlay="EOS-430").status_code == 200 and (draft()["inlay"], draft()["orient"]) == ("EOS-430", "1")
+
+
+# --- many proofs from one design ------------------------------------------------------------------------------------
+
+def _taken(c, items, customer="central"):
+    return c.post("/api/proofs/taken", json={"customer": customer, "items": items}, headers=c.H)
+
+
+def test_which_items_already_have_a_proof(api):
+    d = post_draft(api).get_json()
+    make(api, d)
+    post_draft(api, spec(upc="", item="Hang Tag", customer="Central"))
+    got = _taken(api, [UPC, "0" + UPC, "hang tag", "719195001357"]).get_json()["taken"]
+    assert got[UPC] == got["0" + UPC] == {"id": d["proof_id"], "pf_number": d["pf_number"], "state": "Awaiting approval"}
+    assert got["hang tag"]["state"] == "Draft" and "719195001357" not in got
+    assert _taken(api, [UPC], "Someone else").get_json()["taken"] == {}
+    assert _taken(api, [UPC], None).get_json()["taken"] == {}
+
+
+def test_a_bad_list_of_items_is_refused(api):
+    for items in (None, "x", [1], ["x"] * 201):
+        assert _taken(api, items).status_code == 400
+    assert api.post("/api/proofs/taken", json=[1], headers=api.H).status_code == 400
+
+
+def test_a_proof_waiting_for_approval_says_when_it_has_a_label_to_copy(api, lib):
+    d = post_draft(api).get_json()
+    make(api, d)
+    lib.add_proof(lib.conn, {"customer": "Central", "kind": "item", "item": "Uploaded"}, PDF, "Dana", NOW)
+    lib.conn.commit()
+    rows = api.get("/api/proofs/todo").get_json()["awaiting"]
+    assert {r["item"]: r["has_label"] for r in rows} == {UPC: True, "Uploaded": False}
