@@ -13,6 +13,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Changed
+- Templates: the page opens as a short list with every template closed. Click one to open its picture, details and buttons right under it, and click it again to close it. **Previews** still shows the pictures as cards.
+
 ## [4.3.0] - 2026-12-29
 
 ### Added
