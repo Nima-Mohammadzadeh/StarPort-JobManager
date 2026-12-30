@@ -121,6 +121,15 @@ post(f"/api/questions/{c.get(f'/api/jobs/{ids[2]}').get_json()['questions'][0]['
 # The names and printers Roll tracking offers.
 post("/api/settings", {"encoders": "Sam\nPriya\nDana", "printers": "P1\nP2\nP3\nP4\nP5"})
 
+# Who do I ask? (made-up people). No night scheduler and no printer support, to show how a gap looks.
+for role, name, shift, phone, email in [
+        ("lead", "Dana", "day", "ext. 101", ""), ("lead", "Lee", "night", "ext. 102", ""),
+        ("supervisor", "Morgan", "both", "ext. 110", "morgan@example.com"), ("engineer", "Robin", "day", "", "robin@example.com"),
+        ("graphics", "Casey", "day", "ext. 120", "casey@example.com"), ("service", "Customer Service desk", "both", "", "service@example.com"),
+        ("scheduler", "Jamie", "day", "ext. 130", "jamie@example.com"), ("quality_tech", "Taylor", "both", "ext. 140", "taylor@example.com"),
+        ("quality_manager", "Alex", "day", "ext. 141", "alex@example.com")]:
+    post("/api/who-ask/people", {"now": {"role": role, "name": name, "shift": shift, "phone": phone, "email": email}})
+
 # Running rolls are on printers (an encoder picks one when loading a roll).
 printer(a, 4, "P1", "Priya")
 printer(b, 9, "P2", "Sam")
@@ -347,7 +356,7 @@ from datetime import datetime, timedelta  # noqa: E402
 
 # Two proofs from the builder: a draft still waiting on the customer, and one with its PDF.
 def built(customer, upc, desc, item, request=None, **more):
-    spec = {"v": 1, "size": "L", "w": 1.764, "h": 0.718,
+    spec = {"v": more.pop("v", 1), "size": "L", "w": 1.764, "h": 0.718,
             "fields": {"customer": customer, "desc": desc, "item": item, "upc": upc, "scheme": "SGTIN-96", "gcp": "0" + upc[:6],
                        "serial": "26000000001", "inlay": "EOS-241-M830", "dmnumber": "N/A", "locking": "Permalock",
                        "printcolor": "Black", "clientcode": item, "qty": "5000", "ref": "", "offs": "", "xtra": "", **more},
@@ -489,5 +498,37 @@ nt_id = c.get("/api/notices").get_json()["showing"][0]["id"]
 for name in ("Sam", "Lee"):
     post(f"/api/notices/{nt_id}/seen", {"who": name})
 
+# The data file beside the approved proof: one job that matches, one with the wrong filter and company prefix, and a repeat order.
+def approved(*a, **more):
+    d = built(*a, **more)
+    if not d:
+        return None
+    db = A.get_db()
+    v = proof_library.file_draft(db, d["version_id"], d["spec"], tiny_pdf([a[0], a[2], a[1], "Made in the builder"]), "Dana", datetime.now())
+    db.commit(); db.close()
+    return post(f"/api/proofs/versions/{v['version_id']}/approve", {"on": f"{datetime.now():%Y-%m-%d}", "by": "Kim Alvarez",
+                "reference": "Email from Kim"}, headers={"X-Operator": "Dana"})
+
+
+if made:
+    order = {"customer": "Northwind Retail", "quantity": 1000, "lpr": 500, "overage_pct": 2, "label_size": "1.764 x 0.718", "inlay_type": "EOS-241-M830"}
+    approved("Northwind Retail", "036000291001", "Peg hook label", "NW-21", v=2, qty="1000", filter="1")
+    approved("Northwind Retail", "036000291070", "Bin label", "NW-22", v=2, qty="1000", filter="2", gcp="036000291")
+    post("/api/jobs", {**order, "title": "Peg hook label", "job_ticket": "40261", "upc": "036000291001"})
+    post("/api/jobs", {**order, "title": "Bin label", "job_ticket": "40262", "upc": "036000291070"})
+    post("/api/jobs", {**order, "title": "Peg hook label", "job_ticket": "40263", "upc": "036000291001"})
+
+# Tools > Customer items: made-up lists. Hang tag has everything it needs; the red one has never run.
+post("/api/customer-items/import", {"customer": "Northwind Retail", "operator": "Dana", "file_name": "Northwind items.xlsx",
+     "columns": {"upc": "UPC", "description": "Description", "label_size": "Size", "inlay": "Inlay"}, "rows": [
+         {"upc": "036000291452", "description": "Hang tag RFID", "label_size": "2 x 3", "inlay": "Monza R6"},
+         {"upc": "614141007349", "description": "Hang tag, blue", "label_size": "2 x 3", "inlay": "Dogbone"},
+         {"upc": "614141007356", "description": "Hang tag, red", "label_size": "2 x 3", "inlay": "Dogbone"},
+         {"upc": "036000200034", "description": "Shelf talker", "label_size": "4 x 2", "template": "Not made yet.btw"}]})
+
 if failed:
     sys.exit(f"{len(failed)} seed call(s) FAILED: {', '.join(failed)}")
+
+# ---- Customer POs, for Where is my order? (/orders).
+for j, po in ((ids[0], "88120"), (ids[1], "88131"), (ids[2], "88140"), (ids[3], "88152")):
+    check(f"/api/jobs/{j}", c.patch(f"/api/jobs/{j}", json={"po_number": po, "operator": "Dana"}))

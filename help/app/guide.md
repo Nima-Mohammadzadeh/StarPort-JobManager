@@ -4,7 +4,7 @@ Job Manager keeps track of each job, its serial numbers and its rolls. Pick a to
 
 ### Find a job {#jobs}
 
-Type a ticket number, customer or UPC in the search box on **Jobs**, then click the job. The status you filter by is remembered on this PC. **Show all jobs** clears it when the list is empty.
+Type a ticket number, customer or UPC in the search box on **Jobs**, then click the job. The status you filter by is remembered for you. **Show all jobs** clears it when the list is empty.
 
 The job's main button is the next step: **Start job**, **Roll tracking**, then **Mark complete** once every roll is done. To reopen a completed job, choose **⋯ > Reopen job**.
 
@@ -124,7 +124,7 @@ For questions about an old order. Open the job, press **⋯**, then **Whole job 
 ### Create a job {#new-job}
 
 1. Press **New job**.
-2. Fill in the ticket details. A stock item code fills in the label size and inlay. **Ribbon** is automatic from the material and label size. Pick a colored ribbon or **Other** only when the job needs it.
+2. Fill in the ticket details. If the customer has an [item list](#help/guide/customer-items), pick the item under **From their item list** and it fills in the UPC and the rest. A stock item code fills in the label size and inlay. **Ribbon** is automatic from the material and label size. Pick a colored ribbon or **Other** only when the job needs it.
 3. Type the UPC and leave serials on **Automatic: next free**. For a case label, type the 14-digit GTIN instead. No UPC? Pick **Special: no UPC**.
 4. Leave **EPC filter value** on **1 - item sold at checkout**, unless the customer asks for another. A case label is usually **2 - full case**.
 5. Check the BarTender template it picked.
@@ -214,6 +214,19 @@ Old jobs that were imported may lack details, so an item that ran long ago can s
 3. Say what is missing, enter your name and press **Put on hold**.
 
 Everyone sees the reason. **Change** updates it. **Resume job** ends the hold.
+
+### Who do I ask? {#who-ask}
+
+Press **Who do I ask?** at the top of the page, in Roll tracking, or in a job's **⋯** menu.
+
+1. Pick what it is about. The list shows who to go to first and who comes next.
+2. Pick your shift if it isn't picked yet. Until then, both shifts show.
+3. If a job is open it is already filled in. If not, type its ticket.
+4. Type what you need, press **Copy message** next to the person, and paste it into Teams or an email.
+
+Nothing is sent by the app. Click a phone number or an email to copy it. If someone doesn't answer, go to the next step.
+
+**No name listed yet** means nobody has been added for that role. The lead adds people in **Settings > Who to ask**.
 
 ### Track rolls {#rolls}
 
@@ -591,6 +604,36 @@ Got it counts for the name set on that PC. If that isn't you, press **Not (name)
 
 Up to three notices can show at once. A notice can't be changed: take it down and write a new one, so nobody has pressed Got it on words they didn't read.
 
+### Where is my order? {#orders}
+
+A page for Customer Service, Scheduling and Sales, so they can look instead of calling.
+
+1. Open **Tools > Where is my order?** on any PC except the host PC.
+2. Press **Copy address** and send it to them. They can bookmark it.
+3. They type a PO, ticket or customer.
+
+They see if it is waiting for a proof, printing (14 of 24 rolls done), on hold, or finished, and when it is due. The page checks again every minute.
+
+- For a hold they see the reason you picked and the date. The hold's note, who it is waiting on, job notes, names, folders and serials are not shown.
+- **Finished** means encoding is done. Shipping isn't tracked in Job Manager.
+- The page can't change anything, but it isn't a lock. Nobody signs in to Job Manager, so anyone who has its main address can open the full app.
+
+### Customer items {#customer-items}
+
+A list of what a customer orders, so New job can fill itself in, even the first time an item runs.
+
+1. Open **Tools**, then **Customer items**, and press **Import a list**.
+2. Type the customer and choose their Excel or CSV file. Or copy the rows and paste them.
+3. Check which column is which. Only the UPC is required. The app remembers your answer for that customer.
+4. Look at what is new, what changes and which lines can't be used. Then press **Save**.
+
+In New job, type the customer and pick the item under **From their item list**. Typing a UPC that is on the list fills in the blank fields too.
+
+- What you typed stays, unless you pick an item. A size, inlay or template on the item list comes before the stock list, the UPC match and the last job.
+- **Not on the item list** means the UPC may be wrong. Check the number on the ticket. If it's right, press **Add it to the list**. You can still create the job.
+- Import the list again when the customer sends a new one. A blank cell keeps what was there. Items missing from the new file stay, unless you tick the box to remove them.
+- **Open** shows each item and what it still needs, such as a proof or a template.
+
 ### Settings {#settings}
 
 Mostly for the Encoding Lead.
@@ -599,10 +642,11 @@ Mostly for the Encoding Lead.
 |---|---|
 | Backups | Back up now, check the latest backup, and the schedule |
 | Printers | Printer names for Roll tracking, labels between cleanings, and the checks before a roll starts |
-| This PC | Your name, roll sheet printing, Open folder setup and the job list for when the app is down |
+| This PC | Your name and the daily question, the address and desktop icon, roll sheet printing, Open folder setup and the job list for when the app is down |
 | Appearance | Themes |
 | Encoder names | The names encoders pick in Roll tracking and New job |
 | Notices | A line that shows at the top of every PC, and who has seen it |
+| Who to ask | The people Who do I ask? shows, with their role, shift, phone and email |
 | Stock list | Item codes with their label size and inlay |
 | Inlays | Every inlay with its antenna drawing for proofs, and the label size it fits. Find one by name. The Inlay boxes offer the ones on the stock list; **Show in lists** offers another one too |
 | Closed and overtime | Holidays and other days off, and weekends or closed days that a shift works. Pick Day shift, Night shift or both |
@@ -611,3 +655,5 @@ Mostly for the Encoding Lead.
 | Import old app | Bringing data over from the old app |
 
 **Changes** covers Backups, Printers, Encoder names and Shared settings. **Put back** returns the old value for everyone, and is listed as a change too. For printers and encoder names only the newest change can be put back, so names added later aren't lost. The name is the one set on that PC. Stock list changes are in the activity list on **Jobs**.
+
+**Who's on this PC today?** Each PC asks once a day. Press your name and it is filled in wherever the app needs one. Your theme, filters and list layout come with you to any PC. Your name shows at the top of every screen; press it to switch when someone else takes over. **Skip for today** leaves the name empty. It is not a login and has no password. On a PC only you use, tick **It's always me on this PC**, or turn the question off in **Settings > This PC**.

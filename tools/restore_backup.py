@@ -23,6 +23,7 @@ Rules it never breaks
     here now are kept, whatever is chosen for jobs. What only the backup has is added.
   • Printer cleanings recorded here now are kept, and any only the backup has are added.
   • RFID calibrations recorded here now are kept, and any only the backup has are added.
+  • A customer's item list here now is kept as it is. A list only the backup has is added.
   • Customer data sheets set up in Tools here now are kept. One only the backup has is added,
     retired if there are any here.
   • Before changing anything it copies the current database, registry, previews and
@@ -60,6 +61,7 @@ import serial_registry as R                    # noqa: E402
 import serial_store as SS                      # noqa: E402
 import sheet_serials as SHEETS                 # noqa: E402
 import custom_sheets as CUSTOM                 # noqa: E402
+from jobmanager import person_settings as PERSONS   # noqa: E402
 from jobmanager.output.generators import DATA_SHEETS             # noqa: E402
 from jobmanager.proofs import proof_asks as ASKS                     # noqa: E402
 from jobmanager import printer_loads as LOADS                       # noqa: E402
@@ -73,6 +75,7 @@ from jobmanager import customer_names as NAMES                       # noqa: E40
 from jobmanager import quality as QUALITY                            # noqa: E402
 from jobmanager import setting_changes as SETLOG                     # noqa: E402
 from jobmanager import closeout as CLOSE                             # noqa: E402
+from jobmanager import customer_items as ITEMS                       # noqa: E402
 import migrations as MIG                       # noqa: E402
 from jobmanager import data_files as DFILES                        # noqa: E402
 from jobmanager import questions as ASK                              # noqa: E402
@@ -683,6 +686,7 @@ def _build_db(tmp, keep, plan):
         ASK.init_schema(new)                      # and the questions on jobs at every start
         SETLOG.init_schema(new)                   # and who changed a setting at every start
         NOTICES.init_schema(new)
+        ITEMS.init_schema(new)
         if plan["current_readable"]:
             cur = sqlite3.connect(config.DB_PATH); cur.row_factory = sqlite3.Row
         kept = []
@@ -716,6 +720,7 @@ def _build_db(tmp, keep, plan):
             CARE.restore(cur, new)
             CAL.restore(cur, new)
             _restore_stock(cur, new)
+            ITEMS.restore(cur, new)
             _restore_help(cur, new)
             NAMES.restore(cur, new)
             OVERTIME.restore(cur, new)
@@ -723,6 +728,7 @@ def _build_db(tmp, keep, plan):
             CREW.restore(cur, new)                # after the people it points at
             QUALITY.restore(cur, new)
             NOTICES.restore(cur, new)
+            PERSONS.restore(cur, new)
             proofs_added = _restore_proofs(cur, new, kept)
             # Settings: the current ones win (folder paths, schedule), job numbers never go back.
             for r in cur.execute("SELECT key, value FROM app_settings"):

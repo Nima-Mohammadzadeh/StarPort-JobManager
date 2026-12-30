@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Job Manager</title>
+<link rel="icon" href="/static/brand/logo-small.svg" type="image/svg+xml">
+<link rel="alternate icon" href="/favicon.ico">
 {% include '_theme_init.html' %}
 {% include '_confetti.html' %}
 <style>
@@ -41,6 +43,7 @@ html{zoom:var(--z,1)}
 .sidenav{position:fixed;left:0;top:0;bottom:0;width:var(--sw);color:#fff;z-index:30;display:flex;flex-direction:column;transition:width .18s ease;overflow:hidden}
 .brand{font-weight:650;letter-spacing:.01em;display:flex;align-items:center;gap:11px}
 .brand svg{flex:none;color:#5ED0C2}
+.brand img{flex:none}
 .sidenav nav{display:flex;flex-direction:column;gap:2px;flex:1}
 .sidenav nav .nav-help{margin-top:auto}
 .sidenav nav button{display:flex;align-items:center;width:100%;background:none;border:0;cursor:pointer;white-space:nowrap;text-align:left;position:relative}
@@ -156,6 +159,11 @@ table.jobs{width:100%;border-collapse:collapse}
 .hold-band>div{flex:1;min-width:0;overflow-wrap:anywhere}.hold-band b{display:block;font-size:14.5px}
 .hold-why{font-size:12.5px;color:var(--muted);max-width:190px;overflow-wrap:anywhere;margin-top:2px;white-space:normal}.hold-alt{display:none}.jobs.g-status .hold-alt{display:block;max-width:none}
 .d-head .hold-band{margin:0 0 10px}
+/* the data file beside the proof */
+[data-pd]:empty{display:none}#ov-pdata .modal{width:min(820px,100%)}#ov-pdata .m-body{max-height:calc(calc(100vh / var(--z,1)) - 210px);overflow:auto}#pd-sub{color:var(--muted);overflow-wrap:anywhere}
+.pd-t{width:100%;border-collapse:collapse;font-size:13.5px}.pd-t th,.pd-t td{text-align:left;vertical-align:top;padding:7px 10px 7px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.pd-t thead th{border-top:0;font-size:12.5px;color:var(--muted)}.pd-t tbody th{white-space:nowrap}.pd-t .pd-note td{border-top:0;padding-top:0;color:var(--muted)}
+.pd-m{white-space:nowrap;font-weight:600}.pd-m.ok{color:var(--green)}.pd-m.bad{color:var(--red)}.pd-m.na{color:var(--muted)}
 .hold-band.proof-band{background:var(--amber-soft);color:var(--amber);flex-wrap:wrap}.proof-band>div{min-width:200px}
 .rdy-n{display:flex;align-items:center;gap:10px}
 #ov-tcheck{z-index:41}.tc-two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.tc-two>section{min-width:0}.tc-two a{color:var(--accent)}.tc-two h3{margin:0;font-size:14.5px}.tc-two small{display:block;color:var(--muted);font-size:12.5px;overflow-wrap:anywhere;margin:2px 0 8px}
@@ -244,6 +252,11 @@ table.jobs{width:100%;border-collapse:collapse}
 .modal{background:var(--surface);width:min(980px,100%)}
 .modal.wide{width:min(1400px,100%)}
 .modal.narrow{width:min(460px,100%)}
+#day-names{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;max-height:45vh;overflow:auto}
+#day-names .btn{min-height:44px;font-size:15px;overflow:hidden;text-overflow:ellipsis}
+#day-box:focus{outline:none}
+#day-btn{display:flex;align-items:center;gap:6px;max-width:180px}
+#day-who{overflow:hidden;text-overflow:ellipsis}
 #ov-ask .m-head h2,#ask-body{overflow-wrap:anywhere}#ask-body p{margin:0;font-size:14px;line-height:1.45}
 .m-head{display:flex;align-items:center;border-bottom:1px solid var(--line)}
 .m-head h2{margin:0;font-weight:650}
@@ -1660,6 +1673,8 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 <link rel="stylesheet" href="/static/schedule.css">
 <link rel="stylesheet" href="/static/training.css">
 <link rel="stylesheet" href="/static/quality.css">
+<link rel="stylesheet" href="/static/who-ask.css">
+<link rel="stylesheet" href="/static/items.css">
 <script src="/static/proofs/label-engine.js"></script>
 <script src="/static/proofs/label-fonts.js"></script>
 <script src="/static/po-jobs.js"></script>
@@ -1671,7 +1686,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 <body>
 <aside class="sidenav" id="sidenav" aria-label="Main">
   <div class="brand">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.2"/><path d="M12 3v5.8M21 12h-5.8"/></svg>
+    <img src="/static/brand/logo-small.svg" width="28" height="28" alt="">
     <span class="bt">Job Manager</span>
   </div>
   <nav>
@@ -1699,8 +1714,10 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     <button type="button" class="conn" id="serial-status" title="Serial records" onclick="openSerialTool()"></button>
     <button type="button" class="conn" id="backup-status" title="Backups: open Settings" onclick="showView('settings'); setSettingsSection('data')" hidden></button>
     <button type="button" class="btn kf-btn" onclick="kfOpen()" title="Find a ticket (Ctrl+K)" aria-label="Find a ticket" aria-keyshortcuts="Control+K"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="kf-lbl">Find ticket</span><span class="kf-key">Ctrl K</span></button>
+    <button type="button" class="btn quiet" id="day-btn" onclick="dayAsk(false)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></svg><span id="day-who"></span></button>
     {% include '_theme_picker.html' %}
     <button class="btn tag-btn" title="Scan or paste a tag to see its job, roll and label number, and what its EPC says" onclick="openTag()">Check a tag</button>
+    <button class="btn wa-btn" onclick="whoAsk()" aria-label="Who do I ask?" title="See who to ask about a job, and copy a message for them"><span class="wa-long">Who do I ask?</span><span class="wa-short">Ask</span></button>
     <button class="btn hide-sm" onclick="openBatch()">Batch add</button>
     <button class="btn primary" onclick="openNewJob()">New job</button>
   </div>
@@ -2014,6 +2031,8 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <button data-tool="names" onclick="setToolsSection('names')">Customer names</button>
       <button data-tool="overtime" onclick="setToolsSection('overtime')">Overtime sign-up</button>
       <button data-tool="quality" onclick="setToolsSection('quality')">Quality problems</button>
+      <button data-tool="orders" onclick="setToolsSection('orders')">Where is my order?</button>
+      <button data-tool="items" onclick="setToolsSection('items')">Customer items</button>
     </nav>
     <div class="tools">
       <div class="panel tool" data-tool="roll">
@@ -2112,6 +2131,21 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
           <button class="btn primary" onclick="logProblem()">Log a quality problem</button></div>
         <div id="ql-list" aria-live="polite"></div>
       </div>
+      <div class="panel tool" data-tool="orders">
+        <h2>Where is my order?</h2>
+        <p class="d">A page for Customer Service, Scheduling and Sales. They type a PO, ticket or customer and see where it is. Send them this address:</p>
+        <label class="f">Address<input class="i data" id="ord-url" readonly onfocus="this.select()"></label>
+        <p class="fieldmsg" id="ord-host" hidden>You're on the host PC, so this address only works here. Open Job Manager on another PC to copy one that works for everyone.</p>
+        <div style="display:flex;gap:8px;margin-top:10px"><button class="btn primary" onclick="copyAndSay($('#ord-url').value, 'Address copied', 'address')">Copy address</button>
+          <button class="btn" onclick="window.open('/orders')">Open the page</button></div>
+        <p class="d" style="margin:12px 0 0">The page has no buttons that change anything. It shows a hold's reason, but not its note, who it is waiting on, job notes or anyone's name. It isn't a lock: Job Manager has no sign-in, so anyone who knows the main address can still open the full app.</p>
+      </div>
+      <div class="panel tool" data-tool="items">
+        <h2>Customer items</h2>
+        <p class="d">The items each customer orders, imported from an Excel or CSV file. New job then fills itself in from the item you pick, and warns about a UPC that isn't on that customer's list. Customers without a list work as before.</p>
+        <div class="cs-list" id="ci-lists" aria-live="polite"></div>
+        <button class="btn primary" onclick="ciImport()">Import a list…</button>
+      </div>
     </div>
     </div>
   </section>
@@ -2150,6 +2184,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <button data-sec="look" onclick="setSettingsSection('look')">Appearance</button>
       <button data-sec="encoders" onclick="setSettingsSection('encoders')">Encoder names</button>
       <button data-sec="notices" onclick="setSettingsSection('notices')">Notices</button>
+      <button data-sec="contacts" onclick="setSettingsSection('contacts')">Who to ask</button>
       <button data-sec="stock" onclick="setSettingsSection('stock')">Stock list</button>
       <button data-sec="inlays" onclick="setSettingsSection('inlays')">Inlays</button>
       <button data-sec="closed" onclick="setSettingsSection('closed')">Closed and overtime</button>
@@ -2158,6 +2193,12 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <button data-sec="import" onclick="setSettingsSection('import')">Import old app</button>
     </nav>
     <div class="set-body">
+    <div class="panel" data-sec="contacts">
+      <h2>Who to ask</h2>
+      <p class="d">The people "Who do I ask?" shows, for everyone using the app. Add each person once for each role they have. The app never sends them anything.</p>
+      <div id="wa-contacts"></div>
+      <button class="btn primary" onclick="contactEdit()">Add contact…</button>
+    </div>
     <div class="panel" data-sec="look">
       <h2>Appearance</h2>
       <p class="d">The theme for this PC. Each one is shown in its own colors. The sun and moon button at the top switches between your light and your dark theme.</p>
@@ -2200,9 +2241,19 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <h2>This computer</h2>
       <details class="more"><summary>About this</summary><p class="d">Nobody signs in. When the app needs to know who did something (completing a roll, leaving one in progress,
         adding a note, creating or completing a job) it asks, with this name filled in so you can just press Enter.
-        It's stored in this browser only.</p></details>
+        The name is kept in this browser. Each person's theme, filters and list layout are kept on the host PC and follow the name to any PC.</p></details>
       <div class="grid2"><label class="f">Default name on this PC<input class="i" id="s-operator" maxlength="40" placeholder="e.g. Nima" list="dl-names" onchange="saveOperator(this)"></label></div>
       <div class="fieldmsg" id="s-operator-msg" aria-live="polite"></div>
+      <label class="ck" style="display:flex;gap:8px;font-size:13.5px"><input type="checkbox" id="s-dayask" onchange="setDayAlways(this.checked)"> Ask who is on this PC each day. Turn this off on a PC only one person uses.</label>
+    </div>
+    <div class="panel" data-sec="pc" id="address-panel" hidden>
+      <h2>Address that stays the same</h2>
+      <p class="d">This address uses the host PC's name, so it keeps working when that PC's IP address changes. Bookmark it on each PC.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a id="address-link" style="font-weight:600;color:var(--accent)"></a>
+        <button class="btn" onclick="copyAndSay(META.address, 'Address copied', 'address')">Copy address</button>
+        <a class="btn primary" id="address-icon" href="/helper/desktop-icon.cmd">Put the icon on this PC's desktop</a></div>
+      <div id="address-state" class="helper-state" style="margin-top:10px" aria-live="polite"></div>
+      <p class="d" id="address-how" style="margin:10px 0 0">The button downloads a small file. Run it once. Windows may warn about a downloaded file; choose More info, then Run anyway.</p>
     </div>
     <div class="panel" data-sec="pc" id="autoprint-panel">
       <h2>Print roll sheets when a job is created</h2>
@@ -2350,6 +2401,24 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 </main>
 </div>
 
+<!-- Who do I ask? (static/who-ask.js) -->
+<div class="ov" id="ov-whoask"><div class="modal" style="width:min(620px,100%)" role="dialog" aria-modal="true" aria-labelledby="wa-title">
+  <div class="m-head"><h2 id="wa-title">Who do I ask?</h2><a class="help-q" href="#help/guide/who-ask" title="Help for this screen" aria-label="Help for this screen">?</a><button class="btn quiet x" onclick="closeOv('ov-whoask')" aria-label="Close" title="Close (Esc)">✕</button></div>
+  <div class="m-body stack">
+    <div class="wa-topics" id="wa-topics" role="group" aria-label="What it is about"></div>
+    <p class="wa-about" id="wa-about" aria-live="polite"></p>
+    <div id="wa-jobrow"><label class="f">Job (optional)<input class="i" id="wa-job" list="dl-wajobs" placeholder="Ticket or job number" autocomplete="off"></label><datalist id="dl-wajobs"></datalist><div class="fieldmsg" id="wa-jobmsg" aria-live="polite"></div></div>
+    <div class="wa-shift" id="wa-jobon" hidden><span>Job: <b id="wa-jobname"></b></span><button type="button" class="btn sm quiet" onclick="waNoJob()">Change job</button></div>
+    <div id="wa-rest" class="stack" hidden>
+      <label class="f">What do you need? (optional)<textarea class="i" id="wa-text" rows="2" maxlength="1000"></textarea></label>
+      <div class="wa-shift"><div class="seg sm" id="wa-shift" role="group" aria-label="Shift"><button type="button" data-k="day" onclick="waShift('day')">Day shift</button><button type="button" data-k="night" onclick="waShift('night')">Night shift</button></div><span id="wa-shift-hint"></span></div>
+      <ol class="wa-steps" id="wa-steps"></ol>
+      <details class="more"><summary>See the message</summary><pre class="path" id="wa-msg" style="white-space:pre-wrap"></pre></details>
+    </div>
+  </div>
+  <div class="m-foot"><span style="color:var(--muted);font-size:13px;margin-right:auto">Nothing is sent. Copy the message and paste it where you write to them.</span><button class="btn" onclick="waToSettings()">Edit contacts</button></div>
+</div></div>
+
 <!-- Job pane: docked on the right so the job list stays visible and clickable beside it -->
 <div class="jp-scrim" id="jp-scrim" onclick="closeDrawer(); closeProof()" aria-hidden="true"></div>
 <aside class="job-pane" id="job-pane" aria-labelledby="jm-title" tabindex="-1">
@@ -2407,6 +2476,8 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <div class="fieldmsg" id="n-ticket-msg" style="margin-top:-6px"></div>
       <label class="f">Customer<input class="i" id="n-customer" list="dl-customers" autocomplete="off"></label>
       <div class="fieldmsg" id="n-customer-msg" role="status" style="margin-top:-6px" hidden></div>
+      <label class="f" id="n-item-wrap" hidden>From their item list<input class="i" id="n-item" list="dl-items" autocomplete="off" placeholder="Search by description or UPC"><span class="hint" id="n-item-hint"></span></label>
+      <datalist id="dl-items"></datalist>
       <label class="f">Item / description<input class="i" id="n-title" autocomplete="off"></label>
       <div class="grid3">
         <label class="f">Item code<input class="i data" id="n-part" list="dl-parts" autocomplete="off" placeholder="e.g. 106-STK006E"></label>
@@ -2435,6 +2506,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <div id="n-std" class="stack">
       <label class="f">UPC, or 14-digit case GTIN<input class="i data" id="n-upc" maxlength="14" inputmode="numeric" autocomplete="off"></label>
       <div class="fieldmsg" id="n-upc-msg"></div>
+      <div class="fieldmsg" id="n-list-msg" aria-live="polite"></div>
       <label class="f">EPC filter value<select class="i" id="n-filter"></select><span class="hint" id="n-filter-hint"></span></label>
       <div class="nj-f" id="n-smode-wrap">
         <div class="nj-lab"><span>Serial numbers</span><span class="hint" id="n-smode-hint">Choose how this job gets its serials.</span></div>
@@ -2542,6 +2614,44 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 </div></div>
 
 <!-- Customer data sheet editor -->
+<div class="ov" id="ov-ci"><div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="ci-title">
+  <div class="m-head"><h2 id="ci-title">Import a customer's items</h2><a class="help-q" href="#help/guide/customer-items" title="Help for this screen" aria-label="Help for this screen">?</a><button class="btn quiet x" onclick="closeOv('ov-ci')" aria-label="Close">✕</button></div>
+  <div class="m-body">
+    <div id="ci-s-file">
+      <p class="ci-note">One line per item, with its UPC. The other columns are optional: description, label size, inlay, item code, template and proof. Nothing is saved until you have seen what will change.</p>
+      <label class="f" style="max-width:360px">Customer<input class="i" id="ci-customer" list="dl-customers" maxlength="120" autocomplete="off"></label>
+      <div class="ci-drop" id="ci-drop"><b>Drop the file here</b><span class="sub">.xlsx or .csv</span><button class="btn primary" id="ci-pick" onclick="$('#ci-file').click()">Choose a file…</button>
+        <input type="file" id="ci-file" accept=".xlsx,.xlsm,.csv,.txt" hidden></div>
+      <label class="f ci-paste">Or copy the rows, with their headings, and paste them here<textarea class="i" id="ci-text" rows="2" spellcheck="false"></textarea></label>
+    </div>
+    <div id="ci-s-rest" hidden></div>
+  </div>
+  <div class="m-foot"><span class="msg" id="ci-msg" role="alert"></span><button class="btn" onclick="closeOv('ov-ci')">Cancel</button><button class="btn" id="ci-back">Back</button><button class="btn primary" id="ci-go"></button></div>
+</div></div>
+<div class="ov" id="ov-cl"><div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="cl-title">
+  <div class="m-head"><h2 id="cl-title">Items</h2><button class="btn quiet x" onclick="closeOv('ov-cl')" aria-label="Close">✕</button></div>
+  <div class="m-body">
+    <div class="ci-tools"><label class="f" style="flex:1 1 220px">Search<input class="i" id="cl-q" type="search" autocomplete="off" oninput="ciListDraw()"></label>
+      <label class="ck" style="display:flex;gap:8px;font-size:13.5px;padding-bottom:7px"><input type="checkbox" id="cl-lack" onchange="ciListDraw()"> Only items missing something</label>
+      <button class="btn" onclick="ciEdit({customer: CI_OPEN.customer})">Add an item</button></div>
+    <div class="ci-list" id="cl-out"></div>
+  </div>
+  <div class="m-foot"><button class="btn" onclick="closeOv('ov-cl');ciImport(CI_OPEN.customer)">Import again</button><button class="btn primary" onclick="closeOv('ov-cl')">Done</button></div>
+</div></div>
+<div class="ov" id="ov-ce"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="ce-title">
+  <div class="m-head"><h2 id="ce-title">Edit item</h2><button class="btn quiet x" onclick="closeOv('ov-ce')" aria-label="Close">✕</button></div>
+  <div class="m-body"><div class="stack">
+    <label class="f">UPC, or 14-digit case GTIN<input class="i data" id="ce-upc" maxlength="20" inputmode="numeric" autocomplete="off"></label>
+    <label class="f">Description<input class="i" id="ce-description" maxlength="200" autocomplete="off"></label>
+    <div class="grid3"><label class="f">Label size<input class="i" id="ce-label_size" list="dl-sizes" maxlength="40" autocomplete="off"></label>
+      <label class="f">Inlay<input class="i" id="ce-inlay" list="dl-inlays" maxlength="60" autocomplete="off"></label>
+      <label class="f">Item code<input class="i data" id="ce-part_number" list="dl-parts" maxlength="40" autocomplete="off"></label></div>
+    <label class="f">Template<input class="i" id="ce-template" maxlength="200" autocomplete="off"><span class="hint">The file name in Master Templates. Blank: found by the UPC, as usual.</span></label>
+    <label class="f">Proof<input class="i" id="ce-proof" maxlength="60" autocomplete="off"><span class="hint">The PF number. Blank: found by the UPC, as usual.</span></label>
+  </div></div>
+  <div class="m-foot"><span class="msg" id="ce-msg" role="alert"></span><button class="btn" onclick="closeOv('ov-ce')">Cancel</button><button class="btn primary" onclick="ciEditSave(this)">Save item</button></div>
+</div></div>
+
 <div class="ov" id="ov-cs"><div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="cs-title">
   <div class="m-head"><h2 id="cs-title">New data sheet</h2><button class="btn quiet x" onclick="closeOv('ov-cs')" aria-label="Close">✕</button></div>
   <div class="m-body">
@@ -2634,6 +2744,17 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 </div></div>
 <datalist id="dl-ask"></datalist>
 
+<!-- Who is on this PC today? (static/day-person.js) -->
+<div class="ov" id="ov-day"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="day-title" id="day-box" tabindex="-1">
+  <div class="m-head"><h2 id="day-title"></h2></div>
+  <div class="m-body stack"><p style="margin:0;color:var(--muted);font-size:13.5px">Your name is filled in for you, and your theme, filters and list layout come with it.</p>
+    <div id="day-names" role="group" aria-labelledby="day-title"></div>
+    <div style="display:flex;gap:8px;align-items:flex-end"><label class="f" style="flex:1">Another name<input class="i" id="day-other" list="dl-names" maxlength="40" autocomplete="off"></label>
+      <button class="btn primary" onclick="dayPick($('#day-other').value)">Use this name</button></div>
+    <label class="ck" style="display:flex;gap:8px;font-size:13.5px"><input type="checkbox" id="day-always"> It's always me on this PC. Don't ask again.</label></div>
+  <div class="m-foot"><span class="msg" id="day-msg"></span><button class="btn" id="day-skip" onclick="daySkip()"></button></div>
+</div></div>
+
 <!-- Why is this job on hold? -->
 <div class="ov" id="ov-hold"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="hd-title">
   <div class="m-head"><h2 id="hd-title"></h2><a class="help-q" href="#help/guide/hold" title="Help for this screen" aria-label="Help for this screen">?</a></div>
@@ -2703,6 +2824,16 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     <button type="button" class="rdy-t" id="rs-cant">Can't do a check?</button>
     <div id="rs-skip" role="group" aria-labelledby="rs-skip-l" hidden><span class="f" id="rs-skip-l">Start without the checks that are left. Why?</span><div class="hold-rs" id="rs-reasons"></div></div></div>
   <div class="m-foot"><button class="btn" id="rs-back">Go back</button><button class="btn primary" id="rs-go"></button></div>
+</div></div>
+
+<!-- The job's data file beside its approved proof (static/proofs/data-check.js) -->
+<div class="ov" id="ov-pdata"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="pd-title" aria-describedby="pd-sub">
+  <div class="m-head"><h2 id="pd-title"></h2><a class="help-q" href="#help/jm/data-proof" title="Help for this screen" aria-label="Help for this screen">?</a></div>
+  <div class="m-body stack"><div class="sub" id="pd-sub"></div><div id="pd-body"></div>
+    <p id="pd-what" style="margin:0">Not sure? Go back, don't print, and call your Encoding Lead.</p>
+    <label class="f" id="pd-namebox">Your name<input class="i" id="pd-name" list="dl-names" maxlength="40" autocomplete="off"></label>
+    <div class="rdy-bad" id="pd-msg" role="alert"></div></div>
+  <div class="m-foot"><button class="btn" id="pd-back"></button><button class="btn primary" id="pd-go"></button></div>
 </div></div>
 
 <!-- Completing a job that still has rolls open -->
@@ -3227,6 +3358,11 @@ function setDensity(v) { DENSITY = v; setPref('density', v); renderJobs(); }
 /* Saved views: a search, status and grouping kept as a tab on this PC. The one in use opens again next time. */
 let VIEWS = jsViews(pref('views', ''), FILTERS.map(f => f[0]));
 function leaveView() { setPref('view', ''); }
+/* Someone else picked their name on this PC: the view that was on was the person before's. */
+document.addEventListener('jm-person', e => {
+  if (!(e.detail && e.detail.switched) || !pref('view', '')) return;     // signing one thing with another name keeps it
+  leaveView(); $('#q-jobs').value = ''; STATUS_FILTER = savedFilter('status', FILTERS, 'all'); GROUP_BY = pref('group', 'customer'); renderJobs(); loadJobs();
+});
 function useView(v) { $('#q-jobs').value = v.q; STATUS_FILTER = v.status; GROUP_BY = v.group; setPref('view', v.name); }
 function openView(i) { useView(VIEWS[i]); renderJobs(); loadJobs(); }
 function drawViews() {
@@ -4301,7 +4437,7 @@ async function openJob(id, keepRoll) {
   CURRENT = d;
   document.querySelectorAll('.jobs tbody tr').forEach(tr => tr.classList.toggle('sel', +tr.dataset.id === id));
   if (!wasOpen) JOB_OPENER = document.activeElement;
-  renderDrawer(keepRoll);
+  renderDrawer(keepRoll); dataCheckLoad(id);
   pane.classList.add('on'); document.body.classList.add('pane-open'); syncPaneMode();
   placeResizer(); whoTick();
   pane.scrollTop = top;
@@ -4461,7 +4597,7 @@ function renderDrawer(keepRoll) {
       <button class="btn quiet x" onclick="closeDrawer()" aria-label="Close job details" title="Close (Esc)">✕</button></span>
     </div>`;
   $('#d-head').innerHTML = `
-    ${holdBand(j, 'holdEdit()')}${firstBand(j)}${proofBand(j)}${templateBand(j)}
+    ${holdBand(j, 'holdEdit()')}${firstBand(j)}${proofBand(j)}${templateBand(j)}${dataCheckSlot(j.id, 'band')}
     <dl class="jm-tiles">
       ${tile('Due', j.due_date ? dueHtml(j, localIso()) : '<span class="sub">Not set</span>')}
       ${tile(j.job_type === 'special' ? 'Quantity' : 'To encode', fmt(total_qty || j.quantity), (j.overage_pct ? `<small>incl. +${j.overage_pct}% overage</small>` : '') + (addedQty ? `<small>${fmt(baseQty)} + ${fmt(addedQty)} added</small>` : ''))}
@@ -4473,7 +4609,7 @@ function renderDrawer(keepRoll) {
       ${next ? `<button class="btn primary" onclick="${next.track ? `trackJob(${j.id})` : `setStatus('${next.status}', this)`}"${next.why ? ` title="${esc(next.why)}"` : ''}>${next.label}</button>` : ''}
       ${readyBtn(j, 'd', 'sm')}${acts.front.map(k => actHtml[k]).join('')}
       <details class="jm-more" id="jm-more"><summary class="btn" aria-label="More actions" title="More actions">⋯</summary><div class="menu">
-        ${acts.menu.map(k => actHtml[k]).join('')}
+        <button class="btn sm" onclick="whoAsk()">Who do I ask?</button>${acts.menu.map(k => actHtml[k]).join('')}
       </div></details>
     </div>`;
 
@@ -4484,7 +4620,7 @@ function renderDrawer(keepRoll) {
   h += qpJobEarlier(j, CURRENT.quality);
   if (j.notes) h += `<div class="ticketnote"><b>Notes from the ticket</b>${esc(j.notes)}</div>`;
 
-  if (CURRENT.proof) h += `<section class="d-sec"><h3 class="pp-h">Proof</h3>${jobProofHtml(CURRENT.proof)}</section>`;
+  if (CURRENT.proof) h += `<section class="d-sec"><h3 class="pp-h">Proof</h3>${jobProofHtml(CURRENT.proof)}<div class="pj">${dataCheckSlot(j.id, 'line')}</div></section>`;
 
   if (j.po_jobs) h += fold('po', `Jobs on PO ${esc(j.po_jobs.po)}`, '', `<div id="d-po">${poHtml(j.po_jobs, j)}</div>`);
 
@@ -4723,7 +4859,7 @@ async function readyOpen(w, id) {
   let j = w === 'd' ? CURRENT && CURRENT.job : w === 'w' ? WORK && WORK.job : null;
   if (!j || j.id !== id) { try { j = (await api('/api/jobs/' + id)).job; } catch (e) { return toast(e.message, true); } }
   if (!j.ready) return;
-  RB = {job: j, from: w, all: true}; RDY_HAND = ''; rbDraw(); openOv('ov-ready');
+  RB = {job: j, from: w, all: true}; RDY_HAND = ''; rbDraw(); openOv('ov-ready'); dataCheckLoad(id);
   setTimeout(() => (document.querySelector('#rb-body .rdy-l.open .btn') || $('#rb-close')).focus(), 30);
 }
 /* A start the server refused because lines are still open: show them with their buttons. False when it was something else. */
@@ -4738,7 +4874,7 @@ function rbDraw() {
   $('#rb-hold').hidden = !!RB.all || !left.length || j.status === 'On Hold';
   if (RB.all) {
     $('#rb-title').innerHTML = `Ready to run <span class="rdy-c ${t.ok ? 'ok' : ''}">${open ? esc(t.count) : 'Checked ' + esc(t.count)}</span>`;
-    $('#rb-body').innerHTML = `<div class="sub" style="color:var(--muted)">${esc(tk)} · ${esc(j.customer)}</div>${open ? readyName('b') : ''}<ol class="rdy-ol">${r.lines.map(l => readyLine(j, l, 'b')).join('')}</ol>`;
+    $('#rb-body').innerHTML = `<div class="sub" style="color:var(--muted)">${esc(tk)} · ${esc(j.customer)}</div>${open ? dataCheckSlot(j.id, 'band') + readyName('b') : ''}<ol class="rdy-ol">${r.lines.map(l => readyLine(j, l, 'b')).join('')}</ol>`;
     return;
   }
   $('#rb-title').textContent = left.length ? `${tk} can't start yet` : `${tk} is ready to run`;
@@ -4886,6 +5022,8 @@ async function startRollApi(j, n, url, body) {
     try { await api(url, {method: 'POST', body}); return true; }
     catch (e) {
       if (readyBlocked(e, j)) return false;
+      const right = await dataCheckBlocked(e, j, `Data is right, start roll ${n}`);
+      if (right !== null) return right && startRollApi(j, n, url, body);
       const {load, hold, start_checks, data_file, problem} = e.status === 409 && e.data || {};
       if (problem) {
         const ended = await askProblemEnd(j, n, problem, body, body.problem ? e.message : '');
@@ -5000,6 +5138,8 @@ async function patchStatus(id, s, who) {
   const save = more => api('/api/jobs/' + id, {method: 'PATCH', body: {status: s, operator: who, ...more}});
   try { await save(); return true; }
   catch (e) {
+    const right = await dataCheckBlocked(e, [CURRENT, WORK].map(x => x && x.job).find(x => x && x.id === id) || {id}, 'Data is right, start the job');
+    if (right !== null) return right && patchStatus(id, s, who);
     const left = (e.data || {}).open_rolls; if (e.status !== 409 || !left) throw e;
     const finish = await askOpenRolls(left, e.data.running_rolls || []);
     if (finish === null) return false;
@@ -5297,7 +5437,9 @@ function closeOv(id) {
 function dismissOv(id) {
   if (id === 'ov-name') nmDone(false); else if (id === 'ov-hold') hdDone(false); else if (id === 'ov-hstart') hsDone(false); else if (id === 'ov-rstart') rsDone(null); else if (id === 'ov-dfile') dfDone(null);
   else if (id === 'ov-trouble') troubleClose();
-  else if (id === 'ov-ready') rbClose(); else if (id === 'ov-tcheck') tcClose(); else if (id === 'ov-ask') askDone(false); else if (id === 'ov-finish') frDone(null); else if (id === 'ov-many') manyClose(); else if (id === 'ov-tag') closeTag(); else closeOv(id);
+  else if (id === 'ov-day') { if (!DAY_DUE) closeOv(id); }
+  else if (id === 'ov-ready') rbClose(); else if (id === 'ov-tcheck') tcClose(); else if (id === 'ov-ask') askDone(false); else if (id === 'ov-finish') frDone(null);
+  else if (id === 'ov-pdata') dataCheckDone(false); else if (id === 'ov-many') manyClose(); else if (id === 'ov-tag') closeTag(); else closeOv(id);
 }
 /* The app's own question box, instead of the browser's pop-ups. Resolves true for OK, false for Cancel or Esc.
    text: what will happen. html: a small form instead. danger: a red button, and Cancel has the focus.
@@ -5836,7 +5978,7 @@ function setRibbonFields(p, material, color) {
 function openNewJob() {
   $('#n-earlier').innerHTML = ''; njEarlier();        // looks a moment later, once the boxes are empty
   ['ticket', 'due', 'customer', 'title', 'size', 'inlay', 'part', 'ribbon', 'po', 'notes', 'upc', 'qty', 'lpr', 'qtydb', 'tq', 'start'].forEach(k => N(k).value = '');
-  N_RIB_OTHER = false; N_STOCK = null; N_STOCK_FILLED = {size: '', inlay: ''}; $('#n-part-msg').textContent = ''; $('#n-part-msg').className = 'fieldmsg stockmsg';
+  N_RIB_OTHER = false; N_STOCK = null; N_STOCK_FILLED = {size: '', inlay: ''}; njItemsReset(); $('#n-part-msg').textContent = ''; $('#n-part-msg').className = 'fieldmsg stockmsg';
   N_OVER = null; N_OVER_FOR = ''; overageDraw();
   N_PROOF = null; N_JP = N_JPICK = null; N_JNONE = false; njProofDraw(); setRibbonFields('n', '', ''); setRibbonKind('n', false, true);
   fillSheetOptions(); N('sheet').value = ''; N_SHEET_AUTO = ''; N_AUTO_SPECIAL = false;
@@ -5867,6 +6009,7 @@ N('upc').addEventListener('input', debounce(checkNewUpc, 250));
 async function checkNewUpc() {
   const u = N('upc').value.trim(), msg = $('#n-upc-msg'); N_UPC_INFO = null; filterHint(); N('upc').classList.remove('bad');
   if (u !== N_START_UPC) { N_START_UPC = u; setSerialMode(''); N_PROOF = null; proofRibbonCheck(); }   // a serial choice belongs to one UPC: ask again
+  njItemCheck();
   if (!u) { msg.textContent = ''; msg.className = 'fieldmsg'; updateSummary(); return; }
   const p = upcProblem(u);
   if (p) {
@@ -5886,7 +6029,7 @@ async function checkNewUpc() {
     msg.innerHTML = d.is_new ? `New UPC. Serials start at ${fmt(d.next_start)}. <a onclick="setSerialMode('manual')">Ran before this app? Set the start</a>`
       : `${d.allocations ? `Used on ${d.allocations} earlier job${d.allocations > 1 ? 's' : ''}` : 'Earlier runs are on record'}${la ? `, last ended at ${fmt(la.end)} (${esc(la.job_number)}, ${esc(la.date)})` : ''}. Next serial ${fmt(d.next_start)}. <a onclick="setSerialMode('manual')">Set a different start</a>`;
     if (d.last_job) msg.innerHTML += ` <a onclick="fillFromLast()">Fill from last job</a>`;
-    startHint(); smodeHint(); filterHint();
+    startHint(); smodeHint(); filterHint(); njItemSay();
   } catch (e) { msg.className = 'fieldmsg bad'; msg.textContent = e.message; }
   updateSummary();
 }
@@ -5903,7 +6046,7 @@ function fillFromLast() {
   if (N('colored').checked) delete map.ribbon;   // a colored ribbon is already picked
   Object.entries(map).forEach(([k, f]) => { if (!N(k).value && l[f]) N(k).value = l[f]; });
   ribbonPreview('n');
-  updateSummary(); runMatch(); njProofLoad(); njEarlier(); if (N('part').value) checkStock();
+  updateSummary(); runMatch(); njProofLoad(); njEarlier(); njItemsLoad(); if (N('part').value) checkStock();
 }
 const TPL_NEWER = {};                                 // {template id: the newest file of the same label, or null}, as last listed
 async function searchTemplates(q, listEl, selectedId, name) {
@@ -5936,13 +6079,14 @@ function renderTemplateMatch() {
   m.candidates.forEach(t => { TPL_NEWER[t.id] = t.newer; });
   const c = m.candidates, upcOk = N('upc').value.trim() && !upcProblem(N('upc').value.trim());
   if (N_TMANUAL) njPicked();
+  else if (m.auto_id && m.confidence === 'list') set('ok', "From the customer's item list");
   else if (m.auto_id && m.confidence === 'upc') set('ok', 'Matched by UPC');
   else if (m.auto_id && m.confidence === 'history') set('ok', 'Used before for this UPC');
   else if (m.ambiguous) set('warn', 'More than one template has this UPC. Pick one.');
   else if (m.auto_id) set('warn', 'Best guess from customer and size. Check it.');
   else if (upcOk) set('warn', c.length ? 'No template has this UPC. Pick one or search.' : 'No template has this UPC.');
   else set('muted', c.length ? 'Pick one, or enter the UPC' : '');
-  const strong = r => r.startsWith('UPC') || r.startsWith('Used before for this UPC');
+  const strong = r => r === 'Item list' || r.startsWith('UPC') || r.startsWith('Used before for this UPC');
   list.innerHTML = c.map(t => `<label class="${t.id === N_TEMPLATE ? 'sel' : ''}"><input type="radio" name="ntpl" value="${t.id}" ${t.id === N_TEMPLATE ? 'checked' : ''}>
       <span><span class="tn">${esc(t.file_name)}</span><span class="why">${t.reasons.map(r => `<i class="${r === 'Older version' ? 'old' : strong(r) || r === 'Newest file' ? 'k' : ''}">${esc(r)}</i>`).join('')}</span><small title="${esc(t.file_path)}">${esc(tplWhere(t.file_path))}</small></span></label>`).join('')
     + `<label class="${!N_TEMPLATE ? 'sel' : ''}"><input type="radio" name="ntpl" value="" ${!N_TEMPLATE ? 'checked' : ''}><span>No template</span></label>`;
@@ -5978,7 +6122,7 @@ async function njProofNow() {
   const req = ++N_JREQ, upc = N('upc').value.trim(), good = upc && !upcProblem(upc) ? upc : '', customer = N('customer').value.trim(), part = N('part').value.trim();
   let s = null;
   if (N_JPICK || good || (customer && part && !N_JNONE)) {
-    const q = new URLSearchParams({upc: good, customer, part: N_JNONE ? '' : part}); if (N_JPICK) q.set('proof_id', N_JPICK);
+    const q = new URLSearchParams({upc: good, customer, part: N_JNONE ? '' : part}); if (N_JPICK) q.set('proof_id', N_JPICK); if (N_JNONE) q.set('skip_list', 1);
     try { s = await api('/api/proofs/for-job?' + q); } catch (_) {}
     if (req !== N_JREQ) return;
   }
@@ -5986,13 +6130,13 @@ async function njProofNow() {
 }
 function njProofDraw() {
   const s = N_JP, t = jobProofText(s && {...s, chosen: !!N_JPICK}, localIso()) || {text: N_TYPE === 'standard' ? 'Enter the UPC to find its proof, or choose one.' : "This job has no UPC. Choose its proof if it has one.", tone: 'sub', who: ''};
-  const used = s && s.proof_id && (N_JPICK || s.suggested);
-  $('#n-proof').innerHTML = `<p class="${t.tone}">${esc(t.text)}</p>${t.who ? `<p>${esc(t.who)}</p>` : ''}${s && s.suggested ? '<p class="sub">Used before for this customer and item code.</p>' : ''}
+  const used = s && s.proof_id && (N_JPICK || s.suggested || s.listed);
+  $('#n-proof').innerHTML = `<p class="${t.tone}">${esc(t.text)}</p>${t.who ? `<p>${esc(t.who)}</p>` : ''}${s && s.suggested ? '<p class="sub">Used before for this customer and item code.</p>' : ''}${s && s.listed ? '<p class="sub">From the customer\'s item list.</p>' : ''}
     <div class="acts"><button type="button" class="btn sm" onclick="njProofChoose()">${used ? 'Change proof' : 'Choose proof'}</button>${used ? '<button type="button" class="btn sm" onclick="njProofNone()">Don\'t use this proof</button>' : ''}</div>`;
 }
 function njProofChoose() { proofPick(N('customer').value.trim(), N('upc').value.trim() ? 'This proof is used for this job instead of the one with its UPC.' : '', p => { N_JPICK = p.id; N_JNONE = false; njProofNow(); }); }
 function njProofNone() { if (!N_JPICK) N_JNONE = true; N_JPICK = null; njProofNow(); }
-['customer', 'part'].forEach(k => N(k).addEventListener('input', () => { N_JNONE = false; }));
+['customer', 'part', 'upc'].forEach(k => N(k).addEventListener('input', () => { N_JNONE = false; }));
 ['upc', 'customer', 'part'].forEach(k => ['input', 'change'].forEach(ev => N(k).addEventListener(ev, njProofLoad)));
 ['upc', 'customer', 'size', 'part'].forEach(k => N(k).addEventListener('input', runMatch));
 N('customer').addEventListener('change', runMatch);
@@ -6071,7 +6215,7 @@ async function submitNewJob(allowDup = false, offline = null) {
     lpr: N('lpr').value, qty_db: N('qtydb').value, template_id: N_TEMPLATE,
     start_serial: startValue() || '', serial_mode: body_mode(), epc_filter: N('filter').value,
     confirm_same_order: N_NOT_SAME,
-    data_sheet: N_TYPE === 'special' ? N('sheet').value : '', proof_id: N_JP && N_JP.proof_id && (N_JPICK || N_JP.suggested) ? N_JP.proof_id : null,
+    data_sheet: N_TYPE === 'special' ? N('sheet').value : '', proof_id: N_JP && N_JP.proof_id && (N_JPICK || N_JP.suggested || N_JP.listed) ? N_JP.proof_id : null,
   };
   const msg = $('#n-msg'); njMark([]);
   if (N_TICKET_DUP) return msg.textContent = `Ticket ${body.job_ticket.trim()} already has ${N_TICKET_DUP[0].job_number}. A ticket can only have one job.`, N('ticket').focus();
@@ -6206,6 +6350,7 @@ function batchCheck(rows, ctx) {
     if (o.upc && !o.quantity) E('quantity', 'Qty is required when there is a UPC');
     const cust = o.customer && ctx.custNow ? ctx.custNow(o.customer) : o.customer;
     if (cust && cust !== o.customer) W('customer', `Uses ${cust}: ${o.customer} is joined to it`);
+    const off = ctx.itemWarn ? ctx.itemWarn(o) : ''; if (off) W('upc', off);
     const sheet = !o.upc && cust && (ctx.sheets || []).find(x => x.customer.toLowerCase() === cust.toLowerCase());
     if (sheet && !o.quantity) E('quantity', `Qty is required for the ${sheet.customer} data sheet`);
     else if (sheet) W('upc', `No UPC: this job gets the ${sheet.customer} data sheet`);
@@ -6249,6 +6394,7 @@ function openBatch() {
   $('#b-table').style.width = (40 + 34 + BCOLS.reduce((t, c) => t + c.w + 6, 0)) + 'px';
   $('#b-head').innerHTML = '<th class="bn" scope="col">#</th>' + BCOLS.map(c => `<th scope="col" class="${c.req ? 'req' : ''}">${c.label}</th>`).join('') + '<th class="bx" aria-label="Remove row"></th>';
   if (!batchBodies().length) addBatchRows(8);
+  Object.keys(BT_ITEMS).forEach(c => delete BT_ITEMS[c]);          // the lists may have changed since
   $('#b-msg').textContent = ''; njFillNames($('#b-by')); validateBatch(); openOv('ov-batch'); closedFresh(() => validateBatch(true));
 }
 const batchBodies = () => [...$('#b-table').tBodies];
@@ -6324,7 +6470,7 @@ function batchRows() {   // every row in screen order; blank and already created
 }
 function batchNote(tb, html) { const n = tb.querySelector('tr.note'); n.hidden = !html; n.querySelector('.nt').innerHTML = html || ''; }
 const batchResults = rows => batchCheck(rows.map(r => r.o), {upcProblem, qtyProblem, existing: BT.tickets, stock: (META && META.stock) || [], sheets: sheetDefs(), closed: iso => closedWarn(iso, closedList(), localIso()),
-  askAbove: META && META.settings.ask_above_labels, overage: META && META.settings.default_overage_pct, custNow: n => custNow(n)});
+  askAbove: META && META.settings.ask_above_labels, overage: META && META.settings.default_overage_pct, custNow: n => custNow(n), itemWarn: batchItemWarn});
 function validateBatch(quiet) {
   const rows = batchRows(), res = batchResults(rows);
   let ready = 0, bad = 0;
@@ -6349,7 +6495,7 @@ function validateBatch(quiet) {
   const go = $('#b-go'); go.disabled = !ready || bad > 0;
   if (go.textContent !== 'Creating…') go.textContent = ready && !bad ? `Create ${ready} job${ready > 1 ? 's' : ''}` : 'Create jobs';
   $('#b-clear-done').hidden = !batchBodies().some(tb => tb.classList.contains('done'));
-  batchAskTickets(rows);
+  batchAskTickets(rows); batchAskItems(rows);
   return ready > 0 && bad === 0;
 }
 async function batchAskTickets(rows) {   // tickets that already have a job, looked up once each
@@ -6816,12 +6962,12 @@ async function syncTemplates(btn) {
 async function loadSettings() {
   await loadMeta(); const s = META.settings;
   $('#s-first').checked = s.first_run_checks;
-  $('#s-operator').value = operator(); $('#s-btw').value = s.btw_template_dir; $('#s-pics').value = s.template_pictures_dir; $('#s-picbt').checked = s.template_pictures_bartender; $('#s-picmake').checked = s.template_pictures_make; picSwitch(); $('#s-prooflook').checked = s.proof_files_look; $('#s-ovg').value = s.default_overage_pct; $('#s-autoarch').value = s.auto_archive_hours; $('#s-autoarch-cx').checked = s.auto_archive_cancelled; $('#s-rstart').checked = s.roll_start_checks; $('#s-askqty').value = s.ask_above_labels;
+  $('#s-operator').value = operator(); $('#s-dayask').checked = !dayState().always; $('#s-btw').value = s.btw_template_dir; $('#s-pics').value = s.template_pictures_dir; $('#s-picbt').checked = s.template_pictures_bartender; $('#s-picmake').checked = s.template_pictures_make; picSwitch(); $('#s-prooflook').checked = s.proof_files_look; $('#s-ovg').value = s.default_overage_pct; $('#s-autoarch').value = s.auto_archive_hours; $('#s-autoarch-cx').checked = s.auto_archive_cancelled; $('#s-rstart').checked = s.roll_start_checks; $('#s-askqty').value = s.ask_above_labels;
   $('#s-bdir').value = s.backup_dir; $('#s-bint').value = s.backup_interval_hours; $('#s-bkeep').value = s.backup_keep; $('#s-bauto').value = s.backup_auto ? '1' : '0';
   $('#s-printers').value = s.printers || ''; $('#s-clean').value = s.clean_every; $('#s-encoders').value = s.encoders || '';
   settingsFilled(s);
   loadDataPanel(); loadBackups(); showHelperState(); showPrintState();
-  closedDraw(); showDownState();
+  closedDraw(); showDownState(); showAddress();
   setSettingsSection(pref('setsec', 'data'));
 }
 /* Default name on this PC: kept in this browser only, saved as soon as the box is left. */
@@ -6830,6 +6976,7 @@ function saveOperator(inp) {
   const m = $('#s-operator-msg');
   try { if (v) localStorage.setItem('jm_operator', v); else localStorage.removeItem('jm_operator'); }
   catch (_) { m.className = 'fieldmsg bad'; m.textContent = 'This browser would not save the name.'; return; }
+  dayShow(true); if (v) dayLoadPerson(v); else dayDrop('jm_person');
   m.className = 'fieldmsg ok'; m.textContent = v ? `Saved. Actions on this PC are offered as ${v}.` : 'Cleared. The app will ask for a name each time.';
 }
 /* sections-logic:start */
@@ -6850,11 +6997,19 @@ function setToolsSection(k) {
   if (k === 'overtime' && $('#v-tools').classList.contains('on')) otLoad();
 }
 setToolsSection(pref('toolsec', ''));
+/* Where is my order: the address to give out. META.address is the one that stays the same, when the app has it. */
+function ordAddress() {
+  const lasting = META && META.address;
+  $('#ord-url').value = (lasting || location.origin) + '/orders';
+  $('#ord-host').hidden = !!lasting || !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+}
+ordAddress();
 function setSettingsSection(k) {
   k = pickSection(k, navKeys('#set-nav', 'data-sec'), 'data');
   setPref('setsec', k);
   document.querySelectorAll('#set-nav button').forEach(b => { const on = b.dataset.sec === k; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
   document.querySelectorAll('#v-settings .panel[data-sec]').forEach(el => el.classList.toggle('show', el.dataset.sec === k));
+  if (k === 'contacts') loadContacts();
   if (k === 'stock') stockSearch();
   if (k === 'inlays') loadInlays();
   if (k === 'changes') loadSettingChanges();
@@ -7400,7 +7555,7 @@ async function openWork(id, quiet, live) {
     Object.keys(ROW_PICK).forEach(k => { if (!k.startsWith(id + ':')) delete ROW_PICK[k]; });
   }
   if (live === true && sameJob) glowChanges(WORK.rolls, d.rolls, r => `r${id}:${r.roll_number}`, rollFacts);
-  WORK = d; renderWork();
+  WORK = d; renderWork(); if (!sameJob || !quiet) dataCheckLoad(id);
   if (sameJob) putDrafts();
   renderFloor();
   if (!quiet && !sameJob) {   // narrow screens stack the job list above the job: bring the job into view
@@ -7781,8 +7936,9 @@ function renderWork() {
         <button class="btn" onclick="openFolder(${j.id}, ${esc(JSON.stringify(j.folder_path || ''))})" ${j.folder_path ? '' : 'disabled'}>Open folder</button>
         <button class="btn" onclick="window.open('/jobs/${j.id}/roll-sheet?print=1','_blank')" ${rolls.length ? '' : 'disabled'}>Print roll sheet</button>
         <button class="btn" onclick="packingList(WORK)" ${rolls.length ? '' : 'disabled'}>Print packing list</button>
+        <button class="btn" onclick="whoAsk()">Who do I ask?</button>
         <button class="btn" onclick="openJob(${j.id})">Job details</button></div>
-      ${holdBand(j, "workStatus('On Hold')")}${proofBand(j)}${templateBand(j)}
+      ${holdBand(j, "workStatus('On Hold')")}${proofBand(j)}${templateBand(j)}${dataCheckSlot(j.id, 'band')}
       <div class="who-open" id="w-who" hidden></div>
       <div class="wh-l2">${trWaitingHtml()}${importantNotesHtml()}${openQuestionsHtml()}</div>${qpJobEarlier(j, WORK.quality)}
     </div>
@@ -8151,6 +8307,29 @@ function showPrintState() {
       ? '<span class="pill st-complete">Straight to the printer</span> This window prints new roll sheets to this PC\'s default printer, no dialog.'
       : '<span class="pill st-pending">Print dialog opens</span> This window shows the print dialog for each new roll sheet. Use the shortcut below to skip it.';
 }
+/* address-logic:start (tests/address_test.js runs this block) */
+/* What Settings, This PC says about the lasting address. opens: true, false, or null while it is being tried. */
+function addressState(lasting, here, opens) {
+  const name = new URL(lasting).host, at = new URL(here);
+  if (at.host === name) return ['st-complete', 'In use', 'This window uses it. Nothing to change on this PC.'];
+  if (['localhost', '127.0.0.1'].includes(at.hostname)) return ['st-pending', 'Host PC', 'Give this address to the other PCs. This page can only test it when opened on one of them.'];
+  if (opens === null) return ['st-pending', 'Checking', 'Trying it from this PC.'];
+  return opens
+    ? ['st-complete', 'Works on this PC', 'Open it, bookmark it and enter your name there once. Settings kept in this browser, like your name and theme, start fresh at the new address.']
+    : ['st-cancelled', "Didn't open from here", 'Press the address to try it yourself. If it doesn\'t open, keep using the one you have now and ask IT to reserve the host PC\'s IP address.'];
+}
+/* address-logic:end */
+async function showAddress() {
+  const url = META.address; $('#address-panel').hidden = !url; if (!url) return;
+  const a = $('#address-link'), say = opens => { const [cls, word, text] = addressState(url, location.href, opens);
+    $('#address-state').innerHTML = `<span class="pill ${cls}">${esc(word)}</span> ${esc(text)}`; return word; };
+  a.textContent = url; a.href = url;
+  $('#address-icon').hidden = $('#address-how').hidden = ['localhost', '127.0.0.1'].includes(location.hostname);      // the host PC's icon comes from its Job Manager window
+  if (say(null) !== 'Checking') return;
+  /* no-cors: the page can't read the answer, only that one came. */
+  try { await fetch(url + '/api/stamp', {mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(8000)}); say(true); }
+  catch (_) { say(false); }
+}
 function setAutoPrint(on) { lsSet('jm_autoprint', on ? '1' : '0'); showPrintState(); toast(on ? 'New roll sheets will print on this PC' : 'New roll sheets won\'t print by themselves on this PC'); }
 
 /* ───────────────────────── serial records status (header) ───────────────────────── */
@@ -8239,7 +8418,7 @@ const TF = ['customer', 'job_ticket', 'title', 'upc', 'start_serial', 'label_siz
 let DB_MODE = 'new';
 async function loadTools() {
   if (!$('#db-filter').options.length) fillFilters($('#db-filter'));
-  csLoad(); loadStops($('#st-month').value); qpLoad();
+  csLoad(); loadStops($('#st-month').value); qpLoad(); ciLoad(); ordAddress();
   try { const h = await api('/api/serials/health'); renderSerialHealth(h); } catch (_) {}
   const active = (await api('/api/jobs?view=active')).jobs;
   RFD_JOBS = active.filter(j => j.folder_path);
@@ -9287,6 +9466,8 @@ async function poll() {
   }
 }
 
+/* Someone else picked their name on this PC: questions and notices for them show at once. */
+document.addEventListener('jm-person', () => { renderAttention(); poll(); });
 (async function start() {
   helpFromHash();
   try { await loadMeta(); VIEWS.filter(v => v.name === pref('view', '')).forEach(useView); await loadJobs(); loadFeed(); loadPriority(); loadAttention(); } catch (e) { toast('Could not reach the server: ' + e.message, true); }
@@ -9301,6 +9482,9 @@ whoStart();
 <script src="/static/customer_names.js"></script>
 <script src="/static/calendar.js"></script>
 <script src="/static/overtime.js"></script>
+<script src="/static/proofs/data-check.js"></script>
+<script src="/static/who-ask.js"></script>
+<script src="/static/day-person.js"></script>
 <script src="/static/proofs/label-editor.js"></script>
 <script src="/static/run-together.js"></script>
 <script src="/static/proofs/builder.js"></script>
@@ -9311,5 +9495,6 @@ whoStart();
 <script src="/static/schedule.js"></script>
 <script src="/static/quality.js"></script>
 <script src="/static/closeout.js"></script>
+<script src="/static/items.js"></script>
 </body>
 </html>

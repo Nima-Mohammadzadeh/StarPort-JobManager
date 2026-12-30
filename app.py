@@ -36,11 +36,12 @@ from types import SimpleNamespace
 from flask import Flask, g, jsonify, render_template, request, send_file, abort, Response
 
 from config import (update_password, DB_PATH, Z_DRIVE_BASE, Z_IS_DEFAULT, SERIAL_REGISTRY_DIR, THUMBNAIL_DIR, LABEL_FONTS_DIR, CONFIG_INI,
-                    HOST, PORT, SYSTEM, PROOF_AUTO_PRINT, READY_NEW_JOBS, UPDATE_CHECK, validate_and_prepare)
+                    HOST, PORT, ADDRESS, SYSTEM, PROOF_AUTO_PRINT, READY_NEW_JOBS, UPDATE_CHECK, validate_and_prepare)
 from jobmanager.output.generators import (qc_html_many, decode_epc, validate_upc, production_qty, roll_plan, roll_plan_plain, db_file_split,
                         generate_db_files, generate_go2_files, generate_cdo_files, generate_seq_files, DATA_SHEETS, GO2_SHEET, CDO_SHEET, SEQ_SHEET_KEYS, SEQ_FORMATS,
                         sheet_customer, qc_file_name, roll_plan_seq, read_go2_epcs, GO2_PREFIX, VENTURE_SHEET, VENTURE_PREFIX, CDO_EPC_LEN, go2_file_names, sheet_size_error, EPC_FILTERS, DEFAULT_FILTER, epc_filter, filter_text, generate_qc_sheet, qc_html, _safe_name, safe_folder_name, sheet_for_customer, sheet_columns)
 import db as DB
+from jobmanager import address as APPADDR, desktop_icon as ICONS, person_settings as PERSONS
 from jobmanager.job_build import Build, Stop, refuse
 import migrations as MIG
 import serial_registry as R
@@ -74,6 +75,7 @@ from jobmanager import job_changes as CHANGES
 from jobmanager import job_proof as JPROOF
 from jobmanager import po_jobs as POJOBS
 from jobmanager import job_open as JOPEN
+from jobmanager import proof_data as PDATA
 import host_stop
 from jobmanager import ready as READY
 from jobmanager import overage as OVERAGE
@@ -89,6 +91,8 @@ from jobmanager import questions as ASK
 from jobmanager import notices as NOTICES
 from jobmanager import run_together as TOGETHER
 from jobmanager import downtime as DOWN
+from jobmanager import contacts as CONTACTS
+from jobmanager import orders as ORDERS
 from jobmanager.output.checklist_generator import generate_checklist_html
 from jobmanager.output.packing_list import packing_list_html, pick_rolls
 from jobmanager.lists import CUSTOMERS, LABEL_SIZES, RIBBONS
@@ -96,6 +100,8 @@ from jobmanager import stock_parts as STOCK
 from jobmanager import roll_start as RSTART
 from jobmanager import schedule_match as SCHEDULE
 from jobmanager import setting_changes as SETLOG
+from jobmanager import customer_items as ITEMS
+from jobmanager import table_file as TABLE
 from jobmanager import ribbon as RIBBON
 from jobmanager import quantity as QTY
 import custom_sheets as CUSTOM
@@ -151,7 +157,7 @@ def api_host_stop():
         return jsonify({"error": "Only the updater on the host PC can do this."}), 403
     if not host_stop.GATE.stop(STOP_WAIT_SECONDS, lambda: not _backup_lock.locked() and ROLLPRINT.idle() and host_stop.sent()):
         return jsonify({"error": "Job Manager is still busy saving."}), 409
-    print("[APP] Closing for an update.")
+    print("[APP] Closing. Saves are finished.")
     host_stop.exit_soon()
     return jsonify({"success": True})
 
@@ -320,6 +326,7 @@ def init_db(create=False):
         SETLOG.init_schema(conn)             # who changed a setting
         NOTICES.init_schema(conn)
         conn.commit()
+        PERSONS.init_schema(conn)
         CUSTOM.load_all(conn)                # customer data sheets set up in Tools
         LOADS.init_schema(conn)              # what each printer was last given
         TROUBLE.init_schema(conn)            # and what went wrong on it
@@ -331,6 +338,8 @@ def init_db(create=False):
         QUALITY.init_schema(conn)            # the quality problem log
         conn.commit()
         CLOSE.init_schema(conn)              # closeout reports kept with jobs
+        conn.commit()
+        ITEMS.init_schema(conn)
         conn.commit()
     print(f"  [DB]   ready (version {v}) → {DB_PATH}")
 
@@ -696,6 +705,8 @@ def _read_new_job(data) -> SimpleNamespace:
             raise refuse("That proof no longer exists. Choose another.", 400)
         if "proof_id" not in data and not upc:          # batch add: the one used for this item last time
             s.proof_id = PJOBS.remembered(conn, s.customer, s.part)
+        elif "proof_id" not in data:                    # ... or the one the customer's item list names
+            s.proof_id = ITEMS.proof_id(conn, s.customer, upc)
     s.kind = "standard" if upc else data_sheet          # what gets encoded: "standard", a data sheet, or None
     return s
 
@@ -1484,9 +1495,22 @@ def index():
     return render_template("index.html", version=APP_VERSION)
 
 
+@app.route("/orders")
+def orders_page():
+    """Where is my order? The look-only page for other teams."""
+    return render_template("orders.html")
+
+
+@app.route("/api/orders")
+def api_orders():
+    """What /orders shows. orders.py picks what other teams may see; send nothing from here that it left out."""
+    with DB.connect() as conn:
+        return jsonify(ORDERS.search(conn, request.args.get("q", "")[:120], clean_po, datetime.now()))
+
+
 @app.route("/favicon.ico")
 def favicon():
-    return Response(status=204)
+    return send_file(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "brand", "jobmanager.ico"), max_age=86400)
 
 
 _folder_cache = {"t": 0, "names": []}
@@ -1564,6 +1588,7 @@ def api_meta():
                          "retired": bool(c.get("retired"))} for k, c in list(DATA_SHEETS.items())],
         "cdo_next": SHEETS_SEQ.next_start(CDO_SHEET),
         "roll_print_host": ROLLPRINT.host_prints(),
+        "address": APPADDR.lasting(ADDRESS, HOST, PORT),
         "roll_print_off": ROLLPRINT.ROLL_SHEET_PRINT == "off",
         "seq_next": seq_next,
     })
@@ -1834,9 +1859,10 @@ def api_proof_for_job():
     """What New job shows about the proof before the job is made."""
     a = request.args
     upc = a.get("upc", "").strip()
+    upc, picked = upc if validate_upc(upc)["valid"] else "", a.get("proof_id", type=int)
     with DB.connect() as conn:
-        return jsonify(PJOBS.state(conn, datetime.now(), upc if validate_upc(upc)["valid"] else "", a.get("customer", ""), a.get("part", ""),
-                                   a.get("proof_id", type=int)))
+        listed = ITEMS.proof_id(conn, a.get("customer", ""), upc) if upc and not picked and "skip_list" not in a else None
+        return jsonify({**PJOBS.state(conn, datetime.now(), upc, a.get("customer", ""), a.get("part", ""), picked or listed), "listed": bool(listed)})
 
 
 @app.route("/api/proofs/<int:pid>")
@@ -2543,7 +2569,7 @@ def api_batch_create():
         if not row.get("template_id") and not row.get("no_template"):
             m = match_templates_fresh(text_of(row, "upc"), text_of(row, "customer"),
                                       text_of(row, "label_size"), text_of(row, "part_number"))
-            if m["auto_id"] and m["confidence"] in ("upc", "history"):
+            if m["auto_id"] and m["confidence"] in ("list", "upc", "history"):
                 row["template_id"] = m["auto_id"]
                 picked = next(c["file_name"] for c in m["candidates"] if c["id"] == m["auto_id"])
         if isinstance(row.get("confirm_same_order"), list):      # already asked about, together with the rows above it
@@ -2718,6 +2744,7 @@ def _edit_job(job_id, data, put_back=None):
     if not sets:
         return err("Nothing to update")
     sets.append("updated_at=?"); vals += [now_str(), job_id]
+    data_check = _proof_data_check(job_id) if data.get("status") == "In Progress" else None
     with DB.connect() as conn:
         was = data["was"] if isinstance(data.get("was"), dict) else None
         before = _lock_job(conn, job_id)             # locked, so the old values kept below are the ones replaced
@@ -2740,6 +2767,8 @@ def _edit_job(job_id, data, put_back=None):
                                "Two jobs can't share a ticket.", 409)
         starting = before and data.get("status") in ("In Progress", "Complete")
         if starting and (stop := _not_ready(conn, before)):
+            return stop
+        if starting and before["status"] in ("Pending", "On Hold") and (stop := _proof_data_asks(before, data_check)):
             return stop
         if before and data.get("status") == "Complete" and before["status"] != "Complete" and (left := _open_rolls(conn, job_id)):
             finish, names = data.get("finish_rolls"), f"{'rolls' if len(left) > 1 else 'roll'} {_ranges(left)}"
@@ -2971,6 +3000,7 @@ def api_roll_printer(job_id, roll_number):
     data = json_body()
     printer = " ".join(str(data.get("printer") or "").split())[:30]
     who = text_of(data, "operator")[:40] or actor()
+    data_check = _proof_data_check(job_id) if printer else None
     with DB.connect() as conn:
         job = _load_job(conn, job_id)
         if not job:
@@ -2993,7 +3023,7 @@ def api_roll_printer(job_id, roll_number):
         starting = bool(printer) and row["status"] == "pending"
         rolls, adds = ensure_rolls(conn, job), job_additions(conn, job_id)
         need = LOADS.need_start(conn, job, rolls, adds, roll_number, printer)
-        if starting and (asks := _not_ready(conn, job) or _hold_asks(conn, job, data) or _asks_changed_file(changed) or _asks_checks(checked, need, data.get("loaded"))):
+        if starting and (asks := _not_ready(conn, job) or _proof_data_asks(job, data_check) or _hold_asks(conn, job, data) or _asks_changed_file(changed) or _asks_checks(checked, need, data.get("loaded"))):
             return asks
         if need and data.get("loaded") != need["file"]:
             return _asks_file(need)
@@ -3313,6 +3343,64 @@ def _asks_checks(checked, need, loaded):
                409, start_checks={"steps": steps, "skip_reasons": RSTART.SKIP_REASONS})
 
 
+def _proof_data(conn, job):
+    """How the job's data file compares with its approved proof (proof_data.py), or None. Reads the whole file the first time,
+    so never call it while the database is locked. The serial records are only looked at."""
+    def used(serial):
+        if job.get("upc"):
+            taken = SS.used_ranges(job["upc"], conn, include_registry=False)
+        else:
+            taken = conn.execute('SELECT job_number, start, "end" FROM sheet_serials WHERE sheet=?', (job.get("data_sheet"),)).fetchall()
+        return any(r["job_number"] != job["job_number"] and r["start"] <= serial <= r["end"] for r in taken)
+    return PDATA.view(conn, job, _sheet_epc_header(job), used)
+
+
+def _proof_data_check(job_id):
+    """_proof_data for a job that is about to start: call before the database is locked, then give it to _proof_data_asks."""
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+        return _proof_data(conn, job) if job else None
+
+
+def _proof_data_asks(job, seen):
+    """Starting a job whose data file differs from its proof shows the difference first. Returns that answer, or None to go on."""
+    if not seen or not seen["asks"]:
+        return None
+    return err(f"{job['job_ticket'] or job['job_number']} can't start yet. {seen['title']}.", 409, proof_data=seen)
+
+
+@app.route("/api/jobs/<int:job_id>/proof-data")
+def api_job_proof_data(job_id):
+    """The job's data file and its approved proof, side by side. Only reads."""
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+        if not job:
+            return err("Job not found", 404)
+        return jsonify({"check": _proof_data(conn, job)})
+
+
+@app.route("/api/jobs/<int:job_id>/proof-data", methods=["POST"])
+def api_job_proof_data_accept(job_id):
+    """Someone looked at the difference and says the data is right for this job. key: the difference they saw."""
+    data = json_body()
+    who = text_of(data, "operator")[:40]
+    if not who:
+        return err("Enter your name first")
+    seen = _proof_data_check(job_id)
+    with DB.connect() as conn:
+        job = _lock_job(conn, job_id)
+        if not job:
+            return err("Job not found", 404)
+        if not seen or not seen["key"] or seen["key"] != data.get("key"):
+            return err("The data file or the proof has changed. Look at the difference again.", 409, proof_data=seen)
+        if seen["asks"]:
+            words = PDATA.accept(conn, job, seen, who, datetime.now())
+            conn.execute("UPDATE jobs SET updated_at=? WHERE id=?", (now_str(), job_id))
+            log_activity(conn, "proof", job_id, f"{job_label(job)}: {words}", who)
+        conn.commit()
+    return jsonify({"success": True})
+
+
 def _reopen_if_rolls_unfinished(conn, job, who, why="reopened"):
     """A Complete job with a roll that is no longer done goes back to In Progress, so it shows up on the
     floor lists again and auto-archive leaves it alone. (Setting Complete stays the user's job.)"""
@@ -3401,6 +3489,7 @@ def _set_rolls(job_id, nums, status, who, note="", hold_ok=False, ask_file=False
     catch-up, so it asks for none."""
     if status not in ("pending", "running", "paused", "complete"):
         return err("Unknown roll status")
+    data_check = _proof_data_check(job_id) if status == "running" else None
     with DB.connect() as conn:
         job = _load_job(conn, job_id)
         if not job:
@@ -3418,7 +3507,7 @@ def _set_rolls(job_id, nums, status, who, note="", hold_ok=False, ask_file=False
             return refused
         if status == "running" and conn.execute(
                 f"SELECT 1 FROM job_rolls WHERE job_id=? AND status<>'running' AND roll_number IN ({','.join('?' * len(nums))})",
-                (job_id, *nums)).fetchone() and (asks := _hold_asks(conn, job, {"hold_ok": hold_ok}) or _asks_changed_file(file_changed)):
+                (job_id, *nums)).fetchone() and (asks := _proof_data_asks(job, data_check) or _hold_asks(conn, job, {"hold_ok": hold_ok}) or _asks_changed_file(file_changed)):
             return asks
         if checked:
             row = conn.execute("SELECT status FROM job_rolls WHERE job_id=? AND roll_number=?", (job_id, nums[0])).fetchone()
@@ -4914,9 +5003,8 @@ def helper_installer():
                     headers={"Content-Disposition": "attachment; filename=JobManager-OpenFolder-setup.cmd"})
 
 
-_PRINT_SHORTCUT_PS = r'''$ErrorActionPreference = 'Stop'
-$url = '__URL__'
-$exe = @(
+# After desktop_icon.FIND_ADDRESS, which leaves the address in $url.
+_PRINT_SHORTCUT_PS = r'''$exe = @(
   "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",
   "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe",
   "$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
@@ -4924,16 +5012,21 @@ $exe = @(
   "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe"
 ) | Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $exe) { throw 'Neither Microsoft Edge nor Google Chrome was found on this PC.' }
-$dir = Join-Path $env:LOCALAPPDATA 'JobManager\PrintWindow'
+$dir = Join-Path $dir 'PrintWindow'
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 $a = "--user-data-dir=`"$dir`" --kiosk-printing --no-first-run --no-default-browser-check --app=$url"
-$lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Job Manager.lnk'
+$lnk = Join-Path $desk 'Job Manager.lnk'
 $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+if ($s.Arguments -match 'launcher\.py') {
+  $lnk = Join-Path $desk 'Job Manager Printing.lnk'      # the host PC's own icon starts the app: leave it
+  $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+}
 $s.TargetPath = $exe
 $s.Arguments = $a
-$s.IconLocation = "$exe,0"
+$s.IconLocation = if (Test-Path $ico) { "$ico,0" } else { "$exe,0" }
 $s.Description = 'Job Manager: roll tracking sheets print straight to the default printer'
 $s.Save()
+Remove-Item (Join-Path $desk 'Job Manager.url') -ErrorAction SilentlyContinue      # the plain icon, so there is only one
 Write-Host "Shortcut made on the desktop: $lnk"
 try {
   $p = (Get-CimInstance Win32_Printer -Filter 'Default=TRUE' | Select-Object -First 1).Name
@@ -4944,28 +5037,34 @@ Start-Process -FilePath $exe -ArgumentList $a
 '''
 
 
+def _setup_address():
+    """(the address this PC uses now, the lasting one to try there). On the host PC only the first."""
+    host = request.host if re.fullmatch(r"[A-Za-z0-9.\-]+(:\d{1,5})?|\[[0-9A-Fa-f:]+\](:\d{1,5})?", request.host or "") \
+        else f"localhost:{PORT}"
+    on_host = host.split(":")[0].lower() in ("localhost", "127.0.0.1")
+    return f"http://{host}", "" if on_host else APPADDR.lasting(ADDRESS, HOST, PORT)
+
+
 @app.route("/helper/print-shortcut.cmd")
 def helper_print_shortcut():
     """One-time, per-PC setup (no admin rights): a desktop shortcut that opens Job Manager in its own
     Edge (or Chrome) window with silent printing on, so the roll tracking sheet printed when a job is
     created goes straight to this PC's default printer with no print dialog. The window has its own
     browser profile because the silent-printing switch is ignored by a browser that is already open."""
-    host = request.host if re.fullmatch(r"[A-Za-z0-9.\-]+(:\d{1,5})?|\[[0-9A-Fa-f:]+\](:\d{1,5})?", request.host or "") \
-        else f"localhost:{PORT}"
-    ps = _PRINT_SHORTCUT_PS.replace("__URL__", f"http://{host}/?silentprint=1")
-    enc = base64.b64encode(ps.encode("utf-16-le")).decode("ascii")
-    lines = ["@echo off",
-             "echo Making the Job Manager shortcut for this PC (roll sheets print without a dialog)...",
-             f"powershell -NoProfile -ExecutionPolicy Bypass -EncodedCommand {enc}",
-             "if errorlevel 1 (echo Setup failed. & pause & exit /b 1)",
-             "echo.",
-             "echo Done. From now on, open Job Manager with the Job Manager shortcut on the desktop.",
-             "echo Close other Job Manager tabs. Enter your name once in that window.",
-             "echo To undo it, delete the shortcut.",
-             "echo.",
-             "pause"]
-    return Response("\r\n".join(lines) + "\r\n", mimetype="application/octet-stream",
+    url, lasting = _setup_address()
+    body = ICONS.cmd(ICONS.script(_PRINT_SHORTCUT_PS, url, lasting, "?silentprint=1"),
+                     "Making the Job Manager shortcut for this PC (roll sheets print without a dialog)...",
+                     ["Done. From now on, open Job Manager with the Job Manager shortcut on the desktop.",
+                      "Close other Job Manager tabs. Enter your name once in that window.", "To undo it, delete the shortcut."])
+    return Response(body, mimetype="application/octet-stream",
                     headers={"Content-Disposition": "attachment; filename=JobManager-PrintShortcut-setup.cmd"})
+
+
+@app.route("/helper/desktop-icon.cmd")
+def helper_desktop_icon():
+    """One-time, per-PC setup: the Job Manager icon on the desktop, opening it in that PC's usual browser."""
+    return Response(ICONS.open_cmd(*_setup_address()), mimetype="application/octet-stream",
+                    headers={"Content-Disposition": "attachment; filename=JobManager-DesktopIcon-setup.cmd"})
 
 
 @app.route("/api/jobs/<int:job_id>/open-folder", methods=["POST"])
@@ -5135,6 +5234,96 @@ def api_schedule_compare():
     return jsonify(out)
 
 
+# ── Each customer's items (customer_items.py) ────────────────────────────────
+@app.route("/api/customer-items")
+def api_customer_items():
+    """Every customer with a list. With customer=: that customer's items, or {"list": null} when they have none."""
+    with DB.connect() as conn:
+        if "customer" in request.args:
+            return jsonify({"list": ITEMS.items(conn, request.args["customer"])})
+        return jsonify({"lists": ITEMS.lists(conn)})
+
+
+@app.route("/api/customer-items/read", methods=["POST"])
+def api_customer_items_read():
+    """The table in a file, or in copied rows (JSON text), and which column is likely which. Saves nothing."""
+    f = request.files.get("file")
+    try:
+        table = TABLE.read_file(f.read(TABLE.MOST_BYTES + 1), ITEMS.FIELDS) if f else TABLE.read_text(json_body().get("text"), ITEMS.FIELDS)
+    except TABLE.TableError as e:
+        return err(e.args[0])
+    except Exception:                            # a damaged or password-protected workbook
+        app.logger.exception("A customer's item list could not be read")
+        return err("Couldn't read that file. Check it opens in Excel and isn't password-protected.")
+    customer = request.form.get("customer") if f else text_of(json_body(), "customer")
+    with DB.connect() as conn:
+        was = ITEMS.saved_columns(conn, customer)
+    return jsonify({"table": table, **TABLE.columns(table, ITEMS.FIELDS, was)})
+
+
+def _items_rows(data):
+    rows = data.get("rows")
+    if not isinstance(rows, list) or not rows or not all(isinstance(r, dict) for r in rows):
+        raise ITEMS.ItemError("There are no lines under the headings.")
+    if len(rows) > TABLE.MOST_ROWS:
+        raise ITEMS.ItemError(f"Import at most {TABLE.MOST_ROWS:,} lines at a time.")
+    return rows
+
+
+@app.route("/api/customer-items/check", methods=["POST"])
+def api_customer_items_check():
+    """What an import would add and change. Saves nothing."""
+    data = json_body()
+    try:
+        with DB.connect() as conn:
+            return jsonify(ITEMS.compare(conn, data.get("customer"), _items_rows(data)))
+    except ITEMS.ItemError as e:
+        return err(e.args[0], e.status)
+
+
+def _items_change(change, message):
+    """Run one change to the customers' items and log it under the name that was typed."""
+    data = json_body()
+    who = (text_of(data, "operator") or actor() or "")[:40]
+    try:
+        with DB.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            out = change(conn, data, who)
+            log_activity(conn, "items", None, message(out), who)
+            conn.commit()
+    except ITEMS.ItemError as e:
+        return err(e.args[0], e.status)
+    return jsonify({"success": True, **out})
+
+
+@app.route("/api/customer-items/import", methods=["POST"])
+def api_customer_items_import():
+    return _items_change(lambda c, d, who: ITEMS.import_rows(c, d.get("customer"), _items_rows(d), d.get("columns"), text_of(d, "file_name"), who,
+                                                             now_str(), d.get("remove_absent") is True),
+                         lambda r: f"{r['customer']} item list imported: {r['added']} added, {r['changed']} changed, {r['removed']} removed")
+
+
+@app.route("/api/customer-items", methods=["POST"])
+def api_customer_item_add():
+    return _items_change(lambda c, d, who: ITEMS.save_item(c, d, who, now_str()), lambda r: f"{r['customer']} item list: {r['upc']} added")
+
+
+@app.route("/api/customer-items/<int:item_id>", methods=["PATCH"])
+def api_customer_item_change(item_id):
+    return _items_change(lambda c, d, who: ITEMS.save_item(c, d, who, now_str(), item_id), lambda r: f"{r['customer']} item list: {r['upc']} changed")
+
+
+@app.route("/api/customer-items/<int:item_id>", methods=["DELETE"])
+def api_customer_item_remove(item_id):
+    return _items_change(lambda c, d, who: ITEMS.remove_item(c, item_id, who, now_str()), lambda r: f"{r['customer']} item list: {r['upc']} removed")
+
+
+@app.route("/api/customer-items", methods=["DELETE"])
+def api_customer_items_remove():
+    return _items_change(lambda c, d, who: ITEMS.remove_list(c, text_of(d, "customer"), who, now_str()),
+                         lambda r: f"{r['customer']} item list removed ({r['items']} items)")
+
+
 # ── Priority list ─────────────────────────────────────────────────────────────
 def _bump_priority(conn):
     conn.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('priority_version', ?)", (now_str(),))
@@ -5297,6 +5486,7 @@ def copy_template(tid, job_dir, job_number, old=None):
 # Master Templates are named "<Customer>_<UPC or NoUPC>_<label size>.btw" (the team's naming), "<Customer> - <UPC>.btw" or
 # "<Customer> - <size / description>.btw". The UPC decides; customer, size, part #
 # and what was used last time for this UPC break ties and cover the rest.
+# A template named on the customer's item list (customer_items.py) comes before all of these.
 _GENERIC = {"label", "labels", "products", "product", "master", "file", "inc", "llc", "co",
             "corp", "company", "the", "group", "solutions", "systems", "system", "tech", "and"}
 
@@ -5338,6 +5528,8 @@ def match_templates(upc="", customer="", label_size="", part_number="", limit=8)
     c_norms, c_tok = {_norm(n) for n in called} - {""}, set().union(*map(_tokens, called))
     with DB.connect() as conn:
         rows = [dict(r) for r in conn.execute("SELECT id, name, file_path FROM btw_templates WHERE active=1")]
+        listed = (ITEMS.find(conn, customer, upc) if upc else None) or {}      # the template the customer's item list names
+        named = ITEMS.stem(listed.get("template"))
         used_upc, used_cust = {}, {}
         if upc or customer:
             for r in conn.execute("""SELECT upc, customer, template_path FROM jobs
@@ -5381,6 +5573,8 @@ def match_templates(upc="", customer="", label_size="", part_number="", limit=8)
                 score += 15; why.append("Used before for this customer")
             if "master file" in stem.lower():
                 score += 5
+        if named and stem.strip().lower() == named:
+            score += 400; why.insert(0, "Item list")
         if score >= 20 and why:
             out.append({"id": t["id"], "name": t["name"], "file_path": t["file_path"],
                         "file_name": fname, "score": score, "reasons": why})
@@ -5404,7 +5598,7 @@ def match_templates(upc="", customer="", label_size="", part_number="", limit=8)
         top = out[0]
         tied = len(out) > 1 and out[1]["score"] == top["score"]
         if top["score"] >= 150:
-            confidence = "upc" if top["reasons"][0].startswith("UPC") else "history"
+            confidence = "list" if "Item list" in top["reasons"] else "upc" if top["reasons"][0].startswith("UPC") else "history"
             ambiguous = tied
             auto = None if tied else top["id"]
         elif top["score"] >= 70 and not tied:
@@ -6710,6 +6904,51 @@ def api_overtime_export():
         return _csv_file(OVERTIME.table(conn), "JobManager-overtime")
 
 
+@app.route("/api/who-ask")
+def api_who_ask():
+    """Who do I ask?: the roles in order for each subject, the people, and whose shift it is."""
+    with DB.connect() as conn:
+        return jsonify(CONTACTS.everything(conn, datetime.now()))
+
+
+@app.route("/api/who-ask/people", methods=["POST"])
+def api_who_ask_save():
+    """Add, change or remove one person. was: the entry as that screen showed it, now: what it becomes."""
+    d = json_body()
+    with DB.connect() as conn:
+        try:
+            c = CONTACTS.change(conn, d.get("was"), d.get("now"))
+        except CONTACTS.ContactError as e:
+            conn.rollback()
+            return err(explain(e), e.status)
+        log_activity(conn, "edited", None, f"changed who to ask: {CONTACTS.ROLE_NAMES[c['role']]}")
+        conn.commit()
+        return jsonify({"success": True, "people": CONTACTS.people(conn)})
+
+
+@app.route("/api/person-settings")
+def api_person_settings():
+    """A person's own theme, filters and list layout; null for someone who has none yet."""
+    name = PERSONS.clean_name(request.args.get("name"))
+    if not name:
+        return err("Pick a name first.")
+    with DB.connect() as conn:
+        return jsonify({"name": name, "settings": PERSONS.read(conn, name)})
+
+
+@app.route("/api/person-settings", methods=["POST"])
+def api_person_settings_save():
+    data = json_body()
+    name = PERSONS.clean_name(data.get("name"))
+    if not name:
+        return err("Pick a name first.")
+    try:
+        with DB.connect() as conn:
+            return jsonify({"name": name, "settings": PERSONS.save(conn, name, data.get("changes"), now_str())})
+    except ValueError as e:
+        return err(str(e))
+
+
 @app.route("/api/settings", methods=["POST"])
 def api_settings_save():
     return _save_settings(json_body())
@@ -7530,9 +7769,15 @@ if __name__ == "__main__":
         UPDATES.start(APP_VERSION)
     print(f"[APP] Job Manager {APP_VERSION} is running.")
     print(f"      On this PC open:   http://localhost:{PORT}")
+    lasting = APPADDR.lasting(ADDRESS, HOST, PORT)
+    if ADDRESS and not lasting:
+        print(f"      [WARN] config.ini [server] address must be only a name, like jobmanager. Not used: {ADDRESS}")
+    if lasting:
+        print(f"      From other PCs:    {lasting}   (stays the same)")
     for ip in _lan_ips():
-        print(f"      From other PCs:    http://{ip}:{PORT}")
-    print("      (Leave this window open. Closing it stops the app for everyone.)")
+        print(f"      {'If that fails:  ' if lasting else 'From other PCs: '}   http://{ip}:{PORT}{'   (can change)' if lasting else ''}")
+    if os.environ.get("JM_LAUNCHER") != "1":             # launcher.py has no command window to leave open
+        print("      (Leave this window open. Closing it stops the app for everyone.)")
     if os.environ.get("JM_NO_BROWSER") != "1":
         threading.Timer(2.0, lambda: __import__("webbrowser").open(f"http://localhost:{PORT}")).start()
     try:
