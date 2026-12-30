@@ -59,6 +59,7 @@ import serial_store as SS                      # noqa: E402
 import sheet_serials as SHEETS                 # noqa: E402
 import custom_sheets as CUSTOM                 # noqa: E402
 from jobmanager.output.generators import DATA_SHEETS             # noqa: E402
+from jobmanager.proofs import proof_asks as ASKS                     # noqa: E402
 from jobmanager import stock_parts as STOCK                          # noqa: E402
 import migrations as MIG                       # noqa: E402
 from jobmanager.help import help_store as HELP_STORE                # noqa: E402
@@ -468,10 +469,26 @@ def _restore_proofs(cur, new, kept=()):
         if p["id"] in proof_ids and p["replaces_id"]:
             new.execute("UPDATE proofs SET replaces_id=? WHERE id=?", (moved.get(p["replaces_id"]), proof_ids[p["id"]]))
     _restore_followups(cur, new, moved)
+    now_id = {r["pf_number"]: r["id"] for r in new.execute("SELECT id, pf_number FROM proof_versions")}
+    _restore_asks(cur, new, version_ids, {v["id"]: now_id.get(v["pf_number"]) for v in old["proof_versions"]}, owner)
     for j in new.execute("SELECT id, job_number, proof_id FROM jobs WHERE proof_id IS NOT NULL").fetchall():
         if j["job_number"] not in kept:           # the backup's own jobs still name proofs by the backup's ids
             new.execute("UPDATE jobs SET proof_id=? WHERE id=?", (moved.get(j["proof_id"]), j["id"]))
     return len(version_ids)
+
+
+def _restore_asks(cur, new, added, version_ids, owner):
+    """The changes customers asked for: the ones here now, plus those about a version only the backup has.
+    added: those versions. version_ids: {a version's id in the backup: its id in the restored database}. owner: {a version's id: its proof's}."""
+    old = new.execute("SELECT * FROM proof_asks ORDER BY id").fetchall()
+    here = cur.execute("SELECT * FROM proof_asks ORDER BY id").fetchall() if _cols(cur, "proof_asks") else []
+    new.execute("DELETE FROM proof_asks")
+    for r in here:
+        _insert(new, "proof_asks", r)
+    for r in old:
+        if r["version_id"] in added:
+            vid = version_ids[r["version_id"]]
+            _insert(new, "proof_asks", r, id=None, proof_id=owner[vid], version_id=vid, filed_id=version_ids.get(r["filed_id"]))
 
 
 def _restore_followups(cur, new, proof_ids):
@@ -609,6 +626,7 @@ def _build_db(tmp, keep, plan):
             step(new)                             # no place for would be left out below. Each is safe to run again at the next start
         CUSTOM.init_schema(new)                   # the customer data sheets set up in Tools and the Help tips are made
         HELP_STORE._ensure(new)                   # when first used, not by a migration
+        ASKS.init_schema(new)                     # what customers asked to have changed: made at every start
         if plan["current_readable"]:
             cur = sqlite3.connect(config.DB_PATH); cur.row_factory = sqlite3.Row
         kept = []

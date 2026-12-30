@@ -55,6 +55,7 @@ from jobmanager.proofs import proof_followups as FOLLOW
 from jobmanager.proofs import proof_jobs as PJOBS
 from jobmanager.proofs import proof_files as PFILES
 from jobmanager.proofs import pantone as PANTONE
+from jobmanager.proofs import proof_asks as PASKS
 from safe import explain, inside
 from jobmanager.output import rollprint as ROLLPRINT
 from jobmanager import holds as HOLDS
@@ -271,6 +272,7 @@ def init_db(create=False):
     with DB.connect() as conn:
         MIG.run(conn, DB_PATH, after={1: repair_data})
         v = MIG.version(conn)
+        PASKS.init_schema(conn)              # what customers asked to have changed on a proof
         CUSTOM.load_all(conn)                # customer data sheets set up in Tools
     print(f"  [DB]   ready (version {v}) → {DB_PATH}")
 
@@ -1637,6 +1639,26 @@ def api_proof_request(vid):
     return out if isinstance(out, tuple) else jsonify({"success": True})
 
 
+@app.route("/api/proofs/<int:pid>/asks")
+def api_proof_asks(pid):
+    """What the customer asked to have changed and is not in a PDF yet."""
+    with DB.connect() as conn:
+        return jsonify({"asks": PASKS.current(conn, pid)})
+
+
+@app.route("/api/proofs/<int:pid>/asks", methods=["POST"])
+def api_proof_asks_add(pid):
+    text = text_of(json_body(), "text")
+    out = _proof_write(lambda c, now, who: PLIB.add_asks(c, pid, text, who, now))
+    return out if isinstance(out, tuple) else jsonify({"asks": out})
+
+
+@app.route("/api/proofs/asks/<int:aid>", methods=["DELETE"])
+def api_proof_ask_remove(aid):
+    out = _proof_write(lambda c, now, who: PLIB.remove_ask(c, aid, who, now))
+    return out if isinstance(out, tuple) else jsonify({"asks": out})
+
+
 @app.route("/api/proofs/versions/<int:vid>/approve", methods=["POST"])
 def api_proof_approve(vid):
     d = json_body()
@@ -1827,7 +1849,7 @@ def api_proof_save_draft():
         return err("That is not a label spec.")
 
     def save(c, now, who):
-        saved = PLIB.save_draft(c, pid, d.get("spec"), base, who, now, d.get("request"))
+        saved = PLIB.save_draft(c, pid, d.get("spec"), base, who, now, d.get("request"), d.get("asks"))
         if type(job_id) is int:                          # built from this job
             PJOBS.link(c, job_id, saved["proof_id"], now)
         return saved

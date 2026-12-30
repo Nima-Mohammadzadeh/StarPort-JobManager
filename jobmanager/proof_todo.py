@@ -7,6 +7,7 @@ A job and a proof belong together when their UPC is the same. Customer names oft
 import json
 from datetime import timedelta
 
+from jobmanager.proofs import proof_asks as ASKS
 from jobmanager.proofs import proof_library as PLIB
 from jobmanager.proofs.proof_library import upc_key as _key
 from jobmanager.attention import OPEN, due_iso
@@ -74,6 +75,7 @@ def todo(conn, now):
         row = {k: p[k] for k in ("id", "customer", "item", "description", "n", "version_id", "versions", "asked_by", "needed_by", "request")}
         rows = sorted(jobs.get(("id", p["id"]), []) + jobs.get(_key(p["item"]), []), key=lambda r: r["due"] or "9999")
         row.update(_due_facts(rows[0] if rows else None), label_size=PLIB.shown_size(p["label_size"]))
+        row["asks"] = [{"body": a["body"], "done": bool(a["done_at"])} for a in ASKS.current(conn, p["id"])]
         if p["pending_state"] == "draft":
             checks = _checks(p["checks"])
             when = min((d for d in (row["needed_by"], row["due"]) if d), default=None)

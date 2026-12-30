@@ -7,8 +7,8 @@ const path = require('node:path');
 const html = fs.readFileSync(path.join(__dirname, '..', 'templates', 'index.html'), 'utf8');
 const m = html.match(/\/\* proofs-logic:start \*\/([\s\S]*?)\/\* proofs-logic:end \*\//);
 assert.ok(m, 'proofs-logic markers not found in templates/index.html');
-const {proofStateText, proofStateClass, proofDay, proofPickVersion, proofVersionLine, proofApprovalLine, proofLogText, proofImportSummary, proofUndoText, proofSizeProblem, proofInbox, renewalText, renewalTone, followRow, jobProofText, newFile, filesState} =
-  new Function(m[1] + '; return {proofStateText, proofStateClass, proofDay, proofPickVersion, proofVersionLine, proofApprovalLine, proofLogText, proofImportSummary, proofUndoText, proofSizeProblem, proofInbox, renewalText, renewalTone, followRow, jobProofText, newFile, filesState};')();
+const {proofStateText, proofStateClass, proofDay, proofPickVersion, proofVersionLine, proofApprovalLine, proofLogText, proofImportSummary, proofUndoText, proofSizeProblem, proofInbox, renewalText, renewalTone, followRow, jobProofText, newFile, filesState, proofAskGroups} =
+  new Function(m[1] + '; return {proofStateText, proofStateClass, proofDay, proofPickVersion, proofVersionLine, proofApprovalLine, proofLogText, proofImportSummary, proofUndoText, proofSizeProblem, proofInbox, renewalText, renewalTone, followRow, jobProofText, newFile, filesState, proofAskGroups};')();
 
 const p = (approved_n, pending_n, pending_state, versions) => ({approved_n, pending_n, pending_state, versions});
 
@@ -112,6 +112,15 @@ test('proofInbox', () => {
     ['p4', 'Today', '', ''], ['p7', '1 day', '', 'Asked by Joe'], ['p8', '6 days', 'warn', 'v2'],
     ['j5', 'Due 10/31', 'bad', 'Job 40121'], ['j6', '', '', 'Job 40130 and 2 more']]);
   assert.deepStrictEqual(proofInbox({need: [], drafts: [], awaiting: []}, '2026-12-21'), []);
+});
+
+test('what the customer asked for, in the inbox and in proof details', () => {
+  const r = (id, asks) => ({id, customer: 'Acme', description: 'Tag', item: 'x', n: 2, waiting: [], since: '2026-12-20 09:00:00', by: 'Dana', days: 0, asks});
+  const g = proofInbox({need: [], drafts: [r(1, [{body: 'a', done: true}, {body: 'b', done: false}])], awaiting: [r(2, [{body: 'b', done: false}]), r(3, [])]}, '2026-12-21');
+  assert.deepStrictEqual(g.flatMap(x => x.rows.map(y => y.sub)), ['v2 · 1 of 2 changes done · Saved 12/20 by Dana', 'v2 · 1 change still open', 'v2']);
+  assert.deepStrictEqual(proofAskGroups([{body: 'a', done_at: 'x', filed_id: 5, filed_n: 2}, {body: 'b', done_at: null, filed_id: 9, filed_n: 3}, {body: 'c', done_at: null, filed_id: null}]),
+    [{title: 'On the list now', rows: [{body: 'c', done: false}]}, {title: 'Version 3', rows: [{body: 'b', done: false}]}, {title: 'Version 2', rows: [{body: 'a', done: true}]}]);
+  assert.deepStrictEqual(proofAskGroups([]), []);
 });
 
 test('renewal and follow-up lines', () => {
