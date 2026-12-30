@@ -76,6 +76,7 @@ from jobmanager import data_files as DFILES
 from jobmanager import data_rolls as DATA_ROLLS
 from jobmanager import lineup as LINEUP
 from jobmanager import printer_care as CARE
+from jobmanager import printer_problems as TROUBLE
 from jobmanager import template_groups as TGROUPS
 from jobmanager import template_zip as TZIP
 from jobmanager.help import help_pages as HELP
@@ -281,6 +282,7 @@ def init_db(create=False):
         v = MIG.version(conn)
         CUSTOM.load_all(conn)                # customer data sheets set up in Tools
         LOADS.init_schema(conn)              # what each printer was last given
+        TROUBLE.init_schema(conn)            # and what went wrong on it
         CARE.init_schema(conn); CARE.begin(conn, now_str()); conn.commit()   # and when it was last cleaned
     print(f"  [DB]   ready (version {v}) → {DB_PATH}")
 
@@ -1442,7 +1444,7 @@ def api_meta():
         "z_reachable": os.path.isdir(Z_DRIVE_BASE), "z_shared": not Z_IS_DEFAULT,
         "customers": _dedupe(CUSTOMERS + hist_c + _customer_folders()),
         "label_sizes": _dedupe(LABEL_SIZES + hist_s + stock_sizes),
-        "inlays": inlays + [i for i in _dedupe(listed_inlays) if i.lower() not in known], "statuses": STATUSES, "hold_reasons": HOLDS.REASONS, "stop_reasons": STOPS.REASONS,
+        "inlays": inlays + [i for i in _dedupe(listed_inlays) if i.lower() not in known], "statuses": STATUSES, "hold_reasons": HOLDS.REASONS, "stop_reasons": STOPS.REASONS, "printer_faults": TROUBLE.listed(),
         "stock": [{"part": p, "size": s, "inlay": i} for p, s, i in stock],
         "stock_parts": [p for p, _, _ in stock],
         "parts": _dedupe([p for p, _, _ in stock] + parts),
@@ -2248,8 +2250,9 @@ def api_job_detail(job_id):
         proof = PJOBS.for_pane(conn, job, datetime.now())
         files = _list_files(job["folder_path"])
         load = LOADS.view(conn, job, rolls, additions, [f["name"] for f in files if f["folder"] == "Data"])
+        problems = TROUBLE.for_job(conn, job_id)
     RIBBON.with_ribbon(job)
-    return jsonify({"job": job, "proof": proof, "rolls": rolls, "notes": notes, "files": files, "load": load,
+    return jsonify({"job": job, "proof": proof, "rolls": rolls, "notes": notes, "files": files, "load": load, "problems": problems,
                     "total_qty": total, "additions": additions, "serial_ranges": ranges,
                     "end_serial": ranges[-1]["end"] if ranges else None,
                     "folder_exists": bool(job["folder_path"] and os.path.isdir(job["folder_path"]))})
@@ -2408,6 +2411,58 @@ def api_roll_update(job_id, roll_number):
                       text_of(data, "note")[:2000], data.get("hold_ok") is True, ask_file=True, loaded=data.get("loaded"), stop=stop, start=data)
 
 
+@app.route("/api/jobs/<int:job_id>/rolls/<int:roll_number>/problem", methods=["POST"])
+def api_roll_problem(job_id, roll_number):
+    """Something is wrong at the printer (printer_problems.py). do: 'check' keeps the step just tried, 'lead' also stops the
+    roll and leaves it waiting for the Encoding Lead, 'fixed' ends the problem."""
+    data = json_body()
+    who, do = text_of(data, "operator")[:40] or actor(), data.get("do")
+    if do not in ("check", "lead", "fixed"):
+        return err("Unknown step")
+    try:
+        with DB.connect() as conn:
+            job = _load_job(conn, job_id)
+            if not job:
+                return err("Job not found", 404)
+            if (blocked := _roll_edit_blocked(job)):
+                return blocked
+            ensure_rolls(conn, job)
+            damaged = STOPS.clean({"damaged": data.get("damaged")})["damaged"]
+            job = _lock_job(conn, job_id)
+            roll = conn.execute("SELECT * FROM job_rolls WHERE job_id=? AND roll_number=?", (job_id, roll_number)).fetchone()
+            if not job or not roll:
+                return err("Roll not found", 404)
+            if damaged and roll["quantity"] and damaged > roll["quantity"]:
+                return err(f"Roll {roll_number} only has {roll['quantity']:,} labels. Check the number set aside.")
+            ts, problem = now_str(), TROUBLE.unfinished(conn, job_id, roll_number)
+            if do == "fixed" and problem:
+                words = TROUBLE.end(conn, problem, data, damaged, who, ts)
+            elif do == "fixed":
+                return err(TROUBLE.MOVED_ON, 409)
+            else:
+                if roll["status"] not in ("running", "paused"):
+                    return err(f"Roll {roll_number} isn't in progress.", 409)
+                problem = TROUBLE.note(conn, job_id, roll, data, who, ts)
+                words = ""
+                if do == "lead":
+                    TROUBLE.to_lead(conn, problem, damaged, who, ts)
+                    words = TROUBLE.lead_words(problem)
+                    if roll["status"] == "running":
+                        STOPS.add(conn, job_id, roll, {"reason": TROUBLE.stop_reason(problem["fault"]), "damaged": damaged}, who, ts)
+                        conn.execute("UPDATE job_rolls SET status='paused', paused_at=?, paused_by=? WHERE job_id=? AND roll_number=?",
+                                     (ts, who, job_id, roll_number))
+            if words:                                               # a step tried is only kept on the problem
+                conn.execute("UPDATE jobs SET updated_at=? WHERE id=?", (ts, job_id))
+                log_activity(conn, "problem", job_id, f"{job_label(job)}: {words}", who)
+            problems = TROUBLE.for_job(conn, job_id)
+            conn.commit()
+    except TROUBLE.ProblemError as e:
+        return err(str(e), e.status)
+    except STOPS.StopError as e:
+        return err(str(e))
+    return jsonify({"success": True, "problems": problems})
+
+
 @app.route("/api/jobs/<int:job_id>/rolls/<int:roll_number>/loaded", methods=["POST"])
 def api_roll_loaded(job_id, roll_number):
     """Someone says a data file is loaded for a running roll: the one it needs now, or the next one it runs into."""
@@ -2473,6 +2528,8 @@ def api_roll_printer(job_id, roll_number):
             return asks
         if need and data.get("loaded") != need["file"]:
             return _asks_file(need)
+        if starting and (refused := _end_problem(conn, job, roll_number, "running", data, who)):
+            return refused
         ts = now_str()
         if printer:
             LOADS.record(conn, ts, printer, job_id, roll_number,
@@ -2730,6 +2787,24 @@ def _log_unread(conn, job, names, who):
                      "The job folder couldn't be read.", who)
 
 
+def _end_problem(conn, job, n, status, data, who):
+    """A printer problem still open on this roll has to be ended before it goes on (printer_problems.py). data["problem"]
+    says how. Returns the answer that asks for it, or None to go on. Call last: it writes."""
+    problem = TROUBLE.unfinished(conn, job["id"], n)
+    row = conn.execute("SELECT status FROM job_rolls WHERE job_id=? AND roll_number=?", (job["id"], n)).fetchone()
+    if not row or row["status"] == status or not TROUBLE.blocks(problem, status):
+        return None
+    said = data.get("problem")
+    try:
+        if not isinstance(said, dict):
+            raise TROUBLE.ProblemError(TROUBLE.asks(problem), 409)
+        words = TROUBLE.end(conn, problem, said, STOPS.clean({"damaged": said.get("damaged")})["damaged"], who, now_str())
+    except (TROUBLE.ProblemError, STOPS.StopError) as e:
+        return err(str(e), 409, problem=problem)
+    log_activity(conn, "problem", job["id"], f"{job_label(job)}: {words}", who)
+    return None
+
+
 def _open_rolls(conn, job_id):
     """Numbers of the job's rolls that are not done, in order."""
     return [r["roll_number"] for r in conn.execute(
@@ -2802,6 +2877,9 @@ def _set_rolls(job_id, nums, status, who, note="", hold_ok=False, ask_file=False
         if need:
             if loaded != need["file"]:
                 return _asks_file(need)
+        if start is not None and (refused := _end_problem(conn, job, nums[0], status, start, who)):
+            return refused
+        if need:
             LOADS.record(conn, ts, need["printer"], job_id, nums[0], need["file"], who)
         for n in nums:
             row = conn.execute("SELECT status, roll_number, quantity, printer FROM job_rolls WHERE job_id=? AND roll_number=?", (job_id, n)).fetchone()

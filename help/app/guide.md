@@ -105,9 +105,23 @@ Those jobs also show a **Database** box above the rolls. It says which file each
 
 Click a roll number to see its serials, first and last EPC and notes.
 
+Something wrong at the printer? Press **Problem** on the roll (**!** on smaller screens) and [it says what to check first](#help/guide/printer-problem).
+
 Stopping before a roll is done? Press **Stop** beside the roll and pick why. You can also say where it stopped and how many labels were damaged. Press **Resume** to carry on.
 
 **Reopen** (beside a finished roll) and **Reset** (in the details of a started one) undo a roll. Ask your Encoding Lead first.
+
+### Something's wrong at the printer {#printer-problem}
+
+1. Pause the printer. Keep any label you're not sure about away from the good ones.
+2. In **Roll tracking**, press **Problem** on the roll (**!** on smaller screens) and pick what you see.
+3. Type the printer's message if there is one. Do the step shown, then press **That fixed it** or **Didn't help**.
+4. Fixed? Check a new first label, account for every label and serial, and get your Encoding Lead's approval. Then say what fixed it.
+5. Not fixed, or not sure? Press **Get my lead**, then **Stop roll**. The red box says when to stop checking.
+
+A roll that waits for the Encoding Lead shows at the top of the job. **Resume** asks what fixed it and who approved. The roll's details and the job's history keep what was tried.
+
+Never send a stopped job again. Your Encoding Lead sets where it starts.
 
 ### Line up rolls for each printer {#lineup}
 

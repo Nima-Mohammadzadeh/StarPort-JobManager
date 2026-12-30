@@ -29,6 +29,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Roll tracking: Start and Resume check that the roll's data file is still the one Job Manager made. If someone changed it, for example by saving it in Excel, the roll doesn't start and a window shows what is different.
 - Make it again brings the file back with the same serials. No new serials are taken, and the changed file is kept in Changed data in the job folder.
 - A customer's file is checked the same way once the roll tracker is made from it. You can put the old file back or use the changed one.
+- Roll tracking: Problem on a running roll asks what you see at the printer, such as VOID, faint print or nothing printing, and gives the first checks from the work instructions one at a time. It says when to stop and get the Encoding Lead.
+- A roll stopped for the Encoding Lead shows at the top of the job. It can't be resumed or completed until someone says what fixed it and who approved. What was tried is kept in the roll's details and the job's history.
+- Why rolls stopped: Printer problem is a new reason.
 - Each new job keeps a copy of its data files in Original data in the job folder. Jobs made before this update have no copy and start as before.
 
 ### Changed
