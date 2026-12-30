@@ -512,5 +512,17 @@ if made:
     post("/api/jobs", {**order, "title": "Bin label", "job_ticket": "40262", "upc": "036000291070"})
     post("/api/jobs", {**order, "title": "Peg hook label", "job_ticket": "40263", "upc": "036000291001"})
 
+# Tools > Customer items: made-up lists. Hang tag has everything it needs; the red one has never run.
+post("/api/customer-items/import", {"customer": "Northwind Retail", "operator": "Dana", "file_name": "Northwind items.xlsx",
+     "columns": {"upc": "UPC", "description": "Description", "label_size": "Size", "inlay": "Inlay"}, "rows": [
+         {"upc": "036000291452", "description": "Hang tag RFID", "label_size": "2 x 3", "inlay": "Monza R6"},
+         {"upc": "614141007349", "description": "Hang tag, blue", "label_size": "2 x 3", "inlay": "Dogbone"},
+         {"upc": "614141007356", "description": "Hang tag, red", "label_size": "2 x 3", "inlay": "Dogbone"},
+         {"upc": "036000200034", "description": "Shelf talker", "label_size": "4 x 2", "template": "Not made yet.btw"}]})
+
 if failed:
     sys.exit(f"{len(failed)} seed call(s) FAILED: {', '.join(failed)}")
+
+# ---- Customer POs, for Where is my order? (/orders).
+for j, po in ((ids[0], "88120"), (ids[1], "88131"), (ids[2], "88140"), (ids[3], "88152")):
+    check(f"/api/jobs/{j}", c.patch(f"/api/jobs/{j}", json={"po_number": po, "operator": "Dana"}))

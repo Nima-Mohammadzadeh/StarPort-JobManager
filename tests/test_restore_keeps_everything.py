@@ -11,7 +11,7 @@ NEW_COLUMNS = ("ribbon", "material", "ribbon_color", "proof_status", "proof_fact
 NEW_TABLES = ("data_files", "stock_parts", "attention_hidden", "proof_log", "proof_versions", "proofs", "inlays", "job_holds", "job_ready", "roll_stops",
               "custom_sheets", "help_tips", "help_tip_history", "help_images", "help_feedback",
               "proof_tracked", "proof_followups", "proof_followup_log", "proof_files", "proof_asks", "printer_loads", "roll_lineup", "printer_cleanings", "printer_problems", "printer_calibrations", "customer_names", "overtime_signups",
-              "training_reads", "training_changes", "training_signoffs", "training_people", "quality_photos", "quality_problems", "job_questions", "setting_changes", "notices", "notice_seen", "job_closeouts")
+              "training_reads", "training_changes", "training_signoffs", "training_people", "quality_photos", "quality_problems", "job_questions", "setting_changes", "notices", "notice_seen", "job_closeouts", "customer_items", "customer_item_lists")
 REBUILT = {"btw_templates": "refilled from the template folders", "_meta": "only says when the database was made"}
 
 
@@ -142,6 +142,8 @@ def work(jm, cl, n):
     notice = f"Notice {n}"
     sql(jm, "INSERT INTO notices (body, posted_by, posted_at, until, ended_by, ended_at) VALUES (?, 'Dana', '2026-01-01 00:00:00', '2026-01-02', 'Dana', '2026-01-01 09:00:00')", notice)
     sql(jm, "INSERT INTO notice_seen SELECT id, 'sam', 'Sam', '2026-01-01 08:00:00' FROM notices WHERE body=?", notice)
+    r = cl.post("/api/customer-items/import", json={"customer": f"Acme {n}", "operator": "Sam", "rows": [{"upc": jm.upc(n), "description": f"Item {n}"}]})
+    assert r.status_code == 200, r.get_json()
     return job
 
 
@@ -174,7 +176,7 @@ def test_a_new_table_needs_a_decision_in_restore(jm, cl):
              "serial_allocations", "sheet_serials", "custom_sheets", "stock_parts", "attention_hidden", "proofs", "proof_versions", "proof_log",
              "data_files", "inlays", "help_tips", "help_tip_history", "help_images", "help_feedback",
              "proof_tracked", "proof_followups", "proof_followup_log", "proof_files", "proof_asks", "printer_loads", "roll_lineup", "printer_cleanings", "printer_problems", "printer_calibrations", "customer_names", "overtime_signups",
-             "training_people", "training_signoffs", "training_changes", "training_reads", "quality_problems", "quality_photos", "job_questions", "setting_changes", "notices", "notice_seen", "job_closeouts"}
+             "training_people", "training_signoffs", "training_changes", "training_reads", "quality_problems", "quality_photos", "job_questions", "setting_changes", "notices", "notice_seen", "job_closeouts", "customer_items", "customer_item_lists"}
     assert set(tables(jm)) == known
 
 

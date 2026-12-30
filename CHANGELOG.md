@@ -90,6 +90,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Job details and Roll tracking: the app reads every row of the job's data file and compares it with the approved proof (UPC, filter, company prefix, first and last tag). If they differ, you see both side by side before the job or a roll starts. It works for proofs made in the proof builder; for any other proof the job says the data was not compared.
 - Who do I ask? Pick what it is about (proof, quality, schedule, printer or encoding, customer or order) and see who to go to first and who comes next, for the day or night shift. Copy message puts the job's details in a message for that person. The app sends nothing.
 - Settings, Who to ask: the people it shows, with their role, shift, phone and email. The list starts empty.
+- Where is my order? A look-only page at `/orders` for Customer Service, Scheduling and Sales: type a PO, ticket or customer and see where it is, how many rolls are done, and why it is on hold. Copy its address in Tools > Where is my order?
+- Tools: Customer items. Import a customer's items from Excel or CSV: UPC, description, label size, inlay, item code, template and proof. You say which column is which, and see what will change before it is saved.
+- New job: pick an item from the customer's list and it fills in, even the first time it runs. A UPC that isn't on their list gets a warning, here and in Batch add. Customers without a list work as before.
 
 ### Changed
 - Proof builder: text made bigger or smaller on the label grows from its middle, so centered text stays centered.
