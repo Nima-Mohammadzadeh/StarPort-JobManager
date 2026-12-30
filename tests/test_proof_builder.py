@@ -235,6 +235,7 @@ def test_page_has_the_bar_line_and_footer(jm):
     assert "TAG PLACEMENT AS SEEN THROUGH THE FACE OF THE LABEL. TAG ORIENTATION MAY VARY." in h
     assert "size:8.5in 11in" in h
     assert "RFID Tag: Custom<" in proof_pdf.page_html(ART, ROWS, "Custom", "PF-1", 1)
+    assert h.count('<div class="mark" aria-hidden="true">RFID</div>') == 1 and "opacity:.05}" in h       # over the middle of the page
 
 
 def test_page_escapes_rows_and_embeds_art_as_an_image(jm):

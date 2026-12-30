@@ -16,6 +16,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ### Added
 - Proof builder: pick the rewind orientation (print on the outside or inside of the roll, and which edge comes off first). The proof shows a picture of the customer's own label coming off the roll.
 - Proof builder: set the size of the numbers under a barcode. Click the barcode and press **Aa**. The bars keep their width.
+- Proofs: a large, very faint "RFID" (5%) in the middle of the proof page. It is on the proof only, not on the label.
 - Jobs: **Change proof** in a job swaps its proof for another one, and moves the old PDF to Replaced in the job's Proof folder so it isn't used by mistake. **Revise proof** opens the job's proof in the builder to change what is on it.
 
 ### Changed
