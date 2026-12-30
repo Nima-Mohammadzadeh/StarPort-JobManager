@@ -236,3 +236,46 @@ test('a new label starts in Bogle, a saved one keeps its own font', () => {
   assert.strictEqual(B.specFromProof({kind: 'item', item: 'x'}).fields.font, 'Bogle');
   assert.strictEqual(E.cleanSpec(full()).fields.font, '');
 });
+
+const ASKS = [{id: 1, body: 'Logo bigger', done_at: null, added_at: '2026-12-29 09:00:00'}, {id: 2, body: 'UPC ends in 4', done_at: '2026-12-29 10:00:00', added_at: '2026-12-29 09:00:00'}];
+const tickAsk = (w, id, checked) => w.node('asks').on.change({target: {checked, dataset: {ask: String(id)}}});
+test('the list from the server keeps ticks that are not saved yet', () => {
+  const had = B.askList(ASKS); had[0].done = true;
+  const now = B.askList([...ASKS, {id: 3, body: 'New', done_at: null}, {id: 4, body: 'Old', done_at: 'x', filed_id: 9}], had);
+  assert.deepStrictEqual(now.map(a => [a.id, a.done]), [[1, true], [2, true], [3, false]]);
+  assert.deepStrictEqual(B.askTicks(now), {1: true});
+  assert.strictEqual(B.askTicks(B.askList(ASKS)), null);
+});
+test('what the customer asked for is beside the builder, and a tick is saved with the label', async () => {
+  const w = screen({'/api/proofs/drafts': () => ({proof_id: 7, version_id: 3, spec: 'y', asks: [{...ASKS[0], done_at: 'now'}, ASKS[1]]})});
+  await w.builderOpen({proofId: 7, versionId: 3, base: 'x', spec: full(), asks: ASKS, canAsk: true});
+  assert.match(w.node('asks').innerHTML, /1 of 2 done[\s\S]*Logo bigger/);
+  assert.strictEqual(w.builderDirty(), false);
+  tickAsk(w, 1, true);
+  assert.strictEqual(w.builderDirty(), true);
+  await w.builderSave();
+  assert.deepStrictEqual(plain(w.calls[0][1].asks), {1: true});
+  assert.strictEqual(w.builderDirty(), false);
+  assert.match(w.node('asks').innerHTML, /2 of 2 done/);
+});
+test('Make PDF asks when a change is still open, and can go on', async () => {
+  for (const confirm of [false, true]) {
+    const w = screen({confirm, '/api/proofs/7/asks': {asks: ASKS}});
+    await w.builderOpen({proofId: 7, versionId: 3, base: 'x', spec: full(), canAsk: true});        // the line was added on another PC since
+    await w.builderMakePdf();
+    assert.deepStrictEqual(w.confirms, ['1 change is still open']);
+    assert.deepStrictEqual(w.calls.map(c => c[0]), confirm ? ['/api/proofs/versions/3/make-pdf'] : []);
+    if (confirm) assert.ok(!JSON.stringify(w.calls[0][1]).includes('Logo bigger'));                // never on the proof
+  }
+});
+test('Make PDF asks nothing when every change is done', async () => {
+  const w = screen({'/api/proofs/7/asks': {asks: [ASKS[1]]}});
+  await w.builderOpen({proofId: 7, versionId: 3, base: 'x', spec: full(), asks: [ASKS[1]], canAsk: true});
+  await w.builderMakePdf();
+  assert.deepStrictEqual([w.confirms, w.calls.length], [[], 1]);
+});
+test('a proof no customer has seen has no list', async () => {
+  const w = screen();
+  await w.builderOpen({spec: full()});
+  assert.deepStrictEqual([w.node('asks').hidden, w.node('asks').innerHTML], [true, '']);
+});

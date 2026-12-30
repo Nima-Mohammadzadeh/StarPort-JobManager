@@ -140,7 +140,7 @@ If the list can't be loaded, press **Retry**.
 
 **Customer said yes?** Press **Mark approved**, then enter the date, who approved it and the email subject or ticket. New jobs with that UPC use the approved proof. Older versions stay in the history.
 
-**Changes needed?** Press **Revise** to start a new version.
+**Changes needed?** Press **Customer wants changes** and type or paste what they asked for, one change on each line. The next version opens with that list beside the label. Tick each line when it is done. **Make PDF** asks first if one is still open. To change a proof for another reason, press **Revise**.
 
 A proof is good for two years. **Renewal required** means don't encode from it yet: ask your lead.
 
@@ -160,6 +160,8 @@ A job with no UPC can't find its proof by itself. Open the job, press **Choose p
 3. **Encoding:** pick the scheme and fill in what it asks for.
 4. **Review and proof:** enter the customer and fix anything listed.
 5. Press **Make PDF**, then send it to the customer.
+
+When you change a proof the customer has seen, the list of what they asked for is beside the label. Ticks are saved with the draft. **Add a change** adds more lines, and ✕ takes one off. A line you leave open stays on the list for the next version. Nothing on the list is printed on the proof.
 
 To change a text item's words, size, font, bold, italic or underline, double-click it, or click it and press **Aa**. The label is drawn in the **Print color** you choose, here and on the proof.
 

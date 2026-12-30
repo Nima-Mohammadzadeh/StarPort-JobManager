@@ -375,6 +375,7 @@ table.tl-table{width:100%;border-collapse:collapse}
 .pi-art{margin:12px 0;padding:14px;border:1px solid var(--line);border-radius:var(--r);background:#fff}.pi-art svg{display:block;width:100%;height:auto;max-height:260px}
 .pi-pdf{display:block;width:100%;height:560px;margin:12px 0;border:1px solid var(--line);border-radius:var(--r);background:var(--sunk)}
 .pi-req{margin:12px 0;padding:10px 14px;border-radius:var(--r);background:var(--sunk)}.pi-req b{font-weight:650}.pi-req .btn{display:flex;width:max-content}.pi-req p{margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto}
+.pi-asks{list-style:none;margin:6px 0 0;padding:0}.pi-asks li{display:flex;gap:8px;padding:2px 0;overflow-wrap:anywhere}.pi-asks i{flex:none;width:14px;font-style:normal;color:var(--muted)}.pi-asks .ok i{color:var(--green)}
 @media (max-width:860px){.pi{grid-template-columns:1fr}.pi-list{max-height:320px}}
 .tl-table .sub,.td-sec .sub{color:var(--muted);font-size:12.5px}
 .tl-table .th-sort{display:inline-flex;align-items:center;gap:5px;border:0;background:none;padding:0;font:inherit;font-weight:600;color:inherit;cursor:pointer;white-space:nowrap}
@@ -3027,7 +3028,7 @@ function proofApprovalLine(v, today) {
 }
 const PR_LOG = {replaced: "Took the place of another item's proof", created: 'Proof added', version: 'Version added', approved: 'Approved', unapproved: 'Approval undone',
   superseded: 'Superseded', saved: 'Draft saved', pdf: 'PDF made', edited: 'Details changed', request: 'Request changed', deleted: 'Draft deleted', imported: 'Imported from the old registry', documented: 'Approval recorded'};
-function proofLogText(l) { return ['file', 'followup'].includes(l.kind) ? (l.detail || '') : PR_LOG[l.kind] || l.kind; }
+function proofLogText(l) { return ['file', 'followup', 'asks'].includes(l.kind) ? (l.detail || '') : PR_LOG[l.kind] || l.kind; }
 function proofImportSummary(r) {
   const s = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   const probs = r.problems || [];
@@ -3048,13 +3049,21 @@ function proofSizeProblem(w, h) { return !w !== !h ? 'Enter both width and heigh
 /* The inbox's groups, from /api/proofs/todo: what each line says. key keeps the selection when a proof changes group. */
 function proofInbox(d, today) {
   const on = x => proofDay(x, today), dot = (...a) => a.filter(Boolean).join(' · '), v = r => r.n > 1 ? 'v' + r.n : '', by = r => r.asked_by ? 'Asked by ' + r.asked_by : '';
-  const p = r => ({...r, key: 'p' + r.id});
+  const p = r => ({...r, key: 'p' + r.id}), left = r => (r.asks || []).filter(a => !a.done).length, s = n => `${n} change${n === 1 ? '' : 's'}`;
+  const asked = r => (r.asks || []).length ? `${r.asks.length - left(r)} of ${s(r.asks.length)} done` : '';
   return [
     {kind: 'drafts', title: 'Drafts', rows: d.drafts.map(r => ({...p(r), chip: r.when ? `${r.when === r.needed_by ? 'Needed' : 'Job due'} ${on(r.when)}` : '', tone: r.late ? 'bad' : r.soon ? 'warn' : '',
-      sub: dot(v(r), by(r) || `Saved ${on(r.since)}${r.by ? ' by ' + r.by : ''}`, r.waiting.length ? 'needs ' + r.waiting.join(', ') : '')}))},
-    {kind: 'awaiting', title: 'With the customer', rows: d.awaiting.map(r => ({...p(r), chip: r.days ? `${r.days} day${r.days === 1 ? '' : 's'}` : 'Today', tone: r.slow ? 'warn' : '', sub: dot(v(r), by(r))}))},
+      sub: dot(v(r), asked(r), by(r) || `Saved ${on(r.since)}${r.by ? ' by ' + r.by : ''}`, r.waiting.length ? 'needs ' + r.waiting.join(', ') : '')}))},
+    {kind: 'awaiting', title: 'With the customer', rows: d.awaiting.map(r => ({...p(r), chip: r.days ? `${r.days} day${r.days === 1 ? '' : 's'}` : 'Today', tone: r.slow ? 'warn' : '', sub: dot(v(r), left(r) && s(left(r)) + ' still open', by(r))}))},
     {kind: 'need', title: 'Jobs with no proof', rows: d.need.map(r => ({...r, key: 'j' + r.job_id, chip: r.due ? 'Due ' + on(r.due) : '', tone: r.late ? 'bad' : '', sub: `Job ${r.ticket}${r.jobs > 1 ? ` and ${r.jobs - 1} more` : ''}`}))},
   ].filter(g => g.rows.length);
+}
+/* The changes a customer asked for, as shown in proof details: the ones still on the list first, then those of each version, newest
+   first. Lines nobody ticked before a version was approved were not done. */
+function proofAskGroups(asks) {
+  const by = new Map();
+  (asks || []).forEach(a => { const k = a.filed_id || 0; if (!by.has(k)) by.set(k, {n: a.filed_n, rows: []}); by.get(k).rows.push({body: a.body, done: !!a.done_at}); });
+  return [...by].sort(([a, x], [b, y]) => !a ? -1 : !b ? 1 : (y.n || 0) - (x.n || 0)).map(([k, g]) => ({title: k ? 'Version ' + (g.n || '?') : 'On the list now', rows: g.rows}));
 }
 /* An approved proof's renewal state as shown in lists: '' while it is current. */
 function renewalText(r, today) {
@@ -3171,6 +3180,32 @@ function proofReqHtml(r, btn = '') {
   const head = [r.asked_by && 'From ' + r.asked_by, r.needed_by && 'needed ' + proofDay(r.needed_by, localIso())].filter(Boolean).join(', ');
   return `<div class="pi-req"><b>Request</b> <span class="sub">${esc(head)}</span>${r.request ? `<p>${esc(r.request)}</p>` : ''}${btn}</div>`;
 }
+const proofAskRows = rows => `<ul class="pi-asks">${rows.map(a => `<li class="${a.done ? 'ok' : ''}"><i>${a.done ? '✓' : '○'}</i><span>${esc(a.body)}<span class="sr"> (${a.done ? 'done' : 'not done'})</span></span></li>`).join('')}</ul>`;
+const proofAsksHtml = asks => asks && asks.length ? `<div class="pi-req"><b>What the customer asked for</b>${proofAskRows(asks)}</div>` : '';
+/* Type or paste what the customer wants changed. Resolves with the proof's list, or null when it was closed. */
+async function proofAskAdd(p) {
+  if (!(await proofWho())) return null;
+  let text = '', rows = null, problem = '';
+  for (;;) {
+    const ok = await ask({title: 'What does the customer want changed?', ok: 'Add to the list', html: `<p class="sub">${esc(p.title || '')}</p>
+      <label class="f">One change on each line<textarea class="i" id="ask-lines" rows="7" maxlength="20000" placeholder="Make the logo bigger&#10;UPC ends in 4, not 9">${esc(text)}</textarea></label>${problem ? `<p style="color:var(--red)" role="alert">${esc(problem)}</p>` : ''}`,
+      run: () => { text = $('#ask-lines').value.trim(); if (!text) throw new Error('Type at least one change.'); }});
+    if (!ok) return null;
+    try { rows = (await api(`/api/proofs/${p.id}/asks`, {method: 'POST', body: {text}})).asks; return rows; } catch (e) { problem = e.message; }
+  }
+}
+/* The customer sent a proof back: list the changes, start the next version with them, and open it. */
+async function proofChanges(p) {
+  if (!(await proofAskAdd(p))) return;
+  try {
+    const d = await api('/api/proofs/' + p.id);
+    if (!d.versions.some(v => v.state === 'draft')) {
+      const spec = BuilderLogic.startFrom(d).spec, z = LabelEngine.render(spec).size;
+      await api('/api/proofs/drafts', {method: 'POST', body: {proof_id: p.id, spec: {...spec, w: z.w, h: z.h}, base: null}});
+    }
+  } catch (e) { toast('The changes are saved, but the next version could not be started: ' + e.message, true); loadProofs(); return; }
+  proofRevise(p.id);
+}
 async function proofInboxOne(r) {
   const sig = JSON.stringify(r); if (sig === PT_ONE) return;
   PT_ONE = sig;
@@ -3186,12 +3221,12 @@ async function proofInboxOne(r) {
   }
   if (r.kind === 'awaiting') {
     $('#pi-one').innerHTML = `${head}<div class="pi-acts"><button class="btn primary" onclick="proofApproveOpen(${r.version_id}, ${esc(JSON.stringify(`${r.customer} ${r.item} · v${r.n}`))})">Mark approved</button>
-      <a class="btn" target="_blank" href="/api/proofs/versions/${r.version_id}/pdf">Open PDF</a><button class="btn" onclick="proofRevise(${r.id})">Revise</button>${job}${more}</div>
-      ${proofReqHtml(r, edit)}<iframe class="pi-pdf" title="Proof PDF" src="/api/proofs/versions/${r.version_id}/pdf#toolbar=0&navpanes=0&view=FitH"></iframe>`;
+      <a class="btn" target="_blank" href="/api/proofs/versions/${r.version_id}/pdf">Open PDF</a><button class="btn" onclick="proofChanges({id: ${r.id}, title: ${esc(JSON.stringify(`${r.customer} ${r.item}`))}})">Customer wants changes</button><button class="btn" onclick="proofRevise(${r.id})">Revise</button>${job}${more}</div>
+      ${proofAsksHtml(r.asks)}${proofReqHtml(r, edit)}<iframe class="pi-pdf" title="Proof PDF" src="/api/proofs/versions/${r.version_id}/pdf#toolbar=0&navpanes=0&view=FitH"></iframe>`;
     return;
   }
   $('#pi-one').innerHTML = `${head}<div class="pi-acts"><button class="btn primary" onclick="proofRevise(${r.id}, ${r.job_id || null})">Continue draft</button>${job}${more}<button class="btn danger" style="margin-left:auto" onclick="proofDeleteDraft(${x})">Delete draft</button></div>
-    ${r.waiting.length ? `<div class="pi-chip warn" style="display:inline-block">Waiting on the customer: ${esc(r.waiting.join(', '))}</div>` : ''}<div class="pi-art" id="pi-art" hidden></div>${proofReqHtml(r, edit)}`;
+    ${r.waiting.length ? `<div class="pi-chip warn" style="display:inline-block">Waiting on the customer: ${esc(r.waiting.join(', '))}</div>` : ''}<div class="pi-art" id="pi-art" hidden></div>${proofAsksHtml(r.asks)}${proofReqHtml(r, edit)}`;
   try {
     const [d, inlays] = await Promise.all([api('/api/proofs/' + r.id), api('/api/inlays')]);
     const v = d.versions.find(y => y.id === r.version_id);
@@ -3507,6 +3542,7 @@ function renderProof() {
       <button class="btn" onclick="proofPrint(this)" ${ok ? '' : 'disabled'}>Print</button>
       <button class="btn" onclick="proofOpenFolder()" ${v.pdf_path ? '' : 'disabled'}>Open folder</button>`}
       <button class="btn ${draft ? 'primary' : ''}" onclick="proofRevise()">${versions.some(x => x.state === 'draft') ? 'Continue draft' : 'Revise'}</button>
+      ${draft || v.state === 'superseded' ? '' : "<button class=\"btn\" onclick=\"proofChanges({id: PROOF.proof.id, title: PROOF.proof.customer + ' ' + PROOF.proof.item})\">Customer wants changes</button>"}
       ${draft ? `<button class="btn danger" onclick="proofDeleteDraft({...PROOF.proof, since: PROOF.proof.updated_at, version_id: ${v.id}, n: ${v.n}, only: ${versions.length === 1}})">Delete draft</button>` : ''}
       <button class="btn" onclick="proofFormOpen('version')">Add PDF</button>
       ${v.state === 'awaiting' ? '<button class="btn primary" onclick="proofApproveOpen()">Mark approved</button>' : ''}
@@ -3529,6 +3565,7 @@ function renderProof() {
     <dl class="kv">${kv('Description', p.description)}${kv('Client item code', p.client_item_code, 'data')}${kv('Size', size)}${kv('Inlay', p.inlay, 'data')}${kv('Type', PR_KIND[p.kind] || p.kind)}${n && n.due ? kv('Renew by', proofDay(n.due, today)) : ''}${PROOF.replaced_by ? kv('Replaced by', PROOF.replaced_by.customer + ' ' + PROOF.replaced_by.item) : ''}${proofPrintRows(v).map(([k, t]) => kv(esc(k), t)).join('')}</dl>
     <div class="pi-req"><b>Follow-up</b> <span class="sub">${esc(fu ? [fu.status, fu.owner, fu.next_date && 'next ' + proofDay(fu.next_date, today)].filter(Boolean).join(' · ') : 'None')}</span>
       ${fu && fu.note ? `<p>${esc(fu.note)}</p>` : ''}<button class="btn sm" style="margin-top:8px" onclick="proofFollow()">${fu ? 'Change' : 'Add a follow-up'}</button></div>${v ? proofReqHtml(v) : ''}
+    ${PROOF.asks.length ? `<div class="pi-req"><b>What the customer asked for</b>${proofAskGroups(PROOF.asks).map(g => `<div class="sub" style="margin-top:6px">${g.title}</div>${proofAskRows(g.rows)}`).join('')}</div>` : ''}
     <div class="pi-req"><b>Replaces another item</b> <span class="sub">${esc(PROOF.replaces ? PROOF.replaces.customer + ' ' + PROOF.replaces.item : 'None')}</span>
       <button class="btn sm" style="margin-top:8px" onclick="proofReplaces()">${PROOF.replaces ? 'Remove' : 'Choose'}</button></div>`;
   $('#pp-versions').innerHTML = `<h3 class="pp-h">Versions</h3>` + versions.map(x => {
@@ -3568,7 +3605,7 @@ function proofFollow() {
 async function proofRevise(id = PROOF.proof.id, pictureJob = null) {
   let d; try { d = await api('/api/proofs/' + id); } catch (e) { return toast(e.message, true); }   // the draft may have changed since the pane opened
   let s; try { s = BuilderLogic.startFrom(d); } catch (e) { return toast("This proof's saved label can't be read.", true); }
-  builderOpen({...s, title: `${d.proof.customer} ${d.proof.item}`, request: d.versions.find(v => v.id === s.versionId), pictureJob});
+  builderOpen({...s, title: `${d.proof.customer} ${d.proof.item}`, request: d.versions.find(v => v.id === s.versionId), asks: d.asks, canAsk: d.versions.some(v => v.state !== 'draft'), pictureJob});
 }
 async function proofPrint(btn) {
   btn.disabled = true;

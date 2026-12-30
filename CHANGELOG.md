@@ -17,6 +17,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Proof builder: pick the rewind orientation (print on the outside or inside of the roll, and which edge comes off first). The proof shows a picture of the customer's own label coming off the roll.
 - Proof builder: set the size of the numbers under a barcode. Click the barcode and press **Aa**. The bars keep their width.
 - Proofs: a large, very faint "RFID" (5%) in the middle of the proof page, behind everything else. It is on the proof only, not on the label.
+- Proofs: **Customer wants changes** on a proof keeps a list of what the customer asked for. Type or paste it, one change on each line. It opens the next version with the list beside the label, to tick off as you go. **Make PDF** asks first if a line is still open, and that line stays on the list for the next version. The proof's details show what was asked for and which version it was done in. The list is never printed on the proof.
 - Jobs: **Change proof** in a job swaps its proof for another one, and moves the old PDF to Replaced in the job's Proof folder so it isn't used by mistake. **Revise proof** opens the job's proof in the builder to change what is on it.
 
 ### Changed

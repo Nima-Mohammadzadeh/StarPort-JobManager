@@ -1,5 +1,6 @@
 """Seeds the demo database through the app's own API (test client), so the data is realistic.
 A call the app refuses is printed as FAILED, and the script then ends with an error so it can't go unnoticed."""
+import json
 import io
 import os
 import sys
@@ -282,6 +283,17 @@ if made:
     proof_library.file_draft(db, made["version_id"], made["spec"], tiny_pdf(["Northwind Retail", "Shelf talker", "NW-20", "036000200034"]),
                              "Dana", datetime.now())
     db.commit(); db.close()
+# The customer sent one back with changes: the next version is under way, with one of them done.
+tag = built("Northwind Retail", "036000200041", "Winter hang tag", "NW-21")
+if tag:
+    db = A.get_db()
+    proof_library.file_draft(db, tag["version_id"], tag["spec"], tiny_pdf(["Northwind Retail", "Winter hang tag", "NW-21", "036000200041"]),
+                             "Dana", datetime.now())
+    db.commit(); db.close()
+    asked = post(f"/api/proofs/{tag['proof_id']}/asks", {"text": "- Make the logo bigger\n- UPC ends in 4, not 9\n- Move the size to the right"},
+                 headers={"X-Operator": "Dana"})
+    post("/api/proofs/drafts", {"proof_id": tag["proof_id"], "spec": json.loads(tag["spec"]), "base": None,
+                                "asks": {str(asked["asks"][0]["id"]): True} if asked else None}, headers={"X-Operator": "Dana"})
 # Follow-ups: one due today, and a tracked item that has no proof yet.
 first = (c.get("/api/proofs/followups?scope=all&q=Northwind").get_json()["rows"] or [{}])[0]
 post("/api/proofs/followups", {"proof_id": first.get("proof_id"), "rev": 0, "status": "Sent to customer", "owner": "Dana",

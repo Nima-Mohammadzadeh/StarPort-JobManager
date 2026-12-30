@@ -94,7 +94,22 @@
     if (p.has) return {text: p.older ? 'The template was changed after this picture was made.' : '', make: false};
     return {text: p.why ? 'No picture: ' + p.why : p.can_make ? 'There is no picture of this template yet.' : '', make: p.can_make};
   }
-  return {hexOf, blank, specFromProof, startFrom, readSpecFile, pdfBlock, withFont, history, pictureText};
+  /* The changes the customer asked for that are not in a PDF yet, each with `done` as it is ticked on this screen.
+     had: the list as it was here. A tick that isn't saved yet is kept. */
+  function askList(rows, had = []) {
+    return (rows || []).filter(r => !r.filed_id).map(r => {
+      const h = had.find(x => x.id === r.id), mine = !!h && h.done !== !!h.done_at;
+      return {...r, done: mine ? h.done : !!r.done_at};
+    });
+  }
+  /* The ticks to save with the label: {id: done} for the ones that changed, or null. */
+  function askTicks(asks) {
+    const c = asks.filter(a => a.done !== !!a.done_at);
+    return c.length ? Object.fromEntries(c.map(a => [a.id, a.done])) : null;
+  }
+  const askOpen = asks => asks.filter(a => !a.done);
+  const stillOpen = n => `${n} change${n === 1 ? ' is' : 's are'} still open`;
+  return {askList, askTicks, askOpen, stillOpen, hexOf, blank, specFromProof, startFrom, readSpecFile, pdfBlock, withFont, history, pictureText};
 });
 
 /* ---------------------------------------------------------------- the screen ---------------------------------------------------------------- */
@@ -105,18 +120,18 @@ if (typeof document !== 'undefined') (function () {
   const STD_SERIAL = '26000000001', STEPS = ['', 'Label', 'Encoding', 'Review and proof'];
   /* B: the open label. saved is the label as last saved or opened (null: never), base the draft text the server has. */
   let B = null, R = null, INLAYS = [], PANTONE = [], HOST_FONTS = [], HIST = null, qrAsked = false, allInlays = false;
-  const text = () => JSON.stringify(B.spec), dirty = () => !!B && text() !== B.saved;
+  const text = () => JSON.stringify(B.spec), dirty = () => !!B && (text() !== B.saved || !!L.askTicks(B.asks));
   const fonts = window.LabelFonts, render = spec => L.withFont(E.render(spec), E.fontsUsed(spec), fonts.ready), fontCss = spec => E.fontsUsed(spec).map(fonts.css).join('');
   const F = () => B.spec.fields, inlayRow = () => INLAYS.find(i => i.name === F().inlay) || {};
   const options = (list, cur) => list.map(([v, t]) => `<option value="${esc(v)}"${String(v) === String(cur) ? ' selected' : ''}>${esc(t)}</option>`).join('');
 
   /* ---------- open, leave, save ---------- */
   function builderSpec() { const s = E.cleanSpec(B.spec), z = E.render(s).size; return {...s, w: z.w, h: z.h}; }
-  async function builderOpen({proofId = null, versionId = null, spec = null, base = null, title = '', request = null, jobId = null, pictureJob = jobId} = {}) {
-    const b = {proofId, versionId, base, title, jobId, spec: spec ? E.cleanSpec(spec) : L.blank(), step: 1, touched: new Set(), visited: new Set(), busy: false};
+  async function builderOpen({proofId = null, versionId = null, spec = null, base = null, title = '', request = null, asks = [], canAsk = false, jobId = null, pictureJob = jobId} = {}) {
+    const b = {proofId, versionId, base, title, jobId, spec: spec ? E.cleanSpec(spec) : L.blank(), step: 1, touched: new Set(), visited: new Set(), busy: false, asks: L.askList(asks), canAsk};
     b.saved = JSON.stringify(b.spec);
     B = b; allInlays = false; HIST = L.history(); editor.reset(); sizeMsg(''); say(''); lock(false); sheet(false);
-    showView('proofbuilder'); fillForm(); showStep(1); showRequest(request); el('pic').hidden = true;
+    showView('proofbuilder'); fillForm(); showStep(1); showRequest(request); showAsks(); el('pic').hidden = true;
     if (pictureJob) showPicture(b, pictureJob);
     window.scrollTo(0, 0);
     fonts.list().then(() => { if (B === b) fillFonts(); }).catch(() => {});
@@ -129,6 +144,29 @@ if (typeof document !== 'undefined') (function () {
     const html = r && window.proofReqHtml ? window.proofReqHtml(r) : '';
     el('req').hidden = !html; el('req').innerHTML = html;
   }
+  /* What the customer wants changed, beside the label while it is revised. Ticks are saved with the label; lines are added and
+     taken off at once. canAsk: the customer has seen a version of this proof. */
+  function showAsks() {
+    const a = B.asks, box = el('asks'), done = a.length - L.askOpen(a).length, day = a.length && window.proofDay ? window.proofDay(a[0].added_at, localIso()) : '';
+    box.hidden = !B.canAsk && !a.length;
+    box.innerHTML = box.hidden ? '' : `<div class="pb-askhead"><b>What the customer asked for</b>${a.length ? `<span class="pb-hint">${day ? `Asked ${esc(day)}, ` : ''}${done} of ${a.length} done</span>` : ''}</div>
+      ${a.length ? `<ul>${a.map(x => `<li><label><input type="checkbox" data-ask="${x.id}"${x.done ? ' checked' : ''}><span>${esc(x.body)}</span></label><button type="button" class="btn quiet sm" data-askdel="${x.id}" title="Take this line off the list" aria-label="Take off the list: ${esc(x.body)}">✕</button></li>`).join('')}</ul>` : ''}
+      <button type="button" class="btn sm" id="pb-askadd">${a.length ? 'Add a change' : 'Add what the customer asked for'}</button>`;
+  }
+  el('asks').addEventListener('change', e => {
+    const a = B && B.asks.find(x => String(x.id) === e.target.dataset.ask); if (!a) return;
+    a.done = e.target.checked; const id = e.target.dataset.ask; showAsks(); showState();
+    const box = el('asks').querySelector(`[data-ask="${id}"]`); if (box) box.focus({preventScroll: true});
+  });
+  el('asks').addEventListener('click', async e => {
+    const btn = e.target.closest('button'), b = B; if (!btn || !b || b.busy) return;
+    e.stopPropagation();
+    const show = rows => { b.asks = L.askList(rows, b.asks); if (B === b) { showAsks(); showState(); } };
+    if (btn.id === 'pb-askadd') { const rows = await window.proofAskAdd({id: b.proofId, title: b.title}); if (rows) show(rows); return; }
+    const a = b.asks.find(x => String(x.id) === btn.dataset.askdel);
+    if (!a || !await ask({title: 'Take this line off the list?', text: a.body, ok: 'Take off'}) || !(await proofWho())) return;
+    try { show((await api('/api/proofs/asks/' + a.id, {method: 'DELETE'})).asks); } catch (x) { toast(x.message, true); }
+  });
   /* What the job's template prints, to copy from. BarTender may still be making the picture, so look again for a while. */
   async function showPicture(b, job, tries = 0) {
     let p; try { p = await api(`/api/jobs/${job}/label-picture`); } catch (e) { return; }
@@ -148,7 +186,7 @@ if (typeof document !== 'undefined') (function () {
     if (dirty()) {
       const b = B;
       ask({title: 'Leave without saving?', text: 'Your changes to this label will be lost.', ok: 'Leave without saving', danger: true})
-        .then(yes => { if (yes && B === b) { b.saved = text(); go(); } });
+        .then(yes => { if (yes && B === b) { b.saved = text(); b.asks = []; go(); } });
       return false;
     }
     if (B && B.proofId && window.proofsSelect) window.proofsSelect('p' + B.proofId);
@@ -161,13 +199,13 @@ if (typeof document !== 'undefined') (function () {
   async function save() {
     if (!F().customer.trim()) { showStep(3); goTo('customer'); say('Enter the customer to save this.'); return false; }
     if (!(await proofWho()) || !B) return false;
-    const b = B, sent = text();
+    const b = B, sent = text(), ticks = L.askTicks(b.asks);
     let again = false;
     lock(true); say('Saving…', false);
     try {
-      const d = await api('/api/proofs/drafts', {method: 'POST', body: {proof_id: b.proofId, spec: builderSpec(), base: b.base, ...(b.jobId ? {job_id: b.jobId} : {})}});
-      Object.assign(b, {proofId: d.proof_id, versionId: d.version_id, base: d.spec, saved: sent, title: b.title || 'Draft'});
-      if (B === b) say(''); return B === b;
+      const d = await api('/api/proofs/drafts', {method: 'POST', body: {proof_id: b.proofId, spec: builderSpec(), base: b.base, ...(b.jobId ? {job_id: b.jobId} : {}), ...(ticks ? {asks: ticks} : {})}});
+      Object.assign(b, {proofId: d.proof_id, versionId: d.version_id, base: d.spec, saved: sent, title: b.title || 'Draft', asks: L.askList(d.asks)});
+      if (B === b) { say(''); showAsks(); } return B === b;
     } catch (e) {
       if (B !== b) return false;
       say(e.message);
@@ -181,7 +219,7 @@ if (typeof document !== 'undefined') (function () {
     if (B !== b) return false;
     if (d.versions.some(v => v.state === 'draft')) { say('This customer already has a proof for that item, and it already has a draft. Open that proof to continue the draft.'); return false; }
     if (!await ask({title: 'Save as a new version?', text: 'This customer already has a proof for that item. This label becomes its next version.', ok: 'Save new version'}) || B !== b) return false;
-    b.proofId = id; return true;
+    b.proofId = id; b.asks = L.askList(d.asks); b.canAsk = true; showAsks(); return true;
   }
   async function builderSave() { if (await save()) toast('Draft saved'); }
   async function builderMakePdf() {
@@ -189,7 +227,7 @@ if (typeof document !== 'undefined') (function () {
     if (!(await proofWho()) || !B || B.busy) return;
     if ((dirty() || !B.versionId) && !(await save())) return;
     const b = B, spec = E.cleanSpec(b.spec), r = render(spec);
-    if (L.pdfBlock(r)) return;
+    if (L.pdfBlock(r) || !(await asksDone(b))) return;
     lock(true); say('Making the PDF…', false);
     try {
       const d = await api(`/api/proofs/versions/${b.versionId}/make-pdf`, {method: 'POST',
@@ -197,6 +235,16 @@ if (typeof document !== 'undefined') (function () {
       toast(`Proof ${d.pf_number} made`);
       if (B === b) showView('proofs');
     } catch (e) { if (B === b) { lock(false); say(e.message); } else toast(e.message, true); }
+  }
+  /* Asks before a PDF is made with a change still open. Another PC may have added one since the proof was opened. */
+  async function asksDone(b) {
+    try { b.asks = L.askList((await api(`/api/proofs/${b.proofId}/asks`)).asks, b.asks); } catch (e) { /* then the list as it is here */ }
+    if (B !== b) return false;
+    showAsks(); showState();
+    const open = L.askOpen(b.asks);
+    if (!open.length) return true;
+    return await ask({title: L.stillOpen(open.length), danger: true, ok: 'Make PDF anyway',
+      html: `<ul class="pb-asklist">${open.map(a => `<li>${esc(a.body)}</li>`).join('')}</ul><p>What is still open stays on the list for the next version.</p>`}) && B === b && !b.busy;
   }
   async function openFile(input) {
     const file = input.files[0]; input.value = '';
@@ -407,7 +455,7 @@ if (typeof document !== 'undefined') (function () {
     const block = R ? L.pdfBlock(R) : '', d = dirty();
     el('title').textContent = B.title || 'New proof';
     el('state').textContent = d ? 'Unsaved changes' : B.versionId ? 'Saved' : '';
-    el('save').disabled = B.busy; el('pdf').disabled = B.busy || !!block; el('pdfwhy').textContent = block;
+    el('save').disabled = B.busy; el('pdf').disabled = B.busy || !!block; el('pdfwhy').textContent = block || (L.askOpen(B.asks).length ? L.stillOpen(L.askOpen(B.asks).length) + '.' : '');
   }
   function errLine(i) {
     const id = i.id + '-err'; let m = document.getElementById(id);
