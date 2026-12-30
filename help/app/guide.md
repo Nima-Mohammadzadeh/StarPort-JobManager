@@ -42,9 +42,18 @@ Click a job to open it on the right.
 - The main button is the job's next step.
 - Completing a job with rolls not done? Pick **Mark rolls complete** or **Leave not complete**. **✕** goes back.
 - **Edit** changes the ticket details.
-- **⋯** has Put on hold, Print roll sheet, Add data, Add to priority, Archive and Set status.
+- **⋯** has Put on hold, Print roll sheet, Whole job in one PDF, Add data, Add to priority, Archive and Set status.
 - **Notes** are for the next person. Tick **Important** to show one at the top of Roll tracking.
 - **Files** has the job's files. Click a path to copy it for BarTender.
+
+### Whole job in one PDF {#job-record}
+
+For questions about an old order. Open the job, press **⋯**, then **Whole job in one PDF**. The file is saved to this PC's downloads.
+
+- **Our record** has everything: proof and approval, checks, rolls, serials, holds, notes and changes, with names. It is marked internal. Don't send it to a customer.
+- **Customer copy** has the order, approved proof, sample check and complete rolls. It has no company name and none of our names, printers, notes or changes.
+- **Not recorded** means the app has nothing on it. Older jobs have more of these.
+- The proof is left out of the customer copy when the app can't tell it is this customer's approved one. The window says so first.
 
 ### Create a job {#new-job}
 

@@ -3832,6 +3832,7 @@ function jpActions(job, rolls, hasProof) {
     job.status === 'Complete' && primary && primary.track ? 'reopen' : null,
     'roll_sheet',
     hasProof ? 'print_proof' : null,
+    'job_record',
     archived ? null : job.upc || job.data_sheet ? 'add_data' : 'add_sheet',
     job.status !== 'Cancelled' && rolls.some(r => (r.status === 'complete' || r.status === 'verified') && (r.epc_start || job.data_sheet)) ? 'certificate' : null,
     archived ? null : job.priority_rank ? 'priority_remove' : 'priority_add',
@@ -3856,6 +3857,7 @@ function renderDrawer(keepRoll) {
     reopen: `<button class="btn sm" onclick="setStatus('In Progress')">Reopen job</button>`,
     roll_sheet: `<button class="btn sm" onclick="window.open('/jobs/${j.id}/roll-sheet?print=1','_blank')" ${rolls.length ? '' : 'disabled'}>Print roll sheet</button>`,
     print_proof: `<button class="btn sm" onclick="jobProofPrint(this)">Print proof</button>`,
+    job_record: `<button class="btn sm" onclick="jobRecord(CURRENT.job)">Whole job in one PDF</button>`,
     add_data: `<button class="btn sm" onclick="openAddData()">Add data</button>`,
     add_sheet: `<button class="btn sm" onclick="openJobSheet()">Add data sheet…</button>`,
     certificate: `<button class="btn sm" onclick="certificate(CURRENT.job)">Encoding certificate</button>`,
@@ -4266,6 +4268,26 @@ async function certificate(j) {
     const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = c.file_name;
     a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
     toast(`Saved to this PC's downloads: ${c.file_name}`);
+  } catch (e) { toast(e instanceof TypeError ? 'The host PC did not answer. Try again.' : e.message, true); }
+}
+/* The whole job in one PDF: say what each copy holds and leaves out, then save it on this PC. */
+async function jobRecord(j) {
+  let c; try { c = await api(`/api/jobs/${j.id}/record`); } catch (e) { return toast(e.message, true); }
+  const warn = t => `<div class="warnbox" style="margin:6px 0 0">${esc(t)}</div>`;
+  const pick = (v, name, text, notes, off) => `<label style="display:flex;gap:9px;align-items:flex-start"><input type="radio" name="rec-copy" value="${v}" ${v === 'ours' ? 'checked' : ''} ${off ? 'disabled' : ''} style="margin-top:3px">
+    <span><b>${name}</b><br><span class="sub">${text}</span>${notes.map(warn).join('')}</span></label>`;
+  const html = `<div class="stack">
+    ${pick('ours', 'Our record', 'The proof and its approval, checks, rolls, serials, holds, notes and every change, with names. For audits. Not for customers.', c.proof_missing ? [`The proof won't be in it. ${c.proof_missing}.`] : [])}
+    ${pick('customer', 'Customer copy', 'The order, approved proof, sample check and complete rolls. No company name, and none of our names, printers, notes or changes.', c.customer_no ? [c.customer_no] : c.customer_leaves_out, c.customer_no)}</div>`;
+  let customer = false;
+  if (!await ask({title: 'Whole job in one PDF', html, ok: 'Save PDF', run: () => { customer = $('#ask-body input[value=customer]').checked; }})) return;
+  toast('Making the PDF…');
+  try {
+    const r = await fetch(`/jobs/${j.id}/record.pdf${customer ? '?copy=customer' : ''}`);
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'The PDF could not be made. Try again.');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = customer ? c.customer_file_name : c.file_name;
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    toast(`Saved to this PC's downloads: ${a.download}`);
   } catch (e) { toast(e instanceof TypeError ? 'The host PC did not answer. Try again.' : e.message, true); }
 }
 async function deleteJob() {

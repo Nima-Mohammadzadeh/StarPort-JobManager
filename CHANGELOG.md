@@ -21,6 +21,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - On that copy, mark the rolls you finish. They are kept on that PC. When Job Manager is back it shows them for a check, then saves them as done with your name and the time.
 - When Job Manager stops answering, the screens offer that copy. Settings, This PC has its address to bookmark.
 - Closeout report: when a job is completed, its report opens already written, with the customer PO, ticket, start and stop numbers, added labels and notes. Read it, fix anything and press Copy for email. A copy is kept with the job, and the job says so if something changes after that.
+- Whole job in one PDF, in the job's ⋯ menu: the proof and its approval, the checks, every roll with its times, names and printer, serial ranges, holds, notes and every change, with the proof itself at the end. It is marked internal. Where something was never recorded, it says so.
+- The same window makes a customer copy: the order, approved proof, sample check and complete rolls. It leaves out our company name, names, printers, notes and changes, and tells you first if the proof or a roll is left out.
 
 ## [4.3.0] - 2026-12-29
 
