@@ -42,7 +42,6 @@ function dayApply(saved) {
   PERSON_KEYS.forEach(k => k in saved ? lsSet(k, saved[k]) : dayDrop(k));
   setTheme(lsGet('jm-theme') || 'ocean');
   ['jm-theme', 'jm-theme-light', 'jm-theme-dark'].forEach(k => { if (!(k in saved)) dayDrop(k); });   // setTheme writes them
-  leaveView();                                            // a saved view was the person before's choice
   STATUS_FILTER = savedFilter('status', FILTERS, 'all'); FLOOR_FILTER = savedFilter('floor_filter', FFILTERS, 'running');
   GROUP_BY = pref('group', 'customer'); DENSITY = pref('density', 'compact');
   try { COLLAPSED = new Set(JSON.parse(pref('collapsed', '[]'))); } catch (_) { COLLAPSED = new Set(); }
