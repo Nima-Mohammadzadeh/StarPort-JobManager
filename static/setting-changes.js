@@ -13,7 +13,11 @@ function settingWords(v) {
 function settingParts(c) {
   if (c.hidden) return [['changed (the value is never shown)', false]];
   if (!c.list) return [[settingWords(c.old) + ' to ', false], [settingWords(c.new), true]];
-  const day = d => typeof d !== 'object' || !d ? String(d) : `${d.name || 'Closed'} (${d.from}${d.to && d.to !== d.from ? ' to ' + d.to : ''})`;
+  const day = d => {
+    if (typeof d !== 'object' || !d) return String(d);
+    const about = [d.kind === 'overtime' ? 'overtime' : 'closed', d.shift && d.shift !== 'both' ? d.shift + ' shift' : '', d.from + (d.to && d.to !== d.from ? ' to ' + d.to : '')];
+    return (d.name ? d.name + ' ' : '') + '(' + about.filter(Boolean).join(', ') + ')';
+  };
   const names = v => {
     if (typeof v === 'string' && v.startsWith('[')) { try { v = JSON.parse(v); } catch (_) {} }
     return Array.isArray(v) ? v.map(day) : String(v || '').split('\n').filter(Boolean);

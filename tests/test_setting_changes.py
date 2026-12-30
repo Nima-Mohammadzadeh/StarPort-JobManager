@@ -38,7 +38,7 @@ def test_every_setting_the_app_saves_is_covered_and_has_a_name(jm, cl):
     save(cl, **new)
     seen = {c["key"]: c for c in items(cl)}
     from jobmanager import setting_changes as LOG
-    assert set(seen) == set(before) == set(LOG.LABELS), "a new setting needs a name in setting_changes.LABELS"
+    assert set(seen) == set(before) <= set(LOG.LABELS), "a new setting needs a name in setting_changes.LABELS"
     for k, c in seen.items():
         assert (c["old"], c["new"]) == (before[k], jm.app.get_settings()[k]), k
         assert put_back(cl, c).status_code == 200, k

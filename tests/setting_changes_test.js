@@ -27,8 +27,11 @@ test('a list says which names came and went', () => {
 });
 test('closed days are named with their dates', () => {
   const xmas = {from: '2026-12-25', to: '2026-12-25', name: 'Christmas'}, shut = {from: '2027-07-01', to: '2027-07-05', name: ''};
-  assert.strictEqual(words({list: true, old: [xmas], new: [xmas, shut]}), 'added Closed (2027-07-01 to 2027-07-05)');
-  assert.strictEqual(words({list: true, old: JSON.stringify([xmas]), new: '[]'}), 'removed Christmas (2026-12-25)');
+  assert.strictEqual(words({list: true, old: [xmas], new: [xmas, shut]}), 'added (closed, 2027-07-01 to 2027-07-05)');
+  assert.strictEqual(words({list: true, old: JSON.stringify([xmas]), new: '[]'}), 'removed Christmas (closed, 2026-12-25)');
+  const late = {from: '2027-01-09', to: '2027-01-09', name: 'Big order', kind: 'overtime', shift: 'night'};
+  assert.strictEqual(words({list: true, old: [], new: [late]}), 'added Big order (overtime, night shift, 2027-01-09)');
+  assert.strictEqual(words({list: true, old: [late], new: [{...late, shift: 'day'}]}), 'Big order (overtime, night shift, 2027-01-09) to Big order (overtime, day shift, 2027-01-09)');
 });
 test('a hidden value is never in the words', () => {
   assert.ok(!words({hidden: true, old: 'abc', new: 'def'}).match(/abc|def/));
