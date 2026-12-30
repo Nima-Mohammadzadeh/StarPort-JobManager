@@ -3922,13 +3922,13 @@ function renderDrawer(keepRoll) {
   const fold = (key, title, right, body) => `<details class="d-sec d-fold" ${FOLD[key] ? 'open' : ''} ontoggle="FOLD.${key}=this.open"><summary><span>${title}</span>${right ? `<span class="r">${right}</span>` : ''}</summary><div class="d-fold-body">${body}</div></details>`;
   let h = '<div class="jm-col">' + jobWarnHtml(j.id);
   if (j.folder_path && !folder_exists) h += `<div class="warnbox">The job folder can't be reached from the server right now.</div>`;
-  h += qpJobEarlier(j, CURRENT.problems);
+  h += qpJobEarlier(j, CURRENT.quality);
   if (j.notes) h += `<div class="ticketnote"><b>Notes from the ticket</b>${esc(j.notes)}</div>`;
 
   if (CURRENT.proof) h += `<section class="d-sec"><h3 class="pp-h">Proof</h3>${jobProofHtml(CURRENT.proof)}</section>`;
 
   h += fold('notes', `Notes <span class="cnt">${CURRENT.notes.length}</span>`, '', `${composerHtml('d', rolls)}<div id="d-notes">${notesHtml(CURRENT.notes)}</div>`);
-  h += fold('quality', `Quality problems <span class="cnt">${CURRENT.problems.here.length}</span>`, '', qpJobHtml(CURRENT.problems));
+  h += fold('quality', `Quality problems <span class="cnt">${CURRENT.quality.here.length}</span>`, '', qpJobHtml(CURRENT.quality));
 
   const info = j.job_type === 'special' ? [
     kv('Quantity', fmt(j.quantity), 'num'), kv('Overage', j.overage_pct ? '+' + j.overage_pct + '%' : 'None'), kv('Labels per roll', fmt(j.lpr), 'num'),
@@ -6502,7 +6502,7 @@ function renderWork() {
         <button class="btn" onclick="window.open('/jobs/${j.id}/roll-sheet?print=1','_blank')" ${rolls.length ? '' : 'disabled'}>Print roll sheet</button>
         <button class="btn" onclick="openJob(${j.id})">Job details</button></div>
       ${holdBand(j, "workStatus('On Hold')")}${proofBand(j)}${templateBand(j)}
-      <div class="wh-l2">${importantNotesHtml()}</div>${qpJobEarlier(j, WORK.problems)}
+      <div class="wh-l2">${importantNotesHtml()}</div>${qpJobEarlier(j, WORK.quality)}
     </div>
     <div class="w-body2">
       <div class="w-rolls">${listHtml}</div>${rolls.length ? '' : rollPanelBox(null)}

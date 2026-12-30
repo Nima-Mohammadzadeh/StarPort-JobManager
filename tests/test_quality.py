@@ -39,7 +39,7 @@ def test_a_problem_keeps_its_job_and_everything_typed(jm, cl):
             owner="Sam", follow_up_by="2027-01-05", ref="fault:12")
     assert (p["ticket"], p["customer"], p["upc"], p["job_number"], p["rolls"]) == ("T1", "Acme", job["upc"], job["job_number"], "2, 1")
     assert (p["status"], p["owner"], p["follow_up_by"], p["ref"], p["created_by"]) == ("open", "Sam", "2027-01-05", "fault:12", "Sam")
-    assert [x["id"] for x in cl.get(f"/api/jobs/{job['id']}").get_json()["problems"]["here"]] == [p["id"]]
+    assert [x["id"] for x in cl.get(f"/api/jobs/{job['id']}").get_json()["quality"]["here"]] == [p["id"]]
     feed = cl.get("/api/activity").get_json()["items"][0]
     assert (feed["kind"], feed["actor"], feed["message"]) == ("quality", "Sam", "Acme T1 quality problem logged: Barcode too light")
 
@@ -88,7 +88,7 @@ def test_earlier_problems_rank_by_how_close_they_are(jm, cl):
 def test_a_job_shows_earlier_problems_from_other_jobs_only(jm, cl):
     a, b = jm.job(1)["job"]["id"], jm.job(2)["job"]["id"]
     p = log(cl, job_id=a)
-    see = lambda j: [x["id"] for x in cl.get(f"/api/jobs/{j}").get_json()["problems"]["earlier"]["problems"]]
+    see = lambda j: [x["id"] for x in cl.get(f"/api/jobs/{j}").get_json()["quality"]["earlier"]["problems"]]
     assert see(a) == [] and see(b) == [p["id"]]
     p = change(cl, p, status="removed")
     assert see(b) == [] and earlier(cl, customer="Acme") == []

@@ -2295,9 +2295,9 @@ def api_job_detail(job_id):
         job["ready"] = _ready_view(conn, job)
         job["old_template"] = JTPL.view(conn, job, JTPL.look_at(conn, _tpl_root(), job))
         proof = PJOBS.for_pane(conn, job, datetime.now())
-        problems = QUALITY.on_job(conn, job)
+        quality = QUALITY.on_job(conn, job)
     RIBBON.with_ribbon(job)
-    return jsonify({"job": job, "proof": proof, "problems": problems, "rolls": rolls, "notes": notes, "files": _list_files(job["folder_path"]),
+    return jsonify({"job": job, "proof": proof, "quality": quality, "rolls": rolls, "notes": notes, "files": _list_files(job["folder_path"]),
                     "total_qty": total, "additions": additions, "serial_ranges": ranges,
                     "end_serial": ranges[-1]["end"] if ranges else None,
                     "folder_exists": bool(job["folder_path"] and os.path.isdir(job["folder_path"]))})
