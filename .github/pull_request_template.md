@@ -2,10 +2,17 @@
 <!-- 1-3 lines: what changed and why. -->
 
 ## What users will see
-<!-- What changes for operators on screen. Write "Nothing" if it's internal. -->
+<!-- List every change in detail: what it does, which screen or button, its limits and messages.
+     One ### heading per change when there are several. Write "Nothing" if it's internal. -->
+
+## Behind the screens
+<!-- Database tables and version, settings, folders, new files. Delete this section if there are none. -->
+
+## What does not change
+<!-- What a reviewer would worry about: serials, EPCs, data files, backups. Delete this section if it's obvious. -->
 
 ## Tested
-<!-- What you ran and the result. -->
+<!-- What you ran and the result, and what was not tested. -->
 
 ## Changelog
 - [ ] Line added under **Unreleased** in `CHANGELOG.md`
