@@ -13,6 +13,12 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Jobs: press a data file under Files to look inside it: its first and last rows, how many rows it has and its serials. It only reads, so there is no need to open the file in Excel. **Download a copy** is in the same window.
+
+### Fixed
+- Roll tracker from data file: a spreadsheet that gives the wrong size for its own sheet is read to the end. Before, rows past that size were left out.
+
 ## [4.3.0] - 2026-12-29
 
 ### Added
