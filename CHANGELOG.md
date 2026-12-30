@@ -93,6 +93,12 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Where is my order? A look-only page at `/orders` for Customer Service, Scheduling and Sales: type a PO, ticket or customer and see where it is, how many rolls are done, and why it is on hold. Copy its address in Tools > Where is my order?
 - Tools: Customer items. Import a customer's items from Excel or CSV: UPC, description, label size, inlay, item code, template and proof. You say which column is which, and see what will change before it is saved.
 - New job: pick an item from the customer's list and it fills in, even the first time it runs. A UPC that isn't on their list gets a warning, here and in Batch add. Customers without a list work as before.
+- Job Manager has its own window on the host PC instead of a command window: whether it is running, the address for other PCs, and buttons to open, stop, restart and update it. `run.bat` opens it. Stopping lets saves finish first. Closing the window can leave Job Manager running.
+- A Job Manager icon on the desktop. The host PC gets it by itself the first time the Job Manager window opens, and it starts the app. Other PCs get it with **Put the icon on this PC's desktop** in Settings > This PC.
+- **Who's on this PC today?** Each PC asks once a day. That name is filled in for the day, shows at the top with a press to switch, and brings the person's own theme, filters and list layout, on any PC. It can be skipped, or turned off on a PC only one person uses.
+- A logo, on the window, the browser tab, the side menu and the desktop shortcuts.
+- One address that stays the same: `http://<host PC name>:5050` keeps working when the host PC's IP address changes. The Job Manager window shows it, and Settings > This PC shows it with a check that it opens on that PC.
+- `config.ini` `[server]` `address` for a name IT gives the app. Blank uses the host PC's name.
 
 ### Changed
 - Proof builder: text made bigger or smaller on the label grows from its middle, so centered text stays centered.
@@ -107,6 +113,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Adding a template to a job no longer overwrites a different file with the same name. The old one is kept in the Print folder, under _Previous versions.
 - Templates: the page opens as a short list with every template closed. Click one to open its picture, details and buttons right under it, and click it again to close it. **Previews** still shows the pictures as cards.
 - Settings: saving sends only what you changed on that PC, so it no longer overwrites a setting someone else changed while your screen was open.
+- The desktop shortcut setup uses that address when it opens on the PC, and otherwise the address in use. Shortcuts made before keep the old address until the setup is run again.
 
 ### Fixed
 - Settings, Inlays: the inlays that 4.2.0 listed twice, turned the other way or under a second name, are listed once. One that a job, a proof or the stock list uses stays, and so does one you changed. AD SONIC M830 has its drawing.

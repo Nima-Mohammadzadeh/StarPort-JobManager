@@ -15,7 +15,7 @@ BLOCKED = [
     "python app.py", "python3 ./app.py", "py -3 app.py", "python -u app.py", "cd /c/JobManager && python app.py",
     "FOO=1 nohup python app.py &", "timeout 5 python app.py", "python -m app", "flask --app app run",
     'python -c "import app"', "python - <<'EOF'\nimport app\nEOF", 'echo "$(python app.py)"',
-    "./run.sh", "bash run.sh", "run.bat", r".\run.bat", r"& .\update.bat", "cmd /c update.bat", "cmd //c revert.bat",
+    "python launcher.py", "./run.sh", "bash run.sh", "run.bat", r".\run.bat", r"& .\update.bat", "cmd /c update.bat", "cmd //c revert.bat",
     'powershell -Command ".\\run.bat"', "bash -c 'python app.py'", "Start-Process run.bat",
     "bash <<EOF\n./run.sh\nEOF",
     "python seed_serials.py", "python import_old.py", "python restore_backup.py --latest", "new_install.bat",

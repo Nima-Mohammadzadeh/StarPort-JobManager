@@ -4,7 +4,7 @@ Job Manager keeps track of each job, its serial numbers and its rolls. Pick a to
 
 ### Find a job {#jobs}
 
-Type a ticket number, customer or UPC in the search box on **Jobs**, then click the job. The status you filter by is remembered on this PC. **Show all jobs** clears it when the list is empty.
+Type a ticket number, customer or UPC in the search box on **Jobs**, then click the job. The status you filter by is remembered for you. **Show all jobs** clears it when the list is empty.
 
 The job's main button is the next step: **Start job**, **Roll tracking**, then **Mark complete** once every roll is done. To reopen a completed job, choose **⋯ > Reopen job**.
 
@@ -624,7 +624,7 @@ Mostly for the Encoding Lead.
 |---|---|
 | Backups | Back up now, check the latest backup, and the schedule |
 | Printers | Printer names for Roll tracking, labels between cleanings, and the checks before a roll starts |
-| This PC | Your name, roll sheet printing, Open folder setup and the job list for when the app is down |
+| This PC | Your name and the daily question, the address and desktop icon, roll sheet printing, Open folder setup and the job list for when the app is down |
 | Appearance | Themes |
 | Encoder names | The names encoders pick in Roll tracking and New job |
 | Notices | A line that shows at the top of every PC, and who has seen it |
@@ -637,3 +637,5 @@ Mostly for the Encoding Lead.
 | Import old app | Bringing data over from the old app |
 
 **Changes** covers Backups, Printers, Encoder names and Shared settings. **Put back** returns the old value for everyone, and is listed as a change too. For printers and encoder names only the newest change can be put back, so names added later aren't lost. The name is the one set on that PC. Stock list changes are in the activity list on **Jobs**.
+
+**Who's on this PC today?** Each PC asks once a day. Press your name and it is filled in wherever the app needs one. Your theme, filters and list layout come with you to any PC. Your name shows at the top of every screen; press it to switch when someone else takes over. **Skip for today** leaves the name empty. It is not a login and has no password. On a PC only you use, tick **It's always me on this PC**, or turn the question off in **Settings > This PC**.

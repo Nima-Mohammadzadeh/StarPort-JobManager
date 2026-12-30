@@ -5,7 +5,12 @@ person is sitting at). The server's part: tell the page which new jobs have roll
 out the per-PC shortcut that opens Job Manager with silent printing switched on.
 """
 import base64
+import os
 import re
+import shutil
+import subprocess
+
+import pytest
 
 
 def _row(n, **kw):
@@ -35,8 +40,8 @@ def test_batch_failed_row_has_no_job_id(jm):
     assert out["results"][1]["job_id"] is None and out["results"][1]["rolls"] == 0
 
 
-def _shortcut(jm, host="10.44.4.20:5050"):
-    res = jm.app.app.test_client().get("/helper/print-shortcut.cmd", headers={"Host": host})
+def _shortcut(jm, host="10.44.4.20:5050", file="print-shortcut"):
+    res = jm.app.app.test_client().get(f"/helper/{file}.cmd", headers={"Host": host})
     assert res.status_code == 200
     assert "attachment" in res.headers["Content-Disposition"]
     body = res.get_data(as_text=True)
@@ -57,3 +62,39 @@ def test_shortcut_refuses_odd_host_characters(jm):
     _, ps = _shortcut(jm, host="evil';calc;'x")
     assert "calc" not in ps
     assert "$url = 'http://localhost:" in ps
+
+
+def test_shortcut_uses_the_lasting_address_only_if_it_answers(jm, monkeypatch):
+    monkeypatch.setattr(jm.app.APPADDR, "lasting", lambda *a: "http://encoding-pc:5050")
+    _, ps = _shortcut(jm)
+    assert "$url = 'http://10.44.4.20:5050/?silentprint=1'" in ps          # kept when the name doesn't open
+    assert "$lasting = 'http://encoding-pc:5050'" in ps
+    assert ps.index("Invoke-WebRequest") < ps.index('$url = "$lasting/?silentprint=1"') < ps.index("--app=$url")
+
+
+def test_shortcut_made_on_the_host_pc_stays_local(jm, monkeypatch):
+    monkeypatch.setattr(jm.app.APPADDR, "lasting", lambda *a: "http://encoding-pc:5050")
+    _, ps = _shortcut(jm, host="localhost:5050")
+    assert "$lasting = ''" in ps and "$url = 'http://localhost:5050/?silentprint=1'" in ps
+
+
+@pytest.mark.parametrize("file", ["print-shortcut", "desktop-icon"])
+def test_setup_files_fit_on_a_command_line(jm, file):
+    body, _ = _shortcut(jm, file=file)
+    assert max(map(len, body.splitlines())) < 8000          # cmd.exe cuts a line at 8191
+
+
+def test_desktop_icon_opens_job_manager_in_the_usual_browser(jm, tmp_path):
+    """The script itself, where there is a PowerShell to run it. Nothing answers, so it keeps the address in use."""
+    _, ps = _shortcut(jm, host="127.0.0.1:1", file="desktop-icon")
+    assert "silentprint" not in ps.split("[InternetShortcut]")[1]
+    shell = shutil.which("powershell") or shutil.which("pwsh")
+    if not shell:
+        pytest.skip("no PowerShell here")
+    desk = tmp_path / "desk"
+    desk.mkdir()
+    env = dict(os.environ, JM_DESKTOP=str(desk), LOCALAPPDATA=str(tmp_path / "local"))
+    r = subprocess.run([shell, "-NoProfile", "-Command", ps], env=env, capture_output=True, text=True, timeout=90)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert os.listdir(desk) == ["Job Manager.url"]
+    assert "URL=http://127.0.0.1:1/" in (desk / "Job Manager.url").read_text()
