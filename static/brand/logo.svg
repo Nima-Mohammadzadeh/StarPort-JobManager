@@ -1,12 +1,3 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
-<title>Job Manager</title>
-<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#128A80"/><stop offset="1" stop-color="#0A4B46"/></linearGradient></defs>
-<rect x="8" y="8" width="240" height="240" rx="54" fill="url(#g)"/>
-<g transform="translate(-4 12) scale(.95)">
-<path d="M104 60a62 62 0 1 0 0 124h112a8 8 0 0 0 8-8v-16a8 8 0 0 0-8-8h-62.500A62 62 0 0 0 104 60z" fill="#fff"/>
-<circle cx="104" cy="122" r="23" fill="#0D5F58"/>
-<circle cx="104" cy="122" r="42" fill="none" stroke="#0D5F58" stroke-opacity=".22" stroke-width="5"/>
-<path d="M172 152v32" stroke="#0D5F58" stroke-width="7"/>
-<g fill="none" stroke="#5ED0C2" stroke-width="13" stroke-linecap="round"><path d="M174 104a26 26 0 0 1 26 26"/><path d="M174 74a56 56 0 0 1 56 56" /></g>
-</g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><title>Job Manager</title><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#128A80"/><stop offset="1" stop-color="#0A4B46"/></linearGradient></defs><rect x="8" y="8" width="240" height="240" rx="54" fill="url(#g)"/><rect x="58" y="62" width="112" height="142" rx="14" fill="#fff"/><rect x="88" y="46" width="52" height="32" rx="10" fill="#6FE0D2"/>
+<g fill="none" stroke="#0B5A54" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"><path d="M76 112l9 9 16-18M76 162l9 9 16-18"/><path d="M118 114h32M118 164h18"/></g>
+<circle cx="174" cy="176" r="50" fill="#0C544E"/><circle cx="156" cy="194" r="10" fill="#fff"/><g fill="none" stroke="#6FE0D2" stroke-width="11" stroke-linecap="round"><path d="M156 170a24 24 0 0 1 24 24"/><path d="M156 147a47 47 0 0 1 47 47"/></g></svg>

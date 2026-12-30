@@ -114,6 +114,12 @@ def running(root, version, already=True):
     return False
 
 
+def window_open(root):
+    """Whether launcher.py's window answers. If it can't open, run.bat starts the app in a command window instead."""
+    code = "import launcher as L; print(L.OneWindow(L.own_folder(L.ROOT)).tell('show'))"
+    return subprocess.run([sys.executable, "-c", code], cwd=root, stdout=subprocess.PIPE, text=True).stdout.strip() == "True"
+
+
 def stop(root):
     with open(os.path.join(root, ".stop-token"), encoding="utf-8") as fh:
         ask("/api/host/stop", {}, {"X-Stop-Token": fh.read().strip()})
@@ -198,6 +204,8 @@ def main(base, versions):
         check(f"{len(gone & listed)} old files are removed", not gone & listed & set(now))
         check(f"{len(gone - listed)} files no update wrote down are left alone", gone - listed <= set(now))
         check("the app is running again, on the new version", running(root, new))
+        if WINDOWS and new == NEW:
+            check("run.bat opened the Job Manager window", window_open(root))
         n, serial = n + 1, serial + 100
         check("the next job continues the serials", job(n) == serial)
         check("the earlier jobs are there", len(ask("/api/jobs")["jobs"]) == n)
