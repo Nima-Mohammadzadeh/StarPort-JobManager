@@ -6971,8 +6971,13 @@ function setToolsSection(k) {
   if (k === 'overtime' && $('#v-tools').classList.contains('on')) otLoad();
 }
 setToolsSection(pref('toolsec', ''));
-$('#ord-url').value = location.origin + '/orders';
-$('#ord-host').hidden = !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+/* Where is my order: the address to give out. META.address is the one that stays the same, when the app has it. */
+function ordAddress() {
+  const lasting = META && META.address;
+  $('#ord-url').value = (lasting || location.origin) + '/orders';
+  $('#ord-host').hidden = !!lasting || !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+}
+ordAddress();
 function setSettingsSection(k) {
   k = pickSection(k, navKeys('#set-nav', 'data-sec'), 'data');
   setPref('setsec', k);
@@ -8387,7 +8392,7 @@ const TF = ['customer', 'job_ticket', 'title', 'upc', 'start_serial', 'label_siz
 let DB_MODE = 'new';
 async function loadTools() {
   if (!$('#db-filter').options.length) fillFilters($('#db-filter'));
-  csLoad(); loadStops($('#st-month').value); qpLoad(); ciLoad();
+  csLoad(); loadStops($('#st-month').value); qpLoad(); ciLoad(); ordAddress();
   try { const h = await api('/api/serials/health'); renderSerialHealth(h); } catch (_) {}
   const active = (await api('/api/jobs?view=active')).jobs;
   RFD_JOBS = active.filter(j => j.folder_path);
