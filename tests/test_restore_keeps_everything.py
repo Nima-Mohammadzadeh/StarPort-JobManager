@@ -11,7 +11,7 @@ NEW_COLUMNS = ("ribbon", "material", "ribbon_color", "proof_status", "proof_fact
 NEW_TABLES = ("data_files", "stock_parts", "attention_hidden", "proof_log", "proof_versions", "proofs", "inlays", "job_holds", "job_ready", "roll_stops",
               "custom_sheets", "help_tips", "help_tip_history", "help_images", "help_feedback",
               "proof_tracked", "proof_followups", "proof_followup_log", "proof_files", "proof_asks", "printer_loads", "roll_lineup", "printer_cleanings", "printer_problems", "printer_calibrations", "customer_names", "overtime_signups",
-              "training_reads", "training_changes", "training_signoffs", "training_people", "quality_photos", "quality_problems")
+              "training_reads", "training_changes", "training_signoffs", "training_people", "quality_photos", "quality_problems", "job_questions", "setting_changes", "notices", "notice_seen")
 REBUILT = {"btw_templates": "refilled from the template folders", "_meta": "only says when the database was made"}
 
 
@@ -108,6 +108,8 @@ def work(jm, cl, n):
     sql(jm, "INSERT INTO printer_loads (ts, printer, job_id, roll_number, file) VALUES ('2026-01-01 00:00:00', 'P1', ?, 1, '0:1')", job)
     sql(jm, "INSERT INTO roll_stops (job_id, roll_number, reason, stopped_at) VALUES (?, 1, 'Label jam', '2026-01-01 00:00:00')", job)
     sql(jm, "INSERT INTO printer_problems (job_id, roll_number, fault, what, created_at) VALUES (?, 1, 'void', 'RFID VOID', '2026-01-01 00:00:00')", job)
+    sql(jm, "INSERT INTO job_questions (job_id, roll_number, asked_to, asked_by, body, asked_at, answer, answered_by, answered_at, seen_at)"
+            " VALUES (?, 1, 'Sam', 'Dana', 'x', '2026-01-01 00:00:00', 'y', 'Sam', '2026-01-01 00:00:01', '2026-01-01 00:00:02')", job)
     item = ("Acme", f"Item {n}")
     sql(jm, "INSERT INTO proof_tracked (id, customer, item, added_at) VALUES (?, ?, ?, '2026-01-01 00:00:00')", n, *item)
     sql(jm, "INSERT INTO proof_followups (tracked_id, status, note, updated_at) VALUES (?, 'open', 'x', '2026-01-01 00:00:00')", n)
@@ -135,6 +137,10 @@ def work(jm, cl, n):
     assert r.status_code == 200, r.get_json()
     r = cl.post(f"/api/problems/{r.get_json()['problem']['id']}/photos", data={"file": (io.BytesIO(PNG + bytes([n])), "a.png"), "operator": "Sam"})
     assert r.status_code == 200, r.get_json()
+    assert cl.post("/api/settings", json={"default_overage_pct": n}, headers={"X-Operator": "Sam"}).status_code == 200
+    notice = f"Notice {n}"
+    sql(jm, "INSERT INTO notices (body, posted_by, posted_at, until, ended_by, ended_at) VALUES (?, 'Dana', '2026-01-01 00:00:00', '2026-01-02', 'Dana', '2026-01-01 09:00:00')", notice)
+    sql(jm, "INSERT INTO notice_seen SELECT id, 'sam', 'Sam', '2026-01-01 08:00:00' FROM notices WHERE body=?", notice)
     return job
 
 
@@ -167,7 +173,7 @@ def test_a_new_table_needs_a_decision_in_restore(jm, cl):
              "serial_allocations", "sheet_serials", "custom_sheets", "stock_parts", "attention_hidden", "proofs", "proof_versions", "proof_log",
              "data_files", "inlays", "help_tips", "help_tip_history", "help_images", "help_feedback",
              "proof_tracked", "proof_followups", "proof_followup_log", "proof_files", "proof_asks", "printer_loads", "roll_lineup", "printer_cleanings", "printer_problems", "printer_calibrations", "customer_names", "overtime_signups",
-             "training_people", "training_signoffs", "training_changes", "training_reads", "quality_problems", "quality_photos"}
+             "training_people", "training_signoffs", "training_changes", "training_reads", "quality_problems", "quality_photos", "job_questions", "setting_changes", "notices", "notice_seen"}
     assert set(tables(jm)) == known
 
 

@@ -65,11 +65,15 @@ from jobmanager.proofs import proof_asks as ASKS                     # noqa: E40
 from jobmanager import printer_loads as LOADS                       # noqa: E402
 from jobmanager import overtime as OVERTIME                           # noqa: E402
 from jobmanager import training as TRAINING                           # noqa: E402
+from jobmanager import job_changes as CHANGES                        # noqa: E402
+from jobmanager import notices as NOTICES                             # noqa: E402
 from jobmanager import stock_parts as STOCK                          # noqa: E402
 from jobmanager import customer_names as NAMES                       # noqa: E402
 from jobmanager import quality as QUALITY                            # noqa: E402
+from jobmanager import setting_changes as SETLOG                     # noqa: E402
 import migrations as MIG                       # noqa: E402
 from jobmanager import data_files as DFILES                        # noqa: E402
+from jobmanager import questions as ASK                              # noqa: E402
 from jobmanager.help import help_store as HELP_STORE                # noqa: E402
 from jobmanager import lineup as LINEUP          # noqa: E402
 from jobmanager import printer_care as CARE       # noqa: E402
@@ -78,7 +82,7 @@ from jobmanager import calibrations as CAL     # noqa: E402
 import backup                                  # noqa: E402
 from tools.import_old import merge_registry          # noqa: E402
 
-JOB_TABLES = ("job_additions", "job_rolls", "job_notes", "job_holds", "job_ready", "roll_stops", "printer_problems", "printer_loads", "data_files")      # job_additions first: rolls point at it
+JOB_TABLES = ("job_additions", "job_rolls", "job_notes", "job_holds", "job_ready", "roll_stops", "printer_problems", "printer_loads", "data_files", "job_questions")      # job_additions first: rolls point at it
 
 
 class RestoreError(Exception):
@@ -206,8 +210,13 @@ def _job_snapshot(conn, job_number):
                     for r in conn.execute("SELECT * FROM printer_problems WHERE job_id=? ORDER BY id", (jid,))]
     except sqlite3.Error:
         problems = []                           # a backup made before printer problems were kept
+    try:
+        asked = [tuple(r[k] for k in ("roll_number", "asked_to", "body", "asked_at", "answer", "answered_at", "seen_at"))
+                 for r in conn.execute("SELECT * FROM job_questions WHERE job_id=? ORDER BY id", (jid,))]
+    except sqlite3.Error:
+        asked = []                              # a backup made before questions
     return {"job": j, "rolls": rolls, "notes": notes, "additions": adds, "holds": holds, "ready": ready, "stops": stops,
-            "problems": problems}
+            "problems": problems, "questions": asked}
 
 
 def compare_jobs(cur, old):
@@ -551,12 +560,14 @@ def _restore_activity(cur, new, id_map, jobs_too):
     """Add the activity lines the backup lacks, pointed at the right job. A dropped job's own lines are dropped with it."""
     line = lambda a, job_id: (a["ts"], job_id, a["kind"], a["actor"], a["message"])
     have = {line(a, a["job_id"]) for a in new.execute("SELECT * FROM activity")}
+    has_changes = "changes" in _cols(cur, "activity")
     for a in cur.execute("SELECT * FROM activity ORDER BY id"):
         if a["job_id"] is not None and not jobs_too:
             continue
         row = line(a, id_map.get(a["job_id"]))
         if row not in have:
-            new.execute("INSERT INTO activity (ts, job_id, kind, actor, message) VALUES (?,?,?,?,?)", row)
+            new.execute("INSERT INTO activity (ts, job_id, kind, actor, message, changes) VALUES (?,?,?,?,?,?)",
+                        row + (a["changes"] if has_changes else None,))
 
 
 def _restore_reminders(cur, new, id_map):
@@ -648,6 +659,7 @@ def _build_db(tmp, keep, plan):
         for _v, _what, step in MIG.MIGRATIONS:    # an older backup gets every table and column this app has: a field it has
             step(new)                             # no place for would be left out below. Each is safe to run again at the next start
         DFILES.init_schema(new)                   # made at every start, not by a migration
+        CHANGES.init_schema(new)
         CUSTOM.init_schema(new)                   # the customer data sheets set up in Tools and the Help tips are made
         LOADS.init_schema(new)                    # (and what each printer was last given)
         HELP_STORE._ensure(new)                   # when first used, not by a migration
@@ -660,6 +672,9 @@ def _build_db(tmp, keep, plan):
         OVERTIME.init_schema(new)                 # made at every start, not by a migration
         TRAINING.init_schema(new)
         QUALITY.init_schema(new)                  # and the quality problem log at every start
+        ASK.init_schema(new)                      # and the questions on jobs at every start
+        SETLOG.init_schema(new)                   # and who changed a setting at every start
+        NOTICES.init_schema(new)
         if plan["current_readable"]:
             cur = sqlite3.connect(config.DB_PATH); cur.row_factory = sqlite3.Row
         kept = []
@@ -698,10 +713,12 @@ def _build_db(tmp, keep, plan):
             OVERTIME.restore(cur, new)
             TRAINING.restore(cur, new)
             QUALITY.restore(cur, new)
+            NOTICES.restore(cur, new)
             proofs_added = _restore_proofs(cur, new, kept)
             # Settings: the current ones win (folder paths, schedule), job numbers never go back.
             for r in cur.execute("SELECT key, value FROM app_settings"):
                 new.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)", (r["key"], r["value"]))
+            SETLOG.restore(cur, new)
         top = 0
         for (num,) in list(new.execute("SELECT job_number FROM jobs")) + \
                 (list(cur.execute("SELECT job_number FROM jobs")) if cur else []):

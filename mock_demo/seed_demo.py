@@ -112,6 +112,12 @@ def printer(j, n, name, who, loaded=None):
     post(f"/api/jobs/{j}/rolls/{n}/printer", {"printer": name, "operator": who, "loaded": loaded, "checks": CHECKED})
 
 
+# Questions on jobs: two open, one answered.
+post(f"/api/jobs/{b}/questions", {"to": "Sam", "body": "Is the gold ribbon right for this one?", "who": "Dana"})
+post(f"/api/jobs/{a}/questions", {"to": "Dana", "body": "Which lot number goes on the box for roll 4?", "who": "Priya", "roll_number": 4})
+post(f"/api/jobs/{ids[2]}/questions", {"to": "Sam", "body": "Is the chip 128 bit?", "who": "Dana"})
+post(f"/api/questions/{c.get(f'/api/jobs/{ids[2]}').get_json()['questions'][0]['id']}/answer", {"answer": "Yes, 128 bit.", "who": "Sam"})
+
 # The names and printers Roll tracking offers.
 post("/api/settings", {"encoders": "Sam\nPriya\nDana", "printers": "P1\nP2\nP3\nP4\nP5"})
 
@@ -407,6 +413,13 @@ for k, body in ((0, {"printer": "P1", "result": "pass", "antenna": "Internal", "
                 (0, {"printer": "P3", "result": "fail", "antenna": "Internal", "slide": "5", "note": "Red window twice", "operator": "Sam"})):
     post("/api/calibrations", {"job_id": ids[k], **body})
 
+# Job history: details changed by two people, one of them twice.
+edited = post("/api/jobs", {"job_type": "special", "customer": "Acme Apparel", "title": "Hem sticker", "job_ticket": "40196", "quantity": 1000, "lpr": 500,
+                            "label_size": "2 x 1", "inlay_type": "Monza R6", "due_date": "2027-01-08", "created_by": "Sam"})
+if edited:
+    for who, change in (("Dana", {"po_number": "88213", "inlay_type": "EOS-241"}), ("Sam", {"due_date": "2027-01-12"}), ("Sam", {"due_date": "2027-01-15"})):
+        c.patch(f"/api/jobs/{edited['job']['id']}", json=change, headers={"X-Operator": who})
+
 # Tools > Customer data sheets: one that a job uses.
 key = post("/api/custom-sheets", {"customer": "Northline Labs", "first_serial": 1201, "epc_column": "EPC", "operator": "Dana", "columns": [
     {"header": "Prefix", "type": "text", "value": "4E4C5200000000"}, {"header": "Serial", "type": "serial", "digits": 10, "base": "dec"},
@@ -451,6 +464,13 @@ wi = post("/api/training/changes", {"which": "WI-ENC-504 Calibrate the media", "
                                     "what": "Step 3 is new: clean the media sensor before you calibrate.\nThe rest is the same.",
                                     "place": "The binder at the encoding desk, page 41"})["changes"][0]["id"]
 post(f"/api/training/changes/{wi}/sign", {"person_id": crew["Sam"], "who": "Sam"})
+
+# A notice on every screen: Sam and Lee have pressed Got it.
+nt_end = f"{datetime.now() + timedelta(days=3):%Y-%m-%d}T17:00"
+post("/api/notices", {"body": "Use the new AXR1 rolls from today", "until": nt_end, "who": "Dana"})
+nt_id = c.get("/api/notices").get_json()["showing"][0]["id"]
+for name in ("Sam", "Lee"):
+    post(f"/api/notices/{nt_id}/seen", {"who": name})
 
 if failed:
     sys.exit(f"{len(failed)} seed call(s) FAILED: {', '.join(failed)}")

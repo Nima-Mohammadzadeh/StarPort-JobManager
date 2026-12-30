@@ -27,7 +27,7 @@ search or status unticks the jobs it hides.
 
 ### Needs attention {#attention}
 
-The list on **Jobs** shows what is stuck: rolls left running overnight, finished jobs not marked complete, holds, jobs due soon, missing proofs, old templates, quality problems to follow up and late jobs.
+The list on **Jobs** shows what is stuck: rolls left running overnight, finished jobs not marked complete, holds, jobs due soon, missing proofs, old templates, quality problems to follow up, questions and late jobs.
 
 1. Press the button on a line to deal with it.
 2. Not now? Press **Later**. That hides the line for everyone, so pick how long.
@@ -46,6 +46,27 @@ Late jobs from other weeks and jobs with no due date are on the left. Saturday a
 
 Jobs due soon show one working day ahead. Weekends and the days listed in **Settings > Closed and overtime** are skipped, so jobs due around a long weekend show before it.
 
+A question has no **Later**. It stays until someone answers it.
+
+### Ask someone about a job {#ask}
+
+1. Open the job, or the roll in **Roll tracking**. Type the question where you would type a note.
+2. Press **Ask someone…**, pick who should answer and press **Ask**.
+
+- The question sits in **Needs attention**. On a PC set to that person's name it says **For you** and goes on top.
+- Anyone who knows the answer can press **Answer**.
+- The answer shows in your **Needs attention** until you press **Got it**. It stays on the job, under **Notes**.
+
+The app knows whose PC it is by the name last used on it. Change it in **Settings**, **This PC**.
+
+### What changed while you were away {#away}
+
+When a PC hasn't been used for an hour or more, **Jobs** shows what others changed since then: new jobs, holds, moved due dates and finished jobs.
+
+- Click a ticket to open the job.
+- **Clear all** empties the list on this PC only. A list nobody clears goes after a week.
+- Changes made under this PC's own name are left out. So is anything that is no longer true, like a hold that has ended.
+
 ### Job details {#job-details}
 
 Click a job to open it on the right.
@@ -53,9 +74,12 @@ Click a job to open it on the right.
 - The main button is the job's next step.
 - Completing a job with rolls not done? Pick **Mark rolls complete** or **Leave not complete**. **✕** goes back.
 - **Edit** changes the ticket details.
+- A line at the top says who else has the job open or is editing it. You can still work on it, but talk to them first. The line goes away by itself, within 2 minutes if their PC was switched off.
+- If someone else saves the job while you are editing it, the Edit window shows what they changed before you can save. Press **Use theirs** to drop your change to a box.
 - **⋯** has Put on hold, Print roll sheet, Print packing list, Add data, Add to priority, Archive and Set status.
 - **Notes** are for the next person. Tick **Important** to show one at the top of Roll tracking.
 - **Jobs on PO** shows the customer's other jobs on the same PO: labels done, what is on hold and the last due date. Click one to open it.
+- **History** lists what happened to the job, with the old and new value of each changed detail. **Put back** returns the old value. Quantity and labels per roll are only shown, because the serials and data files go with them.
 - **Files** has the job's files. Click a path to copy it for BarTender. Press a data file to [look inside it](#help/guide/look-inside).
 
 ### Find a ticket from any screen {#find-ticket}
@@ -494,6 +518,20 @@ Read it, press **I have read it** and pick your name. The same page lists who ha
 
 **Made a mistake?** Press **Take back** next to it. When someone leaves, open their page and press **Take off the list**. Their record is kept.
 
+### Tell everyone something {#notices}
+
+A notice is one line at the top of every screen on every PC, such as "Use the new AXR1 rolls from today".
+
+1. Open **Settings > Notices** and write the line.
+2. Choose how long it shows, enter your name and press **Show on every screen**. It is on every open PC within 15 seconds.
+3. The same page lists who pressed **Got it** and who hasn't. **Take down** removes the notice early.
+
+**When you see a notice:** read it and press **Got it**. It then shrinks to one line and stays until its time is up, so the next person at that PC can read it too.
+
+Got it counts for the name set on that PC. If that isn't you, press **Not (name)?** and enter yours.
+
+Up to three notices can show at once. A notice can't be changed: take it down and write a new one, so nobody has pressed Got it on words they didn't read.
+
 ### Settings {#settings}
 
 Mostly for the Encoding Lead.
@@ -505,8 +543,12 @@ Mostly for the Encoding Lead.
 | This PC | Your name, roll sheet printing and Open folder setup |
 | Appearance | Themes |
 | Encoder names | The names encoders pick in Roll tracking and New job |
+| Notices | A line that shows at the top of every PC, and who has seen it |
 | Stock list | Item codes with their label size and inlay |
 | Inlays | Every inlay with its antenna drawing for proofs, and the label size it fits. Find one by name. The Inlay boxes offer the ones on the stock list; **Show in lists** offers another one too |
 | Closed and overtime | Holidays and other days off, and weekends or closed days that a shift works. Pick Day shift, Night shift or both |
 | Shared settings | Templates folder, default overage, when jobs archive and how large a job is before New job asks |
+| Changes | Who changed a shared setting, when, and what it was before |
 | Import old app | Bringing data over from the old app |
+
+**Changes** covers Backups, Printers, Encoder names and Shared settings. **Put back** returns the old value for everyone, and is listed as a change too. For printers and encoder names only the newest change can be put back, so names added later aren't lost. The name is the one set on that PC. Stock list changes are in the activity list on **Jobs**.
