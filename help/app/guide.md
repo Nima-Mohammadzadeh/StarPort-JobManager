@@ -206,6 +206,14 @@ Nothing here creates a job.
 - **Encoding database:** Serial, UPC and EPC files. A new range is recorded, so it's never used again. Pick the **EPC filter value** here too.
 - **Roll tracker from data file:** cuts a job's data file into rolls. Check the preview before you replace the tracker.
 - **Serial numbers:** look up every range used for a UPC. Only the Encoding Lead reserves or records serials.
+- **Overtime sign-up:** who is working each overtime shift, and why.
+
+To sign up for overtime:
+
+1. The lead adds the day in **Settings > Closed and overtime**: pick **Overtime**, the day, the shift and why it is needed.
+2. Press **Sign up** on the shift, check your name and the reason, and press **Sign up** again.
+
+Made a mistake? Press **Take off**. The record keeps both, and **Download the record** opens in Excel.
 
 **Customer data sheets** is for a customer whose labels carry their own numbers instead of a UPC. Set the columns and the first serial once. New job then picks the sheet when you type that customer. It shows the saved prefix and the next label's numbers, so nothing is made up or typed again.
 

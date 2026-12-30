@@ -244,6 +244,9 @@ table.jobs{width:100%;border-collapse:collapse}
 .closed-warn div:empty{display:none}.closed-warn div{display:flex;gap:8px;margin-top:8px}
 #cd-list ul{list-style:none;margin:12px 0 0;padding:0;max-width:560px}#cd-list li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13.5px}
 #cd-list b{font-weight:600}.cd-shift{color:var(--muted);margin:0 10px}.cd-shift.overtime{color:var(--green)}
+.ot-day{border:1px solid var(--line);border-radius:var(--r);padding:10px 14px;margin-top:12px}.ot-day h3{margin:0;font-size:15px}
+.ot-shift{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}.ot-h{display:flex;align-items:center;gap:10px}.ot-h .btn{margin-left:auto}
+.ot-shift ul{list-style:none;margin:4px 0 0;padding:0}.ot-shift li{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13.5px;padding:2px 0}.ot-shift p{margin:4px 0 0}.ot-shift li b{margin-right:8px}#ot-list details{margin-top:12px}
 .stk-tools{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin:10px 0}
 .tlist{border:1px solid var(--line);border-radius:var(--r);max-height:190px;overflow:auto;background:var(--surface)}
 .tlist label{display:flex;gap:8px;align-items:flex-start;padding:6px 10px;border-bottom:1px solid #EEF1F1;cursor:pointer;font-size:13px}
@@ -1807,6 +1810,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <button data-tool="rolls" onclick="setToolsSection('rolls')">Roll tracker from data file</button>
       <button data-tool="serial" onclick="setToolsSection('serial')">Serial numbers</button>
       <button data-tool="sheets" onclick="setToolsSection('sheets')">Customer data sheets</button>
+      <button data-tool="overtime" onclick="setToolsSection('overtime')">Overtime sign-up</button>
     </nav>
     <div class="tools">
       <div class="panel tool" data-tool="roll">
@@ -1861,6 +1865,13 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
           <label class="f" style="flex:0 1 240px">UPC<input class="i data" id="ser-upc" maxlength="14" onkeydown="if(event.key==='Enter')serialLookup()"></label>
           <button class="btn" onclick="serialLookup()">Look up</button></div>
         <div id="ser-out"></div>
+      </div>
+      <div class="panel tool" data-tool="overtime">
+        <h2>Overtime sign-up</h2>
+        <p class="d">Who is working each overtime shift, and why. Every sign-up is kept, also when a name is taken off again. For Night shift, the day is the one the shift starts.</p>
+        <div class="fieldmsg bad" id="ot-err" hidden></div>
+        <div id="ot-list" aria-live="polite"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn" onclick="window.location.href='/api/overtime/export.csv'">Download the record (Excel)</button><button class="btn" onclick="showView('settings');setSettingsSection('closed')">Add an overtime day</button></div>
       </div>
       <div class="panel tool" data-tool="sheets">
         <h2>Customer data sheets</h2>
@@ -1996,15 +2007,16 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <p class="d">A day with one shift working still counts as a working day. New job only says which shift is closed. For Night shift, pick the day the shift starts.</p>
       <p class="d">New job can offer an overtime day as the last working day before a closed day. Needs attention still shows jobs before the weekend. The app doesn't know hours, so overtime on a normal work day changes nothing.</p></details>
       <div class="stk-tools">
-        <label class="f">Type<select class="i" id="cd-kind"><option value="closed">Closed</option><option value="overtime">Overtime</option></select></label>
+        <label class="f">Type<select class="i" id="cd-kind" onchange="closedKind()"><option value="closed">Closed</option><option value="overtime">Overtime</option></select></label>
         <label class="f">Day<input class="i" id="cd-from" type="date"></label>
         <label class="f">Last day, if more than one<input class="i" id="cd-to" type="date"></label>
         <label class="f">Shift<select class="i" id="cd-shift"><option value="both">Day and Night shift</option><option value="day">Day shift</option><option value="night">Night shift</option></select></label>
-        <label class="f" style="flex:0 1 150px">Name (optional)<input class="i" id="cd-name" maxlength="60" placeholder="e.g. Inventory day" autocomplete="off" onkeydown="if (event.key === 'Enter') $('#cd-add').click()"></label>
+        <label class="f" style="flex:0 1 150px"><span id="cd-nlab">Name (optional)</span><input class="i" id="cd-name" maxlength="120" placeholder="e.g. Inventory day" autocomplete="off" onkeydown="if (event.key === 'Enter') $('#cd-add').click()"></label>
         <button class="btn primary" id="cd-add" onclick="closedAdd(this)">Add</button>
       </div>
       <div class="fieldmsg" id="cd-msg" role="alert"></div>
       <div id="cd-list"></div>
+      <div style="margin-top:12px"><button class="btn" onclick="setToolsSection('overtime');showView('tools')">Open the overtime sign-up</button></div>
     </div>
     <div class="panel" data-sec="shared">
       <h2>Shared settings</h2>
@@ -2661,7 +2673,7 @@ function showView(v) {
   if (v === 'proofs') loadProofs();
   if (v === 'rolls') loadFloor();
   if (v === 'jobs') { loadFeed(); loadPriority(); }
-  if (v === 'tools') loadTools();
+  if (v === 'tools') { loadTools(); if (pref('toolsec', '') === 'overtime') otLoad(); }
   if (v === 'templates') loadTemplates();
   if (v === 'settings') loadSettings();
   if (v === 'help') { if (HELP) helpRefresh(); else loadHelp(); }
@@ -5708,6 +5720,7 @@ function setToolsSection(k) {
   setPref('toolsec', k);
   document.querySelectorAll('#tool-nav button').forEach(b => { const on = b.dataset.tool === k; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
   document.querySelectorAll('#v-tools .panel[data-tool]').forEach(el => el.classList.toggle('show', el.dataset.tool === k));
+  if (k === 'overtime' && $('#v-tools').classList.contains('on')) otLoad();
 }
 setToolsSection(pref('toolsec', ''));
 function setSettingsSection(k) {
@@ -5806,10 +5819,14 @@ async function closedSave(change, done) {
     META.settings.closed_days = r.settings.closed_days; closedDraw(); toast(done); loadAttention(); return true;
   } catch (e) { m.className = 'fieldmsg bad'; m.textContent = e.message; return false; }
 }
+function closedKind() {   // overtime needs a reason: it shows on the sign-up
+  const ot = $('#cd-kind').value === 'overtime';
+  $('#cd-nlab').textContent = ot ? 'Why it is needed' : 'Name (optional)'; $('#cd-name').placeholder = ot ? 'e.g. Rush order' : 'e.g. Inventory day';
+}
 async function closedAdd(btn) {
   const c = {from: $('#cd-from').value, to: $('#cd-to').value, kind: $('#cd-kind').value, shift: $('#cd-shift').value, name: $('#cd-name').value.trim()};
   btn.disabled = true;
-  if (await closedSave(l => [...l, c], c.kind === 'overtime' ? 'Overtime added' : 'Closed day added')) { ['from', 'to', 'name'].forEach(k => $('#cd-' + k).value = ''); $('#cd-kind').value = 'closed'; $('#cd-shift').value = 'both'; $('#cd-from').focus(); }
+  if (await closedSave(l => [...l, c], c.kind === 'overtime' ? 'Overtime added' : 'Closed day added')) { ['from', 'to', 'name'].forEach(k => $('#cd-' + k).value = ''); $('#cd-kind').value = 'closed'; closedKind(); $('#cd-shift').value = 'both'; $('#cd-from').focus(); }
   btn.disabled = false;
 }
 $('#cd-list').addEventListener('click', async e => {
@@ -7748,6 +7765,7 @@ async function poll() {
   setInterval(loadAttention, 300000);   // the clock alone can add lines (overnight, due soon)
 })();
 </script>
+<script src="/static/overtime.js"></script>
 <script src="/static/proofs/label-editor.js"></script>
 <script src="/static/proofs/builder.js"></script>
 </body>

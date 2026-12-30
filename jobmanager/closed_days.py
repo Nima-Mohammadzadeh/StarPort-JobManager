@@ -7,7 +7,7 @@ listed. shift says who is off: both, day or night. A day with one shift working 
 closed when both are off. A night shift belongs to the day it starts.
 
 kind "overtime" is a day a shift works although it is a weekend or a closed day. It can be the day to finish a job by,
-but it never makes a reminder show later: Needs attention and hold times go by the regular days.
+but it never makes a reminder show later: Needs attention and hold times go by the regular days. name is then why it is needed, and it can't be blank. Who works it is in overtime.py.
 """
 import json
 import re
@@ -16,12 +16,12 @@ from datetime import date, datetime, timedelta
 KEY = "closed_days"
 KINDS = ("closed", "overtime")
 SHIFTS = ("both", "day", "night")
-NAME_MAX, LIST_MAX, SPAN_MAX = 60, 300, 60          # SPAN_MAX: days in one entry, so a wrong year is caught
+NAME_MAX, LIST_MAX, SPAN_MAX = 120, 300, 60          # SPAN_MAX: days in one entry, so a wrong year is caught
 
 
 def _day(value):
     if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value.strip()):
-        raise ValueError("Pick the day you are closed")
+        raise ValueError("Pick the day")
     try:
         return date.fromisoformat(value.strip())
     except ValueError:
@@ -49,6 +49,8 @@ def clean(raw):
         if shift not in SHIFTS:
             raise ValueError("Pick Day shift, Night shift or both")
         name = " ".join(r["name"].split())[:NAME_MAX] if isinstance(r.get("name"), str) else ""
+        if kind == "overtime" and not name:
+            raise ValueError("Say why the overtime is needed")
         out.append({"from": first.isoformat(), "to": last.isoformat(), "kind": kind, "shift": shift, "name": name})
     out.sort(key=lambda r: (r["from"], r["to"], r["shift"]))
     for i, a in enumerate(out):
@@ -70,11 +72,16 @@ def parse(saved):
         return []
 
 
+def entries(conn):
+    """The saved list."""
+    row = conn.execute("SELECT value FROM app_settings WHERE key=?", (KEY,)).fetchone()
+    return parse(row and row["value"])
+
+
 def _shifts(conn, kind):
     """{date: the shifts listed as kind that day}."""
-    row = conn.execute("SELECT value FROM app_settings WHERE key=?", (KEY,)).fetchone()
     out = {}
-    for r in parse(row and row["value"]):
+    for r in entries(conn):
         if r["kind"] != kind:
             continue
         d, last = date.fromisoformat(r["from"]), date.fromisoformat(r["to"])
