@@ -71,6 +71,7 @@ from jobmanager import stock_parts as STOCK                          # noqa: E40
 from jobmanager import customer_names as NAMES                       # noqa: E402
 from jobmanager import quality as QUALITY                            # noqa: E402
 from jobmanager import setting_changes as SETLOG                     # noqa: E402
+from jobmanager import closeout as CLOSE                             # noqa: E402
 import migrations as MIG                       # noqa: E402
 from jobmanager import data_files as DFILES                        # noqa: E402
 from jobmanager import questions as ASK                              # noqa: E402
@@ -82,7 +83,7 @@ from jobmanager import calibrations as CAL     # noqa: E402
 import backup                                  # noqa: E402
 from tools.import_old import merge_registry          # noqa: E402
 
-JOB_TABLES = ("job_additions", "job_rolls", "job_notes", "job_holds", "job_ready", "roll_stops", "printer_problems", "printer_loads", "data_files", "job_questions")      # job_additions first: rolls point at it
+JOB_TABLES = ("job_additions", "job_rolls", "job_notes", "job_holds", "job_ready", "roll_stops", "printer_problems", "printer_loads", "data_files", "job_questions", "job_closeouts")      # job_additions first: rolls point at it
 
 
 class RestoreError(Exception):
@@ -215,8 +216,12 @@ def _job_snapshot(conn, job_number):
                  for r in conn.execute("SELECT * FROM job_questions WHERE job_id=? ORDER BY id", (jid,))]
     except sqlite3.Error:
         asked = []                              # a backup made before questions
+    try:
+        closeouts = [tuple(r) for r in conn.execute("SELECT body, saved_by, saved_at FROM job_closeouts WHERE job_id=? ORDER BY id", (jid,))]
+    except sqlite3.Error:
+        closeouts = []                          # a backup made before closeout reports
     return {"job": j, "rolls": rolls, "notes": notes, "additions": adds, "holds": holds, "ready": ready, "stops": stops,
-            "problems": problems, "questions": asked}
+            "problems": problems, "questions": asked, "closeouts": closeouts}
 
 
 def compare_jobs(cur, old):
@@ -660,6 +665,7 @@ def _build_db(tmp, keep, plan):
             step(new)                             # no place for would be left out below. Each is safe to run again at the next start
         DFILES.init_schema(new)                   # made at every start, not by a migration
         CHANGES.init_schema(new)
+        CLOSE.init_schema(new)                    # closeout reports are made at every start;
         CUSTOM.init_schema(new)                   # the customer data sheets set up in Tools and the Help tips are made
         LOADS.init_schema(new)                    # (and what each printer was last given)
         HELP_STORE._ensure(new)                   # when first used, not by a migration

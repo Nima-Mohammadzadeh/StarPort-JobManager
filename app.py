@@ -15,6 +15,7 @@ import os
 import re
 import sys
 import json
+import hashlib
 import hmac
 import time
 import shutil
@@ -60,6 +61,9 @@ from jobmanager.proofs import proof_asks as PASKS
 from safe import explain, inside
 from jobmanager.output import rollprint as ROLLPRINT
 from jobmanager import closed_days as CLOSED
+from jobmanager.output import certificate as CERT
+from jobmanager import closeout as CLOSE
+from jobmanager.output import job_record as RECORD
 from jobmanager import holds as HOLDS
 from jobmanager import printer_loads as LOADS
 from jobmanager import customer_names as NAMES
@@ -83,6 +87,8 @@ from jobmanager import training as TRAINING
 from jobmanager import changes as AWAY
 from jobmanager import questions as ASK
 from jobmanager import notices as NOTICES
+from jobmanager import run_together as TOGETHER
+from jobmanager import downtime as DOWN
 from jobmanager.output.checklist_generator import generate_checklist_html
 from jobmanager.output.packing_list import packing_list_html, pick_rolls
 from jobmanager.lists import CUSTOMERS, LABEL_SIZES, RIBBONS
@@ -321,6 +327,8 @@ def init_db(create=False):
         NAMES.load(conn)                     # customer names a person joined
         conn.commit()
         QUALITY.init_schema(conn)            # the quality problem log
+        conn.commit()
+        CLOSE.init_schema(conn)              # closeout reports kept with jobs
         conn.commit()
     print(f"  [DB]   ready (version {v}) → {DB_PATH}")
 
@@ -2608,10 +2616,11 @@ def api_job_detail(job_id):
         cals = CAL.view(conn, job["inlay_type"], job["label_size"])
         quality = QUALITY.on_job(conn, job)
         questions = ASK.of_job(conn, job_id)
+        closeout = CLOSE.state(job, *_closeout(conn, job))
     RIBBON.with_ribbon(job)
     return jsonify({"job": job, "calibrations": cals, "proof": proof, "quality": quality, "rolls": rolls, "notes": notes, "files": files, "load": load, "problems": problems,
                     "questions": questions, "total_qty": total, "additions": additions, "serial_ranges": ranges,
-                    "end_serial": ranges[-1]["end"] if ranges else None,
+                    "end_serial": ranges[-1]["end"] if ranges else None, "closeout": closeout,
                     "folder_exists": bool(job["folder_path"] and os.path.isdir(job["folder_path"]))})
 
 
@@ -3577,6 +3586,48 @@ def api_rolls_done_through(job_id):
     return jsonify({"success": True, "marked": cur.rowcount})
 
 
+# ── Closeout report (closeout.py) ─────────────────────────────────────────────
+def _closeout(conn, job):
+    """(the report as the job's record has it now, the copies people took of it)."""
+    total = job_total_qty(conn, job) if job["quantity"] else None
+    text = CLOSE.draft(job, ensure_rolls(conn, job), job_serial_ranges(conn, job), job_additions(conn, job["id"]), _notes(conn, job["id"]), total)
+    return text, CLOSE.copies(conn, job["id"])
+
+
+@app.route("/api/jobs/<int:job_id>/closeout")
+def api_closeout(job_id):
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+        if not job:
+            return err("Job not found", 404)
+        text, copies = _closeout(conn, job)
+    complete = job["status"] == "Complete"
+    if not complete and not copies:
+        return err("The closeout report is written when the job is complete.", 409)
+    return jsonify({"ticket": job["job_ticket"] or job["job_number"], "complete": complete, "draft": text, "copies": copies,
+                    "fill": CLOSE.FILL, "sent_to": CLOSE.SENT_TO})
+
+
+@app.route("/api/jobs/<int:job_id>/closeout", methods=["POST"])
+def api_closeout_keep(job_id):
+    """{body, draft}: keep the report a person just copied, and the text the app had written for them."""
+    data = json_body()
+    with DB.connect() as conn:
+        job = _lock_job(conn, job_id)
+        if not job:
+            return err("Job not found", 404)
+        if job["status"] != "Complete":
+            return err("This job is not complete any more. Look at it again first.", 409)
+        try:
+            kept = CLOSE.keep(conn, job_id, text_of(data, "body"), text_of(data, "draft"), actor(), now_str())
+        except CLOSE.CloseoutError as e:
+            return err(str(e))
+        if kept:
+            log_activity(conn, "closeout", job_id, f"{job_label(job)}: closeout report copied for {CLOSE.SENT_TO}")
+        conn.commit()
+    return jsonify({"success": True, "kept": kept})
+
+
 # ── Notes ─────────────────────────────────────────────────────────────────────
 def _notes(conn, job_id):
     return [dict(r) for r in conn.execute(
@@ -4261,6 +4312,79 @@ def api_regenerate(job_id):
             return err(f"Encoding database not rebuilt: {e}", 500)
     errors = regenerate_sheets(job_id)
     return err("; ".join(errors), 500) if errors else jsonify({"success": True, "rebuilt_database": rebuilt})
+
+
+def _certificate(job_id):
+    """(job, what its encoding certificate can say). Raises CertificateError when it can't have one."""
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+        if not job:
+            abort(404)
+        tick = conn.execute("SELECT * FROM job_ready WHERE job_id=? AND line='encoding'", (job_id,)).fetchone()
+        return job, CERT.facts(job, ensure_rolls(conn, job), dict(tick) if tick else None)
+
+
+@app.route("/api/jobs/<int:job_id>/certificate")
+def api_certificate(job_id):
+    """What the certificate will say, for the person to look over before making it."""
+    try:
+        job, facts = _certificate(job_id)
+    except CERT.CertificateError as e:
+        return err(str(e))
+    return jsonify({**facts, "file_name": CERT.file_name(job)})
+
+
+@app.route("/jobs/<int:job_id>/certificate.pdf")
+def certificate_pdf(job_id):
+    """The encoding certificate for the customer. ?chip= is the chip as the person making it left it; blank leaves it out."""
+    try:
+        job, facts = _certificate(job_id)
+    except CERT.CertificateError as e:
+        return err(str(e))
+    chip = request.args.get("chip", facts["chip"]).strip()[:60]
+    pdf, problem = PROOF_PDF.make(CERT.page_html(job, facts, chip, f"{datetime.now():%m/%d/%Y}"), what="certificate")
+    if problem:
+        return err(problem, 500)
+    return send_file(io.BytesIO(pdf), mimetype="application/pdf", as_attachment=True, download_name=CERT.file_name(job), max_age=0)
+
+
+def _job_record(job_id):
+    """What Job Manager has on a job, for its record (output/job_record.py)."""
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+        if not job:
+            abort(404)
+        rolls = ensure_rolls(conn, job)
+        if JPROOF.from_folder(conn, job):
+            conn.commit()
+        ready = _ready_view(conn, job)
+        RIBBON.with_ribbon(job)
+        return RECORD.facts(conn, job, rolls, job_serial_ranges(conn, job), job_additions(conn, job_id), ready,
+                            job_total_qty(conn, job) if job["quantity"] else None)
+
+
+@app.route("/api/jobs/<int:job_id>/record")
+def api_job_record(job_id):
+    """What to tell the person before they make the job record: whether there can be a customer copy, and what it leaves out."""
+    f = _job_record(job_id)
+    p = f["proof"]
+    return jsonify({"proof_missing": None if p["data"] else p["problem"], "customer_no": f["customer_no"],
+                    "customer_leaves_out": [] if f["customer_no"] else RECORD.customer_leaves_out(f),
+                    "file_name": RECORD.file_name(f["job"], False), "customer_file_name": RECORD.file_name(f["job"], True)})
+
+
+@app.route("/jobs/<int:job_id>/record.pdf")
+def job_record_pdf(job_id):
+    """The whole job in one PDF. ?copy=customer is the copy that can leave the building."""
+    customer = request.args.get("copy") == "customer"
+    f = _job_record(job_id)
+    if customer and f["customer_no"]:
+        return err(f["customer_no"])
+    pdf, problem = PROOF_PDF.make(RECORD.page_html(f, customer, datetime.now()), what="job record")
+    if problem:
+        return err(problem, 503)
+    return send_file(io.BytesIO(RECORD.with_proof(pdf, f, customer)), mimetype="application/pdf", as_attachment=True,
+                     download_name=RECORD.file_name(f["job"], customer), max_age=0)
 
 
 def _check_sample(conn, job, typed):
@@ -5030,6 +5154,38 @@ def api_priority_change():
                 log_activity(conn, "priority", job["id"], f"{job_label(job)} moved to #{ids.index(moved) + 1} in priority")
         else:
             return err("Unknown action")
+        _bump_priority(conn)
+        conn.commit()
+    return api_priority()
+
+
+@app.route("/api/priority/together")
+def api_priority_together():
+    """Open jobs that use the same ribbon, label size and inlay and could sit next to each other in Priority.
+    ?skip=1,2 leaves those jobs out."""
+    skip = {int(i) for i in request.args.get("skip", "").split(",") if re.fullmatch(r"[0-9]{1,15}", i)}
+    with DB.connect() as conn:
+        found = TOGETHER.offers(conn, datetime.now(), skip)
+    return jsonify({"groups": [{k: v for k, v in o.items() if k != "order"} for o in found]})
+
+
+@app.route("/api/priority/together", methods=["POST"])
+def api_priority_put_together():
+    """{ids: [...], skip: [...]}: the jobs of one group from the list above, and the ones left out of it."""
+    data = json_body()
+    ids, skip = data.get("ids"), data.get("skip") or []
+    if not ids or not all(isinstance(v, list) and all(type(i) is int for i in v) for v in (ids, skip)):
+        return err("Choose which jobs to put together")
+    with DB.connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")                      # two PCs pressing at once: the second sees the first one's order
+        done = TOGETHER.put(conn, ids, datetime.now(), skip)
+        if not done:
+            return err("These jobs or the priority list changed just now, so nothing was moved. Look at the list again.", 409)
+        for j in done["jobs"]:
+            if j["rank"] != j["new_rank"]:
+                job = _load_job(conn, j["id"])
+                log_activity(conn, "priority", job["id"], f"{job_label(job)} put at #{j['new_rank']} in priority to run with the same "
+                                                          f"ribbon, label size and inlay")
         _bump_priority(conn)
         conn.commit()
     return api_priority()
@@ -6980,6 +7136,66 @@ def auto_archive_completed():
             _renumber_priority(conn); _bump_priority(conn)
         conn.commit()
     return len(jobs)
+
+
+_downtime = {"at": 0.0, "data": None}
+_downtime_lock = threading.Lock()
+DOWNTIME_FRESH = 30             # seconds one list is shared by all the PCs that ask
+
+
+def _downtime_shell():
+    """The page that shows the copy, and a mark that changes when the page does."""
+    html = render_template("downtime_copy.html", old_after=DOWN.OLD_AFTER)
+    return html, hashlib.sha256(html.encode()).hexdigest()[:16]
+
+
+@app.route("/downtime")
+def downtime_page():
+    """Kept by the browser for a year, so it opens while this PC is off. The app fetches it again when its mark changes."""
+    html, mark = _downtime_shell()
+    return Response(f"{html}<!-- {mark} -->", mimetype="text/html", headers={"Cache-Control": "private, max-age=31536000"})
+
+
+@app.route("/api/downtime")
+def api_downtime():
+    """The open jobs as one piece of HTML. Every PC with the app open keeps the latest one."""
+    with _downtime_lock:
+        if not _downtime["data"] or time.monotonic() - _downtime["at"] > DOWNTIME_FRESH:
+            now = datetime.now()
+            with DB.connect() as conn:
+                found = DOWN.jobs(conn, now)
+            names = [n for n in get_settings()["encoders"].split("\n") if n.strip()]
+            _downtime.update(at=time.monotonic(), data={"html": render_template("downtime_jobs.html", jobs=found, names=names),
+                                                        "saved": f"{now:%a %m/%d/%Y at %H:%M}", "saved_ms": int(now.timestamp() * 1000)})
+        data = _downtime["data"]
+    return Response(json.dumps({**data, "page": _downtime_shell()[1]}), mimetype="application/json", headers={"Cache-Control": "no-store"})
+
+
+def _marks_blocked(conn, job):
+    if (stop := _roll_edit_blocked(job) or _not_ready(conn, job)):
+        return stop[0].get_json()["error"]
+    return ""
+
+
+@app.route("/api/downtime/rolls", methods=["POST"])
+def api_downtime_rolls():
+    """Rolls marked done on the copy of the job list while the app was down. Without save=true it only says what would happen.
+    Each one is completed the way Roll tracking does it, so sending the same rolls twice changes nothing."""
+    data = json_body()
+    try:
+        marks = DOWN.read_marks(data.get("rolls"))
+    except ValueError as e:
+        return err(str(e))
+    out = []
+    for m in marks:
+        with DB.connect() as conn:
+            line = DOWN.look_at(conn, m, _marks_blocked)
+        if line["state"] == "new" and data.get("save") is True:
+            r = _set_rolls(m["job"], [m["roll"]], "complete", m["who"], DOWN.mark_note(m))
+            r, code = r if isinstance(r, tuple) else (r, 200)
+            line = {**line, "state": "saved", "text": "Saved"} if code == 200 else {**line, "state": "no", "text": r.get_json()["error"]}
+        out.append(line)
+    return jsonify({"rolls": out})
 
 
 def start_auto_archive():

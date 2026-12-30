@@ -1,0 +1,42 @@
+{#- The open jobs as every PC keeps them for when the app is down (jobmanager/downtime.py). downtime_copy.html shows them. -#}
+<datalist id="names">{% for n in names %}<option value="{{ n }}">{% endfor %}</datalist>
+<section id="list">
+  <h1>Open jobs ({{ jobs|length }})</h1>
+  <p>Work done since the copy was saved isn't here. Ask the others before you start a roll. Under its job, press
+    <b>Mark done</b> on each roll you finish. It is kept on this PC, and the others don't see it. When Job Manager is back, open it on this PC to save them. Don't make up serial numbers.
+    Folders and templates open only while Z: can be reached.</p>
+  {% if jobs %}<table>
+    <thead><tr><th>Priority</th><th>Ticket</th><th>Customer and item</th><th>Status</th><th>Due</th><th>Rolls done</th><th>Running now</th></tr></thead>
+    <tbody>{% for j in jobs %}
+    <tr><td>{{ j.priority_rank or '' }}</td><td><a href="#job-{{ j.id }}"><b>{{ j.ticket }}</b></a></td><td><b>{{ j.customer }}</b><br>{{ j.title }}</td>
+      <td class="st">{{ j.status }}{% if j.stop and j.status != 'On Hold' %}<br><span class="late">Check first</span>{% endif %}</td>
+      <td>{{ j.due }}{% if j.late %} <span class="late">Late</span>{% endif %}</td>
+      <td>{% if j.roll_total %}{{ j.roll_done }} of {{ j.roll_total }}{% endif %}</td><td>{% if j.running %}Roll {{ j.running }}{% endif %}</td></tr>
+    {%- endfor %}</tbody></table>
+  {% else %}<p class="none">There were no open jobs.</p>{% endif %}
+</section>
+<section id="details">
+  {% if jobs %}<h2>Each job</h2>{% endif %}
+  {% for j in jobs %}
+  <article class="job" id="job-{{ j.id }}" data-job="{{ j.id }}" data-number="{{ j.job_number }}" data-ticket="{{ j.ticket }}">
+    <div class="head"><h3>{{ j.ticket }} · {{ j.customer }}</h3><span>{{ j.title }}</span>
+      <span class="st">{{ j.status }}</span>{% if j.priority_rank %}<span>Priority {{ j.priority_rank }}</span>{% endif %}
+      {% if j.due %}<span>Due {{ j.due }}{% if j.late %} <span class="late">Late</span>{% endif %}</span>{% endif %}
+      <button type="button" onclick="printAs('only-job', this)">Print this job</button></div>
+    {% for s in j.stop %}<div class="stop">{{ s }}</div>{% endfor %}
+    {% for n in j.important %}<div class="imp"><b>Important:</b> {{ n }}</div>{% endfor %}
+    <div class="facts"><span><b>Job</b> {{ j.job_number }}</span>{% for k, v in j.facts %}<span><b>{{ k }}</b> {{ v }}</span>{% endfor %}</div>
+    {% if j.notes %}<div class="imp"><b>Ticket notes:</b> {{ j.notes }}</div>{% endif %}
+    {% for k, p in (('Folder', j.folder_path), ('Template', j.template_path)) if p %}
+    <div class="path"><b>{{ k }}</b><code>{{ p }}</code><button type="button" onclick="copyPath(this)">Copy path</button></div>
+    {% endfor %}
+    {% if j.roll_total %}<p><b>{{ j.roll_done }} of {{ j.roll_total }} rolls done</b>{% if j.done %} (roll {{ j.done }}){% endif %}, {{ '{:,}'.format(j.labels_done) }} of {{ '{:,}'.format(j.labels) }} labels.</p>
+    {% else %}<p>This job has no rolls listed. Use its printed roll sheet.</p>{% endif %}
+    {% if j.rolls %}<table>
+      <thead><tr><th>Roll</th><th>State</th><th>Labels</th><th>Records</th><th>Serials</th><th>Note</th><th class="sign">Done by, time</th></tr></thead>
+      <tbody>{% for r in j.rolls %}<tr class="{{ r.state }}" data-r="{{ r.n }}" data-q="{{ r.quantity }}" data-f="{{ r.first }}"><td><b>{{ r.n }}</b></td><td>{{ r.words }}</td><td class="num">{{ '{:,}'.format(r.quantity) }}</td>
+        <td class="num">{{ r.records }}</td><td class="num">{{ r.serials }}</td><td>{{ r.note }}</td><td class="sign"></td></tr>
+      {% endfor %}</tbody></table>{% endif %}
+  </article>
+  {% endfor %}
+</section>

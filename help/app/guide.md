@@ -67,6 +67,17 @@ When a PC hasn't been used for an hour or more, **Jobs** shows what others chang
 - **Clear all** empties the list on this PC only. A list nobody clears goes after a week.
 - Changes made under this PC's own name are left out. So is anything that is no longer true, like a hold that has ended.
 
+### Run similar jobs together {#run-together}
+
+**Run together**, at the top of **Priority**, opens a list of open jobs that use the same ribbon, label size and inlay. It only shows when there is something to put together.
+
+1. Check the jobs and the places they would move to. **✕** leaves a job out.
+2. Press **Put together**. The jobs go next to each other in Priority. Jobs that weren't on the list are added.
+
+- Nothing moves until you press the button. To change the order afterwards, drag a job or press **✕**.
+- A job never goes behind one that is due later, and nothing goes in front of a job that is due today or late.
+- A job is missing? Fill in its material or ribbon, its label size and its inlay. Jobs on hold and finished jobs are left out.
+
 ### Job details {#job-details}
 
 Click a job to open it on the right.
@@ -76,7 +87,7 @@ Click a job to open it on the right.
 - **Edit** changes the ticket details.
 - A line at the top says who else has the job open or is editing it. You can still work on it, but talk to them first. The line goes away by itself, within 2 minutes if their PC was switched off.
 - If someone else saves the job while you are editing it, the Edit window shows what they changed before you can save. Press **Use theirs** to drop your change to a box.
-- **⋯** has Put on hold, Print roll sheet, Print packing list, Add data, Add to priority, Archive and Set status.
+- **⋯** has Put on hold, Print roll sheet, Print packing list, Whole job in one PDF, Add data, Add to priority, Archive and Set status.
 - **Notes** are for the next person. Tick **Important** to show one at the top of Roll tracking.
 - **Jobs on PO** shows the customer's other jobs on the same PO: labels done, what is on hold and the last due date. Click one to open it.
 - **History** lists what happened to the job, with the old and new value of each changed detail. **Put back** returns the old value. Quantity and labels per roll are only shown, because the serials and data files go with them.
@@ -100,6 +111,15 @@ Click a customer's name to see everything for them on one page: open and past jo
 - In the jobs list grouped by customer, click the arrow or the bar beside the name to fold a customer's jobs away.
 
 The button at the top left goes back to the screen you came from.
+
+### Whole job in one PDF {#job-record}
+
+For questions about an old order. Open the job, press **⋯**, then **Whole job in one PDF**. The file is saved to this PC's downloads.
+
+- **Our record** has everything: proof and approval, checks, rolls, serials, holds, notes and changes, with names. It is marked internal. Don't send it to a customer.
+- **Customer copy** has the order, approved proof, sample check and complete rolls. It has no company name and none of our names, printers, notes or changes.
+- **Not recorded** means the app has nothing on it. Older jobs have more of these.
+- The proof is left out of the customer copy when the app can't tell it is this customer's approved one. The window says so first.
 
 ### Create a job {#new-job}
 
@@ -310,6 +330,16 @@ You can also type a job ticket.
 | In progress | On a printer, or left with a note |
 | Done | Encoded and checked |
 
+### Closeout report {#closeout}
+
+When you mark a job complete, its closeout report opens already written. Job Manager doesn't send it.
+
+1. Read it and fix anything that isn't right.
+2. Type the replacement labels and their serials, or press **None were replaced**. Job Manager doesn't know about replacements.
+3. Press **Copy for email** and paste it into an email to Stacie.
+
+A copy stays with the job. To see it again, open the job and press **Open report** under **Closeout report**. If labels or notes are added later, the job says the report may need sending again.
+
 ### Add labels to a job {#add-data}
 
 Open the job, choose **⋯ > Add data**, type how many more labels and why, and check the preview.
@@ -321,6 +351,17 @@ If the job has no UPC and no data yet, choose **⋯ > Add data sheet**. It write
 Open the job, open **Files** and press the data file's name. You see its first and last rows, how many rows it has, its serials and when it was last saved.
 
 Use this instead of opening the file in Excel, which can change it by accident. It only reads, and BarTender can keep the file open.
+
+### Make an encoding certificate {#certificate}
+
+A PDF the customer can file, with their PO, item, quantity, first and last EPC and chip. Our company name is not on it.
+
+1. Open the job and choose **⋯ > Encoding certificate**. It is there once a roll is complete.
+2. Read what it will say. It covers completed rolls only.
+3. Check the chip. It comes from the inlay's name. Leave it blank to leave it out.
+4. Press **Save PDF**. It goes to this PC's downloads.
+
+The sample comes from the **Encoding** check on the Ready to run checklist. If none was checked, the certificate doesn't mention one.
 
 ### Archive {#archive}
 
@@ -540,7 +581,7 @@ Mostly for the Encoding Lead.
 |---|---|
 | Backups | Back up now, check the latest backup, and the schedule |
 | Printers | Printer names for Roll tracking, labels between cleanings, and the checks before a roll starts |
-| This PC | Your name, roll sheet printing and Open folder setup |
+| This PC | Your name, roll sheet printing, Open folder setup and the job list for when the app is down |
 | Appearance | Themes |
 | Encoder names | The names encoders pick in Roll tracking and New job |
 | Notices | A line that shows at the top of every PC, and who has seen it |

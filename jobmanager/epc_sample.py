@@ -22,13 +22,18 @@ def has_epcs(job):
     return bool(job.get("start_serial")) and bool(job.get("upc") or job.get("data_sheet") in SEQ_FORMATS) or job.get("data_sheet") == GO2_SHEET
 
 
+def epc_of(job, serial):
+    """The EPC the job prints for a serial."""
+    sheet = None if job.get("upc") else job.get("data_sheet")
+    return SEQ_FORMATS[sheet]["epc"](serial) if sheet in SEQ_FORMATS else generate_epc(job["upc"], serial, job.get("epc_filter"))
+
+
 def find(job, ranges, typed):
     """The serial in the job's ranges whose EPC ends with what was typed, or None."""
     t = clean(typed)
     if not t:
         return None
     sheet = None if job.get("upc") else job.get("data_sheet")
-    epc = SEQ_FORMATS[sheet]["epc"] if sheet in SEQ_FORMATS else lambda s: generate_epc(job["upc"], s, job.get("epc_filter"))
     # The end of an EPC is the end of its serial: in hex, except on the sheets that write the serial in decimal.
     # Sheets set up in Tools say how their EPC ends (custom_sheets.py).
     base, digits = SEQ_FORMATS.get(sheet, {}).get("tail") or (16 if sheet in (None, CDO_SHEET) else 10, MIN)
@@ -39,7 +44,7 @@ def find(job, ranges, typed):
     step = base ** digits
     for r in ranges:
         for serial in range(r["start"] + (end - r["start"]) % step, r["end"] + 1, step):
-            if epc(serial).upper().endswith(t):
+            if epc_of(job, serial).upper().endswith(t):
                 return serial
     return None
 
