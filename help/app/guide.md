@@ -58,6 +58,25 @@ Then close the [Ready to run](#help/guide/ready) checks.
 
 Rows that weren't created stay there to fix and try again.
 
+### Match the Radius schedule {#match-schedule}
+
+Shows where the Radius schedule and the jobs here don't agree.
+
+1. On **Jobs**, press **Match schedule**.
+2. Drop in the schedule saved from Radius (.xlsx or .csv). You can also copy the rows and paste them.
+3. The first time, say which column is which. Only the ticket is required. The app remembers it for everyone.
+4. Does the schedule list other departments too? Use **Only lines where** to keep the encoding jobs.
+5. Press **Compare**.
+
+| It says | What to do |
+|---|---|
+| No job yet | **New job** opens with what the schedule says. Check it, add the rest and press **Create job** |
+| Quantity | Find out which number is right. **Add labels** opens Add data for the missing ones. A job's quantity can't be lowered |
+| Due date | **Use** puts the schedule's date on the job |
+| Check by hand | The file says two things for one ticket, or something can't be read |
+
+Nothing is created or changed until you press a button. The app doesn't connect to Radius, so save a new file to see new changes.
+
 ### Ready to run checklist {#ready}
 
 A new job can't start until six checks are closed. Press **Ready to run** on the job to see them.

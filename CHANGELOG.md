@@ -13,6 +13,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Jobs: Match schedule compares a schedule saved from Radius with the jobs here. It shows tickets with no job yet, quantities that differ and due dates that moved, with a button to open New job filled in, add the missing labels or use the new date. You say once which column is which.
+
 ## [4.3.0] - 2026-12-29
 
 ### Added
