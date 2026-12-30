@@ -28,7 +28,8 @@ test('no PO, late, and nothing else known', () => {
   assert.doesNotMatch(card, /undefined|null|NaN/);
 });
 test('typed text is never read as markup', () => {
-  assert.doesNotMatch(orderCard(order({customer: '<img src=x>', item: '"><script>', po: '<b>'}), 2026), /<img|<script|<b>/);
+  const card = orderCard(order({customer: '<img src=x>', item: '"><u>', po: '<b>'}), 2026);
+  for (const tag of ['<img', '<u>', '<b>']) assert.ok(!card.includes(tag), tag);
 });
 test('the line above the list', () => {
   assert.match(foundText({total: 0, orders: []}, '9', '1:00 PM'), /Nothing found for "9"/);
