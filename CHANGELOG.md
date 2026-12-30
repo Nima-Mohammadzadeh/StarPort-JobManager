@@ -37,6 +37,14 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ### Fixed
 - Roll tracking: opening a job during a background refresh could switch back to the job before it.
 
+## [4.3.0] - 2026-12-29
+
+### Added
+- Proof builder: choose the inlay orientation, 1 (normal) or 2 (flipped). A flipped inlay is drawn upside down on the label and on the proof, and the proof names it instead of saying the orientation may vary.
+
+### Changed
+- Proof builder: the inlay behind the print is fainter, on the label and on the proof.
+
 ## [4.2.1] - 2026-12-29
 
 ### Changed

@@ -83,7 +83,7 @@ from jobmanager.help import help_store as HELP_STORE
 import update_check as UPDATES
 from jobmanager import compress as COMPRESS
 
-APP_VERSION = "4.2.1"
+APP_VERSION = "4.3.0"
 DEFAULT_TEMPLATE_DIR = r"Z:\3 Encoding and Printing Files\Master Templates"
 STATUSES    = ["Pending", "In Progress", "On Hold", "Complete", "Cancelled"]
 JUNK_PO     = {"0", "00", "000", "na", "n/a", "none", "-", "--", "tbd", "x"}
@@ -1874,7 +1874,8 @@ def api_proof_make_pdf(vid):
     if problem:
         return err(problem)
     # Made before anything is written, so the database isn't held while the browser runs.
-    pdf, problem = PROOF_PDF.make(PROOF_PDF.page_html(art, rows, spec["fields"].get("inlay"), v["pf_number"], v["n"], two))
+    pdf, problem = PROOF_PDF.make(PROOF_PDF.page_html(art, rows, spec["fields"].get("inlay"), v["pf_number"], v["n"], two,
+                                                      flipped=spec["fields"].get("orient") == "2"))
     if problem:
         return err(problem + saved, 500)
     out = _proof_write(lambda c, now, who: PLIB.file_draft(c, vid, base, pdf, who, now))
