@@ -9,7 +9,7 @@
 <style>
 /* The Light and Dark colors of templates/index.html */
 :root{
-  color-scheme:light;
+  color-scheme:light; --r-xs:3px; --r:6px; --r-lg:8px; --r-pill:999px;
   --canvas:#DAE0E3; --surface:#F4F6F7; --field:#FCFDFD; --track:#D3DBDF; --line:#C9D2D6; --line-strong:#73858C;
   --ink:#1C2B30; --muted:#4B5D64; --accent:#0F766E;
   --blue:#1F5690; --blue-soft:#E3EEF9; --green:#25682B; --green-soft:#E3F2E4; --amber:#7A4700; --amber-soft:#FCEFD2;
@@ -29,21 +29,21 @@ main{max-width:820px;margin:0 auto;padding:40px 20px 60px}
 h1{font-size:26px;line-height:1.2;margin:0 0 4px}
 p{margin:0}
 .sub{color:var(--muted)}
-input{width:100%;margin:18px 0 0;padding:13px 14px;font:inherit;font-size:18px;color:inherit;background:var(--field);border:1px solid var(--line-strong);border-radius:6px}
+input{width:100%;margin:18px 0 0;padding:13px 14px;font:inherit;font-size:18px;color:inherit;background:var(--field);border:1px solid var(--line-strong);border-radius:var(--r)}
 input::placeholder{color:var(--muted);opacity:1}
 input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 #say{margin:14px 0 10px;color:var(--muted);min-height:23px}
 #say.bad{color:var(--red);font-weight:600}
 ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
-li{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+li{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);padding:14px 16px}
 .top{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between}
 h2{font-size:17px;margin:0;overflow-wrap:anywhere}
-.pill{font-weight:650;font-size:15px;padding:3px 11px;border-radius:999px}
+.pill{font-weight:650;font-size:15px;padding:3px 11px;border-radius:var(--r-pill)}
 .running{background:var(--blue-soft);color:var(--blue)} .done{background:var(--green-soft);color:var(--green)}
 .waiting{background:var(--amber-soft);color:var(--amber)} .hold{background:var(--violet-soft);color:var(--violet)}
 .cancelled{background:var(--track);color:var(--ink)}
 .why{margin-top:8px;font-weight:600}
-.bar{height:8px;border-radius:4px;background:var(--track);margin:11px 0 2px;overflow:hidden}
+.bar{height:8px;border-radius:var(--r-xs);background:var(--track);margin:11px 0 2px;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--blue)}
 .facts{margin-top:6px;color:var(--muted);font-size:15px;overflow-wrap:anywhere}
 .late{color:var(--red);font-weight:650}
