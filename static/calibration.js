@@ -47,11 +47,11 @@ function calRefresh() {
 }
 
 /* ── The window ── */
-let CAL = null;
+let CALIB = null;
 const calLast = () => { const p = WORK && WORK.calibrations.printers.find(x => x.printer.toLowerCase() === $('#cal-printer').value.toLowerCase()); return p && p.passed; };
 function calOpen() {
   const j = WORK.job, using = calUsing();
-  CAL = {job: j.id};
+  CALIB = {job: j.id};
   $('#cal-sub').textContent = [WORK.calibrations.inlay, j.label_size, j.customer, j.job_ticket || j.job_number].filter(Boolean).join(' \u00b7 ');
   $('#cal-printer').innerHTML = '<option value="">Pick a printer</option>' + PRINTERS.printers.map(p => `<option>${esc(p)}</option>`).join('');
   $('#cal-printer').value = PRINTERS.printers.find(p => using.length && p.toLowerCase() === using[0].toLowerCase()) || '';
@@ -65,8 +65,8 @@ function calFill() {
   const c = calLast(); if (!c) return;
   $('#cal-antenna').value = c.antenna || ''; ['slide', 'position', 'settings'].forEach(k => { $('#cal-' + k).value = c[k] || ''; });
 }
-async function calSave() {
-  const btn = $('#cal-save'), r = document.querySelector('#ov-cal [name=cal-result]:checked'), who = $('#cal-name').value.trim(), id = CAL.job;
+async function calibSave() {
+  const btn = $('#cal-save'), r = document.querySelector('#ov-cal [name=cal-result]:checked'), who = $('#cal-name').value.trim(), id = CALIB.job;
   if (btn.disabled) return;
   $('#cal-msg').textContent = ''; btn.disabled = true;
   try {
@@ -86,4 +86,4 @@ async function calRemove(id) {
   catch (e) { toast(e.message, true); }
   if (WORK && WORK.job.id === job) await openWork(job, true);
 }
-$('#cal-printer').onchange = calSame; $('#cal-same').onclick = calFill; $('#cal-save').onclick = calSave; $('#cal-cancel').onclick = () => closeOv('ov-cal');
+$('#cal-printer').onchange = calSame; $('#cal-same').onclick = calFill; $('#cal-save').onclick = calibSave; $('#cal-cancel').onclick = () => closeOv('ov-cal');
