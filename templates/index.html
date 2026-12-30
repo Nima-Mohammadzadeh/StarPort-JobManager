@@ -791,6 +791,9 @@ input.i.combo-in{padding-right:26px;background-image:url("data:image/svg+xml,%3C
 .tg-res p{margin:0;font-size:13.5px;overflow-wrap:anywhere}.tg-res .sub{font-size:12.5px}
 .tg-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.tg-where{font-size:16px}
 .tg-act{display:flex;gap:8px;flex-wrap:wrap}.tg-res+.tg-res{margin-top:8px}
+.tg-says summary{cursor:pointer;font-weight:600;font-size:13.5px}.tg-says:not([open]){gap:0}
+.tg-says dl{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;font-size:13.5px}
+.tg-says dt{color:var(--muted)}.tg-says dd{margin:0;font-weight:600;overflow-wrap:anywhere}.tg-says .tg-act{margin-top:8px}
 
 /* data and backups panel */
 .dtab{width:100%;border-collapse:collapse;font-size:13px}
@@ -1586,7 +1589,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     <button type="button" class="conn" id="backup-status" title="Backups: open Settings" onclick="showView('settings'); setSettingsSection('data')" hidden></button>
     <button type="button" class="btn kf-btn" onclick="kfOpen()" title="Find a ticket (Ctrl+K)" aria-label="Find a ticket" aria-keyshortcuts="Control+K"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="kf-lbl">Find ticket</span><span class="kf-key">Ctrl K</span></button>
     {% include '_theme_picker.html' %}
-    <button class="btn tag-btn" title="Scan or paste a tag to see its job, roll and label number" onclick="openTag()">Check a tag</button>
+    <button class="btn tag-btn" title="Scan or paste a tag to see its job, roll and label number, and what its EPC says" onclick="openTag()">Check a tag</button>
     <button class="btn hide-sm" onclick="openBatch()">Batch add</button>
     <button class="btn primary" onclick="openNewJob()">New job</button>
   </div>
@@ -4444,8 +4447,12 @@ function tagView(d) {
     : d.job_id ? [card({...d, archived: d.result === 'job_archived', job_status: d.status, status: null})] : [];
   const text = d.result === 'ambiguous' ? 'This number is on more than one roll. Check the ticket on the label.'
     : d.result === 'job_archived' ? '' : d.message || '';
-  return {chip, cls, text, note: d.note || '', epc: /^[0-9A-F]{8,}$/.test(d.epc || '') ? d.epc : '', cards};
+  const epc = /^[0-9A-F]{8,}$/.test(d.epc || '') ? d.epc : '', says = d.says && d.says.rows.length ? d.says : null;
+  const notOurs = says && d.result === 'invalid';                  // a good EPC, only not one of ours
+  return {chip: notOurs ? 'Not made here' : chip, cls: notOurs ? 'st-cancelled' : cls, text, note: d.note || '', epc, cards, says};
 }
+/* What the EPC says, as text to paste in an answer to the customer. */
+const saysText = v => [`EPC: ${v.epc}`, `Kind: ${v.says.kind}, ${v.says.about}`, ...v.says.rows.map(([k, x]) => `${k}: ${x}`)].join('\n');
 /* A full EPC looks itself up: some scanners send no Enter. Anything shorter waits for Enter or the button. */
 const tagIsFull = v => /^[0-9A-F]{24}$/.test(v.replace(/[\s:_-]/g, '').toUpperCase().replace(/^0X/, ''));
 /* tag-logic:end */
@@ -4467,6 +4474,15 @@ function tagCardHtml(c) {
     <div class="tg-act">${c.toRoll ? `<button class="btn sm primary" onclick="tagGoRoll(${+c.job_id}, ${+c.roll})">Go to roll ${+c.roll}</button>` : ''}
       <button class="btn sm" onclick="closeTag();openJob(${+c.job_id})">Open job</button></div>`;
 }
+/* Folded for a tag of ours, where the job is the answer. Open for any other. */
+let TAG_SAYS = '';
+function tagSaysHtml(v) {
+  if (!v.says) return '';
+  TAG_SAYS = saysText(v);
+  return `<details class="tg-res tg-says"${v.cards.length ? '' : ' open'}><summary>What this EPC says</summary>
+    <dl><dt>Kind</dt><dd>${esc(v.says.kind)}, ${esc(v.says.about)}</dd>${v.says.rows.map(([k, x]) => `<dt>${esc(k)}</dt><dd>${esc(x)}</dd>`).join('')}</dl>
+    <div class="tg-act"><button class="btn sm" onclick="copyAndSay(TAG_SAYS, 'Copied. Paste it into your answer.', 'text')">Copy</button></div></details>`;
+}
 async function tagLookup() {
   clearTimeout(TAG_TIMER);
   const inp = $('#tg-in'), out = $('#tg-out'), raw = inp.value.trim();
@@ -4479,6 +4495,7 @@ async function tagLookup() {
       ${v.text ? `<p>${esc(v.text)}</p>` : ''}${v.note ? `<p class="sub">${esc(v.note)}</p>` : ''}`;
     html = v.cards.length === 1 ? `<div class="tg-res">${head}${tagCardHtml(v.cards[0])}</div>`
       : `<div class="tg-res">${head}</div>` + v.cards.map(c => `<div class="tg-res">${tagCardHtml(c)}</div>`).join('');
+    html += tagSaysHtml(v);
   } catch (e) { html = `<div class="fieldmsg bad" role="alert">${esc(e.status ? e.message : 'No answer from the server. Check the network, then try again.')}</div>`; }
   if (seq !== TAG_SEQ) return;                         // a newer scan, or the window was closed
   out.innerHTML = html;

@@ -123,6 +123,7 @@ Found a loose label, or not sure which roll one came from? Press **Check a tag**
 - **Go to roll** opens the roll in Roll tracking. **Open job** opens the job, archived ones too.
 - **Wrong filter value:** the serial is on that roll, but the tag was encoded with another filter. Check that BarTender has this job's data file.
 - **Not made here:** no job has that serial.
+- **What this EPC says** takes the number apart: filter value, company prefix, item number, UPC and serial. It works for a customer's own EPC too, and for case, pallet and asset tags. **Copy** puts it on the clipboard, to paste in an answer to the customer.
 - **Not an EPC:** the reader sent the chip's own number (TID). Set it to send the EPC.
 
 A GO2 tag shows its job but not its roll, because its numbers are random. If a job's data came from the customer's own file, a tag is found when that roll's numbers count up by one, or when it is the roll's first or last.

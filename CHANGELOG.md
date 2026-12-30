@@ -16,6 +16,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ### Added
 - **Find ticket** at the top of every screen, or Ctrl+K: type or scan a ticket, then open the job, go to a roll, put it on hold, resume it or print its roll sheet. Typing `40133 4` goes to roll 4.
 - Check a tag, at the top of every screen: scan or paste an EPC to see its job, roll and label number, then go to the roll. It also says when a tag has the wrong filter value or was not made here.
+- Check a tag: "What this EPC says" takes any EPC apart, a customer's own too: filter value, company prefix, item number, UPC and serial, with a Copy button.
 - One page per customer. Click a customer's name in the jobs list, Archive, Proofs, Roll tracking or an open job to see their open and past jobs, proofs, templates and data sheet together. Proofs to renew or still to be approved come first.
 
 ### Changed

@@ -63,6 +63,7 @@ from jobmanager import job_proof as JPROOF
 import host_stop
 from jobmanager import ready as READY
 from jobmanager import epc_sample as SAMPLE
+from jobmanager import epc_read as EPC_READ
 from jobmanager import attention as ATTN
 from jobmanager.output.checklist_generator import generate_checklist_html
 from jobmanager.lists import CUSTOMERS, LABEL_SIZES, RIBBONS
@@ -2981,13 +2982,14 @@ def _lookup_go2(conn, t, job_id, res, miss):
 
 
 def _lookup(conn, raw, job_id=None):
-    """What is this tag? Read-only: nothing is recorded."""
+    """What is this tag? Read-only: nothing is recorded. "says" takes the EPC apart, ours or not (epc_read.py)."""
     t = _clean_epc(raw)
     out = {"raw": (raw or "")[:60], "epc": t, "note": None}
     prefix = ""
 
     def res(result, message, **extra):
-        return {**out, "result": result, "message": (prefix + message) if message else message, **extra}
+        return {**out, "says": EPC_READ.read(out["epc"]), "result": result,
+                "message": (prefix + message) if message else message, **extra}
 
     # Not a tag: it may be a job ticket (scanned from the traveler's barcode, or typed).
     ticket = " ".join((raw or "").split())
@@ -3025,7 +3027,11 @@ def _lookup(conn, raw, job_id=None):
         hit = _lookup_sequential(conn, t, job_id, res)
         if hit:
             return hit
+    says = EPC_READ.read(t)
     if len(t) != 24:
+        if says:                                    # a longer kind of EPC
+            prefix = ""
+            return miss("invalid", EPC_READ.not_ours(says))
         return miss("invalid", f"That is {len(t)} characters; an EPC is 24. Check that the scanner sends the full EPC.")
     if not t.startswith("30"):                      # not SGTIN: Venture / Excelta rolls, or a GO2 sheet
         hit = _lookup_sequential(conn, t, job_id, res) or (
@@ -3034,7 +3040,9 @@ def _lookup(conn, raw, job_id=None):
             return hit
     if t.startswith("E2"):
         return miss("tid", "That looks like a TID (it starts with E2), not an EPC. Set the reader to report the EPC.")
-    if not t.startswith("30") or format(int(t, 16), "096b")[11:14] != "101":
+    if says and EPC_READ.not_ours(says):
+        return miss("invalid", EPC_READ.not_ours(says))
+    if not t.startswith("30"):
         return miss("invalid", "That isn't one of our EPCs (they start with 30).")
     d = decode_epc(t)
     upc, serial = d["upc"], d["serial"]
