@@ -37,7 +37,7 @@ td{{text-align:left;overflow-wrap:anywhere;vertical-align:top}}
 </style></head><body><div class="page">
 <div class="bar">RFID Tag: {tag}</div>
 <div class="art">{art}</div>
-<div class="line">TAG PLACEMENT AS SEEN THROUGH THE FACE OF THE LABEL. TAG ORIENTATION MAY VARY.</div>{roll}
+<div class="line">TAG PLACEMENT AS SEEN THROUGH THE FACE OF THE LABEL.{vary}</div>{roll}
 <table>{rows}</table>{notes}
 <div class="foot">{pf} · v{n}</div>
 </div></body></html>
@@ -98,13 +98,14 @@ def _table(rows):
     return "".join(f"<tr><th>{escape(k)}</th><td>{escape(v)}</td></tr>" for k, v in rows)
 
 
-def page_html(art_svg, rows, inlay, pf_number, n, two=None, roll=""):
+def page_html(art_svg, rows, inlay, pf_number, n, two=None, roll="", flipped=False):
+    """`flipped`: the inlay's orientation was chosen (label-engine.js, placementLine), so the page doesn't say it may vary."""
     more = two or {"rows": [], "notes": ""}
     rows, art_h = [*rows, *more["rows"]], _art_height(art_svg)
     roll_h = _art_height(roll, 1.5) if roll else 0
     notes = f'<div class="notes"><b>Notes</b><p>{escape(more["notes"])}</p></div>' if more["notes"] else ""
-    return _PAGE.format(art_h=art_h, tag=escape(tag_name(inlay)), art=_image(art_svg), roll_h=roll_h,
-                        roll=f'<div class="roll">{_image(roll)}</div>' if roll else "",
+    return _PAGE.format(art_h=art_h, tag=escape(tag_name(inlay)), vary="" if flipped else " TAG ORIENTATION MAY VARY.",
+                        art=_image(art_svg), roll_h=roll_h, roll=f'<div class="roll">{_image(roll)}</div>' if roll else "",
                         rows=_table(rows), notes=notes, pt=_row_size(rows, more["notes"], art_h, roll_h), pf=escape(pf_number), n=int(n))
 
 

@@ -23,11 +23,19 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - The Inlay boxes offer the inlays on the stock list. Every other inlay stays saved: type its name, pick **Show all inlays** in the proof builder, or press **Show in lists** in Settings, Inlays to offer it to everyone. Jobs and proofs that use one keep it.
 - Proof builder: size S starts with inlay EOS-430-M730, the one on the stock list, instead of EOS-430.
 - Settings, Inlays: adding an inlay that is already listed under another spelling says so.
-- The first start after this update upgrades the database to version 19 and saves a copy of it first. 4.2.1 and older can't open the upgraded database.
+- The first start after this update upgrades the database to version 19 and saves a copy of it first. 4.3.0 and older can't open the upgraded database.
 
 ### Fixed
 - Settings, Inlays: the inlays that 4.2.0 listed twice, turned the other way or under a second name, are listed once. One that a job, a proof or the stock list uses stays, and so does one you changed. AD SONIC M830 has its drawing.
 - The Inlay boxes offer each inlay once, however it was typed on a job.
+
+## [4.3.0] - 2026-12-29
+
+### Added
+- Proof builder: choose the inlay orientation, 1 (normal) or 2 (flipped). A flipped inlay is drawn upside down on the label and on the proof, and the proof names it instead of saying the orientation may vary.
+
+### Changed
+- Proof builder: the inlay behind the print is fainter, on the label and on the proof.
 
 ## [4.2.1] - 2026-12-29
 

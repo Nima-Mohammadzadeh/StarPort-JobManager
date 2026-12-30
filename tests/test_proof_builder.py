@@ -618,3 +618,26 @@ def test_a_replaced_proof_takes_no_new_draft(jm, api):
         c.commit()
     r = post_draft(api, pid=old["proof_id"])
     assert r.status_code == 409 and "NEW-1" in r.get_json()["error"], r.get_json()
+
+
+def test_a_flipped_inlay_drops_may_vary_from_the_pdf(api):
+    for n, orient in enumerate((None, "1", "2")):
+        s = spec()
+        s["fields"].update(item=f"Tag {n}", upc="")
+        s["checks"] = {**s["checks"], "nsUpc": False}
+        if orient:
+            s["fields"]["orient"] = orient
+        r = make(api, post_draft(api, s).get_json())
+        assert r.status_code == 200, r.get_json()
+    assert ["TAG ORIENTATION MAY VARY." in p for p in api.pages] == [True, True, False]
+    assert "AS SEEN THROUGH THE FACE OF THE LABEL.</div>" in api.pages[2]
+
+
+def test_a_new_inlay_on_the_pane_puts_the_drafts_orientation_back_to_normal(api):
+    s = spec()
+    s["fields"]["orient"] = "2"
+    d = post_draft(api, s).get_json()
+    draft = lambda: json.loads(api.get(f"/api/proofs/{d['proof_id']}").get_json()["versions"][0]["spec"])["fields"]
+    edit = lambda **k: api.patch(f"/api/proofs/{d['proof_id']}", json=k, headers=api.H)
+    assert edit(description="New words").status_code == 200 and draft()["orient"] == "2"
+    assert edit(inlay="EOS-430").status_code == 200 and (draft()["inlay"], draft()["orient"]) == ("EOS-430", "1")

@@ -169,6 +169,8 @@ To change the size of the numbers under a barcode, click the barcode and press *
 
 Pick the **Rewind orientation** under **Encoding**: whether the print is on the outside or the inside of the roll, and which edge of the label comes off first. The proof shows a picture of the label coming off the roll that way.
 
+**Inlay orientation** is 1, normal, unless you change it. Pick 2 to flip the inlay: its antenna is drawn upside down on the label and on the proof, and the proof says "Inlay Orientation: 2 (flipped)". Picking another inlay puts it back to 1.
+
 Fill in **Print settings** to print them on the proof, under the other details.
 
 Don't have a detail yet? Tick **Waiting on customer** and press **Save draft**. The PDF can be made once everything is filled in.
