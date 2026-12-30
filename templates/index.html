@@ -2891,8 +2891,8 @@ function setDensity(v) { DENSITY = v; setPref('density', v); renderJobs(); }
 let VIEWS = jsViews(pref('views', ''), FILTERS.map(f => f[0]));
 function leaveView() { setPref('view', ''); }
 /* Someone else picked their name on this PC: the view that was on was the person before's. */
-document.addEventListener('jm-person', () => {
-  if (!pref('view', '')) return;
+document.addEventListener('jm-person', e => {
+  if (!(e.detail && e.detail.switched) || !pref('view', '')) return;     // signing one thing with another name keeps it
   leaveView(); $('#q-jobs').value = ''; STATUS_FILTER = savedFilter('status', FILTERS, 'all'); GROUP_BY = pref('group', 'customer'); renderJobs(); loadJobs();
 });
 function useView(v) { $('#q-jobs').value = v.q; STATUS_FILTER = v.status; GROUP_BY = v.group; setPref('view', v.name); }
