@@ -184,6 +184,12 @@ class JM:
         conn.commit(); conn.close()
         os.makedirs(self.backups, exist_ok=True)
 
+    def start_checks(self, on):
+        """The checks before a roll starts (roll_start.py)."""
+        conn = self.app.get_db()
+        conn.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('roll_start_checks', ?)", ("1" if on else "0",))
+        conn.commit(); conn.close()
+
     def upc(self, n):
         return _upc(n)
 
@@ -214,6 +220,7 @@ def set_up(root):
                  "[server]\nhost = 127.0.0.1\nport = 5999\n")
     h.load()
     h.set_backup_dir()
+    h.start_checks(False)               # most tests start a roll straight away; test_roll_start.py turns the checks on
     return h
 
 
