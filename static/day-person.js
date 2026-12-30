@@ -3,7 +3,7 @@
 
 /* day-logic:start (tests/day_person_test.js runs this block) */
 const DAY_IDLE = 2 * 60 * 60 * 1000;      // someone working through midnight is not asked; a PC left overnight is
-/* st: {day: when a name was picked (YYYY-MM-DD), used: last click or key (ms), always: "always me on this PC"}. */
+/* st: {day: when a name was picked (YYYY-MM-DD), used: last click or key (ms), always: the question is off in Settings}. */
 function dayDue(st, today, now) {
   if (st.always) return false;
   if (!st.day) return true;
@@ -88,7 +88,7 @@ async function dayAsk(due) {
   DAY_DUE = due;
   $('#day-title').textContent = due ? "Who's on this PC today?" : 'Who is using this PC now?';
   $('#day-skip').textContent = due ? 'Skip for today' : 'Cancel';
-  $('#day-other').value = ''; $('#day-msg').textContent = ''; $('#day-always').checked = dayState().always;
+  $('#day-other').value = ''; $('#day-msg').textContent = '';
   dayDraw(); openOv('ov-day'); $('#day-box').focus();     // not a text box: a scan must not be taken for a name
   await loadEncoders(); dayDraw();
 }
@@ -99,7 +99,7 @@ function dayDraw() {
 async function dayPick(name) {
   name = dayMatch(name, ENCODERS);
   if (!name) { $('#day-msg').textContent = 'Pick or type a name'; return; }
-  lsSet('jm_operator', name); lsSet('jm_day_always', $('#day-always').checked ? '1' : '0'); dayDone();
+  lsSet('jm_operator', name); dayDone();
   await dayLoadPerson(name);
 }
 /* Nobody in particular: yesterday's name must not sign today's work, so the app asks each time instead. */

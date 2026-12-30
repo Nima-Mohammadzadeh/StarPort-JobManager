@@ -223,4 +223,4 @@ Mostly for the Encoding Lead.
 | Shared settings | Templates folder, default overage and when jobs archive |
 | Import old app | Bringing data over from the old app |
 
-**Who's on this PC today?** Each PC asks once a day. Press your name and it is filled in wherever the app needs one. Your theme, filters and list layout come with you to any PC. Your name shows at the top of every screen; press it to switch when someone else takes over. **Skip for today** leaves the name empty. It is not a login and has no password. On a PC only you use, tick **It's always me on this PC**, or turn the question off in **Settings > This PC**.
+**Who's on this PC today?** Each PC asks once a day. Press your name and it is filled in wherever the app needs one. Your theme, filters and list layout come with you to any PC. Your name shows at the top of every screen; press it to switch when someone else takes over. **Skip for today** leaves the name empty. It is not a login and has no password. On a PC only one person uses, the question can be turned off in **Settings > This PC**.
