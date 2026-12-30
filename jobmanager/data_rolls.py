@@ -10,6 +10,7 @@ one) straight from the rows, so the tracker matches what will really be encoded.
 Nothing here writes to the database; app.py does that after the person confirms.
 """
 import csv
+import io
 import os
 import re
 
@@ -32,20 +33,23 @@ def _cell(v):
     return str(v).strip()
 
 
-def iter_rows(path):
-    """Every row of the file's first sheet as text, header first. Fully blank rows are skipped."""
+def iter_rows(path, raw=None):
+    """Every row of the file's first sheet as text, header first. Fully blank rows are skipped.
+    raw: the file's bytes, when they are already read; path then only says what kind of file it is."""
     ext = os.path.splitext(path)[1].lower()
     if ext in (".xlsx", ".xlsm"):
-        wb = load_workbook(path, read_only=True, data_only=True)
+        wb = load_workbook(path if raw is None else io.BytesIO(raw), read_only=True, data_only=True)
         try:
-            for row in wb.worksheets[0].iter_rows(values_only=True):
+            ws = wb.worksheets[0]
+            ws.reset_dimensions()       # some programs write a wrong sheet size, and rows past it would be left out
+            for row in ws.iter_rows(values_only=True):
                 vals = [_cell(v) for v in row]
                 if any(vals):
                     yield vals
         finally:
             wb.close()
     elif ext in (".csv", ".txt"):
-        with open(path, "r", encoding="utf-8-sig", newline="") as fh:
+        with io.TextIOWrapper(open(path, "rb") if raw is None else io.BytesIO(raw), encoding="utf-8-sig", newline="") as fh:
             sample = fh.read(4096)
             fh.seek(0)
             try:

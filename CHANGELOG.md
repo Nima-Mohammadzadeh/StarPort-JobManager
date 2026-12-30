@@ -13,6 +13,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Job details and Roll tracking: the app reads every row of the job's data file and compares it with the approved proof (UPC, filter, company prefix, first and last tag). If they differ, you see both side by side before the job or a roll starts. It works for proofs made in the proof builder; for any other proof the job says the data was not compared.
+
 ## [4.3.0] - 2026-12-29
 
 ### Added

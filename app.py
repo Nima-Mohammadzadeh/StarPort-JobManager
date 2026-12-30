@@ -59,6 +59,7 @@ from safe import explain, inside
 from jobmanager.output import rollprint as ROLLPRINT
 from jobmanager import holds as HOLDS
 from jobmanager import job_proof as JPROOF
+from jobmanager import proof_data as PDATA
 import host_stop
 from jobmanager import ready as READY
 from jobmanager import epc_sample as SAMPLE
@@ -2268,6 +2269,7 @@ def api_job_edit(job_id):
     if not sets:
         return err("Nothing to update")
     sets.append("updated_at=?"); vals += [now_str(), job_id]
+    data_check = _proof_data_check(job_id) if data.get("status") == "In Progress" else None
     with DB.connect() as conn:
         before = _lock_job(conn, job_id) if "status" in data else _load_job(conn, job_id)
         who = text_of(data, "operator")[:40] or actor()
@@ -2283,6 +2285,8 @@ def api_job_edit(job_id):
                                "Two jobs can't share a ticket.", 409)
         starting = before and data.get("status") in ("In Progress", "Complete")
         if starting and (stop := _not_ready(conn, before)):
+            return stop
+        if starting and before["status"] in ("Pending", "On Hold") and (stop := _proof_data_asks(before, data_check)):
             return stop
         if before and data.get("status") == "Complete" and before["status"] != "Complete" and (left := _open_rolls(conn, job_id)):
             finish, names = data.get("finish_rolls"), f"{'rolls' if len(left) > 1 else 'roll'} {_ranges(left)}"
@@ -2375,6 +2379,7 @@ def api_roll_printer(job_id, roll_number):
     data = json_body()
     printer = " ".join(str(data.get("printer") or "").split())[:30]
     who = text_of(data, "operator")[:40] or actor()
+    data_check = _proof_data_check(job_id) if printer else None
     with DB.connect() as conn:
         job = _load_job(conn, job_id)
         if not job:
@@ -2392,7 +2397,7 @@ def api_roll_printer(job_id, roll_number):
         if row["status"] in ("complete", "verified"):
             return err("This roll is done. Reopen it before changing its printer.", 400)
         starting = bool(printer) and row["status"] == "pending"
-        if starting and (asks := _not_ready(conn, job) or _hold_asks(conn, job, data)):
+        if starting and (asks := _not_ready(conn, job) or _proof_data_asks(job, data_check) or _hold_asks(conn, job, data)):
             return asks
         ts = now_str()
         if printer:
@@ -2510,6 +2515,64 @@ def _hold_asks(conn, job, data):
     return err(f"{job['job_ticket'] or job['job_number']} is on hold: {HOLDS.summary(hold)}.", 409, hold=hold)
 
 
+def _proof_data(conn, job):
+    """How the job's data file compares with its approved proof (proof_data.py), or None. Reads the whole file the first time,
+    so never call it while the database is locked. The serial records are only looked at."""
+    def used(serial):
+        if job.get("upc"):
+            taken = SS.used_ranges(job["upc"], conn, include_registry=False)
+        else:
+            taken = conn.execute('SELECT job_number, start, "end" FROM sheet_serials WHERE sheet=?', (job.get("data_sheet"),)).fetchall()
+        return any(r["job_number"] != job["job_number"] and r["start"] <= serial <= r["end"] for r in taken)
+    return PDATA.view(conn, job, _sheet_epc_header(job), used)
+
+
+def _proof_data_check(job_id):
+    """_proof_data for a job that is about to start: call before the database is locked, then give it to _proof_data_asks."""
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+        return _proof_data(conn, job) if job else None
+
+
+def _proof_data_asks(job, seen):
+    """Starting a job whose data file differs from its proof shows the difference first. Returns that answer, or None to go on."""
+    if not seen or not seen["asks"]:
+        return None
+    return err(f"{job['job_ticket'] or job['job_number']} can't start yet. {seen['title']}.", 409, proof_data=seen)
+
+
+@app.route("/api/jobs/<int:job_id>/proof-data")
+def api_job_proof_data(job_id):
+    """The job's data file and its approved proof, side by side. Only reads."""
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+        if not job:
+            return err("Job not found", 404)
+        return jsonify({"check": _proof_data(conn, job)})
+
+
+@app.route("/api/jobs/<int:job_id>/proof-data", methods=["POST"])
+def api_job_proof_data_accept(job_id):
+    """Someone looked at the difference and says the data is right for this job. key: the difference they saw."""
+    data = json_body()
+    who = text_of(data, "operator")[:40]
+    if not who:
+        return err("Enter your name first")
+    seen = _proof_data_check(job_id)
+    with DB.connect() as conn:
+        job = _lock_job(conn, job_id)
+        if not job:
+            return err("Job not found", 404)
+        if not seen or not seen["key"] or seen["key"] != data.get("key"):
+            return err("The data file or the proof has changed. Look at the difference again.", 409, proof_data=seen)
+        if seen["asks"]:
+            words = PDATA.accept(conn, job, seen, who, datetime.now())
+            conn.execute("UPDATE jobs SET updated_at=? WHERE id=?", (now_str(), job_id))
+            log_activity(conn, "proof", job_id, f"{job_label(job)}: {words}", who)
+        conn.commit()
+    return jsonify({"success": True})
+
+
 def _reopen_if_rolls_unfinished(conn, job, who, why="reopened"):
     """A Complete job with a roll that is no longer done goes back to In Progress, so it shows up on the
     floor lists again and auto-archive leaves it alone. (Setting Complete stays the user's job.)"""
@@ -2553,6 +2616,7 @@ def _set_rolls(job_id, nums, status, who, note="", hold_ok=False):
     saved on the roll."""
     if status not in ("pending", "running", "paused", "complete"):
         return err("Unknown roll status")
+    data_check = _proof_data_check(job_id) if status == "running" else None
     with DB.connect() as conn:
         job = _load_job(conn, job_id)
         if not job:
@@ -2567,7 +2631,7 @@ def _set_rolls(job_id, nums, status, who, note="", hold_ok=False):
             return stop
         if status == "running" and conn.execute(
                 f"SELECT 1 FROM job_rolls WHERE job_id=? AND status<>'running' AND roll_number IN ({','.join('?' * len(nums))})",
-                (job_id, *nums)).fetchone() and (asks := _hold_asks(conn, job, {"hold_ok": hold_ok})):
+                (job_id, *nums)).fetchone() and (asks := _proof_data_asks(job, data_check) or _hold_asks(conn, job, {"hold_ok": hold_ok})):
             return asks
         ts, changed, words = now_str(), [], []
         for n in nums:
