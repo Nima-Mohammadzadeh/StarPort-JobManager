@@ -21,7 +21,7 @@
     fitSize(spec, +p.width, +p.height);
     if (p.customer) f.customer = p.customer;
     f.desc = p.description || ''; f.clientcode = p.client_item_code || '';
-    if (p.inlay) f.inlay = inlayName(p.inlay);
+    if (p.inlay) { if (inlayName(p.inlay) !== inlayName(f.inlay)) f.orient = '1'; f.inlay = inlayName(p.inlay); }
     if (p.item && p.item !== item) {
       if (p.kind !== 'item' && E.parseCode(p.item).ok) { f.upc = p.item; spec.checks.nsUpc = false; } else { f.item = p.item; f.upc = ''; }
     }
@@ -285,10 +285,18 @@ if (typeof document !== 'undefined') (function () {
   }
   function setShow(p) { Object.assign(B.spec.checks, E.showChecks(p)); }
   function moved() { return Object.keys(R.off).length ? ' Items you moved by hand were put back; press Undo to keep them.' : ''; }
+  /* Another inlay starts the normal way round: the orientation was picked for the one before it. */
+  function putInlay(name) {
+    const back = F().orient === '2' && name !== F().inlay;
+    F().inlay = name;
+    if (!back) return;
+    F().orient = '1'; el('orient').value = '1';
+    sizeMsg(`${el('sizemsg').textContent || ''} The inlay changed, so its orientation went back to 1, normal.`.trim());
+  }
   /* A size brings its inlay and EPC mark, keeps the layout number, and puts moved items back. */
   function setSize(k, v, inlay) {
     const s = E.SIZES.find(x => x.k === k);
-    B.spec.size = k; F().offs = ''; F().epcmark = s.epc; F().inlay = inlay || s.inlay;
+    B.spec.size = k; F().offs = ''; F().epcmark = s.epc; putInlay(inlay || s.inlay);
     if (!s.custom) { F().cw = ''; F().ch = ''; el('cw').value = ''; el('ch').value = ''; }
     if (v) setShow(E.PRESETS(k, v));
     fillInlays();
@@ -300,13 +308,13 @@ if (typeof document !== 'undefined') (function () {
     if (f === 'printcolor') { if (i.value === '+') { fillColors(); pantoneForm({}); } else pickColor(i.value); return; }
     if (f) {
       if ((f === 'cw' || f === 'ch') && B.spec.size !== 'C') { sizeMsg('Switched to a custom size.' + moved()); setSize('C', R.v, F().inlay); }
-      F()[f] = i.value;
+      if (f !== 'inlay') F()[f] = i.value;
       if (f === 'scheme' && (E.SCHEMES[i.value] || {}).fam !== R.fam) F().filter = '';     // each kind of tag has its own filter values
       if (f === 'inlay') {
-        const k = inlayRow().size_key;
+        const k = (INLAYS.find(x => x.name === i.value) || {}).size_key;
         if (k && B.spec.size !== 'C' && k !== B.spec.size && E.SIZES.some(s => s.k === k)) {
           sizeMsg(`Inlay ${i.value} fits size ${k}, so the label size changed to ${k}.${moved()}`); setSize(k, R.v, i.value);
-        }
+        } else { sizeMsg(''); putInlay(i.value); }
       }
     } else if (i.dataset.c) B.spec.checks[i.dataset.c] = i.checked;
     else return;
@@ -386,7 +394,7 @@ if (typeof document !== 'undefined') (function () {
   function proofPreview(href) {
     const art = E.proofArt(R, href), more = E.productionDetails(B.spec, R);
     el('proof').innerHTML = `<div class="pb-pbar">RFID Tag: ${esc(F().inlay.replace(/^([A-Za-z]+)-(\d+)(-\w+)?$/, '$1 $2') || '-')}</div><div class="pb-part">${art}</div>
-      <div class="pb-pline">TAG PLACEMENT AS SEEN THROUGH THE FACE OF THE LABEL. TAG ORIENTATION MAY VARY.</div>
+      <div class="pb-pline">${E.placementLine(B.spec)}</div>
       <dl>${[...E.pdfRows(B.spec, R), ...(more ? more.rows : [])].map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>${more && more.notes ? `<div class="pb-note"><b>Notes</b><p>${esc(more.notes)}</p></div>` : ''}`;
   }
   function showState() {
