@@ -135,7 +135,7 @@ If the list can't be loaded, press **Retry**.
 
 - **Find a proof:** search by customer, UPC, item, size, proof number, or a whole job or ticket number. Small typos are fine.
 - **New request:** save a customer's email as a draft, with who asked and when it's needed.
-- **New proof:** make the label. See [Make a proof](#help/guide/proof-builder).
+- **New proof:** make the label. See [Make a proof](#help/guide/proof-builder). For many items on one label, see [Many proofs from one design](#help/guide/many-proofs).
 - **Add PDF:** add a proof that was made somewhere else.
 
 **Customer said yes?** Press **Mark approved**, then enter the date, who approved it and the email subject or ticket. New jobs with that UPC use the approved proof. Older versions stay in the history.
@@ -174,6 +174,25 @@ Pick the **Rewind orientation** under **Encoding**: whether the print is on the 
 Fill in **Print settings** to print them on the proof, under the other details.
 
 Don't have a detail yet? Tick **Waiting on customer** and press **Save draft**. The PDF can be made once everything is filled in.
+
+### Many proofs from one design {#many-proofs}
+
+For a customer with many items on the same label. Make the label once, then get a proof for each item.
+
+1. Open the label: **New proof**, or a proof that was made here.
+2. Press **Many from this design**.
+3. Copy the rows from Excel and paste them into any box. A header row (Item number, UPC, Size, Description, Inlay, Client item code, First serial) says which column is which.
+4. Fix what is listed in red. Click a label's picture to see it bigger.
+5. Where the wording doesn't fit, press **Edit layout**. Move, resize or shorten it, then press **Done, back to the list**.
+6. Press **Make PDFs**. Each proof goes to **Working on**, waiting for approval.
+
+Every row gets the same checks as a label you type. Rows with something in red are left out until you fix them. An item that already has a proof is left out too: change that one with **Revise**.
+
+An empty size, description, inlay or first serial uses the design's, shown in gray. An empty item number or UPC stays empty, so the design's own is never printed on another item. Text on the label with the design's item number or UPC in it gets the row's. **Same on every proof** lists what doesn't change.
+
+Text that is too big for a row's label is made smaller until it fits, and stays centered where the design has it. The row says so. A row is held only when that isn't enough. Edit its layout, or press **Use it as it is** when it looks right. **Edit layout** changes that label only. To change every label, close the window and change the design; your rows stay.
+
+If a PDF can't be made, the label is kept as a draft. Press **Make PDFs** again to retry.
 
 ### Templates {#templates}
 

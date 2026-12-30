@@ -1,0 +1,15 @@
+<!-- Many proofs from one design: static/proofs/many.js fills it in. It uses Batch add's grid. -->
+<div class="ov" id="ov-many"><div class="modal wide bt" role="dialog" aria-modal="true" aria-labelledby="mp-title">
+  <div class="m-head"><h2 id="mp-title">Many proofs from one design</h2><a class="help-q" href="#help/guide/many-proofs" title="Help for this screen" aria-label="Help for this screen">?</a><button class="btn quiet x" onclick="manyClose()" aria-label="Close">✕</button></div>
+  <div class="m-body">
+    <p class="b-intro">Copy rows from Excel and paste them into any box. A header row says which column is which. Without one, columns fill left to right in the order shown. Gray text is what the design has, and is used when the box is left empty. <b>Edit layout</b> under a picture changes that label only.</p>
+    <div class="mp-design" id="mp-design"></div>
+    <div class="mp-shared" id="mp-shared" role="alert" hidden></div>
+    <div id="mp-measure" aria-hidden="true"></div>
+    <div class="bwrap"><table class="bgrid" id="mp-table"><colgroup id="mp-cols"></colgroup><thead><tr id="mp-head"></tr></thead></table></div>
+    <div class="b-tools"><button class="btn sm" type="button" id="mp-add">Add 5 rows</button>
+      <button class="btn sm quiet" type="button" id="mp-clear">Clear all</button>
+      <span class="b-paste" id="mp-paste" role="status"></span></div>
+  </div>
+  <div class="m-foot"><span class="msg" id="mp-msg" role="status"></span><button class="btn" type="button" id="mp-stop" hidden>Stop</button><button class="btn" type="button" id="mp-close" onclick="manyClose()">Close</button><button class="btn primary" type="button" id="mp-go">Make PDFs</button></div>
+</div></div>

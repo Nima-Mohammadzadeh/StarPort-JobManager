@@ -28,6 +28,13 @@ window.LabelEditor = function (host) {
     const sc = (o && o[2]) || 1, ox = o && o.length > 2 ? o[3] : lx, oy = o && o.length > 2 ? o[4] : ly;
     return {x: ox + (lx - ox) * sc, y: oy + (ly - oy) * sc, w: lw * sc, h: lh * sc, lx, ly, lw, lh, sc, ox, oy};
   }
+  /* An item at another size, as an offset. Text grows and shrinks from its middle, so centered text stays centered (whatever
+     is typed later); it only moves sideways to stay on the label. Its top stays where it is. The rest goes from its corner. */
+  function sized(key, b, sc, W, dx, dy) {
+    if (!isText(key)) return [dx, dy, sc, b.ox, b.oy];
+    const mid = b.lx + b.lw / 2, w = b.lw * sc, at = b.x + b.w / 2 + dx;
+    return [r2((w < W ? clamp(at, w / 2, W - w / 2) : at) - mid), r2(b.y + dy - b.ly), sc, r2(mid), r2(b.ly)];
+  }
   function boxOf(g, off) {
     const h = g.querySelector('.hit'); if (!h) return null;
     const o = off[g.dataset.obj] || [0, 0], b = geo(h, o); return {x: b.x + o[0], y: b.y + o[1], w: b.w, h: b.h};
@@ -144,7 +151,8 @@ window.LabelEditor = function (host) {
   }
 
   /* ---------- resize from the corner: keeps proportions, so barcodes and the EPC mark stay true. 5% steps, Shift for any size ---------- */
-  function limit(sc, b, W, H, dx, dy) {
+  function limit(key, sc, b, W, H, dx, dy) {
+    if (isText(key)) return Math.min(4, Math.max(0.3, Math.min(sc, W / b.lw, (H - b.y - dy) / b.lh)));
     const ex = (b.lx - b.ox) + b.lw, ey = (b.ly - b.oy) + b.lh;
     if (ex > 0) sc = Math.min(sc, (W - dx - b.ox) / ex); if (ey > 0) sc = Math.min(sc, (H - dy - b.oy) / ey);
     return Math.min(4, Math.max(0.3, sc));
@@ -155,16 +163,17 @@ window.LabelEditor = function (host) {
     g.classList.add('sizing');
   }
   function moveResize(e) {
-    const r = rsz, b = r.b; let sc = Math.max((b.w + (e.clientX - r.x0) * r.k) / b.lw, (b.h + (e.clientY - r.y0) * r.k) / b.lh);
+    const r = rsz, b = r.b, both = isText(r.key) ? 2 : 1; let sc = Math.max((b.w + both * (e.clientX - r.x0) * r.k) / b.lw, (b.h + (e.clientY - r.y0) * r.k) / b.lh);
     if (!e.shiftKey) sc = Math.round(sc * 20) / 20;
-    r.s = limit(sc, b, r.W, r.H, r.dx, r.dy); r.g.setAttribute('transform', E.offTf([r.dx, r.dy, r.s, b.ox, b.oy]));
+    r.s = limit(r.key, sc, b, r.W, r.H, r.dx, r.dy); const [dx, dy, , ox, oy] = sized(r.key, b, r.s, r.W, r.dx, r.dy);
+    r.g.setAttribute('transform', E.offTf([dx, dy, r.s, ox, oy]));
     noGuides(r.svg); const g = make('g', {}, 'guides'), fs = 11 * r.k;
-    const t = make('text', {x: b.ox + (b.lx - b.ox + b.lw) * r.s + r.dx + 9 * r.k, y: b.oy + (b.ly - b.oy + b.lh) * r.s + r.dy + fs, 'font-size': fs}); t.textContent = Math.round(r.s * 100) + '%';
+    const t = make('text', {x: ox + (b.lx - ox + b.lw) * r.s + dx + 9 * r.k, y: oy + (b.ly - oy + b.lh) * r.s + dy + fs, 'font-size': fs}); t.textContent = Math.round(r.s * 100) + '%';
     g.appendChild(t); r.svg.appendChild(g);
   }
   function endResize(ok) {
     const r = rsz; rsz = null; r.g.classList.remove('sizing'); noGuides(r.svg);
-    if (ok && Math.abs(r.s - r.b.sc) >= 0.001) put(r.key, offset(r.dx, r.dy, Math.round(r.s * 1000) / 1000, r.b.ox, r.b.oy));
+    if (ok && Math.abs(r.s - r.b.sc) >= 0.001) put(r.key, offset(...sized(r.key, r.b, Math.round(r.s * 1000) / 1000, r.W, r.dx, r.dy)));
     host.draw();
   }
 
@@ -216,7 +225,7 @@ window.LabelEditor = function (host) {
   }
   stage.addEventListener('pointerleave', () => { if (drag || rsz) return; clearTimeout(actT); actT = setTimeout(() => setAct(null), 300); });
 
-  /* ---------- edit text: the words, size in points (it scales the text from its top left corner), font, bold, italic, underline ---------- */
+  /* ---------- edit text: the words, size in points (it scales the text from its middle), font, bold, italic, underline ---------- */
   const wordsOf = key => { const x = getXtra().find(y => y.id === key); return x ? x.t : f()[key]; };
   function setWords(key, t) {
     const xs = getXtra(), x = xs.find(y => y.id === key);
@@ -227,7 +236,7 @@ window.LabelEditor = function (host) {
   function setPt(key, pt) {
     const g = itemEl(key), fs = basePt(key); if (!g || !fs || !(pt >= 2 && pt <= 40)) return;
     const o = getOffs()[key] || [0, 0], b = geo(g.querySelector('.hit'), o);
-    put(key, offset(o[0], o[1], Math.round(Math.min(4, Math.max(0.3, pt * E.PT / fs)) * 1000) / 1000, b.ox, b.oy)); host.draw();
+    put(key, offset(...sized(key, b, Math.round(Math.min(4, Math.max(0.3, pt * E.PT / fs)) * 1000) / 1000, svgOf().viewBox.baseVal.width, o[0], o[1]))); host.draw();
   }
   function dropStyle(key) { const all = E.readStyles(f().sty); delete all[key]; f().sty = Object.keys(all).length ? JSON.stringify(all) : ''; }
   const styleOf = key => E.readStyles(f().sty)[key] || {};
@@ -296,8 +305,8 @@ window.LabelEditor = function (host) {
       e.preventDefault(); const n = shift(o, clamp(o[0] + mv[0] * step, -b.x, W - b.x - b.w), clamp(o[1] + mv[1] * step, -b.y, H - b.y - b.h));
       put(key, n.length > 2 || n[0] || n[1] ? n : null); KFOCUS = key; host.draw();
     } else if (['+', '=', '-', '_'].includes(e.key)) {
-      e.preventDefault(); const sc = Math.round(limit(b.sc + (e.key === '+' || e.key === '=' ? 0.05 : -0.05), b, W, H, o[0], o[1]) * 1000) / 1000;
-      put(key, offset(o[0], o[1], sc, b.ox, b.oy)); KFOCUS = key; host.draw(); announce(Math.round(sc * 100) + '%');
+      e.preventDefault(); const sc = Math.round(limit(key, b.sc + (e.key === '+' || e.key === '=' ? 0.05 : -0.05), b, W, H, o[0], o[1]) * 1000) / 1000;
+      put(key, offset(...sized(key, b, sc, W, o[0], o[1]))); KFOCUS = key; host.draw(); announce(Math.round(sc * 100) + '%');
     } else if (e.key === 'Enter' && (isText(key) || digitsOf(key))) { e.preventDefault(); editText(g, key); }
     else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); remove(key); announce(`${ITEM[key] || 'Item'} removed. Press Ctrl+Z to undo.`); }
   });

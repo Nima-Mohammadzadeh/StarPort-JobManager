@@ -28,6 +28,11 @@ test('a header row says which column each cell goes in, in any order', () => {
   assert.deepStrictEqual(L.batchHeader(['Item', 'Description', 'UPC']), ['title', null, 'upc'], 'two names for one column: the first wins');
   assert.deepStrictEqual(L.batchHeader(L.BCOLS.map(c => c.label)), L.BCOLS.map(c => c.k), 'every column by its own label');
 });
+test('another grid can use its own column names, and one column when it asks for that', () => {
+  const names = {item: ['sku'], upc: ['upc']};
+  assert.deepStrictEqual(L.batchHeader(['UPC', 'SKU'], names), ['upc', 'item']);
+  assert.deepStrictEqual([L.batchHeader(['UPC'], names, 1), L.batchHeader(['UPC'], names)], [['upc'], null]);
+});
 test('a data row is not a header', () => {
   assert.strictEqual(L.batchHeader(['50001', 'Acme', 'Tag', '012345678905']), null);
   assert.strictEqual(L.batchHeader(['Customer', 'Item', '012345678905']), null);

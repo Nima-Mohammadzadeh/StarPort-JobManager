@@ -67,7 +67,7 @@ def todo(conn, now):
                          "label_size": PLIB.shown_size(j["label_size"]), "proof": job_facts(j)})
     drafts, awaiting = [], []
     for p in conn.execute(f"""SELECT b.id, b.customer, b.item, b.description, b.label_size, b.pending_n AS n, b.pending_state, b.updated_at, b.versions,
-                                     v.id AS version_id, v.made_by, v.asked_by, v.needed_by, v.request, json_extract(v.spec, '$.checks') AS checks,
+                                     v.id AS version_id, v.made_by, v.asked_by, v.needed_by, v.request, json_extract(v.spec, '$.checks') AS checks, v.spec IS NOT NULL AS has_label,
                                      COALESCE((SELECT MAX(ts) FROM proof_log WHERE version_id=v.id AND kind='pdf'), v.created_at) AS since
                                 FROM ({PLIB._BASE}) b JOIN proof_versions v ON v.proof_id=b.id AND v.n=b.pending_n
                                WHERE b.pending_state IN ('draft','awaiting')"""):
@@ -80,7 +80,7 @@ def todo(conn, now):
             drafts.append({**row, "when": when, "late": bool(when and when < today), "soon": bool(when and today <= when <= soon), "since": p["updated_at"], "by": p["made_by"], "waiting": [n for k, n in _WAITING.items() if checks.get(k)]})
         else:
             days = max(0, (now.date() - type(now).strptime(p["since"][:10], "%Y-%m-%d").date()).days)
-            awaiting.append({**row, "since": p["since"], "days": days, "slow": days > SLOW_DAYS})
+            awaiting.append({**row, "has_label": bool(p["has_label"]), "since": p["since"], "days": days, "slow": days > SLOW_DAYS})
     need.sort(key=lambda r: (r["due"] or "9999", str(r["ticket"])))
     drafts.sort(key=lambda r: (r["when"] or "9999", r["since"]))
     awaiting.sort(key=lambda r: r["since"])

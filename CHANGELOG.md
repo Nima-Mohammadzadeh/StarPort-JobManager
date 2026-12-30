@@ -14,12 +14,14 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ## [Unreleased]
 
 ### Added
+- Proofs: **Many from this design** makes a proof for each item from one label. Paste item numbers, UPCs and sizes from Excel. Every row gets the same checks as a label you type, and shows its own picture before the PDFs are made. Text that is too big for a label is made smaller and stays centered. A label whose wording still doesn't fit waits until you edit its layout or say it is right.
 - Proof builder: pick the rewind orientation (print on the outside or inside of the roll, and which edge comes off first). The proof shows a picture of the customer's own label coming off the roll.
 - Proof builder: set the size of the numbers under a barcode. Click the barcode and press **Aa**. The bars keep their width.
 - Proofs: a large, very faint "RFID" (5%) in the middle of the proof page, behind everything else. It is on the proof only, not on the label.
 - Jobs: **Change proof** in a job swaps its proof for another one, and moves the old PDF to Replaced in the job's Proof folder so it isn't used by mistake. **Revise proof** opens the job's proof in the builder to change what is on it.
 
 ### Changed
+- Proof builder: text made bigger or smaller on the label grows from its middle, so centered text stays centered.
 - Proof builder: the rewind box under Print settings is now a list under Encoding. A rewind already typed as words, such as "Out, top first", is kept. Anything else, such as a position number, has to be picked again.
 - The Inlay boxes offer the inlays on the stock list. Every other inlay stays saved: type its name, pick **Show all inlays** in the proof builder, or press **Show in lists** in Settings, Inlays to offer it to everyone. Jobs and proofs that use one keep it.
 - Proof builder: size S starts with inlay EOS-430-M730, the one on the stock list, instead of EOS-430.

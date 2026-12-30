@@ -643,3 +643,35 @@ def test_a_new_inlay_on_the_pane_puts_the_drafts_orientation_back_to_normal(api)
     edit = lambda **k: api.patch(f"/api/proofs/{d['proof_id']}", json=k, headers=api.H)
     assert edit(description="New words").status_code == 200 and draft()["orient"] == "2"
     assert edit(inlay="EOS-430").status_code == 200 and (draft()["inlay"], draft()["orient"]) == ("EOS-430", "1")
+
+
+# --- many proofs from one design ------------------------------------------------------------------------------------
+
+def _taken(c, items, customer="central"):
+    return c.post("/api/proofs/taken", json={"customer": customer, "items": items}, headers=c.H)
+
+
+def test_which_items_already_have_a_proof(api):
+    d = post_draft(api).get_json()
+    make(api, d)
+    post_draft(api, spec(upc="", item="Hang Tag", customer="Central"))
+    got = _taken(api, [UPC, "0" + UPC, "hang tag", "719195001357"]).get_json()["taken"]
+    assert got[UPC] == got["0" + UPC] == {"id": d["proof_id"], "pf_number": d["pf_number"], "state": "Awaiting approval"}
+    assert got["hang tag"]["state"] == "Draft" and "719195001357" not in got
+    assert _taken(api, [UPC], "Someone else").get_json()["taken"] == {}
+    assert _taken(api, [UPC], None).get_json()["taken"] == {}
+
+
+def test_a_bad_list_of_items_is_refused(api):
+    for items in (None, "x", [1], ["x"] * 201):
+        assert _taken(api, items).status_code == 400
+    assert api.post("/api/proofs/taken", json=[1], headers=api.H).status_code == 400
+
+
+def test_a_proof_waiting_for_approval_says_when_it_has_a_label_to_copy(api, lib):
+    d = post_draft(api).get_json()
+    make(api, d)
+    lib.add_proof(lib.conn, {"customer": "Central", "kind": "item", "item": "Uploaded"}, PDF, "Dana", NOW)
+    lib.conn.commit()
+    rows = api.get("/api/proofs/todo").get_json()["awaiting"]
+    assert {r["item"]: r["has_label"] for r in rows} == {UPC: True, "Uploaded": False}
