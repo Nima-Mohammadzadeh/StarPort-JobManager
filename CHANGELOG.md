@@ -13,6 +13,10 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Who do I ask? Pick what it is about (proof, quality, schedule, printer or encoding, customer or order) and see who to go to first and who comes next, for the day or night shift. Copy message puts the job's details in a message for that person. The app sends nothing.
+- Settings, Who to ask: the people it shows, with their role, shift, phone and email. The list starts empty.
+
 ## [4.3.0] - 2026-12-29
 
 ### Added
