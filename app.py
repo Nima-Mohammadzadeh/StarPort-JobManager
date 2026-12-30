@@ -2606,10 +2606,10 @@ def api_job_detail(job_id):
         load = LOADS.view(conn, job, rolls, additions, [f["name"] for f in files if f["folder"] == "Data"])
         problems = TROUBLE.for_job(conn, job_id)
         cals = CAL.view(conn, job["inlay_type"], job["label_size"])
-        problems = QUALITY.on_job(conn, job)
+        quality = QUALITY.on_job(conn, job)
         questions = ASK.of_job(conn, job_id)
     RIBBON.with_ribbon(job)
-    return jsonify({"job": job, "calibrations": cals, "proof": proof, "problems": problems, "rolls": rolls, "notes": notes, "files": files, "load": load, "problems": problems,
+    return jsonify({"job": job, "calibrations": cals, "proof": proof, "quality": quality, "rolls": rolls, "notes": notes, "files": files, "load": load, "problems": problems,
                     "questions": questions, "total_qty": total, "additions": additions, "serial_ranges": ranges,
                     "end_serial": ranges[-1]["end"] if ranges else None,
                     "folder_exists": bool(job["folder_path"] and os.path.isdir(job["folder_path"]))})

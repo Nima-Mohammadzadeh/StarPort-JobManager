@@ -4429,7 +4429,7 @@ function renderDrawer(keepRoll) {
   const fold = (key, title, right, body) => `<details class="d-sec d-fold" ${FOLD[key] ? 'open' : ''} ontoggle="FOLD.${key}=this.open;if(this.open&&'${key}'==='history')loadPaneHistory()"><summary><span>${title}</span>${right ? `<span class="r">${right}</span>` : ''}</summary><div class="d-fold-body">${body}</div></details>`;
   let h = '<div class="jm-col">' + jobWarnHtml(j.id);
   if (j.folder_path && !folder_exists) h += `<div class="warnbox">The job folder can't be reached from the server right now.</div>`;
-  h += qpJobEarlier(j, CURRENT.problems);
+  h += qpJobEarlier(j, CURRENT.quality);
   if (j.notes) h += `<div class="ticketnote"><b>Notes from the ticket</b>${esc(j.notes)}</div>`;
 
   if (CURRENT.proof) h += `<section class="d-sec"><h3 class="pp-h">Proof</h3>${jobProofHtml(CURRENT.proof)}</section>`;
@@ -4437,7 +4437,7 @@ function renderDrawer(keepRoll) {
   if (j.po_jobs) h += fold('po', `Jobs on PO ${esc(j.po_jobs.po)}`, '', `<div id="d-po">${poHtml(j.po_jobs, j)}</div>`);
 
   h += fold('notes', `Notes <span class="cnt">${CURRENT.notes.length + CURRENT.questions.length}</span>`, '', `${composerHtml('d', rolls)}<div id="d-notes">${notesHtml(CURRENT.notes, CURRENT.questions)}</div>`);
-  h += fold('quality', `Quality problems <span class="cnt">${CURRENT.problems.here.length}</span>`, '', qpJobHtml(CURRENT.problems));
+  h += fold('quality', `Quality problems <span class="cnt">${CURRENT.quality.here.length}</span>`, '', qpJobHtml(CURRENT.quality));
   h += fold('history', 'History', '', `<div class="feed-list hist" id="d-history">${HISTORY.job === j.id ? HISTORY.html : ''}</div>`);
 
   const info = j.job_type === 'special' ? [
@@ -7686,7 +7686,7 @@ function renderWork() {
         <button class="btn" onclick="openJob(${j.id})">Job details</button></div>
       ${holdBand(j, "workStatus('On Hold')")}${proofBand(j)}${templateBand(j)}
       <div class="who-open" id="w-who" hidden></div>
-      <div class="wh-l2">${trWaitingHtml()}${importantNotesHtml()}${openQuestionsHtml()}</div>${qpJobEarlier(j, WORK.problems)}
+      <div class="wh-l2">${trWaitingHtml()}${importantNotesHtml()}${openQuestionsHtml()}</div>${qpJobEarlier(j, WORK.quality)}
     </div>
     <div class="w-body2">
       <div class="w-rolls">${calBox()}${listHtml}</div>${rolls.length ? '' : rollPanelBox(null)}
