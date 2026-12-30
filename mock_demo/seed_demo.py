@@ -106,8 +106,23 @@ def printer(j, n, name, who):
     post(f"/api/jobs/{j}/rolls/{n}/printer", {"printer": name, "operator": who})
 
 
+# Questions on jobs: two open, one answered.
+post(f"/api/jobs/{b}/questions", {"to": "Sam", "body": "Is the gold ribbon right for this one?", "who": "Dana"})
+post(f"/api/jobs/{a}/questions", {"to": "Dana", "body": "Which lot number goes on the box for roll 4?", "who": "Priya", "roll_number": 4})
+post(f"/api/jobs/{ids[2]}/questions", {"to": "Sam", "body": "Is the chip 128 bit?", "who": "Dana"})
+post(f"/api/questions/{c.get(f'/api/jobs/{ids[2]}').get_json()['questions'][0]['id']}/answer", {"answer": "Yes, 128 bit.", "who": "Sam"})
+
 # The names and printers Roll tracking offers.
 post("/api/settings", {"encoders": "Sam\nPriya\nDana", "printers": "P1\nP2\nP3\nP4"})
+
+# Who do I ask? (made-up people). No night scheduler and no printer support, to show how a gap looks.
+for role, name, shift, phone, email in [
+        ("lead", "Dana", "day", "ext. 101", ""), ("lead", "Lee", "night", "ext. 102", ""),
+        ("supervisor", "Morgan", "both", "ext. 110", "morgan@example.com"), ("engineer", "Robin", "day", "", "robin@example.com"),
+        ("graphics", "Casey", "day", "ext. 120", "casey@example.com"), ("service", "Customer Service desk", "both", "", "service@example.com"),
+        ("scheduler", "Jamie", "day", "ext. 130", "jamie@example.com"), ("quality_tech", "Taylor", "both", "ext. 140", "taylor@example.com"),
+        ("quality_manager", "Alex", "day", "ext. 141", "alex@example.com")]:
+    post("/api/who-ask/people", {"now": {"role": role, "name": name, "shift": shift, "phone": phone, "email": email}})
 
 # Running rolls are on printers (an encoder picks one when loading a roll).
 printer(a, 4, "P1", "Priya")
@@ -324,6 +339,13 @@ if up1:
          {"on": f"{datetime.now():%Y-%m-%d}", "by": "Kim Alvarez", "reference": "Email from Kim, new price line"}, headers={"X-Operator": "Dana"})
 print("proofs seeded")
 
+# Job history: details changed by two people, one of them twice.
+edited = post("/api/jobs", {"job_type": "special", "customer": "Acme Apparel", "title": "Hem sticker", "job_ticket": "40196", "quantity": 1000, "lpr": 500,
+                            "label_size": "2 x 1", "inlay_type": "Monza R6", "due_date": "2027-01-08", "created_by": "Sam"})
+if edited:
+    for who, change in (("Dana", {"po_number": "88213", "inlay_type": "EOS-241"}), ("Sam", {"due_date": "2027-01-12"}), ("Sam", {"due_date": "2027-01-15"})):
+        c.patch(f"/api/jobs/{edited['job']['id']}", json=change, headers={"X-Operator": who})
+
 # Tools > Customer data sheets: one that a job uses.
 key = post("/api/custom-sheets", {"customer": "Northline Labs", "first_serial": 1201, "epc_column": "EPC", "operator": "Dana", "columns": [
     {"header": "Prefix", "type": "text", "value": "4E4C5200000000"}, {"header": "Serial", "type": "serial", "digits": 10, "base": "dec"},
@@ -333,6 +355,13 @@ post("/api/jobs", {"customer": "Northline Labs", "title": "Sample kit label", "j
 # One made without its data sheet: the job's menu > Add data sheet.
 post("/api/jobs", {"customer": "Northline Labs", "title": "Reagent label", "job_ticket": "40193", "job_type": "special",
                    "quantity": 1000, "lpr": 300, "label_size": "2 x 1", "created_by": "Dana"})
+
+# A notice on every screen: Sam and Lee have pressed Got it.
+nt_end = f"{datetime.now() + timedelta(days=3):%Y-%m-%d}T17:00"
+post("/api/notices", {"body": "Use the new AXR1 rolls from today", "until": nt_end, "who": "Dana"})
+nt_id = c.get("/api/notices").get_json()["showing"][0]["id"]
+for name in ("Sam", "Lee"):
+    post(f"/api/notices/{nt_id}/seen", {"who": name})
 
 if failed:
     sys.exit(f"{len(failed)} seed call(s) FAILED: {', '.join(failed)}")

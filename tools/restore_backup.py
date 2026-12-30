@@ -59,13 +59,17 @@ import serial_store as SS                      # noqa: E402
 import sheet_serials as SHEETS                 # noqa: E402
 import custom_sheets as CUSTOM                 # noqa: E402
 from jobmanager.output.generators import DATA_SHEETS             # noqa: E402
+from jobmanager import job_changes as CHANGES                        # noqa: E402
+from jobmanager import notices as NOTICES                             # noqa: E402
 from jobmanager import stock_parts as STOCK                          # noqa: E402
+from jobmanager import setting_changes as SETLOG                     # noqa: E402
 import migrations as MIG                       # noqa: E402
+from jobmanager import questions as ASK                              # noqa: E402
 from jobmanager.help import help_store as HELP_STORE                # noqa: E402
 import backup                                  # noqa: E402
 from tools.import_old import merge_registry          # noqa: E402
 
-JOB_TABLES = ("job_additions", "job_rolls", "job_notes", "job_holds", "job_ready")      # job_additions first: rolls point at it
+JOB_TABLES = ("job_additions", "job_rolls", "job_notes", "job_holds", "job_ready", "job_questions")      # job_additions first: rolls point at it
 
 
 class RestoreError(Exception):
@@ -183,7 +187,12 @@ def _job_snapshot(conn, job_number):
                  for r in conn.execute("SELECT * FROM job_ready WHERE job_id=? ORDER BY line", (jid,))]
     except sqlite3.Error:
         ready = []                              # a backup made before the checklist
-    return {"job": j, "rolls": rolls, "notes": notes, "additions": adds, "holds": holds, "ready": ready}
+    try:
+        asked = [tuple(r[k] for k in ("roll_number", "asked_to", "body", "asked_at", "answer", "answered_at", "seen_at"))
+                 for r in conn.execute("SELECT * FROM job_questions WHERE job_id=? ORDER BY id", (jid,))]
+    except sqlite3.Error:
+        asked = []                              # a backup made before questions
+    return {"job": j, "rolls": rolls, "notes": notes, "additions": adds, "holds": holds, "ready": ready, "questions": asked}
 
 
 def compare_jobs(cur, old):
@@ -511,12 +520,14 @@ def _restore_activity(cur, new, id_map, jobs_too):
     """Add the activity lines the backup lacks, pointed at the right job. A dropped job's own lines are dropped with it."""
     line = lambda a, job_id: (a["ts"], job_id, a["kind"], a["actor"], a["message"])
     have = {line(a, a["job_id"]) for a in new.execute("SELECT * FROM activity")}
+    has_changes = "changes" in _cols(cur, "activity")
     for a in cur.execute("SELECT * FROM activity ORDER BY id"):
         if a["job_id"] is not None and not jobs_too:
             continue
         row = line(a, id_map.get(a["job_id"]))
         if row not in have:
-            new.execute("INSERT INTO activity (ts, job_id, kind, actor, message) VALUES (?,?,?,?,?)", row)
+            new.execute("INSERT INTO activity (ts, job_id, kind, actor, message, changes) VALUES (?,?,?,?,?,?)",
+                        row + (a["changes"] if has_changes else None,))
 
 
 def _restore_reminders(cur, new, id_map):
@@ -607,8 +618,12 @@ def _build_db(tmp, keep, plan):
     try:
         for _v, _what, step in MIG.MIGRATIONS:    # an older backup gets every table and column this app has: a field it has
             step(new)                             # no place for would be left out below. Each is safe to run again at the next start
+        CHANGES.init_schema(new)
         CUSTOM.init_schema(new)                   # the customer data sheets set up in Tools and the Help tips are made
         HELP_STORE._ensure(new)                   # when first used, not by a migration
+        ASK.init_schema(new)                      # and the questions on jobs at every start
+        SETLOG.init_schema(new)                   # and who changed a setting at every start
+        NOTICES.init_schema(new)
         if plan["current_readable"]:
             cur = sqlite3.connect(config.DB_PATH); cur.row_factory = sqlite3.Row
         kept = []
@@ -640,10 +655,12 @@ def _build_db(tmp, keep, plan):
             _restore_reminders(cur, new, id_map)
             _restore_stock(cur, new)
             _restore_help(cur, new)
+            NOTICES.restore(cur, new)
             proofs_added = _restore_proofs(cur, new, kept)
             # Settings: the current ones win (folder paths, schedule), job numbers never go back.
             for r in cur.execute("SELECT key, value FROM app_settings"):
                 new.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)", (r["key"], r["value"]))
+            SETLOG.restore(cur, new)
         top = 0
         for (num,) in list(new.execute("SELECT job_number FROM jobs")) + \
                 (list(cur.execute("SELECT job_number FROM jobs")) if cur else []):

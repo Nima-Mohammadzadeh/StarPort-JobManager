@@ -13,6 +13,21 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Jobs: when nobody has used a PC for an hour or more, the screen shows what others changed since then: new jobs, holds, moved due dates and finished jobs. Click a ticket to open it, or **Clear all**. Each PC keeps its own list.
+- Jobs: a job has a History section, also in Roll tracking. An edit shows the old and new value of each detail with the name and time, and **Put back** returns the old value. It goes through the same checks as Edit. Quantity and labels per roll are only shown. Edits made before this update don't have their old values.
+- Activity: an edit says what changed, such as "Due date Jan 8 to Jan 15".
+- Job details and Roll tracking say who else has the job open or is editing it, by the name set on their PC. It is only a warning: nobody is locked out. It goes away when they close the job, or within 2 minutes if their PC drops off.
+- Edit job: if someone else saves the job while you are typing, the window shows what they changed before you can save. Boxes you didn't touch take their change. For a box you both changed, you choose.
+- Jobs: ask one person a question about a job or a roll. Type it where notes go, press Ask someone and pick a name. It stays in Needs attention until it is answered, on top for that person. The answer goes back to whoever asked and stays on the job.
+- Settings, Changes: who changed a shared setting, when, and what it was before, with **Put back** to return the old value. A PC with no name set asks for one before it saves.
+- A notice on every screen: write one line in Settings > Notices and it shows at the top of every PC until the time you choose. Each person presses Got it, and you see who has and who hasn't.
+- Who do I ask? Pick what it is about (proof, quality, schedule, printer or encoding, customer or order) and see who to go to first and who comes next, for the day or night shift. Copy message puts the job's details in a message for that person. The app sends nothing.
+- Settings, Who to ask: the people it shows, with their role, shift, phone and email. The list starts empty.
+
+### Changed
+- Settings: saving sends only what you changed on that PC, so it no longer overwrites a setting someone else changed while your screen was open.
+
 ## [4.3.0] - 2026-12-29
 
 ### Added

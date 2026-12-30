@@ -126,7 +126,7 @@ is flagged as a conflict.
 | `serial_registry.py` | Per-UPC registry files with locks |
 | `bartender/` | The small program that has BarTender make the template pictures (`jobmanager/template_pictures.py`) |
 | `config.py`, `config.ini.example` | Paths and port |
-| `jobmanager/` | The smaller modules: holds, the ready checklist, needs attention, ribbon, stock list, template grouping, starter lists, and undoing a half-made job |
+| `jobmanager/` | The smaller modules: holds, the ready checklist, needs attention, questions on jobs, ribbon, stock list, template grouping, starter lists, and undoing a half-made job |
 | `jobmanager/proofs/` | Proofs library, the proof PDF, and finding, copying and printing a job's proof |
 | `jobmanager/output/` | EPC encoding and UPC checks, databases, roll plans, QC sheet, checklist, printing the roll sheet |
 | `jobmanager/help/`, `help/` | Help pages, What's new, team tips and page feedback |

@@ -17,12 +17,33 @@ The job's main button is the next step: **Start job**, **Roll tracking**, then *
 
 ### Needs attention {#attention}
 
-The list on **Jobs** shows what is stuck: rolls left running overnight, finished jobs not marked complete, holds, jobs due soon, missing proofs and late jobs.
+The list on **Jobs** shows what is stuck: rolls left running overnight, finished jobs not marked complete, holds, jobs due soon, missing proofs, questions and late jobs.
 
 1. Press the button on a line to deal with it.
 2. Not now? Press **Later**. That hides the line for everyone, so pick how long.
 
 **Hidden** brings a line back early.
+
+A question has no **Later**. It stays until someone answers it.
+
+### Ask someone about a job {#ask}
+
+1. Open the job, or the roll in **Roll tracking**. Type the question where you would type a note.
+2. Press **Ask someone…**, pick who should answer and press **Ask**.
+
+- The question sits in **Needs attention**. On a PC set to that person's name it says **For you** and goes on top.
+- Anyone who knows the answer can press **Answer**.
+- The answer shows in your **Needs attention** until you press **Got it**. It stays on the job, under **Notes**.
+
+The app knows whose PC it is by the name last used on it. Change it in **Settings**, **This PC**.
+
+### What changed while you were away {#away}
+
+When a PC hasn't been used for an hour or more, **Jobs** shows what others changed since then: new jobs, holds, moved due dates and finished jobs.
+
+- Click a ticket to open the job.
+- **Clear all** empties the list on this PC only. A list nobody clears goes after a week.
+- Changes made under this PC's own name are left out. So is anything that is no longer true, like a hold that has ended.
 
 ### Job details {#job-details}
 
@@ -31,8 +52,11 @@ Click a job to open it on the right.
 - The main button is the job's next step.
 - Completing a job with rolls not done? Pick **Mark rolls complete** or **Leave not complete**. **✕** goes back.
 - **Edit** changes the ticket details.
+- A line at the top says who else has the job open or is editing it. You can still work on it, but talk to them first. The line goes away by itself, within 2 minutes if their PC was switched off.
+- If someone else saves the job while you are editing it, the Edit window shows what they changed before you can save. Press **Use theirs** to drop your change to a box.
 - **⋯** has Put on hold, Print roll sheet, Add data, Add to priority, Archive and Set status.
 - **Notes** are for the next person. Tick **Important** to show one at the top of Roll tracking.
+- **History** lists what happened to the job, with the old and new value of each changed detail. **Put back** returns the old value. Quantity and labels per roll are only shown, because the serials and data files go with them.
 - **Files** has the job's files. Click a path to copy it for BarTender.
 
 ### Create a job {#new-job}
@@ -82,6 +106,19 @@ Job needs no proof or template? Press **Close by hand** on that line and pick wh
 3. Say what is missing, enter your name and press **Put on hold**.
 
 Everyone sees the reason. **Change** updates it. **Resume job** ends the hold.
+
+### Who do I ask? {#who-ask}
+
+Press **Who do I ask?** at the top of the page, in Roll tracking, or in a job's **⋯** menu.
+
+1. Pick what it is about. The list shows who to go to first and who comes next.
+2. Pick your shift if it isn't picked yet. Until then, both shifts show.
+3. If a job is open it is already filled in. If not, type its ticket.
+4. Type what you need, press **Copy message** next to the person, and paste it into Teams or an email.
+
+Nothing is sent by the app. Click a phone number or an email to copy it. If someone doesn't answer, go to the next step.
+
+**No name listed yet** means nobody has been added for that role. The lead adds people in **Settings > Who to ask**.
 
 ### Track rolls {#rolls}
 
@@ -207,6 +244,20 @@ Nothing here creates a job.
 
 The first serial is the last number the customer ever used, plus 1. Check their last sheet or proof first.
 
+### Tell everyone something {#notices}
+
+A notice is one line at the top of every screen on every PC, such as "Use the new AXR1 rolls from today".
+
+1. Open **Settings > Notices** and write the line.
+2. Choose how long it shows, enter your name and press **Show on every screen**. It is on every open PC within 15 seconds.
+3. The same page lists who pressed **Got it** and who hasn't. **Take down** removes the notice early.
+
+**When you see a notice:** read it and press **Got it**. It then shrinks to one line and stays until its time is up, so the next person at that PC can read it too.
+
+Got it counts for the name set on that PC. If that isn't you, press **Not (name)?** and enter yours.
+
+Up to three notices can show at once. A notice can't be changed: take it down and write a new one, so nobody has pressed Got it on words they didn't read.
+
 ### Settings {#settings}
 
 Mostly for the Encoding Lead.
@@ -218,7 +269,12 @@ Mostly for the Encoding Lead.
 | This PC | Your name, roll sheet printing and Open folder setup |
 | Appearance | Themes |
 | Encoder names | The names encoders pick in Roll tracking and New job |
+| Notices | A line that shows at the top of every PC, and who has seen it |
+| Who to ask | The people Who do I ask? shows, with their role, shift, phone and email |
 | Stock list | Item codes with their label size and inlay |
 | Inlays | Every inlay with its antenna drawing for proofs, and the label size it fits. Find one by name |
 | Shared settings | Templates folder, default overage and when jobs archive |
+| Changes | Who changed a shared setting, when, and what it was before |
 | Import old app | Bringing data over from the old app |
+
+**Changes** covers Backups, Printers, Encoder names and Shared settings. **Put back** returns the old value for everyone, and is listed as a change too. For printers and encoder names only the newest change can be put back, so names added later aren't lost. The name is the one set on that PC. Stock list changes are in the activity list on **Jobs**.
