@@ -272,7 +272,7 @@ from datetime import datetime, timedelta  # noqa: E402
 
 # Two proofs from the builder: a draft still waiting on the customer, and one with its PDF.
 def built(customer, upc, desc, item, request=None, **more):
-    spec = {"v": 1, "size": "L", "w": 1.764, "h": 0.718,
+    spec = {"v": more.pop("v", 1), "size": "L", "w": 1.764, "h": 0.718,
             "fields": {"customer": customer, "desc": desc, "item": item, "upc": upc, "scheme": "SGTIN-96", "gcp": "0" + upc[:6],
                        "serial": "26000000001", "inlay": "EOS-241-M830", "dmnumber": "N/A", "locking": "Permalock",
                        "printcolor": "Black", "clientcode": item, "qty": "5000", "ref": "", "offs": "", "xtra": "", **more},
@@ -354,6 +354,26 @@ wi = post("/api/training/changes", {"which": "WI-ENC-504 Calibrate the media", "
                                     "what": "Step 3 is new: clean the media sensor before you calibrate.\nThe rest is the same.",
                                     "place": "The binder at the encoding desk, page 41"})["changes"][0]["id"]
 post(f"/api/training/changes/{wi}/sign", {"person_id": crew["Sam"], "who": "Sam"})
+
+# The data file beside the approved proof: one job that matches, one with the wrong filter and company prefix, and a repeat order.
+def approved(*a, **more):
+    d = built(*a, **more)
+    if not d:
+        return None
+    db = A.get_db()
+    v = proof_library.file_draft(db, d["version_id"], d["spec"], tiny_pdf([a[0], a[2], a[1], "Made in the builder"]), "Dana", datetime.now())
+    db.commit(); db.close()
+    return post(f"/api/proofs/versions/{v['version_id']}/approve", {"on": f"{datetime.now():%Y-%m-%d}", "by": "Kim Alvarez",
+                "reference": "Email from Kim"}, headers={"X-Operator": "Dana"})
+
+
+if made:
+    order = {"customer": "Northwind Retail", "quantity": 1000, "lpr": 500, "overage_pct": 2, "label_size": "1.764 x 0.718", "inlay_type": "EOS-241-M830"}
+    approved("Northwind Retail", "036000291001", "Peg hook label", "NW-21", v=2, qty="1000", filter="1")
+    approved("Northwind Retail", "036000291070", "Bin label", "NW-22", v=2, qty="1000", filter="2", gcp="036000291")
+    post("/api/jobs", {**order, "title": "Peg hook label", "job_ticket": "40261", "upc": "036000291001"})
+    post("/api/jobs", {**order, "title": "Bin label", "job_ticket": "40262", "upc": "036000291070"})
+    post("/api/jobs", {**order, "title": "Peg hook label", "job_ticket": "40263", "upc": "036000291001"})
 
 if failed:
     sys.exit(f"{len(failed)} seed call(s) FAILED: {', '.join(failed)}")

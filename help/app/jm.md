@@ -81,6 +81,22 @@ Can't close one? Press **Hold for this**, so everyone knows what the job is wait
 
 Still refused? Don't run the job. Set the samples aside and call your Encoding Lead.
 
+### Data file doesn't match the proof {#data-proof}
+
+The app reads every row of the job's data file and compares it with the approved proof: UPC, filter, company prefix, first and last tag. If anything is different, the job details say so, and starting the job or a roll shows it first.
+
+1. Press **See the difference**. The lines marked **Different** are the ones to look at.
+2. Don't print. Call your Encoding Lead.
+3. Only if the data really is right, enter your name and press **The data is right**. If you were starting the job, the button says **Data is right, start the job**.
+
+Your name goes in the job's activity. If the file or the proof changes, the app asks again.
+
+**Not compared** beside the first and last tag is normal on a repeat order. Serials are never used twice, so a new order goes on after the last one.
+
+This only works for proofs made in the proof builder. Any other proof is only a PDF, which the app can't read. The Proof section in the job details then says **Data not compared with the proof**, so compare them by eye.
+
+If it says the file can't be read, close it in Excel and open the job again.
+
 ### Job is on hold {#on-hold}
 
 Read the reason and who it's waiting on. Press **Go back** unless you know it's sorted out. **Start anyway** starts the roll, but the job stays on hold until someone presses **Resume job**.

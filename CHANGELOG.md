@@ -25,6 +25,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Quality problems: log what went wrong on a job, with photos, the rolls and serials affected, the cause, the fix and who follows up by when. The list is in Tools, Quality problems. You can also log one from a job's details or from a roll's notes.
 - New job shows what went wrong last time with the same UPC, customer or item code, and what to check first. So do the job's details and Roll tracking.
 - Needs attention lists a quality problem when its follow-up date comes, or when nobody is following it up.
+- Job details and Roll tracking: the app reads every row of the job's data file and compares it with the approved proof (UPC, filter, company prefix, first and last tag). If they differ, you see both side by side before the job or a roll starts. It works for proofs made in the proof builder; for any other proof the job says the data was not compared.
 
 ### Changed
 - Adding a template to a job no longer overwrites a different file with the same name. The old one is kept in the Print folder, under _Previous versions.
