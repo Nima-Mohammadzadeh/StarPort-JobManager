@@ -68,6 +68,7 @@ from jobmanager import attention as ATTN
 from jobmanager import changes as AWAY
 from jobmanager import questions as ASK
 from jobmanager import notices as NOTICES
+from jobmanager import contacts as CONTACTS
 from jobmanager.output.checklist_generator import generate_checklist_html
 from jobmanager.lists import CUSTOMERS, LABEL_SIZES, RIBBONS
 from jobmanager import stock_parts as STOCK
@@ -5171,6 +5172,28 @@ def help_pdf():
     if not path:
         abort(404)
     return send_file(path, mimetype="application/pdf", download_name=HELP.PDF_NAME)
+
+
+@app.route("/api/who-ask")
+def api_who_ask():
+    """Who do I ask?: the roles in order for each subject, the people, and whose shift it is."""
+    with DB.connect() as conn:
+        return jsonify(CONTACTS.everything(conn, datetime.now()))
+
+
+@app.route("/api/who-ask/people", methods=["POST"])
+def api_who_ask_save():
+    """Add, change or remove one person. was: the entry as that screen showed it, now: what it becomes."""
+    d = json_body()
+    with DB.connect() as conn:
+        try:
+            c = CONTACTS.change(conn, d.get("was"), d.get("now"))
+        except CONTACTS.ContactError as e:
+            conn.rollback()
+            return err(explain(e), e.status)
+        log_activity(conn, "edited", None, f"changed who to ask: {CONTACTS.ROLE_NAMES[c['role']]}")
+        conn.commit()
+        return jsonify({"success": True, "people": CONTACTS.people(conn)})
 
 
 @app.route("/api/settings", methods=["POST"])

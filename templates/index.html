@@ -1581,6 +1581,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 }
 </style>
 <link rel="stylesheet" href="/static/proofs/builder.css">
+<link rel="stylesheet" href="/static/who-ask.css">
 <script src="/static/proofs/label-engine.js"></script>
 <script src="/static/proofs/label-fonts.js"></script>
 <script src="/static/changes.js"></script>
@@ -1613,6 +1614,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     <button type="button" class="conn" id="serial-status" title="Serial records" onclick="openSerialTool()"></button>
     <button type="button" class="conn" id="backup-status" title="Backups: open Settings" onclick="showView('settings'); setSettingsSection('data')" hidden></button>
     {% include '_theme_picker.html' %}
+    <button class="btn wa-btn" onclick="whoAsk()" aria-label="Who do I ask?" title="See who to ask about a job, and copy a message for them"><span class="wa-long">Who do I ask?</span><span class="wa-short">Ask</span></button>
     <button class="btn hide-sm" onclick="openBatch()">Batch add</button>
     <button class="btn primary" onclick="openNewJob()">New job</button>
   </div>
@@ -1932,6 +1934,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <button data-sec="look" onclick="setSettingsSection('look')">Appearance</button>
       <button data-sec="encoders" onclick="setSettingsSection('encoders')">Encoder names</button>
       <button data-sec="notices" onclick="setSettingsSection('notices')">Notices</button>
+      <button data-sec="contacts" onclick="setSettingsSection('contacts')">Who to ask</button>
       <button data-sec="stock" onclick="setSettingsSection('stock')">Stock list</button>
       <button data-sec="inlays" onclick="setSettingsSection('inlays')">Inlays</button>
       <button data-sec="shared" onclick="setSettingsSection('shared')">Shared settings</button>
@@ -1939,6 +1942,12 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <button data-sec="import" onclick="setSettingsSection('import')">Import old app</button>
     </nav>
     <div class="set-body">
+    <div class="panel" data-sec="contacts">
+      <h2>Who to ask</h2>
+      <p class="d">The people "Who do I ask?" shows, for everyone using the app. Add each person once for each role they have. The app never sends them anything.</p>
+      <div id="wa-contacts"></div>
+      <button class="btn primary" onclick="contactEdit()">Add contact…</button>
+    </div>
     <div class="panel" data-sec="look">
       <h2>Appearance</h2>
       <p class="d">The theme for this PC. Each one is shown in its own colors. The sun and moon button at the top switches between your light and your dark theme.</p>
@@ -2098,6 +2107,24 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
   </section>
 </main>
 </div>
+
+<!-- Who do I ask? (static/who-ask.js) -->
+<div class="ov" id="ov-whoask"><div class="modal" style="width:min(620px,100%)" role="dialog" aria-modal="true" aria-labelledby="wa-title">
+  <div class="m-head"><h2 id="wa-title">Who do I ask?</h2><a class="help-q" href="#help/guide/who-ask" title="Help for this screen" aria-label="Help for this screen">?</a><button class="btn quiet x" onclick="closeOv('ov-whoask')" aria-label="Close" title="Close (Esc)">✕</button></div>
+  <div class="m-body stack">
+    <div class="wa-topics" id="wa-topics" role="group" aria-label="What it is about"></div>
+    <p class="wa-about" id="wa-about" aria-live="polite"></p>
+    <div id="wa-jobrow"><label class="f">Job (optional)<input class="i" id="wa-job" list="dl-wajobs" placeholder="Ticket or job number" autocomplete="off"></label><datalist id="dl-wajobs"></datalist><div class="fieldmsg" id="wa-jobmsg" aria-live="polite"></div></div>
+    <div class="wa-shift" id="wa-jobon" hidden><span>Job: <b id="wa-jobname"></b></span><button type="button" class="btn sm quiet" onclick="waNoJob()">Change job</button></div>
+    <div id="wa-rest" class="stack" hidden>
+      <label class="f">What do you need? (optional)<textarea class="i" id="wa-text" rows="2" maxlength="1000"></textarea></label>
+      <div class="wa-shift"><div class="seg sm" id="wa-shift" role="group" aria-label="Shift"><button type="button" data-k="day" onclick="waShift('day')">Day shift</button><button type="button" data-k="night" onclick="waShift('night')">Night shift</button></div><span id="wa-shift-hint"></span></div>
+      <ol class="wa-steps" id="wa-steps"></ol>
+      <details class="more"><summary>See the message</summary><pre class="path" id="wa-msg" style="white-space:pre-wrap"></pre></details>
+    </div>
+  </div>
+  <div class="m-foot"><span style="color:var(--muted);font-size:13px;margin-right:auto">Nothing is sent. Copy the message and paste it where you write to them.</span><button class="btn" onclick="waToSettings()">Edit contacts</button></div>
+</div></div>
 
 <!-- Job pane: docked on the right so the job list stays visible and clickable beside it -->
 <div class="jp-scrim" id="jp-scrim" onclick="closeDrawer(); closeProof()" aria-hidden="true"></div>
@@ -3938,7 +3965,7 @@ function renderDrawer(keepRoll) {
       ${next ? `<button class="btn primary" onclick="${next.track ? `trackJob(${j.id})` : `setStatus('${next.status}', this)`}"${next.why ? ` title="${esc(next.why)}"` : ''}>${next.label}</button>` : ''}
       ${readyBtn(j, 'd', 'sm')}${acts.front.map(k => actHtml[k]).join('')}
       <details class="jm-more" id="jm-more"><summary class="btn" aria-label="More actions" title="More actions">⋯</summary><div class="menu">
-        ${acts.menu.map(k => actHtml[k]).join('')}
+        <button class="btn sm" onclick="whoAsk()">Who do I ask?</button>${acts.menu.map(k => actHtml[k]).join('')}
       </div></details>
     </div>`;
 
@@ -5771,6 +5798,7 @@ function setSettingsSection(k) {
   setPref('setsec', k);
   document.querySelectorAll('#set-nav button').forEach(b => { const on = b.dataset.sec === k; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
   document.querySelectorAll('#v-settings .panel[data-sec]').forEach(el => el.classList.toggle('show', el.dataset.sec === k));
+  if (k === 'contacts') loadContacts();
   if (k === 'stock') stockSearch();
   if (k === 'inlays') loadInlays();
   if (k === 'changes') loadSettingChanges();
@@ -6514,6 +6542,7 @@ function renderWork() {
         ${qtyTxt}${j.due_date ? `<span class="wh-qty">due ${dueHtml(j, localIso())}</span>` : ''}<span class="grow"></span>${j.ready && j.ready.state === 'open' ? readyBtn(j, 'w') : ''}${statusBtns}
         <button class="btn" onclick="openFolder(${j.id}, ${esc(JSON.stringify(j.folder_path || ''))})" ${j.folder_path ? '' : 'disabled'}>Open folder</button>
         <button class="btn" onclick="window.open('/jobs/${j.id}/roll-sheet?print=1','_blank')" ${rolls.length ? '' : 'disabled'}>Print roll sheet</button>
+        <button class="btn" onclick="whoAsk()">Who do I ask?</button>
         <button class="btn" onclick="openJob(${j.id})">Job details</button></div>
       ${holdBand(j, "workStatus('On Hold')")}${proofBand(j)}
       <div class="who-open" id="w-who" hidden></div>
@@ -7930,6 +7959,7 @@ async function poll() {
 })();
 whoStart();
 </script>
+<script src="/static/who-ask.js"></script>
 <script src="/static/proofs/label-editor.js"></script>
 <script src="/static/proofs/builder.js"></script>
 </body>

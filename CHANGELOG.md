@@ -22,6 +22,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Jobs: ask one person a question about a job or a roll. Type it where notes go, press Ask someone and pick a name. It stays in Needs attention until it is answered, on top for that person. The answer goes back to whoever asked and stays on the job.
 - Settings, Changes: who changed a shared setting, when, and what it was before, with **Put back** to return the old value. A PC with no name set asks for one before it saves.
 - A notice on every screen: write one line in Settings > Notices and it shows at the top of every PC until the time you choose. Each person presses Got it, and you see who has and who hasn't.
+- Who do I ask? Pick what it is about (proof, quality, schedule, printer or encoding, customer or order) and see who to go to first and who comes next, for the day or night shift. Copy message puts the job's details in a message for that person. The app sends nothing.
+- Settings, Who to ask: the people it shows, with their role, shift, phone and email. The list starts empty.
 
 ### Changed
 - Settings: saving sends only what you changed on that PC, so it no longer overwrites a setting someone else changed while your screen was open.

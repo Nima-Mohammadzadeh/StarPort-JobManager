@@ -107,6 +107,19 @@ Job needs no proof or template? Press **Close by hand** on that line and pick wh
 
 Everyone sees the reason. **Change** updates it. **Resume job** ends the hold.
 
+### Who do I ask? {#who-ask}
+
+Press **Who do I ask?** at the top of the page, in Roll tracking, or in a job's **⋯** menu.
+
+1. Pick what it is about. The list shows who to go to first and who comes next.
+2. Pick your shift if it isn't picked yet. Until then, both shifts show.
+3. If a job is open it is already filled in. If not, type its ticket.
+4. Type what you need, press **Copy message** next to the person, and paste it into Teams or an email.
+
+Nothing is sent by the app. Click a phone number or an email to copy it. If someone doesn't answer, go to the next step.
+
+**No name listed yet** means nobody has been added for that role. The lead adds people in **Settings > Who to ask**.
+
 ### Track rolls {#rolls}
 
 1. Open **Roll tracking** and pick the job.
@@ -257,6 +270,7 @@ Mostly for the Encoding Lead.
 | Appearance | Themes |
 | Encoder names | The names encoders pick in Roll tracking and New job |
 | Notices | A line that shows at the top of every PC, and who has seen it |
+| Who to ask | The people Who do I ask? shows, with their role, shift, phone and email |
 | Stock list | Item codes with their label size and inlay |
 | Inlays | Every inlay with its antenna drawing for proofs, and the label size it fits. Find one by name |
 | Shared settings | Templates folder, default overage and when jobs archive |
