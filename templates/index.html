@@ -2890,6 +2890,11 @@ function setDensity(v) { DENSITY = v; setPref('density', v); renderJobs(); }
 /* Saved views: a search, status and grouping kept as a tab on this PC. The one in use opens again next time. */
 let VIEWS = jsViews(pref('views', ''), FILTERS.map(f => f[0]));
 function leaveView() { setPref('view', ''); }
+/* Someone else picked their name on this PC: the view that was on was the person before's. */
+document.addEventListener('jm-person', () => {
+  if (!pref('view', '')) return;
+  leaveView(); $('#q-jobs').value = ''; STATUS_FILTER = savedFilter('status', FILTERS, 'all'); GROUP_BY = pref('group', 'customer'); renderJobs(); loadJobs();
+});
 function useView(v) { $('#q-jobs').value = v.q; STATUS_FILTER = v.status; GROUP_BY = v.group; setPref('view', v.name); }
 function openView(i) { useView(VIEWS[i]); renderJobs(); loadJobs(); }
 function drawViews() {
