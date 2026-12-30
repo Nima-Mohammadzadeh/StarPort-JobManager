@@ -22,6 +22,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Job details: a job whose PO has other jobs shows them all under "Jobs on PO", with how many jobs and labels are done, what is on hold and the latest due date. Click one to open it. Finished and archived jobs count, cancelled ones don't. Only the same customer's jobs are shown.
 - One name per customer, in Tools, Customer names. It lists customer names that look like the same company and you pick the one to use. New job, search and the customer lists use it from then on. You can also join two names yourself, and undo any of it.
 - Jobs: press a data file under Files to look inside it: its first and last rows, how many rows it has and its serials. It only reads, so there is no need to open the file in Excel. **Download a copy** is in the same window.
+- Where is my order? A look-only page at `/orders` for Customer Service, Scheduling and Sales: type a PO, ticket or customer and see where it is, how many rolls are done, and why it is on hold. Copy its address in Tools > Where is my order?
 
 ### Changed
 - Jobs list grouped by customer: the name opens the customer's page. The arrow and the rest of the bar still fold the group.

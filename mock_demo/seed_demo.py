@@ -359,3 +359,7 @@ post("/api/customer-names", {"name": "Tailspin Outdoors", "goes_by": "Tailspin O
 
 if failed:
     sys.exit(f"{len(failed)} seed call(s) FAILED: {', '.join(failed)}")
+
+# ---- Customer POs, for Where is my order? (/orders).
+for j, po in ((ids[0], "88120"), (ids[1], "88131"), (ids[2], "88140"), (ids[3], "88152")):
+    check(f"/api/jobs/{j}", c.patch(f"/api/jobs/{j}", json={"po_number": po, "operator": "Dana"}))

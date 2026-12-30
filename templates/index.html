@@ -1833,6 +1833,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <button data-tool="serial" onclick="setToolsSection('serial')">Serial numbers</button>
       <button data-tool="sheets" onclick="setToolsSection('sheets')">Customer data sheets</button>
       <button data-tool="names" onclick="setToolsSection('names')">Customer names</button>
+      <button data-tool="orders" onclick="setToolsSection('orders')">Where is my order?</button>
     </nav>
     <div class="tools">
       <div class="panel tool" data-tool="roll">
@@ -1908,6 +1909,15 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
         <button type="button" class="btn" onclick="cnManual()">Join names…</button>
         <h3 class="cn-h">Chosen before</h3>
         <div class="cs-list" id="cn-chosen"></div>
+      </div>
+      <div class="panel tool" data-tool="orders">
+        <h2>Where is my order?</h2>
+        <p class="d">A page for Customer Service, Scheduling and Sales. They type a PO, ticket or customer and see where it is. Send them this address:</p>
+        <label class="f">Address<input class="i data" id="ord-url" readonly onfocus="this.select()"></label>
+        <p class="fieldmsg" id="ord-host" hidden>You're on the host PC, so this address only works here. Open Job Manager on another PC to copy one that works for everyone.</p>
+        <div style="display:flex;gap:8px;margin-top:10px"><button class="btn primary" onclick="copyAndSay($('#ord-url').value, 'Address copied', 'address')">Copy address</button>
+          <button class="btn" onclick="window.open('/orders')">Open the page</button></div>
+        <p class="d" style="margin:12px 0 0">The page has no buttons that change anything. It shows a hold's reason, but not its note, who it is waiting on, job notes or anyone's name. It isn't a lock: Job Manager has no sign-in, so anyone who knows the main address can still open the full app.</p>
       </div>
     </div>
     </div>
@@ -5921,6 +5931,8 @@ function setToolsSection(k) {
   if (k === 'names' && window.cnLoad) cnLoad();
 }
 setToolsSection(pref('toolsec', ''));
+$('#ord-url').value = location.origin + '/orders';
+$('#ord-host').hidden = !['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 function setSettingsSection(k) {
   k = pickSection(k, navKeys('#set-nav', 'data-sec'), 'data');
   setPref('setsec', k);
