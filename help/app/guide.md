@@ -221,4 +221,7 @@ Mostly for the Encoding Lead.
 | Stock list | Item codes with their label size and inlay |
 | Inlays | Every inlay with its antenna drawing for proofs, and the label size it fits. Find one by name |
 | Shared settings | Templates folder, default overage and when jobs archive |
+| Changes | Who changed a shared setting, when, and what it was before |
 | Import old app | Bringing data over from the old app |
+
+**Changes** covers Backups, Printers, Encoder names and Shared settings. **Put back** returns the old value for everyone, and is listed as a change too. For printers and encoder names only the newest change can be put back, so names added later aren't lost. The name is the one set on that PC. Stock list changes are in the activity list on **Jobs**.

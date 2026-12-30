@@ -13,6 +13,12 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Settings, Changes: who changed a shared setting, when, and what it was before, with **Put back** to return the old value. A PC with no name set asks for one before it saves.
+
+### Changed
+- Settings: saving sends only what you changed on that PC, so it no longer overwrites a setting someone else changed while your screen was open.
+
 ## [4.3.0] - 2026-12-29
 
 ### Added
