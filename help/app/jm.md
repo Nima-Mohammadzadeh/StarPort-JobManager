@@ -111,6 +111,27 @@ Check that the shared drive opens on the host PC, then open the proof again. If 
 2. Found it? Open the job and press **Add template** under **Files**.
 3. Not there? Don't use one that looks close. Tell your Encoding Lead.
 
+### First tag doesn't match the roll {#first-tag}
+
+1. **It's on another roll:** check the record numbers in BarTender against the ones on the roll.
+2. **It's not in this job, or it's from another job:** check that BarTender has this job's data file open.
+3. Print a new first label and scan it.
+
+Still refused? Don't start the roll. Set the labels aside and call your Encoding Lead.
+
+### Data file was changed {#data-file-changed}
+
+A data file can lose zeros or get different EPCs when it is opened in Excel and saved. The app keeps a copy of each file as it was made, in **Original data** in the job folder. If the file is different when you press **Start** or **Resume**, the roll doesn't start and the window shows what changed. Saving the file again without changing anything is fine.
+
+1. Don't print from the file.
+2. Close it in Excel and BarTender.
+3. Press **Make it again**. You get the same file with the same serials. No new serials are taken. The changed file moves to **Changed data** in the job folder.
+4. Open the file again in BarTender, then press **Start**.
+
+If the roll tracker was made from a customer's file, choose **Put the old file back**, or **Use the changed file** if the new one is right. Your name goes in the job's history. The roll tracker still shows the old EPCs, so check them first.
+
+Jobs made before this check was added have no saved copy, so their files aren't checked. Neither is a file you put in the Data folder yourself, until you build the roll tracker from it in Tools.
+
 ### Start or Complete is greyed out on a roll {#roll-needs-name}
 
 Pick the printer and your name on the roll, then press the button again.
@@ -127,8 +148,8 @@ Not on the list? Your Encoding Lead adds printers and names in **Settings**.
 
 1. Don't send the job to the printer again.
 2. Find the last good label and write down its EPC.
-3. Press **Stop** beside the roll and put that EPC in the note.
-4. Call your Encoding Lead, who says where to start again.
+3. Press **Problem** on the roll, pick **Job stopped in the middle** and follow the steps. Type that EPC under the printer's message.
+4. Press **Stop roll** and get your Encoding Lead, who says where to start again.
 
 ### Roll sheet didn't print {#roll-sheet}
 

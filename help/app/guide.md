@@ -46,6 +46,8 @@ Click a job to open it on the right.
 
 The filter value can't be changed after the job is made, because the data file already has it. Cancel the job and make a new one.
 
+**Overage %** may show what earlier jobs of the same material and label size lost, and suggest a number. Press **Use** to take it, or keep your own. It needs five finished jobs where every stop has a **Damaged labels** count, so type 0 when none were damaged.
+
 GO2, CDO, Venture Research and Excelta jobs get their customer data sheet by themselves.
 
 Then close the [Ready to run](#help/guide/ready) checks.
@@ -86,16 +88,81 @@ Everyone sees the reason. **Change** updates it. **Resume job** ends the hold.
 ### Track rolls {#rolls}
 
 1. Open **Roll tracking** and pick the job.
-2. Pick the printer and your name beside the roll, then press **Start** when it goes on the printer.
+2. Pick the printer and your name beside the roll, then press **Start** when it goes on the printer. The [start checks](#help/guide/roll-start) open.
 3. Press **Complete** when it's done and checked. The next roll is filled in with the same printer, so check it before you press Start.
 
 If the job has more than one database file, rolls are listed under their file (**DB1**, **DB2**). Record numbers start again at 1 in each file, so load the file shown on the roll. Jobs with over 100 rolls fold into groups; press a group to open it.
 
+Before a roll starts, the app checks that its data file is still the one it made. If it was changed, [this says what to do](#help/jm/data-file-changed).
+
+Those jobs also show a **Database** box above the rolls. It says which file each printer should have loaded and when the next change comes.
+
+- When you start a roll and that printer had something else last, the [start checks](#help/guide/roll-start) ask for the file too.
+- **Load DB2 on Printer 1** opens when you move or resume a roll and that printer had something else last. Load the file, then press **DB2 is loaded**.
+- When a roll runs over into the next file, press **I switched to DB2** after you change it. You can't complete the roll until someone has.
+- **Check now** means nobody has said the right file is on that printer. Look at the printer first, then confirm it.
+- **Report a problem** starts an important note on the roll.
+
 Click a roll number to see its serials, first and last EPC and notes.
 
-Stopping before a roll is done? Press **Stop** beside the roll and say where it stopped. Press **Resume** to carry on.
+Something wrong at the printer? Press **Problem** on the roll (**!** on smaller screens) and [it says what to check first](#help/guide/printer-problem).
+
+Stopping before a roll is done? Press **Stop** beside the roll and pick why. You can also say where it stopped and how many labels were damaged. Press **Resume** to carry on.
 
 **Reopen** (beside a finished roll) and **Reset** (in the details of a started one) undo a roll. Ask your Encoding Lead first.
+
+### Something's wrong at the printer {#printer-problem}
+
+1. Pause the printer. Keep any label you're not sure about away from the good ones.
+2. In **Roll tracking**, press **Problem** on the roll (**!** on smaller screens) and pick what you see.
+3. Type the printer's message if there is one. Do the step shown, then press **That fixed it** or **Didn't help**.
+4. Fixed? Check a new first label, account for every label and serial, and get your Encoding Lead's approval. Then say what fixed it.
+5. Not fixed, or not sure? Press **Get my lead**, then **Stop roll**. The red box says when to stop checking.
+
+A roll that waits for the Encoding Lead shows at the top of the job. **Resume** asks what fixed it and who approved. The roll's details and the job's history keep what was tried.
+
+Never send a stopped job again. Your Encoding Lead sets where it starts.
+
+### Line up rolls for each printer {#lineup}
+
+**Printer line-up** has a column for each printer: what it is running, then the rolls that come next.
+
+1. Drag a job from **Not lined up** to a printer. Drop it on the top or bottom half of another card to go before or after it.
+2. To move one roll, drag its number. On a tablet, or for part of a long job, press **Move**.
+3. To take rolls out, drag them back to **Not lined up**.
+
+Lining up doesn't start a roll. In **Roll tracking**, a lined-up roll has its printer already picked. When it starts, it leaves the line. **Reset** puts it back.
+
+**Cleaning:** each column counts the labels and label jams since that printer was cleaned. It says **Clean soon**, then **Cleaning due**. Press **Cleaned** after you clean it and enter your name. Wrong printer? Press **Undo** the same day. A roll counts when it's completed. Your Encoding Lead sets the number of labels in **Settings**, **Printers**.
+
+### Start a roll {#roll-start}
+
+**Start** opens the checks for the roll. They pass in order:
+
+1. **Ribbon:** load the ribbon shown, then press **Loaded**.
+2. **Database:** load the file shown, then press **Loaded**. You only see this when the job has more than one file and that printer had something else last.
+3. **First tag:** print the first label and scan it. No scanner? Type the last 5 of its EPC and press **Check**.
+4. Press **Start roll**.
+
+The tag has to be from this roll. If it isn't, the window says which roll or job it's from. GO2 tags are only checked against the job.
+
+A job with no ribbon or no EPCs skips that check. **Can't do a check?** starts the roll without it once you pick why. The database can't be skipped. The job's history keeps what was checked and what wasn't.
+
+**Resume** and **Reopen** don't ask again.
+
+### RFID calibration that worked {#calibration}
+
+**Roll tracking** shows a box above the rolls with the last RFID calibration that passed for the job's inlay. Pick a printer on a roll to see that printer first.
+
+1. Set the antenna and slide to what the box shows.
+2. Run the calibration on the printer as usual. The box is a starting point, it doesn't replace the calibration.
+3. Press **Record calibration** and pick **Passed** or **Did not pass**. Fill in the antenna, the slide position if the printer has one, the tag position and the name you saved the settings under.
+
+Save the settings on the printer too, or they are lost when it is turned off.
+
+If the box says **another label size**, the tag may sit in a different place. **Remove** takes back one recorded by mistake. A job with no inlay has no box.
+
+Still not passing? Move the antenna slide and calibrate again. Never raise the RFID power yourself, call your Encoding Lead.
 
 ### What the statuses mean {#statuses}
 
@@ -229,6 +296,7 @@ Nothing here creates a job.
 - **Print roll sheet:** a roll tracker or checklist from details you type in.
 - **Encoding database:** Serial, UPC and EPC files. A new range is recorded, so it's never used again. Pick the **EPC filter value** here too.
 - **Roll tracker from data file:** cuts a job's data file into rolls. Check the preview before you replace the tracker.
+- **Why rolls stopped:** each month's stops by reason, with the time and damaged labels.
 - **Serial numbers:** look up every range used for a UPC. Only the Encoding Lead reserves or records serials.
 
 **Customer data sheets** is for a customer whose labels carry their own numbers instead of a UPC. Set the columns and the first serial once. New job then picks the sheet when you type that customer. It shows the saved prefix and the next label's numbers, so nothing is made up or typed again.
@@ -242,7 +310,7 @@ Mostly for the Encoding Lead.
 | Section | What's there |
 |---|---|
 | Backups | Back up now, check the latest backup, and the schedule |
-| Printers | Printer names for Roll tracking |
+| Printers | Printer names for Roll tracking, labels between cleanings, and the checks before a roll starts |
 | This PC | Your name, roll sheet printing and Open folder setup |
 | Appearance | Themes |
 | Encoder names | The names encoders pick in Roll tracking and New job |

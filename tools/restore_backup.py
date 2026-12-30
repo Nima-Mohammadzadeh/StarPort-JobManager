@@ -21,6 +21,8 @@ Rules it never breaks
     chosen for jobs, and proofs only the backup has are added.
   • The stock list, Help tips (with their photos and history), page feedback and "Later" reminders
     here now are kept, whatever is chosen for jobs. What only the backup has is added.
+  • Printer cleanings recorded here now are kept, and any only the backup has are added.
+  • RFID calibrations recorded here now are kept, and any only the backup has are added.
   • Customer data sheets set up in Tools here now are kept. One only the backup has is added,
     retired if there are any here.
   • Before changing anything it copies the current database, registry, previews and
@@ -60,13 +62,19 @@ import sheet_serials as SHEETS                 # noqa: E402
 import custom_sheets as CUSTOM                 # noqa: E402
 from jobmanager.output.generators import DATA_SHEETS             # noqa: E402
 from jobmanager.proofs import proof_asks as ASKS                     # noqa: E402
+from jobmanager import printer_loads as LOADS                       # noqa: E402
 from jobmanager import stock_parts as STOCK                          # noqa: E402
 import migrations as MIG                       # noqa: E402
+from jobmanager import data_files as DFILES                        # noqa: E402
 from jobmanager.help import help_store as HELP_STORE                # noqa: E402
+from jobmanager import lineup as LINEUP          # noqa: E402
+from jobmanager import printer_care as CARE       # noqa: E402
+from jobmanager import printer_problems as TROUBLE  # noqa: E402
+from jobmanager import calibrations as CAL     # noqa: E402
 import backup                                  # noqa: E402
 from tools.import_old import merge_registry          # noqa: E402
 
-JOB_TABLES = ("job_additions", "job_rolls", "job_notes", "job_holds", "job_ready")      # job_additions first: rolls point at it
+JOB_TABLES = ("job_additions", "job_rolls", "job_notes", "job_holds", "job_ready", "roll_stops", "printer_problems", "printer_loads", "data_files")      # job_additions first: rolls point at it
 
 
 class RestoreError(Exception):
@@ -184,7 +192,18 @@ def _job_snapshot(conn, job_number):
                  for r in conn.execute("SELECT * FROM job_ready WHERE job_id=? ORDER BY line", (jid,))]
     except sqlite3.Error:
         ready = []                              # a backup made before the checklist
-    return {"job": j, "rolls": rolls, "notes": notes, "additions": adds, "holds": holds, "ready": ready}
+    try:
+        stops = [tuple(r[k] for k in ("roll_number", "reason", "damaged", "stopped_at", "ended_at"))
+                 for r in conn.execute("SELECT * FROM roll_stops WHERE job_id=? ORDER BY id", (jid,))]
+    except sqlite3.Error:
+        stops = []                              # a backup made before stops had a reason
+    try:
+        problems = [tuple(r[k] for k in ("roll_number", "fault", "message", "checks", "result", "fix", "created_at", "ended_at"))
+                    for r in conn.execute("SELECT * FROM printer_problems WHERE job_id=? ORDER BY id", (jid,))]
+    except sqlite3.Error:
+        problems = []                           # a backup made before printer problems were kept
+    return {"job": j, "rolls": rolls, "notes": notes, "additions": adds, "holds": holds, "ready": ready, "stops": stops,
+            "problems": problems}
 
 
 def compare_jobs(cur, old):
@@ -624,9 +643,15 @@ def _build_db(tmp, keep, plan):
     try:
         for _v, _what, step in MIG.MIGRATIONS:    # an older backup gets every table and column this app has: a field it has
             step(new)                             # no place for would be left out below. Each is safe to run again at the next start
+        DFILES.init_schema(new)                   # made at every start, not by a migration
         CUSTOM.init_schema(new)                   # the customer data sheets set up in Tools and the Help tips are made
+        LOADS.init_schema(new)                    # (and what each printer was last given)
         HELP_STORE._ensure(new)                   # when first used, not by a migration
         ASKS.init_schema(new)                     # what customers asked to have changed: made at every start
+        LINEUP.init_schema(new)                   # and so is the printer line-up
+        CARE.init_schema(new)                     # and the printer cleanings
+        TROUBLE.init_schema(new)                  # and the printer problems
+        CAL.init_schema(new)                      # made at every start
         if plan["current_readable"]:
             cur = sqlite3.connect(config.DB_PATH); cur.row_factory = sqlite3.Row
         kept = []
@@ -656,6 +681,9 @@ def _build_db(tmp, keep, plan):
             id_map = {r["id"]: by_number.get(r["job_number"]) for r in cur.execute("SELECT id, job_number FROM jobs")}
             _restore_activity(cur, new, id_map, keep or not plan["conflict"])
             _restore_reminders(cur, new, id_map)
+            LINEUP.restore(cur, new, id_map)
+            CARE.restore(cur, new)
+            CAL.restore(cur, new)
             _restore_stock(cur, new)
             _restore_help(cur, new)
             proofs_added = _restore_proofs(cur, new, kept)

@@ -1,0 +1,46 @@
+/* Printer line-up (static/lineup.js) */
+#lu-board{display:flex;gap:12px;align-items:stretch;height:calc(calc(100vh / var(--z,1)) - 118px);min-height:360px;overflow-x:auto}
+#lu-cols{flex:1 0 auto;display:flex;gap:10px}
+#lu-cols>.empty{flex:1}
+.lu-col{flex:1 0 208px;width:208px;min-width:0;max-width:420px;display:flex;flex-direction:column;gap:8px;padding:10px 8px;background:var(--sunk);border:1px solid var(--line);border-radius:var(--r-lg)}
+.lu-col.wait{flex:0 0 280px;width:280px;background:var(--surface);box-shadow:var(--sh-2)}
+.lu-col.over{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.lu-col h3{display:flex;align-items:baseline;gap:8px;margin:0 2px;font-size:14px}
+.lu-col h3 span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lu-col h3 small{margin-left:auto;flex:none;font-size:12px;font-weight:500;color:var(--ink-2)}
+.lu-col .search{flex:none}
+.lu-col .search input{height:30px;font-size:13px}
+.lu-list{flex:1;min-height:60px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:2px}
+.lu-now{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 2px;align-items:baseline;padding:7px 9px;border:1px solid var(--blue);border-radius:var(--r);background:var(--blue-soft);font-size:13px;color:var(--ink)}
+.lu-now small{grid-column:2;margin-top:2px;font-size:12px;color:var(--ink-2)}
+.lu-now.idle{display:block;border:1px dashed var(--line-strong);background:none;color:var(--ink-2)}
+.lu-gone{margin:0 2px;font-size:12px;color:var(--amber);font-weight:600}
+.lu-care{display:flex;align-items:flex-start;gap:6px;margin:0 2px;font-size:12.5px;color:var(--ink-2)}
+.lu-care>span{flex:1;min-width:0}
+.lu-care b{display:block;font-size:13px}
+.lu-care small{display:block;margin-top:2px;font-size:12px}
+.lu-care .btn{flex:none;height:26px;padding:0 8px;font-size:12px}
+.lu-care.due,.lu-care.soon{margin:0;padding:7px 8px 7px 9px;border:1px solid var(--amber);border-radius:var(--r);background:var(--amber-soft);color:var(--ink)}
+.lu-care.due{border-color:var(--red);background:var(--red-soft)}
+.lu-care.soon b{color:var(--amber)}.lu-care.due b{color:var(--red)}
+.lu-undo{padding:0;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
+.lu-undo:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:var(--r-sm)}
+.lu-none{padding:14px 6px;text-align:center;font-size:13px;color:var(--ink-2)}
+.lu-b{position:relative;flex:none;display:flex;flex-direction:column;gap:3px;padding:7px 8px 8px 12px;border:1px solid var(--line-strong);border-left:4px solid var(--sc);border-radius:var(--r);background:var(--surface);color:var(--ink);font-size:13px;box-shadow:var(--sh-1);cursor:grab}
+.lu-b.drag,.lu-chip.drag{opacity:.45}
+.lu-b.up::before,.lu-b.down::after{content:"";position:absolute;left:0;right:0;height:3px;border-radius:2px;background:var(--accent)}
+.lu-b.up::before{top:-5px}.lu-b.down::after{bottom:-5px}
+.lu-h{display:flex;align-items:flex-start;gap:6px}
+.lu-open{flex:1;min-width:0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.lu-open:hover b{text-decoration:underline}
+.lu-open:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:var(--r-sm)}
+.lu-h .btn{flex:none;height:26px;padding:0 8px;font-size:12px}
+.lu-meta{font-size:12.5px;color:var(--ink-2)}
+.lu-tags{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+.lu-tag{padding:0 6px;border-radius:var(--r-sm);background:var(--amber-soft);color:var(--amber);font-size:12px;font-weight:600}
+.lu-tag.hold{background:var(--violet-soft);color:var(--violet)}
+.lu-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px;align-items:center}
+.lu-chip{min-width:26px;padding:2px 6px;border:1px solid var(--line-strong);border-radius:var(--r-sm);background:var(--sunk);font-size:12px;text-align:center;font-variant-numeric:tabular-nums;cursor:grab}
+.lu-chip:hover{border-color:var(--accent)}
+.lu-more{font-size:12px;color:var(--ink-2)}
+.lu-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}

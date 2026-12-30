@@ -20,6 +20,26 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Proofs: a large, very faint "RFID" (5%) in the middle of the proof page, behind everything else. It is on the proof only, not on the label.
 - Proofs: **Customer wants changes** on a proof keeps a list of what the customer asked for. Type or paste it, one change on each line. It opens the next version with the list beside the label, to tick off as you go. **Make PDF** asks first if a line is still open, and that line stays on the list for the next version. The proof's details show what was asked for and which version it was done in. The list is never printed on the proof.
 - Jobs: **Change proof** in a job swaps its proof for another one, and moves the old PDF to Replaced in the job's Proof folder so it isn't used by mistake. **Revise proof** opens the job's proof in the builder to change what is on it.
+- Roll tracking: jobs with more than one data file show a Database box. It says which file each printer should have loaded, when the next change comes, and has a Report a problem button.
+- Starting, moving or resuming a roll asks for the right data file when that printer had something else last. A roll that runs over into the next file asks before it can be completed.
+- Roll tracking: Stop asks why the roll stopped (ribbon, jam, bad tags, wrong data, end of day or other), with an optional count of damaged labels. Both show in the stopped roll's details and history.
+- Tools: Why rolls stopped adds up each month's stops by reason, with the time lost and labels damaged.
+- Printer line-up: a new screen with a column for each printer, showing what is running and which rolls come next. Drag a job, or one roll, to a printer or to a new place in line. Move does the same without dragging.
+- Roll tracking: a lined-up roll has its printer already picked, and finishing a roll says what is next on that printer.
+- Roll tracking: starting a roll asks for the ribbon and the first tag. Scan the tag, or type the last 5 of its EPC; a tag from another roll or job is refused. A check that can't be done is skipped with a reason. The job's history keeps what was checked.
+- Roll tracking: the data file is part of the same start window, between the ribbon and the first tag. It can't be skipped.
+- Settings, Printers: a switch to turn the roll start checks off.
+- Printer line-up: each printer's column counts the labels and label jams since it was cleaned, and says when cleaning is close or due. Cleaned records who did it; Undo takes it back the same day.
+- Settings, Printers: how many labels a printer runs between cleanings. It starts at 250,000, and 0 turns it off.
+- New job: once five finished jobs of the same material and label size have every stop's damaged labels counted, a line under Overage % says what they lost and suggests an overage. You still choose the number.
+- Roll tracking: Start and Resume check that the roll's data file is still the one Job Manager made. If someone changed it, for example by saving it in Excel, the roll doesn't start and a window shows what is different.
+- Make it again brings the file back with the same serials. No new serials are taken, and the changed file is kept in Changed data in the job folder.
+- A customer's file is checked the same way once the roll tracker is made from it. You can put the old file back or use the changed one.
+- Roll tracking: Problem on a running roll asks what you see at the printer, such as VOID, faint print or nothing printing, and gives the first checks from the work instructions one at a time. It says when to stop and get the Encoding Lead.
+- A roll stopped for the Encoding Lead shows at the top of the job. It can't be resumed or completed until someone says what fixed it and who approved. What was tried is kept in the roll's details and the job's history.
+- Why rolls stopped: Printer problem is a new reason.
+- Each new job keeps a copy of its data files in Original data in the job folder. Jobs made before this update have no copy and start as before.
+- Roll tracking: a box above the rolls shows the last RFID calibration that passed for the job's inlay on each printer: antenna, slide position, tag position and the name the settings were saved under. **Record calibration** saves a new one. You still run the calibration.
 
 ### Changed
 - Proof builder: text made bigger or smaller on the label grows from its middle, so centered text stays centered.
@@ -28,10 +48,12 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Proof builder: size S starts with inlay EOS-430-M730, the one on the stock list, instead of EOS-430.
 - Settings, Inlays: adding an inlay that is already listed under another spelling says so.
 - The first start after this update upgrades the database to version 19 and saves a copy of it first. 4.3.0 and older can't open the upgraded database.
+- The first start after this update upgrades the database to version 19 and saves a copy of it first. 4.2.0 and older can't open the upgraded database.
 
 ### Fixed
 - Settings, Inlays: the inlays that 4.2.0 listed twice, turned the other way or under a second name, are listed once. One that a job, a proof or the stock list uses stays, and so does one you changed. AD SONIC M830 has its drawing.
 - The Inlay boxes offer each inlay once, however it was typed on a job.
+- Roll tracking: opening a job during a background refresh could switch back to the job before it.
 
 ## [4.3.0] - 2026-12-29
 
