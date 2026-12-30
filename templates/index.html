@@ -214,6 +214,10 @@ table.jobs{width:100%;border-collapse:collapse}
 .files .frow{display:flex;align-items:center;gap:4px}.files .frow a{flex:1;min-width:0}
 .files .fgrp{font-size:12px;color:var(--muted);margin:8px 0 2px 8px}
 .files small{color:var(--muted)}
+.files .flook{display:flex;justify-content:space-between;gap:10px;flex:1;min-width:0;padding:6px 8px;border:0;border-radius:var(--r-sm);background:none;color:var(--ink);font:inherit;font-size:13.5px;text-align:left;cursor:pointer}
+.files .flook:hover{background:var(--sunk)}.files .flook span{overflow-wrap:anywhere;text-decoration:underline dotted;text-underline-offset:3px}
+.modal.lk{width:min(760px,100%)}.lk .m-body{max-height:calc(calc(100vh / var(--z,1)) - 210px);overflow:auto}.lk .jm-tiles{grid-template-columns:auto minmax(0,1fr) auto;margin-top:0}.lk .jm-tiles .tile+.tile{border-left:1px solid var(--line);border-top:0}.lk-n{margin-right:auto}#lk-dl{color:var(--ink);text-decoration:none}
+.lk-t{overflow-x:auto;margin-top:6px}.lk-t td.data{white-space:nowrap}
 
 /* ── Modal ── */
 .ov{position:fixed;inset:0;display:none;align-items:flex-start;justify-content:center;z-index:40;padding:40px 16px;overflow:auto}
@@ -2094,6 +2098,13 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
   <div class="d-head" id="pp-head"></div>
   <div class="jm-body" id="pp-body"></div>
 </aside>
+
+<!-- Look inside a data file -->
+<div class="ov" id="ov-look"><div class="modal lk" role="dialog" aria-modal="true" aria-labelledby="lk-title">
+  <div class="m-head"><h2 id="lk-title">Data file</h2><a class="help-q" href="#help/guide/look-inside" title="Help for this screen" aria-label="Help for this screen">?</a><button class="btn quiet x" onclick="closeOv('ov-look')" aria-label="Close">✕</button></div>
+  <div class="m-body" id="lk-body" aria-live="polite"></div>
+  <div class="m-foot"><span class="sub lk-n">This only reads the file. Nothing in it can change here.</span><a class="btn" id="lk-dl">Download a copy</a><button class="btn primary" id="lk-close" onclick="closeOv('ov-look')">Close</button></div>
+</div></div>
 
 <!-- Roll tracker from data file -->
 <div class="ov" id="ov-rfd"><div class="modal wide">
@@ -4021,9 +4032,42 @@ function groupFiles(files, id, folder) {
     if (f.folder !== last) { h += `<div class="fgrp">${esc(f.folder)}</div>`; last = f.folder; }
     const cp = folder && (f.folder === 'Data' || (f.folder === 'Print' && /\.btw$/i.test(f.name)))
       ? `<button class="btn sm quiet" data-path="${esc(fullPath(folder, f.path))}" onclick="copyThis(this)">Copy path</button>` : '';
-    h += `<div class="frow"><a href="/api/jobs/${id}/file/${f.path.split('/').map(encodeURIComponent).join('/')}" target="_blank"><span>${esc(f.name)}</span><small>${fmt(f.size_kb)} KB</small></a>${cp}</div>`;
+    const label = `<span>${esc(f.name)}</span><small>${fmt(f.size_kb)} KB</small>`;
+    h += `<div class="frow">${canLook(f) ? `<button type="button" class="flook" data-name="${esc(f.name)}" title="Look inside" aria-haspopup="dialog" onclick="lookInside(${id}, this.dataset.name)">${label}</button>`
+      : `<a href="/api/jobs/${id}/file/${f.path.split('/').map(encodeURIComponent).join('/')}" target="_blank">${label}</a>`}${cp}</div>`;
   });
   return h;
+}
+/* ───────────────────────── look inside a data file (data_rolls.look). It only reads. ───────────────────────── */
+/* look-logic:start */
+const canLook = f => f.folder === 'Data' && /\.(xlsx|xlsm|csv|txt)$/i.test(f.name) && !/^[~.]/.test(f.name);
+function lookSerials(d) {
+  const s = d.serials;
+  if (!s) return {text: 'No serial column', note: ''};
+  return {text: s.first === s.last ? s.first : `${s.first} – ${s.last}`,
+    note: s.blank ? `${fmt(s.blank)} ${s.blank === 1 ? 'row has' : 'rows have'} no serial.` : s.in_order === false ? 'The serials don\'t go up one by one.' : ''};
+}
+function lookHtml(d) {
+  const s = lookSerials(d), shown = d.first.length + d.last.length, cols = d.header.length;
+  const row = ([n, r]) => `<tr><td class="num sub">${fmt(n)}</td>${d.header.map((_, i) => `<td class="data">${esc(r[i] || '')}</td>`).join('')}</tr>`;
+  return `<dl class="jm-tiles"><div class="tile"><dt>Rows</dt><dd>${fmt(d.rows)}</dd></div><div class="tile"><dt>Serials</dt><dd>${esc(s.text)}</dd></div>
+      <div class="tile"><dt>Last saved</dt><dd>${esc(d.saved)}</dd></div></dl>
+    ${s.note ? `<div class="warnbox">${esc(s.note)}</div>` : ''}
+    ${d.rows ? `<div class="lk-t" tabindex="0" role="region" aria-label="First and last rows"><table class="sertable"><thead><tr><th class="num">Row</th>${d.header.map((h, i) => `<th>${esc(h || 'Column ' + (i + 1))}</th>`).join('')}</tr></thead><tbody>
+      ${d.first.map(row).join('')}${d.rows > shown ? `<tr><td colspan="${cols + 1}" class="sub">… ${fmt(d.rows - shown)} more ${d.rows - shown === 1 ? 'row' : 'rows'} …</td></tr>` : ''}${d.last.map(row).join('')}</tbody></table></div>`
+      : '<div class="warnbox">This file has column names but no rows.</div>'}
+    ${d.more_columns ? `<p class="sub">${fmt(d.more_columns)} more ${d.more_columns === 1 ? 'column is' : 'columns are'} not shown.</p>` : ''}`;
+}
+/* look-logic:end */
+let LOOK_REQ = 0;
+async function lookInside(id, name) {
+  const req = ++LOOK_REQ, body = $('#lk-body');
+  $('#lk-title').textContent = name; $('#lk-dl').href = `/api/jobs/${id}/file/Data/${encodeURIComponent(name)}`;
+  body.innerHTML = '<p class="sub">Reading the file…</p>';
+  openOv('ov-look'); setTimeout(() => $('#lk-close').focus(), 30);
+  let h; try { h = lookHtml(await api(`/api/jobs/${id}/data-files/look?` + new URLSearchParams({name}))); }
+  catch (e) { h = `<div class="warnbox">${esc(e.message)}</div>`; }
+  if (req === LOOK_REQ) body.innerHTML = h;
 }
 /* ───────────────────────── ready to run checklist ─────────────────────────
    It opens in its own window (ov-ready); pages only carry a button. RB is the job in the window: from 'd' the job pane,

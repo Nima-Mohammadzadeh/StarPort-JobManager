@@ -5001,6 +5001,26 @@ def api_job_data_files(job_id):
                     "expected": job_total_qty_safe(job_id)})
 
 
+@app.route("/api/jobs/<int:job_id>/data-files/look")
+def api_job_data_file_look(job_id):
+    """A data file's first and last rows, row count and serials. Only reads."""
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+    if not job:
+        return err("Job not found", 404)
+    if not job["folder_path"] or not os.path.isdir(job["folder_path"]):
+        return err("The job folder isn't reachable", 503)
+    try:
+        path = _data_paths(job, [request.args.get("name") or ""])[0]
+        saved = datetime.fromtimestamp(os.path.getmtime(path)).strftime("%Y-%m-%d %H:%M")
+        return jsonify({"name": os.path.basename(path), "saved": saved, **DATA_ROLLS.look(path, _sheet_epc_header(job))})
+    except DATA_ROLLS.DataFileError as e:
+        return err(str(e))
+    except Exception as e:
+        print(f"  [ERROR] Looking inside a data file: {e}")
+        return err("This file couldn't be read. It may be damaged, or not a real Excel or CSV file.")
+
+
 def job_total_qty_safe(job_id):
     with DB.connect() as conn:
         job = _load_job(conn, job_id)

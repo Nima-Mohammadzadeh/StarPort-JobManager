@@ -34,7 +34,7 @@ Click a job to open it on the right.
 - **⋯** has Put on hold, Print roll sheet, Add data, Add to priority, Archive and Set status.
 - **Notes** are for the next person. Tick **Important** to show one at the top of Roll tracking.
 - **Jobs on PO** shows the customer's other jobs on the same PO: labels done, what is on hold and the last due date. Click one to open it.
-- **Files** has the job's files. Click a path to copy it for BarTender.
+- **Files** has the job's files. Click a path to copy it for BarTender. Press a data file to [look inside it](#help/guide/look-inside).
 
 ### Find a ticket from any screen {#find-ticket}
 
@@ -154,6 +154,12 @@ You can also type a job ticket.
 Open the job, choose **⋯ > Add data**, type how many more labels and why, and check the preview.
 
 If the job has no UPC and no data yet, choose **⋯ > Add data sheet**. It writes the customer's data file and makes the roll tracker. This works until a roll has been started.
+
+### Look inside a data file {#look-inside}
+
+Open the job, open **Files** and press the data file's name. You see its first and last rows, how many rows it has, its serials and when it was last saved.
+
+Use this instead of opening the file in Excel, which can change it by accident. It only reads, and BarTender can keep the file open.
 
 ### Archive {#archive}
 
