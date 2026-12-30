@@ -13,6 +13,10 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Tools: Customer items. Import a customer's items from Excel or CSV: UPC, description, label size, inlay, item code, template and proof. You say which column is which, and see what will change before it is saved.
+- New job: pick an item from the customer's list and it fills in, even the first time it runs. A UPC that isn't on their list gets a warning, here and in Batch add. Customers without a list work as before.
+
 ## [4.3.0] - 2026-12-29
 
 ### Added

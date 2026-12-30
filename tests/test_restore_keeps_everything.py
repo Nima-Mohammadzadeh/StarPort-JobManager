@@ -9,7 +9,7 @@ PNG = b"\x89PNG\r\n\x1a\n" + b"photo"
 NEW_COLUMNS = ("ribbon", "material", "ribbon_color", "proof_status", "proof_facts", "proof_pf", "proof_at", "proof_kept", "ready_state", "ready_at", "proof_id", "epc_filter")
 NEW_TABLES = ("stock_parts", "attention_hidden", "proof_log", "proof_versions", "proofs", "inlays", "job_holds", "job_ready",
               "custom_sheets", "help_tips", "help_tip_history", "help_images", "help_feedback",
-              "proof_tracked", "proof_followups", "proof_followup_log", "proof_files")
+              "proof_tracked", "proof_followups", "proof_followup_log", "proof_files", "customer_items", "customer_item_lists")
 REBUILT = {"btw_templates": "refilled from the template folders", "_meta": "only says when the database was made"}
 
 
@@ -108,6 +108,8 @@ def work(jm, cl, n):
     sql(jm, "INSERT INTO proof_followups (tracked_id, status, note, updated_at) VALUES (?, 'open', 'x', '2026-01-01 00:00:00')", n)
     sql(jm, "INSERT INTO proof_followup_log (ts, event, customer, item) VALUES ('2026-01-01 00:00:00', 'Follow-up', ?, ?)", *item)
     sql(jm, "INSERT INTO proof_files (path, found_at, hidden_by) VALUES (?, '2026-01-01 00:00:00', 'Sam')", f"Acme/{n}.pdf")
+    r = cl.post("/api/customer-items/import", json={"customer": f"Acme {n}", "operator": "Sam", "rows": [{"upc": jm.upc(n), "description": f"Item {n}"}]})
+    assert r.status_code == 200, r.get_json()
     return job
 
 
@@ -139,7 +141,7 @@ def test_a_new_table_needs_a_decision_in_restore(jm, cl):
     known = {"_meta", "app_settings", "jobs", "job_rolls", "job_notes", "job_additions", "job_holds", "job_ready", "activity", "btw_templates",
              "serial_allocations", "sheet_serials", "custom_sheets", "stock_parts", "attention_hidden", "proofs", "proof_versions", "proof_log",
              "inlays", "help_tips", "help_tip_history", "help_images", "help_feedback",
-             "proof_tracked", "proof_followups", "proof_followup_log", "proof_files"}
+             "proof_tracked", "proof_followups", "proof_followup_log", "proof_files", "customer_items", "customer_item_lists"}
     assert set(tables(jm)) == known
 
 

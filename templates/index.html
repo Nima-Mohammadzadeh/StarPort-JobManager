@@ -1546,6 +1546,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 }
 </style>
 <link rel="stylesheet" href="/static/proofs/builder.css">
+<link rel="stylesheet" href="/static/items.css">
 <script src="/static/proofs/label-engine.js"></script>
 <script src="/static/proofs/label-fonts.js"></script>
 </head>
@@ -1803,6 +1804,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <button data-tool="rolls" onclick="setToolsSection('rolls')">Roll tracker from data file</button>
       <button data-tool="serial" onclick="setToolsSection('serial')">Serial numbers</button>
       <button data-tool="sheets" onclick="setToolsSection('sheets')">Customer data sheets</button>
+      <button data-tool="items" onclick="setToolsSection('items')">Customer items</button>
     </nav>
     <div class="tools">
       <div class="panel tool" data-tool="roll">
@@ -1863,6 +1865,12 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
         <p class="d">For a customer whose labels carry their own numbers instead of a UPC. Set up the columns once; New job then picks the sheet when that customer is typed, and no number is ever given out twice.</p>
         <div class="cs-list" id="cs-list" aria-live="polite"></div>
         <button class="btn primary" onclick="csOpen()">New data sheet…</button>
+      </div>
+      <div class="panel tool" data-tool="items">
+        <h2>Customer items</h2>
+        <p class="d">The items each customer orders, imported from an Excel or CSV file. New job then fills itself in from the item you pick, and warns about a UPC that isn't on that customer's list. Customers without a list work as before.</p>
+        <div class="cs-list" id="ci-lists" aria-live="polite"></div>
+        <button class="btn primary" onclick="ciImport()">Import a list…</button>
       </div>
     </div>
     </div>
@@ -2087,6 +2095,8 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       </div>
       <div class="fieldmsg" id="n-ticket-msg" style="margin-top:-6px"></div>
       <label class="f">Customer<input class="i" id="n-customer" list="dl-customers" autocomplete="off"></label>
+      <label class="f" id="n-item-wrap" hidden>From their item list<input class="i" id="n-item" list="dl-items" autocomplete="off" placeholder="Search by description or UPC"><span class="hint" id="n-item-hint"></span></label>
+      <datalist id="dl-items"></datalist>
       <label class="f">Item / description<input class="i" id="n-title" autocomplete="off"></label>
       <div class="grid3">
         <label class="f">Item code<input class="i data" id="n-part" list="dl-parts" autocomplete="off" placeholder="e.g. 106-STK006E"></label>
@@ -2114,6 +2124,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <div id="n-std" class="stack">
       <label class="f">UPC, or 14-digit case GTIN<input class="i data" id="n-upc" maxlength="14" inputmode="numeric" autocomplete="off"></label>
       <div class="fieldmsg" id="n-upc-msg"></div>
+      <div class="fieldmsg" id="n-list-msg" aria-live="polite"></div>
       <label class="f">EPC filter value<select class="i" id="n-filter"></select><span class="hint" id="n-filter-hint"></span></label>
       <div class="nj-f" id="n-smode-wrap">
         <div class="nj-lab"><span>Serial numbers</span><span class="hint" id="n-smode-hint">Choose how this job gets its serials.</span></div>
@@ -2216,6 +2227,44 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 </div></div>
 
 <!-- Customer data sheet editor -->
+<div class="ov" id="ov-ci"><div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="ci-title">
+  <div class="m-head"><h2 id="ci-title">Import a customer's items</h2><a class="help-q" href="#help/guide/customer-items" title="Help for this screen" aria-label="Help for this screen">?</a><button class="btn quiet x" onclick="closeOv('ov-ci')" aria-label="Close">✕</button></div>
+  <div class="m-body">
+    <div id="ci-s-file">
+      <p class="ci-note">One line per item, with its UPC. The other columns are optional: description, label size, inlay, item code, template and proof. Nothing is saved until you have seen what will change.</p>
+      <label class="f" style="max-width:360px">Customer<input class="i" id="ci-customer" list="dl-customers" maxlength="120" autocomplete="off"></label>
+      <div class="ci-drop" id="ci-drop"><b>Drop the file here</b><span class="sub">.xlsx or .csv</span><button class="btn primary" id="ci-pick" onclick="$('#ci-file').click()">Choose a file…</button>
+        <input type="file" id="ci-file" accept=".xlsx,.xlsm,.csv,.txt" hidden></div>
+      <label class="f ci-paste">Or copy the rows, with their headings, and paste them here<textarea class="i" id="ci-text" rows="2" spellcheck="false"></textarea></label>
+    </div>
+    <div id="ci-s-rest" hidden></div>
+  </div>
+  <div class="m-foot"><span class="msg" id="ci-msg" role="alert"></span><button class="btn" onclick="closeOv('ov-ci')">Cancel</button><button class="btn" id="ci-back">Back</button><button class="btn primary" id="ci-go"></button></div>
+</div></div>
+<div class="ov" id="ov-cl"><div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="cl-title">
+  <div class="m-head"><h2 id="cl-title">Items</h2><button class="btn quiet x" onclick="closeOv('ov-cl')" aria-label="Close">✕</button></div>
+  <div class="m-body">
+    <div class="ci-tools"><label class="f" style="flex:1 1 220px">Search<input class="i" id="cl-q" type="search" autocomplete="off" oninput="ciListDraw()"></label>
+      <label class="ck" style="display:flex;gap:8px;font-size:13.5px;padding-bottom:7px"><input type="checkbox" id="cl-lack" onchange="ciListDraw()"> Only items missing something</label>
+      <button class="btn" onclick="ciEdit({customer: CI_OPEN.customer})">Add an item</button></div>
+    <div class="ci-list" id="cl-out"></div>
+  </div>
+  <div class="m-foot"><button class="btn" onclick="closeOv('ov-cl');ciImport(CI_OPEN.customer)">Import again</button><button class="btn primary" onclick="closeOv('ov-cl')">Done</button></div>
+</div></div>
+<div class="ov" id="ov-ce"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="ce-title">
+  <div class="m-head"><h2 id="ce-title">Edit item</h2><button class="btn quiet x" onclick="closeOv('ov-ce')" aria-label="Close">✕</button></div>
+  <div class="m-body"><div class="stack">
+    <label class="f">UPC, or 14-digit case GTIN<input class="i data" id="ce-upc" maxlength="20" inputmode="numeric" autocomplete="off"></label>
+    <label class="f">Description<input class="i" id="ce-description" maxlength="200" autocomplete="off"></label>
+    <div class="grid3"><label class="f">Label size<input class="i" id="ce-label_size" list="dl-sizes" maxlength="40" autocomplete="off"></label>
+      <label class="f">Inlay<input class="i" id="ce-inlay" list="dl-inlays" maxlength="60" autocomplete="off"></label>
+      <label class="f">Item code<input class="i data" id="ce-part_number" list="dl-parts" maxlength="40" autocomplete="off"></label></div>
+    <label class="f">Template<input class="i" id="ce-template" maxlength="200" autocomplete="off"><span class="hint">The file name in Master Templates. Blank: found by the UPC, as usual.</span></label>
+    <label class="f">Proof<input class="i" id="ce-proof" maxlength="60" autocomplete="off"><span class="hint">The PF number. Blank: found by the UPC, as usual.</span></label>
+  </div></div>
+  <div class="m-foot"><span class="msg" id="ce-msg" role="alert"></span><button class="btn" onclick="closeOv('ov-ce')">Cancel</button><button class="btn primary" onclick="ciEditSave(this)">Save item</button></div>
+</div></div>
+
 <div class="ov" id="ov-cs"><div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="cs-title">
   <div class="m-head"><h2 id="cs-title">New data sheet</h2><button class="btn quiet x" onclick="closeOv('ov-cs')" aria-label="Close">✕</button></div>
   <div class="m-body">
@@ -4778,7 +4827,7 @@ function setRibbonFields(p, material, color) {
 
 function openNewJob() {
   ['ticket', 'due', 'customer', 'title', 'size', 'inlay', 'part', 'ribbon', 'po', 'notes', 'upc', 'qty', 'lpr', 'qtydb', 'tq', 'start'].forEach(k => N(k).value = '');
-  N_RIB_OTHER = false; N_STOCK = null; N_STOCK_FILLED = {size: '', inlay: ''}; $('#n-part-msg').textContent = ''; $('#n-part-msg').className = 'fieldmsg stockmsg';
+  N_RIB_OTHER = false; N_STOCK = null; N_STOCK_FILLED = {size: '', inlay: ''}; njItemsReset(); $('#n-part-msg').textContent = ''; $('#n-part-msg').className = 'fieldmsg stockmsg';
   N_PROOF = null; N_JP = N_JPICK = null; N_JNONE = false; njProofDraw(); setRibbonFields('n', '', ''); setRibbonKind('n', false, true);
   fillSheetOptions(); N('sheet').value = ''; N_SHEET_AUTO = ''; N_AUTO_SPECIAL = false;
   N('ov').value = META.settings.default_overage_pct && +META.settings.default_overage_pct ? META.settings.default_overage_pct : '';
@@ -4808,6 +4857,7 @@ N('upc').addEventListener('input', debounce(checkNewUpc, 250));
 async function checkNewUpc() {
   const u = N('upc').value.trim(), msg = $('#n-upc-msg'); N_UPC_INFO = null; filterHint(); N('upc').classList.remove('bad');
   if (u !== N_START_UPC) { N_START_UPC = u; setSerialMode(''); N_PROOF = null; proofRibbonCheck(); }   // a serial choice belongs to one UPC: ask again
+  njItemCheck();
   if (!u) { msg.textContent = ''; msg.className = 'fieldmsg'; updateSummary(); return; }
   const p = upcProblem(u);
   if (p) {
@@ -4827,7 +4877,7 @@ async function checkNewUpc() {
     msg.innerHTML = d.is_new ? `New UPC. Serials start at ${fmt(d.next_start)}. <a onclick="setSerialMode('manual')">Ran before this app? Set the start</a>`
       : `${d.allocations ? `Used on ${d.allocations} earlier job${d.allocations > 1 ? 's' : ''}` : 'Earlier runs are on record'}${la ? `, last ended at ${fmt(la.end)} (${esc(la.job_number)}, ${esc(la.date)})` : ''}. Next serial ${fmt(d.next_start)}. <a onclick="setSerialMode('manual')">Set a different start</a>`;
     if (d.last_job) msg.innerHTML += ` <a onclick="fillFromLast()">Fill from last job</a>`;
-    startHint(); smodeHint(); filterHint();
+    startHint(); smodeHint(); filterHint(); njItemSay();
   } catch (e) { msg.className = 'fieldmsg bad'; msg.textContent = e.message; }
   updateSummary();
 }
@@ -4844,7 +4894,7 @@ function fillFromLast() {
   if (N('colored').checked) delete map.ribbon;   // a colored ribbon is already picked
   Object.entries(map).forEach(([k, f]) => { if (!N(k).value && l[f]) N(k).value = l[f]; });
   ribbonPreview('n');
-  updateSummary(); runMatch(); njProofLoad(); if (N('part').value) checkStock();
+  updateSummary(); runMatch(); njProofLoad(); njItemsLoad(); if (N('part').value) checkStock();
 }
 const TPL_NEWER = {};                                 // {template id: the newest file of the same label, or null}, as last listed
 async function searchTemplates(q, listEl, selectedId, name) {
@@ -4877,13 +4927,14 @@ function renderTemplateMatch() {
   m.candidates.forEach(t => { TPL_NEWER[t.id] = t.newer; });
   const c = m.candidates, upcOk = N('upc').value.trim() && !upcProblem(N('upc').value.trim());
   if (N_TMANUAL) njPicked();
+  else if (m.auto_id && m.confidence === 'list') set('ok', "From the customer's item list");
   else if (m.auto_id && m.confidence === 'upc') set('ok', 'Matched by UPC');
   else if (m.auto_id && m.confidence === 'history') set('ok', 'Used before for this UPC');
   else if (m.ambiguous) set('warn', 'More than one template has this UPC. Pick one.');
   else if (m.auto_id) set('warn', 'Best guess from customer and size. Check it.');
   else if (upcOk) set('warn', c.length ? 'No template has this UPC. Pick one or search.' : 'No template has this UPC.');
   else set('muted', c.length ? 'Pick one, or enter the UPC' : '');
-  const strong = r => r.startsWith('UPC') || r.startsWith('Used before for this UPC');
+  const strong = r => r === 'Item list' || r.startsWith('UPC') || r.startsWith('Used before for this UPC');
   list.innerHTML = c.map(t => `<label class="${t.id === N_TEMPLATE ? 'sel' : ''}"><input type="radio" name="ntpl" value="${t.id}" ${t.id === N_TEMPLATE ? 'checked' : ''}>
       <span><span class="tn">${esc(t.file_name)}</span><span class="why">${t.reasons.map(r => `<i class="${r === 'Older version' ? 'old' : strong(r) || r === 'Newest file' ? 'k' : ''}">${esc(r)}</i>`).join('')}</span><small title="${esc(t.file_path)}">${esc(tplWhere(t.file_path))}</small></span></label>`).join('')
     + `<label class="${!N_TEMPLATE ? 'sel' : ''}"><input type="radio" name="ntpl" value="" ${!N_TEMPLATE ? 'checked' : ''}><span>No template</span></label>`;
@@ -4919,7 +4970,7 @@ async function njProofNow() {
   const req = ++N_JREQ, upc = N('upc').value.trim(), good = upc && !upcProblem(upc) ? upc : '', customer = N('customer').value.trim(), part = N('part').value.trim();
   let s = null;
   if (N_JPICK || good || (customer && part && !N_JNONE)) {
-    const q = new URLSearchParams({upc: good, customer, part: N_JNONE ? '' : part}); if (N_JPICK) q.set('proof_id', N_JPICK);
+    const q = new URLSearchParams({upc: good, customer, part: N_JNONE ? '' : part}); if (N_JPICK) q.set('proof_id', N_JPICK); if (N_JNONE) q.set('skip_list', 1);
     try { s = await api('/api/proofs/for-job?' + q); } catch (_) {}
     if (req !== N_JREQ) return;
   }
@@ -4927,13 +4978,13 @@ async function njProofNow() {
 }
 function njProofDraw() {
   const s = N_JP, t = jobProofText(s && {...s, chosen: !!N_JPICK}, localIso()) || {text: N_TYPE === 'standard' ? 'Enter the UPC to find its proof, or choose one.' : "This job has no UPC. Choose its proof if it has one.", tone: 'sub', who: ''};
-  const used = s && s.proof_id && (N_JPICK || s.suggested);
-  $('#n-proof').innerHTML = `<p class="${t.tone}">${esc(t.text)}</p>${t.who ? `<p>${esc(t.who)}</p>` : ''}${s && s.suggested ? '<p class="sub">Used before for this customer and item code.</p>' : ''}
+  const used = s && s.proof_id && (N_JPICK || s.suggested || s.listed);
+  $('#n-proof').innerHTML = `<p class="${t.tone}">${esc(t.text)}</p>${t.who ? `<p>${esc(t.who)}</p>` : ''}${s && s.suggested ? '<p class="sub">Used before for this customer and item code.</p>' : ''}${s && s.listed ? '<p class="sub">From the customer\'s item list.</p>' : ''}
     <div class="acts"><button type="button" class="btn sm" onclick="njProofChoose()">${used ? 'Change proof' : 'Choose proof'}</button>${used ? '<button type="button" class="btn sm" onclick="njProofNone()">Don\'t use this proof</button>' : ''}</div>`;
 }
 function njProofChoose() { proofPick(N('customer').value.trim(), N('upc').value.trim() ? 'This proof is used for this job instead of the one with its UPC.' : '', p => { N_JPICK = p.id; N_JNONE = false; njProofNow(); }); }
 function njProofNone() { if (!N_JPICK) N_JNONE = true; N_JPICK = null; njProofNow(); }
-['customer', 'part'].forEach(k => N(k).addEventListener('input', () => { N_JNONE = false; }));
+['customer', 'part', 'upc'].forEach(k => N(k).addEventListener('input', () => { N_JNONE = false; }));
 ['upc', 'customer', 'part'].forEach(k => ['input', 'change'].forEach(ev => N(k).addEventListener(ev, njProofLoad)));
 ['upc', 'customer', 'size', 'part'].forEach(k => N(k).addEventListener('input', runMatch));
 N('customer').addEventListener('change', runMatch);
@@ -4980,7 +5031,7 @@ async function submitNewJob(allowDup = false, offline = null) {
     notes: N('notes').value, upc: N('upc').value.trim(), quantity: N('qty').value, overage_pct: N('ov').value,
     lpr: N('lpr').value, qty_db: N('qtydb').value, template_id: N_TEMPLATE,
     start_serial: startValue() || '', serial_mode: body_mode(), epc_filter: N('filter').value,
-    data_sheet: N_TYPE === 'special' ? N('sheet').value : '', proof_id: N_JP && N_JP.proof_id && (N_JPICK || N_JP.suggested) ? N_JP.proof_id : null,
+    data_sheet: N_TYPE === 'special' ? N('sheet').value : '', proof_id: N_JP && N_JP.proof_id && (N_JPICK || N_JP.suggested || N_JP.listed) ? N_JP.proof_id : null,
   };
   const msg = $('#n-msg'); njMark([]);
   if (N_TICKET_DUP) return msg.textContent = `Ticket ${body.job_ticket.trim()} already has ${N_TICKET_DUP[0].job_number}. A ticket can only have one job.`, N('ticket').focus();
@@ -5101,6 +5152,7 @@ function batchCheck(rows, ctx) {
     if (!o.title) E('title', 'Item is required');
     const up = ctx.upcProblem ? ctx.upcProblem(o.upc) : null; if (up) E('upc', 'UPC: ' + up);
     if (o.upc && !o.quantity) E('quantity', 'Qty is required when there is a UPC');
+    const off = ctx.itemWarn ? ctx.itemWarn(o) : ''; if (off) W('upc', off);
     const sheet = !o.upc && o.customer && (ctx.sheets || []).find(x => x.customer.toLowerCase() === o.customer.toLowerCase());
     if (sheet && !o.quantity) E('quantity', `Qty is required for the ${sheet.customer} data sheet`);
     else if (sheet) W('upc', `No UPC: this job gets the ${sheet.customer} data sheet`);
@@ -5139,6 +5191,7 @@ function openBatch() {
   $('#b-table').style.width = (40 + 34 + BCOLS.reduce((t, c) => t + c.w + 6, 0)) + 'px';
   $('#b-head').innerHTML = '<th class="bn" scope="col">#</th>' + BCOLS.map(c => `<th scope="col" class="${c.req ? 'req' : ''}">${c.label}</th>`).join('') + '<th class="bx" aria-label="Remove row"></th>';
   if (!batchBodies().length) addBatchRows(8);
+  Object.keys(BT_ITEMS).forEach(c => delete BT_ITEMS[c]);          // the lists may have changed since
   $('#b-msg').textContent = ''; njFillNames($('#b-by')); validateBatch(); openOv('ov-batch');
 }
 const batchBodies = () => [...$('#b-table').tBodies];
@@ -5214,7 +5267,7 @@ function batchRows() {   // every row in screen order; blank and already created
 }
 function batchNote(tb, html) { const n = tb.querySelector('tr.note'); n.hidden = !html; n.querySelector('.nt').innerHTML = html || ''; }
 function validateBatch(quiet) {
-  const rows = batchRows(), res = batchCheck(rows.map(r => r.o), {upcProblem, existing: BT.tickets, stock: (META && META.stock) || [], sheets: sheetDefs()});
+  const rows = batchRows(), res = batchCheck(rows.map(r => r.o), {upcProblem, existing: BT.tickets, stock: (META && META.stock) || [], sheets: sheetDefs(), itemWarn: batchItemWarn});
   let ready = 0, bad = 0;
   rows.forEach(({tb, done}, i) => {
     if (done) return;
@@ -5237,7 +5290,7 @@ function validateBatch(quiet) {
   const go = $('#b-go'); go.disabled = !ready || bad > 0;
   if (go.textContent !== 'Creating…') go.textContent = ready && !bad ? `Create ${ready} job${ready > 1 ? 's' : ''}` : 'Create jobs';
   $('#b-clear-done').hidden = !batchBodies().some(tb => tb.classList.contains('done'));
-  batchAskTickets(rows);
+  batchAskTickets(rows); batchAskItems(rows);
   return ready > 0 && bad === 0;
 }
 async function batchAskTickets(rows) {   // tickets that already have a job, looked up once each
@@ -6759,7 +6812,7 @@ const TF = ['customer', 'job_ticket', 'title', 'upc', 'start_serial', 'label_siz
 let DB_MODE = 'new';
 async function loadTools() {
   if (!$('#db-filter').options.length) fillFilters($('#db-filter'));
-  csLoad();
+  csLoad(); ciLoad();
   try { const h = await api('/api/serials/health'); renderSerialHealth(h); } catch (_) {}
   const active = (await api('/api/jobs?view=active')).jobs;
   RFD_JOBS = active.filter(j => j.folder_path);
@@ -7638,5 +7691,6 @@ async function poll() {
 </script>
 <script src="/static/proofs/label-editor.js"></script>
 <script src="/static/proofs/builder.js"></script>
+<script src="/static/items.js"></script>
 </body>
 </html>
