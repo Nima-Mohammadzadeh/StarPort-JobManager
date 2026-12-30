@@ -161,5 +161,7 @@ async function crTimes() {
   });
   board.addEventListener('dragend', () => { CR_DRAG = null; clear(); if (!CR_BUSY) loadCrew(); });
 }
+/* Someone else took over this PC (the name at the top of every screen): their places come first now. */
+document.addEventListener('jm-person', () => { if (CR && !CR_DRAG && $('#v-crew').classList.contains('on')) crDraw(); });
 /* The clock alone moves on to the next shift. */
 setInterval(() => { if ($('#v-crew').classList.contains('on') && !document.hidden && !document.querySelector('.ov.on')) loadCrew(); }, 60000);
