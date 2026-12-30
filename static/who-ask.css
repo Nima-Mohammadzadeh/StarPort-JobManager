@@ -1,0 +1,28 @@
+/* Who do I ask? (static/who-ask.js) */
+.wa-topics{display:flex;flex-wrap:wrap;gap:6px}
+.wa-topics button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-fill)}
+.wa-about{margin:0;color:var(--muted);font-size:13px}
+.wa-shift{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.wa-steps{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:var(--r)}
+.wa-steps>li{display:grid;grid-template-columns:52px 1fr;gap:4px 10px;padding:10px 12px;border-top:1px solid var(--line)}
+.wa-steps>li:first-child{border-top:0}
+.wa-when{font-size:12.5px;font-weight:650;color:var(--muted);padding-top:2px}
+.wa-steps>li:first-child .wa-when{color:var(--accent-dark)}
+.wa-role{font-size:12.5px;color:var(--muted)}
+.wa-none{font-size:13.5px;color:var(--muted)}
+.wa-person{display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap;margin-top:3px}
+.wa-person+.wa-person{margin-top:8px}
+.wa-who{flex:1 1 200px;min-width:0;overflow-wrap:anywhere}
+.wa-who b{font-size:14.5px}
+.wa-tag{font-size:12px;color:var(--muted);margin-left:6px}
+.wa-reach{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:13px}
+.wa-reach button{background:none;border:0;padding:3px 0;color:var(--accent-dark);cursor:pointer;font:inherit;text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere;text-align:left}
+#wa-msg{font-size:13px;line-height:1.45}
+.wa-list{width:100%;border-collapse:collapse;font-size:13.5px;margin-bottom:12px}
+.wa-list th{text-align:left;color:var(--muted);font-weight:600;font-size:12.5px;padding:6px 8px;border-bottom:1px solid var(--line)}
+.wa-list td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+.wa-list td:last-child{white-space:nowrap;text-align:right}
+.wa-scroll{overflow-x:auto}
+.wa-short{display:none}
+@media (max-width:1100px){.wa-long{display:none}.wa-short{display:inline}}
+@media (max-width:640px){.hdr-right .wa-btn{display:none}}

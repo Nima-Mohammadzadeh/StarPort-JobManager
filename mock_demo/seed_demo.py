@@ -121,6 +121,15 @@ post(f"/api/questions/{c.get(f'/api/jobs/{ids[2]}').get_json()['questions'][0]['
 # The names and printers Roll tracking offers.
 post("/api/settings", {"encoders": "Sam\nPriya\nDana", "printers": "P1\nP2\nP3\nP4\nP5"})
 
+# Who do I ask? (made-up people). No night scheduler and no printer support, to show how a gap looks.
+for role, name, shift, phone, email in [
+        ("lead", "Dana", "day", "ext. 101", ""), ("lead", "Lee", "night", "ext. 102", ""),
+        ("supervisor", "Morgan", "both", "ext. 110", "morgan@example.com"), ("engineer", "Robin", "day", "", "robin@example.com"),
+        ("graphics", "Casey", "day", "ext. 120", "casey@example.com"), ("service", "Customer Service desk", "both", "", "service@example.com"),
+        ("scheduler", "Jamie", "day", "ext. 130", "jamie@example.com"), ("quality_tech", "Taylor", "both", "ext. 140", "taylor@example.com"),
+        ("quality_manager", "Alex", "day", "ext. 141", "alex@example.com")]:
+    post("/api/who-ask/people", {"now": {"role": role, "name": name, "shift": shift, "phone": phone, "email": email}})
+
 # Running rolls are on printers (an encoder picks one when loading a roll).
 printer(a, 4, "P1", "Priya")
 printer(b, 9, "P2", "Sam")

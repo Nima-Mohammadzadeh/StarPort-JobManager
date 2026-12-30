@@ -88,6 +88,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Whole job in one PDF, in the job's ⋯ menu: the proof and its approval, the checks, every roll with its times, names and printer, serial ranges, holds, notes and every change, with the proof itself at the end. It is marked internal. Where something was never recorded, it says so.
 - The same window makes a customer copy: the order, approved proof, sample check and complete rolls. It leaves out our company name, names, printers, notes and changes, and tells you first if the proof or a roll is left out.
 - Job details and Roll tracking: the app reads every row of the job's data file and compares it with the approved proof (UPC, filter, company prefix, first and last tag). If they differ, you see both side by side before the job or a roll starts. It works for proofs made in the proof builder; for any other proof the job says the data was not compared.
+- Who do I ask? Pick what it is about (proof, quality, schedule, printer or encoding, customer or order) and see who to go to first and who comes next, for the day or night shift. Copy message puts the job's details in a message for that person. The app sends nothing.
+- Settings, Who to ask: the people it shows, with their role, shift, phone and email. The list starts empty.
 
 ### Changed
 - Proof builder: text made bigger or smaller on the label grows from its middle, so centered text stays centered.
