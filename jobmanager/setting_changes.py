@@ -18,7 +18,9 @@ LABELS = {"btw_template_dir": "Master Templates folder", "template_pictures_dir"
           "default_overage_pct": "Default overage %", "backup_dir": "Backup folder",
           "backup_interval_hours": "Hours between backups", "backup_auto": "Automatic backups", "backup_keep": "Backups to keep",
           "printers": "Printers", "encoders": "Encoder names", "auto_archive_hours": "Archive after (hours)",
-          "auto_archive_cancelled": "Archive cancelled jobs too", "closed_days": "Closed and overtime"}
+          "auto_archive_cancelled": "Archive cancelled jobs too", "closed_days": "Closed and overtime",
+          "clean_every": "Labels between printer cleanings", "ask_above_labels": "Ask before a job of more than (labels)",
+          "roll_start_checks": "Checks when a roll starts", "first_run_checks": "Second person looks at the first label"}
 LISTS = ("printers", "encoders", "closed_days")      # names one per line, or a list of days (closed_days, #207)
 SECRET_WORDS = {"password", "passwd", "pw", "passcode", "pin", "secret", "token", "key", "credential", "credentials", "login"}
 COLUMNS = ("ts", "actor", "key", "old", "new", "put_back")
