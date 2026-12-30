@@ -242,6 +242,13 @@ def test_a_file_that_cant_be_read_is_not_passed(jm, api):
     assert right(api, jid, c["key"]).status_code == 200 and "proof_data" not in run(api, jid).get_json()
 
 
+def test_a_file_without_epcs_says_why(jm, api):
+    built(jm, api); jid = make(jm); file = path(jm, jid)
+    wb = Workbook(); wb.active.append(["Name"]); wb.active.append(["Finch"]); wb.save(file)
+    c = check(api, jid)
+    assert c["state"] == "unread" and c["text"] == f"{os.path.basename(file)} has no EPC column"
+
+
 def test_no_data_file_yet(jm, api):
     built(jm, api); jid = make(jm); os.remove(path(jm, jid))
     c = check(api, jid)

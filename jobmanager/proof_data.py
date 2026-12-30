@@ -19,6 +19,7 @@ import threading
 
 from jobmanager import data_rolls as DATA_ROLLS
 from jobmanager.output.generators import GO2_SHEET, production_qty, upc_check_digit
+from safe import explain
 
 LINE = "proof_data"                     # its row in job_ready
 MAX_MB = 100
@@ -370,7 +371,7 @@ def view(conn, job, epc_header, used):
         plan = Plan(json.loads(v["spec"]))
     except (Unclear, ValueError, KeyError, TypeError, AttributeError) as e:
         return say("pdf", "Data not compared with the proof", "The app can't work out this proof's tags"
-                   + (f": {e}" if isinstance(e, Unclear) else "") + ". Compare the data file with it by eye")
+                   + (f": {explain(e)}" if isinstance(e, Unclear) else "") + ". Compare the data file with it by eye")
     unread = lambda why: say("unread", "The data file could not be compared with the proof", why, key=f"unread:{job['proof_pf']}")
     folder = job.get("folder_path")
     if not folder or not os.path.isdir(folder):
@@ -381,7 +382,7 @@ def view(conn, job, epc_header, used):
             files.append((name, scan(os.path.join(folder, "Data", name), plan, epc_header)))
         lines = compare(plan, files, job, used) if files else []
     except DATA_ROLLS.DataFileError as e:
-        return unread(str(e))
+        return unread(explain(e))
     except Exception:                               # open in Excel, damaged, or the share just dropped
         return unread(f"{name or 'The Data folder'} can't be read right now. It may be open in Excel, or damaged")
     if not files:
