@@ -27,7 +27,7 @@ function calLine(p) {
   const gone = x => `<button class="cal-x" onclick="calRemove(${x.id})" aria-label="Remove the calibration of ${esc(calWhen(x.made_at))} on ${esc(p.printer)}">Remove</button>`;
   return `<li><b>${esc(p.printer)}</b><div>${c
     ? `<div class="cal-facts">${calFacts(c).map(([k, v]) => `<span>${k} <b class="data">${esc(v)}</b></span>`).join('')}<small>Passed ${esc(calBy(c))} ${gone(c)}</small></div>${c.note ? `<p>${esc(c.note)}</p>` : ''}${c.other_size ? `<p class="cal-warn">That was on another label size${c.label_size ? ` (${esc(c.label_size)})` : ''}, so the tag position may differ.</p>` : ''}`
-    : f ? '' : '<span class="cal-none">Nothing saved yet for this inlay.</span>'}${f
+    : f ? '' : '<span class="calib-none">Nothing saved yet for this inlay.</span>'}${f
     ? `<p class="cal-warn">Did not pass ${esc(calBy(f))}${calFacts(f).length ? `: ${esc(calFacts(f).map(x => x.join(' ').toLowerCase()).join(', '))}` : ''}.${f.note ? ' ' + esc(f.note) : ''} ${gone(f)}</p>` : ''}</div></li>`;
 }
 function calInner() {
@@ -35,7 +35,7 @@ function calInner() {
   return `<div class="cal-h"><b>RFID calibration for ${esc(v.inlay)}</b><a class="help-q" href="#help/guide/calibration" title="Help for this box" aria-label="Help for this box">?</a>
       ${v.printers.some(p => p.passed) ? '<span class="cal-foot">Start from these settings, then run the calibration as usual.</span>' : ''}
       <button class="btn sm" onclick="calOpen()">Record calibration</button></div>
-    ${mine.length ? `<ul>${mine.map(calLine).join('')}</ul>` : '<p class="cal-none">Nothing saved yet. Record it when one passes, and the next job with this inlay shows it.</p>'}
+    ${mine.length ? `<ul>${mine.map(calLine).join('')}</ul>` : '<p class="calib-none">Nothing saved yet. Record it when one passes, and the next job with this inlay shows it.</p>'}
     ${others.length ? `<details><summary>Other printers (${others.length})</summary><ul>${others.map(calLine).join('')}</ul></details>` : ''}`;
 }
 const calBox = () => WORK.calibrations && WORK.rolls.length ? `<section class="cal" aria-label="RFID calibration">${calInner()}</section>` : '';
