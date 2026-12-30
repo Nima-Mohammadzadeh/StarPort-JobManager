@@ -40,6 +40,14 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Why rolls stopped: Printer problem is a new reason.
 - Each new job keeps a copy of its data files in Original data in the job folder. Jobs made before this update have no copy and start as before.
 - Roll tracking: a box above the rolls shows the last RFID calibration that passed for the job's inlay on each printer: antenna, slide position, tag position and the name the settings were saved under. **Record calibration** saves a new one. You still run the calibration.
+- **Find ticket** at the top of every screen, or Ctrl+K: type or scan a ticket, then open the job, go to a roll, put it on hold, resume it or print its roll sheet. Typing `40133 4` goes to roll 4.
+- Check a tag, at the top of every screen: scan or paste an EPC to see its job, roll and label number, then go to the roll. It also says when a tag has the wrong filter value or was not made here.
+- Check a tag: "What this EPC says" takes any EPC apart, a customer's own too: filter value, company prefix, item number, UPC and serial, with a Copy button.
+- One page per customer. Click a customer's name in the jobs list, Archive, Proofs, Roll tracking or an open job to see their open and past jobs, proofs, templates and data sheet together. Proofs to renew or still to be approved come first.
+- New job and Batch add ask before making a job when the same customer, PO and item are already on another ticket. The question shows the earlier job and opens it. No serials are taken until someone says it's a new order. Blank POs and cancelled jobs are never asked about.
+- Job details: a job whose PO has other jobs shows them all under "Jobs on PO", with how many jobs and labels are done, what is on hold and the latest due date. Click one to open it. Finished and archived jobs count, cancelled ones don't. Only the same customer's jobs are shown.
+- One name per customer, in Tools, Customer names. It lists customer names that look like the same company and you pick the one to use. New job, search and the customer lists use it from then on. You can also join two names yourself, and undo any of it.
+- Jobs: press a data file under Files to look inside it: its first and last rows, how many rows it has and its serials. It only reads, so there is no need to open the file in Excel. **Download a copy** is in the same window.
 
 ### Changed
 - Proof builder: text made bigger or smaller on the label grows from its middle, so centered text stays centered.
@@ -49,11 +57,14 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Settings, Inlays: adding an inlay that is already listed under another spelling says so.
 - The first start after this update upgrades the database to version 19 and saves a copy of it first. 4.3.0 and older can't open the upgraded database.
 - The first start after this update upgrades the database to version 19 and saves a copy of it first. 4.2.0 and older can't open the upgraded database.
+- Jobs list grouped by customer: the name opens the customer's page. The arrow and the rest of the bar still fold the group.
 
 ### Fixed
 - Settings, Inlays: the inlays that 4.2.0 listed twice, turned the other way or under a second name, are listed once. One that a job, a proof or the stock list uses stays, and so does one you changed. AD SONIC M830 has its drawing.
 - The Inlay boxes offer each inlay once, however it was typed on a job.
 - Roll tracking: opening a job during a background refresh could switch back to the job before it.
+- Batch add: a row that wasn't created keeps its red note saying why. The note disappeared right away for anything but a repeated ticket.
+- Roll tracker from data file: a spreadsheet that gives the wrong size for its own sheet is read to the end. Before, rows past that size were left out.
 
 ## [4.3.0] - 2026-12-29
 
