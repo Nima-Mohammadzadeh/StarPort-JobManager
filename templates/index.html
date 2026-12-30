@@ -156,6 +156,11 @@ table.jobs{width:100%;border-collapse:collapse}
 .hold-band>div{flex:1;min-width:0;overflow-wrap:anywhere}.hold-band b{display:block;font-size:14.5px}
 .hold-why{font-size:12.5px;color:var(--muted);max-width:190px;overflow-wrap:anywhere;margin-top:2px;white-space:normal}.hold-alt{display:none}.jobs.g-status .hold-alt{display:block;max-width:none}
 .d-head .hold-band{margin:0 0 10px}
+/* the data file beside the proof */
+[data-pd]:empty{display:none}#ov-pdata .modal{width:min(820px,100%)}#ov-pdata .m-body{max-height:calc(calc(100vh / var(--z,1)) - 210px);overflow:auto}#pd-sub{color:var(--muted);overflow-wrap:anywhere}
+.pd-t{width:100%;border-collapse:collapse;font-size:13.5px}.pd-t th,.pd-t td{text-align:left;vertical-align:top;padding:7px 10px 7px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.pd-t thead th{border-top:0;font-size:12.5px;color:var(--muted)}.pd-t tbody th{white-space:nowrap}.pd-t .pd-note td{border-top:0;padding-top:0;color:var(--muted)}
+.pd-m{white-space:nowrap;font-weight:600}.pd-m.ok{color:var(--green)}.pd-m.bad{color:var(--red)}.pd-m.na{color:var(--muted)}
 .hold-band.proof-band{background:var(--amber-soft);color:var(--amber);flex-wrap:wrap}.proof-band>div{min-width:200px}
 .rdy-n{display:flex;align-items:center;gap:10px}
 #ov-tcheck{z-index:41}.tc-two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.tc-two>section{min-width:0}.tc-two a{color:var(--accent)}.tc-two h3{margin:0;font-size:14.5px}.tc-two small{display:block;color:var(--muted);font-size:12.5px;overflow-wrap:anywhere;margin:2px 0 8px}
@@ -2686,6 +2691,16 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
   <div class="m-foot"><button class="btn" id="rs-back">Go back</button><button class="btn primary" id="rs-go"></button></div>
 </div></div>
 
+<!-- The job's data file beside its approved proof (static/proofs/data-check.js) -->
+<div class="ov" id="ov-pdata"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="pd-title" aria-describedby="pd-sub">
+  <div class="m-head"><h2 id="pd-title"></h2><a class="help-q" href="#help/jm/data-proof" title="Help for this screen" aria-label="Help for this screen">?</a></div>
+  <div class="m-body stack"><div class="sub" id="pd-sub"></div><div id="pd-body"></div>
+    <p id="pd-what" style="margin:0">Not sure? Go back, don't print, and call your Encoding Lead.</p>
+    <label class="f" id="pd-namebox">Your name<input class="i" id="pd-name" list="dl-names" maxlength="40" autocomplete="off"></label>
+    <div class="rdy-bad" id="pd-msg" role="alert"></div></div>
+  <div class="m-foot"><button class="btn" id="pd-back"></button><button class="btn primary" id="pd-go"></button></div>
+</div></div>
+
 <!-- Completing a job that still has rolls open -->
 <div class="ov" id="ov-finish"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="fr-title" aria-describedby="fr-text">
   <div class="m-head"><h2 id="fr-title"></h2><button class="btn quiet x" id="fr-x" aria-label="Close" title="Go back without completing the job (Esc)">✕</button></div>
@@ -4281,7 +4296,7 @@ async function openJob(id, keepRoll) {
   CURRENT = d;
   document.querySelectorAll('.jobs tbody tr').forEach(tr => tr.classList.toggle('sel', +tr.dataset.id === id));
   if (!wasOpen) JOB_OPENER = document.activeElement;
-  renderDrawer(keepRoll);
+  renderDrawer(keepRoll); dataCheckLoad(id);
   pane.classList.add('on'); document.body.classList.add('pane-open'); syncPaneMode();
   placeResizer(); whoTick();
   pane.scrollTop = top;
@@ -4441,7 +4456,7 @@ function renderDrawer(keepRoll) {
       <button class="btn quiet x" onclick="closeDrawer()" aria-label="Close job details" title="Close (Esc)">✕</button></span>
     </div>`;
   $('#d-head').innerHTML = `
-    ${holdBand(j, 'holdEdit()')}${firstBand(j)}${proofBand(j)}${templateBand(j)}
+    ${holdBand(j, 'holdEdit()')}${firstBand(j)}${proofBand(j)}${templateBand(j)}${dataCheckSlot(j.id, 'band')}
     <dl class="jm-tiles">
       ${tile('Due', j.due_date ? dueHtml(j, localIso()) : '<span class="sub">Not set</span>')}
       ${tile(j.job_type === 'special' ? 'Quantity' : 'To encode', fmt(total_qty || j.quantity), (j.overage_pct ? `<small>incl. +${j.overage_pct}% overage</small>` : '') + (addedQty ? `<small>${fmt(baseQty)} + ${fmt(addedQty)} added</small>` : ''))}
@@ -4464,7 +4479,7 @@ function renderDrawer(keepRoll) {
   h += qpJobEarlier(j, CURRENT.quality);
   if (j.notes) h += `<div class="ticketnote"><b>Notes from the ticket</b>${esc(j.notes)}</div>`;
 
-  if (CURRENT.proof) h += `<section class="d-sec"><h3 class="pp-h">Proof</h3>${jobProofHtml(CURRENT.proof)}</section>`;
+  if (CURRENT.proof) h += `<section class="d-sec"><h3 class="pp-h">Proof</h3>${jobProofHtml(CURRENT.proof)}<div class="pj">${dataCheckSlot(j.id, 'line')}</div></section>`;
 
   if (j.po_jobs) h += fold('po', `Jobs on PO ${esc(j.po_jobs.po)}`, '', `<div id="d-po">${poHtml(j.po_jobs, j)}</div>`);
 
@@ -4703,7 +4718,7 @@ async function readyOpen(w, id) {
   let j = w === 'd' ? CURRENT && CURRENT.job : w === 'w' ? WORK && WORK.job : null;
   if (!j || j.id !== id) { try { j = (await api('/api/jobs/' + id)).job; } catch (e) { return toast(e.message, true); } }
   if (!j.ready) return;
-  RB = {job: j, from: w, all: true}; RDY_HAND = ''; rbDraw(); openOv('ov-ready');
+  RB = {job: j, from: w, all: true}; RDY_HAND = ''; rbDraw(); openOv('ov-ready'); dataCheckLoad(id);
   setTimeout(() => (document.querySelector('#rb-body .rdy-l.open .btn') || $('#rb-close')).focus(), 30);
 }
 /* A start the server refused because lines are still open: show them with their buttons. False when it was something else. */
@@ -4718,7 +4733,7 @@ function rbDraw() {
   $('#rb-hold').hidden = !!RB.all || !left.length || j.status === 'On Hold';
   if (RB.all) {
     $('#rb-title').innerHTML = `Ready to run <span class="rdy-c ${t.ok ? 'ok' : ''}">${open ? esc(t.count) : 'Checked ' + esc(t.count)}</span>`;
-    $('#rb-body').innerHTML = `<div class="sub" style="color:var(--muted)">${esc(tk)} · ${esc(j.customer)}</div>${open ? readyName('b') : ''}<ol class="rdy-ol">${r.lines.map(l => readyLine(j, l, 'b')).join('')}</ol>`;
+    $('#rb-body').innerHTML = `<div class="sub" style="color:var(--muted)">${esc(tk)} · ${esc(j.customer)}</div>${open ? dataCheckSlot(j.id, 'band') + readyName('b') : ''}<ol class="rdy-ol">${r.lines.map(l => readyLine(j, l, 'b')).join('')}</ol>`;
     return;
   }
   $('#rb-title').textContent = left.length ? `${tk} can't start yet` : `${tk} is ready to run`;
@@ -4866,6 +4881,8 @@ async function startRollApi(j, n, url, body) {
     try { await api(url, {method: 'POST', body}); return true; }
     catch (e) {
       if (readyBlocked(e, j)) return false;
+    const right = await dataCheckBlocked(e, j, `Data is right, start roll ${n}`);
+    if (right !== null) return right && startRollApi(j, n, url, body);
       const {load, hold, start_checks, data_file, problem} = e.status === 409 && e.data || {};
       if (problem) {
         const ended = await askProblemEnd(j, n, problem, body, body.problem ? e.message : '');
@@ -4980,6 +4997,8 @@ async function patchStatus(id, s, who) {
   const save = more => api('/api/jobs/' + id, {method: 'PATCH', body: {status: s, operator: who, ...more}});
   try { await save(); return true; }
   catch (e) {
+    const right = await dataCheckBlocked(e, [CURRENT, WORK].map(x => x && x.job).find(x => x && x.id === id) || {id}, 'Data is right, start the job');
+    if (right !== null) return right && patchStatus(id, s, who);
     const left = (e.data || {}).open_rolls; if (e.status !== 409 || !left) throw e;
     const finish = await askOpenRolls(left, e.data.running_rolls || []);
     if (finish === null) return false;
@@ -5276,7 +5295,8 @@ function closeOv(id) {
 function dismissOv(id) {
   if (id === 'ov-name') nmDone(false); else if (id === 'ov-hold') hdDone(false); else if (id === 'ov-hstart') hsDone(false); else if (id === 'ov-rstart') rsDone(null); else if (id === 'ov-dfile') dfDone(null);
   else if (id === 'ov-trouble') troubleClose();
-  else if (id === 'ov-ready') rbClose(); else if (id === 'ov-tcheck') tcClose(); else if (id === 'ov-ask') askDone(false); else if (id === 'ov-finish') frDone(null); else if (id === 'ov-many') manyClose(); else if (id === 'ov-tag') closeTag(); else closeOv(id);
+  else if (id === 'ov-ready') rbClose(); else if (id === 'ov-tcheck') tcClose(); else if (id === 'ov-ask') askDone(false); else if (id === 'ov-finish') frDone(null);
+  else if (id === 'ov-pdata') dataCheckDone(false); else if (id === 'ov-many') manyClose(); else if (id === 'ov-tag') closeTag(); else closeOv(id);
 }
 /* The app's own question box, instead of the browser's pop-ups. Resolves true for OK, false for Cancel or Esc.
    text: what will happen. html: a small form instead. danger: a red button, and Cancel has the focus.
@@ -7379,7 +7399,7 @@ async function openWork(id, quiet, live) {
     Object.keys(ROW_PICK).forEach(k => { if (!k.startsWith(id + ':')) delete ROW_PICK[k]; });
   }
   if (live === true && sameJob) glowChanges(WORK.rolls, d.rolls, r => `r${id}:${r.roll_number}`, rollFacts);
-  WORK = d; renderWork();
+  WORK = d; renderWork(); if (!sameJob || !quiet) dataCheckLoad(id);
   if (sameJob) putDrafts();
   renderFloor();
   if (!quiet && !sameJob) {   // narrow screens stack the job list above the job: bring the job into view
@@ -7761,7 +7781,7 @@ function renderWork() {
         <button class="btn" onclick="window.open('/jobs/${j.id}/roll-sheet?print=1','_blank')" ${rolls.length ? '' : 'disabled'}>Print roll sheet</button>
         <button class="btn" onclick="packingList(WORK)" ${rolls.length ? '' : 'disabled'}>Print packing list</button>
         <button class="btn" onclick="openJob(${j.id})">Job details</button></div>
-      ${holdBand(j, "workStatus('On Hold')")}${proofBand(j)}${templateBand(j)}
+      ${holdBand(j, "workStatus('On Hold')")}${proofBand(j)}${templateBand(j)}${dataCheckSlot(j.id, 'band')}
       <div class="who-open" id="w-who" hidden></div>
       <div class="wh-l2">${trWaitingHtml()}${importantNotesHtml()}${openQuestionsHtml()}</div>${qpJobEarlier(j, WORK.quality)}
     </div>
@@ -9280,6 +9300,7 @@ whoStart();
 <script src="/static/customer_names.js"></script>
 <script src="/static/calendar.js"></script>
 <script src="/static/overtime.js"></script>
+<script src="/static/proofs/data-check.js"></script>
 <script src="/static/proofs/label-editor.js"></script>
 <script src="/static/run-together.js"></script>
 <script src="/static/proofs/builder.js"></script>
