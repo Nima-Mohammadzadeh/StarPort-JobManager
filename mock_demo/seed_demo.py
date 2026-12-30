@@ -122,6 +122,14 @@ for n, why, bad, who in ((9, "Ribbon ran out", None, "Sam"), (10, "Label jam", 1
     post(f"/api/jobs/{b}/rolls/{n}", {"status": "paused", "operator": who, "reason": why, "damaged": bad})
     roll(b, n, "running", who)
 
+# Printer problems: one the operator fixed, and one that waits for the Encoding Lead.
+def problem(n, **more):
+    return post(f"/api/jobs/{b}/rolls/{n}/problem", {"operator": "Sam", **more})["problems"][0]["id"]
+p = problem(9, do="check", id=None, fault="faint", step=0)
+problem(9, do="fixed", id=p, fix="The ribbon was creased. Loaded it again.")
+p = problem(10, do="check", id=None, fault="void", step=0, message="RFID MAX RETRY")
+problem(10, do="lead", id=p, fault="void", step=1, message="RFID MAX RETRY", damaged=8)
+
 # Job 3: on hold. Job 4: all rolls done (shows the Mark complete prompt). Job 5, 6: queued.
 status(ids[2], "In Progress"); roll(ids[2], 1, "complete", "Sam"); hold(ids[2], "Proof", "Dana", "New artwork approval")
 note(ids[2], "Waiting on new artwork approval.", "Dana", imp=True)

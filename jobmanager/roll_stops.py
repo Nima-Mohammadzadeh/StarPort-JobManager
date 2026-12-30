@@ -6,7 +6,7 @@ reset. A roll has at most one open row. A roll stopped before this table existed
 """
 from datetime import datetime
 
-REASONS = ["Ribbon ran out", "Label jam", "Bad tags", "Wrong data", "End of day", "Other"]
+REASONS = ["Ribbon ran out", "Label jam", "Bad tags", "Wrong data", "Printer problem", "End of day", "Other"]
 NO_REASON = "No reason given"
 LISTED = 200
 

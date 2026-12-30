@@ -148,8 +148,8 @@ Not on the list? Your Encoding Lead adds printers and names in **Settings**.
 
 1. Don't send the job to the printer again.
 2. Find the last good label and write down its EPC.
-3. Press **Stop** beside the roll, pick why, and put that EPC in the note.
-4. Call your Encoding Lead, who says where to start again.
+3. Press **Problem** on the roll, pick **Job stopped in the middle** and follow the steps. Type that EPC under the printer's message.
+4. Press **Stop roll** and get your Encoding Lead, who says where to start again.
 
 ### Roll sheet didn't print {#roll-sheet}
 

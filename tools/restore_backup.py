@@ -67,10 +67,11 @@ from jobmanager import data_files as DFILES                        # noqa: E402
 from jobmanager.help import help_store as HELP_STORE                # noqa: E402
 from jobmanager import lineup as LINEUP          # noqa: E402
 from jobmanager import printer_care as CARE       # noqa: E402
+from jobmanager import printer_problems as TROUBLE  # noqa: E402
 import backup                                  # noqa: E402
 from tools.import_old import merge_registry          # noqa: E402
 
-JOB_TABLES = ("job_additions", "job_rolls", "job_notes", "job_holds", "job_ready", "roll_stops", "printer_loads", "data_files")      # job_additions first: rolls point at it
+JOB_TABLES = ("job_additions", "job_rolls", "job_notes", "job_holds", "job_ready", "roll_stops", "printer_problems", "printer_loads", "data_files")      # job_additions first: rolls point at it
 
 
 class RestoreError(Exception):
@@ -193,7 +194,13 @@ def _job_snapshot(conn, job_number):
                  for r in conn.execute("SELECT * FROM roll_stops WHERE job_id=? ORDER BY id", (jid,))]
     except sqlite3.Error:
         stops = []                              # a backup made before stops had a reason
-    return {"job": j, "rolls": rolls, "notes": notes, "additions": adds, "holds": holds, "ready": ready, "stops": stops}
+    try:
+        problems = [tuple(r[k] for k in ("roll_number", "fault", "message", "checks", "result", "fix", "created_at", "ended_at"))
+                    for r in conn.execute("SELECT * FROM printer_problems WHERE job_id=? ORDER BY id", (jid,))]
+    except sqlite3.Error:
+        problems = []                           # a backup made before printer problems were kept
+    return {"job": j, "rolls": rolls, "notes": notes, "additions": adds, "holds": holds, "ready": ready, "stops": stops,
+            "problems": problems}
 
 
 def compare_jobs(cur, old):
@@ -623,6 +630,7 @@ def _build_db(tmp, keep, plan):
         HELP_STORE._ensure(new)                   # when first used, not by a migration
         LINEUP.init_schema(new)                   # and so is the printer line-up
         CARE.init_schema(new)                     # and the printer cleanings
+        TROUBLE.init_schema(new)                  # and the printer problems
         if plan["current_readable"]:
             cur = sqlite3.connect(config.DB_PATH); cur.row_factory = sqlite3.Row
         kept = []

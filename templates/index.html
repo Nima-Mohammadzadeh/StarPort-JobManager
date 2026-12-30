@@ -484,7 +484,7 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 .fi.k-created,.fi.k-upload,.fi.k-template{border-left-color:var(--accent)}
 .fi.k-roll{border-left-color:var(--green)}
 .fi.k-roll_start{border-left-color:var(--blue-bright)}
-.fi.k-roll_pause{border-left-color:#C98A1B}
+.fi.k-roll_pause{border-left-color:#C98A1B}.fi.k-problem{border-left-color:var(--red)}
 .fi.k-roll_undo,.fi.k-edited,.fi.k-archived,.fi.k-import{border-left-color:var(--line-strong)}
 .fi.k-note{border-left-color:#8BA3A8}
 .fi.k-note_important{border-left-color:var(--amber);background:#FBF3E2}
@@ -1561,6 +1561,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 </style>
 <link rel="stylesheet" href="/static/proofs/builder.css">
 <link rel="stylesheet" href="/static/lineup.css">
+<link rel="stylesheet" href="/static/trouble.css">
 <script src="/static/proofs/label-engine.js"></script>
 <script src="/static/proofs/label-fonts.js"></script>
 </head>
@@ -2349,6 +2350,13 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
   <div class="m-head"><h2 id="hs-title"></h2></div>
   <div class="m-body stack"><div id="hs-why"></div></div>
   <div class="m-foot"><button class="btn" id="hs-back">Go back</button><button class="btn primary" id="hs-go">Start anyway</button></div>
+</div></div>
+
+<!-- Something's wrong at the printer (static/trouble.js) -->
+<div class="ov" id="ov-trouble"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="tr-title" aria-describedby="tr-sub">
+  <div class="m-head"><h2 id="tr-title"></h2><a class="help-q" href="#help/guide/printer-problem" title="Help for this screen" aria-label="Help for this screen">?</a></div>
+  <div class="m-body stack"><div class="sub" id="tr-sub" style="color:var(--muted)"></div><div class="stack" id="tr-body"></div></div>
+  <div class="m-foot"><span class="msg" id="tr-msg" role="alert"></span><span id="tr-foot" style="display:contents"></span></div>
 </div></div>
 
 <!-- The checks before a roll starts: ribbon, then the first tag -->
@@ -4217,8 +4225,12 @@ async function startRollApi(j, n, url, body) {
     try { await api(url, {method: 'POST', body}); return true; }
     catch (e) {
       if (readyBlocked(e, j)) return false;
-      const {load, hold, start_checks, data_file} = e.status === 409 && e.data || {};
-      if (data_file) {
+      const {load, hold, start_checks, data_file, problem} = e.status === 409 && e.data || {};
+      if (problem) {
+        const ended = await askProblemEnd(j, n, problem, body, body.problem ? e.message : '');
+        if (!ended) return false;
+        body = {...body, problem: ended};
+      } else if (data_file) {
         if (!await askDataFile(j, data_file, body.operator)) return false;
       } else if (start_checks) {
         const checks = await askStartChecks(j, n, start_checks, body);
@@ -4546,6 +4558,7 @@ function closeOv(id) {
 /* Leave a window without answering it: Esc, or a Help link in it. */
 function dismissOv(id) {
   if (id === 'ov-name') nmDone(false); else if (id === 'ov-hold') hdDone(false); else if (id === 'ov-hstart') hsDone(false); else if (id === 'ov-rstart') rsDone(null); else if (id === 'ov-dfile') dfDone(null);
+  else if (id === 'ov-trouble') troubleClose();
   else if (id === 'ov-ready') rbClose(); else if (id === 'ov-ask') askDone(false); else if (id === 'ov-finish') frDone(null); else closeOv(id);
 }
 /* The app's own question box, instead of the browser's pop-ups. Resolves true for OK, false for Cancel or Esc.
@@ -6378,7 +6391,7 @@ function rollRowHtml(r, noteRolls) {
   const ctl = st === 'pending' ? picks + go('start', '\u25b6 Start')
     : st === 'running' ? picks + (r.status === 'paused'
         ? `<button class="rr-act half start" data-act="running" onclick="rollAction(${n}, 'running')" aria-label="Resume roll ${n}"><span class="ic">\u25b6 </span>Resume</button>`
-        : `<button class="rr-act half stop" data-act="stop" onclick="stopRoll(${n})" aria-label="Stop roll ${n} partway" aria-expanded="${!!STOPPING && STOPPING.n === n}">\u25a0 Stop</button>`) + go('complete', '\u2713 Complete')
+        : `<button class="rr-act half stop" data-act="stop" onclick="stopRoll(${n})" aria-label="Stop roll ${n} partway" aria-expanded="${!!STOPPING && STOPPING.n === n}">\u25a0 Stop</button>`) + trRowBtn(n) + go('complete', '\u2713 Complete')
     : `<span class="rr-done" title="${esc(['Done', r.printer, r.completed_by, r.completed_at].filter(Boolean).join(' \u00b7 '))}">${[r.printer && `<b>${esc(r.printer)}</b>`, r.completed_by && `<b>${esc(r.completed_by)}</b>`,
         'done' + (r.completed_at ? ' ' + esc(r.completed_at.slice(5, 16).replace('-', '/')) : '')].filter(Boolean).join(' \u00b7 ')}</span>
       <button class="rp-btn" data-act="running" onclick="rollAction(${n}, 'running')" aria-label="Reopen roll ${n}">Reopen</button>`;
@@ -6646,7 +6659,7 @@ function renderWork() {
         <button class="btn" onclick="window.open('/jobs/${j.id}/roll-sheet?print=1','_blank')" ${rolls.length ? '' : 'disabled'}>Print roll sheet</button>
         <button class="btn" onclick="openJob(${j.id})">Job details</button></div>
       ${holdBand(j, "workStatus('On Hold')")}${proofBand(j)}
-      <div class="wh-l2">${importantNotesHtml()}</div>
+      <div class="wh-l2">${trWaitingHtml()}${importantNotesHtml()}</div>
     </div>
     <div class="w-body2">
       <div class="w-rolls">${listHtml}</div>${rolls.length ? '' : rollPanelBox(null)}
@@ -6745,7 +6758,7 @@ function rollPanelHtml(r) {
       <div class="rp-sub"><span class="rstate s-${st}">${r.status === 'paused' ? '\u25a0' : RGLYPH[st]} ${stateLabel(r)}</span><span class="rp-st" title="${sub}">${st === 'pending' ? '' : sub}</span>${st === 'running' ? `<button class="rp-link" data-act="pending" onclick="rollAction(${n}, 'pending')" aria-label="Reset roll ${n} to not started">Reset</button>` : ''}<button class="rp-ico" onclick="closeRoll(${n})" aria-label="Close roll ${n} details" title="Close details">\u00d7</button></div>
     </div>
     <div class="rp-data">${r.stop && rtStopText(r.stop) ? `<div class="rp-kv"><span>Stopped</span><span>${esc(rtStopText(r.stop))}</span></div>` : ''}${tags}</div>
-    ${panelJobNotesHtml()}</div>
+    ${trPanelHtml(r)}${panelJobNotesHtml()}</div>
     <div class="rc-notes rp-notes">${notesBlockHtml(r)}</div>
   </section>`;
 }
@@ -7960,5 +7973,6 @@ async function poll() {
 <script src="/static/proofs/label-editor.js"></script>
 <script src="/static/proofs/builder.js"></script>
 <script src="/static/lineup.js"></script>
+<script src="/static/trouble.js"></script>
 </body>
 </html>
