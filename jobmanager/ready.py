@@ -1,15 +1,19 @@
 """
 ready.py — the Ready to run checklist
 =====================================
-Six checks on each new job. The job can't start until all six are closed. The app closes proof, layout and
-template by itself, worked out from the job each time; people close the rest, and each tick is one row in job_ready.
+Six checks on each new job, and a seventh when its item is new or changed (first_run.py). The job can't start until
+all are closed. The app closes proof, layout and template by itself, worked out from the job each time, but someone
+compares a template that has a picture with the proof (template_check.py). People close the rest, and each tick is one
+row in job_ready.
 
 jobs.ready_state is empty for a job without a checklist, 'open' until it starts, then 'passed'. When a job
 passes, the app's own lines are saved too, so later edits don't change what was checked.
 """
 from jobmanager import epc_sample as SAMPLE
+from jobmanager import first_run as FIRST
 from jobmanager import job_proof as JPROOF
 from jobmanager import ribbon as RIBBON
+from jobmanager import template_check as TCHECK
 
 LOCATIONS = ["Stage 1", "Stage 2", "Shelf"]
 # key, title, hold reason, answers a person picks from (None = a plain tick; app lines list their by-hand answers), app line
@@ -60,15 +64,29 @@ def _app_line(key, job):
         if missing:
             return False, "Missing: " + ", ".join(missing)
         return True, f"{job['label_size']}, {job['inlay_type']}" + (f", {ribbon['text']}" if ribbon else ", no ribbon set")
-    return bool(job.get("template_path")), ("Copied into the job" if job.get("template_path") else "No template in the job yet")
+    if not job.get("template_path"):
+        return False, "No template in the job yet"
+    m = job.get("match")                        # from _with_proof
+    if m and m["needed"]:
+        return False, "Does it match the approved proof?"
+    return True, "Copied into the job" + (". It has no picture to compare with the proof" if m else "")
 
 
-def _with_proof(conn, job):
-    """The job with its proof compared with the Proofs screen, while the checklist can still change."""
-    return {**job, "proof": JPROOF.view(conn, job)} if job.get("ready_state") == "open" else job
+def _with_proof(conn, job, library=None):
+    """The job with its proof compared with the Proofs screen, while the checklist can still change, and what its template
+    has to match."""
+    return {**job, "proof": JPROOF.view(conn, job), "match": TCHECK.view(conn, job, library or TCHECK.Library(conn))} if job.get("ready_state") == "open" else job
+
+
+def _to_compare(key, job):
+    """The answer that says this template matches this proof, when someone has to look."""
+    m = job.get("match") if key == "template" else None
+    return m["answer"] if m and m["needed"] else None
 
 
 def _options(key, job):
+    if _to_compare(key, job):
+        return [_to_compare(key, job)]
     p = job.get("proof") if key == "proof" else None
     return JPROOF.OPTIONS if p and p["state"] in JPROOF.ASK else BY_KEY[key][3]
 
@@ -77,13 +95,13 @@ def _ticks(conn, job_id):
     return {r["line"]: r for r in conn.execute("SELECT * FROM job_ready WHERE job_id=?", (job_id,))}
 
 
-def view(conn, job, total=None, serials="", ticks=None):
-    """The checklist as the pages show it, or None for a job without one."""
+def view(conn, job, total=None, serials="", ticks=None, library=None):
+    """The checklist as the pages show it, or None for a job without one. library: a template_check.Library, when several jobs share it."""
     state = job.get("ready_state")
     if not state:
         return None
     ticks = _ticks(conn, job["id"]) if ticks is None else ticks
-    job = _with_proof(conn, job)
+    job = _with_proof(conn, job, library)
     stock = (job.get("part_number") or "").strip()
     detail = {"material": (f"Stock {stock}. " if stock else "No stock number set. ") + (f"Needs {total:,} labels" if total else "No quantity set"),
               "location": "Where is it?", "encoding": "Type the last 5 of a printed sample's EPC" + (f". {serials}" if serials else "")}
@@ -92,6 +110,9 @@ def view(conn, job, total=None, serials="", ticks=None):
         t, options = ticks.get(key), _options(key, job)
         if key == "proof" and (job.get("proof") or {}).get("stale"):
             t = None                            # ticked before the proof changed: it has to be looked at again
+        compare = _to_compare(key, job)
+        if compare and t and t["answer"] != compare:
+            t = None                            # another template or proof than the ones that were compared
         closed, words = (False, detail.get(key, "")) if not auto or state == "passed" else _app_line(key, job)
         if key == "encoding" and state != "passed" and _app_line(key, job)[0]:
             closed, words = _app_line(key, job)
@@ -100,19 +121,21 @@ def view(conn, job, total=None, serials="", ticks=None):
         by_app = closed or bool(t and state == "passed" and not t["done_by"])
         lines.append({"key": key, "title": title, "detail": words, "done": closed or bool(t), "app": auto, "by_app": by_app,
                       "answer": t["answer"] if t and not closed else None, "by": t["done_by"] if t and not closed else None,
-                      "at": t["done_at"] if t and not closed else None, "options": options, "input": key == "encoding" and not closed, "hold_reason": reason})
-    return {"state": state, "at": job.get("ready_at"), "done": sum(l["done"] for l in lines), "total": len(lines), "lines": lines}
+                      "at": t["done_at"] if t and not closed else None, "options": options, "compare": bool(compare), "input": key == "encoding" and not closed, "hold_reason": reason})
+    return FIRST.add(conn, job, {"state": state, "at": job.get("ready_at"), "done": sum(l["done"] for l in lines), "total": len(lines), "lines": lines},
+                     ticks.get(FIRST.KEY))
 
 
 def attach(conn, jobs):
-    """Adds {"done", "total"} to each listed job that still has to pass, for the lists."""
-    rows = {r["id"]: dict(r) for r in conn.execute("SELECT * FROM jobs WHERE ready_state='open' AND archived_at IS NULL")}
-    ticks = {}
+    """Adds {"done", "total"} to each listed job that still has to pass, for the lists, and "first" when its item is new or changed."""
+    past = FIRST.Past(conn)
+    rows = {r["id"]: {**dict(r), "past": past} for r in conn.execute("SELECT * FROM jobs WHERE ready_state='open' AND archived_at IS NULL")}
+    ticks, library = {}, TCHECK.Library(conn, wait=False)
     for r in conn.execute("SELECT r.* FROM job_ready r JOIN jobs j ON j.id=r.job_id WHERE j.ready_state='open'"):
         ticks.setdefault(r["job_id"], {})[r["line"]] = r
     for j in jobs:
-        v = view(conn, rows[j["id"]], ticks=ticks.get(j["id"], {})) if j["id"] in rows else None
-        j["ready"] = {"done": v["done"], "total": v["total"]} if v else None
+        v = view(conn, rows[j["id"]], ticks=ticks.get(j["id"], {}), library=library) if j["id"] in rows else None
+        j["ready"] = {"done": v["done"], "total": v["total"], **({"first": v["first"]} if "first" in v else {})} if v else None
     return jobs
 
 
@@ -124,6 +147,10 @@ def open_titles(v):
 def tick(conn, job, line, answer, who, now, sample=None):
     """Close a line. Returns the words for the activity log. Raises ReadyError when the answer doesn't fit.
     sample(typed) checks a printed sample's EPC: the words to save, or a ReadyError."""
+    if line == FIRST.KEY:
+        if wrong := FIRST.problem(conn, job, answer, who, _ticks(conn, job["id"]).get("encoding")):
+            raise ReadyError(wrong)
+        return FIRST.save(conn, job, answer, now)
     if not isinstance(line, str) or line not in BY_KEY:
         raise ReadyError("Unknown checklist line")
     job = _with_proof(conn, job)
@@ -133,24 +160,36 @@ def tick(conn, job, line, answer, who, now, sample=None):
         raise ReadyError("Fill in the label size and inlay with Edit. The app closes this line by itself.")
     if (auto or line == "encoding") and _app_line(line, job)[0]:
         raise ReadyError(f"{title} is already filled in by the app")
+    if _to_compare(line, job) and answer not in options:
+        raise ReadyError(TCHECK.CHANGED)
     if options and answer not in options:
         raise ReadyError(f"{title}: choose {', '.join(options[:-1])} or {options[-1]}")
     answer = sample(answer) if line == "encoding" else answer if options else None
     if line == "proof":
         JPROOF.keep(conn, job)
+    if line == "encoding":
+        _forget_first(conn, job)
     conn.execute("INSERT OR REPLACE INTO job_ready (job_id, line, answer, done_by, done_at) VALUES (?,?,?,?,?)",
                  (job["id"], line, answer, who, f"{now:%Y-%m-%d %H:%M:%S}"))
     return f"{title} checked" + (f" ({answer})" if answer else "")
 
 
+def _forget_first(conn, job):
+    """Another sample is printed, so the label someone looked at is not the one that counts."""
+    return conn.execute("DELETE FROM job_ready WHERE job_id=? AND line=?", (job["id"], FIRST.KEY)).rowcount
+
+
 def untick(conn, job, line):
     """Open a line again. Returns the words for the activity log, '' when it was not ticked."""
+    if line == FIRST.KEY:
+        return f"{FIRST.TITLE} unchecked" if _forget_first(conn, job) else ""
     if not isinstance(line, str) or line not in BY_KEY:
         raise ReadyError("Unknown checklist line")
     n = conn.execute("DELETE FROM job_ready WHERE job_id=? AND line=?", (job["id"], line)).rowcount
     if line == "proof":
         JPROOF.unkeep(conn, job)
-    return f"{BY_KEY[line][1]} unchecked" if n else ""
+    first = _forget_first(conn, job) if line == "encoding" else 0
+    return f"{BY_KEY[line][1]}{' and ' + FIRST.TITLE if first else ''} unchecked" if n else ""
 
 
 def reopen(conn, job_id, lines):
@@ -166,6 +205,8 @@ def passed(conn, job, now):
     """The job starts: keep the checklist as it is now. Call only when every line is closed."""
     if job.get("ready_state") != "open":
         return
+    if not FIRST.need(conn, job):
+        _forget_first(conn, job)                # a tick nobody needed any more
     job = _with_proof(conn, job)
     ts = f"{now:%Y-%m-%d %H:%M:%S}"
     for key, *_, auto in LINES:

@@ -13,6 +13,24 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Ready to run: **Compare** shows the job's template next to its approved proof, and **They match** closes the Template check. A job that has a proof and a template with a picture can't start until someone has compared them. It asks again when the template or the proof changes.
+- The same window warns when the template was changed after it was copied into the job, when there is a newer file for the label, or when the template's name has another UPC or size than the job.
+- Jobs say **First run** when the item was not found in Job Manager for that customer, and **Changed since last time** when its size, inlay or proof is not what it was on the last job.
+- Ready to run: those jobs get one more check, **First label**. Someone other than the person who printed the sample looks at it, and their name is saved. When someone works alone, QA looks at it: press **QA checked it**. It asks again when the size, inlay or proof changes. New jobs that haven't started yet get it too. Settings has a switch to turn it off.
+- Needs attention lists open jobs whose template was replaced after it was copied into the job. **Use new one** swaps in the new template and keeps the old copy in the job, under Files. The job and the template's own page show it too.
+- A job that has started is only warned, never swapped. If someone edited the job's copy by hand, the app says so and asks first. **Keep this copy** hides the warning until the template changes again.
+- Training: a new screen with each person on the encoding team, the nine hands-on sign-offs from the work instructions, who signed each one and when. New hires see what is left to learn.
+- Training: when a work instruction changes, send it to everyone to read and sign. A line at the top of the screen stays until the person named on that PC has signed, and you see who hasn't.
+- Quality problems: log what went wrong on a job, with photos, the rolls and serials affected, the cause, the fix and who follows up by when. The list is in Tools, Quality problems. You can also log one from a job's details or from a roll's notes.
+- New job shows what went wrong last time with the same UPC, customer or item code, and what to check first. So do the job's details and Roll tracking.
+- Needs attention lists a quality problem when its follow-up date comes, or when nobody is following it up.
+- Job details and Roll tracking: the app reads every row of the job's data file and compares it with the approved proof (UPC, filter, company prefix, first and last tag). If they differ, you see both side by side before the job or a roll starts. It works for proofs made in the proof builder; for any other proof the job says the data was not compared.
+
+### Changed
+- Adding a template to a job no longer overwrites a different file with the same name. The old one is kept in the Print folder, under _Previous versions.
+- Templates: the page opens as a short list with every template closed. Click one to open its picture, details and buttons right under it, and click it again to close it. **Previews** still shows the pictures as cards.
+
 ## [4.3.0] - 2026-12-29
 
 ### Added

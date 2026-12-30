@@ -1,0 +1,32 @@
+/* The quality problem log (static/quality.js, templates/_quality.html) */
+.qp-open{background:var(--red-soft);color:var(--red)}
+.qp-fixed{background:var(--green-soft);color:var(--green)}
+.qp-removed{background:var(--sunk);color:var(--muted)}
+.attn-kind.k-quality{background:var(--red-soft);color:var(--red)}
+#ov-qp .m-head .pill{margin-left:8px}
+#ov-qp .m-body{max-height:calc(calc(100vh / var(--z,1)) - 170px);overflow:auto}
+#ov-qp .fieldmsg:empty{display:none}
+#ov-qp details>summary{cursor:pointer;font-size:13px;color:var(--accent);margin-bottom:8px}
+.qp-about{font-size:14px}.qp-about small,.qp-hist{color:var(--muted);font-size:12.5px}
+.qp-about:empty,.qp-hist:empty{display:none}
+#ov-qp div.f{font-size:12.5px;color:var(--ink-2);font-weight:560}
+.qp-photos{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px}
+.qp-ph{position:relative;display:block}
+.qp-ph img{width:92px;height:70px;object-fit:cover;border-radius:var(--r-sm);border:1px solid var(--line);display:block}
+.qp-ph button{position:absolute;top:3px;right:3px;width:24px;height:24px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;font-size:12px;line-height:1}
+.qp-bar{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-bottom:10px}
+.qp-bar label.f{flex:0 1 180px}.qp-bar label.f.grow{flex:1 1 220px}
+.qp-row{display:flex;gap:10px;align-items:center;width:100%;text-align:left;padding:8px 6px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:inherit;font-size:13.5px;cursor:pointer}
+.qp-row:hover{background:var(--hover)}
+.qp-row .pill{flex:none}
+.qp-row .grow{flex:1;min-width:0;overflow-wrap:anywhere}
+.qp-row small{display:block;color:var(--muted);font-size:12.5px}
+.qp-row img{width:44px;height:34px;object-fit:cover;border-radius:var(--r-sm);flex:none}
+.qp-last{background:var(--amber-soft);color:var(--amber-ink);border-radius:var(--r);padding:8px 12px;font-size:13px}
+.qp-last>b{display:block;margin-bottom:2px}
+.qp-last button{display:block;width:100%;text-align:left;border:0;background:none;color:inherit;font:inherit;padding:4px 0;cursor:pointer;overflow-wrap:anywhere}
+.qp-last button:hover .w{text-decoration:underline}
+.qp-last .n{font-weight:650;display:block}
+.qp-last small{display:block;font-size:12px}
+.jm-body .qp-last{margin:0 0 10px}.w-head .qp-last{margin-top:8px}
+.nj .qp-host:empty{display:none}

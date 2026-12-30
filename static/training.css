@@ -1,0 +1,31 @@
+/* Training (static/training.js) */
+.trn-bar{display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap;margin:0 0 12px;padding:8px 14px;border:1px solid var(--accent);border-left-width:5px;border-radius:0 var(--r) var(--r) 0;background:var(--accent-soft);color:var(--ink);font-size:13.5px}
+.trn-bar[hidden]{display:none}
+.trn-bar .btn{margin-left:auto}
+.trn-note{margin:0 0 14px;color:var(--muted);font-size:13px;max-width:900px}
+.trn-note b{color:var(--ink)}
+.trn-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
+.trn-t{width:100%;border-collapse:collapse;font-size:13.5px}
+.trn-t th,.trn-t td{padding:8px 6px;text-align:center;border-top:1px solid var(--line)}
+.trn-t thead th{border-top:0;color:var(--muted);font-size:12px;font-weight:600;vertical-align:bottom;line-height:1.25}
+.trn-t th:first-child{text-align:left;padding-left:14px;min-width:120px}
+.trn-t tbody th{font-weight:600}
+.trn-name{border:0;background:none;padding:4px 0;color:var(--accent);font:inherit;font-weight:650;cursor:pointer;text-align:left;overflow-wrap:anywhere}
+.trn-name:hover{text-decoration:underline}
+.trn-c{display:inline-block;padding:1px 8px;border-radius:var(--r-pill);font-size:12px;font-weight:600;white-space:nowrap;background:var(--sunk);color:var(--ink)}
+.trn-c.ok{background:var(--green-soft);color:var(--green)}
+.trn-c.again{background:var(--amber-soft);color:var(--amber)}
+.trn-card{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);padding:14px 16px;margin-bottom:12px}
+.trn-card h2,.trn-card h3{margin:0 0 4px;overflow-wrap:anywhere}
+.trn-card .sub,.trn-row .sub{color:var(--muted);font-size:12.5px}
+.trn-top{display:flex;gap:8px 12px;align-items:flex-start;flex-wrap:wrap}
+.trn-top>:first-child{flex:1;min-width:200px}
+.trn-what{white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0;font-size:14px}
+.trn-place{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13.5px;overflow-wrap:anywhere}
+.trn-card dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px;margin:12px 0 0;font-size:13.5px}
+.trn-card dt{color:var(--muted)}
+.trn-card dd{margin:0;overflow-wrap:anywhere}
+.trn-row{display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:4px 12px;align-items:start;padding:12px 0;border-top:1px solid var(--line);font-size:13.5px}
+.trn-row .sub{margin-top:2px;overflow-wrap:anywhere}
+.trn-row .back,.trn-card .back{border:0;background:none;padding:0 4px;color:var(--accent);font:inherit;font-size:12.5px;text-decoration:underline;cursor:pointer}
+.trn-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}

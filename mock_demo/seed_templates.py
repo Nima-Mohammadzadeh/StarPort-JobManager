@@ -90,6 +90,8 @@ for upc in UPCS[:2]:                                      # older versions of a 
 n += 1; put("Blank 4x2 RFID master.btw", n, 120)                   # names that say no customer: Other
 n += 1; put("Initech sample.btw", n, 90)
 
+n += 1; put("Tailspin Outdoor_049000000054_2x3.btw", n, 180, days=5)      # for the job below that has an approved proof
+
 c = A.app.test_client()
 c.post("/api/settings", json={"btw_template_dir": MASTER})
 r = c.post("/api/templates/sync").get_json()
@@ -115,4 +117,32 @@ for j in jobs:
     mine = [t for t in rows if t["name"].startswith(j["customer"])]
     if mine:
         c.post(f"/api/jobs/{j['id']}/template", json={"template_id": mine[j["id"] % len(mine)]["id"]})
+
+# A job with an approved proof and a template with a picture: Ready to run asks to compare the two.
+conn = A.get_db()
+swing = conn.execute("SELECT id FROM jobs WHERE job_ticket='41901'").fetchone()
+conn.close()
+pick = next(t for t in rows if t["name"] == "Tailspin Outdoor_049000000054_2x3")
+c.post(f"/api/templates/{pick['id']}/thumbnail", data={"file": (io.BytesIO(preview(pick["id"])), "p.png")}, content_type="multipart/form-data")
+if swing:
+    c.post(f"/api/jobs/{swing[0]}/template", json={"template_id": pick["id"]})
+
+# Templates replaced after they were copied: a job that can still swap, one whose copy was edited by hand, one that has started.
+conn = A.get_db()
+have = [dict(r) for r in conn.execute("SELECT id, status, template_path FROM jobs WHERE template_path IS NOT NULL AND archived_at IS NULL ORDER BY id")]
+conn.close()
+waiting, begun = [j for j in have if j["status"] == "Pending"][:2], [j for j in have if j["status"] == "In Progress"][:1]
+for j in waiting[1:]:
+    with open(j["template_path"], "ab") as fh:
+        fh.write(b"EDITED")
+    os.utime(j["template_path"], (time.time() + 10, time.time() + 10))
+for j in waiting + begun:
+    name = os.path.basename(j["template_path"]).split(" - ", 1)[1].lower()
+    t = next(t for t in rows if t["file_name"].lower() == name)
+    c.post(f"/api/templates/{t['id']}/replace", data={"file": (io.BytesIO(fake_btw(9000 + j["id"], 200)), "new.btw")},
+           content_type="multipart/form-data")
+for j in waiting[1:]:                                     # replaced after that edit
+    name = os.path.basename(j["template_path"]).split(" - ", 1)[1].lower()
+    path = next(t for t in rows if t["file_name"].lower() == name)["file_path"]
+    os.utime(path, (time.time() + 20, time.time() + 20))
 print("mock templates ready under", MASTER)

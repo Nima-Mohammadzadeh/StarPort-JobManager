@@ -1,5 +1,6 @@
 """Seeds the demo database through the app's own API (test client), so the data is realistic.
 A call the app refuses is printed as FAILED, and the script then ends with an error so it can't go unnoticed."""
+import datetime
 import io
 import os
 import sys
@@ -62,7 +63,7 @@ def ready(j, skip=()):
         c.patch(f"/api/jobs/{j}", json={"inlay_type": "Dogbone", "ribbon": "R110"})
     for l in lines:
         if not l["done"] and l["key"] != "layout" and l["key"] not in skip:
-            post(f"/api/jobs/{j}/ready", {"line": l["key"], "answer": d["rolls"][0]["epc_start"][-5:] if l["input"] else (l["options"] or [None])[-1], "done": True, "operator": "Dana"})
+            post(f"/api/jobs/{j}/ready", {"line": l["key"], "answer": "Priya" if l.get("second") else d["rolls"][0]["epc_start"][-5:] if l["input"] else (l["options"] or [None])[-1], "done": True, "operator": "Dana"})
 
 
 def roll(j, n, status, who, note=""):
@@ -120,6 +121,14 @@ note(ids[2], "Waiting on new artwork approval.", "Dana", imp=True)
 status(ids[3], "In Progress")
 for n in (1, 2, 3):
     roll(ids[3], n, "complete", "Priya")
+# The quality problem log: one open with its follow-up due, one nobody follows up, one fixed on a finished job.
+for body in (
+        {"job_id": b, "what": "Barcode too light to scan", "rolls": "4-6", "cause": "Darkness was set for the old ribbon",
+         "next_time": "Check darkness first", "owner": "Sam", "follow_up_by": datetime.date.today().isoformat()},
+        {"job_id": a, "what": "Two labels feed at once after a ribbon change", "rolls": "3"},
+        {"job_id": ids[3], "what": "Inlay on the wrong side", "rolls": "1", "cause": "Roll loaded face out", "status": "fixed",
+         "fix": "Roll 1 scrapped and run again with new serials", "next_time": "Look at the inlay side before roll 1", "owner": "Priya"}):
+    post("/api/problems", {**body, "operator": "Dana"})
 # Big jobs for Roll tracking's nested groups: 240 rolls over two database files (roll 121 crosses them), and 230 in one file.
 for title, tk, upc, qty, qdb, done in (("Shelf label, two files", "40190", "070847811169", 48000, 24100, 112),
                                        ("Carton label, one file", "40191", "078742013459", 46000, None, 34)):
@@ -130,7 +139,6 @@ for title, tk, upc, qty, qdb, done in (("Shelf label, two files", "40190", "0708
     post(f"/api/jobs/{big}/rolls/done-through", {"roll_number": done, "operator": "Sam"})
     printer(big, done + 1, "P4" if qdb else "P1", "Priya")
 # Bulk jobs so grouping, folding and scrolling can be judged with a realistic pile.
-import datetime
 import random
 random.seed(7)
 customers = ["Acme Apparel", "Northwind Retail", "Contoso Footwear", "Fabrikam Goods", "Tailspin Outdoor",
@@ -264,7 +272,7 @@ from datetime import datetime, timedelta  # noqa: E402
 
 # Two proofs from the builder: a draft still waiting on the customer, and one with its PDF.
 def built(customer, upc, desc, item, request=None, **more):
-    spec = {"v": 1, "size": "L", "w": 1.764, "h": 0.718,
+    spec = {"v": more.pop("v", 1), "size": "L", "w": 1.764, "h": 0.718,
             "fields": {"customer": customer, "desc": desc, "item": item, "upc": upc, "scheme": "SGTIN-96", "gcp": "0" + upc[:6],
                        "serial": "26000000001", "inlay": "EOS-241-M830", "dmnumber": "N/A", "locking": "Permalock",
                        "printcolor": "Black", "clientcode": item, "qty": "5000", "ref": "", "offs": "", "xtra": "", **more},
@@ -333,6 +341,39 @@ post("/api/jobs", {"customer": "Northline Labs", "title": "Sample kit label", "j
 # One made without its data sheet: the job's menu > Add data sheet.
 post("/api/jobs", {"customer": "Northline Labs", "title": "Reagent label", "job_ticket": "40193", "job_type": "special",
                    "quantity": 1000, "lpr": 300, "label_size": "2 x 1", "created_by": "Dana"})
+
+# Training: Sam has shown everything, Alex is part way with one to practice, Jo is new. One work instruction changed, and Sam has signed it.
+crew = {p["name"]: p["id"] for p in post("/api/training/people", {"names": "Sam\nAlex\nJo", "who": "Dana"})["people"]}
+for name, items in (("Sam", "ticket load calibrate bartender first fault recovery jobmanager dcu"), ("Alex", "ticket load calibrate jobmanager")):
+    for item in items.split():
+        practice = name == "Alex" and item == "calibrate"
+        post(f"/api/training/people/{crew[name]}/signoffs", {
+            "item": item, "passed": not practice, "level": 2 if name == "Sam" else 1, "trainer": "Dana", "who": "Dana",
+            "done_on": f"{datetime.now() - timedelta(days=5):%Y-%m-%d}", "note": "Practice choosing gap or mark" if practice else ""})
+wi = post("/api/training/changes", {"which": "WI-ENC-504 Calibrate the media", "revision": "2.3", "who": "Dana",
+                                    "what": "Step 3 is new: clean the media sensor before you calibrate.\nThe rest is the same.",
+                                    "place": "The binder at the encoding desk, page 41"})["changes"][0]["id"]
+post(f"/api/training/changes/{wi}/sign", {"person_id": crew["Sam"], "who": "Sam"})
+
+# The data file beside the approved proof: one job that matches, one with the wrong filter and company prefix, and a repeat order.
+def approved(*a, **more):
+    d = built(*a, **more)
+    if not d:
+        return None
+    db = A.get_db()
+    v = proof_library.file_draft(db, d["version_id"], d["spec"], tiny_pdf([a[0], a[2], a[1], "Made in the builder"]), "Dana", datetime.now())
+    db.commit(); db.close()
+    return post(f"/api/proofs/versions/{v['version_id']}/approve", {"on": f"{datetime.now():%Y-%m-%d}", "by": "Kim Alvarez",
+                "reference": "Email from Kim"}, headers={"X-Operator": "Dana"})
+
+
+if made:
+    order = {"customer": "Northwind Retail", "quantity": 1000, "lpr": 500, "overage_pct": 2, "label_size": "1.764 x 0.718", "inlay_type": "EOS-241-M830"}
+    approved("Northwind Retail", "036000291001", "Peg hook label", "NW-21", v=2, qty="1000", filter="1")
+    approved("Northwind Retail", "036000291070", "Bin label", "NW-22", v=2, qty="1000", filter="2", gcp="036000291")
+    post("/api/jobs", {**order, "title": "Peg hook label", "job_ticket": "40261", "upc": "036000291001"})
+    post("/api/jobs", {**order, "title": "Bin label", "job_ticket": "40262", "upc": "036000291070"})
+    post("/api/jobs", {**order, "title": "Peg hook label", "job_ticket": "40263", "upc": "036000291001"})
 
 if failed:
     sys.exit(f"{len(failed)} seed call(s) FAILED: {', '.join(failed)}")

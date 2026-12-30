@@ -28,6 +28,7 @@ SOURCE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))
 
 _lock = threading.Lock()             # one BarTender at a time
 _index_lock = threading.Lock()
+_refreshing = threading.Event()
 _index = {"at": 0.0, "dir": None, "by_rel": {}, "by_name": {}}
 _failed = {}                         # {template path: (its modified time, why)}: not tried again until it changes
 _making = set()
@@ -64,15 +65,36 @@ def index(d):
         return _index
 
 
+def index_now(d, wait=True):
+    """The pictures as they were last read, and a fresh look in the background when that is a while ago: a check on a job must
+    not hang on the share. Only the very first look is waited for, and not even that one with wait=False."""
+    known = _index["dir"] == d
+    if known and time.time() - _index["at"] < INDEX_SECONDS:
+        return _index
+    if not known and wait:
+        return index(d)
+    if not _refreshing.is_set():
+        _refreshing.set()
+
+        def run():
+            try:
+                index(d)
+            finally:
+                _refreshing.clear()
+        threading.Thread(target=run, daemon=True, name="template-picture-index").start()
+    return _index if known else {"by_rel": {}, "by_name": {}}
+
+
 def look_again():
     with _index_lock:
         _index["at"] = 0.0
 
 
-def in_folder(settings, path):
+def in_folder(settings, path, wait=None):
     """The picture in Template Pictures for a template: the one in the same place, else the only one with its name,
-    when only one template has that name."""
-    ix, root = index(folder(settings)), settings["btw_template_dir"]
+    when only one template has that name. wait: see index_now; None reads the folder again when it is time to."""
+    d = folder(settings)
+    ix, root = index(d) if wait is None else index_now(d, wait), settings["btw_template_dir"]
     try:
         rel = os.path.relpath(path, root)
     except ValueError:                                       # another drive
@@ -98,8 +120,8 @@ def added():
         return {}
 
 
-def find(settings, tid, path, mine=None):
-    return (added() if mine is None else mine).get(tid) or in_folder(settings, path)
+def find(settings, tid, path, mine=None, wait=None):
+    return (added() if mine is None else mine).get(tid) or in_folder(settings, path, wait)
 
 
 def older(picture, path):
