@@ -57,6 +57,7 @@ from jobmanager.proofs import proof_files as PFILES
 from jobmanager.proofs import pantone as PANTONE
 from safe import explain, inside
 from jobmanager.output import rollprint as ROLLPRINT
+from jobmanager import closeout as CLOSE
 from jobmanager import holds as HOLDS
 from jobmanager import job_proof as JPROOF
 import host_stop
@@ -272,6 +273,8 @@ def init_db(create=False):
         MIG.run(conn, DB_PATH, after={1: repair_data})
         v = MIG.version(conn)
         CUSTOM.load_all(conn)                # customer data sheets set up in Tools
+        CLOSE.init_schema(conn)              # closeout reports kept with jobs
+        conn.commit()
     print(f"  [DB]   ready (version {v}) → {DB_PATH}")
 
 
@@ -2213,10 +2216,11 @@ def api_job_detail(job_id):
         job["proof"] = JPROOF.view(conn, job)
         job["ready"] = _ready_view(conn, job)
         proof = PJOBS.for_pane(conn, job, datetime.now())
+        closeout = CLOSE.state(job, *_closeout(conn, job))
     RIBBON.with_ribbon(job)
     return jsonify({"job": job, "proof": proof, "rolls": rolls, "notes": notes, "files": _list_files(job["folder_path"]),
                     "total_qty": total, "additions": additions, "serial_ranges": ranges,
-                    "end_serial": ranges[-1]["end"] if ranges else None,
+                    "end_serial": ranges[-1]["end"] if ranges else None, "closeout": closeout,
                     "folder_exists": bool(job["folder_path"] and os.path.isdir(job["folder_path"]))})
 
 
@@ -2663,6 +2667,48 @@ def api_rolls_done_through(job_id):
                          + _roll_progress(conn, job_id), who)
         conn.commit()
     return jsonify({"success": True, "marked": cur.rowcount})
+
+
+# ── Closeout report (closeout.py) ─────────────────────────────────────────────
+def _closeout(conn, job):
+    """(the report as the job's record has it now, the copies people took of it)."""
+    total = job_total_qty(conn, job) if job["quantity"] else None
+    text = CLOSE.draft(job, ensure_rolls(conn, job), job_serial_ranges(conn, job), job_additions(conn, job["id"]), _notes(conn, job["id"]), total)
+    return text, CLOSE.copies(conn, job["id"])
+
+
+@app.route("/api/jobs/<int:job_id>/closeout")
+def api_closeout(job_id):
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+        if not job:
+            return err("Job not found", 404)
+        text, copies = _closeout(conn, job)
+    complete = job["status"] == "Complete"
+    if not complete and not copies:
+        return err("The closeout report is written when the job is complete.", 409)
+    return jsonify({"ticket": job["job_ticket"] or job["job_number"], "complete": complete, "draft": text, "copies": copies,
+                    "fill": CLOSE.FILL, "sent_to": CLOSE.SENT_TO})
+
+
+@app.route("/api/jobs/<int:job_id>/closeout", methods=["POST"])
+def api_closeout_keep(job_id):
+    """{body, draft}: keep the report a person just copied, and the text the app had written for them."""
+    data = json_body()
+    with DB.connect() as conn:
+        job = _lock_job(conn, job_id)
+        if not job:
+            return err("Job not found", 404)
+        if job["status"] != "Complete":
+            return err("This job is not complete any more. Look at it again first.", 409)
+        try:
+            kept = CLOSE.keep(conn, job_id, text_of(data, "body"), text_of(data, "draft"), actor(), now_str())
+        except CLOSE.CloseoutError as e:
+            return err(str(e))
+        if kept:
+            log_activity(conn, "closeout", job_id, f"{job_label(job)}: closeout report copied for {CLOSE.SENT_TO}")
+        conn.commit()
+    return jsonify({"success": True, "kept": kept})
 
 
 # ── Notes ─────────────────────────────────────────────────────────────────────

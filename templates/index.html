@@ -2318,6 +2318,18 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
   <div class="m-foot"><button class="btn" id="fr-leave">Leave not complete</button><button class="btn primary" id="fr-mark"></button></div>
 </div></div>
 
+<!-- The closeout report of a completed job (static/closeout.js) -->
+<div class="ov" id="ov-closeout"><div class="modal" style="max-width:720px" role="dialog" aria-modal="true" aria-labelledby="co-title" aria-describedby="co-help">
+  <div class="m-head"><h2 id="co-title"></h2><a class="help-q" href="#help/guide/closeout" title="Help for this screen" aria-label="Help for this screen">?</a><button class="btn quiet x" onclick="closeOv('ov-closeout')" aria-label="Close">✕</button></div>
+  <div class="m-body stack">
+    <p id="co-help" style="margin:0"></p>
+    <label class="f" id="co-when-row">Show<select class="i" id="co-when" onchange="closeoutShow(this.value)"></select></label>
+    <textarea class="i" id="co-text" aria-label="Closeout report" rows="18" maxlength="20000" spellcheck="true" style="width:100%;resize:vertical;line-height:1.5" oninput="closeoutFill()"></textarea>
+    <div id="co-none-row" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span>Were any labels replaced? Type them in the report.</span><button class="btn sm" onclick="closeoutNone()">None were replaced</button></div>
+  </div>
+  <div class="m-foot"><span class="msg" id="co-msg" role="alert"></span><button class="btn" id="co-again" onclick="closeoutAgain()">Write again</button><button class="btn primary" id="co-copy" onclick="closeoutCopy()">Copy for email</button></div>
+</div></div>
+
 <!-- Template library: one small dialog for rename, move, duplicate and new folder -->
 <div class="ov" id="ov-tpl"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="tp2-title">
   <div class="m-head"><h2 id="tp2-title"></h2></div>
@@ -3874,6 +3886,8 @@ function renderDrawer(keepRoll) {
 
   if (CURRENT.proof) h += `<section class="d-sec"><h3 class="pp-h">Proof</h3>${jobProofHtml(CURRENT.proof)}</section>`;
 
+  h += closeoutHtml(CURRENT.closeout, j.id);
+
   h += fold('notes', `Notes <span class="cnt">${CURRENT.notes.length}</span>`, '', `${composerHtml('d', rolls)}<div id="d-notes">${notesHtml(CURRENT.notes)}</div>`);
 
   const info = j.job_type === 'special' ? [
@@ -4204,7 +4218,7 @@ async function setStatus(s, btn, reason) {
   }
   let who = ''; const at = btn && btn.getBoundingClientRect();
   if (s === 'Complete') { who = await askName('Who is completing this job?', `${CURRENT.job.customer}, ticket ${CURRENT.job.job_ticket || CURRENT.job.job_number}`); if (!who) { openJob(CURRENT.job.id); return; } }
-  try { if (!await patchStatus(CURRENT.job.id, s, who)) { openJob(CURRENT.job.id); return; } toast(`Status set to ${s}`); if (s === 'Complete') jmConfetti(at); openJob(CURRENT.job.id); refreshList(); }
+  try { if (!await patchStatus(CURRENT.job.id, s, who)) { openJob(CURRENT.job.id); return; } toast(`Status set to ${s}`); const id = CURRENT.job.id; if (s === 'Complete') jmConfetti(at); openJob(id); refreshList(); if (s === 'Complete') openCloseout(id); }
   catch (e) { const sel = $('#jm-status'); if (sel) sel.value = CURRENT.job.status; if (!readyBlocked(e, CURRENT.job)) toast(e.message, true); }
 }
 async function archiveJob(undo) {
@@ -6492,8 +6506,8 @@ async function workStatus(s, btn, reason) {
   }
   let who = ''; const at = btn && btn.getBoundingClientRect();
   if (s === 'Complete') { who = await askName('Who is completing this job?', `${WORK.job.customer}, ticket ${WORK.job.job_ticket || WORK.job.job_number}`); if (!who) return; }
-  try { if (!await patchStatus(WORK.job.id, s, who)) return; toast(`Status set to ${s}`); if (s === 'Complete') jmConfetti(at);
-    await openWork(WORK.job.id); loadFloor(true); }
+  try { if (!await patchStatus(WORK.job.id, s, who)) return; toast(`Status set to ${s}`); const id = WORK.job.id; if (s === 'Complete') jmConfetti(at);
+    await openWork(id); loadFloor(true); if (s === 'Complete') openCloseout(id); }
   catch (e) { if (!readyBlocked(e, WORK.job)) toast(e.message, true); }
 }
 async function loadJobHistory(id) {
@@ -7638,5 +7652,6 @@ async function poll() {
 </script>
 <script src="/static/proofs/label-editor.js"></script>
 <script src="/static/proofs/builder.js"></script>
+<script src="/static/closeout.js"></script>
 </body>
 </html>

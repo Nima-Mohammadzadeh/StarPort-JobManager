@@ -113,6 +113,16 @@ Stopping before a roll is done? Press **Stop** beside the roll and say where it 
 | In progress | On a printer, or left with a note |
 | Done | Encoded and checked |
 
+### Closeout report {#closeout}
+
+When you mark a job complete, its closeout report opens already written. Job Manager doesn't send it.
+
+1. Read it and fix anything that isn't right.
+2. Type the replacement labels and their serials, or press **None were replaced**. Job Manager doesn't know about replacements.
+3. Press **Copy for email** and paste it into an email to Stacie.
+
+A copy stays with the job. To see it again, open the job and press **Open report** under **Closeout report**. If labels or notes are added later, the job says the report may need sending again.
+
 ### Add labels to a job {#add-data}
 
 Open the job, choose **⋯ > Add data**, type how many more labels and why, and check the preview.

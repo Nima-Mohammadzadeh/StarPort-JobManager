@@ -13,6 +13,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Closeout report: when a job is completed, its report opens already written, with the customer PO, ticket, start and stop numbers, added labels and notes. Read it, fix anything and press Copy for email. A copy is kept with the job, and the job says so if something changes after that.
+
 ## [4.3.0] - 2026-12-29
 
 ### Added
