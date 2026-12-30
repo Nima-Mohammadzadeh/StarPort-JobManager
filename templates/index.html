@@ -9445,6 +9445,8 @@ async function poll() {
   }
 }
 
+/* Someone else picked their name on this PC: questions and notices for them show at once. */
+document.addEventListener('jm-person', () => { renderAttention(); poll(); });
 (async function start() {
   helpFromHash();
   try { await loadMeta(); VIEWS.filter(v => v.name === pref('view', '')).forEach(useView); await loadJobs(); loadFeed(); loadPriority(); loadAttention(); } catch (e) { toast('Could not reach the server: ' + e.message, true); }
