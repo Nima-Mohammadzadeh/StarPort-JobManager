@@ -7950,6 +7950,8 @@ async function poll() {
   } catch (_) { const c = $('#conn'); c.textContent = 'Server not responding'; c.className = 'conn bad'; }
 }
 
+/* Someone else picked their name on this PC: questions and notices for them show at once. */
+document.addEventListener('jm-person', () => { renderAttention(); poll(); });
 (async function start() {
   helpFromHash();
   try { await loadMeta(); await loadJobs(); loadFeed(); loadPriority(); loadAttention(); } catch (e) { toast('Could not reach the server: ' + e.message, true); }
