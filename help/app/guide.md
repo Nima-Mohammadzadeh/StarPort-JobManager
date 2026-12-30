@@ -27,7 +27,7 @@ search or status unticks the jobs it hides.
 
 ### Needs attention {#attention}
 
-The list on **Jobs** shows what is stuck: rolls left running overnight, finished jobs not marked complete, holds, jobs due soon, missing proofs and late jobs.
+The list on **Jobs** shows what is stuck: rolls left running overnight, finished jobs not marked complete, holds, jobs due soon, missing proofs, old templates, quality problems to follow up and late jobs.
 
 1. Press the button on a line to deal with it.
 2. Not now? Press **Later**. That hides the line for everyone, so pick how long.
@@ -98,6 +98,8 @@ The filter value can't be changed after the job is made, because the data file a
 
 GO2, CDO, Venture Research and Excelta jobs get their customer data sheet by themselves.
 
+**Went wrong before** shows up when this UPC, customer or item code had a [quality problem](#help/guide/quality). Read it before you create the job.
+
 Then close the [Ready to run](#help/guide/ready) checks.
 
 ### Add many jobs at once {#batch-add}
@@ -129,7 +131,7 @@ Nothing is created or changed until you press a button. The app doesn't connect 
 
 ### Ready to run checklist {#ready}
 
-A new job can't start until six checks are closed. Press **Ready to run** on the job to see them.
+A new job can't start until its checks are closed. Press **Ready to run** on the job to see them.
 
 | Check | How to close it |
 |---|---|
@@ -138,11 +140,28 @@ A new job can't start until six checks are closed. Press **Ready to run** on the
 | Approved proof | The app finds it. Press **Find proof** if it was approved later |
 | Layout | The app closes it once the job has a label size and inlay |
 | Encoding | Print a sample and type the last 5 of its EPC |
-| Template | The app closes it once a template is in the job |
+| Template | Press **Compare**, look at the template next to the approved proof, then press **They match** |
+| First label | Only for a new or changed item. See below |
 
 Your name is saved with each check. **Undo** opens one again. If something is missing, press **Hold for this**.
 
+Is the template wrong or old? Press **Pick another template** in the Compare window. The app closes the Template check by itself when the template has no picture or the job needs no proof. It asks again when the template or the proof changes.
+
 Job needs no proof or template? Press **Close by hand** on that line and pick why.
+
+### First run of an item {#first-run}
+
+The job says **First run** when the item was not found in Job Manager for that customer. It says **Changed since last time** when the size, inlay or proof is not what it was on the last job. Then Ready to run has one more check, **First label**:
+
+1. Print a sample and close **Encoding**.
+2. Ask someone else to look at that label next to the approved proof.
+3. Enter their name on **First label** and press **Looks right**. It can't be the person who closed Encoding.
+
+Working alone? Have QA look at the label, then press **QA checked it**. The job shows that QA checked it.
+
+It asks again if the size, inlay or proof changes, or if Encoding is undone. Is the label wrong? Press **Hold for this**.
+
+Old jobs that were imported may lack details, so an item that ran long ago can still show as a first run. An Encoding Lead can turn this check off in **Settings**.
 
 ### Put a job on hold {#hold}
 
@@ -358,7 +377,7 @@ If a PDF can't be made, the label is kept as a draft. Press **Make PDFs** again 
 
 ### Templates {#templates}
 
-Search for a BarTender template by customer, UPC or name, or pick a customer on the left. Templates show as pictures, newest first, each with the date it was last changed. **List** shows the same templates as rows.
+Search for a BarTender template by customer, UPC or name, or pick a customer on the left. Templates are listed newest first, each with the date it was last changed. They all start closed: click one to open its picture, details and buttons under it, and click it again to close it. **Previews** shows the same templates as pictures.
 
 Name templates **Customer_UPC_LabelSize**, or **Customer_NoUPC_LabelSize** when there is no UPC (for example Shopify_NoUPC_1.764x0.719). The customer list is read from the part before the first underscore. Files whose name has no customer go under **Other**.
 
@@ -369,6 +388,15 @@ To add a picture, open the template, copy the picture and press Ctrl+V. **Import
 In New job, **Preview label** shows the picture of the picked template.
 
 Open a template to see **Other files for the same label**, newest first.
+
+#### When a template is replaced
+
+Each job prints from its own copy, so replacing a template doesn't change jobs that already have it. The app looks every two minutes and lists open jobs with an older copy under Needs attention, on the job, and on the template's page.
+
+- **Use new one** swaps in the new template. The old copy stays in the job under Files, in _Previous versions.
+- A job that has started is only warned. Check the label before you print more.
+- If the job's copy was edited by hand, the app says so and asks first. The new template doesn't have those edits.
+- **Keep this copy** hides the warning until the template changes again.
 
 **Remove added picture** takes off a wrong picture. The template file isn't changed.
 
@@ -381,6 +409,24 @@ To change one:
 3. Press **Replace file**. The old one is kept under **Previous versions**.
 
 **Add template** adds a new one. **Rescan folder** finds files added on the shared drive.
+
+### Log a quality problem {#quality}
+
+For a defect found in labels that are already made. Stop first: pull aside everything that could be affected and tell the Encoding Lead. Then log it.
+
+1. Open the job and press **Log a quality problem**. It's also under a roll's notes in Roll tracking, and in **Tools > Quality problems**.
+2. Say what went wrong and which rolls. The serials fill in from the rolls. Change them if only some labels are affected.
+3. Add photos.
+4. Say who follows up and by when. **Needs attention** on Jobs shows it when the date comes, or when nobody was named.
+5. Press **Save**. The cause and the fix can wait until you know them.
+
+When it's solved, open it again, write the cause, the fix and **What to check next time**, then press **Save and mark fixed**.
+
+New job shows it the next time the same UPC, customer or item code is set up. It also shows on the job itself and in Roll tracking while the job runs.
+
+Logging a problem doesn't put the job on hold and doesn't change any serials. To stop the job, [put it on hold](#help/guide/hold).
+
+Logged by mistake? Press **Remove**. It stays under **Removed** and can be put back.
 
 ### Tools {#tools}
 
@@ -402,6 +448,8 @@ Made a mistake? Press **Take off**. The record keeps both, and **Download the re
 
 **Customer data sheets** is for a customer whose labels carry their own numbers instead of a UPC. Set the columns and the first serial once. New job then picks the sheet when you type that customer. It shows the saved prefix and the next label's numbers, so nothing is made up or typed again.
 
+**Quality problems** is the log of what went wrong. See [Log a quality problem](#help/guide/quality).
+
 The first serial is the last number the customer ever used, plus 1. Check their last sheet or proof first.
 
 ### Customer names {#customer-names}
@@ -419,6 +467,32 @@ From then on:
 - Older jobs, proofs, files and folders keep the name they had. New jobs go in the folder of the name you picked.
 
 **Undo** is under **Chosen before**. Jobs made in the meantime keep the name they got. A customer with a data sheet keeps that name, so its numbers stay together.
+
+### Training {#training}
+
+Who has shown what, and who has read each changed work instruction.
+
+**Start the list:** press **Add people** and enter everyone who works in encoding, one name on each line. Use the same name as on the person's PC.
+
+**Sign someone off**
+
+1. Press the person's name. **Left to learn** lists what they still have to show, with what counts as a pass.
+2. Watch them do it, then press **Sign off**.
+3. Choose **Pass** or **Retrain** and the level, and enter the trainer who watched and the date. Nobody can sign off themselves.
+
+The newest record counts. Earlier ones stay under it. To bring in the old paper sheets, enter the date and trainer on the sheet.
+
+**When a work instruction changes**
+
+1. Open **Training > Work instructions** and press **A work instruction changed**.
+2. Pick which one, and enter the new revision, what changed and where to read all of it.
+3. Everyone on the list gets it. A line at the top of the screen asks the person named on that PC to read and sign, until they have.
+
+Read it, press **I have read it** and pick your name. The same page lists who hasn't signed yet.
+
+**What a signature shows:** the name someone picked, the day, and the name set on that PC. Nobody signs in to Job Manager, so it doesn't prove who pressed the button. Keep the signed paper sheet too. Nothing on this screen stops anyone from working.
+
+**Made a mistake?** Press **Take back** next to it. When someone leaves, open their page and press **Take off the list**. Their record is kept.
 
 ### Settings {#settings}
 

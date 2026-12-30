@@ -1,11 +1,12 @@
 """
 attention.py — the Needs attention list on the Jobs screen
 ==========================================================
-Worked out fresh from the database on every request, so nothing here can go stale. Each rule is a function
+Worked out fresh from the database on every request, so nothing here can go stale. Only the old templates come from
+job_template.py, which reads the files every few minutes. Each rule is a function
 that returns the lines it finds; items() puts them in order. Later (hiding a line for a while) is stored in
 the attention_hidden table and applied by split().
 
-Only open jobs count: Pending, In Progress or On Hold, and not archived. "Today" is the host PC's local date.
+Only open jobs count: Pending, In Progress or On Hold, and not archived (a quality problem counts until it is fixed). "Today" is the host PC's local date.
 """
 import json
 import re
@@ -14,10 +15,12 @@ from datetime import datetime, timedelta
 from jobmanager import closed_days as CLOSED
 from jobmanager import holds as HOLDS
 from jobmanager import job_proof as JPROOF
+from jobmanager import job_template as JTPL
+from jobmanager import quality as QUALITY
 from jobmanager.proofs import proof_library as PLIB
 from jobmanager.holds import next_working_day
 
-KINDS = ["running", "complete", "hold", "due", "proof", "late"]
+KINDS = ["template", "running", "complete", "hold", "due", "proof", "quality", "late"]          # an old template first: it can print wrong labels
 OPEN = "j.status IN ('Pending','In Progress','On Hold') AND j.archived_at IS NULL"
 DONE = ("complete", "verified")
 
@@ -218,6 +221,21 @@ def _proof(jobs, rolls, conn, now):
     return out
 
 
+def _template(jobs, rolls, conn, now):
+    """Jobs whose copy of the template is older than the one in Master Templates. One that has started is only warned about."""
+    out = []
+    for j in jobs:
+        t = JTPL.for_job(j)
+        if not t:
+            continue
+        begun = JTPL.started(conn, j)
+        text = ("Has started with an older copy of its template. Check it before printing more" if begun else
+                "Its template was replaced after it was copied into the job")
+        detail = _join(j["customer"], t["name"], f"new one from {_when(t['changed'], now)}", t["edited"] and "the job's copy was edited by hand")
+        out.append(_item("template", j, text, detail, {"type": "open"} if begun else {"type": "newtemplate", "edited": t["edited"]}, t["facts"]))
+    return out
+
+
 def _late(jobs, rolls, conn, now):
     today = now.date().isoformat()
     late = sorted(((due_iso(j["due_date"]), j) for j in jobs if (due_iso(j["due_date"]) or "9") < today),
@@ -233,7 +251,23 @@ def _late(jobs, rolls, conn, now):
              "action": {"type": "late"}, "facts": _facts([n, oldest["id"]]), "due": oldest_due, "folder_path": None}]
 
 
-RULES = [_running, _complete, _hold, _due, _proof, _late]
+def _quality(jobs, rolls, conn, now):
+    """Quality problems whose follow-up date has come, or that nobody follows up. Also on jobs that are finished or gone.
+    The key has no colon: what follows one is a job's id (see the restore tool)."""
+    out = []
+    for p in QUALITY.waiting(conn, f"{now:%Y-%m-%d}"):
+        if not p["owner"]:
+            words = "Nobody is following up"
+        else:
+            words = f"{p['owner']} to follow up by {datetime.strptime(p['follow_up_by'], '%Y-%m-%d'):%m/%d}"
+        out.append({"key": f"quality-{p['id']}", "kind": "quality", "job_id": p["job_id"], "ticket": p["ticket"] or p["job_number"],
+                    "customer": p["customer"], "text": p["what"], "detail": _join(p["customer"], words),
+                    "action": {"type": "quality", "id": p["id"]}, "facts": _facts([p["id"], p["rev"]]),
+                    "due": p["follow_up_by"], "folder_path": None})
+    return out
+
+
+RULES = [_template, _running, _complete, _hold, _due, _proof, _quality, _late]
 
 
 def items(conn, now):
@@ -276,5 +310,7 @@ def split(conn, items, now):
         else:
             shown.append(i)
     for key in rows.keys() - live:
+        if key.startswith("template:") and not JTPL.looked():
+            continue                            # not compared yet since the start
         unhide(conn, key)
     return shown, hidden

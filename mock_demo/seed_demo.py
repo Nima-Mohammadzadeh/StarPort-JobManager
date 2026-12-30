@@ -1,6 +1,7 @@
 """Seeds the demo database through the app's own API (test client), so the data is realistic.
 A call the app refuses is printed as FAILED, and the script then ends with an error so it can't go unnoticed."""
 import json
+import datetime
 import io
 import os
 import sys
@@ -64,7 +65,7 @@ def ready(j, skip=()):
         c.patch(f"/api/jobs/{j}", json={"inlay_type": "Dogbone", "ribbon": "R110"})
     for l in lines:
         if not l["done"] and l["key"] != "layout" and l["key"] not in skip:
-            post(f"/api/jobs/{j}/ready", {"line": l["key"], "answer": d["rolls"][0]["epc_start"][-5:] if l["input"] else (l["options"] or [None])[-1], "done": True, "operator": "Dana"})
+            post(f"/api/jobs/{j}/ready", {"line": l["key"], "answer": "Priya" if l.get("second") else d["rolls"][0]["epc_start"][-5:] if l["input"] else (l["options"] or [None])[-1], "done": True, "operator": "Dana"})
 
 
 CHECKED = {"skip": "Already checked"}        # what a person sends when the ribbon and first tag were not checked in the app
@@ -138,6 +139,14 @@ note(ids[2], "Waiting on new artwork approval.", "Dana", imp=True)
 status(ids[3], "In Progress")
 for n in (1, 2, 3):
     roll(ids[3], n, "complete", "Priya")
+# The quality problem log: one open with its follow-up due, one nobody follows up, one fixed on a finished job.
+for body in (
+        {"job_id": b, "what": "Barcode too light to scan", "rolls": "4-6", "cause": "Darkness was set for the old ribbon",
+         "next_time": "Check darkness first", "owner": "Sam", "follow_up_by": datetime.date.today().isoformat()},
+        {"job_id": a, "what": "Two labels feed at once after a ribbon change", "rolls": "3"},
+        {"job_id": ids[3], "what": "Inlay on the wrong side", "rolls": "1", "cause": "Roll loaded face out", "status": "fixed",
+         "fix": "Roll 1 scrapped and run again with new serials", "next_time": "Look at the inlay side before roll 1", "owner": "Priya"}):
+    post("/api/problems", {**body, "operator": "Dana"})
 # Big jobs for Roll tracking's nested groups: 240 rolls over two database files (roll 121 crosses them), and 230 in one file.
 for title, tk, upc, qty, qdb, done in (("Shelf label, two files", "40190", "070847811169", 48000, 24100, 112),
                                        ("Carton label, one file", "40191", "078742013459", 46000, None, 34)):
@@ -177,7 +186,6 @@ for row in range(2, 214):
     wb.active.cell(row=row, column=2, value=36000291452)
 wb.save(path)
 # Bulk jobs so grouping, folding and scrolling can be judged with a realistic pile.
-import datetime
 import random
 random.seed(7)
 customers = ["Acme Apparel", "Northwind Retail", "Contoso Footwear", "Fabrikam Goods", "Tailspin Outdoor",
@@ -430,6 +438,19 @@ for cust, tk in (("Northwnd Retail", "40221"), ("Fabrikam Goods Inc", "40222"), 
     post("/api/jobs", {"customer": cust, "title": "Swing tag", "job_ticket": tk, "job_type": "special", "quantity": 500, "lpr": 250,
                        "label_size": "2 x 1", "created_by": "Dana"})
 post("/api/customer-names", {"name": "Tailspin Outdoors", "goes_by": "Tailspin Outdoor", "operator": "Dana"})
+
+# Training: Sam has shown everything, Alex is part way with one to practice, Jo is new. One work instruction changed, and Sam has signed it.
+crew = {p["name"]: p["id"] for p in post("/api/training/people", {"names": "Sam\nAlex\nJo", "who": "Dana"})["people"]}
+for name, items in (("Sam", "ticket load calibrate bartender first fault recovery jobmanager dcu"), ("Alex", "ticket load calibrate jobmanager")):
+    for item in items.split():
+        practice = name == "Alex" and item == "calibrate"
+        post(f"/api/training/people/{crew[name]}/signoffs", {
+            "item": item, "passed": not practice, "level": 2 if name == "Sam" else 1, "trainer": "Dana", "who": "Dana",
+            "done_on": f"{datetime.now() - timedelta(days=5):%Y-%m-%d}", "note": "Practice choosing gap or mark" if practice else ""})
+wi = post("/api/training/changes", {"which": "WI-ENC-504 Calibrate the media", "revision": "2.3", "who": "Dana",
+                                    "what": "Step 3 is new: clean the media sensor before you calibrate.\nThe rest is the same.",
+                                    "place": "The binder at the encoding desk, page 41"})["changes"][0]["id"]
+post(f"/api/training/changes/{wi}/sign", {"person_id": crew["Sam"], "who": "Sam"})
 
 if failed:
     sys.exit(f"{len(failed)} seed call(s) FAILED: {', '.join(failed)}")

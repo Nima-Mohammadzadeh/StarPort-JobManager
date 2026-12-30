@@ -59,6 +59,17 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Tools: Overtime sign-up. Each overtime day has a reason, and people sign up for a shift with their name and why they are working. The record keeps who signed up, who was taken off and when, and downloads for Excel.
 - New job and Edit job: a due date on a closed day gets a warning with the last working day before it. Use that day or keep the date. Batch add shows the same warning on the row. When only one shift is closed it says which one, and the day still counts as a working day. An overtime day can be the day it offers.
 - Jobs: Match schedule compares a schedule saved from Radius with the jobs here. It shows tickets with no job yet, quantities that differ and due dates that moved, with a button to open New job filled in, add the missing labels or use the new date. You say once which column is which.
+- Ready to run: **Compare** shows the job's template next to its approved proof, and **They match** closes the Template check. A job that has a proof and a template with a picture can't start until someone has compared them. It asks again when the template or the proof changes.
+- The same window warns when the template was changed after it was copied into the job, when there is a newer file for the label, or when the template's name has another UPC or size than the job.
+- Jobs say **First run** when the item was not found in Job Manager for that customer, and **Changed since last time** when its size, inlay or proof is not what it was on the last job.
+- Ready to run: those jobs get one more check, **First label**. Someone other than the person who printed the sample looks at it, and their name is saved. When someone works alone, QA looks at it: press **QA checked it**. It asks again when the size, inlay or proof changes. New jobs that haven't started yet get it too. Settings has a switch to turn it off.
+- Needs attention lists open jobs whose template was replaced after it was copied into the job. **Use new one** swaps in the new template and keeps the old copy in the job, under Files. The job and the template's own page show it too.
+- A job that has started is only warned, never swapped. If someone edited the job's copy by hand, the app says so and asks first. **Keep this copy** hides the warning until the template changes again.
+- Training: a new screen with each person on the encoding team, the nine hands-on sign-offs from the work instructions, who signed each one and when. New hires see what is left to learn.
+- Training: when a work instruction changes, send it to everyone to read and sign. A line at the top of the screen stays until the person named on that PC has signed, and you see who hasn't.
+- Quality problems: log what went wrong on a job, with photos, the rolls and serials affected, the cause, the fix and who follows up by when. The list is in Tools, Quality problems. You can also log one from a job's details or from a roll's notes.
+- New job shows what went wrong last time with the same UPC, customer or item code, and what to check first. So do the job's details and Roll tracking.
+- Needs attention lists a quality problem when its follow-up date comes, or when nobody is following it up.
 
 ### Changed
 - Proof builder: text made bigger or smaller on the label grows from its middle, so centered text stays centered.
@@ -70,6 +81,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - The first start after this update upgrades the database to version 19 and saves a copy of it first. 4.2.0 and older can't open the upgraded database.
 - Jobs list grouped by customer: the name opens the customer's page. The arrow and the rest of the bar still fold the group.
 - Needs attention: jobs due around a closed day show before it, and closed days don't count in how long a job has been on hold.
+- Adding a template to a job no longer overwrites a different file with the same name. The old one is kept in the Print folder, under _Previous versions.
+- Templates: the page opens as a short list with every template closed. Click one to open its picture, details and buttons right under it, and click it again to close it. **Previews** still shows the pictures as cards.
 
 ### Fixed
 - Settings, Inlays: the inlays that 4.2.0 listed twice, turned the other way or under a second name, are listed once. One that a job, a proof or the stock list uses stays, and so does one you changed. AD SONIC M830 has its drawing.
