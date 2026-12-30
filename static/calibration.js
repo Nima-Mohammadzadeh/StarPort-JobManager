@@ -27,7 +27,7 @@ function calLine(p) {
   const gone = x => `<button class="cal-x" onclick="calRemove(${x.id})" aria-label="Remove the calibration of ${esc(calWhen(x.made_at))} on ${esc(p.printer)}">Remove</button>`;
   return `<li><b>${esc(p.printer)}</b><div>${c
     ? `<div class="cal-facts">${calFacts(c).map(([k, v]) => `<span>${k} <b class="data">${esc(v)}</b></span>`).join('')}<small>Passed ${esc(calBy(c))} ${gone(c)}</small></div>${c.note ? `<p>${esc(c.note)}</p>` : ''}${c.other_size ? `<p class="cal-warn">That was on another label size${c.label_size ? ` (${esc(c.label_size)})` : ''}, so the tag position may differ.</p>` : ''}`
-    : f ? '' : '<span class="cal-none">Nothing saved yet for this inlay.</span>'}${f
+    : f ? '' : '<span class="calib-none">Nothing saved yet for this inlay.</span>'}${f
     ? `<p class="cal-warn">Did not pass ${esc(calBy(f))}${calFacts(f).length ? `: ${esc(calFacts(f).map(x => x.join(' ').toLowerCase()).join(', '))}` : ''}.${f.note ? ' ' + esc(f.note) : ''} ${gone(f)}</p>` : ''}</div></li>`;
 }
 function calInner() {
@@ -35,7 +35,7 @@ function calInner() {
   return `<div class="cal-h"><b>RFID calibration for ${esc(v.inlay)}</b><a class="help-q" href="#help/guide/calibration" title="Help for this box" aria-label="Help for this box">?</a>
       ${v.printers.some(p => p.passed) ? '<span class="cal-foot">Start from these settings, then run the calibration as usual.</span>' : ''}
       <button class="btn sm" onclick="calOpen()">Record calibration</button></div>
-    ${mine.length ? `<ul>${mine.map(calLine).join('')}</ul>` : '<p class="cal-none">Nothing saved yet. Record it when one passes, and the next job with this inlay shows it.</p>'}
+    ${mine.length ? `<ul>${mine.map(calLine).join('')}</ul>` : '<p class="calib-none">Nothing saved yet. Record it when one passes, and the next job with this inlay shows it.</p>'}
     ${others.length ? `<details><summary>Other printers (${others.length})</summary><ul>${others.map(calLine).join('')}</ul></details>` : ''}`;
 }
 const calBox = () => WORK.calibrations && WORK.rolls.length ? `<section class="cal" aria-label="RFID calibration">${calInner()}</section>` : '';
@@ -47,11 +47,11 @@ function calRefresh() {
 }
 
 /* ── The window ── */
-let CAL = null;
+let CALIB = null;
 const calLast = () => { const p = WORK && WORK.calibrations.printers.find(x => x.printer.toLowerCase() === $('#cal-printer').value.toLowerCase()); return p && p.passed; };
 function calOpen() {
   const j = WORK.job, using = calUsing();
-  CAL = {job: j.id};
+  CALIB = {job: j.id};
   $('#cal-sub').textContent = [WORK.calibrations.inlay, j.label_size, j.customer, j.job_ticket || j.job_number].filter(Boolean).join(' \u00b7 ');
   $('#cal-printer').innerHTML = '<option value="">Pick a printer</option>' + PRINTERS.printers.map(p => `<option>${esc(p)}</option>`).join('');
   $('#cal-printer').value = PRINTERS.printers.find(p => using.length && p.toLowerCase() === using[0].toLowerCase()) || '';
@@ -65,8 +65,8 @@ function calFill() {
   const c = calLast(); if (!c) return;
   $('#cal-antenna').value = c.antenna || ''; ['slide', 'position', 'settings'].forEach(k => { $('#cal-' + k).value = c[k] || ''; });
 }
-async function calSave() {
-  const btn = $('#cal-save'), r = document.querySelector('#ov-cal [name=cal-result]:checked'), who = $('#cal-name').value.trim(), id = CAL.job;
+async function calibSave() {
+  const btn = $('#cal-save'), r = document.querySelector('#ov-cal [name=cal-result]:checked'), who = $('#cal-name').value.trim(), id = CALIB.job;
   if (btn.disabled) return;
   $('#cal-msg').textContent = ''; btn.disabled = true;
   try {
@@ -86,4 +86,4 @@ async function calRemove(id) {
   catch (e) { toast(e.message, true); }
   if (WORK && WORK.job.id === job) await openWork(job, true);
 }
-$('#cal-printer').onchange = calSame; $('#cal-same').onclick = calFill; $('#cal-save').onclick = calSave; $('#cal-cancel').onclick = () => closeOv('ov-cal');
+$('#cal-printer').onchange = calSame; $('#cal-same').onclick = calFill; $('#cal-save').onclick = calibSave; $('#cal-cancel').onclick = () => closeOv('ov-cal');
