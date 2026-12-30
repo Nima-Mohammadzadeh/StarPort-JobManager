@@ -143,4 +143,6 @@ Each PC needs a one-time setup.
 1. Go to **Settings > This PC** and press **Download setup for this PC**.
 2. Run the file, then press **I've run the setup**.
 
+The host PC remembers it, so you don't press it again in another browser on the same PC.
+
 Until then, **Open folder** copies the path. Paste it into File Explorer.

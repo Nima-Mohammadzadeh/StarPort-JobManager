@@ -4227,6 +4227,7 @@ async function openFolder(id, path) {
 }
 /* Not the host PC: open through the Open folder helper if this PC has it, else copy the path. */
 async function openFolderElsewhere(path) {
+  if (localStorage.getItem('jm_helper') !== '1') await syncHelper();
   if (localStorage.getItem('jm_helper') === '1') {
     const hex = [...path].map(c => c.charCodeAt(0).toString(16).padStart(4, '0')).join('');
     window.location.href = 'jobmanager://open/' + hex;
@@ -5657,7 +5658,7 @@ async function loadSettings() {
   $('#s-operator').value = operator(); $('#s-btw').value = s.btw_template_dir; $('#s-pics').value = s.template_pictures_dir; $('#s-picbt').checked = s.template_pictures_bartender; $('#s-picmake').checked = s.template_pictures_make; picSwitch(); $('#s-prooflook').checked = s.proof_files_look; $('#s-ovg').value = s.default_overage_pct; $('#s-autoarch').value = s.auto_archive_hours; $('#s-autoarch-cx').checked = s.auto_archive_cancelled;
   $('#s-bdir').value = s.backup_dir; $('#s-bint').value = s.backup_interval_hours; $('#s-bkeep').value = s.backup_keep; $('#s-bauto').value = s.backup_auto ? '1' : '0';
   $('#s-printers').value = s.printers || ''; $('#s-encoders').value = s.encoders || '';
-  loadDataPanel(); loadBackups(); showHelperState(); showPrintState();
+  loadDataPanel(); loadBackups(); showHelperState(); syncHelper(); showPrintState();
   setSettingsSection(pref('setsec', 'data'));
 }
 /* Default name on this PC: kept in this browser only, saved as soon as the box is left. */
@@ -6619,7 +6620,21 @@ function showHelperState() {
     ? '<span class="pill st-complete">On for this PC</span> Open folder opens File Explorer here.'
     : '<span class="pill st-pending">Not set up on this PC</span> Open folder copies the path instead.';
 }
-function setHelper(on) { localStorage.setItem('jm_helper', on ? '1' : '0'); showHelperState(); toast(on ? 'Open folder will open Explorer on this PC' : 'Open folder will copy the path on this PC'); }
+function setHelper(on) {
+  localStorage.setItem('jm_helper', on ? '1' : '0'); showHelperState(); toast(on ? 'Open folder will open Explorer on this PC' : 'Open folder will copy the path on this PC');
+  api('/api/helper/this-pc', {method: 'POST', body: {on}}).catch(() => toast('Saved in this browser only. The host PC could not be reached.', true));
+}
+/* The host remembers each PC's answer, so another browser or the desktop shortcut's window doesn't ask again.
+   A browser set up before the host kept it hands its answer over the first time. */
+async function syncHelper() {
+  try {
+    let {on} = await api('/api/helper/this-pc');
+    if (on === null && localStorage.getItem('jm_helper') === '1') ({on} = await api('/api/helper/this-pc', {method: 'POST', body: {on: true}}));
+    if (on !== null) localStorage.setItem('jm_helper', on ? '1' : '0');
+    showHelperState();
+  } catch (_) {}                                        // what this browser already knows still works
+}
+syncHelper();
 
 /* ───────────────────────── roll sheet auto-print (per PC) ─────────────────────────
    A new job's roll tracking sheet prints by itself from a hidden frame. In the window opened by the

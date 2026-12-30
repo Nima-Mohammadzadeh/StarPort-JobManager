@@ -13,6 +13,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Fixed
+- Open folder: the host PC now remembers which PCs are set up, so another browser, the desktop shortcut's window or cleared browser data no longer asks you to confirm the setup again. PCs already set up are picked up the next time that browser opens Job Manager.
+
 ## [4.3.0] - 2026-12-29
 
 ### Added
