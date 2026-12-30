@@ -33,6 +33,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - A roll stopped for the Encoding Lead shows at the top of the job. It can't be resumed or completed until someone says what fixed it and who approved. What was tried is kept in the roll's details and the job's history.
 - Why rolls stopped: Printer problem is a new reason.
 - Each new job keeps a copy of its data files in Original data in the job folder. Jobs made before this update have no copy and start as before.
+- Roll tracking: a box above the rolls shows the last RFID calibration that passed for the job's inlay on each printer: antenna, slide position, tag position and the name the settings were saved under. **Record calibration** saves a new one. You still run the calibration.
 
 ### Changed
 - The first start after this update upgrades the database to version 19 and saves a copy of it first. 4.2.0 and older can't open the upgraded database.

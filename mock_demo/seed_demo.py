@@ -380,6 +380,12 @@ if up1:
          {"on": f"{datetime.now():%Y-%m-%d}", "by": "Kim Alvarez", "reference": "Email from Kim, new price line"}, headers={"X-Operator": "Dana"})
 print("proofs seeded")
 
+# RFID calibrations for the Dogbone inlay: one on the same label size, one on another, and one that didn't pass.
+for k, body in ((0, {"printer": "P1", "result": "pass", "antenna": "Internal", "slide": "3", "position": "1.25 in", "settings": "DOGBONE-1X2", "operator": "Sam"}),
+                (2, {"printer": "P2", "result": "pass", "antenna": "External", "position": "0.80 in", "settings": "DOGBONE-4X2", "operator": "Kim"}),
+                (0, {"printer": "P3", "result": "fail", "antenna": "Internal", "slide": "5", "note": "Red window twice", "operator": "Sam"})):
+    post("/api/calibrations", {"job_id": ids[k], **body})
+
 # Tools > Customer data sheets: one that a job uses.
 key = post("/api/custom-sheets", {"customer": "Northline Labs", "first_serial": 1201, "epc_column": "EPC", "operator": "Dana", "columns": [
     {"header": "Prefix", "type": "text", "value": "4E4C5200000000"}, {"header": "Serial", "type": "serial", "digits": 10, "base": "dec"},

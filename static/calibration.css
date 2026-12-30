@@ -1,0 +1,18 @@
+/* The RFID calibration box in Roll tracking and its window (static/calibration.js) */
+.cal{margin-bottom:10px;padding:9px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);font-size:13.5px;color:var(--ink)}
+.cal-h{display:flex;align-items:center;gap:8px}
+.cal-h .btn{margin-left:auto;flex:none}
+.cal ul{list-style:none;margin:4px 0 0;padding:0}
+.cal li{display:grid;grid-template-columns:minmax(80px,130px) minmax(0,1fr);gap:2px 12px;padding:4px 0;border-top:1px solid var(--line)}
+.cal li>b{overflow-wrap:anywhere}
+.cal p{margin:3px 0 0;overflow-wrap:anywhere}
+.cal small{font-size:12.5px;color:var(--ink-2)}
+.cal-facts{display:flex;flex-wrap:wrap;gap:2px 16px;align-items:baseline;color:var(--ink-2)}
+.cal-facts b{color:var(--ink);overflow-wrap:anywhere}
+.cal-none,.cal-foot{color:var(--ink-2)}
+.cal .cal-warn{color:var(--amber);font-weight:600}
+.cal summary{padding:4px 0 0;cursor:pointer;color:var(--ink-2)}
+.cal-x{padding:2px 4px;border:0;background:none;color:inherit;font:inherit;font-weight:400;text-decoration:underline;cursor:pointer}
+.cal-x:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:var(--r-sm)}
+.cal-res{display:flex;gap:18px;padding:4px 0;font-size:14px}
+.cal-res label{display:flex;align-items:center;gap:6px;min-height:32px;cursor:pointer}

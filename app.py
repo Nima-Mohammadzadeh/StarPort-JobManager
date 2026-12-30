@@ -83,6 +83,7 @@ from jobmanager.help import help_pages as HELP
 from jobmanager.help import help_store as HELP_STORE
 import update_check as UPDATES
 from jobmanager import compress as COMPRESS
+from jobmanager import calibrations as CAL
 
 APP_VERSION = "4.3.0"
 DEFAULT_TEMPLATE_DIR = r"Z:\3 Encoding and Printing Files\Master Templates"
@@ -284,6 +285,8 @@ def init_db(create=False):
         LOADS.init_schema(conn)              # what each printer was last given
         TROUBLE.init_schema(conn)            # and what went wrong on it
         CARE.init_schema(conn); CARE.begin(conn, now_str()); conn.commit()   # and when it was last cleaned
+        CAL.init_schema(conn)                # RFID calibrations that worked
+        conn.commit()
     print(f"  [DB]   ready (version {v}) → {DB_PATH}")
 
 
@@ -2251,8 +2254,9 @@ def api_job_detail(job_id):
         files = _list_files(job["folder_path"])
         load = LOADS.view(conn, job, rolls, additions, [f["name"] for f in files if f["folder"] == "Data"])
         problems = TROUBLE.for_job(conn, job_id)
+        cals = CAL.view(conn, job["inlay_type"], job["label_size"])
     RIBBON.with_ribbon(job)
-    return jsonify({"job": job, "proof": proof, "rolls": rolls, "notes": notes, "files": files, "load": load, "problems": problems,
+    return jsonify({"job": job, "calibrations": cals, "proof": proof, "rolls": rolls, "notes": notes, "files": files, "load": load, "problems": problems,
                     "total_qty": total, "additions": additions, "serial_ranges": ranges,
                     "end_serial": ranges[-1]["end"] if ranges else None,
                     "folder_exists": bool(job["folder_path"] and os.path.isdir(job["folder_path"]))})
@@ -2663,6 +2667,49 @@ def api_printer_cleaned():
 @app.route("/api/printers/cleaned/<int:cleaning_id>/undo", methods=["POST"])
 def api_printer_cleaned_undo(cleaning_id):
     return _care_write(lambda conn: (f"{CARE.undo(conn, cleaning_id, now_str()[:10])}: cleaning undone", actor()))
+
+
+@app.route("/api/calibrations", methods=["GET"])
+def api_calibrations():
+    """The RFID calibrations that worked for an inlay: ?inlay=...&size=... (calibrations.py). null without an inlay."""
+    with DB.connect() as conn:
+        return jsonify({"calibrations": CAL.view(conn, request.args.get("inlay"), request.args.get("size"))})
+
+
+@app.route("/api/calibrations", methods=["POST"])
+def api_calibration_save():
+    """Record an RFID calibration of a job's inlay on a printer."""
+    data = json_body()
+    who = text_of(data, "operator")[:40] or actor()
+    with DB.connect() as conn:
+        job = _load_job(conn, data["job_id"]) if type(data.get("job_id")) is int else None
+        if not job:
+            return err("Job not found", 404)
+        try:
+            row = CAL.record(conn, job, data, who, now_str(), [n for n in get_settings()["printers"].split("\n") if n.strip()])
+        except CAL.CalError as e:
+            return err(str(e), e.status)
+        how = CAL.words(row)
+        log_activity(conn, "calibration", job["id"], f"{job_label(job)}: RFID calibration {'passed' if row['result'] == 'pass' else 'did not pass'} "
+                     f"on {row['printer']} for {row['inlay']}" + (f" — {how}" if how else ""), who)
+        conn.commit()
+    return jsonify({"success": True, "id": row["id"]})
+
+
+@app.route("/api/calibrations/<int:cal_id>/remove", methods=["POST"])
+def api_calibration_remove(cal_id):
+    """Take back a calibration recorded by mistake."""
+    who = text_of(json_body(), "operator")[:40] or actor()
+    if not who:
+        return err("Enter your name.")
+    with DB.connect() as conn:
+        try:
+            row = CAL.remove(conn, cal_id)
+        except CAL.CalError as e:
+            return err(str(e), e.status)
+        log_activity(conn, "calibration", None, f"RFID calibration removed: {row['inlay']} on {row['printer']}, recorded {row['made_at'][:10]} by {row['made_by']}", who)
+        conn.commit()
+    return jsonify({"success": True})
 
 
 @app.route("/api/floor/config")
