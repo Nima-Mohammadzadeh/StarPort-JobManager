@@ -504,6 +504,8 @@ def edit_details(conn, proof_id, fields, who, now):
     for k, name in (("customer", "customer"), ("description", "desc"), ("client_item_code", "clientcode"), ("inlay", "inlay")):
         if k in changed:
             f[name] = new[k] or ""
+    if "inlay" in changed:
+        f["orient"] = "1"              # it was picked for the inlay before this one
     if "item" in changed:
         if new["kind"] != "item" and _upc_digits(new["item"]):
             f["upc"] = new["item"]

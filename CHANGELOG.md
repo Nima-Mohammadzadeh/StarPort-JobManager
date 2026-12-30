@@ -27,6 +27,14 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ### Fixed
 - Batch add: a row that wasn't created keeps its red note saying why. The note disappeared right away for anything but a repeated ticket.
 
+## [4.3.0] - 2026-12-29
+
+### Added
+- Proof builder: choose the inlay orientation, 1 (normal) or 2 (flipped). A flipped inlay is drawn upside down on the label and on the proof, and the proof names it instead of saying the orientation may vary.
+
+### Changed
+- Proof builder: the inlay behind the print is fainter, on the label and on the proof.
+
 ## [4.2.1] - 2026-12-29
 
 ### Changed
