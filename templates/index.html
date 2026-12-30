@@ -476,6 +476,12 @@ html[data-theme=dark] .bk-card,html[data-theme=dark] .bk-col,html[data-theme=dar
 .upd{margin:0 0 14px;padding:10px 14px;border:1px solid var(--amber);border-left-width:5px;border-radius:0 var(--r) var(--r) 0;background:var(--amber-soft);color:var(--amber-ink);font-size:13.5px}
 .upd-row{display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap}.upd-row b{font-size:14.5px}.upd-row .btn{margin-left:auto}
 .upd details{margin-top:4px}.upd summary{cursor:pointer;font-weight:600;width:max-content}.upd ul{margin:6px 0 2px;padding-left:20px;max-height:200px;overflow:auto}
+.ntc{display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap;margin:0 0 10px;padding:10px 14px;border:1px solid var(--accent);border-left-width:5px;border-radius:0 var(--r) var(--r) 0;background:var(--accent-soft);color:var(--ink);font-size:13.5px}
+.ntc b{font-size:15.5px;overflow-wrap:anywhere;min-width:0}.ntc .acts{margin-left:auto;display:flex;gap:8px;align-items:center}
+.ntc.seen{padding:4px 12px;border-color:var(--line);background:var(--surface)}.ntc.seen b{font-size:13.5px}.ntc.seen span{color:var(--muted)}
+.ntc-row{border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;margin-bottom:10px}
+.ntc-row b{display:block;font-size:14.5px;overflow-wrap:anywhere}.ntc-row dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px;margin:8px 0 0;font-size:13.5px}
+.ntc-row dt{color:var(--muted)}.ntc-row dd{margin:0;overflow-wrap:anywhere}.ntc-row .sub{color:var(--muted);font-size:12.5px}
 .jp-warn ul{margin:4px 0 8px;padding-left:18px}
 .toast.sticky{display:flex;align-items:center;gap:12px}
 .toast-x{flex:none;border:1px solid currentColor;background:transparent;color:inherit;border-radius:var(--r);padding:3px 10px;font-weight:600;cursor:pointer}
@@ -1567,7 +1573,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 :where(html[data-theme=dark]) .md mark,:where(html[data-theme=dark]) .hs-list mark{background:#7C5E10;color:var(--ink)}
 :where(html[data-theme=dark]) .md figure img{background:#fff}
 @media print{
-  body.print-help .sidenav,body.print-help header,body.print-help main>.view:not(#v-help),body.print-help #v-help>.bar,body.print-help .help-nav,body.print-help .hp-foot,body.print-help .ov,body.print-help .toast,body.print-help #notices{display:none!important}
+  body.print-help .sidenav,body.print-help header,body.print-help #notice-bar,body.print-help main>.view:not(#v-help),body.print-help #v-help>.bar,body.print-help .help-nav,body.print-help .hp-foot,body.print-help .ov,body.print-help .toast,body.print-help #notices{display:none!important}
   body.print-help .app{margin:0}
   body.print-help .help-layout{display:block}
   body.print-help .help-page{border:0;padding:0;max-width:none;background:#fff;color:#000}
@@ -1614,6 +1620,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 
 <main>
   <div class="upd" id="update-alert" role="status" hidden></div>
+  <div id="notice-bar" role="status"></div>
   <!-- Jobs -->
   <section class="view on" id="v-jobs">
     <div class="bar">
@@ -1924,6 +1931,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <button data-sec="pc" onclick="setSettingsSection('pc')">This PC</button>
       <button data-sec="look" onclick="setSettingsSection('look')">Appearance</button>
       <button data-sec="encoders" onclick="setSettingsSection('encoders')">Encoder names</button>
+      <button data-sec="notices" onclick="setSettingsSection('notices')">Notices</button>
       <button data-sec="stock" onclick="setSettingsSection('stock')">Stock list</button>
       <button data-sec="inlays" onclick="setSettingsSection('inlays')">Inlays</button>
       <button data-sec="shared" onclick="setSettingsSection('shared')">Shared settings</button>
@@ -2002,6 +2010,19 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <p class="d">One name per line. Encoders pick their name from this list in Roll tracking and New job, and it is recorded with what they do.</p>
       <label class="f">Encoder names<textarea class="i" id="s-encoders" rows="5" placeholder="Sam&#10;Ann"></textarea></label>
       <div style="display:flex;gap:8px;margin-top:10px"><button class="btn primary" onclick="saveEncoders()">Save names</button></div>
+    </div>
+    <div class="panel" data-sec="notices">
+      <h2>Notice on every screen</h2>
+      <p class="d">One line that shows at the top of Job Manager on every PC until the time you choose. Each person presses Got it, and you see here who has.</p>
+      <div class="stack">
+        <label class="f">Notice<input class="i" id="nt-body" maxlength="160" autocomplete="off" placeholder="Use the new AXR1 rolls from today"></label>
+        <div style="display:flex;gap:12px;flex-wrap:wrap">
+          <label class="f">Show until<select class="i" id="nt-for" onchange="ntPick()"><option value="0">End of today</option><option value="1">End of tomorrow</option><option value="7">A week from today</option><option value="">Pick a day and time…</option></select></label>
+          <label class="f" id="nt-at-f" hidden>Day and time<input class="i" type="datetime-local" id="nt-at"></label>
+          <label class="f">Your name<input class="i" id="nt-who" list="dl-names" maxlength="40" autocomplete="off"></label></div>
+        <div style="display:flex;gap:10px;align-items:center"><button class="btn primary" onclick="ntPost(this)">Show on every screen</button><span class="msg" id="nt-msg" role="alert"></span></div>
+      </div>
+      <div id="nt-list" aria-live="polite" style="margin-top:18px"></div>
     </div>
     <div class="panel" data-sec="pc">
       <h2>Open folder on this PC</h2>
@@ -5753,6 +5774,7 @@ function setSettingsSection(k) {
   if (k === 'stock') stockSearch();
   if (k === 'inlays') loadInlays();
   if (k === 'changes') loadSettingChanges();
+  if (k === 'notices') { $('#nt-who').value = operator(); loadNotices(); }
 }
 const picSwitch = () => { $('#s-picmake').disabled = !$('#s-picbt').checked; };
 async function saveShared(btn) {
@@ -7771,6 +7793,83 @@ function showUpdateAlert(server, update, onHost) {
   UPDATE_HTML = h; const el = $('#update-alert'); el.innerHTML = h; el.hidden = !h;
 }
 
+/* ───────────────────────── a notice on every screen ───────────────────────── */
+/* notice-bar-logic:start (tests/notice_bar_test.js runs this block) */
+const ntSame = (a, b) => { const k = v => String(v || '').trim().replace(/\s+/g, ' ').toLowerCase(); return !!k(a) && k(a) === k(b); };
+/* "today, 5:00 PM", "Fri, Jan 2, 5:00 PM". The end of a day leaves the time out: "the end of today". */
+function ntUntil(until, now = new Date()) {
+  const d = new Date(until.replace(' ', 'T')), next = new Date(now); next.setDate(now.getDate() + 1);
+  const day = d.toDateString() === now.toDateString() ? 'today' : d.toDateString() === next.toDateString() ? 'tomorrow'
+    : d.toLocaleDateString([], {weekday: 'short', month: 'short', day: 'numeric'});
+  return d.getHours() === 23 && d.getMinutes() === 59 ? `the end of ${day}` : `${day}, ${d.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'})}`;
+}
+/* Large until the person whose name is on this PC pressed Got it, then one quiet line: someone else may be at this PC next. */
+function ntBarHtml(list, me, esc, now) {
+  return (list || []).map(n => {
+    const mine = ntSame(n.by, me), read = n.seen.some(s => ntSame(s, me));
+    const other = me ? `<button class="btn sm quiet" onclick="ntSeen(${n.id}, true)">Not ${esc(me)}?</button>` : '';
+    const acts = mine ? `<button class="btn sm quiet" onclick="ntWho()">Who has seen it: ${n.seen.filter(s => !ntSame(s, n.by)).length}</button>`
+      : read ? `<span>${esc(me)} has seen this</span>${other}` : `${other}<button class="btn sm primary" onclick="ntSeen(${n.id})">Got it</button>`;
+    return `<div class="ntc${mine || read ? ' seen' : ''}"><b>${esc(n.body)}</b><span>${esc(n.by)}, until ${esc(ntUntil(n.until, now))}</span><span class="acts">${acts}</span></div>`;
+  }).join('');
+}
+/* notice-bar-logic:end */
+let NOTICES = null, NOTICE_HTML = '';
+function showNotices(list) {
+  const was = NOTICES; NOTICES = list || [];
+  const h = ntBarHtml(NOTICES, operator(), esc);
+  if (h !== NOTICE_HTML) { NOTICE_HTML = h; $('#notice-bar').innerHTML = h; }
+  if (!was) return;                            // the page just opened: the bar is in view
+  NOTICES.filter(n => !was.some(w => w.id === n.id) && !ntSame(n.by, operator())).forEach(n => notice(`Notice from ${n.by}`, n.body));
+  if (JSON.stringify(was) !== JSON.stringify(NOTICES) && ntOnScreen()) loadNotices();
+}
+const ntOnScreen = () => $('#v-settings').classList.contains('on') && pref('setsec', '') === 'notices';
+const ntRefresh = async () => showNotices((await api('/api/stamp')).notices);
+async function ntSeen(id, other = false) {
+  let who = operator();
+  if (other || !who) { who = await askName('Who has read the notice?', 'This also becomes the name on this PC.', ''); if (!who) return; }
+  try { await api(`/api/notices/${id}/seen`, {method: 'POST', body: {who}}); await ntRefresh(); } catch (e) { toast(e.message, true); }
+}
+function ntWho() { setPref('setsec', 'notices'); showView('settings'); setSettingsSection('notices'); }
+function ntPick() {
+  const pick = !$('#nt-for').value; $('#nt-at-f').hidden = !pick;
+  if (pick && !$('#nt-at').value) $('#nt-at').value = ntDay(1).slice(0, 10) + 'T17:00';
+}
+function ntDay(days) {
+  const d = new Date(), two = n => String(n).padStart(2, '0'); d.setDate(d.getDate() + days);
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T23:59:59`;
+}
+async function ntPost(btn) {
+  const who = $('#nt-who').value.trim(), msg = $('#nt-msg'), days = $('#nt-for').value; msg.textContent = '';
+  btn.disabled = true;
+  try {
+    await api('/api/notices', {method: 'POST', body: {body: $('#nt-body').value, until: days ? ntDay(+days) : $('#nt-at').value, who}});
+    rememberSigner(who); $('#nt-body').value = ''; toast('Showing on every screen within 15 seconds');
+    await ntRefresh();
+  } catch (e) { msg.textContent = e.message; } finally { btn.disabled = false; }
+}
+async function ntEnd(id) {
+  if (!await ask({title: 'Take this notice down?', text: 'It leaves every screen. You can still see here who pressed Got it.', ok: 'Take it down', danger: true})) return;
+  const who = operator() || await askName('Who is taking it down?'); if (!who) return;
+  try { await api(`/api/notices/${id}/end`, {method: 'POST', body: {who}}); await ntRefresh(); } catch (e) { toast(e.message, true); }
+}
+function ntRowHtml(n, on) {
+  const seen = n.seen.map(s => `<span title="${esc(s.seen_at.slice(0, 16))}">${esc(s.name)}</span>`).join(', ');
+  const when = on ? `until ${ntUntil(n.until)}` : `${day(n.posted_at)}, ${n.ended_at ? 'taken down by ' + n.ended_by : 'ended by itself'}`;
+  return `<div class="ntc-row"><div style="display:flex;gap:12px;align-items:flex-start"><div style="flex:1;min-width:0"><b>${esc(n.body)}</b><span class="sub">${esc(n.posted_by)}, ${esc(when)}</span></div>
+    ${on ? `<button class="btn sm" onclick="ntEnd(${n.id})">Take down</button>` : ''}</div>
+    <dl><dt>Got it (${n.seen.length})</dt><dd>${seen || 'Nobody yet'}</dd><dt>${on ? 'Not yet' : 'Did not press it'} (${n.waiting.length})</dt><dd>${esc(n.waiting.join(', ')) || 'Nobody'}</dd></dl></div>`;
+}
+async function loadNotices() {
+  const box = $('#nt-list');
+  try {
+    const d = await api('/api/notices');
+    box.innerHTML = '<h3>Showing now</h3>' + (d.showing.map(n => ntRowHtml(n, true)).join('') || '<p class="d">No notice is showing.</p>')
+      + '<p class="d">Not yet lists the names in Encoder names and anyone who used Job Manager in the last 14 days. Names come from each PC, so on a shared PC check the name before you press Got it.</p>'
+      + (d.earlier.length ? '<h3>Earlier</h3>' + d.earlier.map(n => ntRowHtml(n, false)).join('') : '');
+  } catch (e) { box.innerHTML = `<p class="d">${esc(e.message)}</p>`; }
+}
+
 /* ───────────────────────── live refresh ───────────────────────── */
 /* notice-logic:start */
 /* The stamp's third part is the newest activity id ("None" when there is none yet). */
@@ -7797,9 +7896,9 @@ async function announceChanges(since) {
 let NOTED = null;
 async function poll() {
   try {
-    const {stamp, serials, backup, proofs_open, version, update, can_update} = await api('/api/stamp');
+    const {stamp, serials, backup, proofs_open, version, update, can_update, notices} = await api('/api/stamp');
     newsCheck(stamp);
-    showUpdateAlert(version, update, can_update);
+    showUpdateAlert(version, update, can_update); showNotices(notices);
     showSerialStatus(serials); showBackupStatus(backup); proofsOpenCount(proofs_open || 0);
     let held = false;                                // something on screen could not be updated yet
     if (STAMP && stamp !== STAMP) {

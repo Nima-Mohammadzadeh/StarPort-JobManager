@@ -67,6 +67,7 @@ from jobmanager import epc_sample as SAMPLE
 from jobmanager import attention as ATTN
 from jobmanager import changes as AWAY
 from jobmanager import questions as ASK
+from jobmanager import notices as NOTICES
 from jobmanager.output.checklist_generator import generate_checklist_html
 from jobmanager.lists import CUSTOMERS, LABEL_SIZES, RIBBONS
 from jobmanager import stock_parts as STOCK
@@ -280,6 +281,8 @@ def init_db(create=False):
         CHANGES.init_schema(conn)
         ASK.init_schema(conn)                # questions on jobs
         SETLOG.init_schema(conn)             # who changed a setting
+        NOTICES.init_schema(conn)
+        conn.commit()
         CUSTOM.load_all(conn)                # customer data sheets set up in Tools
     print(f"  [DB]   ready (version {v}) → {DB_PATH}")
 
@@ -1504,12 +1507,57 @@ def api_stamp():
                                (SELECT COUNT(*) || ':' || IFNULL(MAX(hidden_at), '') FROM attention_hidden) h,
                                (SELECT IFNULL(MAX(id), 0) FROM proof_log) pl""").fetchone()
         proofs_open = PTODO.todo(conn, datetime.now())["total"]
+        notices = NOTICES.showing(conn, datetime.now())
     h = {**SS.health(), "registry_gaps": _registry_gap_count["n"]}
     return jsonify({"stamp": f"{r['c']}|{r['m']}|{r['a']}|{r['p']}|{r['h']}|{r['pl']}",
                     "proofs_open": proofs_open, "version": APP_VERSION, "update": UPDATES.available(),
-                    "can_update": can_update(),
+                    "can_update": can_update(), "notices": notices,
                     "serials_ok": h["registry_ok"] and not h["conflicts"], "serials": h,
                     "backup": backup_health()})
+
+
+# ── A notice on every screen (notices.py) ─────────────────────────────────────
+def _notice_write(fn):
+    """Run fn(conn, who, now), which returns the words for the activity list or None, and commit."""
+    who = text_of(json_body(), "who") or actor() or ""
+    try:
+        with DB.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            words = fn(conn, who, datetime.now())
+            if words:
+                log_activity(conn, "notice", None, words, who)
+            conn.commit()
+    except NOTICES.NoticeError as e:
+        return err(str(e), e.status)
+    return jsonify({"success": True})
+
+
+@app.route("/api/notices")
+def api_notices():
+    encoders = get_settings()["encoders"].split("\n")
+    with DB.connect() as conn:
+        return jsonify(NOTICES.listing(conn, encoders, datetime.now()))
+
+
+@app.route("/api/notices", methods=["POST"])
+def api_notice_post():
+    data = json_body()
+    return _notice_write(lambda conn, who, now: "Notice on every screen: "
+                         + NOTICES.post(conn, text_of(data, "body"), text_of(data, "until"), who, now)["body"])
+
+
+@app.route("/api/notices/<int:nid>/seen", methods=["POST"])
+def api_notice_seen(nid):
+    """Got it."""
+    return _notice_write(lambda conn, who, now: NOTICES.got_it(conn, nid, who, now))
+
+
+@app.route("/api/notices/<int:nid>/end", methods=["POST"])
+def api_notice_end(nid):
+    def end(conn, who, now):
+        n = NOTICES.take_down(conn, nid, who, now)
+        return f"Notice taken down: {n['body']}" if n else None
+    return _notice_write(end)
 
 
 # ══════════════════════════════════════════════════════════════════════════════

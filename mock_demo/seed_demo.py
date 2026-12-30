@@ -347,5 +347,12 @@ post("/api/jobs", {"customer": "Northline Labs", "title": "Sample kit label", "j
 post("/api/jobs", {"customer": "Northline Labs", "title": "Reagent label", "job_ticket": "40193", "job_type": "special",
                    "quantity": 1000, "lpr": 300, "label_size": "2 x 1", "created_by": "Dana"})
 
+# A notice on every screen: Sam and Lee have pressed Got it.
+nt_end = f"{datetime.now() + timedelta(days=3):%Y-%m-%d}T17:00"
+post("/api/notices", {"body": "Use the new AXR1 rolls from today", "until": nt_end, "who": "Dana"})
+nt_id = c.get("/api/notices").get_json()["showing"][0]["id"]
+for name in ("Sam", "Lee"):
+    post(f"/api/notices/{nt_id}/seen", {"who": name})
+
 if failed:
     sys.exit(f"{len(failed)} seed call(s) FAILED: {', '.join(failed)}")

@@ -231,6 +231,20 @@ Nothing here creates a job.
 
 The first serial is the last number the customer ever used, plus 1. Check their last sheet or proof first.
 
+### Tell everyone something {#notices}
+
+A notice is one line at the top of every screen on every PC, such as "Use the new AXR1 rolls from today".
+
+1. Open **Settings > Notices** and write the line.
+2. Choose how long it shows, enter your name and press **Show on every screen**. It is on every open PC within 15 seconds.
+3. The same page lists who pressed **Got it** and who hasn't. **Take down** removes the notice early.
+
+**When you see a notice:** read it and press **Got it**. It then shrinks to one line and stays until its time is up, so the next person at that PC can read it too.
+
+Got it counts for the name set on that PC. If that isn't you, press **Not (name)?** and enter yours.
+
+Up to three notices can show at once. A notice can't be changed: take it down and write a new one, so nobody has pressed Got it on words they didn't read.
+
 ### Settings {#settings}
 
 Mostly for the Encoding Lead.
@@ -242,6 +256,7 @@ Mostly for the Encoding Lead.
 | This PC | Your name, roll sheet printing and Open folder setup |
 | Appearance | Themes |
 | Encoder names | The names encoders pick in Roll tracking and New job |
+| Notices | A line that shows at the top of every PC, and who has seen it |
 | Stock list | Item codes with their label size and inlay |
 | Inlays | Every inlay with its antenna drawing for proofs, and the label size it fits. Find one by name |
 | Shared settings | Templates folder, default overage and when jobs archive |
