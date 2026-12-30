@@ -63,6 +63,7 @@ import host_stop
 from jobmanager import ready as READY
 from jobmanager import epc_sample as SAMPLE
 from jobmanager import attention as ATTN
+from jobmanager import orders as ORDERS
 from jobmanager.output.checklist_generator import generate_checklist_html
 from jobmanager.lists import CUSTOMERS, LABEL_SIZES, RIBBONS
 from jobmanager import stock_parts as STOCK
@@ -1358,6 +1359,19 @@ def ensure_rolls(conn, job: dict) -> list:
 @app.route("/")
 def index():
     return render_template("index.html", version=APP_VERSION)
+
+
+@app.route("/orders")
+def orders_page():
+    """Where is my order? The look-only page for other teams."""
+    return render_template("orders.html")
+
+
+@app.route("/api/orders")
+def api_orders():
+    """What /orders shows. orders.py picks what other teams may see; send nothing from here that it left out."""
+    with DB.connect() as conn:
+        return jsonify(ORDERS.search(conn, request.args.get("q", "")[:120], clean_po, datetime.now()))
 
 
 @app.route("/favicon.ico")

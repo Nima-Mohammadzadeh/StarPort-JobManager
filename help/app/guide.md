@@ -207,6 +207,20 @@ Nothing here creates a job.
 
 The first serial is the last number the customer ever used, plus 1. Check their last sheet or proof first.
 
+### Where is my order? {#orders}
+
+A page for Customer Service, Scheduling and Sales, so they can look instead of calling.
+
+1. Open **Tools > Where is my order?** on any PC except the host PC.
+2. Press **Copy address** and send it to them. They can bookmark it.
+3. They type a PO, ticket or customer.
+
+They see if it is waiting for a proof, printing (14 of 24 rolls done), on hold, or finished, and when it is due. The page checks again every minute.
+
+- For a hold they see the reason you picked and the date. The hold's note, who it is waiting on, job notes, names, folders and serials are not shown.
+- **Finished** means encoding is done. Shipping isn't tracked in Job Manager.
+- The page can't change anything, but it isn't a lock. Nobody signs in to Job Manager, so anyone who has its main address can open the full app.
+
 ### Settings {#settings}
 
 Mostly for the Encoding Lead.

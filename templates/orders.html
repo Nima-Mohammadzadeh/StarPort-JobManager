@@ -1,0 +1,118 @@
+{# Where is my order? The look-only page for other teams (jobmanager/orders.py). It only ever reads /api/orders,
+   and it has no link into the rest of the app. It follows the PC's own light or dark setting. #}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where is my order?</title>
+<style>
+/* The Light and Dark colors of templates/index.html */
+:root{
+  color-scheme:light;
+  --canvas:#DAE0E3; --surface:#F4F6F7; --field:#FCFDFD; --track:#D3DBDF; --line:#C9D2D6; --line-strong:#73858C;
+  --ink:#1C2B30; --muted:#4B5D64; --accent:#0F766E;
+  --blue:#1F5690; --blue-soft:#E3EEF9; --green:#25682B; --green-soft:#E3F2E4; --amber:#7A4700; --amber-soft:#FCEFD2;
+  --violet:#5E48A8; --violet-soft:#ECE8F7; --red:#A32B25;
+}
+@media (prefers-color-scheme:dark){:root{
+  color-scheme:dark;
+  --canvas:#0B1619; --surface:#122126; --field:#122126; --track:#25393F; --line:#243A41; --line-strong:#5D7A84;
+  --ink:#E4EEEF; --muted:#8FA6AB; --accent:#2DB3A6;
+  --blue:#6AAEEB; --blue-soft:#14293D; --green:#6FCB77; --green-soft:#14301B; --amber:#E8B04E; --amber-soft:#35290F;
+  --violet:#A895E8; --violet-soft:#241E3D; --red:#F08178;
+}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;font:16px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;color:var(--ink);background:var(--canvas)}
+main{max-width:820px;margin:0 auto;padding:40px 20px 60px}
+h1{font-size:26px;line-height:1.2;margin:0 0 4px}
+p{margin:0}
+.sub{color:var(--muted)}
+input{width:100%;margin:18px 0 0;padding:13px 14px;font:inherit;font-size:18px;color:inherit;background:var(--field);border:1px solid var(--line-strong);border-radius:6px}
+input::placeholder{color:var(--muted);opacity:1}
+input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#say{margin:14px 0 10px;color:var(--muted);min-height:23px}
+#say.bad{color:var(--red);font-weight:600}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+li{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+.top{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between}
+h2{font-size:17px;margin:0;overflow-wrap:anywhere}
+.pill{font-weight:650;font-size:15px;padding:3px 11px;border-radius:999px}
+.running{background:var(--blue-soft);color:var(--blue)} .done{background:var(--green-soft);color:var(--green)}
+.waiting{background:var(--amber-soft);color:var(--amber)} .hold{background:var(--violet-soft);color:var(--violet)}
+.cancelled{background:var(--track);color:var(--ink)}
+.why{margin-top:8px;font-weight:600}
+.bar{height:8px;border-radius:4px;background:var(--track);margin:11px 0 2px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--blue)}
+.facts{margin-top:6px;color:var(--muted);font-size:15px;overflow-wrap:anywhere}
+.late{color:var(--red);font-weight:650}
+footer{margin-top:26px;color:var(--muted);font-size:14px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Where is my order?</h1>
+  <p class="sub" id="how">Type a PO, ticket or customer. You can look here, but nothing can be changed.</p>
+  <input id="q" type="search" autocomplete="off" autofocus maxlength="120" placeholder="PO, ticket or customer" aria-label="PO, ticket or customer" aria-describedby="how">
+  <p id="say" role="status"></p>
+  <ul id="list"></ul>
+  <footer>Finished means the encoding team is done with it. Shipping isn't tracked here.</footer>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+/* orders-logic:start (tests/orders_test.js runs this block) */
+function day(iso, thisYear) {
+  const d = new Date(iso + 'T12:00:00');
+  return isNaN(d) ? '' : d.toLocaleDateString('en-US', d.getFullYear() === thisYear ? {month: 'short', day: 'numeric'} : {month: 'short', day: 'numeric', year: 'numeric'});
+}
+function orderCard(o, year) {
+  const facts = [
+    o.due && (o.late ? `<span class="late">Was due ${day(o.due, year)}</span>` : `Due ${day(o.due, year)}`),
+    o.finished && `Finished ${day(o.finished, year)}`,
+    o.proof && esc(o.proof) + (o.proof_date ? ` ${day(o.proof_date, year)}` : ''),
+  ], what = [o.item && esc(o.item), o.quantity && `${o.quantity.toLocaleString('en-US')} label${o.quantity === 1 ? '' : 's'}`, o.label_size && esc(o.label_size), o.upc && `UPC\u00a0${esc(o.upc)}`];
+  const line = parts => { const have = parts.filter(Boolean); return have.length ? `<p class="facts">${have.join(' · ')}</p>` : ''; };
+  return `<li><div class="top"><h2>${o.po ? `PO ${esc(o.po)}, ` : ''}${esc(o.customer)}</h2><span class="pill ${esc(o.kind)}">${esc(o.where)}</span></div>
+    ${o.hold ? `<p class="why">${o.hold.reason ? `Reason: ${esc(o.hold.reason)}` : 'No reason given yet'}${o.hold.since ? `, since ${day(o.hold.since, year)}` : ''}</p>` : ''}
+    ${o.rolls ? `<div class="bar" role="img" aria-label="${o.rolls_done} of ${o.rolls} rolls done"><i style="width:${Math.round(100 * o.rolls_done / o.rolls)}%"></i></div>` : ''}
+    ${o.hold && o.rolls ? `<p class="facts">${o.rolls_done} of ${o.rolls} rolls done</p>` : ''}
+    ${line([`Ticket ${esc(o.ticket)}`, ...facts])}${line(what)}</li>`;
+}
+function foundText(r, q, time) {
+  if (!r.total) return `Nothing found for "${q}". Check the number, or try the customer's name.`;
+  const n = r.total === 1 ? '1 order' : `${r.total.toLocaleString('en-US')} orders`;
+  return (r.total > r.orders.length ? `Showing the first ${r.orders.length} of ${n}. Type more to narrow it down.` : n + '.') + ` Updated ${time}.`;
+}
+/* orders-logic:end */
+let asked = 0, updated = '', shownFor = '';
+function say(text, bad) { $('say').textContent = text; $('say').classList.toggle('bad', !!bad); }
+async function look() {
+  const q = $('q').value.trim(), mine = ++asked;
+  history.replaceState(null, '', q ? '?q=' + encodeURIComponent(q) : location.pathname);
+  if (q !== shownFor) { $('list').innerHTML = ''; updated = ''; shownFor = q; }      // never one order's answer under another's number
+  if (q.length < 2) { say(q ? 'Type at least 2 letters or numbers.' : ''); return; }
+  if (!updated) say('Looking…');
+  try {
+    const res = await fetch('/api/orders?q=' + encodeURIComponent(q));
+    if (!res.ok) throw new Error(res.status);
+    const r = await res.json();
+    if (mine !== asked) return;
+    updated = new Date().toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'});
+    $('list').innerHTML = r.orders.map(o => orderCard(o, new Date().getFullYear())).join('');
+    say(foundText(r, q, updated));
+  } catch (e) {
+    if (mine === asked) say("Job Manager isn't answering right now." + (updated ? ` This is how it was at ${updated}.` : ' It will try again by itself.'), true);
+  }
+}
+let wait;
+$('q').addEventListener('input', () => { clearTimeout(wait); asked++; wait = setTimeout(look, 250); });
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(wait); look(); $('q').select(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) look(); });
+setInterval(() => { if (!document.hidden) look(); }, 60000);
+$('q').value = new URLSearchParams(location.search).get('q') || '';
+if ($('q').value) look();
+</script>
+</body>
+</html>
