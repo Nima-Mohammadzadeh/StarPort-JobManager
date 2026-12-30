@@ -1,8 +1,8 @@
 # Job Manager 4.3.0 — encoding team edition
 
 One host PC runs the app. Everyone else uses it in a browser at `http://<host PC name>:5050`.
-Other teams can look up an order at `http://<host-ip>:5050/orders`. That page can't change anything, but it is not a lock: nobody signs in, so the full app is open to anyone who has its address.
 The Job Manager window on the host PC shows this address. It stays the same when the host PC's IP address changes, so bookmark it instead of the IP.
+Other teams can look up an order at `http://<host PC name>:5050/orders`. That page can't change anything, but it is not a lock: nobody signs in, so the full app is open to anyone who has its address.
 The full guide (how it works, where everything is stored, how it compares with the old
 app, and a test checklist) is the separate **Job Manager 3.0 documentation**.
 
