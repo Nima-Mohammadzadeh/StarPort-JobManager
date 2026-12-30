@@ -21,6 +21,7 @@ Rules it never breaks
     chosen for jobs, and proofs only the backup has are added.
   • The stock list, Help tips (with their photos and history), page feedback and "Later" reminders
     here now are kept, whatever is chosen for jobs. What only the backup has is added.
+  • A customer's item list here now is kept as it is. A list only the backup has is added.
   • Customer data sheets set up in Tools here now are kept. One only the backup has is added,
     retired if there are any here.
   • Before changing anything it copies the current database, registry, previews and
@@ -61,6 +62,7 @@ import custom_sheets as CUSTOM                 # noqa: E402
 from jobmanager.output.generators import DATA_SHEETS             # noqa: E402
 from jobmanager import stock_parts as STOCK                          # noqa: E402
 from jobmanager import customer_names as NAMES                       # noqa: E402
+from jobmanager import customer_items as ITEMS                       # noqa: E402
 import migrations as MIG                       # noqa: E402
 from jobmanager.help import help_store as HELP_STORE                # noqa: E402
 import backup                                  # noqa: E402
@@ -611,6 +613,7 @@ def _build_db(tmp, keep, plan):
         CUSTOM.init_schema(new)                   # the customer data sheets set up in Tools and the Help tips are made
         HELP_STORE._ensure(new)                   # when first used, not by a migration
         NAMES.init_schema(new)                    # joined customer names: made at every start
+        ITEMS.init_schema(new)
         if plan["current_readable"]:
             cur = sqlite3.connect(config.DB_PATH); cur.row_factory = sqlite3.Row
         kept = []
@@ -641,6 +644,7 @@ def _build_db(tmp, keep, plan):
             _restore_activity(cur, new, id_map, keep or not plan["conflict"])
             _restore_reminders(cur, new, id_map)
             _restore_stock(cur, new)
+            ITEMS.restore(cur, new)
             _restore_help(cur, new)
             NAMES.restore(cur, new)
             proofs_added = _restore_proofs(cur, new, kept)

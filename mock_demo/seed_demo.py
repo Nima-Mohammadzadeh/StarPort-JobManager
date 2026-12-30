@@ -357,6 +357,14 @@ for cust, tk in (("Northwnd Retail", "40221"), ("Fabrikam Goods Inc", "40222"), 
                        "label_size": "2 x 1", "created_by": "Dana"})
 post("/api/customer-names", {"name": "Tailspin Outdoors", "goes_by": "Tailspin Outdoor", "operator": "Dana"})
 
+# Tools > Customer items: made-up lists. Hang tag has everything it needs; the red one has never run.
+post("/api/customer-items/import", {"customer": "Northwind Retail", "operator": "Dana", "file_name": "Northwind items.xlsx",
+     "columns": {"upc": "UPC", "description": "Description", "label_size": "Size", "inlay": "Inlay"}, "rows": [
+         {"upc": "036000291452", "description": "Hang tag RFID", "label_size": "2 x 3", "inlay": "Monza R6"},
+         {"upc": "614141007349", "description": "Hang tag, blue", "label_size": "2 x 3", "inlay": "Dogbone"},
+         {"upc": "614141007356", "description": "Hang tag, red", "label_size": "2 x 3", "inlay": "Dogbone"},
+         {"upc": "036000200034", "description": "Shelf talker", "label_size": "4 x 2", "template": "Not made yet.btw"}]})
+
 if failed:
     sys.exit(f"{len(failed)} seed call(s) FAILED: {', '.join(failed)}")
 

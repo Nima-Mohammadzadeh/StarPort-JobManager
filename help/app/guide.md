@@ -58,7 +58,7 @@ The button at the top left goes back to the screen you came from.
 ### Create a job {#new-job}
 
 1. Press **New job**.
-2. Fill in the ticket details. A stock item code fills in the label size and inlay. **Ribbon** is automatic from the material and label size. Pick a colored ribbon or **Other** only when the job needs it.
+2. Fill in the ticket details. If the customer has an [item list](#help/guide/customer-items), pick the item under **From their item list** and it fills in the UPC and the rest. A stock item code fills in the label size and inlay. **Ribbon** is automatic from the material and label size. Pick a colored ribbon or **Other** only when the job needs it.
 3. Type the UPC and leave serials on **Automatic: next free**. For a case label, type the 14-digit GTIN instead. No UPC? Pick **Special: no UPC**.
 4. Leave **EPC filter value** on **1 - item sold at checkout**, unless the customer asks for another. A case label is usually **2 - full case**.
 5. Check the BarTender template it picked.
@@ -278,6 +278,22 @@ They see if it is waiting for a proof, printing (14 of 24 rolls done), on hold, 
 - For a hold they see the reason you picked and the date. The hold's note, who it is waiting on, job notes, names, folders and serials are not shown.
 - **Finished** means encoding is done. Shipping isn't tracked in Job Manager.
 - The page can't change anything, but it isn't a lock. Nobody signs in to Job Manager, so anyone who has its main address can open the full app.
+
+### Customer items {#customer-items}
+
+A list of what a customer orders, so New job can fill itself in, even the first time an item runs.
+
+1. Open **Tools**, then **Customer items**, and press **Import a list**.
+2. Type the customer and choose their Excel or CSV file. Or copy the rows and paste them.
+3. Check which column is which. Only the UPC is required. The app remembers your answer for that customer.
+4. Look at what is new, what changes and which lines can't be used. Then press **Save**.
+
+In New job, type the customer and pick the item under **From their item list**. Typing a UPC that is on the list fills in the blank fields too.
+
+- What you typed stays, unless you pick an item. A size, inlay or template on the item list comes before the stock list, the UPC match and the last job.
+- **Not on the item list** means the UPC may be wrong. Check the number on the ticket. If it's right, press **Add it to the list**. You can still create the job.
+- Import the list again when the customer sends a new one. A blank cell keeps what was there. Items missing from the new file stay, unless you tick the box to remove them.
+- **Open** shows each item and what it still needs, such as a proof or a template.
 
 ### Settings {#settings}
 

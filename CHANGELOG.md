@@ -23,6 +23,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - One name per customer, in Tools, Customer names. It lists customer names that look like the same company and you pick the one to use. New job, search and the customer lists use it from then on. You can also join two names yourself, and undo any of it.
 - Jobs: press a data file under Files to look inside it: its first and last rows, how many rows it has and its serials. It only reads, so there is no need to open the file in Excel. **Download a copy** is in the same window.
 - Where is my order? A look-only page at `/orders` for Customer Service, Scheduling and Sales: type a PO, ticket or customer and see where it is, how many rolls are done, and why it is on hold. Copy its address in Tools > Where is my order?
+- Tools: Customer items. Import a customer's items from Excel or CSV: UPC, description, label size, inlay, item code, template and proof. You say which column is which, and see what will change before it is saved.
+- New job: pick an item from the customer's list and it fills in, even the first time it runs. A UPC that isn't on their list gets a warning, here and in Batch add. Customers without a list work as before.
 
 ### Changed
 - Jobs list grouped by customer: the name opens the customer's page. The arrow and the rest of the bar still fold the group.

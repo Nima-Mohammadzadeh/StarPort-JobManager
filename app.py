@@ -72,6 +72,8 @@ from jobmanager import orders as ORDERS
 from jobmanager.output.checklist_generator import generate_checklist_html
 from jobmanager.lists import CUSTOMERS, LABEL_SIZES, RIBBONS
 from jobmanager import stock_parts as STOCK
+from jobmanager import customer_items as ITEMS
+from jobmanager import table_file as TABLE
 from jobmanager import ribbon as RIBBON
 import custom_sheets as CUSTOM
 from jobmanager import data_rolls as DATA_ROLLS
@@ -279,6 +281,8 @@ def init_db(create=False):
         v = MIG.version(conn)
         CUSTOM.load_all(conn)                # customer data sheets set up in Tools
         NAMES.load(conn)                     # customer names a person joined
+        conn.commit()
+        ITEMS.init_schema(conn)
         conn.commit()
     print(f"  [DB]   ready (version {v}) → {DB_PATH}")
 
@@ -620,6 +624,8 @@ def _read_new_job(data) -> SimpleNamespace:
             raise refuse("That proof no longer exists. Choose another.", 400)
         if "proof_id" not in data and not upc:          # batch add: the one used for this item last time
             s.proof_id = PJOBS.remembered(conn, s.customer, s.part)
+        elif "proof_id" not in data:                    # ... or the one the customer's item list names
+            s.proof_id = ITEMS.proof_id(conn, s.customer, upc)
     s.kind = "standard" if upc else data_sheet          # what gets encoded: "standard", a data sheet, or None
     return s
 
@@ -1621,9 +1627,10 @@ def api_proof_for_job():
     """What New job shows about the proof before the job is made."""
     a = request.args
     upc = a.get("upc", "").strip()
+    upc, picked = upc if validate_upc(upc)["valid"] else "", a.get("proof_id", type=int)
     with DB.connect() as conn:
-        return jsonify(PJOBS.state(conn, datetime.now(), upc if validate_upc(upc)["valid"] else "", a.get("customer", ""), a.get("part", ""),
-                                   a.get("proof_id", type=int)))
+        listed = ITEMS.proof_id(conn, a.get("customer", ""), upc) if upc and not picked and "skip_list" not in a else None
+        return jsonify({**PJOBS.state(conn, datetime.now(), upc, a.get("customer", ""), a.get("part", ""), picked or listed), "listed": bool(listed)})
 
 
 @app.route("/api/proofs/<int:pid>")
@@ -2241,7 +2248,7 @@ def api_batch_create():
         if not row.get("template_id") and not row.get("no_template"):
             m = match_templates_fresh(text_of(row, "upc"), text_of(row, "customer"),
                                       text_of(row, "label_size"), text_of(row, "part_number"))
-            if m["auto_id"] and m["confidence"] in ("upc", "history"):
+            if m["auto_id"] and m["confidence"] in ("list", "upc", "history"):
                 row["template_id"] = m["auto_id"]
                 picked = next(c["file_name"] for c in m["candidates"] if c["id"] == m["auto_id"])
         if isinstance(row.get("confirm_same_order"), list):      # already asked about, together with the rows above it
@@ -3823,6 +3830,96 @@ def api_stock_import():
     return jsonify(res)
 
 
+# ── Each customer's items (customer_items.py) ────────────────────────────────
+@app.route("/api/customer-items")
+def api_customer_items():
+    """Every customer with a list. With customer=: that customer's items, or {"list": null} when they have none."""
+    with DB.connect() as conn:
+        if "customer" in request.args:
+            return jsonify({"list": ITEMS.items(conn, request.args["customer"])})
+        return jsonify({"lists": ITEMS.lists(conn)})
+
+
+@app.route("/api/customer-items/read", methods=["POST"])
+def api_customer_items_read():
+    """The table in a file, or in copied rows (JSON text), and which column is likely which. Saves nothing."""
+    f = request.files.get("file")
+    try:
+        table = TABLE.read_file(f.read(TABLE.MOST_BYTES + 1), ITEMS.FIELDS) if f else TABLE.read_text(json_body().get("text"), ITEMS.FIELDS)
+    except TABLE.TableError as e:
+        return err(e.args[0])
+    except Exception:                            # a damaged or password-protected workbook
+        app.logger.exception("A customer's item list could not be read")
+        return err("Couldn't read that file. Check it opens in Excel and isn't password-protected.")
+    customer = request.form.get("customer") if f else text_of(json_body(), "customer")
+    with DB.connect() as conn:
+        was = ITEMS.saved_columns(conn, customer)
+    return jsonify({"table": table, **TABLE.columns(table, ITEMS.FIELDS, was)})
+
+
+def _items_rows(data):
+    rows = data.get("rows")
+    if not isinstance(rows, list) or not rows or not all(isinstance(r, dict) for r in rows):
+        raise ITEMS.ItemError("There are no lines under the headings.")
+    if len(rows) > TABLE.MOST_ROWS:
+        raise ITEMS.ItemError(f"Import at most {TABLE.MOST_ROWS:,} lines at a time.")
+    return rows
+
+
+@app.route("/api/customer-items/check", methods=["POST"])
+def api_customer_items_check():
+    """What an import would add and change. Saves nothing."""
+    data = json_body()
+    try:
+        with DB.connect() as conn:
+            return jsonify(ITEMS.compare(conn, data.get("customer"), _items_rows(data)))
+    except ITEMS.ItemError as e:
+        return err(e.args[0], e.status)
+
+
+def _items_change(change, message):
+    """Run one change to the customers' items and log it under the name that was typed."""
+    data = json_body()
+    who = (text_of(data, "operator") or actor() or "")[:40]
+    try:
+        with DB.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            out = change(conn, data, who)
+            log_activity(conn, "items", None, message(out), who)
+            conn.commit()
+    except ITEMS.ItemError as e:
+        return err(e.args[0], e.status)
+    return jsonify({"success": True, **out})
+
+
+@app.route("/api/customer-items/import", methods=["POST"])
+def api_customer_items_import():
+    return _items_change(lambda c, d, who: ITEMS.import_rows(c, d.get("customer"), _items_rows(d), d.get("columns"), text_of(d, "file_name"), who,
+                                                             now_str(), d.get("remove_absent") is True),
+                         lambda r: f"{r['customer']} item list imported: {r['added']} added, {r['changed']} changed, {r['removed']} removed")
+
+
+@app.route("/api/customer-items", methods=["POST"])
+def api_customer_item_add():
+    return _items_change(lambda c, d, who: ITEMS.save_item(c, d, who, now_str()), lambda r: f"{r['customer']} item list: {r['upc']} added")
+
+
+@app.route("/api/customer-items/<int:item_id>", methods=["PATCH"])
+def api_customer_item_change(item_id):
+    return _items_change(lambda c, d, who: ITEMS.save_item(c, d, who, now_str(), item_id), lambda r: f"{r['customer']} item list: {r['upc']} changed")
+
+
+@app.route("/api/customer-items/<int:item_id>", methods=["DELETE"])
+def api_customer_item_remove(item_id):
+    return _items_change(lambda c, d, who: ITEMS.remove_item(c, item_id, who, now_str()), lambda r: f"{r['customer']} item list: {r['upc']} removed")
+
+
+@app.route("/api/customer-items", methods=["DELETE"])
+def api_customer_items_remove():
+    return _items_change(lambda c, d, who: ITEMS.remove_list(c, text_of(d, "customer"), who, now_str()),
+                         lambda r: f"{r['customer']} item list removed ({r['items']} items)")
+
+
 # ── Priority list ─────────────────────────────────────────────────────────────
 def _bump_priority(conn):
     conn.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('priority_version', ?)", (now_str(),))
@@ -3947,6 +4044,7 @@ def copy_template(tid, job_dir, job_number):
 # Master Templates are named "<Customer>_<UPC or NoUPC>_<label size>.btw" (the team's naming), "<Customer> - <UPC>.btw" or
 # "<Customer> - <size / description>.btw". The UPC decides; customer, size, part #
 # and what was used last time for this UPC break ties and cover the rest.
+# A template named on the customer's item list (customer_items.py) comes before all of these.
 _GENERIC = {"label", "labels", "products", "product", "master", "file", "inc", "llc", "co",
             "corp", "company", "the", "group", "solutions", "systems", "system", "tech", "and"}
 
@@ -3988,6 +4086,8 @@ def match_templates(upc="", customer="", label_size="", part_number="", limit=8)
     c_norms, c_tok = {_norm(n) for n in called} - {""}, set().union(*map(_tokens, called))
     with DB.connect() as conn:
         rows = [dict(r) for r in conn.execute("SELECT id, name, file_path FROM btw_templates WHERE active=1")]
+        listed = (ITEMS.find(conn, customer, upc) if upc else None) or {}      # the template the customer's item list names
+        named = ITEMS.stem(listed.get("template"))
         used_upc, used_cust = {}, {}
         if upc or customer:
             for r in conn.execute("""SELECT upc, customer, template_path FROM jobs
@@ -4031,6 +4131,8 @@ def match_templates(upc="", customer="", label_size="", part_number="", limit=8)
                 score += 15; why.append("Used before for this customer")
             if "master file" in stem.lower():
                 score += 5
+        if named and stem.strip().lower() == named:
+            score += 400; why.insert(0, "Item list")
         if score >= 20 and why:
             out.append({"id": t["id"], "name": t["name"], "file_path": t["file_path"],
                         "file_name": fname, "score": score, "reasons": why})
@@ -4054,7 +4156,7 @@ def match_templates(upc="", customer="", label_size="", part_number="", limit=8)
         top = out[0]
         tied = len(out) > 1 and out[1]["score"] == top["score"]
         if top["score"] >= 150:
-            confidence = "upc" if top["reasons"][0].startswith("UPC") else "history"
+            confidence = "list" if "Item list" in top["reasons"] else "upc" if top["reasons"][0].startswith("UPC") else "history"
             ambiguous = tied
             auto = None if tied else top["id"]
         elif top["score"] >= 70 and not tied:
