@@ -23,6 +23,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ### Changed
 - Adding a template to a job no longer overwrites a different file with the same name. The old one is kept in the Print folder, under _Previous versions.
+- Templates: the page opens as a short list with every template closed. Click one to open its picture, details and buttons right under it, and click it again to close it. **Previews** still shows the pictures as cards.
 
 ## [4.3.0] - 2026-12-29
 

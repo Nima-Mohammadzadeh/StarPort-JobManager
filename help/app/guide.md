@@ -187,7 +187,7 @@ Don't have a detail yet? Tick **Waiting on customer** and press **Save draft**. 
 
 ### Templates {#templates}
 
-Search for a BarTender template by customer, UPC or name, or pick a customer on the left. Templates show as pictures, newest first, each with the date it was last changed. **List** shows the same templates as rows.
+Search for a BarTender template by customer, UPC or name, or pick a customer on the left. Templates are listed newest first, each with the date it was last changed. They all start closed: click one to open its picture, details and buttons under it, and click it again to close it. **Previews** shows the same templates as pictures.
 
 Name templates **Customer_UPC_LabelSize**, or **Customer_NoUPC_LabelSize** when there is no UPC (for example Shopify_NoUPC_1.764x0.719). The customer list is read from the part before the first underscore. Files whose name has no customer go under **Other**.
 
