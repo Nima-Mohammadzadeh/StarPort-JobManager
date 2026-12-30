@@ -67,6 +67,13 @@ test('inlays come from the list, and bring their size', () => {
   assert.match(errs(one(row(1, {inlay: 'EOS-999'}))), /not on the Inlays list/);
   assert.match(one(row(1, {inlay: 'EOS-430', size: 'L'})).warns[0].msg, /fits size S, not L/);
 });
+test('another inlay than the design goes back to the normal orientation and says so', () => {
+  const d = design({inlay: 'EOS-430', orient: '2'}); d.size = 'S';
+  const w = one(row(1, {inlay: 'AD Sonic M830'}), d);
+  assert.strictEqual(w.spec.fields.orient, '1'); assert.match(w.warns.map(x => x.msg).join(), /orientation went back to 1/);
+  assert.strictEqual(one(row(1, {size: 'L'}), d).spec.fields.orient, '1');
+  const same = one(row(1, {inlay: 'EOS-430'}), d); assert.deepStrictEqual([same.spec.fields.orient, same.warns], ['2', []]);
+});
 test("text typed on the design with its item in it gets the row's", () => {
   const d = design({bctype: 'qr', bcsrc: 'text', bctext: `https://x.com/${UPC[0]}?i=134-A`, notes: 'Made in USA', xtra: JSON.stringify([{id: 'x1', k: 'item', t: '134-A'}, {id: 'x2', k: 'bc', ty: 'c128', t: UPC[0]}, {id: 'x3', k: 'desc', t: 'Made in USA'}])});
   const w = one(row(1), d);
