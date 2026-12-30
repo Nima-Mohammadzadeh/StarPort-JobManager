@@ -14,7 +14,8 @@ app, and a test checklist) is the separate **Job Manager 3.0 documentation**.
    - `database` and `serial_registry` blank = next to `app.py` on the host.
 3. **New install only:** double-click `new_install.bat` once. It makes the empty database.
 4. Double-click `run.bat`. It installs the Python packages it needs the first time, then opens the Job Manager window, which
-   starts the app. Press **Put a shortcut on the desktop** there and use that shortcut from then on.
+   starts the app. The first time, it also puts a **Job Manager** icon on the desktop. Use that icon from then on.
+   On the other PCs, open Settings > This PC and press **Put the icon on this PC's desktop**.
    The window can be closed with the app left running; opening it again finds the app. Its messages are under **Show details**.
    `set JM_CONSOLE=1` before `run.bat` starts the app in a command window instead, as it did before.
 5. In Settings, set the **Backup folder** on the share. It also turns on the serial journal.

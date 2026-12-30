@@ -204,19 +204,44 @@ class OneWindow:
             self.server.close()
 
 
+# "Job Manager" on the desktop. A shortcut of that name that isn't ours, such as the silent printing one, is left alone.
+# JM_REFRESH: only bring ours up to date, for when Python or this folder moved. One that was deleted stays deleted.
 _SHORTCUT = r"""$ErrorActionPreference = 'Stop'
-$s = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Desktop')) 'Job Manager Host.lnk'))
-$s.TargetPath = $env:JM_TARGET; $s.Arguments = '"' + $env:JM_SCRIPT + '"'; $s.WorkingDirectory = $env:JM_ROOT
-$s.IconLocation = $env:JM_ICON; $s.Description = 'Starts Job Manager on this PC'; $s.Save()"""
+$desk = if ($env:JM_DESKTOP) { $env:JM_DESKTOP } else { [Environment]::GetFolderPath('Desktop') }
+$shell = New-Object -ComObject WScript.Shell
+foreach ($name in 'Job Manager', 'Job Manager Host') {
+  $file = Join-Path $desk "$name.lnk"
+  $there = Test-Path $file
+  $s = $shell.CreateShortcut($file)
+  if ($there -and $s.Arguments -notmatch 'launcher\.py') { continue }
+  if ($env:JM_REFRESH -and -not $there) { continue }
+  $s.TargetPath = $env:JM_TARGET; $s.Arguments = '"' + $env:JM_SCRIPT + '"'; $s.WorkingDirectory = $env:JM_ROOT
+  $s.IconLocation = $env:JM_ICON; $s.Description = 'Starts Job Manager on this PC'; $s.Save()
+  break
+}"""
 
 
-def make_shortcut(root):
+def make_shortcut(root, refresh=False):
     env = dict(os.environ, JM_TARGET=python(windowed=True), JM_SCRIPT=os.path.join(root, "launcher.py"), JM_ROOT=root,
-               JM_ICON=os.path.join(root, "static", "brand", "jobmanager.ico"))
+               JM_ICON=os.path.join(root, "static", "brand", "jobmanager.ico"), JM_REFRESH="1" if refresh else "")
     r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", _SHORTCUT], env=env, stdin=subprocess.DEVNULL,
                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, creationflags=NO_WINDOW)
     if r.returncode:
         raise update.UpdateError("Windows did not make the shortcut.\n" + r.stdout.decode("utf-8", "replace").strip()[-300:])
+
+
+def first_shortcut(root, folder):
+    """The icon appears by itself the first time this window opens, once. True when it was made now."""
+    made = os.path.join(folder, "desktop-icon-made")
+    again = os.path.exists(made)
+    try:
+        make_shortcut(root, refresh=again)
+        if not again:
+            with open(made, "w", encoding="utf-8"):
+                pass
+        return not again
+    except (update.UpdateError, OSError):                   # the app matters more; it is tried again next time
+        return False
 
 
 # ── The window ────────────────────────────────────────────────────────────────
@@ -294,7 +319,8 @@ class Window:
         self.more = self.link(row, "Show details", self.details)
         self.more.pack(side="left")
         if os.name == "nt":
-            self.link(row, "Put a shortcut on the desktop", self.shortcut).pack(side="right")
+            self.icon = self.link(row, "Put the icon on the desktop", self.shortcut)
+            self.icon.pack(side="right")
         self.text = scrolledtext.ScrolledText(body, width=72, height=14, font=("Consolas" if os.name == "nt" else "DejaVu Sans Mono", 9),
                                               bg=SOFT, fg=INK, relief="flat", state="disabled", wrap="word")
         self.show_state()
@@ -307,13 +333,15 @@ class Window:
 
     def link(self, parent, text, do):
         return self.tk.Button(parent, text=text, command=do, font=(self.font, 9, "underline"), relief="flat", bd=0, padx=0, pady=2,
-                              highlightthickness=0, cursor="hand2", bg=PAPER, fg=TEAL, activebackground=PAPER, activeforeground="#0B5A54")
+                              highlightthickness=0, cursor="hand2", bg=PAPER, fg=TEAL, disabledforeground=MUTED, activebackground=PAPER, activeforeground="#0B5A54")
 
     # Everything slow runs on another thread and comes back through self.events, because only this thread may draw.
     def run(self, start=True):
         self.one.listen(self.heard)
         self.work("Starting", self._first if start else self._settings)
         threading.Thread(target=self._watch, daemon=True).start()
+        if os.name == "nt":
+            threading.Thread(target=self._icon, daemon=True).start()
         self.root.after(100, self.drain)
         self.root.mainloop()
 
@@ -330,6 +358,10 @@ class Window:
     def _first(self):
         self.host.read_settings()
         self.host.start()
+
+    def _icon(self):
+        if first_shortcut(self.host.root, os.path.dirname(self.host.log)):
+            self.events.put(("icon", None))
 
     def _watch(self):
         while not self.closing:
@@ -364,6 +396,8 @@ class Window:
                 self.forward()
                 if value == "start":
                     self.work("Starting", self._first)
+            elif kind == "icon":
+                self.icon.config(text="The Job Manager icon is on your desktop", state="disabled")
             elif kind == "done":
                 problem, then, now = value
                 self.busy = ""
@@ -456,7 +490,7 @@ class Window:
 
     def shortcut(self):
         self.work("Making the shortcut", lambda: make_shortcut(self.host.root),
-                  lambda: self.box.showinfo("Job Manager", "Job Manager Host is on the desktop. Use it to start Job Manager.", parent=self.root))
+                  lambda: self.box.showinfo("Job Manager", "The Job Manager icon is on the desktop. Use it to start Job Manager.", parent=self.root))
 
     def forward(self):
         self.root.deiconify()

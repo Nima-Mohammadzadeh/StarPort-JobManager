@@ -1951,8 +1951,10 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <h2>Address that stays the same</h2>
       <p class="d">This address uses the host PC's name, so it keeps working when that PC's IP address changes. Bookmark it on each PC.</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a id="address-link" style="font-weight:600;color:var(--accent)"></a>
-        <button class="btn" onclick="copyAndSay(META.address, 'Address copied', 'address')">Copy address</button></div>
+        <button class="btn" onclick="copyAndSay(META.address, 'Address copied', 'address')">Copy address</button>
+        <a class="btn primary" id="address-icon" href="/helper/desktop-icon.cmd">Put the icon on this PC's desktop</a></div>
       <div id="address-state" class="helper-state" style="margin-top:10px" aria-live="polite"></div>
+      <p class="d" id="address-how" style="margin:10px 0 0">The button downloads a small file. Run it once. Windows may warn about a downloaded file; choose More info, then Run anyway.</p>
     </div>
     <div class="panel" data-sec="pc" id="autoprint-panel">
       <h2>Print roll sheets when a job is created</h2>
@@ -6698,6 +6700,7 @@ async function showAddress() {
   const a = $('#address-link'), say = opens => { const [cls, word, text] = addressState(url, location.href, opens);
     $('#address-state').innerHTML = `<span class="pill ${cls}">${esc(word)}</span> ${esc(text)}`; return word; };
   a.textContent = url; a.href = url;
+  $('#address-icon').hidden = $('#address-how').hidden = ['localhost', '127.0.0.1'].includes(location.hostname);      // the host PC's icon comes from its Job Manager window
   if (say(null) !== 'Checking') return;
   /* no-cors: the page can't read the answer, only that one came. */
   try { await fetch(url + '/api/stamp', {mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(8000)}); say(true); }

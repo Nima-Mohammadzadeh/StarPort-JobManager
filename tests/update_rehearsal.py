@@ -166,6 +166,8 @@ def main(base, versions):
     os.environ.update(JM_NO_BROWSER="1", NO_PROXY="127.0.0.1", no_proxy="127.0.0.1",
                       PYTHONIOENCODING="utf-8")               # output goes to a file here, not to a window
     root = os.path.join(os.path.abspath(base), "Job Manager")                     # a space, as on many PCs
+    os.environ["JM_DESKTOP"] = os.path.join(os.path.abspath(base), "desktop")      # not this PC's own desktop
+    os.makedirs(os.environ["JM_DESKTOP"])
     os.makedirs(root)                                                            # must be new: never an install that exists
     customers = os.path.join(os.path.abspath(base), "customers")
     os.makedirs(customers)
@@ -206,6 +208,11 @@ def main(base, versions):
         check("the app is running again, on the new version", running(root, new))
         if WINDOWS and new == NEW:
             check("run.bat opened the Job Manager window", window_open(root))
+            for _ in range(30):
+                if os.listdir(os.environ["JM_DESKTOP"]):
+                    break
+                time.sleep(1)
+            check("the Job Manager icon is on the desktop", os.listdir(os.environ["JM_DESKTOP"]) == ["Job Manager.lnk"])
         n, serial = n + 1, serial + 100
         check("the next job continues the serials", job(n) == serial)
         check("the earlier jobs are there", len(ask("/api/jobs")["jobs"]) == n)

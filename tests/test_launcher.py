@@ -157,3 +157,50 @@ def test_nothing_is_left_in_the_app_folder(host):
 def test_loading_it_does_not_load_the_app():
     code = "import sys, launcher; sys.exit(bool({'app', 'config', 'db', 'tkinter'} & set(sys.modules)))"
     assert subprocess.run([sys.executable, "-c", code], cwd=source.conftest.SRC).returncode == 0
+
+
+# ── The desktop icon ──────────────────────────────────────────────────────────
+def test_the_icon_is_made_once_and_not_put_back(L, monkeypatch, tmp_path):
+    calls = []
+    monkeypatch.setattr(L, "make_shortcut", lambda root, refresh=False: calls.append(refresh))
+    assert L.first_shortcut("root", str(tmp_path)) is True
+    assert L.first_shortcut("root", str(tmp_path)) is False
+    assert calls == [False, True]                   # after the first time it is only kept up to date
+
+
+def test_an_icon_that_could_not_be_made_is_tried_again(L, monkeypatch, tmp_path):
+    def fail(*a, **k):
+        raise L.update.UpdateError("no")
+    monkeypatch.setattr(L, "make_shortcut", fail)
+    assert L.first_shortcut("root", str(tmp_path)) is False
+    monkeypatch.setattr(L, "make_shortcut", lambda *a, **k: None)
+    assert L.first_shortcut("root", str(tmp_path)) is True
+
+
+def shortcut(path, **change):
+    """What a .lnk holds, or make one."""
+    sets = "".join(f"$s.{k} = '{v}'; " for k, v in change.items())
+    code = (f"$s = (New-Object -ComObject WScript.Shell).CreateShortcut('{path}'); {sets}" + ("$s.Save()" if change else
+            "$s.TargetPath; $s.Arguments; $s.IconLocation"))
+    return subprocess.run(["powershell", "-NoProfile", "-Command", code], capture_output=True, text=True, check=True).stdout.splitlines()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows shortcuts")
+def test_the_real_icon_on_windows(L, monkeypatch, tmp_path):
+    desk = tmp_path / "desk top"
+    desk.mkdir()
+    monkeypatch.setenv("JM_DESKTOP", str(desk))
+    icon = desk / "Job Manager.lnk"
+    root = str(tmp_path / "Job Manager")
+    L.make_shortcut(root, refresh=True)
+    assert os.listdir(desk) == []                   # deleted on purpose: not put back
+    L.make_shortcut(root)
+    L.make_shortcut(root)
+    assert os.listdir(desk) == ["Job Manager.lnk"]
+    target, args, image = shortcut(icon)
+    assert os.path.basename(target).lower() in ("pythonw.exe", "python.exe")
+    assert args == '"' + os.path.join(root, "launcher.py") + '"' and "jobmanager.ico" in image
+    shortcut(icon, Arguments="--kiosk-printing --app=http://x/")            # someone else's shortcut of that name
+    L.make_shortcut(root)
+    assert sorted(os.listdir(desk)) == ["Job Manager Host.lnk", "Job Manager.lnk"]
+    assert "--kiosk-printing" in shortcut(icon)[1]

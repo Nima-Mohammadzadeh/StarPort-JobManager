@@ -14,7 +14,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 ## [Unreleased]
 
 ### Added
-- Job Manager has its own window on the host PC instead of a command window: whether it is running, the address for other PCs, and buttons to open, stop, restart and update it. `run.bat` opens it, and it can put a shortcut on the desktop. Stopping lets saves finish first. Closing the window can leave Job Manager running.
+- Job Manager has its own window on the host PC instead of a command window: whether it is running, the address for other PCs, and buttons to open, stop, restart and update it. `run.bat` opens it. Stopping lets saves finish first. Closing the window can leave Job Manager running.
+- A Job Manager icon on the desktop. The host PC gets it by itself the first time the Job Manager window opens, and it starts the app. Other PCs get it with **Put the icon on this PC's desktop** in Settings > This PC.
 - A logo, on the window, the browser tab, the side menu and the desktop shortcuts.
 - One address that stays the same: `http://<host PC name>:5050` keeps working when the host PC's IP address changes. The Job Manager window shows it, and Settings > This PC shows it with a check that it opens on that PC.
 - `config.ini` `[server]` `address` for a name IT gives the app. Blank uses the host PC's name.

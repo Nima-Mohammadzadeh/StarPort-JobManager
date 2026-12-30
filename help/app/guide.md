@@ -215,7 +215,7 @@ Mostly for the Encoding Lead.
 |---|---|
 | Backups | Back up now, check the latest backup, and the schedule |
 | Printers | Printer names for Roll tracking |
-| This PC | Your name, the address to bookmark, roll sheet printing and Open folder setup |
+| This PC | Your name, the address and desktop icon, roll sheet printing and Open folder setup |
 | Appearance | Themes |
 | Encoder names | The names encoders pick in Roll tracking and New job |
 | Stock list | Item codes with their label size and inlay |

@@ -40,7 +40,7 @@ from jobmanager.output.generators import (decode_epc, validate_upc, production_q
                         generate_db_files, generate_go2_files, generate_cdo_files, generate_seq_files, DATA_SHEETS, GO2_SHEET, CDO_SHEET, SEQ_SHEET_KEYS, SEQ_FORMATS,
                         sheet_customer, qc_file_name, roll_plan_seq, read_go2_epcs, GO2_PREFIX, VENTURE_SHEET, VENTURE_PREFIX, CDO_EPC_LEN, go2_file_names, sheet_size_error, EPC_FILTERS, DEFAULT_FILTER, epc_filter, filter_text, generate_qc_sheet, qc_html, _safe_name, safe_folder_name, sheet_for_customer, sheet_columns)
 import db as DB
-from jobmanager import address as APPADDR
+from jobmanager import address as APPADDR, desktop_icon as ICONS
 from jobmanager.job_build import Build, Stop, refuse
 import migrations as MIG
 import serial_registry as R
@@ -3415,20 +3415,8 @@ def helper_installer():
                     headers={"Content-Disposition": "attachment; filename=JobManager-OpenFolder-setup.cmd"})
 
 
-_PRINT_SHORTCUT_PS = r'''$ErrorActionPreference = 'Stop'
-$url = '__URL__'
-$lasting = '__LASTING__'
-if ($lasting) {
-  try {
-    $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec 10 -Uri "$lasting/api/stamp"
-    if ($r.StatusCode -eq 200 -and "$($r.Content)" -match '"stamp"') {
-      $url = "$lasting/?silentprint=1"
-      Write-Host "The shortcut opens $lasting, which stays the same."
-    }
-  } catch { }
-  if (-not $url.StartsWith("$lasting/")) { Write-Host "$lasting did not open on this PC, so the shortcut keeps the address you use now." }
-}
-$exe = @(
+# After desktop_icon.FIND_ADDRESS, which leaves the address in $url.
+_PRINT_SHORTCUT_PS = r'''$exe = @(
   "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",
   "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe",
   "$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
@@ -3436,21 +3424,21 @@ $exe = @(
   "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe"
 ) | Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $exe) { throw 'Neither Microsoft Edge nor Google Chrome was found on this PC.' }
-$dir = Join-Path $env:LOCALAPPDATA 'JobManager\PrintWindow'
+$dir = Join-Path $dir 'PrintWindow'
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 $a = "--user-data-dir=`"$dir`" --kiosk-printing --no-first-run --no-default-browser-check --app=$url"
-$lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Job Manager.lnk'
+$lnk = Join-Path $desk 'Job Manager.lnk'
 $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+if ($s.Arguments -match 'launcher\.py') {
+  $lnk = Join-Path $desk 'Job Manager Printing.lnk'      # the host PC's own icon starts the app: leave it
+  $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+}
 $s.TargetPath = $exe
 $s.Arguments = $a
-$s.IconLocation = "$exe,0"
-try {
-  $ico = Join-Path $env:LOCALAPPDATA 'JobManager\jobmanager.ico'
-  Invoke-WebRequest -UseBasicParsing -TimeoutSec 10 -Uri ($url -replace '/\?.*$', '/favicon.ico') -OutFile $ico
-  $s.IconLocation = "$ico,0"
-} catch { }
+$s.IconLocation = if (Test-Path $ico) { "$ico,0" } else { "$exe,0" }
 $s.Description = 'Job Manager: roll tracking sheets print straight to the default printer'
 $s.Save()
+Remove-Item (Join-Path $desk 'Job Manager.url') -ErrorAction SilentlyContinue      # the plain icon, so there is only one
 Write-Host "Shortcut made on the desktop: $lnk"
 try {
   $p = (Get-CimInstance Win32_Printer -Filter 'Default=TRUE' | Select-Object -First 1).Name
@@ -3461,31 +3449,34 @@ Start-Process -FilePath $exe -ArgumentList $a
 '''
 
 
+def _setup_address():
+    """(the address this PC uses now, the lasting one to try there). On the host PC only the first."""
+    host = request.host if re.fullmatch(r"[A-Za-z0-9.\-]+(:\d{1,5})?|\[[0-9A-Fa-f:]+\](:\d{1,5})?", request.host or "") \
+        else f"localhost:{PORT}"
+    on_host = host.split(":")[0].lower() in ("localhost", "127.0.0.1")
+    return f"http://{host}", "" if on_host else APPADDR.lasting(ADDRESS, HOST, PORT)
+
+
 @app.route("/helper/print-shortcut.cmd")
 def helper_print_shortcut():
     """One-time, per-PC setup (no admin rights): a desktop shortcut that opens Job Manager in its own
     Edge (or Chrome) window with silent printing on, so the roll tracking sheet printed when a job is
     created goes straight to this PC's default printer with no print dialog. The window has its own
     browser profile because the silent-printing switch is ignored by a browser that is already open."""
-    host = request.host if re.fullmatch(r"[A-Za-z0-9.\-]+(:\d{1,5})?|\[[0-9A-Fa-f:]+\](:\d{1,5})?", request.host or "") \
-        else f"localhost:{PORT}"
-    # The PC running the setup tries the host PC's name, and only uses it if Job Manager answers there.
-    on_host = host.split(":")[0].lower() in ("localhost", "127.0.0.1")
-    ps = _PRINT_SHORTCUT_PS.replace("__URL__", f"http://{host}/?silentprint=1") \
-        .replace("__LASTING__", "" if on_host else APPADDR.lasting(ADDRESS, HOST, PORT))
-    enc = base64.b64encode(ps.encode("utf-16-le")).decode("ascii")
-    lines = ["@echo off",
-             "echo Making the Job Manager shortcut for this PC (roll sheets print without a dialog)...",
-             f"powershell -NoProfile -ExecutionPolicy Bypass -EncodedCommand {enc}",
-             "if errorlevel 1 (echo Setup failed. & pause & exit /b 1)",
-             "echo.",
-             "echo Done. From now on, open Job Manager with the Job Manager shortcut on the desktop.",
-             "echo Close other Job Manager tabs. Enter your name once in that window.",
-             "echo To undo it, delete the shortcut.",
-             "echo.",
-             "pause"]
-    return Response("\r\n".join(lines) + "\r\n", mimetype="application/octet-stream",
+    url, lasting = _setup_address()
+    body = ICONS.cmd(ICONS.script(_PRINT_SHORTCUT_PS, url, lasting, "?silentprint=1"),
+                     "Making the Job Manager shortcut for this PC (roll sheets print without a dialog)...",
+                     ["Done. From now on, open Job Manager with the Job Manager shortcut on the desktop.",
+                      "Close other Job Manager tabs. Enter your name once in that window.", "To undo it, delete the shortcut."])
+    return Response(body, mimetype="application/octet-stream",
                     headers={"Content-Disposition": "attachment; filename=JobManager-PrintShortcut-setup.cmd"})
+
+
+@app.route("/helper/desktop-icon.cmd")
+def helper_desktop_icon():
+    """One-time, per-PC setup: the Job Manager icon on the desktop, opening it in that PC's usual browser."""
+    return Response(ICONS.open_cmd(*_setup_address()), mimetype="application/octet-stream",
+                    headers={"Content-Disposition": "attachment; filename=JobManager-DesktopIcon-setup.cmd"})
 
 
 @app.route("/api/jobs/<int:job_id>/open-folder", methods=["POST"])
