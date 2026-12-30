@@ -1546,6 +1546,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 }
 </style>
 <link rel="stylesheet" href="/static/proofs/builder.css">
+<link rel="stylesheet" href="/static/calibration.css">
 <script src="/static/proofs/label-engine.js"></script>
 <script src="/static/proofs/label-fonts.js"></script>
 </head>
@@ -2302,6 +2303,27 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
   <div class="m-head"><h2 id="rb-title"></h2><a class="help-q" href="#help/guide/ready" title="Help for this screen" aria-label="Help for this screen">?</a></div>
   <div class="m-body stack" id="rb-body"></div>
   <div class="m-foot"><button class="btn" id="rb-hold">Put on hold</button><button class="btn primary" id="rb-close">Close</button></div>
+</div></div>
+
+<!-- An RFID calibration, to start from next time (static/calibration.js) -->
+<div class="ov" id="ov-cal"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="cal-title">
+  <div class="m-head"><h2 id="cal-title">Record RFID calibration</h2><a class="help-q" href="#help/guide/calibration" title="Help for this screen" aria-label="Help for this screen">?</a></div>
+  <div class="m-body stack">
+    <p id="cal-sub" style="margin:0;color:var(--ink-2);font-size:13.5px"></p>
+    <label class="f">Printer<select class="i" id="cal-printer"></select></label>
+    <div role="radiogroup" aria-labelledby="cal-rl"><span class="f" id="cal-rl">Result</span><div class="cal-res">
+      <label><input type="radio" name="cal-result" value="pass"> Passed (green)</label><label><input type="radio" name="cal-result" value="fail"> Did not pass (red)</label></div></div>
+    <button class="btn sm" id="cal-same" style="align-self:flex-start" hidden>Fill in the same as last time</button>
+    <div class="grid2">
+      <label class="f">Antenna<select class="i" id="cal-antenna"><option value="">Not noted</option><option>Internal</option><option>External</option></select></label>
+      <label class="f">Slide position<input class="i" id="cal-slide" maxlength="20" autocomplete="off" placeholder="If it has a slide"></label></div>
+    <div class="grid2">
+      <label class="f">Tag position<input class="i" id="cal-position" maxlength="40" autocomplete="off"></label>
+      <label class="f">Settings saved as<input class="i" id="cal-settings" maxlength="40" autocomplete="off"></label></div>
+    <p style="margin:0;color:var(--ink-2);font-size:12.5px">Save the settings on the printer too, or they are lost when it is turned off.</p>
+    <label class="f">Note (optional)<input class="i" id="cal-note" maxlength="200" autocomplete="off"></label>
+    <label class="f">Your name<input class="i" id="cal-name" list="dl-names" maxlength="40" autocomplete="off"></label></div>
+  <div class="m-foot"><span class="msg" id="cal-msg" role="alert"></span><button class="btn" id="cal-cancel">Cancel</button><button class="btn primary" id="cal-save">Save</button></div>
 </div></div>
 
 <!-- Starting a roll on a job that is on hold -->
@@ -6216,6 +6238,7 @@ async function rowPick(n, key, value) {
     return;
   }
   ROW_PICK[k] = {...(ROW_PICK[k] || {}), [key]: value};
+  if (key === 'printer') calRefresh();
   if (key === 'name') rememberSigner(value);
   if (ROW_NEED && ROW_NEED.n === n) {
     ROW_NEED.missing = {...ROW_NEED.missing, [key]: false};
@@ -6343,7 +6366,7 @@ function renderWork() {
       <div class="wh-l2">${importantNotesHtml()}</div>
     </div>
     <div class="w-body2">
-      <div class="w-rolls">${listHtml}</div>${rolls.length ? '' : rollPanelBox(null)}
+      <div class="w-rolls">${calBox()}${listHtml}</div>${rolls.length ? '' : rollPanelBox(null)}
     </div>`;
   if (keepTop && $('.rlist')) $('.rlist').scrollTop = keepTop;
   if (document.querySelector('#work .w-hist')) loadJobHistory(j.id);
@@ -6526,7 +6549,7 @@ function feedHtml(items, withDays = true) {
    updates to one job's rolls fold into one entry, and routine items (template copies,
    priority moves, edits) only show under All. Hover an entry for the full wording; the
    job's own history (feedHtml above) still lists every entry in full. */
-const FEED_ROUTINE = new Set(['template', 'priority', 'edited', 'proof', 'print', 'upload', 'import', 'data_added', 'serials']);
+const FEED_ROUTINE = new Set(['template', 'priority', 'edited', 'proof', 'print', 'upload', 'import', 'data_added', 'serials', 'calibration']);
 const FEED_PAGE = 10;
 let FEED_SHOW = FEED_PAGE;
 function feedJob(it) { return it.job_id ? `${it.customer || ''} ${it.job_ticket || it.job_number || ''}`.trim() : ''; }
@@ -7636,6 +7659,7 @@ async function poll() {
   setInterval(loadAttention, 300000);   // the clock alone can add lines (overnight, due soon)
 })();
 </script>
+<script src="/static/calibration.js"></script>
 <script src="/static/proofs/label-editor.js"></script>
 <script src="/static/proofs/builder.js"></script>
 </body>

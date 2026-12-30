@@ -13,6 +13,9 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Roll tracking: a box above the rolls shows the last RFID calibration that passed for the job's inlay on each printer: antenna, slide position, tag position and the name the settings were saved under. **Record calibration** saves a new one. You still run the calibration.
+
 ## [4.3.0] - 2026-12-29
 
 ### Added

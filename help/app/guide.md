@@ -97,6 +97,20 @@ Stopping before a roll is done? Press **Stop** beside the roll and say where it 
 
 **Reopen** (beside a finished roll) and **Reset** (in the details of a started one) undo a roll. Ask your Encoding Lead first.
 
+### RFID calibration that worked {#calibration}
+
+**Roll tracking** shows a box above the rolls with the last RFID calibration that passed for the job's inlay. Pick a printer on a roll to see that printer first.
+
+1. Set the antenna and slide to what the box shows.
+2. Run the calibration on the printer as usual. The box is a starting point, it doesn't replace the calibration.
+3. Press **Record calibration** and pick **Passed** or **Did not pass**. Fill in the antenna, the slide position if the printer has one, the tag position and the name you saved the settings under.
+
+Save the settings on the printer too, or they are lost when it is turned off.
+
+If the box says **another label size**, the tag may sit in a different place. **Remove** takes back one recorded by mistake. A job with no inlay has no box.
+
+Still not passing? Move the antenna slide and calibrate again. Never raise the RFID power yourself, call your Encoding Lead.
+
 ### What the statuses mean {#statuses}
 
 | Job | Means |
