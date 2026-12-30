@@ -334,5 +334,18 @@ post("/api/jobs", {"customer": "Northline Labs", "title": "Sample kit label", "j
 post("/api/jobs", {"customer": "Northline Labs", "title": "Reagent label", "job_ticket": "40193", "job_type": "special",
                    "quantity": 1000, "lpr": 300, "label_size": "2 x 1", "created_by": "Dana"})
 
+# Training: Sam has shown everything, Alex is part way with one to practice, Jo is new. One work instruction changed, and Sam has signed it.
+crew = {p["name"]: p["id"] for p in post("/api/training/people", {"names": "Sam\nAlex\nJo", "who": "Dana"})["people"]}
+for name, items in (("Sam", "ticket load calibrate bartender first fault recovery jobmanager dcu"), ("Alex", "ticket load calibrate jobmanager")):
+    for item in items.split():
+        practice = name == "Alex" and item == "calibrate"
+        post(f"/api/training/people/{crew[name]}/signoffs", {
+            "item": item, "passed": not practice, "level": 2 if name == "Sam" else 1, "trainer": "Dana", "who": "Dana",
+            "done_on": f"{datetime.now() - timedelta(days=5):%Y-%m-%d}", "note": "Practice choosing gap or mark" if practice else ""})
+wi = post("/api/training/changes", {"which": "WI-ENC-504 Calibrate the media", "revision": "2.3", "who": "Dana",
+                                    "what": "Step 3 is new: clean the media sensor before you calibrate.\nThe rest is the same.",
+                                    "place": "The binder at the encoding desk, page 41"})["changes"][0]["id"]
+post(f"/api/training/changes/{wi}/sign", {"person_id": crew["Sam"], "who": "Sam"})
+
 if failed:
     sys.exit(f"{len(failed)} seed call(s) FAILED: {', '.join(failed)}")

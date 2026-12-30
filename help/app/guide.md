@@ -233,6 +233,32 @@ Nothing here creates a job.
 
 The first serial is the last number the customer ever used, plus 1. Check their last sheet or proof first.
 
+### Training {#training}
+
+Who has shown what, and who has read each changed work instruction.
+
+**Start the list:** press **Add people** and enter everyone who works in encoding, one name on each line. Use the same name as on the person's PC.
+
+**Sign someone off**
+
+1. Press the person's name. **Left to learn** lists what they still have to show, with what counts as a pass.
+2. Watch them do it, then press **Sign off**.
+3. Choose **Pass** or **Retrain** and the level, and enter the trainer who watched and the date. Nobody can sign off themselves.
+
+The newest record counts. Earlier ones stay under it. To bring in the old paper sheets, enter the date and trainer on the sheet.
+
+**When a work instruction changes**
+
+1. Open **Training > Work instructions** and press **A work instruction changed**.
+2. Pick which one, and enter the new revision, what changed and where to read all of it.
+3. Everyone on the list gets it. A line at the top of the screen asks the person named on that PC to read and sign, until they have.
+
+Read it, press **I have read it** and pick your name. The same page lists who hasn't signed yet.
+
+**What a signature shows:** the name someone picked, the day, and the name set on that PC. Nobody signs in to Job Manager, so it doesn't prove who pressed the button. Keep the signed paper sheet too. Nothing on this screen stops anyone from working.
+
+**Made a mistake?** Press **Take back** next to it. When someone leaves, open their page and press **Take off the list**. Their record is kept.
+
 ### Settings {#settings}
 
 Mostly for the Encoding Lead.

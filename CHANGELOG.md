@@ -20,6 +20,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Ready to run: those jobs get one more check, **First label**. Someone other than the person who printed the sample looks at it, and their name is saved. When someone works alone, QA looks at it: press **QA checked it**. It asks again when the size, inlay or proof changes. New jobs that haven't started yet get it too. Settings has a switch to turn it off.
 - Needs attention lists open jobs whose template was replaced after it was copied into the job. **Use new one** swaps in the new template and keeps the old copy in the job, under Files. The job and the template's own page show it too.
 - A job that has started is only warned, never swapped. If someone edited the job's copy by hand, the app says so and asks first. **Keep this copy** hides the warning until the template changes again.
+- Training: a new screen with each person on the encoding team, the nine hands-on sign-offs from the work instructions, who signed each one and when. New hires see what is left to learn.
+- Training: when a work instruction changes, send it to everyone to read and sign. A line at the top of the screen stays until the person named on that PC has signed, and you see who hasn't.
 
 ### Changed
 - Adding a template to a job no longer overwrites a different file with the same name. The old one is kept in the Print folder, under _Previous versions.

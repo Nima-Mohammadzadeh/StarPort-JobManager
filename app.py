@@ -65,6 +65,7 @@ from jobmanager import ready as READY
 from jobmanager import epc_sample as SAMPLE
 from jobmanager import attention as ATTN
 from jobmanager import job_template as JTPL
+from jobmanager import training as TRAINING
 from jobmanager.output.checklist_generator import generate_checklist_html
 from jobmanager.lists import CUSTOMERS, LABEL_SIZES, RIBBONS
 from jobmanager import stock_parts as STOCK
@@ -273,6 +274,8 @@ def init_db(create=False):
     with DB.connect() as conn:
         MIG.run(conn, DB_PATH, after={1: repair_data})
         v = MIG.version(conn)
+        TRAINING.init_schema(conn)
+        conn.commit()
         CUSTOM.load_all(conn)                # customer data sheets set up in Tools
     print(f"  [DB]   ready (version {v}) → {DB_PATH}")
 
@@ -1492,12 +1495,81 @@ def api_stamp():
                                (SELECT COUNT(*) || ':' || IFNULL(MAX(hidden_at), '') FROM attention_hidden) h,
                                (SELECT IFNULL(MAX(id), 0) FROM proof_log) pl""").fetchone()
         proofs_open = PTODO.todo(conn, datetime.now())["total"]
+        to_read = TRAINING.to_read(conn)
     h = {**SS.health(), "registry_gaps": _registry_gap_count["n"]}
     return jsonify({"stamp": f"{r['c']}|{r['m']}|{r['a']}|{r['p']}|{r['h']}|{r['pl']}|{JTPL.version()}",
                     "proofs_open": proofs_open, "version": APP_VERSION, "update": UPDATES.available(),
-                    "can_update": can_update(),
+                    "can_update": can_update(), "to_read": to_read,
                     "serials_ok": h["registry_ok"] and not h["conflicts"], "serials": h,
                     "backup": backup_health()})
+
+
+# ── Training and sign-offs (training.py) ──────────────────────────────────────
+def _training_write(fn):
+    """Run fn(conn, data, who, now), which returns the words for the activity list or None, and commit."""
+    data = json_body()
+    who = text_of(data, "who")[:TRAINING.NAME_MAX] or actor() or ""
+    try:
+        with DB.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            words = fn(conn, data, who, datetime.now())
+            if words:
+                log_activity(conn, "training", None, words, who)
+            conn.commit()
+            return jsonify({"success": True, **TRAINING.listing(conn)})
+    except TRAINING.TrainingError as e:
+        return err(str(e), e.status)
+
+
+@app.route("/api/training")
+def api_training():
+    with DB.connect() as conn:
+        return jsonify(TRAINING.listing(conn))
+
+
+@app.route("/api/training/people", methods=["POST"])
+def api_training_people():
+    return _training_write(lambda conn, d, who, now: "Added to Training: " + ", ".join(TRAINING.add_people(conn, text_of(d, "names"), who, now)))
+
+
+@app.route("/api/training/people/<int:pid>", methods=["PATCH"])
+def api_training_person(pid):
+    """{name} renames, {here: true/false} brings back or takes off the list."""
+    def change(conn, d, who, now):
+        if isinstance(d.get("here"), bool):
+            return TRAINING.set_here(conn, pid, d["here"], who, now)
+        return TRAINING.rename(conn, pid, text_of(d, "name"))
+    return _training_write(change)
+
+
+@app.route("/api/training/people/<int:pid>/signoffs", methods=["POST"])
+def api_training_sign_off(pid):
+    return _training_write(lambda conn, d, who, now: TRAINING.sign_off(
+        conn, pid, text_of(d, "item"), d.get("passed"), text_of(d, "level"), text_of(d, "trainer"), text_of(d, "done_on"), text_of(d, "note"), who, now))
+
+
+@app.route("/api/training/changes", methods=["POST"])
+def api_training_change():
+    return _training_write(lambda conn, d, who, now: TRAINING.post_change(
+        conn, text_of(d, "which"), text_of(d, "revision"), text_of(d, "what"), text_of(d, "place"), who, now))
+
+
+@app.route("/api/training/changes/<int:cid>/sign", methods=["POST"])
+def api_training_read(cid):
+    def sign(conn, d, who, now):
+        pid = text_of(d, "person_id")
+        if not pid.isdigit():
+            raise TRAINING.TrainingError("Pick your name.")
+        return TRAINING.sign_read(conn, cid, int(pid), who, now)
+    return _training_write(sign)
+
+
+@app.route("/api/training/<kind>/<int:row_id>/take-back", methods=["POST"])
+def api_training_take_back(kind, row_id):
+    undo = {"signoffs": TRAINING.undo_sign_off, "changes": TRAINING.undo_change, "reads": TRAINING.undo_read}.get(kind)
+    if not undo:
+        return err("Not found", 404)
+    return _training_write(lambda conn, d, who, now: undo(conn, row_id, who, now))
 
 
 # ══════════════════════════════════════════════════════════════════════════════
