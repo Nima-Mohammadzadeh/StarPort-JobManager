@@ -20,6 +20,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - A copy of the job list for when the app is down. While Job Manager is open on a PC, its browser keeps the open jobs, their priority, rolls and file paths, newest every two minutes. It opens and prints with the host PC off, and says how old it is.
 - On that copy, mark the rolls you finish. They are kept on that PC. When Job Manager is back it shows them for a check, then saves them as done with your name and the time.
 - When Job Manager stops answering, the screens offer that copy. Settings, This PC has its address to bookmark.
+- Closeout report: when a job is completed, its report opens already written, with the customer PO, ticket, start and stop numbers, added labels and notes. Read it, fix anything and press Copy for email. A copy is kept with the job, and the job says so if something changes after that.
 
 ## [4.3.0] - 2026-12-29
 
