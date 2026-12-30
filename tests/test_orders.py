@@ -235,3 +235,24 @@ def test_the_page_is_easy_to_read_in_light_and_dark(cl):
         pairs = [("ink", "canvas"), ("ink", "surface"), ("ink", "track"), ("ink", "field"), ("muted", "canvas"), ("muted", "surface"), ("muted", "field"),
                  ("red", "canvas"), ("red", "surface")] + [(c, c + "-soft") for c in ("blue", "green", "amber", "violet")]
         assert [p for p in pairs if contrast(t[p[0]], t[p[1]]) < AA] == []
+
+
+def test_joined_customer_names_find_each_other(jm, cl):
+    _job(jm, 1, customer="Northwnd"); _job(jm, 2, customer="Northwind Retail")
+    assert _find(cl, "retail")["total"] == 1
+    r = cl.post("/api/customer-names", json={"name": "Northwnd", "goes_by": "Northwind Retail", "operator": "Dana"})
+    assert r.status_code == 201, r.get_json()
+    for q in ("retail", "northwnd"):
+        got = _find(cl, q)
+        assert got["total"] == 2 and {o["customer"] for o in got["orders"]} == {"Northwind Retail"}
+
+
+def test_an_item_list_follows_a_joined_customer(jm, cl):
+    _job(jm, 1, customer="Northwnd"); _job(jm, 2, customer="Northwind Retail")
+    upc = jm.upc(1)
+    r = cl.post("/api/customer-items/import", json={"customer": "Northwnd", "rows": [{"upc": upc}], "columns": {"upc": "UPC"}, "operator": "Dana"})
+    assert r.status_code in (200, 201), r.get_json()
+    listed = lambda: cl.get("/api/customer-items", query_string={"customer": "Northwind Retail"}).get_json()["list"]
+    assert listed() is None
+    cl.post("/api/customer-names", json={"name": "Northwnd", "goes_by": "Northwind Retail", "operator": "Dana"})
+    assert [i["upc"] for i in listed()["items"]] == [upc]

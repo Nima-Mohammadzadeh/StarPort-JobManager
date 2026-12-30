@@ -9,6 +9,7 @@ holds.REASONS) and its date are. A new job column stays out until someone adds i
 """
 import re
 
+from jobmanager import customer_names as NAMES
 from jobmanager import holds as HOLDS
 from jobmanager import job_proof as JPROOF
 from jobmanager.attention import due_iso
@@ -34,7 +35,7 @@ def number(text):
 
 def _matches(row, asks):
     """Every word typed is in the PO, ticket, job number or customer."""
-    text = [_flat(row[c]) for c in COLUMNS]
+    text = [_flat(row[c]) for c in COLUMNS] + [_flat(n) for n in NAMES.spellings(row["customer"])]     # joined names find each other's jobs
     return any(all(any(w in t for t in text) for w in words) for words in asks)
 
 
@@ -108,7 +109,7 @@ def _public(job, hold, waiting, proof, proof_date, clean_po, today):
     due = due_iso(job["due_date"])
     rolls = is_open and job["roll_total"] and (job["roll_done"] or job["roll_running"] or job["roll_paused"])
     return {
-        "po": clean_po(job["po_number"]), "ticket": job["job_ticket"] or job["job_number"], "customer": job["customer"],
+        "po": clean_po(job["po_number"]), "ticket": job["job_ticket"] or job["job_number"], "customer": NAMES.current(job["customer"]),
         "item": job["title"], "upc": job["upc"], "label_size": job["label_size"], "quantity": job["quantity"],
         "due": due, "late": bool(is_open and due and due < today), "kind": kind, "where": where,
         "hold": {"reason": hold["reason"] if hold["reason"] in HOLDS.REASONS else None, "since": (hold["held_at"] or "")[:10] or None} if hold and is_open else None,
