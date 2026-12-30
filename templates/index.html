@@ -1556,6 +1556,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 </style>
 <link rel="stylesheet" href="/static/proofs/builder.css">
 <link rel="stylesheet" href="/static/training.css">
+<link rel="stylesheet" href="/static/quality.css">
 <script src="/static/proofs/label-engine.js"></script>
 <script src="/static/proofs/label-fonts.js"></script>
 <script src="/static/training.js"></script>
@@ -1816,6 +1817,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <button data-tool="rolls" onclick="setToolsSection('rolls')">Roll tracker from data file</button>
       <button data-tool="serial" onclick="setToolsSection('serial')">Serial numbers</button>
       <button data-tool="sheets" onclick="setToolsSection('sheets')">Customer data sheets</button>
+      <button data-tool="quality" onclick="setToolsSection('quality')">Quality problems</button>
     </nav>
     <div class="tools">
       <div class="panel tool" data-tool="roll">
@@ -1876,6 +1878,15 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
         <p class="d">For a customer whose labels carry their own numbers instead of a UPC. Set up the columns once; New job then picks the sheet when that customer is typed, and no number is ever given out twice.</p>
         <div class="cs-list" id="cs-list" aria-live="polite"></div>
         <button class="btn primary" onclick="csOpen()">New data sheet…</button>
+      </div>
+      <div class="panel tool" data-tool="quality">
+        <h2>Quality problems <a class="help-q" href="#help/guide/quality" title="Help for this screen" aria-label="Help for this screen">?</a></h2>
+        <p class="d">What went wrong, why, how it was fixed and who follows up. New job shows it the next time the same UPC, customer or item code is set up.</p>
+        <div class="qp-bar">
+          <label class="f">Show<select class="i" id="ql-status" onchange="qpLoad()"><option value="open" data-w="Open">Open</option><option value="fixed" data-w="Fixed">Fixed</option><option value="all" data-w="Open and fixed">Open and fixed</option><option value="removed" data-w="Removed">Removed</option></select></label>
+          <label class="f grow">Search<input class="i" id="ql-q" autocomplete="off" placeholder="Customer, ticket, UPC, cause…" oninput="qpSearch()"></label>
+          <button class="btn primary" onclick="logProblem()">Log a quality problem</button></div>
+        <div id="ql-list" aria-live="polite"></div>
       </div>
     </div>
     </div>
@@ -2118,6 +2129,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
         <label class="f">Inlay type<input class="i" id="n-inlay" list="dl-inlays" autocomplete="off"></label>
       </div>
       <div class="fieldmsg stockmsg" id="n-part-msg" aria-live="polite" style="margin-top:-6px"></div>
+      <div class="qp-host" id="n-earlier" aria-live="polite"></div>
       <div class="grid3">
         <label class="f">Material<select class="i" id="n-material" data-material></select></label>
         <label class="f">Ribbon<select class="i" id="n-rpick" aria-describedby="n-rcall"></select></label>
@@ -2552,6 +2564,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
   <div class="m-foot"><span class="msg" id="pi-msg" role="alert"></span><button class="btn" id="pi-close" onclick="closeOv('ov-pimport')">Cancel</button><button class="btn primary" id="pi-ok" onclick="proofImportRun(this)">Import</button></div>
 </div></div>
 <!-- The app's question box, ask(). Last, so it opens above any other window. -->
+{% include '_quality.html' %}
 <div class="ov" id="ov-ask"><div class="modal narrow" role="alertdialog" aria-modal="true" aria-labelledby="ask-title" aria-describedby="ask-body">
   <div class="m-head"><h2 id="ask-title"></h2></div>
   <div class="m-body stack" id="ask-body"></div>
@@ -3721,7 +3734,7 @@ async function proofImportRun(btn) {
 
 /* ───────────────────────── drawer ───────────────────────── */
 let OPEN_SEQ = 0, NAV_ID = null;
-const FOLD = {notes: true, info: true, files: false};   // which drawer sections are open (kept between jobs)
+const FOLD = {notes: true, quality: true, info: true, files: false};   // which drawer sections are open (kept between jobs)
 async function openJob(id, keepRoll) {
   const seq = ++OPEN_SEQ;                              // quick J/K presses: only the last request renders
   NAV_ID = id;
@@ -3909,11 +3922,13 @@ function renderDrawer(keepRoll) {
   const fold = (key, title, right, body) => `<details class="d-sec d-fold" ${FOLD[key] ? 'open' : ''} ontoggle="FOLD.${key}=this.open"><summary><span>${title}</span>${right ? `<span class="r">${right}</span>` : ''}</summary><div class="d-fold-body">${body}</div></details>`;
   let h = '<div class="jm-col">' + jobWarnHtml(j.id);
   if (j.folder_path && !folder_exists) h += `<div class="warnbox">The job folder can't be reached from the server right now.</div>`;
+  h += qpJobEarlier(j, CURRENT.problems);
   if (j.notes) h += `<div class="ticketnote"><b>Notes from the ticket</b>${esc(j.notes)}</div>`;
 
   if (CURRENT.proof) h += `<section class="d-sec"><h3 class="pp-h">Proof</h3>${jobProofHtml(CURRENT.proof)}</section>`;
 
   h += fold('notes', `Notes <span class="cnt">${CURRENT.notes.length}</span>`, '', `${composerHtml('d', rolls)}<div id="d-notes">${notesHtml(CURRENT.notes)}</div>`);
+  h += fold('quality', `Quality problems <span class="cnt">${CURRENT.problems.here.length}</span>`, '', qpJobHtml(CURRENT.problems));
 
   const info = j.job_type === 'special' ? [
     kv('Quantity', fmt(j.quantity), 'num'), kv('Overage', j.overage_pct ? '+' + j.overage_pct + '%' : 'None'), kv('Labels per roll', fmt(j.lpr), 'num'),
@@ -4891,6 +4906,7 @@ function setRibbonFields(p, material, color) {
 ['e-label_size', 'e-material', 'e-rcolor', 'e-ribbon'].forEach(id => ['input', 'change'].forEach(ev => $('#' + id).addEventListener(ev, () => ribbonPreview('e'))));
 
 function openNewJob() {
+  $('#n-earlier').innerHTML = ''; njEarlier();        // looks a moment later, once the boxes are empty
   ['ticket', 'due', 'customer', 'title', 'size', 'inlay', 'part', 'ribbon', 'po', 'notes', 'upc', 'qty', 'lpr', 'qtydb', 'tq', 'start'].forEach(k => N(k).value = '');
   N_RIB_OTHER = false; N_STOCK = null; N_STOCK_FILLED = {size: '', inlay: ''}; $('#n-part-msg').textContent = ''; $('#n-part-msg').className = 'fieldmsg stockmsg';
   N_PROOF = null; N_JP = N_JPICK = null; N_JNONE = false; njProofDraw(); setRibbonFields('n', '', ''); setRibbonKind('n', false, true);
@@ -4958,7 +4974,7 @@ function fillFromLast() {
   if (N('colored').checked) delete map.ribbon;   // a colored ribbon is already picked
   Object.entries(map).forEach(([k, f]) => { if (!N(k).value && l[f]) N(k).value = l[f]; });
   ribbonPreview('n');
-  updateSummary(); runMatch(); njProofLoad(); if (N('part').value) checkStock();
+  updateSummary(); runMatch(); njProofLoad(); njEarlier(); if (N('part').value) checkStock();
 }
 const TPL_NEWER = {};                                 // {template id: the newest file of the same label, or null}, as last listed
 async function searchTemplates(q, listEl, selectedId, name) {
@@ -5943,6 +5959,7 @@ function composerHtml(ctx, rolls, sel = '') {
       </select>
       <label class="ck"><input type="checkbox" id="${ctx}-note-imp"> Important</label>
       <button class="btn sm primary" onclick="addNote('${ctx}')">Add note</button>
+      ${ctx === 'd' ? '' : `<button class="btn sm" onclick="logProblem({job_id: WORK.job.id, rolls: $('#${ctx}-note-roll').value, what: $('#${ctx}-note-body').value.trim().slice(0, 200)})">Log a quality problem</button>`}
     </div></div>`;
 }
 function notesHtml(notes) {
@@ -6485,7 +6502,7 @@ function renderWork() {
         <button class="btn" onclick="window.open('/jobs/${j.id}/roll-sheet?print=1','_blank')" ${rolls.length ? '' : 'disabled'}>Print roll sheet</button>
         <button class="btn" onclick="openJob(${j.id})">Job details</button></div>
       ${holdBand(j, "workStatus('On Hold')")}${proofBand(j)}${templateBand(j)}
-      <div class="wh-l2">${importantNotesHtml()}</div>
+      <div class="wh-l2">${importantNotesHtml()}</div>${qpJobEarlier(j, WORK.problems)}
     </div>
     <div class="w-body2">
       <div class="w-rolls">${listHtml}</div>${rolls.length ? '' : rollPanelBox(null)}
@@ -6904,7 +6921,7 @@ const TF = ['customer', 'job_ticket', 'title', 'upc', 'start_serial', 'label_siz
 let DB_MODE = 'new';
 async function loadTools() {
   if (!$('#db-filter').options.length) fillFilters($('#db-filter'));
-  csLoad();
+  csLoad(); qpLoad();
   try { const h = await api('/api/serials/health'); renderSerialHealth(h); } catch (_) {}
   const active = (await api('/api/jobs?view=active')).jobs;
   RFD_JOBS = active.filter(j => j.folder_path);
@@ -7338,8 +7355,8 @@ async function serialChange(kind) {
 /* ───────────────────────── needs attention ───────────────────────── */
 /* Lines worked out by the server (attention.py); each has one button that deals with it, and Later. */
 let ATTN = {items: [], hidden: []}, ATTN_ALL = false, ATTN_HID = false;
-const ATTN_KIND = {running: 'Left running', complete: 'All rolls done', hold: 'On hold', due: 'Due soon', proof: 'No proof', template: 'Old template', late: 'Late'};
-const ATTN_ACT = {roll: 'Open roll', complete: 'Mark complete', hold: 'Update', hold_add: 'Add reason', priority: 'Add to Priority', open: 'Open job', folder: 'Open folder', getproof: 'Get approved proof', newtemplate: 'Use new one', late: 'Show them'};
+const ATTN_KIND = {running: 'Left running', complete: 'All rolls done', hold: 'On hold', due: 'Due soon', proof: 'No proof', template: 'Old template', quality: 'Quality', late: 'Late'};
+const ATTN_ACT = {roll: 'Open roll', complete: 'Mark complete', hold: 'Update', hold_add: 'Add reason', priority: 'Add to Priority', open: 'Open job', folder: 'Open folder', getproof: 'Get approved proof', newtemplate: 'Use new one', quality: 'Open problem', late: 'Show them'};
 async function loadAttention() {
   try { ATTN = await api('/api/attention'); } catch (_) { return; }
   renderAttention();
@@ -7385,6 +7402,7 @@ async function attnAct(key, btn) {
   else if (a.type === 'hold' || a.type === 'hold_add') { await openJob(id); holdEdit(); }
   else if (a.type === 'priority') { await priorityChange('add', id); loadAttention(); }
   else if (a.type === 'open') openJob(id);
+  else if (a.type === 'quality') qpOpen(a.id);
   else if (a.type === 'folder') openFolder(id, it.folder_path);
   else if (a.type === 'getproof') {
     btn.disabled = true;
@@ -7785,5 +7803,6 @@ async function poll() {
 </script>
 <script src="/static/proofs/label-editor.js"></script>
 <script src="/static/proofs/builder.js"></script>
+<script src="/static/quality.js"></script>
 </body>
 </html>

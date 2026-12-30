@@ -1,4 +1,5 @@
 """Restoring a backup never loses what was entered since: every table and column is accounted for, with a backup of any age."""
+import io
 import os
 import sqlite3
 import zipfile
@@ -10,7 +11,7 @@ NEW_COLUMNS = ("ribbon", "material", "ribbon_color", "proof_status", "proof_fact
 NEW_TABLES = ("stock_parts", "attention_hidden", "proof_log", "proof_versions", "proofs", "inlays", "job_holds", "job_ready",
               "custom_sheets", "help_tips", "help_tip_history", "help_images", "help_feedback",
               "proof_tracked", "proof_followups", "proof_followup_log", "proof_files",
-              "training_reads", "training_changes", "training_signoffs", "training_people")
+              "training_reads", "training_changes", "training_signoffs", "training_people", "quality_photos", "quality_problems")
 REBUILT = {"btw_templates": "refilled from the template folders", "_meta": "only says when the database was made"}
 
 
@@ -114,6 +115,10 @@ def work(jm, cl, n):
     t = cl.post(f"/api/training/people/{person}/signoffs", json={"item": "load", "passed": True, "level": 1, "trainer": "Dana", "done_on": "2026-01-01", "note": "x"})
     t = cl.post("/api/training/changes", json={"which": f"50{n}", "revision": "2.3", "what": "x", "place": "y", "who": "Dana"}).get_json()
     assert cl.post(f"/api/training/changes/{t['changes'][0]['id']}/sign", json={"person_id": person}).status_code == 200
+    r = cl.post("/api/problems", json={"job_id": job, "what": f"Too light {n}", "rolls": "1", "operator": "Sam"})
+    assert r.status_code == 200, r.get_json()
+    r = cl.post(f"/api/problems/{r.get_json()['problem']['id']}/photos", data={"file": (io.BytesIO(PNG + bytes([n])), "a.png"), "operator": "Sam"})
+    assert r.status_code == 200, r.get_json()
     return job
 
 
@@ -146,7 +151,7 @@ def test_a_new_table_needs_a_decision_in_restore(jm, cl):
              "serial_allocations", "sheet_serials", "custom_sheets", "stock_parts", "attention_hidden", "proofs", "proof_versions", "proof_log",
              "inlays", "help_tips", "help_tip_history", "help_images", "help_feedback",
              "proof_tracked", "proof_followups", "proof_followup_log", "proof_files",
-             "training_people", "training_signoffs", "training_changes", "training_reads"}
+             "training_people", "training_signoffs", "training_changes", "training_reads", "quality_problems", "quality_photos"}
     assert set(tables(jm)) == known
 
 

@@ -6,7 +6,7 @@ job_template.py, which reads the files every few minutes. Each rule is a functio
 that returns the lines it finds; items() puts them in order. Later (hiding a line for a while) is stored in
 the attention_hidden table and applied by split().
 
-Only open jobs count: Pending, In Progress or On Hold, and not archived. "Today" is the host PC's local date.
+Only open jobs count: Pending, In Progress or On Hold, and not archived (a quality problem counts until it is fixed). "Today" is the host PC's local date.
 """
 import json
 import re
@@ -15,10 +15,11 @@ from datetime import datetime, timedelta
 from jobmanager import holds as HOLDS
 from jobmanager import job_proof as JPROOF
 from jobmanager import job_template as JTPL
+from jobmanager import quality as QUALITY
 from jobmanager.proofs import proof_library as PLIB
 from jobmanager.holds import next_working_day
 
-KINDS = ["template", "running", "complete", "hold", "due", "proof", "late"]          # an old template first: it can print wrong labels
+KINDS = ["template", "running", "complete", "hold", "due", "proof", "quality", "late"]          # an old template first: it can print wrong labels
 OPEN = "j.status IN ('Pending','In Progress','On Hold') AND j.archived_at IS NULL"
 DONE = ("complete", "verified")
 
@@ -239,7 +240,23 @@ def _late(jobs, rolls, conn, now):
              "action": {"type": "late"}, "facts": _facts([n, oldest["id"]]), "due": oldest_due, "folder_path": None}]
 
 
-RULES = [_template, _running, _complete, _hold, _due, _proof, _late]
+def _quality(jobs, rolls, conn, now):
+    """Quality problems whose follow-up date has come, or that nobody follows up. Also on jobs that are finished or gone.
+    The key has no colon: what follows one is a job's id (see the restore tool)."""
+    out = []
+    for p in QUALITY.waiting(conn, f"{now:%Y-%m-%d}"):
+        if not p["owner"]:
+            words = "Nobody is following up"
+        else:
+            words = f"{p['owner']} to follow up by {datetime.strptime(p['follow_up_by'], '%Y-%m-%d'):%m/%d}"
+        out.append({"key": f"quality-{p['id']}", "kind": "quality", "job_id": p["job_id"], "ticket": p["ticket"] or p["job_number"],
+                    "customer": p["customer"], "text": p["what"], "detail": _join(p["customer"], words),
+                    "action": {"type": "quality", "id": p["id"]}, "facts": _facts([p["id"], p["rev"]]),
+                    "due": p["follow_up_by"], "folder_path": None})
+    return out
+
+
+RULES = [_template, _running, _complete, _hold, _due, _proof, _quality, _late]
 
 
 def items(conn, now):
