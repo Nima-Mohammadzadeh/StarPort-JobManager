@@ -24,6 +24,17 @@ The list on **Jobs** shows what is stuck: rolls left running overnight, finished
 
 **Hidden** brings a line back early.
 
+### Run similar jobs together {#run-together}
+
+**Run together**, at the top of **Priority**, opens a list of open jobs that use the same ribbon, label size and inlay. It only shows when there is something to put together.
+
+1. Check the jobs and the places they would move to. **✕** leaves a job out.
+2. Press **Put together**. The jobs go next to each other in Priority. Jobs that weren't on the list are added.
+
+- Nothing moves until you press the button. To change the order afterwards, drag a job or press **✕**.
+- A job never goes behind one that is due later, and nothing goes in front of a job that is due today or late.
+- A job is missing? Fill in its material or ribbon, its label size and its inlay. Jobs on hold and finished jobs are left out.
+
 ### Job details {#job-details}
 
 Click a job to open it on the right.
@@ -31,9 +42,18 @@ Click a job to open it on the right.
 - The main button is the job's next step.
 - Completing a job with rolls not done? Pick **Mark rolls complete** or **Leave not complete**. **✕** goes back.
 - **Edit** changes the ticket details.
-- **⋯** has Put on hold, Print roll sheet, Add data, Add to priority, Archive and Set status.
+- **⋯** has Put on hold, Print roll sheet, Whole job in one PDF, Add data, Add to priority, Archive and Set status.
 - **Notes** are for the next person. Tick **Important** to show one at the top of Roll tracking.
 - **Files** has the job's files. Click a path to copy it for BarTender.
+
+### Whole job in one PDF {#job-record}
+
+For questions about an old order. Open the job, press **⋯**, then **Whole job in one PDF**. The file is saved to this PC's downloads.
+
+- **Our record** has everything: proof and approval, checks, rolls, serials, holds, notes and changes, with names. It is marked internal. Don't send it to a customer.
+- **Customer copy** has the order, approved proof, sample check and complete rolls. It has no company name and none of our names, printers, notes or changes.
+- **Not recorded** means the app has nothing on it. Older jobs have more of these.
+- The proof is left out of the customer copy when the app can't tell it is this customer's approved one. The window says so first.
 
 ### Create a job {#new-job}
 
@@ -113,11 +133,32 @@ Stopping before a roll is done? Press **Stop** beside the roll and say where it 
 | In progress | On a printer, or left with a note |
 | Done | Encoded and checked |
 
+### Closeout report {#closeout}
+
+When you mark a job complete, its closeout report opens already written. Job Manager doesn't send it.
+
+1. Read it and fix anything that isn't right.
+2. Type the replacement labels and their serials, or press **None were replaced**. Job Manager doesn't know about replacements.
+3. Press **Copy for email** and paste it into an email to Stacie.
+
+A copy stays with the job. To see it again, open the job and press **Open report** under **Closeout report**. If labels or notes are added later, the job says the report may need sending again.
+
 ### Add labels to a job {#add-data}
 
 Open the job, choose **⋯ > Add data**, type how many more labels and why, and check the preview.
 
 If the job has no UPC and no data yet, choose **⋯ > Add data sheet**. It writes the customer's data file and makes the roll tracker. This works until a roll has been started.
+
+### Make an encoding certificate {#certificate}
+
+A PDF the customer can file, with their PO, item, quantity, first and last EPC and chip. Our company name is not on it.
+
+1. Open the job and choose **⋯ > Encoding certificate**. It is there once a roll is complete.
+2. Read what it will say. It covers completed rolls only.
+3. Check the chip. It comes from the inlay's name. Leave it blank to leave it out.
+4. Press **Save PDF**. It goes to this PC's downloads.
+
+The sample comes from the **Encoding** check on the Ready to run checklist. If none was checked, the certificate doesn't mention one.
 
 ### Archive {#archive}
 
@@ -215,7 +256,7 @@ Mostly for the Encoding Lead.
 |---|---|
 | Backups | Back up now, check the latest backup, and the schedule |
 | Printers | Printer names for Roll tracking |
-| This PC | Your name, roll sheet printing and Open folder setup |
+| This PC | Your name, roll sheet printing, Open folder setup and the job list for when the app is down |
 | Appearance | Themes |
 | Encoder names | The names encoders pick in Roll tracking and New job |
 | Stock list | Item codes with their label size and inlay |

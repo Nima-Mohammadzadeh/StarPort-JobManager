@@ -6,6 +6,27 @@ Never edit data files or serial numbers by hand. If you're not sure, stop and ca
 
 1. Press **Retry**, or reload the page (F5).
 2. If it's down for everyone, tell your Encoding Lead.
+3. Work from the [copy of the job list](#help/jm/down-copy) until it's back.
+
+### Working while the app is down {#down-copy}
+
+Each PC keeps its own copy of the open jobs, with priority, rolls, record ranges and file paths. It is as new as the last time Job Manager was open on that PC.
+
+1. Press **Open the copy** in the message at the top. If Job Manager is closed, open the bookmark to its **/downtime** page.
+2. Read the top line first. It says when the copy was saved and how old it is.
+3. Ask the others what they started or finished since then.
+4. Press **Mark done** on each roll you finish. It is kept on this PC only: the others don't see it.
+5. When the app is back, open it on this PC. It lists your rolls. Check them, then save them.
+
+Use the browser you use Job Manager in. If you refreshed the copy and got an error page, open its address again.
+
+If the host PC is off, folders and templates on Z: may not open. Working on paper? **Print this job** has a column for the name and time.
+
+Rolls that can't be saved say why. Enter those in **Roll tracking**, then press **Remove**.
+
+Don't make new jobs or serial numbers by hand. Wait for the app.
+
+Make the bookmark on each PC now, while the app works. **Settings > This PC** has the address.
 
 ### Job folders not reachable {#job-folders}
 

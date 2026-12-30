@@ -15,7 +15,7 @@ test('in progress, every roll done: Mark complete', () => {
   assert.deepStrictEqual(jpActions({status: 'In Progress', upc: '0123', folder_path: 'x'}, R('complete', 'verified')), {
     primary: {label: 'Mark complete', status: 'Complete'},
     front: ['roll_tracking', 'open_folder', 'edit'],
-    menu: ['hold', 'roll_sheet', 'add_data', 'priority_add', 'archive', 'set_status', 'delete'],
+    menu: ['hold', 'roll_sheet', 'job_record', 'add_data', 'priority_add', 'archive', 'set_status', 'delete'],
   });
 });
 
@@ -38,7 +38,7 @@ test('no rolls: no Roll tracking button, hold is offered when pending', () => {
 test('archived: no status button, no hold or priority, can move back', () => {
   const a = jpActions({status: 'Complete', archived_at: '2026-12-01', upc: '1'}, R('complete'));
   assert.strictEqual(a.primary, null);
-  assert.deepStrictEqual(a.menu, ['roll_sheet', 'unarchive', 'set_status', 'delete']);
+  assert.deepStrictEqual(a.menu, ['roll_sheet', 'job_record', 'unarchive', 'set_status', 'delete']);
 });
 
 test('in priority offers remove, not add', () => {
@@ -48,7 +48,7 @@ test('in priority offers remove, not add', () => {
 });
 
 test('Print proof is offered when the job has a proof PDF', () => {
-  assert.deepStrictEqual(jpActions({status: 'Complete', archived_at: '2026-12-01'}, [], true).menu, ['roll_sheet', 'print_proof', 'unarchive', 'set_status', 'delete']);
+  assert.deepStrictEqual(jpActions({status: 'Complete', archived_at: '2026-12-01'}, [], true).menu, ['roll_sheet', 'print_proof', 'job_record', 'unarchive', 'set_status', 'delete']);
   assert.ok(!jpActions({status: 'Pending'}, [], false).menu.includes('print_proof'));
 });
 
@@ -71,4 +71,12 @@ test('add data needs a UPC or a data sheet', () => {
   assert.ok(jpActions({status: 'Pending'}, []).menu.includes('add_sheet'));
   assert.ok(!jpActions({status: 'Pending', data_sheet: 'go2'}, []).menu.includes('add_sheet'));
   assert.ok(!jpActions({status: 'Pending', archived_at: '2026-12-01'}, []).menu.includes('add_sheet'));
+});
+
+test('Encoding certificate is offered once a roll with EPCs is complete, archived or not', () => {
+  const E = (...st) => R(...st).map(r => ({...r, epc_start: '30'})), has = (job, rolls) => jpActions(job, rolls).menu.includes('certificate');
+  assert.ok(has({status: 'In Progress'}, E('complete', 'pending')));
+  assert.ok(has({status: 'Complete', archived_at: '2026-12-01'}, E('verified')));
+  assert.ok(has({status: 'Complete', data_sheet: 'go2_rand'}, R('complete')));
+  assert.ok(!has({status: 'In Progress'}, E('running')) && !has({status: 'Complete'}, R('complete')) && !has({status: 'Cancelled'}, E('complete')));
 });
