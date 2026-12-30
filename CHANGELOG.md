@@ -13,6 +13,26 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- **Find ticket** at the top of every screen, or Ctrl+K: type or scan a ticket, then open the job, go to a roll, put it on hold, resume it or print its roll sheet. Typing `40133 4` goes to roll 4.
+- Check a tag, at the top of every screen: scan or paste an EPC to see its job, roll and label number, then go to the roll. It also says when a tag has the wrong filter value or was not made here.
+- Check a tag: "What this EPC says" takes any EPC apart, a customer's own too: filter value, company prefix, item number, UPC and serial, with a Copy button.
+- One page per customer. Click a customer's name in the jobs list, Archive, Proofs, Roll tracking or an open job to see their open and past jobs, proofs, templates and data sheet together. Proofs to renew or still to be approved come first.
+- New job and Batch add ask before making a job when the same customer, PO and item are already on another ticket. The question shows the earlier job and opens it. No serials are taken until someone says it's a new order. Blank POs and cancelled jobs are never asked about.
+- Job details: a job whose PO has other jobs shows them all under "Jobs on PO", with how many jobs and labels are done, what is on hold and the latest due date. Click one to open it. Finished and archived jobs count, cancelled ones don't. Only the same customer's jobs are shown.
+- One name per customer, in Tools, Customer names. It lists customer names that look like the same company and you pick the one to use. New job, search and the customer lists use it from then on. You can also join two names yourself, and undo any of it.
+- Jobs: press a data file under Files to look inside it: its first and last rows, how many rows it has and its serials. It only reads, so there is no need to open the file in Excel. **Download a copy** is in the same window.
+- Where is my order? A look-only page at `/orders` for Customer Service, Scheduling and Sales: type a PO, ticket or customer and see where it is, how many rolls are done, and why it is on hold. Copy its address in Tools > Where is my order?
+- Tools: Customer items. Import a customer's items from Excel or CSV: UPC, description, label size, inlay, item code, template and proof. You say which column is which, and see what will change before it is saved.
+- New job: pick an item from the customer's list and it fills in, even the first time it runs. A UPC that isn't on their list gets a warning, here and in Batch add. Customers without a list work as before.
+
+### Changed
+- Jobs list grouped by customer: the name opens the customer's page. The arrow and the rest of the bar still fold the group.
+
+### Fixed
+- Batch add: a row that wasn't created keeps its red note saying why. The note disappeared right away for anything but a repeated ticket.
+- Roll tracker from data file: a spreadsheet that gives the wrong size for its own sheet is read to the end. Before, rows past that size were left out.
+
 ## [4.3.0] - 2026-12-29
 
 ### Added

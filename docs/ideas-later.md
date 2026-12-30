@@ -8,8 +8,7 @@ suggested order.
 
 Next, in the suggested order:
 
-1. **Ctrl+K: type a ticket, act on it** (like Linear). From any screen, open a box, type or scan a ticket, then open
-   the job, jump to a roll, hold it or print its roll sheet. Small.
+1. **Ctrl+K: type a ticket, act on it** (like Linear). Built 12/29: Find ticket, at the top of every screen.
 2. **Job progress line** (like parcel tracking). Steps at the top of the job pane: created, proof printed, roll sheet
    printed, encoding N of M, checked, complete. Small, uses the activity log.
 3. **Saved views and acting on several jobs** (like Shopify orders). Tabs over the jobs list, plus a bar for ticked

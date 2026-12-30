@@ -37,7 +37,8 @@ ids = []
 for cust, title, tk, upc, qty, lpr, size, inlay, due in JOBS:
     r = post("/api/jobs", {"customer": cust, "title": title, "job_ticket": tk, "upc": upc, "quantity": qty,
                            "lpr": lpr, "label_size": size, "inlay_type": inlay, "due_date": due,
-                           "notes": "Ship partials daily." if tk == "40133" else ""})
+                           "notes": "Ship partials daily." if tk == "40133" else "",
+                           "po_number": "88213" if tk == "40133" else "", "created_by": "Sam"})      # enter 40133 again to be asked about it
     ids.append((r.get("job") or {}).get("id") or r.get("id"))
     print("created", tk, r.get("job", r).get("job_number") if isinstance(r.get("job", r), dict) else r)
 
@@ -334,5 +335,39 @@ post("/api/jobs", {"customer": "Northline Labs", "title": "Sample kit label", "j
 post("/api/jobs", {"customer": "Northline Labs", "title": "Reagent label", "job_ticket": "40193", "job_type": "special",
                    "quantity": 1000, "lpr": 300, "label_size": "2 x 1", "created_by": "Dana"})
 
+# One PO with several jobs (one done, one on hold, one running), and another customer who uses the same number.
+po = {}
+for cust, title, tk, upc, qty, number, due in (
+        ("Wingtip Toys", "Puzzle box label", "40201", "012345678905", 1000, "88213", "2027-01-05"), ("Wingtip Toys", "Robot kit label", "40202", "036000291452", 2000, "PO 88213", "2027-01-12"),
+        ("Wingtip Toys Inc.", "Kite tag", "40203", "042100005264", 1500, "88213", "2027-01-08"), ("Wingtip Toys", "Yo-yo card", "40204", "049000028911", 500, "88213", ""),
+        ("Contoso Footwear", "Sandal tag", "40205", "012345678905", 700, "88213", "2027-02-01")):
+    po[tk] = post("/api/jobs", {"customer": cust, "title": title, "job_ticket": tk, "upc": upc, "quantity": qty, "lpr": 500,
+                                "label_size": "2 x 1", "inlay_type": "Dogbone", "po_number": number, "due_date": due})["job"]["id"]
+status(po["40201"], "In Progress")
+for n in (1, 2):
+    roll(po["40201"], n, "complete", "Sam")
+status(po["40201"], "Complete")
+status(po["40202"], "In Progress")
+roll(po["40202"], 1, "complete", "Priya")
+hold(po["40203"], "Material", "Purchasing", "Inlays due Friday")
+
+# Tools > Customer names: a typo and a longer name to join, and one pair joined already.
+for cust, tk in (("Northwnd Retail", "40221"), ("Fabrikam Goods Inc", "40222"), ("Fabrikam", "40223"), ("Tailspin Outdoors", "40224")):
+    post("/api/jobs", {"customer": cust, "title": "Swing tag", "job_ticket": tk, "job_type": "special", "quantity": 500, "lpr": 250,
+                       "label_size": "2 x 1", "created_by": "Dana"})
+post("/api/customer-names", {"name": "Tailspin Outdoors", "goes_by": "Tailspin Outdoor", "operator": "Dana"})
+
+# Tools > Customer items: made-up lists. Hang tag has everything it needs; the red one has never run.
+post("/api/customer-items/import", {"customer": "Northwind Retail", "operator": "Dana", "file_name": "Northwind items.xlsx",
+     "columns": {"upc": "UPC", "description": "Description", "label_size": "Size", "inlay": "Inlay"}, "rows": [
+         {"upc": "036000291452", "description": "Hang tag RFID", "label_size": "2 x 3", "inlay": "Monza R6"},
+         {"upc": "614141007349", "description": "Hang tag, blue", "label_size": "2 x 3", "inlay": "Dogbone"},
+         {"upc": "614141007356", "description": "Hang tag, red", "label_size": "2 x 3", "inlay": "Dogbone"},
+         {"upc": "036000200034", "description": "Shelf talker", "label_size": "4 x 2", "template": "Not made yet.btw"}]})
+
 if failed:
     sys.exit(f"{len(failed)} seed call(s) FAILED: {', '.join(failed)}")
+
+# ---- Customer POs, for Where is my order? (/orders).
+for j, po in ((ids[0], "88120"), (ids[1], "88131"), (ids[2], "88140"), (ids[3], "88152")):
+    check(f"/api/jobs/{j}", c.patch(f"/api/jobs/{j}", json={"po_number": po, "operator": "Dana"}))

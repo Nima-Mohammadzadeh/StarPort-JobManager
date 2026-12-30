@@ -10,8 +10,10 @@ one) straight from the rows, so the tracker matches what will really be encoded.
 Nothing here writes to the database; app.py does that after the person confirms.
 """
 import csv
+import io
 import os
 import re
+from collections import deque
 
 from openpyxl import load_workbook
 
@@ -32,20 +34,23 @@ def _cell(v):
     return str(v).strip()
 
 
-def iter_rows(path):
-    """Every row of the file's first sheet as text, header first. Fully blank rows are skipped."""
+def iter_rows(path, raw=None):
+    """Every row of the file's first sheet as text, header first. Fully blank rows are skipped.
+    raw: the file's bytes, when they are already read; path then only says what kind of file it is."""
     ext = os.path.splitext(path)[1].lower()
     if ext in (".xlsx", ".xlsm"):
-        wb = load_workbook(path, read_only=True, data_only=True)
+        wb = load_workbook(path if raw is None else io.BytesIO(raw), read_only=True, data_only=True)
         try:
-            for row in wb.worksheets[0].iter_rows(values_only=True):
+            ws = wb.worksheets[0]
+            ws.reset_dimensions()       # some programs write a wrong sheet size, and rows past it would be left out
+            for row in ws.iter_rows(values_only=True):
                 vals = [_cell(v) for v in row]
                 if any(vals):
                     yield vals
         finally:
             wb.close()
     elif ext in (".csv", ".txt"):
-        with open(path, "r", encoding="utf-8-sig", newline="") as fh:
+        with io.TextIOWrapper(open(path, "rb") if raw is None else io.BytesIO(raw), encoding="utf-8-sig", newline="") as fh:
             sample = fh.read(4096)
             fh.seek(0)
             try:
@@ -107,6 +112,56 @@ def guess_columns(header, sample, epc_header=None) -> dict:
                 epc, best = i, len(vals[0])
     serial = next((i for i, h in enumerate(low) if "serial" in h and i != epc), None)
     return {"epc": epc, "serial": serial}
+
+
+LOOK_ROWS = 5                   # rows shown from each end
+LOOK_COLUMNS, LOOK_CELL = 30, 120
+LOOK_MAX_MB = 100
+_WHOLE = re.compile(r"[0-9]{1,30}")
+
+
+def look(path, epc_header=None) -> dict:
+    """What is in a data file, without opening it in Excel: its header, first and last rows, row count and serials.
+    The file is copied into memory and closed at once, so BarTender and Excel can keep using it. Only the rows shown are kept.
+    serials: {first, last, in_order, blank} as text, lowest and highest when they are all numbers. None without a serial column."""
+    if os.path.getsize(path) > LOOK_MAX_MB * 1024 * 1024:
+        raise DataFileError(f"This file is over {LOOK_MAX_MB} MB, too big to show here.")
+    with open(path, "rb") as fh:
+        raw = fh.read()
+    it = iter_rows(path, raw)
+    header = next(it, None)
+    if header is None:
+        raise DataFileError("This file is empty.")
+    first, last, n, col = [], deque(maxlen=LOOK_ROWS), 0, None
+    ends, low, high, before = [], None, None, None      # the serials: first and last seen, and the numbers among them
+    numbers = in_order = True
+    blank = 0
+    for n, row in enumerate(it, start=1):
+        if n == 1:
+            col = guess_columns(header, [row], epc_header)["serial"]
+        (first if n <= LOOK_ROWS else last).append((n, row))
+        if col is None:
+            continue
+        ser = row[col] if col < len(row) else ""
+        if not ser:
+            blank += 1
+            continue
+        ends[1:] = [ser]
+        if numbers and _WHOLE.fullmatch(ser):
+            v = int(ser)
+            in_order = in_order and (before is None or v == before + 1)
+            low, high, before = v if low is None else min(low, v), v if high is None else max(high, v), v
+        else:
+            numbers = False
+    serials = None
+    if ends:
+        serials = {"first": f"{low:,}" if numbers else ends[0][:LOOK_CELL], "last": f"{high:,}" if numbers else ends[-1][:LOOK_CELL],
+                   "in_order": in_order and not blank if numbers else None, "blank": blank}
+
+    def shown(row):
+        return [v[:LOOK_CELL] for v in row[:LOOK_COLUMNS]]
+    return {"header": shown(header), "more_columns": max(0, len(header) - LOOK_COLUMNS), "rows": n, "serials": serials,
+            "first": [[i, shown(r)] for i, r in first], "last": [[i, shown(r)] for i, r in last]}
 
 
 def plan(paths, epc_col, serial_col, lpr, first_roll=1) -> dict:

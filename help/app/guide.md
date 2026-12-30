@@ -33,16 +33,38 @@ Click a job to open it on the right.
 - **Edit** changes the ticket details.
 - **⋯** has Put on hold, Print roll sheet, Add data, Add to priority, Archive and Set status.
 - **Notes** are for the next person. Tick **Important** to show one at the top of Roll tracking.
-- **Files** has the job's files. Click a path to copy it for BarTender.
+- **Jobs on PO** shows the customer's other jobs on the same PO: labels done, what is on hold and the last due date. Click one to open it.
+- **Files** has the job's files. Click a path to copy it for BarTender. Press a data file to [look inside it](#help/guide/look-inside).
+
+### Find a ticket from any screen {#find-ticket}
+
+1. Press **Ctrl+K**, or **Find ticket** at the top.
+2. Type or scan the ticket. A customer, UPC or PO works too.
+3. Press **Enter** to open the job, or use the arrow keys to pick something else: its rolls, **Put on hold**, **Resume job** or **Print roll sheet**.
+
+Type a roll number after the ticket, like `40133 4`, to go straight to that roll. Archived jobs are found too. **Esc** closes the box.
+
+### Customer page {#customer}
+
+Click a customer's name to see everything for them on one page: open and past jobs, proofs, templates and their data sheet. The name works in the jobs list, Archive, Proofs, Roll tracking and an open job.
+
+- Click a job, proof or template to open it.
+- A proof that needs renewing or approval comes first.
+- A template is listed when its file name starts with the customer's name, or when one of their jobs used it.
+- In the jobs list grouped by customer, click the arrow or the bar beside the name to fold a customer's jobs away.
+
+The button at the top left goes back to the screen you came from.
 
 ### Create a job {#new-job}
 
 1. Press **New job**.
-2. Fill in the ticket details. A stock item code fills in the label size and inlay. **Ribbon** is automatic from the material and label size. Pick a colored ribbon or **Other** only when the job needs it.
+2. Fill in the ticket details. If the customer has an [item list](#help/guide/customer-items), pick the item under **From their item list** and it fills in the UPC and the rest. A stock item code fills in the label size and inlay. **Ribbon** is automatic from the material and label size. Pick a colored ribbon or **Other** only when the job needs it.
 3. Type the UPC and leave serials on **Automatic: next free**. For a case label, type the 14-digit GTIN instead. No UPC? Pick **Special: no UPC**.
 4. Leave **EPC filter value** on **1 - item sold at checkout**, unless the customer asks for another. A case label is usually **2 - full case**.
 5. Check the BarTender template it picked.
 6. Pick your name and press **Create job**.
+
+**You may already have this order** means the same customer, PO and item are on another ticket. Press **Open** to look at that job, or **It's a new order** to go on. No serials are taken until you answer.
 
 The filter value can't be changed after the job is made, because the data file already has it. Cancel the job and make a new one.
 
@@ -56,7 +78,7 @@ Then close the [Ready to run](#help/guide/ready) checks.
 2. Paste rows from Excel.
 3. Fix anything marked, then press **Create jobs**.
 
-Rows that weren't created stay there to fix and try again.
+Rows that weren't created stay there to fix and try again. Rows that may already be ordered are asked about together, after the others are made.
 
 ### Ready to run checklist {#ready}
 
@@ -97,6 +119,20 @@ Stopping before a roll is done? Press **Stop** beside the roll and say where it 
 
 **Reopen** (beside a finished roll) and **Reset** (in the details of a started one) undo a roll. Ask your Encoding Lead first.
 
+### Check a tag {#tag}
+
+Found a loose label, or not sure which roll one came from? Press **Check a tag** at the top of any screen, then scan the tag or paste its EPC. You see its job, roll and label number. Nothing is changed.
+
+- **Go to roll** opens the roll in Roll tracking. **Open job** opens the job, archived ones too.
+- **Wrong filter value:** the serial is on that roll, but the tag was encoded with another filter. Check that BarTender has this job's data file.
+- **Not made here:** no job has that serial.
+- **What this EPC says** takes the number apart: filter value, company prefix, item number, UPC and serial. It works for a customer's own EPC too, and for case, pallet and asset tags. **Copy** puts it on the clipboard, to paste in an answer to the customer.
+- **Not an EPC:** the reader sent the chip's own number (TID). Set it to send the EPC.
+
+A GO2 tag shows its job but not its roll, because its numbers are random. If a job's data came from the customer's own file, a tag is found when that roll's numbers count up by one, or when it is the roll's first or last.
+
+You can also type a job ticket.
+
 ### What the statuses mean {#statuses}
 
 | Job | Means |
@@ -118,6 +154,12 @@ Stopping before a roll is done? Press **Stop** beside the roll and say where it 
 Open the job, choose **⋯ > Add data**, type how many more labels and why, and check the preview.
 
 If the job has no UPC and no data yet, choose **⋯ > Add data sheet**. It writes the customer's data file and makes the roll tracker. This works until a roll has been started.
+
+### Look inside a data file {#look-inside}
+
+Open the job, open **Files** and press the data file's name. You see its first and last rows, how many rows it has, its serials and when it was last saved.
+
+Use this instead of opening the file in Excel, which can change it by accident. It only reads, and BarTender can keep the file open.
 
 ### Archive {#archive}
 
@@ -206,6 +248,52 @@ Nothing here creates a job.
 **Customer data sheets** is for a customer whose labels carry their own numbers instead of a UPC. Set the columns and the first serial once. New job then picks the sheet when you type that customer. It shows the saved prefix and the next label's numbers, so nothing is made up or typed again.
 
 The first serial is the last number the customer ever used, plus 1. Check their last sheet or proof first.
+
+### Customer names {#customer-names}
+
+When a customer has been typed in more than one way, join the names in **Tools > Customer names**.
+
+1. Look through **Are these the same customer?** Click a name to see its jobs and proofs.
+2. Press **Use this name** beside the right one and enter your name. Press **They're different** if they are two customers.
+3. For names that don't look alike, such as an old company name, use **Join two names yourself**.
+
+From then on:
+
+- New job changes the old name to the one you picked. It also picks the proofs and templates filed under either name.
+- Searching for one name finds the jobs and proofs of both. They share one customer page and one group in the jobs list.
+- Older jobs, proofs, files and folders keep the name they had. New jobs go in the folder of the name you picked.
+
+**Undo** is under **Chosen before**. Jobs made in the meantime keep the name they got. A customer with a data sheet keeps that name, so its numbers stay together.
+
+### Where is my order? {#orders}
+
+A page for Customer Service, Scheduling and Sales, so they can look instead of calling.
+
+1. Open **Tools > Where is my order?** on any PC except the host PC.
+2. Press **Copy address** and send it to them. They can bookmark it.
+3. They type a PO, ticket or customer.
+
+They see if it is waiting for a proof, printing (14 of 24 rolls done), on hold, or finished, and when it is due. The page checks again every minute.
+
+- For a hold they see the reason you picked and the date. The hold's note, who it is waiting on, job notes, names, folders and serials are not shown.
+- **Finished** means encoding is done. Shipping isn't tracked in Job Manager.
+- The page can't change anything, but it isn't a lock. Nobody signs in to Job Manager, so anyone who has its main address can open the full app.
+
+### Customer items {#customer-items}
+
+A list of what a customer orders, so New job can fill itself in, even the first time an item runs.
+
+1. Open **Tools**, then **Customer items**, and press **Import a list**.
+2. Type the customer and choose their Excel or CSV file. Or copy the rows and paste them.
+3. Check which column is which. Only the UPC is required. The app remembers your answer for that customer.
+4. Look at what is new, what changes and which lines can't be used. Then press **Save**.
+
+In New job, type the customer and pick the item under **From their item list**. Typing a UPC that is on the list fills in the blank fields too.
+
+- What you typed stays, unless you pick an item. A size, inlay or template on the item list comes before the stock list, the UPC match and the last job.
+- **Not on the item list** means the UPC may be wrong. Check the number on the ticket. If it's right, press **Add it to the list**. You can still create the job.
+- Import the list again when the customer sends a new one. A blank cell keeps what was there. Items missing from the new file stay, unless you tick the box to remove them.
+- **Open** shows each item and what it still needs, such as a proof or a template.
 
 ### Settings {#settings}
 
