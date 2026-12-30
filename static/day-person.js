@@ -111,8 +111,11 @@ function dayDone() {
   lsSet('jm_day', localIso()); lsSet('jm_day_used', Date.now()); closeOv('ov-day'); dayShow();
   if ($('#v-rolls').classList.contains('on') && WORK && !workBusy()) renderWorkKeep();
 }
+/* Other screens that mark things as yours listen for jm-person. It comes before the new person's settings are put on. */
+let DAY_SHOWN = operator();
 function dayShow() {
   const who = operator(); $('#day-who').textContent = who || 'No name'; $('#day-btn').title = who ? `${who} is on this PC. Press to switch.` : 'Press to pick who is on this PC';
+  if (who !== DAY_SHOWN) { DAY_SHOWN = who; document.dispatchEvent(new Event('jm-person')); }
 }
 function setDayAlways(on) { lsSet('jm_day_always', on ? '0' : '1'); toast(on ? 'This PC asks who is on it each day' : 'This PC keeps its name'); }
 
