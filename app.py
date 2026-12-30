@@ -57,7 +57,9 @@ from jobmanager.proofs import proof_files as PFILES
 from jobmanager.proofs import pantone as PANTONE
 from safe import explain, inside
 from jobmanager.output import rollprint as ROLLPRINT
+from jobmanager import closed_days as CLOSED
 from jobmanager import holds as HOLDS
+from jobmanager import overtime as OVERTIME
 from jobmanager import job_proof as JPROOF
 import host_stop
 from jobmanager import ready as READY
@@ -273,6 +275,7 @@ def init_db(create=False):
     with DB.connect() as conn:
         MIG.run(conn, DB_PATH, after={1: repair_data})
         v = MIG.version(conn)
+        OVERTIME.init_schema(conn)
         CUSTOM.load_all(conn)                # customer data sheets set up in Tools
     print(f"  [DB]   ready (version {v}) → {DB_PATH}")
 
@@ -374,6 +377,7 @@ def get_settings() -> dict:
         "auto_archive_hours":    _number_setting(s, "auto_archive_hours"),
         "ask_above_labels":      _number_setting(s, "ask_above_labels"),
         "auto_archive_cancelled": s.get("auto_archive_cancelled", "1") == "1",
+        "closed_days":           CLOSED.parse(s.get(CLOSED.KEY)),
     }
 
 
@@ -2096,24 +2100,27 @@ ARCHIVE_EXPORT_COLS = [("Ticket", "job_ticket"), ("Job number", "job_number"), (
                        ("Archived", "archived_at")]
 
 
+def _csv_file(rows, name):
+    """rows as a CSV download that Excel opens."""
+    import csv
+    buf = io.StringIO()
+    out = csv.writer(buf)
+    for r in rows:
+        # A leading = + - @, tab or line break can make Excel read the cell as a formula; quote it as text instead.
+        out.writerow(["'" + v if isinstance(v, str) and v.startswith(("=", "+", "-", "@", "\t", "\r", "\n")) else ("" if v is None else v)
+                      for v in r])
+    return Response("\ufeff" + buf.getvalue(), mimetype="text/csv",
+                    headers={"Content-Disposition": f"attachment; filename={name}-{datetime.now():%Y-%m-%d}.csv"})
+
+
 @app.route("/api/archive/export.csv")
 def api_archive_export():
     """Every archived job that matches the Archive filters, as a CSV file for Excel (no paging)."""
-    import csv
     w, params, order = _archive_query(request.args)
     with DB.connect() as conn:
         rows = conn.execute(f"SELECT j.* FROM jobs j WHERE {w} ORDER BY {order} LIMIT ?",
                             params + [ARCHIVE_EXPORT_MAX]).fetchall()
-    buf = io.StringIO()
-    out = csv.writer(buf)
-    out.writerow([h for h, _ in ARCHIVE_EXPORT_COLS])
-    for r in rows:
-        # A leading = + - @, tab or line break can make Excel read the cell as a formula; quote it as text instead.
-        out.writerow(["'" + v if isinstance(v, str) and v.startswith(("=", "+", "-", "@", "\t", "\r", "\n")) else ("" if v is None else v)
-                      for v in (r[k] for _, k in ARCHIVE_EXPORT_COLS)])
-    name = f"JobManager-archive-{datetime.now():%Y-%m-%d}.csv"
-    return Response("\ufeff" + buf.getvalue(), mimetype="text/csv",
-                    headers={"Content-Disposition": f"attachment; filename={name}"})
+    return _csv_file([[h for h, _ in ARCHIVE_EXPORT_COLS], *([r[k] for _, k in ARCHIVE_EXPORT_COLS] for r in rows)], "JobManager-archive")
 
 
 BULK_MAX = 500          # most jobs one press can act on
@@ -5086,12 +5093,51 @@ def help_pdf():
     return send_file(path, mimetype="application/pdf", download_name=HELP.PDF_NAME)
 
 
+# ── Overtime sign-up (overtime.py) ────────────────────────────────────────────
+@app.route("/api/overtime")
+def api_overtime():
+    with DB.connect() as conn:
+        return jsonify(OVERTIME.listing(conn, datetime.now()))
+
+
+def _overtime_write(change):
+    """Run change(conn, now), which returns the words for the activity list or None, and send the new list."""
+    try:
+        with DB.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            words = change(conn, datetime.now())
+            if words:
+                log_activity(conn, "overtime", None, words)
+            conn.commit()
+            return jsonify({"success": True, **OVERTIME.listing(conn, datetime.now())})
+    except OVERTIME.OvertimeError as e:
+        return err(str(e))
+
+
+@app.route("/api/overtime", methods=["POST"])
+def api_overtime_sign_up():
+    d = json_body()
+    return _overtime_write(lambda conn, now: OVERTIME.sign_up(
+        conn, text_of(d, "day"), text_of(d, "shift"), text_of(d, "name"), text_of(d, "why"), actor(), now))
+
+
+@app.route("/api/overtime/<int:row_id>/take-off", methods=["POST"])
+def api_overtime_take_off(row_id):
+    return _overtime_write(lambda conn, now: OVERTIME.take_off(conn, row_id, actor(), now))
+
+
+@app.route("/api/overtime/export.csv")
+def api_overtime_export():
+    with DB.connect() as conn:
+        return _csv_file(OVERTIME.table(conn), "JobManager-overtime")
+
+
 @app.route("/api/settings", methods=["POST"])
 def api_settings_save():
     data = json_body()
     allowed = {"btw_template_dir", "template_pictures_dir", "template_pictures_bartender", "template_pictures_make", "default_overage_pct", "backup_dir",
                "backup_interval_hours", "backup_auto", "backup_keep", "printers",
-               "encoders", "auto_archive_hours", "auto_archive_cancelled", "proof_files_look", "ask_above_labels"}
+               "encoders", "auto_archive_hours", "auto_archive_cancelled", "proof_files_look", "ask_above_labels", CLOSED.KEY}
     for k, label in (("backup_interval_hours", "Hours between backups"), ("backup_keep", "Backups to keep"),
                      ("ask_above_labels", "Ask before a job of more than")):
         if data.get(k) not in (None, ""):
@@ -5103,6 +5149,8 @@ def api_settings_save():
                 return err(str(e))
     try:
         _overage(data.get("default_overage_pct"))
+        if CLOSED.KEY in data:
+            data[CLOSED.KEY] = json.dumps(CLOSED.clean(data[CLOSED.KEY]))
     except ValueError as e:
         return err(str(e))
     for k in ("btw_template_dir", "template_pictures_dir", "backup_dir"):

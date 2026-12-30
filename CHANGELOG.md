@@ -21,6 +21,12 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Jobs: saved views. Save view keeps a search, status and grouping as a tab over the jobs list, on that PC.
 - Jobs: tick several jobs, then print their roll sheets, add them to priority, put them on hold or change their due date together.
 - Jobs: a Due this week choice under Status, for open jobs due in the next 7 days.
+- Settings: a Closed and overtime list, for Day shift, Night shift or both. Closed is for holidays and other days off. Overtime is for a weekend or closed day that a shift works. It starts empty.
+- Tools: Overtime sign-up. Each overtime day has a reason, and people sign up for a shift with their name and why they are working. The record keeps who signed up, who was taken off and when, and downloads for Excel.
+- New job and Edit job: a due date on a closed day gets a warning with the last working day before it. Use that day or keep the date. Batch add shows the same warning on the row. When only one shift is closed it says which one, and the day still counts as a working day. An overtime day can be the day it offers.
+
+### Changed
+- Needs attention: jobs due around a closed day show before it, and closed days don't count in how long a job has been on hold.
 
 ### Fixed
 - A UPC scanned into Quantity is refused in New job, Batch add, Add data and Tools, before any serials are taken. One job can have at most 9,999,999 labels.
