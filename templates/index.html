@@ -1569,6 +1569,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 </style>
 <link rel="stylesheet" href="/static/calendar.css">
 <link rel="stylesheet" href="/static/proofs/builder.css">
+<link rel="stylesheet" href="/static/schedule.css">
 <script src="/static/proofs/label-engine.js"></script>
 <script src="/static/proofs/label-fonts.js"></script>
 </head>
@@ -1629,6 +1630,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
             <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 4h14M3 10h14M3 16h14"/></svg></button></div>
         <button class="btn sm icon-btn" id="grp-toggle-all" onclick="toggleAllGroups()" title="Collapse all groups" aria-label="Collapse all groups">
           <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 7 5 5 5-5"/></svg></button>
+        <button class="btn sm" onclick="showView('schedule')" title="Compare the schedule from Radius with the jobs here">Match schedule</button>
         <a class="help-q" href="#help/guide/jobs" title="Help for this screen" aria-label="Help for this screen">?</a>
       </div>
     </div>
@@ -1684,6 +1686,22 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <div id="cal-days"></div>
     </div>
     <div id="cal-held" hidden></div>
+  </section>
+
+  <!-- The Radius schedule next to our jobs (static/schedule.js) -->
+  <section class="view" id="v-schedule">
+    <div class="bar">
+      <h1>Match schedule</h1>
+      <button class="btn sm" onclick="showView('jobs')">‹ Jobs</button>
+      <span class="sc-name" id="sc-name"></span>
+      <div class="bar-right">
+        <button class="btn sm" id="sc-cols" onclick="schedStep('columns')" hidden>Change columns</button>
+        <button class="btn sm" id="sc-new" onclick="schedStep('file')" hidden>Use another file</button>
+        <a class="help-q" href="#help/guide/match-schedule" title="Help for this screen" aria-label="Help for this screen">?</a></div>
+    </div>
+    <div class="loaderr" id="sc-err" role="alert" hidden></div>
+    <div id="sc-body"></div>
+    <input type="file" id="sc-file" accept=".xlsx,.xlsm,.csv,.txt,.tsv" hidden>
   </section>
 
   <!-- Roll tracking -->
@@ -2717,11 +2735,11 @@ async function loadMeta() {
 
 /* ───────────────────────── navigation ───────────────────────── */
 document.querySelectorAll('.sidenav nav button').forEach(b => b.onclick = () => { if (b.dataset.view === 'proofs') { PR_TAB = 'todo'; $('#q-proofs').value = ''; } showView(b.dataset.view); });
-const VIEW_TITLES = {jobs: 'Jobs', rolls: 'Roll tracking', archive: 'Archive', proofs: 'Proofs', proofbuilder: 'Proofs', templates: 'Templates', tools: 'Tools', settings: 'Settings', help: 'Help'};
+const VIEW_TITLES = {jobs: 'Jobs', schedule: 'Match schedule', rolls: 'Roll tracking', archive: 'Archive', proofs: 'Proofs', proofbuilder: 'Proofs', templates: 'Templates', tools: 'Tools', settings: 'Settings', help: 'Help'};
 function showView(v) {
   if (v !== 'proofbuilder' && $('#v-proofbuilder').classList.contains('on') && !builderLeave(() => showView(v))) return;
   $('#crumb').textContent = VIEW_TITLES[v] || '';
-  document.querySelectorAll('.sidenav nav button').forEach(b => b.classList.toggle('on', b.dataset.view === (v === 'proofbuilder' ? 'proofs' : v)));
+  document.querySelectorAll('.sidenav nav button').forEach(b => b.classList.toggle('on', b.dataset.view === ({proofbuilder: 'proofs', schedule: 'jobs'}[v] || v)));
   document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
   closeDrawer(); closeProof(false);
   if (v === 'jobs') loadJobs();
@@ -2729,6 +2747,7 @@ function showView(v) {
   if (v === 'archive') { AR_META = null; loadArchive(); }
   if (v === 'proofs') loadProofs();
   if (v === 'rolls') loadFloor();
+  if (v === 'schedule') schedShow();
   if (v === 'jobs') { loadFeed(); loadPriority(); }
   if (v === 'tools') { loadTools(); if (pref('toolsec', '') === 'overtime') otLoad(); }
   if (v === 'templates') loadTemplates();
@@ -4485,6 +4504,7 @@ function refreshList(live) {
   else if ($('#v-calendar').classList.contains('on')) loadCalendar(live);
   else if ($('#v-archive').classList.contains('on')) { AR_META = null; loadArchive(true); }
   else if ($('#v-rolls').classList.contains('on')) loadFloor(false, live);
+  else if ($('#v-schedule').classList.contains('on')) schedCompare();
 }
 
 /* ───────────────────────── edit ───────────────────────── */
@@ -5253,11 +5273,11 @@ async function submitNewJob(allowDup = false, offline = null) {
       try { await api(`/api/jobs/${r.job.id}/upload`, {method: 'POST', body: fd}); } catch (e) { toast('Files not attached: ' + e.message, true); }
     }
     toast(`${r.job_number} created` + (r.serial_alloc ? ` — serials ${fmt(r.serial_alloc.start)}–${fmt(r.serial_alloc.end)}` : ''));
-    const onRolls = $('#v-rolls').classList.contains('on');
+    const stay = $('#v-rolls').classList.contains('on') || $('#v-schedule').classList.contains('on');
     if (r.warnings.length) JOB_WARN[r.job.id] = r.warnings.slice();
-    r.warnings.forEach(w => toast(w, true, onRolls));   // on Roll tracking no job pane opens, so they wait to be dismissed
+    r.warnings.forEach(w => toast(w, true, stay));   // on these two screens no job pane opens, so they wait to be dismissed
     if (r.rolls) printRollSheets([{id: r.job.id, number: r.job_number}]);
-    STATUS_FILTER = 'all'; if (!$('#v-rolls').classList.contains('on')) { showView('jobs'); await loadJobs(); openJob(r.job.id); } else loadFloor();
+    STATUS_FILTER = 'all'; if (!stay) { showView('jobs'); await loadJobs(); openJob(r.job.id); } else refreshList();
     loadMeta();
   } catch (e) {
     if (e.status === 409 && e.data.duplicate_of) {
@@ -8006,5 +8026,6 @@ async function poll() {
 <script src="/static/overtime.js"></script>
 <script src="/static/proofs/label-editor.js"></script>
 <script src="/static/proofs/builder.js"></script>
+<script src="/static/schedule.js"></script>
 </body>
 </html>

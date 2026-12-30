@@ -69,6 +69,7 @@ from jobmanager.output.checklist_generator import generate_checklist_html
 from jobmanager.output.packing_list import packing_list_html, pick_rolls
 from jobmanager.lists import CUSTOMERS, LABEL_SIZES, RIBBONS
 from jobmanager import stock_parts as STOCK
+from jobmanager import schedule_match as SCHEDULE
 from jobmanager import ribbon as RIBBON
 from jobmanager import quantity as QTY
 import custom_sheets as CUSTOM
@@ -3713,6 +3714,40 @@ def api_stock_import():
         app.logger.exception("Stock list import failed")
         return err("Couldn't read that file. Check it opens in Excel and isn't password-protected.")
     return jsonify(res)
+
+
+# ── The Radius schedule next to our jobs (schedule_match.py) ─────────────────────
+@app.route("/api/schedule/read", methods=["POST"])
+def api_schedule_read():
+    """The table in a saved schedule (file) or in copied rows (JSON text), and which column is likely which."""
+    f = request.files.get("file")
+    try:
+        table = SCHEDULE.read_file(f.read(SCHEDULE.MOST_BYTES + 1)) if f else SCHEDULE.read_text(json_body().get("text"))
+    except SCHEDULE.ScheduleError as e:
+        return err(str(e))
+    except Exception:                            # a damaged or password-protected workbook
+        app.logger.exception("Schedule could not be read")
+        return err("Couldn't read that file. Check it opens in Excel and isn't password-protected.")
+    with DB.connect() as conn:
+        was = SCHEDULE.saved(conn)
+    return jsonify({"table": table, **SCHEDULE.columns(table, was)})
+
+
+@app.route("/api/schedule/compare", methods=["POST"])
+def api_schedule_compare():
+    """Compare schedule lines with the jobs. Changes no job; remember keeps the choice of columns for the next file."""
+    data = json_body()
+    rows, others, given = data.get("rows"), data.get("others") or [], data.get("given") or []
+    if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows) or not isinstance(others, list) or not isinstance(given, list):
+        return err("Send the lines of the schedule")
+    if len(rows) + len(others) > SCHEDULE.MOST_ROWS:
+        return err(f"Compare at most {SCHEDULE.MOST_ROWS:,} rows at a time")
+    keep = data.get("remember")
+    with DB.connect() as conn:
+        out = SCHEDULE.compare(conn, rows, production_qty, others, given)
+        if isinstance(keep, dict) and SCHEDULE.save(conn, keep.get("names"), keep.get("only")):
+            conn.commit()
+    return jsonify(out)
 
 
 # ── Priority list ─────────────────────────────────────────────────────────────

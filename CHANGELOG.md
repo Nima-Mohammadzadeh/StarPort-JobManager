@@ -24,6 +24,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Settings: a Closed and overtime list, for Day shift, Night shift or both. Closed is for holidays and other days off. Overtime is for a weekend or closed day that a shift works. It starts empty.
 - Tools: Overtime sign-up. Each overtime day has a reason, and people sign up for a shift with their name and why they are working. The record keeps who signed up, who was taken off and when, and downloads for Excel.
 - New job and Edit job: a due date on a closed day gets a warning with the last working day before it. Use that day or keep the date. Batch add shows the same warning on the row. When only one shift is closed it says which one, and the day still counts as a working day. An overtime day can be the day it offers.
+- Jobs: Match schedule compares a schedule saved from Radius with the jobs here. It shows tickets with no job yet, quantities that differ and due dates that moved, with a button to open New job filled in, add the missing labels or use the new date. You say once which column is which.
 
 ### Changed
 - Needs attention: jobs due around a closed day show before it, and closed days don't count in how long a job has been on hold.
