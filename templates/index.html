@@ -224,6 +224,11 @@ table.jobs{width:100%;border-collapse:collapse}
 .modal{background:var(--surface);width:min(980px,100%)}
 .modal.wide{width:min(1400px,100%)}
 .modal.narrow{width:min(460px,100%)}
+#day-names{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px;max-height:45vh;overflow:auto}
+#day-names .btn{min-height:44px;font-size:15px;overflow:hidden;text-overflow:ellipsis}
+#day-box:focus{outline:none}
+#day-btn{display:flex;align-items:center;gap:6px;max-width:180px}
+#day-who{overflow:hidden;text-overflow:ellipsis}
 #ov-ask .m-head h2,#ask-body{overflow-wrap:anywhere}#ask-body p{margin:0;font-size:14px;line-height:1.45}
 .m-head{display:flex;align-items:center;border-bottom:1px solid var(--line)}
 .m-head h2{margin:0;font-weight:650}
@@ -1578,6 +1583,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     <span class="conn" id="conn">Connecting…</span>
     <button type="button" class="conn" id="serial-status" title="Serial records" onclick="openSerialTool()"></button>
     <button type="button" class="conn" id="backup-status" title="Backups: open Settings" onclick="showView('settings'); setSettingsSection('data')" hidden></button>
+    <button type="button" class="btn quiet" id="day-btn" onclick="dayAsk(false)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></svg><span id="day-who"></span></button>
     {% include '_theme_picker.html' %}
     <button class="btn hide-sm" onclick="openBatch()">Batch add</button>
     <button class="btn primary" onclick="openNewJob()">New job</button>
@@ -1943,9 +1949,10 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <h2>This computer</h2>
       <details class="more"><summary>About this</summary><p class="d">Nobody signs in. When the app needs to know who did something (completing a roll, leaving one in progress,
         adding a note, creating or completing a job) it asks, with this name filled in so you can just press Enter.
-        It's stored in this browser only.</p></details>
+        The name is kept in this browser. Each person's theme, filters and list layout are kept on the host PC and follow the name to any PC.</p></details>
       <div class="grid2"><label class="f">Default name on this PC<input class="i" id="s-operator" maxlength="40" placeholder="e.g. Nima" list="dl-names" onchange="saveOperator(this)"></label></div>
       <div class="fieldmsg" id="s-operator-msg" aria-live="polite"></div>
+      <label class="ck" style="display:flex;gap:8px;font-size:13.5px"><input type="checkbox" id="s-dayask" onchange="setDayAlways(this.checked)"> Ask who is on this PC each day. Turn this off on a PC only one person uses.</label>
     </div>
     <div class="panel" data-sec="pc" id="address-panel" hidden>
       <h2>Address that stays the same</h2>
@@ -2296,6 +2303,17 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
   <div class="m-body stack"><p id="nm-sub" style="margin:0;color:var(--muted);font-size:13.5px"></p>
     <label class="f">Name<input class="i" id="nm-input" list="dl-names" maxlength="40" autocomplete="off"></label></div>
   <div class="m-foot"><span class="msg" id="nm-msg"></span><button class="btn" id="nm-cancel">Cancel</button><button class="btn primary" id="nm-ok">OK</button></div>
+</div></div>
+
+<!-- Who is on this PC today? (static/day-person.js) -->
+<div class="ov" id="ov-day"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="day-title" id="day-box" tabindex="-1">
+  <div class="m-head"><h2 id="day-title"></h2></div>
+  <div class="m-body stack"><p style="margin:0;color:var(--muted);font-size:13.5px">Your name is filled in for you, and your theme, filters and list layout come with it.</p>
+    <div id="day-names" role="group" aria-labelledby="day-title"></div>
+    <div style="display:flex;gap:8px;align-items:flex-end"><label class="f" style="flex:1">Another name<input class="i" id="day-other" list="dl-names" maxlength="40" autocomplete="off"></label>
+      <button class="btn primary" onclick="dayPick($('#day-other').value)">Use this name</button></div>
+    <label class="ck" style="display:flex;gap:8px;font-size:13.5px"><input type="checkbox" id="day-always"> It's always me on this PC. Don't ask again.</label></div>
+  <div class="m-foot"><span class="msg" id="day-msg"></span><button class="btn" id="day-skip" onclick="daySkip()"></button></div>
 </div></div>
 
 <!-- Why is this job on hold? -->
@@ -4372,6 +4390,7 @@ function closeOv(id) {
 /* Leave a window without answering it: Esc, or a Help link in it. */
 function dismissOv(id) {
   if (id === 'ov-name') nmDone(false); else if (id === 'ov-hold') hdDone(false); else if (id === 'ov-hstart') hsDone(false);
+  else if (id === 'ov-day') { if (!DAY_DUE) closeOv(id); }
   else if (id === 'ov-ready') rbClose(); else if (id === 'ov-ask') askDone(false); else if (id === 'ov-finish') frDone(null); else closeOv(id);
 }
 /* The app's own question box, instead of the browser's pop-ups. Resolves true for OK, false for Cancel or Esc.
@@ -5666,7 +5685,7 @@ async function syncTemplates(btn) {
 /* ───────────────────────── settings ───────────────────────── */
 async function loadSettings() {
   await loadMeta(); const s = META.settings;
-  $('#s-operator').value = operator(); $('#s-btw').value = s.btw_template_dir; $('#s-pics').value = s.template_pictures_dir; $('#s-picbt').checked = s.template_pictures_bartender; $('#s-picmake').checked = s.template_pictures_make; picSwitch(); $('#s-prooflook').checked = s.proof_files_look; $('#s-ovg').value = s.default_overage_pct; $('#s-autoarch').value = s.auto_archive_hours; $('#s-autoarch-cx').checked = s.auto_archive_cancelled;
+  $('#s-operator').value = operator(); $('#s-dayask').checked = !dayState().always; $('#s-btw').value = s.btw_template_dir; $('#s-pics').value = s.template_pictures_dir; $('#s-picbt').checked = s.template_pictures_bartender; $('#s-picmake').checked = s.template_pictures_make; picSwitch(); $('#s-prooflook').checked = s.proof_files_look; $('#s-ovg').value = s.default_overage_pct; $('#s-autoarch').value = s.auto_archive_hours; $('#s-autoarch-cx').checked = s.auto_archive_cancelled;
   $('#s-bdir').value = s.backup_dir; $('#s-bint').value = s.backup_interval_hours; $('#s-bkeep').value = s.backup_keep; $('#s-bauto').value = s.backup_auto ? '1' : '0';
   $('#s-printers').value = s.printers || ''; $('#s-encoders').value = s.encoders || '';
   loadDataPanel(); loadBackups(); showHelperState(); showPrintState(); showAddress();
@@ -5678,6 +5697,7 @@ function saveOperator(inp) {
   const m = $('#s-operator-msg');
   try { if (v) localStorage.setItem('jm_operator', v); else localStorage.removeItem('jm_operator'); }
   catch (_) { m.className = 'fieldmsg bad'; m.textContent = 'This browser would not save the name.'; return; }
+  dayShow(); if (v) dayLoadPerson(v); else dayDrop('jm_person');
   m.className = 'fieldmsg ok'; m.textContent = v ? `Saved. Actions on this PC are offered as ${v}.` : 'Cleared. The app will ask for a name each time.';
 }
 /* sections-logic:start */
@@ -7671,6 +7691,7 @@ async function poll() {
   setInterval(loadAttention, 300000);   // the clock alone can add lines (overnight, due soon)
 })();
 </script>
+<script src="/static/day-person.js"></script>
 <script src="/static/proofs/label-editor.js"></script>
 <script src="/static/proofs/builder.js"></script>
 </body>

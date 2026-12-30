@@ -40,7 +40,7 @@ from jobmanager.output.generators import (decode_epc, validate_upc, production_q
                         generate_db_files, generate_go2_files, generate_cdo_files, generate_seq_files, DATA_SHEETS, GO2_SHEET, CDO_SHEET, SEQ_SHEET_KEYS, SEQ_FORMATS,
                         sheet_customer, qc_file_name, roll_plan_seq, read_go2_epcs, GO2_PREFIX, VENTURE_SHEET, VENTURE_PREFIX, CDO_EPC_LEN, go2_file_names, sheet_size_error, EPC_FILTERS, DEFAULT_FILTER, epc_filter, filter_text, generate_qc_sheet, qc_html, _safe_name, safe_folder_name, sheet_for_customer, sheet_columns)
 import db as DB
-from jobmanager import address as APPADDR, desktop_icon as ICONS
+from jobmanager import address as APPADDR, desktop_icon as ICONS, person_settings as PERSONS
 from jobmanager.job_build import Build, Stop, refuse
 import migrations as MIG
 import serial_registry as R
@@ -272,6 +272,7 @@ def init_db(create=False):
     with DB.connect() as conn:
         MIG.run(conn, DB_PATH, after={1: repair_data})
         v = MIG.version(conn)
+        PERSONS.init_schema(conn)
         CUSTOM.load_all(conn)                # customer data sheets set up in Tools
     print(f"  [DB]   ready (version {v}) → {DB_PATH}")
 
@@ -4983,6 +4984,29 @@ def help_pdf():
     if not path:
         abort(404)
     return send_file(path, mimetype="application/pdf", download_name=HELP.PDF_NAME)
+
+
+@app.route("/api/person-settings")
+def api_person_settings():
+    """A person's own theme, filters and list layout; null for someone who has none yet."""
+    name = PERSONS.clean_name(request.args.get("name"))
+    if not name:
+        return err("Pick a name first.")
+    with DB.connect() as conn:
+        return jsonify({"name": name, "settings": PERSONS.read(conn, name)})
+
+
+@app.route("/api/person-settings", methods=["POST"])
+def api_person_settings_save():
+    data = json_body()
+    name = PERSONS.clean_name(data.get("name"))
+    if not name:
+        return err("Pick a name first.")
+    try:
+        with DB.connect() as conn:
+            return jsonify({"name": name, "settings": PERSONS.save(conn, name, data.get("changes"), now_str())})
+    except ValueError as e:
+        return err(str(e))
 
 
 @app.route("/api/settings", methods=["POST"])

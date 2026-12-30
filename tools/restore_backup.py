@@ -58,6 +58,7 @@ import serial_registry as R                    # noqa: E402
 import serial_store as SS                      # noqa: E402
 import sheet_serials as SHEETS                 # noqa: E402
 import custom_sheets as CUSTOM                 # noqa: E402
+from jobmanager import person_settings as PERSONS   # noqa: E402
 from jobmanager.output.generators import DATA_SHEETS             # noqa: E402
 from jobmanager import stock_parts as STOCK                          # noqa: E402
 import migrations as MIG                       # noqa: E402
@@ -640,6 +641,7 @@ def _build_db(tmp, keep, plan):
             _restore_reminders(cur, new, id_map)
             _restore_stock(cur, new)
             _restore_help(cur, new)
+            PERSONS.restore(cur, new)
             proofs_added = _restore_proofs(cur, new, kept)
             # Settings: the current ones win (folder paths, schedule), job numbers never go back.
             for r in cur.execute("SELECT key, value FROM app_settings"):
