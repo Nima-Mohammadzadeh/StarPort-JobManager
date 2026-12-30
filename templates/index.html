@@ -1538,7 +1538,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 :where(html[data-theme=dark]) .md mark,:where(html[data-theme=dark]) .hs-list mark{background:#7C5E10;color:var(--ink)}
 :where(html[data-theme=dark]) .md figure img{background:#fff}
 @media print{
-  body.print-help .sidenav,body.print-help header,body.print-help main>.view:not(#v-help),body.print-help #v-help>.bar,body.print-help .help-nav,body.print-help .hp-foot,body.print-help .ov,body.print-help .toast,body.print-help #notices{display:none!important}
+  body.print-help .sidenav,body.print-help header,body.print-help #trn-bar,body.print-help main>.view:not(#v-help),body.print-help #v-help>.bar,body.print-help .help-nav,body.print-help .hp-foot,body.print-help .ov,body.print-help .toast,body.print-help #notices{display:none!important}
   body.print-help .app{margin:0}
   body.print-help .help-layout{display:block}
   body.print-help .help-page{border:0;padding:0;max-width:none;background:#fff;color:#000}
@@ -1546,8 +1546,10 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 }
 </style>
 <link rel="stylesheet" href="/static/proofs/builder.css">
+<link rel="stylesheet" href="/static/training.css">
 <script src="/static/proofs/label-engine.js"></script>
 <script src="/static/proofs/label-fonts.js"></script>
+<script src="/static/training.js"></script>
 </head>
 <body>
 <aside class="sidenav" id="sidenav" aria-label="Main">
@@ -1563,6 +1565,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
     <button data-view="archive" title="Archive" aria-label="Archive"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1.2"/><path d="M5 9v10h14V9M10 13h4"/></svg><span class="lbl">Archive</span></button>
     <button data-view="templates" title="Templates" aria-label="Templates"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 10v10"/></svg><span class="lbl">Templates</span></button>
     <button data-view="tools" title="Tools" aria-label="Tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6.2a4.2 4.2 0 0 0 5.3 5.3l-9 9a2.1 2.1 0 0 1-3-3z"/><path d="m15 4 5 5"/></svg><span class="lbl">Tools</span></button>
+    <button data-view="training" title="Training" aria-label="Training"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m2.5 9 9.5-4.5L21.5 9 12 13.5z"/><path d="M6.5 11v5c1.5 1.600 3.300 2.400 5.5 2.400s4-.8 5.5-2.400v-5M21.5 9v5.5"/></svg><span class="lbl">Training</span></button>
     <button data-view="settings" title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span class="lbl">Settings</span></button>
     <button class="nav-help" data-view="help" title="Help" aria-label="Help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5M10 8.2a2.2 2.2 0 1 1 3 2c-.6.3-1 .8-1 1.5v.3M12 14.6v.1"/></svg><span class="lbl">Help</span></button>
   </nav>
@@ -1583,6 +1586,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 
 <main>
   <div class="upd" id="update-alert" role="status" hidden></div>
+  <div class="trn-bar" id="trn-bar" role="status" hidden></div>
   <!-- Jobs -->
   <section class="view on" id="v-jobs">
     <div class="bar">
@@ -1881,6 +1885,15 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
       <nav class="help-nav" id="help-nav" aria-label="Help areas"></nav>
       <article class="help-page" id="help-page" aria-live="polite"><div class="empty">Loading…</div></article>
     </div>
+  </section>
+
+  <section class="view" id="v-training">
+    <div class="bar"><h1>Training</h1><a class="help-q" href="#help/guide/training" title="Help for this screen" aria-label="Help for this screen">?</a>
+      <div class="seg" role="group" aria-label="Show"><button data-tab="people" onclick="trnTab('people')">People</button><button data-tab="changes" onclick="trnTab('changes')">Work instructions</button></div>
+      <div class="bar-right" id="trn-acts"></div></div>
+    <div class="loaderr" id="trn-err" role="alert" hidden></div>
+    <p class="trn-note"><b>What a signature here shows:</b> the name someone picked, the day, and the name set on that PC. Nobody signs in to Job Manager, so it doesn't prove who pressed the button. Keep the signed paper sheet with the training records too.</p>
+    <div id="trn-body"></div>
   </section>
 
   <section class="view" id="v-settings">
@@ -2279,6 +2292,13 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
   <div class="m-foot"><button class="btn" onclick="closeOv('ov-tip')">Cancel</button><button class="btn primary" id="tip-save" onclick="tipSave(this)">Save tip</button></div>
 </div></div>
 
+<!-- Training: every form on that screen -->
+<div class="ov" id="ov-trn"><form class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="trn-title" onsubmit="event.preventDefault(); trnSave()">
+  <div class="m-head"><h2 id="trn-title"></h2></div>
+  <div class="m-body stack" id="trn-form"></div>
+  <div class="m-foot"><span class="msg" id="trn-msg" role="alert"></span><button type="button" class="btn" onclick="closeOv('ov-trn')">Cancel</button><button class="btn primary" id="trn-ok"></button></div>
+</form></div>
+
 <div class="ov" id="ov-name"><div class="modal narrow" role="dialog" aria-modal="true" aria-labelledby="nm-title">
   <div class="m-head"><h2 id="nm-title">Who did this?</h2></div>
   <div class="m-body stack"><p id="nm-sub" style="margin:0;color:var(--muted);font-size:13.5px"></p>
@@ -2625,7 +2645,7 @@ async function loadMeta() {
 
 /* ───────────────────────── navigation ───────────────────────── */
 document.querySelectorAll('.sidenav nav button').forEach(b => b.onclick = () => { if (b.dataset.view === 'proofs') { PR_TAB = 'todo'; $('#q-proofs').value = ''; } showView(b.dataset.view); });
-const VIEW_TITLES = {jobs: 'Jobs', rolls: 'Roll tracking', archive: 'Archive', proofs: 'Proofs', proofbuilder: 'Proofs', templates: 'Templates', tools: 'Tools', settings: 'Settings', help: 'Help'};
+const VIEW_TITLES = {jobs: 'Jobs', rolls: 'Roll tracking', archive: 'Archive', proofs: 'Proofs', proofbuilder: 'Proofs', templates: 'Templates', tools: 'Tools', training: 'Training', settings: 'Settings', help: 'Help'};
 function showView(v) {
   if (v !== 'proofbuilder' && $('#v-proofbuilder').classList.contains('on') && !builderLeave(() => showView(v))) return;
   $('#crumb').textContent = VIEW_TITLES[v] || '';
@@ -2639,6 +2659,7 @@ function showView(v) {
   if (v === 'jobs') { loadFeed(); loadPriority(); }
   if (v === 'tools') loadTools();
   if (v === 'templates') loadTemplates();
+  if (v === 'training') loadTraining();
   if (v === 'settings') loadSettings();
   if (v === 'help') { if (HELP) helpRefresh(); else loadHelp(); }
   else if (location.hash.startsWith('#help')) history.replaceState(null, '', location.pathname + location.search);
@@ -7604,14 +7625,15 @@ async function announceChanges(since) {
 let NOTED = null;
 async function poll() {
   try {
-    const {stamp, serials, backup, proofs_open, version, update, can_update} = await api('/api/stamp');
-    showUpdateAlert(version, update, can_update);
+    const {stamp, serials, backup, proofs_open, version, update, can_update, to_read} = await api('/api/stamp');
+    showUpdateAlert(version, update, can_update); showToRead(to_read);
     showSerialStatus(serials); showBackupStatus(backup); proofsOpenCount(proofs_open || 0);
     let held = false;                                // something on screen could not be updated yet
     if (STAMP && stamp !== STAMP) {
       if (document.querySelector('.ov.on')) held = true;
       else {
         if ($('#v-proofs').classList.contains('on')) loadProofs();
+        if ($('#v-training').classList.contains('on')) loadTraining();
         refreshList(!INFLIGHT.size); if (!$('#v-jobs').classList.contains('on')) loadAttention();
         const a = document.activeElement, busy = (a && a.closest && a.closest('#job-pane') && a.matches('input,textarea,select')) || ($('#jm-more') && $('#jm-more').open);
         if (CURRENT && jobOpen()) { if (busy) held = true; else if (NAV_ID === CURRENT.job.id) openJob(CURRENT.job.id, true); }

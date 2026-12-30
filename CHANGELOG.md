@@ -13,6 +13,10 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Training: a new screen with each person on the encoding team, the nine hands-on sign-offs from the work instructions, who signed each one and when. New hires see what is left to learn.
+- Training: when a work instruction changes, send it to everyone to read and sign. A line at the top of the screen stays until the person named on that PC has signed, and you see who hasn't.
+
 ## [4.3.0] - 2026-12-29
 
 ### Added
