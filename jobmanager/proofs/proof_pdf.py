@@ -102,19 +102,19 @@ def page_html(art_svg, rows, inlay, pf_number, n, two=None, flipped=False):
                         rows=_table(rows), notes=notes, pt=_row_size(rows, more["notes"], art_h), pf=escape(pf_number), n=int(n))
 
 
-def make(html):
+def make(html, what="proof"):
     """(PDF bytes, None) or (None, what went wrong)."""
     tmp = tempfile.mkdtemp(prefix="jm_proof_")
     try:
         page, pdf = os.path.join(tmp, "proof.html"), os.path.join(tmp, "proof.pdf")
         with open(page, "w", encoding="utf-8") as f:
             f.write(html)
-        problem = rollprint.to_pdf(page, pdf, what="proof")
+        problem = rollprint.to_pdf(page, pdf, what=what)
         if problem:
             return None, problem
         with open(pdf, "rb") as f:
             return f.read(), None
     except OSError as e:
-        return None, f"The proof PDF could not be made: {explain(e)}"
+        return None, f"The {what} PDF could not be made: {explain(e)}"
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

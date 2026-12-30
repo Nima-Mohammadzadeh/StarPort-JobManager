@@ -13,6 +13,10 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Whole job in one PDF, in the job's ⋯ menu: the proof and its approval, the checks, every roll with its times, names and printer, serial ranges, holds, notes and every change, with the proof itself at the end. It is marked internal. Where something was never recorded, it says so.
+- The same window makes a customer copy: the order, approved proof, sample check and complete rolls. It leaves out our company name, names, printers, notes and changes, and tells you first if the proof or a roll is left out.
+
 ## [4.3.0] - 2026-12-29
 
 ### Added

@@ -57,6 +57,7 @@ from jobmanager.proofs import proof_files as PFILES
 from jobmanager.proofs import pantone as PANTONE
 from safe import explain, inside
 from jobmanager.output import rollprint as ROLLPRINT
+from jobmanager.output import job_record as RECORD
 from jobmanager import holds as HOLDS
 from jobmanager import job_proof as JPROOF
 import host_stop
@@ -3035,6 +3036,45 @@ def api_regenerate(job_id):
             return err(f"Encoding database not rebuilt: {e}", 500)
     errors = regenerate_sheets(job_id)
     return err("; ".join(errors), 500) if errors else jsonify({"success": True, "rebuilt_database": rebuilt})
+
+
+def _job_record(job_id):
+    """What Job Manager has on a job, for its record (output/job_record.py)."""
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+        if not job:
+            abort(404)
+        rolls = ensure_rolls(conn, job)
+        if JPROOF.from_folder(conn, job):
+            conn.commit()
+        ready = _ready_view(conn, job)
+        RIBBON.with_ribbon(job)
+        return RECORD.facts(conn, job, rolls, job_serial_ranges(conn, job), job_additions(conn, job_id), ready,
+                            job_total_qty(conn, job) if job["quantity"] else None)
+
+
+@app.route("/api/jobs/<int:job_id>/record")
+def api_job_record(job_id):
+    """What to tell the person before they make the job record: whether there can be a customer copy, and what it leaves out."""
+    f = _job_record(job_id)
+    p = f["proof"]
+    return jsonify({"proof_missing": None if p["data"] else p["problem"], "customer_no": f["customer_no"],
+                    "customer_leaves_out": [] if f["customer_no"] else RECORD.customer_leaves_out(f),
+                    "file_name": RECORD.file_name(f["job"], False), "customer_file_name": RECORD.file_name(f["job"], True)})
+
+
+@app.route("/jobs/<int:job_id>/record.pdf")
+def job_record_pdf(job_id):
+    """The whole job in one PDF. ?copy=customer is the copy that can leave the building."""
+    customer = request.args.get("copy") == "customer"
+    f = _job_record(job_id)
+    if customer and f["customer_no"]:
+        return err(f["customer_no"])
+    pdf, problem = PROOF_PDF.make(RECORD.page_html(f, customer, datetime.now()), what="job record")
+    if problem:
+        return err(problem, 503)
+    return send_file(io.BytesIO(RECORD.with_proof(pdf, f, customer)), mimetype="application/pdf", as_attachment=True,
+                     download_name=RECORD.file_name(f["job"], customer), max_age=0)
 
 
 def _check_sample(conn, job, typed):
