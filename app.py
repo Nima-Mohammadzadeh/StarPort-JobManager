@@ -36,7 +36,7 @@ from flask import Flask, g, jsonify, render_template, request, send_file, abort,
 
 from config import (update_password, DB_PATH, Z_DRIVE_BASE, Z_IS_DEFAULT, SERIAL_REGISTRY_DIR, THUMBNAIL_DIR, LABEL_FONTS_DIR, CONFIG_INI,
                     HOST, PORT, SYSTEM, PROOF_AUTO_PRINT, READY_NEW_JOBS, UPDATE_CHECK, validate_and_prepare)
-from jobmanager.output.generators import (decode_epc, validate_upc, production_qty, roll_plan, roll_plan_plain, db_file_split,
+from jobmanager.output.generators import (qc_html_many, decode_epc, validate_upc, production_qty, roll_plan, roll_plan_plain, db_file_split,
                         generate_db_files, generate_go2_files, generate_cdo_files, generate_seq_files, DATA_SHEETS, GO2_SHEET, CDO_SHEET, SEQ_SHEET_KEYS, SEQ_FORMATS,
                         sheet_customer, qc_file_name, roll_plan_seq, read_go2_epcs, GO2_PREFIX, VENTURE_SHEET, VENTURE_PREFIX, CDO_EPC_LEN, go2_file_names, sheet_size_error, EPC_FILTERS, DEFAULT_FILTER, epc_filter, filter_text, generate_qc_sheet, qc_html, _safe_name, safe_folder_name, sheet_for_customer, sheet_columns)
 import db as DB
@@ -58,10 +58,12 @@ from jobmanager.proofs import pantone as PANTONE
 from jobmanager.proofs import proof_asks as PASKS
 from safe import explain, inside
 from jobmanager.output import rollprint as ROLLPRINT
+from jobmanager import closed_days as CLOSED
 from jobmanager import holds as HOLDS
 from jobmanager import printer_loads as LOADS
 from jobmanager import customer_names as NAMES
 from jobmanager import customer_page as CUSTPAGE
+from jobmanager import overtime as OVERTIME
 from jobmanager import job_proof as JPROOF
 from jobmanager import po_jobs as POJOBS
 import host_stop
@@ -73,10 +75,13 @@ from jobmanager import epc_sample as SAMPLE
 from jobmanager import epc_read as EPC_READ
 from jobmanager import attention as ATTN
 from jobmanager.output.checklist_generator import generate_checklist_html
+from jobmanager.output.packing_list import packing_list_html, pick_rolls
 from jobmanager.lists import CUSTOMERS, LABEL_SIZES, RIBBONS
 from jobmanager import stock_parts as STOCK
 from jobmanager import roll_start as RSTART
+from jobmanager import schedule_match as SCHEDULE
 from jobmanager import ribbon as RIBBON
+from jobmanager import quantity as QTY
 import custom_sheets as CUSTOM
 from jobmanager import data_files as DFILES
 from jobmanager import data_rolls as DATA_ROLLS
@@ -288,6 +293,7 @@ def init_db(create=False):
         DFILES.init_schema(conn); conn.commit()   # each data file as it was made
         v = MIG.version(conn)
         PASKS.init_schema(conn)              # what customers asked to have changed on a proof
+        OVERTIME.init_schema(conn)
         CUSTOM.load_all(conn)                # customer data sheets set up in Tools
         LOADS.init_schema(conn)              # what each printer was last given
         TROUBLE.init_schema(conn)            # and what went wrong on it
@@ -356,7 +362,7 @@ def clean_encoders(raw) -> str:
 # Number settings: lowest, highest, and what a blank or unreadable one counts as.
 NUMBER_SETTINGS = {"backup_interval_hours": (1, 8760, 6), "backup_keep": (1, 100000, 60),
                    "auto_archive_hours": (0, 8760, 32),
-                   "clean_every": (0, 100000000, 250000)}        # labels a printer runs between cleanings; 0 is off
+                   "clean_every": (0, 100000000, 250000), "ask_above_labels": (1, QTY.MOST_LABELS, QTY.ASK_ABOVE)}        # labels a printer runs between cleanings; 0 is off
 
 
 def _number_setting(s, key):
@@ -395,9 +401,11 @@ def get_settings() -> dict:
         "printers":              s.get("printers", DEFAULT_PRINTERS),
         "encoders":              s.get("encoders", ""),
         "auto_archive_hours":    _number_setting(s, "auto_archive_hours"),
+        "ask_above_labels":      _number_setting(s, "ask_above_labels"),
         "auto_archive_cancelled": s.get("auto_archive_cancelled", "1") == "1",
         "roll_start_checks":     s.get("roll_start_checks", "1") == "1",
         "clean_every":           _number_setting(s, "clean_every"),
+        "closed_days":           CLOSED.parse(s.get(CLOSED.KEY)),
     }
 
 
@@ -463,6 +471,15 @@ def row_id(v):
     if isinstance(v, str) and v.strip().isascii() and v.strip().isdigit():
         v = int(v)
     return v if type(v) is int and 0 < v <= MAX_WHOLE else None
+
+
+def _quantity(v, required=False, most=QTY.MOST_LABELS):
+    """A number of labels. A scanned UPC, or more than one job can hold, is refused before anything is taken."""
+    n = _int(v, "Quantity", required=required)
+    wrong = QTY.problem(v, n, most)
+    if wrong:
+        raise ValueError(f"{wrong} Nothing was created and no serials were taken.")
+    return n
 
 
 def _same_ticket(conn, ticket, exclude_id=None):
@@ -598,7 +615,8 @@ def _read_new_job(data) -> SimpleNamespace:
         s.upc = None                        # special jobs never take serials
     upc, data_sheet = s.upc, s.data_sheet
     try:
-        s.quantity = _int(data.get("quantity"), "Quantity", required=(s.job_type == "standard" or bool(data_sheet)))
+        s.quantity = _quantity(data.get("quantity"), required=(s.job_type == "standard" or bool(data_sheet)))
+        s.confirmed_qty = _int(data.get("confirm_quantity"), "Confirmed quantity")   # the large quantity someone said yes to
         s.lpr      = _int(data.get("lpr"), "Labels per roll")
         s.qty_db   = _int(data.get("qty_db"), "Qty per DB file") if (upc or data_sheet) else None
         s.start_override = _int(data.get("start_serial"), "Start serial") if upc else None
@@ -659,6 +677,13 @@ def _check_before_taking_anything(s):
                              conflicts=rc["conflicts"], next_start=nxt)
         if (s.start_override or s.offline_start or nxt) + s.total_qty - 1 > SS.MAX_SERIAL:
             raise refuse("That range runs past the largest serial an EPC can hold.", 400)
+    # Last, so nobody confirms a job that is then refused. The answer names the quantity it is for.
+    if s.total_qty and s.confirmed_qty != s.quantity:
+        most = get_settings()["ask_above_labels"]
+        if s.total_qty > most:
+            raise refuse(f"{s.total_qty:,} labels is more than usual (Settings asks above {most:,}). "
+                         "Nothing was created. Confirm the quantity to create the job.", 409,
+                         large_quantity=True, total=s.total_qty, ask_above=most)
 
 
 def _reserve_job_number(build, s):
@@ -1035,7 +1060,7 @@ def add_data(job_id: int, data: dict) -> tuple[dict, int]:
 def _read_addition(data) -> SimpleNamespace:
     a = SimpleNamespace()
     try:
-        a.qty = _int(data.get("quantity"), "Quantity", required=True)
+        a.qty = _quantity(data.get("quantity"), required=True, most=None)     # MAX_ADDITION is the limit here
     except ValueError as e:
         raise refuse(str(e), 400)
     if a.qty > MAX_ADDITION:
@@ -1255,7 +1280,7 @@ def _read_job_sheet(job_id, data) -> SimpleNamespace:
         raise refuse(f"{job['customer']} has no data sheet yet. Set one up in Tools > Customer data sheets first.", 404)
     given = {k: data[k] if k in data else job[k] for k in ("quantity", "overage_pct", "lpr", "qty_db")}
     try:
-        s.quantity = _int(given["quantity"], "Quantity", required=True)
+        s.quantity = _quantity(given["quantity"], required=True)
         s.lpr = _int(given["lpr"], "Labels per roll", required=True)
         s.qty_db = _int(given["qty_db"], "Qty per DB file")
         s.overage = _overage(given["overage_pct"])
@@ -2224,24 +2249,38 @@ ARCHIVE_EXPORT_COLS = [("Ticket", "job_ticket"), ("Job number", "job_number"), (
                        ("Archived", "archived_at")]
 
 
+def _csv_file(rows, name):
+    """rows as a CSV download that Excel opens."""
+    import csv
+    buf = io.StringIO()
+    out = csv.writer(buf)
+    for r in rows:
+        # A leading = + - @, tab or line break can make Excel read the cell as a formula; quote it as text instead.
+        out.writerow(["'" + v if isinstance(v, str) and v.startswith(("=", "+", "-", "@", "\t", "\r", "\n")) else ("" if v is None else v)
+                      for v in r])
+    return Response("\ufeff" + buf.getvalue(), mimetype="text/csv",
+                    headers={"Content-Disposition": f"attachment; filename={name}-{datetime.now():%Y-%m-%d}.csv"})
+
+
 @app.route("/api/archive/export.csv")
 def api_archive_export():
     """Every archived job that matches the Archive filters, as a CSV file for Excel (no paging)."""
-    import csv
     with DB.connect() as conn:
         w, params, order = _archive_query(conn, request.args)
         rows = conn.execute(f"SELECT j.* FROM jobs j WHERE {w} ORDER BY {order} LIMIT ?",
                             params + [ARCHIVE_EXPORT_MAX]).fetchall()
-    buf = io.StringIO()
-    out = csv.writer(buf)
-    out.writerow([h for h, _ in ARCHIVE_EXPORT_COLS])
-    for r in rows:
-        # A leading = + - @, tab or line break can make Excel read the cell as a formula; quote it as text instead.
-        out.writerow(["'" + v if isinstance(v, str) and v.startswith(("=", "+", "-", "@", "\t", "\r", "\n")) else ("" if v is None else v)
-                      for v in (r[k] for _, k in ARCHIVE_EXPORT_COLS)])
-    name = f"JobManager-archive-{datetime.now():%Y-%m-%d}.csv"
-    return Response("\ufeff" + buf.getvalue(), mimetype="text/csv",
-                    headers={"Content-Disposition": f"attachment; filename={name}"})
+    return _csv_file([[h for h, _ in ARCHIVE_EXPORT_COLS], *([r[k] for _, k in ARCHIVE_EXPORT_COLS] for r in rows)], "JobManager-archive")
+
+
+BULK_MAX = 500          # most jobs one press can act on
+
+
+def _job_ids(ids) -> list:
+    """The ticked jobs' ids, each once and in the order given. Empty when the list isn't usable."""
+    # type() rather than isinstance(): true/false are ints in Python. SQLite can't take ids past 64 bits.
+    if not isinstance(ids, list) or not 0 < len(ids) <= BULK_MAX or not all(type(i) is int and 0 < i < 2**63 for i in ids):
+        return []
+    return list(dict.fromkeys(ids))
 
 
 def _customer_sheets(conn, spelled):
@@ -2293,13 +2332,12 @@ def api_customer():
 @app.route("/api/archive/restore", methods=["POST"])
 def api_archive_restore():
     """Move several archived jobs back to jobs at once (same as Move back to jobs on each)."""
-    ids = json_body().get("ids")
-    # type() rather than isinstance(): true/false are ints in Python. SQLite can't take ids past 64 bits.
-    if not isinstance(ids, list) or not 0 < len(ids) <= 500 or not all(type(i) is int and 0 < i < 2**63 for i in ids):
-        return err("Pick between 1 and 500 jobs to move back")
+    ids = _job_ids(json_body().get("ids"))
+    if not ids:
+        return err(f"Pick between 1 and {BULK_MAX} jobs to move back")
     ts, moved = now_str(), []
     with DB.connect() as conn:
-        for job_id in dict.fromkeys(ids):
+        for job_id in ids:
             job = _load_job(conn, job_id)
             if not job or not job["archived_at"]:
                 continue
@@ -2525,6 +2563,54 @@ def api_job_edit(job_id):
     if not cur.rowcount:
         return err("Job not found", 404)
     return jsonify({"success": True, "job": job})
+
+
+@app.route("/api/jobs/bulk", methods=["POST"])
+def api_jobs_bulk():
+    """Change several jobs at once: {ids, action: hold | due | priority, hold: {...}, due_date, operator}.
+    All in one save. A job the change doesn't fit is left as it is and comes back in skipped, with why."""
+    data = json_body()
+    ids, action, due = _job_ids(data.get("ids")), data.get("action"), text_of(data, "due_date")
+    if not ids:
+        return err(f"Pick between 1 and {BULK_MAX} jobs")
+    if action not in ("hold", "due", "priority"):
+        return err("Unknown action")
+    hold = None
+    if action == "hold":
+        try:
+            hold = HOLDS.clean(data.get("hold"))
+        except HOLDS.HoldError as e:
+            return err(str(e))
+    if action == "due":
+        try:
+            due = datetime.strptime(due, "%Y-%m-%d").strftime("%Y-%m-%d")
+        except ValueError:
+            return err("Pick a due date")
+    who, changed, skipped = text_of(data, "operator")[:40] or actor(), [], []
+    with DB.connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")          # nobody else can change these jobs between the check and the save
+        for job_id in ids:
+            job, now = _load_job(conn, job_id), datetime.now()
+            why = ("gone" if not job or job["archived_at"] else "finished" if job["status"] in ("Complete", "Cancelled")
+                   else "same" if (action == "hold" and job["status"] == "On Hold") or (action == "due" and job["due_date"] == due)
+                   or (action == "priority" and job["priority_rank"] is not None) else None)
+            if why:
+                skipped.append({"id": job_id, "why": why}); continue
+            if action == "hold":
+                conn.execute("UPDATE jobs SET status='On Hold' WHERE id=?", (job_id,))
+                log_activity(conn, "status", job_id, f"{job_label(job)} {HOLDS.save(conn, job, hold, who, now)}", who)
+            elif action == "due":
+                conn.execute("UPDATE jobs SET due_date=? WHERE id=?", (due, job_id))
+                log_activity(conn, "edited", job_id, f"{job_label(job)}: changed due date", who)
+            else:
+                _add_priority(conn, job)
+            if action != "priority":
+                conn.execute("UPDATE jobs SET updated_at=? WHERE id=?", (now_str(), job_id))
+            changed.append(job_id)
+        if changed and action == "priority":
+            _bump_priority(conn)
+        conn.commit()
+    return jsonify({"success": True, "changed": changed, "skipped": skipped})
 
 
 @app.route("/api/jobs/<int:job_id>/archive", methods=["POST"])
@@ -3684,6 +3770,37 @@ def roll_sheet(job_id):
     return Response(html, mimetype="text/html")
 
 
+@app.route("/jobs/<int:job_id>/packing-list")
+def packing_list(job_id):
+    """A packing list for the customer. ?rolls=1-5,8 lists only those, as a partial shipment. ?print=1 opens the print dialog."""
+    with DB.connect() as conn:
+        job = _load_job(conn, job_id)
+        if not job:
+            abort(404)
+        rolls = ensure_rolls(conn, job)
+    try:
+        shown = pick_rolls(request.args.get("rolls", ""), rolls)
+    except ValueError:
+        return err("Those rolls aren't in this job. Type them like 1-5, 8.")
+    return Response(packing_list_html(job, rolls, shown, f"{datetime.now():%m/%d/%Y}", request.args.get("print") == "1"), mimetype="text/html")
+
+
+@app.route("/jobs/roll-sheets")
+def roll_sheets():
+    """The roll tracking sheets of several jobs as one page: ?ids=4,9,2, printed in that order.
+    Jobs without rolls have no sheet and are left out. ?print=1 opens the print dialog."""
+    given = [i for i in request.args.get("ids", "").split(",") if i]
+    ids = _job_ids([int(i) if re.fullmatch(r"[0-9]{1,18}", i) else 0 for i in given])
+    if not ids:
+        return err(f"Pick between 1 and {BULK_MAX} jobs")
+    with DB.connect() as conn:
+        jobs = [job for job in (_load_job(conn, i) for i in ids) if job]
+        sheets = [(job, rolls) for job, rolls in ((job, ensure_rolls(conn, job)) for job in jobs) if rolls]
+    if not sheets:
+        return err("None of these jobs have rolls, so there is no sheet to print", 404)
+    return Response(qc_html_many(sheets, auto_print=request.args.get("print") == "1"), mimetype="text/html")
+
+
 def regenerate_sheets(job_id) -> list:
     """Rewrite the checklist and QC sheet from the job as it is now, additions included.
     Returns a list of error messages (empty when both were written)."""
@@ -4360,6 +4477,40 @@ def api_stock_import():
     return jsonify(res)
 
 
+# ── The Radius schedule next to our jobs (schedule_match.py) ─────────────────────
+@app.route("/api/schedule/read", methods=["POST"])
+def api_schedule_read():
+    """The table in a saved schedule (file) or in copied rows (JSON text), and which column is likely which."""
+    f = request.files.get("file")
+    try:
+        table = SCHEDULE.read_file(f.read(SCHEDULE.MOST_BYTES + 1)) if f else SCHEDULE.read_text(json_body().get("text"))
+    except SCHEDULE.ScheduleError as e:
+        return err(str(e))
+    except Exception:                            # a damaged or password-protected workbook
+        app.logger.exception("Schedule could not be read")
+        return err("Couldn't read that file. Check it opens in Excel and isn't password-protected.")
+    with DB.connect() as conn:
+        was = SCHEDULE.saved(conn)
+    return jsonify({"table": table, **SCHEDULE.columns(table, was)})
+
+
+@app.route("/api/schedule/compare", methods=["POST"])
+def api_schedule_compare():
+    """Compare schedule lines with the jobs. Changes no job; remember keeps the choice of columns for the next file."""
+    data = json_body()
+    rows, others, given = data.get("rows"), data.get("others") or [], data.get("given") or []
+    if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows) or not isinstance(others, list) or not isinstance(given, list):
+        return err("Send the lines of the schedule")
+    if len(rows) + len(others) > SCHEDULE.MOST_ROWS:
+        return err(f"Compare at most {SCHEDULE.MOST_ROWS:,} rows at a time")
+    keep = data.get("remember")
+    with DB.connect() as conn:
+        out = SCHEDULE.compare(conn, rows, production_qty, others, given)
+        if isinstance(keep, dict) and SCHEDULE.save(conn, keep.get("names"), keep.get("only")):
+            conn.commit()
+    return jsonify(out)
+
+
 # ── Priority list ─────────────────────────────────────────────────────────────
 def _bump_priority(conn):
     conn.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('priority_version', ?)", (now_str(),))
@@ -4371,6 +4522,19 @@ def _renumber_priority(conn):
     conn.execute("UPDATE jobs SET priority_rank=NULL WHERE archived_at IS NOT NULL")
     for i, jid in enumerate(ids, start=1):
         conn.execute("UPDATE jobs SET priority_rank=? WHERE id=?", (i, jid))
+
+
+def _add_priority(conn, job, top=False):
+    """Put a job that isn't on the priority list at the end of it, or at the top."""
+    if top:
+        conn.execute("UPDATE jobs SET priority_rank=priority_rank+1 WHERE priority_rank IS NOT NULL")
+        conn.execute("UPDATE jobs SET priority_rank=1 WHERE id=?", (job["id"],))
+    else:
+        last = conn.execute("SELECT COALESCE(MAX(priority_rank), 0) FROM jobs WHERE archived_at IS NULL").fetchone()[0]
+        conn.execute("UPDATE jobs SET priority_rank=? WHERE id=?", (last + 1, job["id"]))
+    _renumber_priority(conn)
+    rank = conn.execute("SELECT priority_rank FROM jobs WHERE id=?", (job["id"],)).fetchone()[0]
+    log_activity(conn, "priority", job["id"], f"{job_label(job)} added to priority list at #{rank}")
 
 
 @app.route("/api/priority")
@@ -4396,16 +4560,7 @@ def api_priority_change():
                 if job["archived_at"]:
                     return err("Archived jobs can't be prioritized")
                 if job["priority_rank"] is None:
-                    top = conn.execute("SELECT COALESCE(MAX(priority_rank), 0) FROM jobs WHERE archived_at IS NULL").fetchone()[0]
-                    pos = data.get("position")
-                    if pos == "top":
-                        conn.execute("UPDATE jobs SET priority_rank=priority_rank+1 WHERE priority_rank IS NOT NULL")
-                        conn.execute("UPDATE jobs SET priority_rank=1 WHERE id=?", (job["id"],))
-                    else:
-                        conn.execute("UPDATE jobs SET priority_rank=? WHERE id=?", (top + 1, job["id"]))
-                    _renumber_priority(conn)
-                    rank = conn.execute("SELECT priority_rank FROM jobs WHERE id=?", (job["id"],)).fetchone()[0]
-                    log_activity(conn, "priority", job["id"], f"{job_label(job)} added to priority list at #{rank}")
+                    _add_priority(conn, job, top=data.get("position") == "top")
             else:
                 conn.execute("UPDATE jobs SET priority_rank=NULL WHERE id=?", (job["id"],))
                 _renumber_priority(conn)
@@ -5806,14 +5961,54 @@ def help_pdf():
     return send_file(path, mimetype="application/pdf", download_name=HELP.PDF_NAME)
 
 
+# ── Overtime sign-up (overtime.py) ────────────────────────────────────────────
+@app.route("/api/overtime")
+def api_overtime():
+    with DB.connect() as conn:
+        return jsonify(OVERTIME.listing(conn, datetime.now()))
+
+
+def _overtime_write(change):
+    """Run change(conn, now), which returns the words for the activity list or None, and send the new list."""
+    try:
+        with DB.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            words = change(conn, datetime.now())
+            if words:
+                log_activity(conn, "overtime", None, words)
+            conn.commit()
+            return jsonify({"success": True, **OVERTIME.listing(conn, datetime.now())})
+    except OVERTIME.OvertimeError as e:
+        return err(str(e))
+
+
+@app.route("/api/overtime", methods=["POST"])
+def api_overtime_sign_up():
+    d = json_body()
+    return _overtime_write(lambda conn, now: OVERTIME.sign_up(
+        conn, text_of(d, "day"), text_of(d, "shift"), text_of(d, "name"), text_of(d, "why"), actor(), now))
+
+
+@app.route("/api/overtime/<int:row_id>/take-off", methods=["POST"])
+def api_overtime_take_off(row_id):
+    return _overtime_write(lambda conn, now: OVERTIME.take_off(conn, row_id, actor(), now))
+
+
+@app.route("/api/overtime/export.csv")
+def api_overtime_export():
+    with DB.connect() as conn:
+        return _csv_file(OVERTIME.table(conn), "JobManager-overtime")
+
+
 @app.route("/api/settings", methods=["POST"])
 def api_settings_save():
     data = json_body()
     allowed = {"btw_template_dir", "template_pictures_dir", "template_pictures_bartender", "template_pictures_make", "default_overage_pct", "backup_dir",
                "backup_interval_hours", "backup_auto", "backup_keep", "printers",
-               "encoders", "auto_archive_hours", "auto_archive_cancelled", "proof_files_look", "roll_start_checks", "clean_every"}
+               "encoders", "auto_archive_hours", "auto_archive_cancelled", "proof_files_look", "roll_start_checks", "clean_every", "ask_above_labels", CLOSED.KEY}
     for k, label, low in (("backup_interval_hours", "Hours between backups", 1), ("backup_keep", "Backups to keep", 1),
-                          ("clean_every", "Labels between cleanings", 0)):
+                          ("clean_every", "Labels between cleanings", 0),
+                          ("ask_above_labels", "Ask before a job of more than", 1)):
         if data.get(k) not in (None, ""):
             try:
                 if isinstance(data[k], bool):
@@ -5823,6 +6018,8 @@ def api_settings_save():
                 return err(str(e))
     try:
         _overage(data.get("default_overage_pct"))
+        if CLOSED.KEY in data:
+            data[CLOSED.KEY] = json.dumps(CLOSED.clean(data[CLOSED.KEY]))
     except ValueError as e:
         return err(str(e))
     for k in ("btw_template_dir", "template_pictures_dir", "backup_dir"):
@@ -6312,7 +6509,7 @@ def api_serials_change(upc):
             r = SS.record_history(upc, last, f"used outside this app: {note}", who)
             msg = f"UPC {upc}: serials up to {last:,} recorded as used outside the app — {note}"
         else:
-            qty = _int(data.get("qty"), "Quantity", required=True)
+            qty = _quantity(data.get("qty"), required=True, most=None)     # a range set aside may cover many jobs
             start = _int(data.get("start"), "Start serial")
             a = SS.reserve(upc, "RESERVED", qty, f"reserved: {note}", min_start=start, who=who)
             r = {"changed": True, **a}
@@ -6430,7 +6627,7 @@ def tool_database():
             if not v["valid"]:
                 return err(v["error"])
             try:
-                qty = _int(data.get("quantity"), "Quantity", required=True)
+                qty = _quantity(data.get("quantity"), required=True)
                 qty_db = _int(data.get("qty_db"), "Qty per DB file")
                 overage = _overage(data.get("overage_pct"))
                 filt = epc_filter(data.get("epc_filter"))

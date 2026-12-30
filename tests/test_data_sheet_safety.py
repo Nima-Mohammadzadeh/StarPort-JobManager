@@ -124,7 +124,7 @@ def test_file_split_that_stays_under_excels_limit_is_accepted(jm, monkeypatch, c
     calls = []
     monkeypatch.setattr(jm.app, "generate_go2_files", lambda *a, **k: calls.append(a) or {"files": [], "split": []})
     monkeypatch.setattr(jm.app, "generate_cdo_files", lambda *a, **k: calls.append(a) or {"files": [], "split": []})
-    r = post(jm, body(customer, sheet, 8, qty=1_048_576, qty_db=500_000))
+    r = post(jm, body(customer, sheet, 8, qty=1_048_576, qty_db=500_000, confirm_quantity=1_048_576))
     assert r.status_code == 201, r.get_json()
     assert len(calls) == 1
 

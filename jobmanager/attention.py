@@ -11,6 +11,7 @@ import json
 import re
 from datetime import datetime, timedelta
 
+from jobmanager import closed_days as CLOSED
 from jobmanager import holds as HOLDS
 from jobmanager import job_proof as JPROOF
 from jobmanager.proofs import proof_library as PLIB
@@ -132,11 +133,11 @@ def _complete(jobs, rolls, conn, now):
 
 def _hold(jobs, rolls, conn, now):
     """On hold for a working day or more. A note doesn't hide it: only Later, or ending the hold, does."""
-    out = []
+    out, closed = [], CLOSED.load(conn)
     for j in jobs:
         h = HOLDS.view(conn, j)
         start = h and _ts(h["held_at"])
-        days = HOLDS.working_days(start, now) if start else 0
+        days = HOLDS.working_days(start, now, closed) if start else 0
         if not days:
             continue
         span = f"{days} working day{'s' if days > 1 else ''}"
@@ -152,21 +153,31 @@ def _hold(jobs, rolls, conn, now):
 
 
 def _due(jobs, rolls, conn, now):
-    today = now.date()
-    nxt = next_working_day(today)
+    today, closed, extra = now.date(), CLOSED.load(conn), CLOSED.overtime(conn)
+    nxt = next_working_day(today, closed)
     out = []
     for j in jobs:
         due = due_iso(j["due_date"])
-        # A range, not a set: a job due on the weekend still shows on Friday.
-        if j["status"] not in ("Pending", "In Progress") or not due or not today.isoformat() <= due <= nxt.isoformat():
+        if j["status"] not in ("Pending", "In Progress") or not due:
             continue
         day = datetime.strptime(due, "%Y-%m-%d").date()
+        # A range, not a set: a job due on the weekend still shows on Friday. One due on a closed day shows as early
+        # as one due on the last working day before it.
+        # Overtime days are left out here, so a job due after one still shows before the weekend.
+        if day < today or CLOSED.finish_by(day, closed) > nxt:
+            continue
+        finish = CLOSED.finish_by(day, closed, extra)
         word = "today" if day == today else "tomorrow" if day == today + timedelta(days=1) else f"{day:%A}"
+        if (day - today).days > 6:                       # "Monday" alone would be read as the one before
+            word += f" {day:%m/%d}"
+        if day in closed and day not in extra:
+            word += ", a day we are closed,"
         rs = rolls.get(j["id"], [])
         if any(r["status"] != "pending" for r in rs):
             continue
         rank = j["priority_rank"]
-        detail = _join(j["customer"], f"{len(rs)} roll{'s' if len(rs) != 1 else ''}" if rs else "",
+        by = "" if finish == day or finish < today else "finish it today" if finish == today else f"finish it by {finish:%A}"
+        detail = _join(j["customer"], by, f"{len(rs)} roll{'s' if len(rs) != 1 else ''}" if rs else "",
                        f"#{rank} in Priority" if rank else "not in the Priority list")
         out.append(_item("due", j, f"Due {word} and no roll has started", detail,
                          {"type": "open"} if rank else {"type": "priority"}, [due, rank]))

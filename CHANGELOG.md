@@ -48,6 +48,17 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Job details: a job whose PO has other jobs shows them all under "Jobs on PO", with how many jobs and labels are done, what is on hold and the latest due date. Click one to open it. Finished and archived jobs count, cancelled ones don't. Only the same customer's jobs are shown.
 - One name per customer, in Tools, Customer names. It lists customer names that look like the same company and you pick the one to use. New job, search and the customer lists use it from then on. You can also join two names yourself, and undo any of it.
 - Jobs: press a data file under Files to look inside it: its first and last rows, how many rows it has and its serials. It only reads, so there is no need to open the file in Excel. **Download a copy** is in the same window.
+- New job and Batch add ask before creating a job of more than 500,000 labels, overage included. Change the number in Settings, then Shared settings.
+- Print packing list, on the job and in Roll tracking: a sheet for the customer that goes with the job, listing its rolls with labels, first and last serial and EPC, and totals. It looks like the Quality Control sheet.
+- Packing list: choose Partial shipment to list only some rolls. The sheet says it is partial, and how many of the job's rolls it covers.
+- Calendar: a new screen with the week's jobs on the day they are due, and how many labels fall on each day. Drag a job to another day to change its due date, or press Move. Undo puts it back. Late jobs and jobs with no due date are on the left.
+- Jobs: saved views. Save view keeps a search, status and grouping as a tab over the jobs list, on that PC.
+- Jobs: tick several jobs, then print their roll sheets, add them to priority, put them on hold or change their due date together.
+- Jobs: a Due this week choice under Status, for open jobs due in the next 7 days.
+- Settings: a Closed and overtime list, for Day shift, Night shift or both. Closed is for holidays and other days off. Overtime is for a weekend or closed day that a shift works. It starts empty.
+- Tools: Overtime sign-up. Each overtime day has a reason, and people sign up for a shift with their name and why they are working. The record keeps who signed up, who was taken off and when, and downloads for Excel.
+- New job and Edit job: a due date on a closed day gets a warning with the last working day before it. Use that day or keep the date. Batch add shows the same warning on the row. When only one shift is closed it says which one, and the day still counts as a working day. An overtime day can be the day it offers.
+- Jobs: Match schedule compares a schedule saved from Radius with the jobs here. It shows tickets with no job yet, quantities that differ and due dates that moved, with a button to open New job filled in, add the missing labels or use the new date. You say once which column is which.
 
 ### Changed
 - Proof builder: text made bigger or smaller on the label grows from its middle, so centered text stays centered.
@@ -58,6 +69,7 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - The first start after this update upgrades the database to version 19 and saves a copy of it first. 4.3.0 and older can't open the upgraded database.
 - The first start after this update upgrades the database to version 19 and saves a copy of it first. 4.2.0 and older can't open the upgraded database.
 - Jobs list grouped by customer: the name opens the customer's page. The arrow and the rest of the bar still fold the group.
+- Needs attention: jobs due around a closed day show before it, and closed days don't count in how long a job has been on hold.
 
 ### Fixed
 - Settings, Inlays: the inlays that 4.2.0 listed twice, turned the other way or under a second name, are listed once. One that a job, a proof or the stock list uses stays, and so does one you changed. AD SONIC M830 has its drawing.
@@ -65,6 +77,8 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 - Roll tracking: opening a job during a background refresh could switch back to the job before it.
 - Batch add: a row that wasn't created keeps its red note saying why. The note disappeared right away for anything but a repeated ticket.
 - Roll tracker from data file: a spreadsheet that gives the wrong size for its own sheet is read to the end. Before, rows past that size were left out.
+- A UPC scanned into Quantity is refused in New job, Batch add, Add data and Tools, before any serials are taken. One job can have at most 9,999,999 labels.
+- Batch add: the reason a row was not created stays on the row.
 
 ## [4.3.0] - 2026-12-29
 
