@@ -35,11 +35,12 @@ from types import SimpleNamespace
 from flask import Flask, g, jsonify, render_template, request, send_file, abort, Response
 
 from config import (update_password, DB_PATH, Z_DRIVE_BASE, Z_IS_DEFAULT, SERIAL_REGISTRY_DIR, THUMBNAIL_DIR, LABEL_FONTS_DIR, CONFIG_INI,
-                    HOST, PORT, SYSTEM, PROOF_AUTO_PRINT, READY_NEW_JOBS, UPDATE_CHECK, validate_and_prepare)
+                    HOST, PORT, ADDRESS, SYSTEM, PROOF_AUTO_PRINT, READY_NEW_JOBS, UPDATE_CHECK, validate_and_prepare)
 from jobmanager.output.generators import (decode_epc, validate_upc, production_qty, roll_plan, roll_plan_plain, db_file_split,
                         generate_db_files, generate_go2_files, generate_cdo_files, generate_seq_files, DATA_SHEETS, GO2_SHEET, CDO_SHEET, SEQ_SHEET_KEYS, SEQ_FORMATS,
                         sheet_customer, qc_file_name, roll_plan_seq, read_go2_epcs, GO2_PREFIX, VENTURE_SHEET, VENTURE_PREFIX, CDO_EPC_LEN, go2_file_names, sheet_size_error, EPC_FILTERS, DEFAULT_FILTER, epc_filter, filter_text, generate_qc_sheet, qc_html, _safe_name, safe_folder_name, sheet_for_customer, sheet_columns)
 import db as DB
+from jobmanager import address as APPADDR
 from jobmanager.job_build import Build, Stop, refuse
 import migrations as MIG
 import serial_registry as R
@@ -114,7 +115,7 @@ def api_host_stop():
         return jsonify({"error": "Only the updater on the host PC can do this."}), 403
     if not host_stop.GATE.stop(STOP_WAIT_SECONDS, lambda: not _backup_lock.locked() and ROLLPRINT.idle() and host_stop.sent()):
         return jsonify({"error": "Job Manager is still busy saving."}), 409
-    print("[APP] Closing for an update.")
+    print("[APP] Closing. Saves are finished.")
     host_stop.exit_soon()
     return jsonify({"success": True})
 
@@ -1362,7 +1363,7 @@ def index():
 
 @app.route("/favicon.ico")
 def favicon():
-    return Response(status=204)
+    return send_file(os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "brand", "jobmanager.ico"), max_age=86400)
 
 
 _folder_cache = {"t": 0, "names": []}
@@ -1427,6 +1428,7 @@ def api_meta():
                          "retired": bool(c.get("retired"))} for k, c in list(DATA_SHEETS.items())],
         "cdo_next": SHEETS_SEQ.next_start(CDO_SHEET),
         "roll_print_host": ROLLPRINT.host_prints(),
+        "address": APPADDR.lasting(ADDRESS, HOST, PORT),
         "roll_print_off": ROLLPRINT.ROLL_SHEET_PRINT == "off",
         "seq_next": seq_next,
     })
@@ -3415,6 +3417,17 @@ def helper_installer():
 
 _PRINT_SHORTCUT_PS = r'''$ErrorActionPreference = 'Stop'
 $url = '__URL__'
+$lasting = '__LASTING__'
+if ($lasting) {
+  try {
+    $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec 10 -Uri "$lasting/api/stamp"
+    if ($r.StatusCode -eq 200 -and "$($r.Content)" -match '"stamp"') {
+      $url = "$lasting/?silentprint=1"
+      Write-Host "The shortcut opens $lasting, which stays the same."
+    }
+  } catch { }
+  if (-not $url.StartsWith("$lasting/")) { Write-Host "$lasting did not open on this PC, so the shortcut keeps the address you use now." }
+}
 $exe = @(
   "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",
   "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe",
@@ -3431,6 +3444,11 @@ $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
 $s.TargetPath = $exe
 $s.Arguments = $a
 $s.IconLocation = "$exe,0"
+try {
+  $ico = Join-Path $env:LOCALAPPDATA 'JobManager\jobmanager.ico'
+  Invoke-WebRequest -UseBasicParsing -TimeoutSec 10 -Uri ($url -replace '/\?.*$', '/favicon.ico') -OutFile $ico
+  $s.IconLocation = "$ico,0"
+} catch { }
 $s.Description = 'Job Manager: roll tracking sheets print straight to the default printer'
 $s.Save()
 Write-Host "Shortcut made on the desktop: $lnk"
@@ -3451,7 +3469,10 @@ def helper_print_shortcut():
     browser profile because the silent-printing switch is ignored by a browser that is already open."""
     host = request.host if re.fullmatch(r"[A-Za-z0-9.\-]+(:\d{1,5})?|\[[0-9A-Fa-f:]+\](:\d{1,5})?", request.host or "") \
         else f"localhost:{PORT}"
-    ps = _PRINT_SHORTCUT_PS.replace("__URL__", f"http://{host}/?silentprint=1")
+    # The PC running the setup tries the host PC's name, and only uses it if Job Manager answers there.
+    on_host = host.split(":")[0].lower() in ("localhost", "127.0.0.1")
+    ps = _PRINT_SHORTCUT_PS.replace("__URL__", f"http://{host}/?silentprint=1") \
+        .replace("__LASTING__", "" if on_host else APPADDR.lasting(ADDRESS, HOST, PORT))
     enc = base64.b64encode(ps.encode("utf-16-le")).decode("ascii")
     lines = ["@echo off",
              "echo Making the Job Manager shortcut for this PC (roll sheets print without a dialog)...",
@@ -5695,9 +5716,15 @@ if __name__ == "__main__":
         UPDATES.start(APP_VERSION)
     print(f"[APP] Job Manager {APP_VERSION} is running.")
     print(f"      On this PC open:   http://localhost:{PORT}")
+    lasting = APPADDR.lasting(ADDRESS, HOST, PORT)
+    if ADDRESS and not lasting:
+        print(f"      [WARN] config.ini [server] address must be only a name, like jobmanager. Not used: {ADDRESS}")
+    if lasting:
+        print(f"      From other PCs:    {lasting}   (stays the same)")
     for ip in _lan_ips():
-        print(f"      From other PCs:    http://{ip}:{PORT}")
-    print("      (Leave this window open. Closing it stops the app for everyone.)")
+        print(f"      {'If that fails:  ' if lasting else 'From other PCs: '}   http://{ip}:{PORT}{'   (can change)' if lasting else ''}")
+    if os.environ.get("JM_LAUNCHER") != "1":             # launcher.py has no command window to leave open
+        print("      (Leave this window open. Closing it stops the app for everyone.)")
     if os.environ.get("JM_NO_BROWSER") != "1":
         threading.Timer(2.0, lambda: __import__("webbrowser").open(f"http://localhost:{PORT}")).start()
     try:

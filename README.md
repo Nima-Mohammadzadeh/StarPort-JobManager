@@ -1,6 +1,7 @@
 # Job Manager 4.3.0 — encoding team edition
 
-One host PC runs the app. Everyone else uses it in a browser at `http://<host-ip>:5050`.
+One host PC runs the app. Everyone else uses it in a browser at `http://<host PC name>:5050`.
+The Job Manager window on the host PC shows this address. It stays the same when the host PC's IP address changes, so bookmark it instead of the IP.
 The full guide (how it works, where everything is stored, how it compares with the old
 app, and a test checklist) is the separate **Job Manager 3.0 documentation**.
 
@@ -12,7 +13,10 @@ app, and a test checklist) is the separate **Job Manager 3.0 documentation**.
      (`\\10.44.4.15\Starport Tech Shared Drive\3 Encoding and Printing Files\Customers Encoding Files`).
    - `database` and `serial_registry` blank = next to `app.py` on the host.
 3. **New install only:** double-click `new_install.bat` once. It makes the empty database.
-4. Double-click `run.bat`. It installs the Python packages it needs the first time.
+4. Double-click `run.bat`. It installs the Python packages it needs the first time, then opens the Job Manager window, which
+   starts the app. Press **Put a shortcut on the desktop** there and use that shortcut from then on.
+   The window can be closed with the app left running; opening it again finds the app. Its messages are under **Show details**.
+   `set JM_CONSOLE=1` before `run.bat` starts the app in a command window instead, as it did before.
 5. In Settings, set the **Backup folder** on the share. It also turns on the serial journal.
    Backups run every 6 hours by default (adjustable). Each zip is a full snapshot and is only
    kept as a good backup if its serial history checks out. To restore, see `RESTORE.md`.
@@ -134,6 +138,7 @@ is flagged as a conflict.
 | `tools/` | Run by hand with the app closed: the restore script, `import_old.bat` (bring data over from the old app) |
 | `templates/index.html` | The desktop interface |
 | `run.bat`, `run.sh` | Start the app |
+| `launcher.py` | The Job Manager window on the host PC: start, stop, restart, address |
 | `update_check.py` | Looks for a newer release, for the alert on the main screen |
 | `new_install.bat` | Make the empty database for a brand-new install (once) |
 | `backup.py` | Snapshot zips and their serial check |

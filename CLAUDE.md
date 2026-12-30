@@ -5,7 +5,7 @@ encoding team. One host PC runs it on port 5050; everyone else uses a browser.
 
 # Never touch production data or serials
 
-- Never run the real `app.py`, `run.bat`, `run.sh`, `update.bat`, `revert.bat`, `new_install.bat`, or the scripts in `tools/`
+- Never run the real `app.py`, `launcher.py`, `run.bat`, `run.sh`, `update.bat`, `revert.bat`, `new_install.bat`, or the scripts in `tools/`
   (`seed_serials.py`, `import_old.py`, `restore_backup.py`) against a real install. Starting the real app can create folders on the share, start
   backups and write to the real serial registry.
 - Never read from or write to `local.db`, `serial_registry/`, `backups/`, a real `config.ini`, or any `Z:` /

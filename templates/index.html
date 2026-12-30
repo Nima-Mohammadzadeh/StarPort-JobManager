@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Job Manager</title>
+<link rel="icon" href="/static/brand/logo.svg" type="image/svg+xml">
+<link rel="alternate icon" href="/favicon.ico">
 {% include '_theme_init.html' %}
 {% include '_confetti.html' %}
 <style>
@@ -41,6 +43,7 @@ html{zoom:var(--z,1)}
 .sidenav{position:fixed;left:0;top:0;bottom:0;width:var(--sw);color:#fff;z-index:30;display:flex;flex-direction:column;transition:width .18s ease;overflow:hidden}
 .brand{font-weight:650;letter-spacing:.01em;display:flex;align-items:center;gap:11px}
 .brand svg{flex:none;color:#5ED0C2}
+.brand img{flex:none}
 .sidenav nav{display:flex;flex-direction:column;gap:2px;flex:1}
 .sidenav nav .nav-help{margin-top:auto}
 .sidenav nav button{display:flex;align-items:center;width:100%;background:none;border:0;cursor:pointer;white-space:nowrap;text-align:left;position:relative}
@@ -1552,7 +1555,7 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
 <body>
 <aside class="sidenav" id="sidenav" aria-label="Main">
   <div class="brand">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.2"/><path d="M12 3v5.8M21 12h-5.8"/></svg>
+    <img src="/static/brand/logo.svg" width="28" height="28" alt="">
     <span class="bt">Job Manager</span>
   </div>
   <nav>
@@ -1943,6 +1946,13 @@ a.help-link{color:var(--accent);font-weight:600;white-space:nowrap}
         It's stored in this browser only.</p></details>
       <div class="grid2"><label class="f">Default name on this PC<input class="i" id="s-operator" maxlength="40" placeholder="e.g. Nima" list="dl-names" onchange="saveOperator(this)"></label></div>
       <div class="fieldmsg" id="s-operator-msg" aria-live="polite"></div>
+    </div>
+    <div class="panel" data-sec="pc" id="address-panel" hidden>
+      <h2>Address that stays the same</h2>
+      <p class="d">This address uses the host PC's name, so it keeps working when that PC's IP address changes. Bookmark it on each PC.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a id="address-link" style="font-weight:600;color:var(--accent)"></a>
+        <button class="btn" onclick="copyAndSay(META.address, 'Address copied', 'address')">Copy address</button></div>
+      <div id="address-state" class="helper-state" style="margin-top:10px" aria-live="polite"></div>
     </div>
     <div class="panel" data-sec="pc" id="autoprint-panel">
       <h2>Print roll sheets when a job is created</h2>
@@ -5657,7 +5667,7 @@ async function loadSettings() {
   $('#s-operator').value = operator(); $('#s-btw').value = s.btw_template_dir; $('#s-pics').value = s.template_pictures_dir; $('#s-picbt').checked = s.template_pictures_bartender; $('#s-picmake').checked = s.template_pictures_make; picSwitch(); $('#s-prooflook').checked = s.proof_files_look; $('#s-ovg').value = s.default_overage_pct; $('#s-autoarch').value = s.auto_archive_hours; $('#s-autoarch-cx').checked = s.auto_archive_cancelled;
   $('#s-bdir').value = s.backup_dir; $('#s-bint').value = s.backup_interval_hours; $('#s-bkeep').value = s.backup_keep; $('#s-bauto').value = s.backup_auto ? '1' : '0';
   $('#s-printers').value = s.printers || ''; $('#s-encoders').value = s.encoders || '';
-  loadDataPanel(); loadBackups(); showHelperState(); showPrintState();
+  loadDataPanel(); loadBackups(); showHelperState(); showPrintState(); showAddress();
   setSettingsSection(pref('setsec', 'data'));
 }
 /* Default name on this PC: kept in this browser only, saved as soon as the box is left. */
@@ -6670,6 +6680,28 @@ function showPrintState() {
     : silentPrint()
       ? '<span class="pill st-complete">Straight to the printer</span> This window prints new roll sheets to this PC\'s default printer, no dialog.'
       : '<span class="pill st-pending">Print dialog opens</span> This window shows the print dialog for each new roll sheet. Use the shortcut below to skip it.';
+}
+/* address-logic:start (tests/address_test.js runs this block) */
+/* What Settings, This PC says about the lasting address. opens: true, false, or null while it is being tried. */
+function addressState(lasting, here, opens) {
+  const name = new URL(lasting).host, at = new URL(here);
+  if (at.host === name) return ['st-complete', 'In use', 'This window uses it. Nothing to change on this PC.'];
+  if (['localhost', '127.0.0.1'].includes(at.hostname)) return ['st-pending', 'Host PC', 'Give this address to the other PCs. This page can only test it when opened on one of them.'];
+  if (opens === null) return ['st-pending', 'Checking', 'Trying it from this PC.'];
+  return opens
+    ? ['st-complete', 'Works on this PC', 'Open it, bookmark it and enter your name there once. Settings kept in this browser, like your name and theme, start fresh at the new address.']
+    : ['st-cancelled', "Didn't open from here", 'Press the address to try it yourself. If it doesn\'t open, keep using the one you have now and ask IT to reserve the host PC\'s IP address.'];
+}
+/* address-logic:end */
+async function showAddress() {
+  const url = META.address; $('#address-panel').hidden = !url; if (!url) return;
+  const a = $('#address-link'), say = opens => { const [cls, word, text] = addressState(url, location.href, opens);
+    $('#address-state').innerHTML = `<span class="pill ${cls}">${esc(word)}</span> ${esc(text)}`; return word; };
+  a.textContent = url; a.href = url;
+  if (say(null) !== 'Checking') return;
+  /* no-cors: the page can't read the answer, only that one came. */
+  try { await fetch(url + '/api/stamp', {mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(8000)}); say(true); }
+  catch (_) { say(false); }
 }
 function setAutoPrint(on) { lsSet('jm_autoprint', on ? '1' : '0'); showPrintState(); toast(on ? 'New roll sheets will print on this PC' : 'New roll sheets won\'t print by themselves on this PC'); }
 

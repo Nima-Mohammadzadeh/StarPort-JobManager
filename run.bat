@@ -13,6 +13,8 @@ if errorlevel 1 (
     echo Installing the Python packages Job Manager needs...
     python -m pip install -r requirements.txt --quiet
 )
+rem Opens the Job Manager window (launcher.py), and starts without it if it can't open. Set JM_CONSOLE=1 to always do that.
+if not "%JM_CONSOLE%"=="1" python launcher.py --from-run && exit /b 0
 rem One line, because an update can replace this file while it runs. 42 = closed by the updater.
 python app.py & if errorlevel 42 if not errorlevel 43 exit /b
 echo.

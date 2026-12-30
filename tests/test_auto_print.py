@@ -57,3 +57,17 @@ def test_shortcut_refuses_odd_host_characters(jm):
     _, ps = _shortcut(jm, host="evil';calc;'x")
     assert "calc" not in ps
     assert "$url = 'http://localhost:" in ps
+
+
+def test_shortcut_uses_the_lasting_address_only_if_it_answers(jm, monkeypatch):
+    monkeypatch.setattr(jm.app.APPADDR, "lasting", lambda *a: "http://encoding-pc:5050")
+    _, ps = _shortcut(jm)
+    assert "$url = 'http://10.44.4.20:5050/?silentprint=1'" in ps          # kept when the name doesn't open
+    assert "$lasting = 'http://encoding-pc:5050'" in ps
+    assert ps.index("Invoke-WebRequest") < ps.index('$url = "$lasting/?silentprint=1"') < ps.index("--app=$url")
+
+
+def test_shortcut_made_on_the_host_pc_stays_local(jm, monkeypatch):
+    monkeypatch.setattr(jm.app.APPADDR, "lasting", lambda *a: "http://encoding-pc:5050")
+    _, ps = _shortcut(jm, host="localhost:5050")
+    assert "$lasting = ''" in ps and "$url = 'http://localhost:5050/?silentprint=1'" in ps
