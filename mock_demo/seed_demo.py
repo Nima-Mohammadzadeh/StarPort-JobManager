@@ -344,7 +344,7 @@ for name, items in (("Sam", "ticket load calibrate bartender first fault recover
             "done_on": f"{datetime.now() - timedelta(days=5):%Y-%m-%d}", "note": "Practice choosing gap or mark" if practice else ""})
 wi = post("/api/training/changes", {"which": "WI-ENC-504 Calibrate the media", "revision": "2.3", "who": "Dana",
                                     "what": "Step 3 is new: clean the media sensor before you calibrate.\nThe rest is the same.",
-                                    "place": r"Z:\Work instructions\WI-ENC rev 2.3.pdf"})["changes"][0]["id"]
+                                    "place": "The binder at the encoding desk, page 41"})["changes"][0]["id"]
 post(f"/api/training/changes/{wi}/sign", {"person_id": crew["Sam"], "who": "Sam"})
 
 if failed:
