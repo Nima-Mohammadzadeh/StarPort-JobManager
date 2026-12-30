@@ -17,7 +17,7 @@ The job's main button is the next step: **Start job**, **Roll tracking**, then *
 
 ### Needs attention {#attention}
 
-The list on **Jobs** shows what is stuck: rolls left running overnight, finished jobs not marked complete, holds, jobs due soon, missing proofs and late jobs.
+The list on **Jobs** shows what is stuck: rolls left running overnight, finished jobs not marked complete, holds, jobs due soon, missing proofs, quality problems to follow up and late jobs.
 
 1. Press the button on a line to deal with it.
 2. Not now? Press **Later**. That hides the line for everyone, so pick how long.
@@ -47,6 +47,8 @@ Click a job to open it on the right.
 The filter value can't be changed after the job is made, because the data file already has it. Cancel the job and make a new one.
 
 GO2, CDO, Venture Research and Excelta jobs get their customer data sheet by themselves.
+
+**Went wrong before** shows up when this UPC, customer or item code had a [quality problem](#help/guide/quality). Read it before you create the job.
 
 Then close the [Ready to run](#help/guide/ready) checks.
 
@@ -194,6 +196,24 @@ To change one:
 
 **Add template** adds a new one. **Rescan folder** finds files added on the shared drive.
 
+### Log a quality problem {#quality}
+
+For a defect found in labels that are already made. Stop first: pull aside everything that could be affected and tell the Encoding Lead. Then log it.
+
+1. Open the job and press **Log a quality problem**. It's also under a roll's notes in Roll tracking, and in **Tools > Quality problems**.
+2. Say what went wrong and which rolls. The serials fill in from the rolls. Change them if only some labels are affected.
+3. Add photos.
+4. Say who follows up and by when. **Needs attention** on Jobs shows it when the date comes, or when nobody was named.
+5. Press **Save**. The cause and the fix can wait until you know them.
+
+When it's solved, open it again, write the cause, the fix and **What to check next time**, then press **Save and mark fixed**.
+
+New job shows it the next time the same UPC, customer or item code is set up. It also shows on the job itself and in Roll tracking while the job runs.
+
+Logging a problem doesn't put the job on hold and doesn't change any serials. To stop the job, [put it on hold](#help/guide/hold).
+
+Logged by mistake? Press **Remove**. It stays under **Removed** and can be put back.
+
 ### Tools {#tools}
 
 Nothing here creates a job.
@@ -204,6 +224,8 @@ Nothing here creates a job.
 - **Serial numbers:** look up every range used for a UPC. Only the Encoding Lead reserves or records serials.
 
 **Customer data sheets** is for a customer whose labels carry their own numbers instead of a UPC. Set the columns and the first serial once. New job then picks the sheet when you type that customer. It shows the saved prefix and the next label's numbers, so nothing is made up or typed again.
+
+**Quality problems** is the log of what went wrong. See [Log a quality problem](#help/guide/quality).
 
 The first serial is the last number the customer ever used, plus 1. Check their last sheet or proof first.
 

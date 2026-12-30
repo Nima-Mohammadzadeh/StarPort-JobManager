@@ -1,0 +1,33 @@
+<!-- Quality problem: log one, or open one that is on record (static/quality.js) -->
+<div class="ov" id="ov-qp"><div class="modal pform" role="dialog" aria-modal="true" aria-labelledby="qp-title">
+  <div class="m-head"><h2 id="qp-title">Quality problem</h2><span class="pill" id="qp-state" hidden></span><a class="help-q" href="#help/guide/quality" title="Help for this screen" aria-label="Help for this screen">?</a>
+    <button class="btn quiet x" onclick="closeOv('ov-qp')" aria-label="Close">✕</button></div>
+  <div class="m-body stack">
+    <div id="qp-about" class="qp-about"></div>
+    <div id="qp-find" class="stack">
+      <label class="f">Job ticket #<input class="i" id="qp-job" maxlength="60" autocomplete="off" onchange="qpFindJob()"></label>
+      <div class="fieldmsg" id="qp-jobmsg" aria-live="polite"></div>
+      <details id="qp-nojob"><summary>The job isn't in Job Manager</summary>
+        <div class="grid3"><label class="f">Customer<input class="i" id="qp-customer" list="dl-customers" maxlength="120" autocomplete="off"></label>
+          <label class="f">UPC<input class="i data" id="qp-upc" maxlength="14" autocomplete="off"></label>
+          <label class="f">Item code<input class="i data" id="qp-item_code" list="dl-parts" maxlength="80" autocomplete="off"></label></div></details>
+    </div>
+    <label class="f">What went wrong<input class="i" id="qp-what" maxlength="200" autocomplete="off" placeholder="e.g. Barcode too light to scan"></label>
+    <div class="grid2">
+      <label class="f">Rolls affected<input class="i data" id="qp-rolls" maxlength="100" autocomplete="off" placeholder="e.g. 4-6, 9" oninput="qpFillSerials()"></label>
+      <label class="f">Serials or EPCs affected<input class="i data" id="qp-serials" maxlength="300" autocomplete="off" placeholder="First and last"></label>
+    </div>
+    <div class="f" role="group" aria-label="Photos">Photos<div class="qp-photos" id="qp-photos"></div></div>
+    <label class="f">Cause<textarea class="i" id="qp-cause" rows="2" maxlength="1000" placeholder="Leave blank until you know"></textarea></label>
+    <label class="f">Fix<textarea class="i" id="qp-fix" rows="2" maxlength="1000" placeholder="What was done about it, and what happened to the labels"></textarea></label>
+    <label class="f">What to check next time<span class="hint">New job shows this for the same UPC, customer or item code</span><input class="i" id="qp-next_time" maxlength="300" autocomplete="off" placeholder="e.g. Check darkness first"></label>
+    <div class="grid2">
+      <label class="f">Who follows up<input class="i" id="qp-owner" list="dl-names" maxlength="40" autocomplete="off"></label>
+      <label class="f">By<input class="i" id="qp-follow_up_by" type="date"></label>
+    </div>
+    <label class="f">Your name<input class="i" id="qp-name" list="dl-names" maxlength="40" autocomplete="off"></label>
+    <div class="qp-hist" id="qp-hist"></div>
+  </div>
+  <div class="m-foot"><button class="btn quiet" id="qp-remove" onclick="qpRemove()">Remove…</button><span class="msg" id="qp-msg" role="alert"></span>
+    <button class="btn" id="qp-turn" onclick="qpSave(this, QP.status === 'open' ? 'fixed' : 'open')"></button><button class="btn primary" id="qp-save" onclick="qpSave(this)">Save</button></div>
+</div></div>

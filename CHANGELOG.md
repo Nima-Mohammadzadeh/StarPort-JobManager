@@ -13,6 +13,11 @@ bumps the version, and tags the merge commit `vX.Y.Z`.
 
 ## [Unreleased]
 
+### Added
+- Quality problems: log what went wrong on a job, with photos, the rolls and serials affected, the cause, the fix and who follows up by when. The list is in Tools, Quality problems. You can also log one from a job's details or from a roll's notes.
+- New job shows what went wrong last time with the same UPC, customer or item code, and what to check first. So do the job's details and Roll tracking.
+- Needs attention lists a quality problem when its follow-up date comes, or when nobody is following it up.
+
 ## [4.3.0] - 2026-12-29
 
 ### Added

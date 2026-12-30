@@ -58,6 +58,7 @@ from jobmanager.proofs import pantone as PANTONE
 from safe import explain, inside
 from jobmanager.output import rollprint as ROLLPRINT
 from jobmanager import holds as HOLDS
+from jobmanager import quality as QUALITY
 from jobmanager import job_proof as JPROOF
 import host_stop
 from jobmanager import ready as READY
@@ -272,6 +273,8 @@ def init_db(create=False):
         MIG.run(conn, DB_PATH, after={1: repair_data})
         v = MIG.version(conn)
         CUSTOM.load_all(conn)                # customer data sheets set up in Tools
+        QUALITY.init_schema(conn)            # the quality problem log
+        conn.commit()
     print(f"  [DB]   ready (version {v}) → {DB_PATH}")
 
 
@@ -2213,8 +2216,9 @@ def api_job_detail(job_id):
         job["proof"] = JPROOF.view(conn, job)
         job["ready"] = _ready_view(conn, job)
         proof = PJOBS.for_pane(conn, job, datetime.now())
+        problems = QUALITY.on_job(conn, job)
     RIBBON.with_ribbon(job)
-    return jsonify({"job": job, "proof": proof, "rolls": rolls, "notes": notes, "files": _list_files(job["folder_path"]),
+    return jsonify({"job": job, "proof": proof, "problems": problems, "rolls": rolls, "notes": notes, "files": _list_files(job["folder_path"]),
                     "total_qty": total, "additions": additions, "serial_ranges": ranges,
                     "end_serial": ranges[-1]["end"] if ranges else None,
                     "folder_exists": bool(job["folder_path"] and os.path.isdir(job["folder_path"]))})
@@ -2710,6 +2714,142 @@ def api_note_change(note_id):
         conn.commit()
         notes = _notes(conn, note["job_id"])
     return jsonify({"success": True, "notes": notes})
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# Quality problem log (quality.py)
+# ══════════════════════════════════════════════════════════════════════════════
+def _problem_save(fn):
+    """fn(conn, who, now) saves something and returns the problem's id. Answers with the problem as it is now."""
+    who = text_of(request.form if request.files else json_body(), "operator")[:40] or actor()
+    if not who:
+        return err("Enter your name")
+    with DB.connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")          # two people saving the same problem take turns
+        try:
+            pid = fn(conn, who, now_str())
+        except QUALITY.QualityError as e:
+            return err(str(e), e.status)
+        conn.commit()
+        return jsonify({"success": True, "problem": QUALITY.get(conn, pid)})
+
+
+def _log_problem(conn, pid, words, who):
+    p = QUALITY.get(conn, pid)
+    log_activity(conn, "quality", p["job_id"], f"{p['customer']} {p['ticket'] or p['job_number'] or ''}".strip() + f" {words}: {p['what']}", who)
+
+
+def _problem_job(conn, data):
+    """The job a problem is about, by id or by its ticket or job number. None when none was named."""
+    if data.get("job_id") not in (None, ""):
+        jid = row_id(data["job_id"])
+        job = _load_job(conn, jid) if jid is not None else None
+    else:
+        typed = text_of(data, "job")
+        if not typed:
+            return None
+        # A cancelled job can share its ticket with the one that replaced it: the newest live one is meant.
+        row = conn.execute("""SELECT * FROM jobs WHERE lower(trim(job_ticket))=lower(?) OR lower(job_number)=lower(?)
+                              ORDER BY status='Cancelled', id DESC LIMIT 1""", (typed, typed)).fetchone()
+        job = dict(row) if row else None
+    if not job:
+        raise QUALITY.QualityError("No job has that ticket.", 404)
+    return job
+
+
+@app.route("/api/problems")
+def api_problems():
+    with DB.connect() as conn:
+        return jsonify(QUALITY.listing(conn, request.args.get("status", "open"), request.args.get("q", "")))
+
+
+@app.route("/api/problems/earlier")
+def api_problems_earlier():
+    """What went wrong before with this customer, UPC or item code: New job shows it while a job is set up."""
+    a = request.args
+    with DB.connect() as conn:
+        return jsonify(QUALITY.earlier(conn, a.get("customer", ""), a.get("upc", ""), a.get("part", "")))
+
+
+@app.route("/api/problems/job")
+def api_problems_job():
+    """The job a problem is about, with its rolls, so the log window can fill in the serials."""
+    with DB.connect() as conn:
+        try:
+            job = _problem_job(conn, request.args)
+        except QUALITY.QualityError as e:
+            return err(str(e), e.status)
+        if not job:
+            return err("Enter a ticket")
+        rolls = [dict(r) for r in conn.execute("""SELECT roll_number, serial_start, serial_end, epc_start, epc_end FROM job_rolls
+                                                  WHERE job_id=? ORDER BY roll_number""", (job["id"],))]
+    return jsonify({"job": {k: job[k] for k in ("id", "job_number", "job_ticket", "customer", "title", "upc", "part_number")}, "rolls": rolls})
+
+
+@app.route("/api/problems/<int:pid>")
+def api_problem(pid):
+    with DB.connect() as conn:
+        try:
+            return jsonify({"problem": QUALITY.get(conn, pid)})
+        except QUALITY.QualityError as e:
+            return err(str(e), e.status)
+
+
+@app.route("/api/problems", methods=["POST"])
+def api_problem_add():
+    data = json_body()
+
+    def save(conn, who, now):
+        pid = QUALITY.add(conn, data, _problem_job(conn, data), who, now)
+        _log_problem(conn, pid, "quality problem logged", who)
+        return pid
+    return _problem_save(save)
+
+
+@app.route("/api/problems/<int:pid>", methods=["PATCH"])
+def api_problem_change(pid):
+    data = json_body()
+
+    def save(conn, who, now):
+        jid = QUALITY.get(conn, pid)["job_id"]
+        words = QUALITY.change(conn, pid, data, _load_job(conn, jid) if jid else None, who, now)
+        if words:
+            _log_problem(conn, pid, words, who)
+        return pid
+    return _problem_save(save)
+
+
+@app.route("/api/problems/<int:pid>/photos", methods=["POST"])
+def api_problem_photo_add(pid):
+    f = request.files.get("file")
+    data = f.read(QUALITY.PHOTO_MAX + 1) if f else b""
+
+    def save(conn, who, now):
+        QUALITY.add_photo(conn, pid, data, who, now)
+        _log_problem(conn, pid, "photo added to quality problem", who)
+        return pid
+    return _problem_save(save)
+
+
+@app.route("/api/problems/photos/<int:photo_id>", methods=["DELETE"])
+def api_problem_photo_remove(photo_id):
+    def save(conn, who, now):
+        pid = QUALITY.remove_photo(conn, photo_id)
+        _log_problem(conn, pid, "photo removed from quality problem", who)
+        return pid
+    return _problem_save(save)
+
+
+@app.route("/problems/photo/<int:photo_id>")
+def problem_photo(photo_id):
+    with DB.connect() as conn:
+        img = QUALITY.photo(conn, photo_id)
+    if not img:
+        abort(404)
+    resp = Response(img[1], mimetype=img[0])
+    resp.headers["Cache-Control"] = "max-age=86400"
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    return resp
 
 
 # ── Roll tracking page + activity feed ────────────────────────────────────────

@@ -1,5 +1,6 @@
 """Seeds the demo database through the app's own API (test client), so the data is realistic.
 A call the app refuses is printed as FAILED, and the script then ends with an error so it can't go unnoticed."""
+import datetime
 import io
 import os
 import sys
@@ -120,6 +121,14 @@ note(ids[2], "Waiting on new artwork approval.", "Dana", imp=True)
 status(ids[3], "In Progress")
 for n in (1, 2, 3):
     roll(ids[3], n, "complete", "Priya")
+# The quality problem log: one open with its follow-up due, one nobody follows up, one fixed on a finished job.
+for body in (
+        {"job_id": b, "what": "Barcode too light to scan", "rolls": "4-6", "cause": "Darkness was set for the old ribbon",
+         "next_time": "Check darkness first", "owner": "Sam", "follow_up_by": datetime.date.today().isoformat()},
+        {"job_id": a, "what": "Two labels feed at once after a ribbon change", "rolls": "3"},
+        {"job_id": ids[3], "what": "Inlay on the wrong side", "rolls": "1", "cause": "Roll loaded face out", "status": "fixed",
+         "fix": "Roll 1 scrapped and run again with new serials", "next_time": "Look at the inlay side before roll 1", "owner": "Priya"}):
+    post("/api/problems", {**body, "operator": "Dana"})
 # Big jobs for Roll tracking's nested groups: 240 rolls over two database files (roll 121 crosses them), and 230 in one file.
 for title, tk, upc, qty, qdb, done in (("Shelf label, two files", "40190", "070847811169", 48000, 24100, 112),
                                        ("Carton label, one file", "40191", "078742013459", 46000, None, 34)):
@@ -130,7 +139,6 @@ for title, tk, upc, qty, qdb, done in (("Shelf label, two files", "40190", "0708
     post(f"/api/jobs/{big}/rolls/done-through", {"roll_number": done, "operator": "Sam"})
     printer(big, done + 1, "P4" if qdb else "P1", "Priya")
 # Bulk jobs so grouping, folding and scrolling can be judged with a realistic pile.
-import datetime
 import random
 random.seed(7)
 customers = ["Acme Apparel", "Northwind Retail", "Contoso Footwear", "Fabrikam Goods", "Tailspin Outdoor",
