@@ -75,6 +75,11 @@ test('revise keeps what was corrected with Edit details', () => {
   const plain = from({kind: 'item', item: 'Tray tag', width: 4, height: 2});
   assert.deepStrictEqual([plain.fields.item, plain.fields.upc, plain.size, plain.fields.cw, plain.fields.ch], ['Tray tag', '', 'C', '4', '2']);
 });
+test('revise keeps a flipped inlay, unless Edit details changed which inlay it is', () => {
+  const s = full(); s.fields.orient = '2';
+  const from = inlay => B.startFrom({proof: {id: 7, customer: 'Central', kind: 'upc', item: '719195001340', width: 1.764, height: 0.718, inlay}, versions: [{id: 1, n: 1, state: 'approved', spec: JSON.stringify(s)}]}).spec.fields.orient;
+  assert.deepStrictEqual([from('EOS-241-M830'), from('EOS-241'), from('EOS-261-M830')], ['2', '2', '1']);
+});
 test('a draft whose size was corrected with Edit details opens at that size', () => {
   const s = {...full(), w: 3, h: 1};
   const d = B.startFrom({proof: {id: 7}, versions: [{id: 3, n: 1, state: 'draft', spec: JSON.stringify(s)}]});
@@ -142,6 +147,30 @@ test('leaving with unsaved changes asks first, and only leaves on yes', async ()
     await new Promise(r => setTimeout(r));
     assert.deepStrictEqual([gone, w.confirms, w.builderDirty()], [left, ['Leave without saving?'], !left]);
   }
+});
+test('another inlay goes back to the normal orientation and says so', async () => {
+  const flipped = () => { const s = full(); s.fields.orient = '2'; return s; };
+  const w = screen();
+  await w.builderOpen({spec: flipped()});
+  w.type('desc', 'Other');
+  assert.strictEqual(w.builderSpec().fields.orient, '2');
+  w.type('inlay', 'EOS-261-M830');                                             // also changes the size
+  assert.strictEqual(w.builderSpec().fields.orient, '1');
+  assert.match(w.node('sizemsg').textContent, /orientation went back to 1/);
+  const c = screen(), s = flipped(); s.size = 'C'; s.fields.cw = '2'; s.fields.ch = '1';
+  await c.builderOpen({spec: s});
+  c.type('cw', '3');                                                           // same inlay
+  assert.strictEqual(c.builderSpec().fields.orient, '2');
+  c.type('inlay', 'EOS-261-M830');
+  assert.strictEqual(c.builderSpec().fields.orient, '1');
+  assert.match(c.node('sizemsg').textContent, /orientation went back to 1/);
+});
+test('the proof preview drops "may vary" for a flipped inlay', async () => {
+  const w = screen(), s = full(); s.fields.orient = '2';
+  await w.builderOpen({spec: s});
+  w.document.getElementById('v-proofbuilder').on.click({target: {closest: () => ({id: '', dataset: {step: '3'}})}});
+  assert.match(w.node('proof').innerHTML, /2 \(flipped\)/);
+  assert.doesNotMatch(w.node('proof').innerHTML, /MAY VARY/);
 });
 test('Make PDF asks who is doing it, even when the draft is already saved', async () => {
   const w = screen();
