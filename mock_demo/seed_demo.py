@@ -469,7 +469,7 @@ for name, items in (("Sam", "ticket load calibrate bartender first fault recover
     for item in items.split():
         practice = name == "Alex" and item == "calibrate"
         post(f"/api/training/people/{crew[name]}/signoffs", {
-            "item": item, "passed": not practice, "level": 2 if name == "Sam" else 1, "trainer": "Dana", "who": "Dana",
+            "item": item, "passed": not practice, "level": 3 if name == "Sam" else 1, "trainer": "Dana", "who": "Dana",
             "done_on": f"{datetime.now() - timedelta(days=5):%Y-%m-%d}", "note": "Practice choosing gap or mark" if practice else ""})
 wi = post("/api/training/changes", {"which": "WI-ENC-504 Calibrate the media", "revision": "2.3", "who": "Dana",
                                     "what": "Step 3 is new: clean the media sensor before you calibrate.\nThe rest is the same.",

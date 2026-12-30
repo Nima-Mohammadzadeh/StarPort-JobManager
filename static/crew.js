@@ -111,7 +111,7 @@ function crMove(id, to, from) {
   });
 }
 function crOff(i, id) { crMove(id, null, CR.places[i]); }
-function crCopy() { crSend('/api/crew/copy', {}, () => 'Copied. Change what is different today.'); }
+function crCopy() { crSend('/api/crew/copy', {}, () => 'Copied. Now change what is different.'); }
 /* The same without dragging: for a tablet or the keyboard. */
 async function crPick(i) {
   const at = CR.places[i], free = CR.people.filter(p => !at.people.some(x => x.id === p.id));
