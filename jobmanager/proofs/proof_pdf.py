@@ -1,6 +1,6 @@
 """The proof a customer sees (proof_pdf.py): a US Letter page in the MCC layout, made into a PDF by the host's Edge or Chrome.
 A label with a rewind orientation also gets a picture of how it comes off the roll.
-A faint "RFID" lies over the middle of the page.
+A faint "RFID" lies in the middle of the page, behind everything else.
 It is always one page: the tag passwords, the print settings and the notes go under the other details when the label has them."""
 import base64
 import math
@@ -24,7 +24,7 @@ _PAGE = """<!doctype html>
 *{{box-sizing:border-box;margin:0}}
 html,body{{width:8.5in}}
 body{{font:15pt/1.4 Arial,Helvetica,sans-serif;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
-.page{{position:relative;width:8.5in;height:11in;overflow:hidden;display:flex;flex-direction:column;padding:.4in}}
+.page{{position:relative;isolation:isolate;width:8.5in;height:11in;overflow:hidden;display:flex;flex-direction:column;padding:.4in}}
 .bar{{flex:none;background:#d0d0d0;text-align:center;font-weight:700;font-size:20pt;padding:.13in .2in;margin-bottom:.25in}}
 .art{{flex:0 1 {art_h:.2f}in;min-height:1in}}
 .art img{{display:block;width:100%;height:100%;object-fit:contain}}
@@ -35,7 +35,7 @@ th{{width:3in;text-align:right;font-weight:700;padding:0 .15in 0 0;vertical-alig
 td{{text-align:left;overflow-wrap:anywhere;vertical-align:top}}
 .foot{{flex:none;margin-top:auto;border-top:1.5pt solid #b0b0b0;padding-top:.05in;font-size:9pt;color:#777}}
 .notes{{flex:none;margin:.05in 0 .1in;font-size:9.5pt;line-height:1.35}}.notes b{{font-size:12pt}}.notes p{{white-space:pre-wrap;overflow-wrap:anywhere}}
-.mark{{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:210pt;line-height:1;opacity:.05}}
+.mark{{position:absolute;z-index:-1;inset:0;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:210pt;line-height:1;opacity:.05}}
 </style></head><body><div class="page">
 <div class="bar">RFID Tag: {tag}</div>
 <div class="art">{art}</div>
