@@ -63,7 +63,7 @@ def clean_upc(value):
     d = re.sub(r"[\s\-'.]", "", raw)
     if not d:
         return "", "No UPC", False
-    if re.fullmatch(r"\d+(\.\d+)?e\+?\d+", raw.lower()):
+    if re.fullmatch(r"\d{1,20}(\.\d{1,20})?e\+?\d{1,3}", raw.lower()):
         return "", f"{raw} is a number Excel shortened, so digits are missing. Format the column as a whole number and save the file again", False
     if not (d.isascii() and d.isdigit()):
         return "", f"{raw[:40]} is not a UPC", False

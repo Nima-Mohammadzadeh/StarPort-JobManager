@@ -91,6 +91,11 @@ def test_a_file_that_cannot_be_read_says_so(jm, cl, data, words):
 
 
 # ── the lines ──
+def test_a_very_long_cell_is_refused_quickly(cl):
+    d = check(cl, [{"upc": "9" * 200_000 + "x"}, {"upc": "614141007349"}])
+    assert len(d["add"]) == 1 and "is not a UPC" in d["problems"][0]["why"]
+
+
 def test_check_saves_nothing_and_explains_every_line_left_out(jm, cl):
     d = check(cl, [{"upc": "614141007349", "description": "Hang tag"}, {"upc": "36000291452", "description": "Zero dropped"},
                    {"description": "Total"}, {"upc": "6.14141E+11"}, {"upc": "614141007340"},
