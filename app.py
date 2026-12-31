@@ -108,6 +108,7 @@ import custom_sheets as CUSTOM
 from jobmanager import data_files as DFILES
 from jobmanager import data_rolls as DATA_ROLLS
 from jobmanager import lineup as LINEUP
+from jobmanager import crew as CREW
 from jobmanager import printer_care as CARE
 from jobmanager import printer_problems as TROUBLE
 from jobmanager import template_groups as TGROUPS
@@ -318,6 +319,7 @@ def init_db(create=False):
         PASKS.init_schema(conn)              # what customers asked to have changed on a proof
         OVERTIME.init_schema(conn)
         TRAINING.init_schema(conn)
+        CREW.init_schema(conn)               # who works where on each shift
         conn.commit()
         CHANGES.init_schema(conn)
         ASK.init_schema(conn)                # questions on jobs
@@ -448,6 +450,7 @@ def _read_settings(conn) -> dict:
         "roll_start_checks":     s.get("roll_start_checks", "1") == "1",
         "clean_every":           _number_setting(s, "clean_every"),
         "closed_days":           CLOSED.parse(s.get(CLOSED.KEY)),
+        CREW.KEY:                s.get(CREW.KEY, ""),
     }
 
 
@@ -3130,6 +3133,55 @@ def api_lineup_move():
         conn.execute("UPDATE jobs SET updated_at=? WHERE id=?", (now_str(), first))
         conn.commit()
     return jsonify({"success": True})
+
+
+# ── Who is on what (crew.py) ──────────────────────────────────────────────────
+def _printer_names():
+    return [n for n in get_settings()["printers"].split("\n") if n.strip()]
+
+
+@app.route("/api/crew")
+def api_crew():
+    """Who works where on one shift. Without a day it is the shift that is on now, or today's while the hours aren't known."""
+    names, now = _printer_names(), datetime.now()
+    day, shift = request.args.get("day"), request.args.get("shift")
+    try:
+        with DB.connect() as conn:
+            if not day:
+                day, shift = CREW.current(conn, now) or (now.date().isoformat(), shift or "day")
+            return jsonify(CREW.board(conn, *CREW.pick(day, shift, now), names, now))
+    except CREW.CrewError as e:
+        return err(str(e), e.status)
+
+
+def _crew_write(change):
+    """Run change(conn, data, printers, now), which returns the words for the activity list or None, and send the new board."""
+    data, names, now = json_body(), _printer_names(), datetime.now()
+    try:
+        with DB.connect() as conn:
+            LINEUP.init_schema(conn)
+            conn.commit()
+            conn.execute("BEGIN IMMEDIATE")
+            words = change(conn, data, names, now)
+            if words:
+                log_activity(conn, "crew", None, words)
+            conn.commit()
+            return jsonify({"success": True, **CREW.board(conn, data["day"], data["shift"], names, now)})
+    except CREW.CrewError as e:
+        return err(str(e), e.status)
+
+
+@app.route("/api/crew", methods=["POST"])
+def api_crew_move():
+    """{day, shift, person_id, to: {place, printer} or null, from: {place, printer} or null}"""
+    return _crew_write(lambda conn, d, names, now: CREW.move(
+        conn, d.get("day"), d.get("shift"), d.get("person_id"), d.get("to"), d.get("from"), names, actor(), now))
+
+
+@app.route("/api/crew/copy", methods=["POST"])
+def api_crew_copy():
+    """{day, shift}: the same people and places as the last time this shift was planned."""
+    return _crew_write(lambda conn, d, names, now: CREW.copy_last(conn, d.get("day"), d.get("shift"), names, actor(), now))
 
 
 def _care_write(fn):
@@ -6928,7 +6980,7 @@ def _save_settings(data, put_back=None):
     """Save shared settings and keep who changed what. put_back: (change id, latest change id) when an old value is put back."""
     allowed = {"first_run_checks", "btw_template_dir", "template_pictures_dir", "template_pictures_bartender", "template_pictures_make", "default_overage_pct", "backup_dir",
                "backup_interval_hours", "backup_auto", "backup_keep", "printers",
-               "encoders", "auto_archive_hours", "auto_archive_cancelled", "proof_files_look", "roll_start_checks", "clean_every", "ask_above_labels", CLOSED.KEY}
+               "encoders", "auto_archive_hours", "auto_archive_cancelled", "proof_files_look", "roll_start_checks", "clean_every", "ask_above_labels", CLOSED.KEY, CREW.KEY}
     for k, label, low in (("backup_interval_hours", "Hours between backups", 1), ("backup_keep", "Backups to keep", 1),
                           ("clean_every", "Labels between cleanings", 0),
                           ("ask_above_labels", "Ask before a job of more than", 1)):
@@ -6943,6 +6995,8 @@ def _save_settings(data, put_back=None):
         _overage(data.get("default_overage_pct"))
         if CLOSED.KEY in data:
             data[CLOSED.KEY] = json.dumps(CLOSED.clean(data[CLOSED.KEY]))
+        if CREW.KEY in data:
+            data[CREW.KEY] = CREW.clean_starts(data[CREW.KEY])
     except ValueError as e:
         return err(str(e))
     for k in ("btw_template_dir", "template_pictures_dir", "backup_dir"):

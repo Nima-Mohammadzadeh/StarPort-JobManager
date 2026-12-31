@@ -3,6 +3,7 @@ only when there is work since the backup."""
 import os
 import shutil
 import sqlite3
+import threading
 
 import pytest
 
@@ -127,12 +128,15 @@ def test_damaged_database_is_replaced(jm, RB):
 
 @pytest.fixture
 def opened(monkeypatch):
-    """Every connection opened during the test."""
-    seen, real = [], sqlite3.connect
+    """Every connection the test's own thread opened. The app's background threads, also ones left from an earlier
+    test in the same process, open the database at any moment and are not what these tests are about."""
+    seen, real, me = [], sqlite3.connect, threading.get_ident()
 
     def connect(*a, **k):
-        seen.append(real(*a, **k))
-        return seen[-1]
+        c = real(*a, **k)
+        if threading.get_ident() == me:
+            seen.append(c)
+        return c
     monkeypatch.setattr(sqlite3, "connect", connect)
     return seen
 

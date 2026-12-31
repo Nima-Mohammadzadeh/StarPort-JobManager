@@ -478,12 +478,18 @@ for name, items in (("Sam", "ticket load calibrate bartender first fault recover
     for item in items.split():
         practice = name == "Alex" and item == "calibrate"
         post(f"/api/training/people/{crew[name]}/signoffs", {
-            "item": item, "passed": not practice, "level": 2 if name == "Sam" else 1, "trainer": "Dana", "who": "Dana",
+            "item": item, "passed": not practice, "level": 3 if name == "Sam" else 1, "trainer": "Dana", "who": "Dana",
             "done_on": f"{datetime.now() - timedelta(days=5):%Y-%m-%d}", "note": "Practice choosing gap or mark" if practice else ""})
 wi = post("/api/training/changes", {"which": "WI-ENC-504 Calibrate the media", "revision": "2.3", "who": "Dana",
                                     "what": "Step 3 is new: clean the media sensor before you calibrate.\nThe rest is the same.",
                                     "place": "The binder at the encoding desk, page 41"})["changes"][0]["id"]
 post(f"/api/training/changes/{wi}/sign", {"person_id": crew["Sam"], "who": "Sam"})
+
+# Who is on what: Sam leads and runs P1, Alex (not signed off for everything) is on P2, Jo rewinds, and the other printers have nobody yet.
+post("/api/settings", {"shift_starts": "06:00 / 18:00"})
+on_now = c.get("/api/crew").get_json()
+for name, place, printer in (("Sam", "lead", ""), ("Sam", "printer", "P1"), ("Alex", "printer", "P2"), ("Jo", "rewind", "")):
+    post("/api/crew", {"day": on_now["day"], "shift": on_now["shift"], "person_id": crew[name], "to": {"place": place, "printer": printer}, "from": None})
 
 # A notice on every screen: Sam and Lee have pressed Got it.
 nt_end = f"{datetime.now() + timedelta(days=3):%Y-%m-%d}T17:00"

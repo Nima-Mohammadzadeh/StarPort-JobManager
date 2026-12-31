@@ -35,6 +35,7 @@ def test_every_setting_the_app_saves_is_covered_and_has_a_name(jm, cl):
     before = jm.app.get_settings()
     new = {k: not v if isinstance(v, bool) else v + 1 if isinstance(v, int) else "7" for k, v in before.items()}
     new["backup_dir"] = jm.backups + "2"
+    new["shift_starts"] = "06:00 / 18:00"
     new.update({k: [{"from": "2027-01-01", "to": "2027-01-01", "kind": "closed", "shift": "both", "name": "New Year"}]
                 for k, v in before.items() if isinstance(v, list)})        # closed days (#173)
     save(cl, **new)

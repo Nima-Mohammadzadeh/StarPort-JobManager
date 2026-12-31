@@ -67,6 +67,7 @@ from jobmanager.proofs import proof_asks as ASKS                     # noqa: E40
 from jobmanager import printer_loads as LOADS                       # noqa: E402
 from jobmanager import overtime as OVERTIME                           # noqa: E402
 from jobmanager import training as TRAINING                           # noqa: E402
+from jobmanager import crew as CREW                                   # noqa: E402
 from jobmanager import job_changes as CHANGES                        # noqa: E402
 from jobmanager import notices as NOTICES                             # noqa: E402
 from jobmanager import stock_parts as STOCK                          # noqa: E402
@@ -680,6 +681,7 @@ def _build_db(tmp, keep, plan):
         NAMES.init_schema(new)                    # joined customer names: made at every start
         OVERTIME.init_schema(new)                 # made at every start, not by a migration
         TRAINING.init_schema(new)
+        CREW.init_schema(new)                     # who works where on each shift: made at every start
         QUALITY.init_schema(new)                  # and the quality problem log at every start
         ASK.init_schema(new)                      # and the questions on jobs at every start
         SETLOG.init_schema(new)                   # and who changed a setting at every start
@@ -723,6 +725,7 @@ def _build_db(tmp, keep, plan):
             NAMES.restore(cur, new)
             OVERTIME.restore(cur, new)
             TRAINING.restore(cur, new)
+            CREW.restore(cur, new)                # after the people it points at
             QUALITY.restore(cur, new)
             NOTICES.restore(cur, new)
             PERSONS.restore(cur, new)
